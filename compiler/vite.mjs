@@ -356,7 +356,8 @@ export default function rx(options = {}) {
   function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow()) {
     const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}`;
     const prior = builds.get(key);
-    if (prior && fresh(prior, hosts)) return prior;
+    // a failed build's stamps miss what it failed to find (MO-6 names the importer), so it is never reused
+    if (prior?.out.modules && fresh(prior, hosts)) return prior;
     if (options.generate !== false && process.env.RX_GENERATE !== "0") {   // MO-8l, before the program is read
       let drafted = [];
       try { drafted = generator(entry)?.ensureDeclarations(entry) ?? []; }
