@@ -851,7 +851,7 @@ class Gen {
       // `show` would print as the list it also is (2026-11-24)
       case "read": { const h = given(m.e, n => env.lookup(n)?.given)?.held ?? (m.e.k === "use" && env.lookup(m.e.name)?.viewCtx ? "view" : undefined); return `{__rt.${h === "children" ? "kids" : h ? "opt" : "show"}(${this.expr(m.e, env, re)})}`; }   // a context that holds a view, shown: one that was not given shows nothing
       case "el": {
-        if (m.tag === "") return this.markup(m.children, env, ind);
+        if (m.tag === "") return m.children.map(c => this.child(c, env, ind)).join("");   // 07 §4: a fragment among children is its children (Solid's DOM compiler takes no fragment inside an element; an empty one is nothing)
         { const p = this.shownFrom(m.tag, env); if (p) return `{__rt.view(${p.view}, V$view => <V$view${m.attrs.map(a => " " + this.attr(a.name, a.e, env)).join("")} />${p.mixed ? ", true" : ""})}`; }   // RG-4c: the view the component was given, applied (plain content, as it is)
         if (/^[A-Z]/.test(m.tag)) {
           const dot = m.tag.indexOf("."); const head = dot > 0 && !env.lookup(m.tag) ? env.lookup(m.tag.slice(0, dot)) : undefined;   // MO-11q: `<Dialog.Root>`, a member of a declared JS object

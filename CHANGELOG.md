@@ -7,6 +7,9 @@
 - **Fixed: a string's escapes are cooked as JavaScript's** (07 §3a). `"a\nb"` was the text `anb` and `"\x41"` was
   `x41`, in both parsers. Escapes JavaScript refuses in a module are `PARSE`, and so is a lone surrogate. An attribute's
   quoted value is JSX's text, backslashes kept (`pattern="\d+"`). A quoted string that runs past its line is `PARSE`.
+- **Fixed: an empty fragment renders nothing in compiled code** (07 §4). The crate wrote `<></>` as the text `null`. A
+  fragment among an element's children is now its children in both emitters: Solid's DOM compiler refuses a fragment
+  inside an element ("Fragments … are not implemented yet").
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 

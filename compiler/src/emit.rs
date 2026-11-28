@@ -2576,11 +2576,14 @@ impl<'p> Gen<'p> {
         let ps: Vec<P> = params.iter().map(|p| P::Id(mg(p))).collect();
         Ok(arrow_block(if one && ps.is_empty() { vec![P::Id("__s".into())] } else { ps }, pre, false))
     }
-    fn kids(&mut self, ms: &[Markup], env: Env) -> R<Vec<Child>> {
+    fn kids<'m>(&mut self, ms: impl IntoIterator<Item = &'m Markup>, env: Env) -> R<Vec<Child>> {
         let mut out = vec![];
         for m in ms {
-            if let Some(c) = self.child(m, env)? {
-                out.push(c);
+            match &m.kind {
+                // 07 §4: a fragment among children is its children (Solid's DOM compiler takes no fragment inside an element,
+                // and an empty one is nothing — it was the text `null`, solidjs/reactivescript#98)
+                MarkupKind::El { tag, children, .. } if tag.is_empty() => out.extend(self.kids(children, env)?),
+                _ => out.extend(self.child(m, env)?),
             }
         }
         Ok(out)
@@ -2690,13 +2693,8 @@ impl<'p> Gen<'p> {
                 };
                 Child::Expr(rtc(f, vec![self.expr(e, env, &re)?]))
             }
-            MarkupKind::El { tag, children, .. } if tag.is_empty() => {
-                if children.is_empty() {
-                    Child::Text("null".into())
-                } else {
-                    Child::Jsx(Jsx::Frag(self.kids(children, env)?, line))
-                }
-            }
+            // `kids` takes a fragment's children in its place; alone, it is one
+            MarkupKind::El { tag, children, .. } if tag.is_empty() => Child::Jsx(Jsx::Frag(self.kids(children, env)?, line)),
             // RG-4c: the view the component was given, applied (plain content, as it is)
             MarkupKind::El { tag, attrs, .. } if self.shown_from(tag, env).is_some() || self.used_view(tag, env).is_some() => {
                 // `<use.item … />`: the view a context holds
@@ -2784,9 +2782,7 @@ impl<'p> Gen<'p> {
                     // children that are a value: the value
                     [Markup { kind: MarkupKind::Read(e), .. }] if kids_value => kids.push(Child::Expr(self.expr(e, env, &reactive())?)),
                     _ => {
-                        for c in rest {
-                            kids.extend(self.child(c, env)?);
-                        }
+                        kids = self.kids(rest.iter().copied(), env)?;
                     }
                 }
                 el(name, xs, kids, false)

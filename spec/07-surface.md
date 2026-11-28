@@ -281,6 +281,11 @@ attributes are equations, children are readers, components are applied as
   where any of those reads go (R-2, R-f-5). On an HTML element it is read
   where the element is (S-surface-5).
 - `for x in e` keys rows by identity, or by the collection's `key` (ST-4b).
+- `<>…</>` is a fragment: its children, in its place. An empty one renders
+  nothing (2026-11-28: the crate wrote it as the text `null`;
+  solidjs/reactivescript#98, S-surface-16). Among an element's children a
+  fragment is lowered as its children, since Solid's DOM compiler takes no
+  fragment inside an element.
 - Text follows JSX: whitespace that contains a line break is not text, a
   line's leading and trailing whitespace is not text, and text that runs
   over two lines is joined by one space. Write `{" "}` where a space is
