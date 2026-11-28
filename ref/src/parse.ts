@@ -300,7 +300,13 @@ function boundNames(t: string): Set<string> {
   const out = new Set<string>();
   for (const m of t.matchAll(/\binfer\s+([A-Za-z_$][\w$]*)/g)) out.add(m[1]);
   for (const m of t.matchAll(/\[\s*([A-Za-z_$][\w$]*)\s+in\b/g)) out.add(m[1]);
-  for (let i = t.indexOf("<"); i >= 0; i = t.indexOf("<", i + 1)) { const e = closes(t, i); if (e !== undefined && /^\s*\(/.test(t.slice(e))) for (const [p] of aliasParams(t.slice(i, e))) out.add(p); }
+  const open: number[] = [];   // one pass: each \`<\` with the \`>\` that closes it, and what follows
+  for (let i = 0; i < t.length;) {
+    const e = tokenEnd(t, i);
+    if (t[i] === "<") open.push(i);
+    else if (t[i] === ">") { const o = open.pop(); let k = e; while (k < t.length && " \t\r\n".includes(t[k])) k++; if (o !== undefined && t[k] === "(") for (const [p] of aliasParams(t.slice(o, e))) out.add(p); }
+    i = e;
+  }
   return out;
 }
 const putParams = (body: string, vals: [string, string][]) => { const own = boundNames(body); return rewriteNames(body, (w, before, t, j) => { const v = own.has(w) ? undefined : vals.find(([p]) => p === w)?.[1]; return v === undefined ? undefined : [needsParens(v, before, t.slice(j)) ? `(${v})` : v, j]; }); };
@@ -789,16 +795,19 @@ function sigToken(s: string, i: number, end: number): [number, number] | null {
   }
   return null;
 }
-function lastSig(s: string, a: number, b: number): [number, number] | null { let last: [number, number] | null = null; for (let t = sigToken(s, a, b); t; t = sigToken(s, t[1], b)) last = t; return last; }
 export function memberRanges(s: string): [number, number][] {
-  const out: [number, number][] = []; let depth = 0, from = 0;
-  const push = (a: number, b: number) => { const f = sigToken(s, a, b), l = lastSig(s, a, b); if (f && l) out.push([f[0], l[1]]); };
-  for (let i = 0; i < s.length; i = tokenEnd(s, i)) {
-    if (depth === 0 && (s[i] === "," || s[i] === ";")) { push(from, i); from = i + 1; }
-    else if (depth === 0 && s[i] === "\n") { const l = lastSig(s, from, i), n = sigToken(s, i + 1, s.length); if (l && n && !GOES_ON_AFTER.has(s.slice(l[0], l[1])) && !GOES_ON_BEFORE.has(s.slice(n[0], n[1]))) { push(from, i); from = i + 1; } }
-    depth += nests(s, i);
+  const out: [number, number][] = []; let depth = 0, first = -1, last: [number, number] | null = null;   // one pass: the member's first and last token as it goes
+  const push = () => { if (first >= 0 && last) out.push([first, last[1]]); first = -1; last = null; };
+  for (let i = 0; i < s.length;) {
+    const ch = s[i];
+    if (depth === 0 && (ch === "," || ch === ";")) { push(); i++; continue; }
+    if (depth === 0 && ch === "\n") { const n = sigToken(s, i + 1, s.length); if (last && n && !GOES_ON_AFTER.has(s.slice(last[0], last[1])) && !GOES_ON_BEFORE.has(s.slice(n[0], n[1]))) push(); i++; continue; }
+    if (/\s/.test(ch)) { i++; continue; }
+    if (s.startsWith("//", i) || s.startsWith("/*", i)) { i = tokenEnd(s, i); continue; }
+    let e = i; if (wordCh(ch)) { while (e < s.length && wordCh(s[e])) e++; } else e = tokenEnd(s, i);
+    if (first < 0) first = i; last = [i, e]; depth += nests(s, i); i = e;
   }
-  push(from, s.length); return out;
+  push(); return out;
 }
 export function members(s: string): string[] { return memberRanges(s).map(([a, b]) => s.slice(a, b)); }
 /** MO-10b: a part of a declared result. `fn`: a function called for what it does — one the row marks `io`, or one whose

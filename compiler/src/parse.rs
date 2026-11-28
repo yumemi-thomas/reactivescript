@@ -656,38 +656,59 @@ fn sig_token(s: &str, mut i: usize, end: usize) -> Option<(usize, usize)> {
     }
     None
 }
-fn last_sig(s: &str, a: usize, b: usize) -> Option<(usize, usize)> {
-    let (mut last, mut t) = (None, sig_token(s, a, b));
-    while let Some(x) = t {
-        last = Some(x);
-        t = sig_token(s, x.1, b);
-    }
-    last
-}
 pub(crate) fn member_ranges(s: &str) -> Vec<(usize, usize)> {
+    // one pass: the member's first and last token as it goes
     let b = s.as_bytes();
-    let (mut out, mut depth, mut from, mut i) = (vec![], 0i64, 0usize, 0usize);
-    let push = |a: usize, z: usize, out: &mut Vec<(usize, usize)>| {
-        if let (Some(f), Some(l)) = (sig_token(s, a, z), last_sig(s, a, z)) {
-            out.push((f.0, l.1));
+    let (mut out, mut depth, mut first, mut last, mut i): (Vec<(usize, usize)>, i64, Option<usize>, Option<(usize, usize)>, usize) = (vec![], 0, None, None, 0);
+    let push = |out: &mut Vec<(usize, usize)>, first: &mut Option<usize>, last: &mut Option<(usize, usize)>| {
+        if let (Some(f), Some(l)) = (*first, *last) {
+            out.push((f, l.1));
         }
+        *first = None;
+        *last = None;
     };
     while i < b.len() {
-        if depth == 0 && (b[i] == b',' || b[i] == b';') {
-            push(from, i, &mut out);
-            from = i + 1;
-        } else if depth == 0 && b[i] == b'\n' {
-            if let (Some(l), Some(n)) = (last_sig(s, from, i), sig_token(s, i + 1, b.len())) {
+        let ch = b[i];
+        if depth == 0 && (ch == b',' || ch == b';') {
+            push(&mut out, &mut first, &mut last);
+            i += 1;
+            continue;
+        }
+        if depth == 0 && ch == b'\n' {
+            if let (Some(l), Some(n)) = (last, sig_token(s, i + 1, b.len())) {
                 if !GOES_ON_AFTER.contains(&&s[l.0..l.1]) && !GOES_ON_BEFORE.contains(&&s[n.0..n.1]) {
-                    push(from, i, &mut out);
-                    from = i + 1;
+                    push(&mut out, &mut first, &mut last);
                 }
             }
+            i += 1;
+            continue;
         }
+        let c = s[i..].chars().next().unwrap_or(' ');
+        if js_ws(c) {
+            i += c.len_utf8();
+            continue;
+        }
+        if s[i..].starts_with("//") || s[i..].starts_with("/*") {
+            i = token_end(s, i);
+            continue;
+        }
+        let e = if word_byte(ch) {
+            let mut e = i;
+            while e < b.len() && word_byte(b[e]) {
+                e += 1;
+            }
+            e
+        } else {
+            token_end(s, i)
+        };
+        if first.is_none() {
+            first = Some(i);
+        }
+        last = Some((i, e));
         depth += nests(s, i);
-        i = token_end(s, i);
+        i = e;
     }
-    push(from, b.len(), &mut out);
+    push(&mut out, &mut first, &mut last);
     out
 }
 pub(crate) fn members(s: &str) -> Vec<String> {
@@ -2230,12 +2251,23 @@ re!(MAPPED_KEY, r"\[\s*([A-Za-z_$][\w$]*)\s+in\b");
 /// anywhere in it is left as it is everywhere in it. `ref/src/parse.ts` `boundNames`.
 fn bound_names(t: &str) -> std::collections::HashSet<String> {
     let mut out: std::collections::HashSet<String> = INFER_NAME.captures_iter(t).chain(MAPPED_KEY.captures_iter(t)).map(|m| m[1].to_string()).collect();
-    for (i, _) in t.match_indices('<') {
-        if let Some(e) = closes(t, i) {
-            if t[e..].js_trim_start().starts_with('(') {
-                out.extend(alias_params(&t[i..e]).into_iter().map(|p| p.0));
+    // one pass: each `<` with the `>` that closes it, and what follows
+    let (b, mut open, mut i) = (t.as_bytes(), Vec::new(), 0usize);
+    while i < b.len() {
+        let e = token_end(t, i);
+        if b[i] == b'<' {
+            open.push(i);
+        } else if b[i] == b'>' {
+            let o = open.pop();
+            let mut k = e;
+            while k < b.len() && matches!(b[k], b' ' | b'\t' | b'\r' | b'\n') {
+                k += 1;
+            }
+            if let (Some(o), Some(b'(')) = (o, b.get(k)) {
+                out.extend(alias_params(&t[o..e]).into_iter().map(|p| p.0));
             }
         }
+        i = e;
     }
     out
 }
