@@ -306,10 +306,16 @@ pub fn compile_linked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool) -> 
 /// an `.rx` module for its components (`./pages.rx?rx-lib`) rather than mounting a program from it. `plans` (MO-13i): the
 /// fns that hand JavaScript their result in parts.
 pub fn compile_linked_as<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool, plans: &'a crate::check::Plans) -> R<Compiled> {
+    compile_dev(set, extra, by_source, library, plans, None)
+}
+/// 14 DEV-1: `compile_linked_as`, for a development build when `dev` is the project root: each source's creating call runs
+/// under its key and shape (`__rt.key(k, shape, () => …)`, DEV-2). Without it the output is the production build's.
+pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool, plans: &'a crate::check::Plans, dev: Option<&str>) -> R<Compiled> {
     let programs: Vec<&Program> = set.order.iter().map(|p| &set.programs[p]).collect();
     let mut g = Gen::new(usage(&programs, extra), set);
     g.by_source = by_source;
     g.plans = Some(plans);
+    g.dev = dev.map(str::to_string);
     let mut files = IndexMap::new();
     let mut paths = IndexMap::new();
     let mut module_css = IndexMap::new();
@@ -317,6 +323,9 @@ pub fn compile_linked_as<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source:
         let p = &set.programs[path];
         let css0 = g.css.len();
         g.begin_module(path, p);
+        if let Some(root) = &g.dev {
+            g.dev_keys = crate::devkeys::dev_keys(p, &crate::devkeys::module_key(path, root));
+        }
         let mut deps: Vec<&str> = vec![];
         // MO-13c: a module a JS import's printed signature stands for is the compiled JavaScript that import names,
         // whose `__rx` is the module's factory
@@ -386,6 +395,10 @@ pub fn compile_linked_as<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source:
 }
 
 struct Gen<'p> {
+    /// 14 DEV-1: a development build's project root (`Some("")`: module paths as they are); each source's (key, shape)
+    /// in the module being compiled (DEV-2, `devkeys.rs`)
+    dev: Option<String>,
+    dev_keys: HashMap<*const Decl, (String, String)>,
     /// MO-10i: expressions written where a read of a draft needs no copy: handed straight back to the library (a value
     /// written to a draft's path, the callback's result, an argument of a draft's own method), or consumed by an operator
     /// that makes a primitive of them
@@ -466,6 +479,8 @@ impl<'p> Gen<'p> {
     }
     fn new(u: Usage, set: &'p ModuleSet) -> Self {
         Gen {
+            dev: None,
+            dev_keys: HashMap::new(),
             u,
             plans: None,
             set,
@@ -1437,6 +1452,13 @@ impl<'p> Gen<'p> {
         }
         Ok(out)
     }
+    /// 14 DEV-1b: in a development build, a source's creating call under its key and shape.
+    fn dev_key(&self, d: &Decl, call: E) -> E {
+        match self.dev_keys.get(&(d as *const Decl)) {
+            Some((k, h)) => rtc("key", vec![str(k.clone()), str(h.clone()), thunk(call)]),
+            None => call,
+        }
+    }
     fn value1(&mut self, d: &Decl, env: Env, b: &Bind) -> R<Vec<S>> {
         let prev = |out: &mut Vec<S>| {
             if let Some(p) = &b.prev {
@@ -1459,7 +1481,7 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone())); // ST-4a: a new value written to it is reconciled by its key
                 }
-                let mut out = vec![S::Const(pair(), rtc("source", args))];
+                let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("source", args)))];
                 out.extend(self.reg_get(name, b, true));
                 prev(&mut out);
                 Ok(out)
@@ -1472,7 +1494,7 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone()));
                 }
-                let mut out = vec![S::Const(pair(), rtc("question", args))];
+                let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("question", args)))];
                 out.extend(self.reg_get(name, b, true));
                 prev(&mut out);
                 Ok(out)
@@ -1720,6 +1742,14 @@ impl<'p> Gen<'p> {
             decls.push(Decl::Eq { name: "result$".into(), e: t, line: *line, span: *span, deferred: false, key: None, ty: None, exported: false });
             let d2 = std::rc::Rc::new(d2);
             self.made.push(d2.clone()); // its expressions are known by their places while the program is lowered
+            // 14 DEV-2: the copy's declarations are the original's, with their keys
+            if let (Decl::Fn { decls: own, .. }, Decl::Fn { decls: made, .. }) = (d, &*d2) {
+                for (a, b) in own.iter().zip(made) {
+                    if let Some(k) = self.dev_keys.get(&(a as *const Decl)).cloned() {
+                        self.dev_keys.insert(b as *const Decl, k);
+                    }
+                }
+            }
             return self.fn_decl(&d2, env);
         }
         // an instantiating fn (RG-6): called once, returns the accessor of its tail

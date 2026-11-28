@@ -2,7 +2,7 @@
 //! compiler for `target`, each importing its dependencies by `.rx` path, with the program's stylesheet. What `rxc app`
 //! prints and the Node-API build (`src/node.rs`) returns to `@reactivescript/compiler/vite`.
 use crate::check::check_modules;
-use crate::emit::{compile_linked_as, lower_view, Target};
+use crate::emit::{lower_view, Target};
 use crate::modules::load_modules;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -63,6 +63,11 @@ pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, libr
 /// declaration it writes is what the program is checked by, so it cannot wait for the check. Never a build's.
 #[allow(clippy::too_many_arguments)]
 pub fn app_with(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool) -> Value {
+    app_dev(entry, target, module_name, spa, library, whole, hosts, unchecked, None)
+}
+/// 14 DEV-1a: `app_with`, as a development build when `dev` is the project root the keys' modules are relative to.
+#[allow(clippy::too_many_arguments)]
+pub fn app_dev(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>) -> Value {
     // module keys are POSIX paths (`modules::join_path`); Windows takes `D:/a/b.rx` as it takes `D:\a\b.rx`
     let entry = &entry.replace('\\', "/");
     // every file the program was read from or looked for (its modules, each declaration and package.json, and where a
@@ -89,7 +94,7 @@ pub fn app_with(entry: &str, target: Target, module_name: &str, spa: bool, libra
         if !checked.diags.is_empty() && !unchecked {
             return Err(json!({ "diagnostics": checked.diags.iter().map(|d| { let mut j = d.to_json(); if j["file"].is_null() { j["file"] = json!(set.entry); } j }).collect::<Vec<_>>() }));
         }
-        let out = compile_linked_as(&set, &[], true, library, &checked.plans).map_err(|e| json!({ "error": format!("{entry}: not compiled: {}", e.0) }))?;
+        let out = crate::emit::compile_dev(&set, &[], true, library, &checked.plans, dev).map_err(|e| json!({ "error": format!("{entry}: not compiled: {}", e.0) }))?;
         let mut modules = Map::new();
         for (name, module) in &out.files {
             let path = &out.paths[name];

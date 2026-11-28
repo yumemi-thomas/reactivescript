@@ -26,6 +26,8 @@
 //!   rxc app app.rx [--target dom|ssr|universal] [--module-name name] [--spa]
 //!                          for a bundler plugin: prints `{entry, css, modules: {path: {code, map}}}`, each module importing
 //!                          its dependencies by `.rx` path, or `{diagnostics: [...]}` / `{error}`.
+//!   --dev [--root dir]     (compile, app) a development build (spec/14 DEV-1): each source created under its key, its
+//!                          module relative to `dir` (the cwd by default); `lower` takes `dev: "<root>"`.
 //!   --spa                  (check, compile, app) a client-only build: a reader with no `loading` above it that can
 //!                          have no value yet is an error, as its first load would show nothing (08 CN-3d).
 //!   --whole-program        (check) the modules loaded are the whole program: a kept `peek` of a prop or a provision is
@@ -35,7 +37,7 @@
 
 use reactivescript::app::{self, read_disk};
 use reactivescript::check::{check_modules, check_modules_hosts};
-use reactivescript::emit::{compile_modules, lower_view, Target};
+use reactivescript::emit::{lower_view, Target};
 use reactivescript::parse::parse_stmts;
 use reactivescript::project::{project_modules, unverified, PRELUDE};
 use reactivescript::modules::{load_conformance, load_modules};
@@ -134,7 +136,8 @@ fn lower_one(r: &Value) -> Value {
     }
     // a handler row that does not parse runs nothing (ref/compile/run.ts)
     let extra: Vec<_> = r["extra"].as_array().map(|xs| xs.iter().map(|x| parse_stmts(x.as_str().unwrap()).unwrap_or_default()).collect()).unwrap_or_default();
-    let out = match compile_modules(&set, &extra) {
+    // 14 DEV-1a: `dev`, a development build's project root ("": module paths as they are)
+    let out = match reactivescript::emit::compile_dev(&set, &extra, false, false, &Default::default(), r["dev"].as_str()) {
         Ok(o) => o,
         Err(e) => return json!({ "compileError": e.0 }),
     };
@@ -182,6 +185,14 @@ fn parse_error_json(f: &str, e: &reactivescript::parse::ParseError) -> Value {
     let file = e.2.clone().unwrap_or_else(|| abs(f));
     let src = read_disk(&file);
     serve::parse_error_in(&file, e, src.as_deref())
+}
+/// 14 DEV-1a: `--dev [--root dir]`, a development build whose keys' modules are relative to `dir` (the cwd by default).
+fn dev_root(args: &[String]) -> Option<String> {
+    if !args.iter().any(|a| a == "--dev") {
+        return None;
+    }
+    let root = args.iter().position(|a| a == "--root").and_then(|i| args.get(i + 1)).map(|r| abs(r)).unwrap_or_else(|| abs("."));
+    Some(root.trim_end_matches("/.").to_string())
 }
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -309,7 +320,7 @@ fn main() {
             if !checked.diags.is_empty() {
                 std::process::exit(1);
             }
-            let out = compile_modules(&set, &[]).unwrap_or_else(|e| {
+            let out = reactivescript::emit::compile_dev(&set, &[], false, false, &Default::default(), dev_root(&args).as_deref()).unwrap_or_else(|e| {
                 eprintln!("{}: not compiled: {}", file, e.0);
                 std::process::exit(1);
             });
@@ -340,7 +351,7 @@ fn main() {
             let module_name = opt("--module-name").unwrap_or_else(|| "@solidjs/web".into());
             let library = args.iter().any(|a| a == "--lib");   // CP-4d: the entry's exports, for a JS host
             let unchecked = args.iter().any(|a| a == "--unchecked");   // MO-14g: for the tool that asks a router's module for its routes
-            println!("{}", serde_json::to_string(&app::app_with(&abs(file), target, &module_name, spa, library, false, &[], unchecked)).unwrap());
+            println!("{}", serde_json::to_string(&app::app_dev(&abs(file), target, &module_name, spa, library, false, &[], unchecked, dev_root(&args).as_deref())).unwrap());
         }
         "check" | "model" => {
             let mut bad = 0;

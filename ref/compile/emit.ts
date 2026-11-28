@@ -17,6 +17,7 @@ import { scopeFacts } from "../src/scope.ts";
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
 import { instance } from "../src/parse.ts";
+import { devKeys, moduleKey } from "./devkeys.ts";
 
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
@@ -77,13 +78,16 @@ export function compile(p: Program, opts: { extraStmts?: Stmt[][] } = {}): strin
 
 /** 09 MO-1: one ES module per `.rx` module. A dependency's module is a factory over the app (`__rt.module` runs it once per app,
  *  the first time an importer instantiates — inside the mounted root, so its state is owned there); the entry's is `main`. */
-export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } = {}): { files: Map<string, string>; entry: string; css: string } {
+/** `dev` (14 DEV-1a): a development build's project root (`""`: module paths as they are) — each source's creating call
+ *  runs under its key and shape (DEV-2, devkeys.ts). */
+export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][]; dev?: string } = {}): { files: Map<string, string>; entry: string; css: string } {
   // MO-9: a module known by its signature is compiled on its own; its module is beside it, `x.rx` → `x.mjs`
   const out = (path: string) => path === set.entry ? "main.mjs" : set.order.includes(path) ? `m${set.order.indexOf(path)}.mjs` : `${path.split("/").pop()!.replace(/\.rx$/, "")}.mjs`;
   const g = new Gen(usage([...set.programs.values()], opts.extraStmts), { set, out });
   const files = new Map<string, string>();
   for (const path of set.order) {
     const p = set.programs.get(path)!; g.beginModule(path, p);
+    g.devKeys = opts.dev === undefined ? new Map() : devKeys(p, moduleKey(path, opts.dev));
     // MO-6e: an import a signature's re-export sent to the declaring module is reached through the module it named (`through`)
     const deps = [...new Set(p.decls.flatMap(d => d.k === "import" && d.resolved ? [d.through?.resolved ?? d.resolved] : []))];
     // MO-13c: a module a JS import's printed signature stands for is the compiled JavaScript that import names, whose `__rx` is the module's factory
@@ -107,6 +111,10 @@ export function compileDynamicExpr(e: Expr): string { const g = new Gen(usage({ 
 
 class Gen {
   u: Usage;
+  /** 14 DEV-1: each source's [key, shape] in the module being compiled, in a development build */
+  devKeys = new Map<Decl, [string, string]>();
+  /** DEV-1b: in a development build, a source's creating call under its key and shape */
+  private devKey(d: Decl, call: string): string { const k = this.devKeys.get(d); return k ? `__rt.key(${J(k[0])}, ${J(k[1])}, () => ${call})` : call; }
   file = "main.rx"; css: string[] = [];
   top: string[] = [];                                   // module-level code: hoisted server functions and the module's error classes
   serverNames = new Map<string, string>();              // a module-level server fn → its hoisted function
@@ -409,10 +417,10 @@ class Gen {
     const pad = " ".repeat(ind * 2);
     const prev = b.prev ? `\n${pad}const ${b.prev} = __rt.pre(${b.js});` : "";
     if (d.k === "source") {
-      if (!d.question) return `${pad}const [${b.js}, ${b.w}] = __rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
+      if (!d.question) return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       const lv = this.loadingValue(d.init, env);
       const mode = `{ optimistic: ${this.u.optimistic.has(d.name)}, structured: ${this.u.paths.has(d.name)}, record: ${d.init.k === "rec"}, plain: ${this.u.plain.has(d.name)} }`;
-      return `${pad}const [${b.js}, ${b.w}] = __rt.question(${J(d.name)}, (__prev) => ${this.expr(d.init, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
+      return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.question(${J(d.name)}, (__prev) => ${this.expr(d.init, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
     }
     if (d.k !== "eq") throw new CompileError("unreachable");
     for (const x of keptParts(d.e, d.name)) this.kept.add(x);

@@ -7,6 +7,7 @@
 // With --project (TY-1c, CP-8): every program the checker accepts is projected to TSX by both — types/project.ts and the
 // crate's project.rs — and the files must be the same text, line for line; each of the crate's mappings must join the same
 // text on both sides.
+// With --lower --dev (14 DEV-1): the same, as development builds: every source's key and shape must agree too.
 // With --spa (08 CN-3d): every program is checked as a client-only build, on both sides.
 // With --whole-program (E-5a): every program is checked as the whole program, on both sides.
 // With --text, over the same programs with characters of several bytes in them, and broken ones (below).
@@ -27,6 +28,7 @@ const lowerMode = process.argv.includes("--lower");
 const projectMode = process.argv.includes("--project");
 const spaMode = process.argv.includes("--spa");
 const textMode = process.argv.includes("--text");
+const devMode = process.argv.includes("--dev");   // 14 DEV-1: with --lower, development builds (each source under its key and shape)
 const wholeMode = process.argv.includes("--whole-program");   // E-5a: every program checked as the whole program, on both sides   // 08 CN-3d: every program checked as a client-only build, on both sides
 const filter = process.argv.slice(2).find(a => !a.startsWith("--"));
 const verbose = !!process.env.VERBOSE;
@@ -141,7 +143,7 @@ async function lower(): Promise<number> {
   // (a comment is dropped where it stands, but one that says something to a bundler)
   const plain = (code: string) => parseSync("module.js", code, { lang: "js", sourceType: "module" }).comments.filter(c => !/^\s*[@#]__(PURE|NO_SIDE_EFFECTS)__\s*$/.test(c.value)).reverse().reduce((t, c) => t.slice(0, c.start) + (c.value.includes("\n") ? "\n" : " ") + t.slice(c.end), code);
   const norm = (code: string) => { const r = transformSync("module.js", plain(code), { lang: "js", sourceType: "module" }); return r.errors.length ? `oxc: ${r.errors[0].message}\n${code}` : r.code; };
-  const out = rxc("lower", JSON.stringify(reqs.map(r => ({ ...r, renderer: STRING_RENDERER, maps: true }))));
+  const out = rxc("lower", JSON.stringify(reqs.map(r => ({ ...r, renderer: STRING_RENDERER, maps: true, ...(devMode ? { dev: "" } : {}) }))));
   const got = new Map((JSON.parse(out) as any[]).map(x => [x.id, x]));
   let bad = 0, compiled = 0, modules = 0, mapped = 0;
   for (const r of reqs) {
@@ -153,7 +155,7 @@ async function lower(): Promise<number> {
       if (checkModules(set).diags.length) want = { refused: true };
       else {
         const extra = (r.extra ?? []).map(s => { try { return parseStmts(s); } catch { return []; } });
-        let c; try { c = compileModules(set, { extraStmts: extra }); } catch (e) { if (!(e instanceof CompileError)) throw e; c = null; want = { compileError: (e as Error).message }; }
+        let c; try { c = compileModules(set, { extraStmts: extra, ...(devMode ? { dev: "" } : {}) }); } catch (e) { if (!(e instanceof CompileError)) throw e; c = null; want = { compileError: (e as Error).message }; }
         if (c) {
           const files: Record<string, Record<string, string>> = {};
           for (const [k, target] of [["universal", "universal"], ["dom", "dom"], ["ssr", "ssr"]] as const) {
