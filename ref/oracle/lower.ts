@@ -636,8 +636,8 @@ export class Oracle {
           case "comp": throw new Error("component applied outside a view");
         }
       }
-      case "member": { const o = this.ev(e.o, scope, env) as any; noFlight(o); return o == null ? undefined : o[e.p]; }
-      case "index": { const o = this.ev(e.o, scope, env) as any; const i = this.ev(e.i, scope, env) as any; return o == null ? undefined : o[i]; }
+      case "member": { const o = this.ev(e.o, scope, env) as any; noFlight(o); if (o == null && !e.opt) throw new TypeError(`Cannot read properties of ${o} (reading '${e.p}')`); return o == null ? undefined : o[e.p]; }
+      case "index": { const o = this.ev(e.o, scope, env) as any; const i = this.ev(e.i, scope, env) as any; if (o == null && !e.opt) throw new TypeError(`Cannot read properties of ${o} (reading '${String(i)}')`); return o == null ? undefined : o[i]; }
       case "tpl": return e.parts.map(p => typeof p === "string" ? p : fmt(this.ev(p, scope, env))).join("");
       case "pre": {
         const own = scope.lookup(`pre:${e.name}`);

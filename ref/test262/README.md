@@ -54,8 +54,8 @@ Left out, and why (`extract.mjs` prints the counts):
   constants they are JavaScript's, so such cases are **a**.
 - **b** — an operator `.rx` gives its own meaning: `==` and `!=` compare as `===` and `!==`, and `===`/`!==` are accepted
   as them (07 §3, E-6; the runtimes' `eq`). The value must equal Node's value of the text with `===`/`!==` (`js` in
-  `cases.json`). Indexing (`o[k]`, which the crate lowers as `o?.[k]`) differs from JavaScript only where the receiver is
-  null or undefined, where JavaScript throws: such candidates are left out above.
+  `cases.json`). Indexing (`o[k]`) is JavaScript's, a receiver that is null or undefined failing (07 §3; until
+  2026-11-29 the crate lowered it as `o?.[k]`, which answered undefined): candidates Node throws on are left out above.
 - **c** — a form `.rx` removes (assignment, update, `delete`, `this`, `function`, `new`, async, an arrow with a statement
   body in reactive scope; the free names of such a case are declared as sources, so that only the form can be refused),
   or text JavaScript refuses in strict mode: it must be refused with a diagnostic, never compiled.

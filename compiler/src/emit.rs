@@ -2191,15 +2191,16 @@ impl<'p> Gen<'p> {
                     Some(first) => it.fold(first, |a, b| bin("+", a, b)),
                 }
             }
-            ExprKind::Member { o, p, .. } => {
+            // 07 §3: `.` is JavaScript's — a field of nothing fails, into the nearest `errored` — and `?.` is written
+            ExprKind::Member { o, p, opt } => {
                 self.raw.insert(&**o as *const Expr);
-                E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), true)
+                E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), *opt)
             }
-            ExprKind::Index { o, i, .. } => {
+            ExprKind::Index { o, i, opt } => {
                 self.raw.insert(&**o as *const Expr);
                 self.raw.insert(&**i as *const Expr); // a key is a primitive
                 let o = self.expr(o, env, &sub)?;
-                E::Index(Box::new(o), Box::new(self.expr(i, env, &sub)?), true)
+                E::Index(Box::new(o), Box::new(self.expr(i, env, &sub)?), *opt)
             }
             // 07 CSS-5
             ExprKind::StyleMap { css, line } => self.class_map(css, *line)?,
@@ -2272,9 +2273,9 @@ impl<'p> Gen<'p> {
                     }
                 }
                 self.raw.insert(&**f as *const Expr);
-                let callee = if let ExprKind::Member { o, p, .. } = &f.k {
+                let callee = if let ExprKind::Member { o, p, opt } = &f.k {
                     self.raw.insert(&**o as *const Expr);
-                    E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), true)
+                    E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), *opt)
                 } else {
                     self.expr(f, env, &sub)?
                 };

@@ -663,7 +663,7 @@ class Gen {
     const sub: Ctx = { ...ctx, tail: false };
     const go = (x: Expr) => this.expr(x, env, sub);
     const rawGo = (x: Expr) => { this.raw.add(x); return go(x); };
-    const arrowed = (x: Expr, t: string) => x.k === "fn" ? `(${t})` : t;   // an arrow is no operand of JavaScript's without its parentheses: `(typeof (() => 0))`, `(() => 0).name`
+    const arrowed = (x: Expr, t: string) => x.k === "fn" || (x.k === "lit" && (typeof x.v === "number" || typeof x.v === "bigint")) ? `(${t})` : t;   // … and a number is no receiver without them: `(1).toString()`   // an arrow is no operand of JavaScript's without its parentheses: `(typeof (() => 0))`, `(() => 0).name`
     switch (e.k) {
       case "lit": return litJs(e.v);
       case "id": { const b = this.whole.has(e) ? env.lookup(e.name) : undefined; if (b?.inst && byParts(b.shape)) return b.inst; return this.ref(e.name, env, ctx); }   // MO-10f: the library's own object
@@ -692,8 +692,8 @@ class Gen {
         return `__rt.${ctx.imp ? "tryCatch" : "catchRead"}(() => ${this.expr(e.e, env, sub)}, (__e) => __rt.isA(__e, ${this.classes(e.classes, env)}), (${e.name ? mg(e.name) : "__e"}) => ${this.expr(e.alt, inner, sub)})`;
       }
       case "tpl": return `(${e.parts.map(p => typeof p === "string" ? J(p) : `__rt.fmt(${rawGo(p)})`).join(" + ") || '""'})`;
-      case "member": return `${arrowed(e.o, rawGo(e.o))}?.${e.p}`;
-      case "index": return `${arrowed(e.o, rawGo(e.o))}?.[${rawGo(e.i)}]`;                                 // a key is a primitive
+      case "member": return `${arrowed(e.o, rawGo(e.o))}${e.opt ? "?." : "."}${e.p}`;   // 07 §3: `.` is JavaScript's, a field of nothing fails (`?.` is written)
+      case "index": return `${arrowed(e.o, rawGo(e.o))}${e.opt ? "?.[" : "["}${rawGo(e.i)}]`;                                 // a key is a primitive
       case "stylemap": return this.classMap(e.css, e.line);                                  // 07 CSS-5
       case "call": {
         if (e.f.k === "id" && language(e.f.name, env.lookup(e.f.name)) === "until" && e.args[0]?.k === "fn") { const p = e.args[0]; return `__rt.until(() => ${this.expr(p.body, env, { imp: false, dyn: ctx.dyn })})`; }   // AC-6: Solid's until; the predicate is reactive scope
@@ -711,7 +711,7 @@ class Gen {
         if (this.jsCallee(e.f, env)) e.args.forEach(a => this.toJs(a));   // MO-10f: handed whole to JavaScript
         if (e.f.k === "member" && e.f.o.k === "id") this.whole.add(e.f.o);   // MO-10f: a method of a result read by its parts is called on the library's object (its `this`)
         this.raw.add(e.f);
-        if (e.f.k === "member") return `${arrowed(e.f.o, rawGo(e.f.o))}?.${e.f.p}(${e.args.map(go).join(", ")})`;
+        if (e.f.k === "member") return `${arrowed(e.f.o, rawGo(e.f.o))}${e.f.opt ? "?." : "."}${e.f.p}(${e.args.map(go).join(", ")})`;
         return `${e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f))}(${e.args.map(go).join(", ")})`;   // an arrow called where it is written keeps its parentheses
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;

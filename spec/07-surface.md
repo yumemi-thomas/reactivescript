@@ -158,7 +158,13 @@ as JavaScript refuses `-a ** b`); `*`, `/`, `%`, `+`, `-`; the shifts
 the comma, `(a, b)`, where a comma separates nothing else — in
 parentheses and an equation's whole right side (2026-11-29: the parsers
 read `!`, `-`, the arithmetic and comparison operators, `&&`, `||` and `??`,
-and nothing else). An arrow's parameter may carry a TypeScript type
+and nothing else). A field read `o.p`, an index `o[k]` and a method
+call `o.m()` are JavaScript's: of `null` or `undefined` they fail (a
+`TypeError`, a failure the nearest `errored` shows, 04 R-f), and `o?.p`
+answers `undefined` where it is written (2026-11-29: both compilers wrote
+every `.` as `?.` and the interpreter answered `undefined`, so a value the
+types call non-null that was `null` at run time showed as nothing instead
+of failing, as it does in Solid; S-surface-22). An arrow's parameter may carry a TypeScript type
 (`(v: string) => …`, proposed 2026-11-19): it is TypeScript's alone,
 checked in the projection (13 TY-1) and dropped from the JavaScript, for
 a library that types what it passes as `unknown`. `:=` after a name is a

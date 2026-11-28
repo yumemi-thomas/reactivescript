@@ -997,8 +997,8 @@ export class Runtime {
         if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
-      case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[e.p]; } this.track(v, e.p); return v[e.p]; }
-      case "index": { const i = this.ev(e.i, region, env); if (isAbsent(i)) return i; const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[String(i)]; } this.track(v, String(i)); return v[String(i)]; }
+      case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (v == null) { if (e.opt) return undefined; throw new TypeError(`Cannot read properties of ${v} (reading '${e.p}')`); } return (v as any)[e.p]; } this.track(v, e.p); return v[e.p]; }
+      case "index": { const i = this.ev(e.i, region, env); if (isAbsent(i)) return i; const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (v == null) { if (e.opt) return undefined; throw new TypeError(`Cannot read properties of ${v} (reading '${String(i)}')`); } return (v as any)[String(i)]; } this.track(v, String(i)); return v[String(i)]; }
       case "tpl": { let out = ""; for (const part of e.parts) { if (typeof part === "string") { out += part; continue; } const v = this.ev(part, region, env); if (isAbsent(v)) return v; out += fmt(v); } return out; }
       case "pre": {                                                    // C-2 (DV-5, Solid's): the value before the most recent change
         const b = region.lookup(e.name);
@@ -1131,7 +1131,7 @@ export class Runtime {
         const lang = e.f.k === "id" ? language(e.f.name, env?.has(e.f.name) || region.lookup(e.f.name)) : undefined;
         if (lang === "until") return this.until(e.args[0], region, env);   // AC-6
         if (lang === "onSettled" || lang === "onFlush") return this.hook(lang, e.args[0], region, env);   // EF-7, EF-8
-        if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
+        if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; if (self == null && !e.f.opt) throw new TypeError(`Cannot read properties of ${self} (reading '${e.f.p}')`); f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
         else if (e.f.k === "index") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; const k = this.ev(e.f.i, region, env); if (isAbsent(k)) return k; f = self == null ? undefined : (self as any)[k as PropertyKey]; if (isObj(self) && typeof k === "string") this.track(self, k); }   // a method read by a computed key keeps its receiver: `o["toString"]()`
         else f = this.ev(e.f, region, env);
         const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
