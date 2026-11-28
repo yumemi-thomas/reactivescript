@@ -297,34 +297,44 @@ pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
 /// Where a text's lines end, read once: a place's line, and a line's place, without reading from the top.
 pub struct Lines<'a> {
     src: &'a str,
+    /// each line end's last byte (`line_end_bytes`)
     ends: Vec<usize>,
 }
 impl<'a> Lines<'a> {
     pub fn new(src: &'a str) -> Self {
-        Lines { src, ends: src.match_indices('\n').map(|(i, _)| i).collect() }
+        Lines { src, ends: line_end_bytes(src.as_bytes()).collect() }
     }
     /// The 1-based line a byte offset is on.
     pub fn line(&self, at: usize) -> usize {
         self.ends.partition_point(|&e| e < at) + 1
     }
-    /// Where a line starts and ends (its `\n`, or the end of the text); None when there are fewer.
+    /// Where a line starts and where its text ends (before its `\n`, `\r\n` or `\r`, or the end of the text); None when
+    /// there are fewer.
     fn range(&self, line: usize) -> Option<(usize, usize)> {
         (line <= self.ends.len() + 1).then(|| (if line < 2 { 0 } else { self.ends[line - 2] + 1 }, self.end(line)))
     }
     fn end(&self, line: usize) -> usize {
-        self.ends.get(line - 1).copied().unwrap_or(self.src.len())
+        match self.ends.get(line - 1) {
+            Some(&e) if e > 0 && self.src.as_bytes()[e] == b'\n' && self.src.as_bytes()[e - 1] == b'\r' => e - 1,
+            Some(&e) => e,
+            None => self.src.len(),
+        }
     }
-    /// A byte offset as a 1-based line and 0-based column in UTF-16 code units (what LSP and TypeScript count).
+    /// A byte offset as a 1-based line and 0-based column in UTF-16 code units (what LSP and TypeScript count). An offset
+    /// on a line's end is the column past its text (CP-8h: the `\r` of `\r\n` is not a column), and a leading byte-order
+    /// mark is not one either: the column is the one an editor shows, which holds the text without it.
     pub fn line_col(&self, at: usize) -> (usize, usize) {
         let at = at.min(self.src.len());
         let line = self.line(at);
-        let ls = self.range(line).map_or(0, |r| r.0);
-        (line, self.src[ls..at].encode_utf16().count())
+        let (ls, le) = self.range(line).unwrap_or((0, self.src.len()));
+        let ls = if line == 1 { ls.max(crate::parse::bom_len(self.src)) } else { ls };
+        let at = at.min(le);
+        (line, if at <= ls { 0 } else { self.src[ls..at].encode_utf16().count() })
     }
     /// `at` and the end of its line, less the white space there.
     pub fn rest(&self, at: usize) -> (usize, usize) {
         let at = at.min(self.src.len());
-        (at, at + self.src[at..self.end(self.line(at))].trim_end().len())
+        (at, at + self.src[at..self.end(self.line(at)).max(at)].trim_end().len())
     }
 }
 
@@ -341,7 +351,7 @@ impl<'a> Ranges<'a> {
         walk(p, &mut |at: Span| {
             if !at.is_none() && at.start as usize <= src.len() {
                 let line = lines.line(at.start as usize);
-                let end = at.end.min(lines.end(line) as u32);
+                let end = at.end.min(lines.end(line) as u32).max(at.start);
                 let r = &mut nodes[line - 1];
                 *r = Some(r.map_or((at.start, end), |(a, b): (u32, u32)| (a.min(at.start), b.max(end))));
             }
@@ -357,6 +367,7 @@ impl<'a> Ranges<'a> {
             let t = src[a as usize..b as usize].trim_end();
             return Some(Span::new(a as usize, a as usize + t.len()));
         }
+        let ls = if line <= 1 { ls.max(crate::parse::bom_len(src)).min(le) } else { ls };
         let text = &src[ls..le];
         let t = text.trim_start();
         let a = ls + (text.len() - t.len());

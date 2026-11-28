@@ -94,6 +94,19 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
   const rx = (dg2.items ?? []).find(d => d.source === "rx");
   check("an undeclared name is the crate's diagnostic, with its rule", rx && rx.range.start.line === at(nt, "newest = nope").line && /SCOPE|RG-/.test(rx.message), dg2.items);
 
+  // 11 CP-8h: a module saved with a byte-order mark, or with lone `\r` line ends after a line comment: the crate's diagnostic
+  // on its line and at its character in the text the client holds (LSP's lines; a mark the client keeps is a character)
+  const lspAt = (t, i) => { let line = 0, ls = 0; for (let k = 0; k < i; k++) if (t[k] === "\n" || (t[k] === "\r" && t[k + 1] !== "\n")) { line++; ls = k + 1; } return { line, character: i - ls }; };
+  for (const [name, saved] of [["a byte-order mark", "\ufeffbad = nope\nexport component Bom() {\n  <p>{bad}</p>\n}\n"], ["lone \\r line ends after a line comment", "// saved on a classic Mac\rsource n := 0\rbad = nope\rexport component Cr() {\r  <p>{bad}{n}</p>\r}\r"]]) {
+    const f = path.join(ws, `${name.replace(/\W+/g, "-")}.rx`);
+    fs.writeFileSync(f, saved);
+    const doc = await server.openTextDocument(f, "reactivescript"), held = doc.getText();
+    const ds = (await server.sendDocumentDiagnosticRequest(doc.uri)).items ?? [], d = ds.find(x => x.source === "rx");
+    const want = lspAt(held, held.indexOf("bad = nope"));
+    check(`saved with ${name}: the undeclared name on its line, at its character`, d && d.code === "UNBOUND" && d.range.start.line === want.line && d.range.start.character === want.character, { want, ds });
+    fs.rmSync(f);
+  }
+
   // another module's unsaved text is what its importers are checked against
   const other = await server.openTextDocument(path.join(ws, "main.rx"), "reactivescript");
   const clean = ((await server.sendDocumentDiagnosticRequest(other.uri)).items ?? []).filter(d => d.source === "ts" && d.severity === 1).length;

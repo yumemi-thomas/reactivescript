@@ -82,6 +82,32 @@ fn is_ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '$'
 }
 
+/// The text as the parser reads it (11 CP-8h): each lone `\r` is a line end, read as `\n` — one byte for one, so an offset
+/// into it is an offset into the text as given, and a file with lone `\r` line ends parses as the same file with `\n`
+/// ones. `\r\n` is kept (`\r` is white space before the `\n`). `ref/src/parse.ts` `lineEnds`.
+pub fn line_ends(src: &str) -> std::borrow::Cow<'_, str> {
+    let b = src.as_bytes();
+    let lone = |i: usize| b[i] == b'\r' && b.get(i + 1) != Some(&b'\n');
+    if !(0..b.len()).any(lone) {
+        return std::borrow::Cow::Borrowed(src);
+    }
+    let out: Vec<u8> = (0..b.len()).map(|i| if lone(i) { b'\n' } else { b[i] }).collect();
+    std::borrow::Cow::Owned(String::from_utf8(out).expect("one ASCII byte for another"))
+}
+/// The bytes of a leading byte-order mark (U+FEFF), 0 when there is none (11 CP-8h): the parser starts after it, no node
+/// starts in it and no column counts it, while every offset is still into the text as given.
+pub fn bom_len(src: &str) -> usize {
+    if src.starts_with('\u{feff}') {
+        3
+    } else {
+        0
+    }
+}
+/// A line terminator as JavaScript has them (where a `//` comment ends): `\n`, `\r`, U+2028, U+2029.
+fn js_line_end(c: char) -> bool {
+    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
+
 /// An expression from `start` to where the cursor is.
 fn ex(start: usize, k: ExprKind, c: &Cursor) -> Expr {
     Expr::new(k, Span::new(start, c.i))
@@ -126,7 +152,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: 0, lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new() }
+        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new() }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -168,10 +194,12 @@ impl<'a> Cursor<'a> {
     pub fn ws(&mut self, newlines: bool) {
         loop {
             let c = self.peek();
-            if c == ' ' || c == '\t' || c == '\r' || (newlines && c == '\n') {
+            // U+2028 and U+2029 end a line comment as JavaScript's line ends do, and are passed over as `\n` is; a position
+            // does not count them as lines (LSP's), CP-8h
+            if c == ' ' || c == '\t' || c == '\r' || (newlines && matches!(c, '\n' | '\u{2028}' | '\u{2029}')) {
                 self.bump();
             } else if c == '/' && self.peek_at(1) == '/' {
-                while !self.eof() && self.peek() != '\n' {
+                while !self.eof() && !js_line_end(self.peek()) {
                     self.bump();
                 }
             } else if c == '/' && self.peek_at(1) == '*' {
@@ -264,7 +292,7 @@ pub(crate) fn token_end(s: &str, i: usize) -> usize {
     let line = || s[i..].find('\n').map_or(b.len(), |j| i + j);
     match b[i] {
         b'"' | b'\'' | b'`' => quoted_end(b, i, true, &mut vec![]).unwrap_or_else(line),
-        b'/' if b.get(i + 1) == Some(&b'/') => line(),
+        b'/' if b.get(i + 1) == Some(&b'/') => s[i..].find(js_line_end).map_or(b.len(), |j| i + j),
         b'/' if b.get(i + 1) == Some(&b'*') => s[i + 2..].find("*/").map_or(b.len(), |j| i + j + 4),
         b'=' if b.get(i + 1) == Some(&b'>') => i + 2,
         c if c < 0x80 => i + 1,
@@ -445,7 +473,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
 }
 
 pub fn parse_program(src: &str) -> R<Program> {
-    let mut p = parse_program_as_written(src)?;
+    let mut p = parse_program_as_written(&line_ends(src))?;
     crate::ast::namespaces(&mut p); // MO-6d
     Ok(p)
 }
@@ -505,6 +533,7 @@ fn form_calls(c: &mut Cursor) -> R<()> {
 /// next line that starts at column 0), and a missing member name or expression is an empty one, so the rest of the file
 /// still projects. Never used to compile: `parse_program` is the language.
 pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
+    let src = &*line_ends(src);
     let mut first = Cursor::new(src);
     let _ = program(&mut first);
     let mut c = Cursor::new(src);
@@ -2382,6 +2411,7 @@ fn alias_params(tp: &str) -> Vec<(String, Option<String>)> {
 /// The aliases a declaration file declares (`export type N<P> = body`, wherever in the file), each checked whole: a word in
 /// its body, a cycle, a reference with the wrong number of type arguments is an error at its row, named or not.
 pub fn collect_aliases(src: &str) -> R<Aliases> {
+    let src = &*line_ends(src);
     let mut al = Aliases::default();
     let mut order: Vec<(String, usize)> = vec![];
     let mut c = Cursor::new(src);
@@ -2434,6 +2464,7 @@ pub fn collect_aliases(src: &str) -> R<Aliases> {
 /// MO-8j: a declaration file's rows as the parser reads them — each declaration and the line its row starts on — for
 /// strict declarations (TY-7), which hash rows by the parser, not by a text search.
 pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
+    let src = &*line_ends(src);
     let mut c = Cursor::new(src);
     let mut out = vec![];
     let mut starts = vec![];
@@ -3945,6 +3976,7 @@ pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
 }
 
 pub fn parse_stmts(src: &str) -> R<Vec<Stmt>> {
+    let src = &*line_ends(src);
     let mut c = Cursor::new(src);
     c.known = Known::All;
     let mut out = vec![];

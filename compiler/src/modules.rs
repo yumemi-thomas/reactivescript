@@ -457,6 +457,9 @@ impl Loader<'_> {
             return Ok(());
         }
         let Some(src) = (self.read)(path) else { return Ok(()) };
+        // CP-8h: the module's text as the parser reads it (a lone `\r` a `\n`, byte for byte), so that what reads it beside
+        // the tree — spans, ranges, the projection — reads the same text at the same offsets
+        let src = crate::parse::line_ends(&src).into_owned();
         let mut p = if self.recover {
             let (p, errs) = crate::parse::parse_program_recovering(&src);
             self.parse_errors.extend(errs.into_iter().map(|e| ParseError(e.0, e.1, Some(path.to_string()), e.3)));
@@ -835,7 +838,7 @@ fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, confo
     for i in (project_top(dirs, lo, read)..=dirs.len()).rev() {
         let file = dirs[..i].iter().copied().chain(std::iter::once(HOST_DECLARATION)).collect::<Vec<_>>().join("/");
         if let Some(src) = read(&file) {
-            found = Some((file, src));
+            found = Some((file, crate::parse::line_ends(&src).into_owned()));
             break;
         }
     }

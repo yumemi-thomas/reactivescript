@@ -91,6 +91,22 @@ check("a parse error fails (no projection, so TypeScript alone would pass it)", 
 const write = run({ file: "main.rx", text: t => t + "\naction wipe() { products := [] }\n" });
 check("a checker error fails, with its rule", write.status !== 0 && /main\.rx:\d+:\d+ - error WRITE_TO_NON_SOURCE: .*\(MO-2\)/.test(write.out), write);
 
+// 11 CP-8h: a module saved with a byte-order mark, CRLF or lone `\r` line ends is checked as it is saved with `\n`: a type
+// error and a checker error on the same line and column (a column on the first line does not count the mark)
+const placeOf = (r, re) => re.exec(r.out)?.slice(1).join(",");
+const firstLine = t => 'source s: number := "x"\nexport component First() {\n  <b>{s}</b>\n}\n';
+const placed = (variant = t => t) => ({
+  type: placeOf(run({ file: "cart.rx", text: t => variant(t.replace(/\r\n?/g, "\n").replace("qtyOf(p.id)", 'qtyOf("x")')) }), /cart\.rx\((\d+),(\d+)\): error TS2345/),
+  first: placeOf(run({ file: "first.rx", text: t => variant(firstLine(t)) }), /first\.rx\((\d+),(\d+)\): error TS2345/),
+  checker: placeOf(run({ file: "main.rx", text: t => variant(t.replace(/\r\n?/g, "\n") + "\naction wipe() { products := [] }\n") }), /main\.rx:(\d+):(\d+) - error WRITE_TO_NON_SOURCE/),
+});
+const asSaved = placed();
+check("(a type error on the first line is placed there)", /^1,\d+$/.test(asSaved.first ?? ""), asSaved);
+for (const [name, variant] of [["a byte-order mark", t => "\ufeff" + t], ["CRLF", t => t.replace(/\n/g, "\r\n")], ["a byte-order mark and CRLF", t => "\ufeff" + t.replace(/\n/g, "\r\n")], ["lone \\r line ends", t => t.replace(/\n/g, "\r")]]) {
+  const got = placed(variant);
+  check(`saved with ${name}: each error on the same line and column`, asSaved.type && asSaved.checker && JSON.stringify(got) === JSON.stringify(asSaved), { asSaved, got });
+}
+
 fs.writeFileSync(path.join(ws, "lib.d.rx"), "export pure fn twice(n: string): number\nexport pure fn thrice(n: number): number\n");
 const declBad = run();
 fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);

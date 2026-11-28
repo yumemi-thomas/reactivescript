@@ -171,4 +171,11 @@ function lookup(file, spec) {
 function rows(file, text) {
   return ask("rows", text === undefined ? { file } : { file, text });
 }
-module.exports = { ask, analyze, checkProgram, preludeFor, boundary, declaration, lookup, rows, wasmPath, wordsPath };
+/** LSP's character for a column the crate or rx-tsc gives on a 1-based line (11 CP-8h): their columns do not count a leading
+ *  byte-order mark (an editor shows none: VS Code takes it off the text it holds), and a client whose text still begins
+ *  with one counts it, as every position into that text does. */
+function character(text, line, column) {
+  return column + (line === 1 && text.charCodeAt(0) === 0xfeff ? 1 : 0);
+}
+
+module.exports = { character, ask, analyze, checkProgram, preludeFor, boundary, declaration, lookup, rows, wasmPath, wordsPath };

@@ -77,8 +77,9 @@ function placed(d) {
   }
   return undefined;
 }
-function lineStarts(text) { const out = [0]; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) out.push(i + 1); } return out; }
-function position(lines, at) { let lo = 0, hi = lines.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (lines[m] <= at) lo = m; else hi = m - 1; } return { line: lo + 1, column: at - lines[lo] }; }
+// lines end at `\r\n`, `\r` and `\n` (LSP's, as the crate counts them: 11 CP-8h); `bom`: a leading byte-order mark, which no column counts
+function lineStarts(text) { const out = [0]; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) out.push(i + 1); } out.bom = text.charCodeAt(0) === 0xfeff ? 1 : 0; return out; }
+function position(lines, at) { let lo = 0, hi = lines.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (lines[m] <= at) lo = m; else hi = m - 1; } return { line: lo + 1, column: at - lines[lo] - (lo === 0 ? Math.min(lines.bom ?? 0, at) : 0) }; }
 
 /** What `tsc` reports for a program, in its order: the options' errors, the syntax errors, and where there are none the
  *  program's, the globals', the types' (and the declarations', where it writes them). */

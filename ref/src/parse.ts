@@ -49,6 +49,13 @@ let viewAt = 0;
 /** The offset where a program's view begins (after its last declaration) — for tools that edit programs. */
 export function viewStart(src: string): number { parseProgram(src); return viewAt; }
 
+/** The text as the parser reads it (11 CP-8h): each lone `\r` is a line end, read as `\n` — one unit for one, so an index
+ *  into it is an index into the text as given, and a file with lone `\r` line ends parses as the same file with `\n` ones.
+ *  `\r\n` is kept (`\r` is white space before the `\n`). The crate's `line_ends`. */
+export function lineEnds(src: string): string { return src.includes("\r") ? src.replace(/\r(?!\n)/g, "\n") : src; }
+/** A line terminator as JavaScript has them (where a `//` comment ends). */
+const jsLineEnd = (c: string) => c === "\n" || c === "\r" || c === " " || c === " ";
+
 class Cursor {
   i = 0;
   typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
@@ -57,15 +64,21 @@ class Cursor {
   temps = 0;                           // `$$n`: the bound value of a destructuring whose right side is not a name (RG-4b)
   src: string;
   lineAt: number[];                    // each character's line: a line is asked for at every statement, and is not counted from the top
-  constructor(src: string) { this.src = src; let n = 1; this.lineAt = Array.from({ length: src.length + 1 }, (_, i) => src[i - 1] === "\n" ? ++n : n); }
+  // a line ends at `\n`, `\r\n` or a lone `\r`, as a position counts lines (CP-8h, LSP's); a leading byte-order mark is
+  // passed over: no node starts in it
+  constructor(src: string) {
+    this.src = src; let n = 1; this.i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
+    this.lineAt = Array.from({ length: src.length + 1 }, (_, i) => src[i - 1] === "\n" || (src[i - 1] === "\r" && src[i] !== "\n") ? ++n : n);
+  }
   get line() { return this.lineAt[Math.min(this.i, this.src.length)]; }
   eof() { return this.i >= this.src.length; }
   peek(n = 0) { return this.src[this.i + n] ?? ""; }
   ws(newlines = true) {
     for (;;) {
       const c = this.peek();
-      if (c === " " || c === "\t" || c === "\r" || (newlines && c === "\n")) this.i++;
-      else if (c === "/" && this.peek(1) === "/") { while (!this.eof() && this.peek() !== "\n") this.i++; }
+      // U+2028 and U+2029 end a line comment as JavaScript's line ends do, and are passed over as `\n` is (CP-8h)
+      if (c === " " || c === "\t" || c === "\r" || (newlines && (c === "\n" || c === " " || c === " "))) this.i++;
+      else if (c === "/" && this.peek(1) === "/") { while (!this.eof() && !jsLineEnd(this.peek())) this.i++; }
       else if (c === "/" && this.peek(1) === "*") { const j = this.src.indexOf("*/", this.i + 2); this.i = j < 0 ? this.src.length : j + 2; }
       else break;
     }
@@ -120,7 +133,7 @@ export function closes(src: string, i: number): number | undefined {
 function tokenEnd(s: string, i: number): number {
   const ch = s[i], eol = () => { const j = s.indexOf("\n", i); return j < 0 ? s.length : j; };
   if (ch === '"' || ch === "'" || ch === "`") return quotedEnd(s, i, [], true) ?? eol();
-  if (s.startsWith("//", i)) return eol();
+  if (s.startsWith("//", i)) { let j = i; while (j < s.length && !jsLineEnd(s[j])) j++; return j; }
   if (s.startsWith("/*", i)) { const j = s.indexOf("*/", i + 2); return j < 0 ? s.length : j + 2; }
   return s.startsWith("=>", i) ? i + 2 : i + 1;
 }
@@ -159,6 +172,7 @@ function parseClasses(c: Cursor): string[] | undefined {
 const KEYWORDS = new Set(["source", "effect", "component", "ref", "await", "latest", "loading", "errored", "fallback", "deferred", "action", "guess", "refresh", "affects", "if", "else", "pre", "peek", "fn", "let", "for", "in", "true", "false", "undefined", "null", "provide", "context", "use", "import", "export", "pure", "return", "type", "interface", "try", "catch", "finally", "throw", "portal"]);
 
 export function parseProgram(src: string): Program {
+  src = lineEnds(src);
   const c = new Cursor(src);
   let p: Program | undefined;
   try { p = program(c); } catch (e) { if (!c.typeArgs) throw e; }
@@ -351,6 +365,7 @@ function aliasParams(tp: string): [string, string | undefined][] {
 }
 /** The aliases a declaration file declares, each checked whole. */
 export function collectAliases(src: string): Aliases {
+  src = lineEnds(src);
   const al: Aliases = new Map(); const order: [string, number][] = []; const c = new Cursor(src);
   for (let i = 0, depth = 0; i < src.length;) {
     if (depth === 0 && src.startsWith("export", i) && (i === 0 || !wordCh(src[i - 1]))) {
@@ -369,6 +384,7 @@ export function collectAliases(src: string): Aliases {
 }
 
 export function parseDeclarations(src: string): JsDecl[] {
+  src = lineEnds(src);
   const c = new Cursor(src); const out: JsDecl[] = [];
   const al = collectAliases(src);   // MO-8x
   const hosts: [string, string, number][] = [];   // MO-11u: each `renders(H)` — the fn, H, and where the word's `(` is
@@ -1062,6 +1078,7 @@ export function parseBlock(c: Cursor): Stmt[] {
 }
 
 export function parseStmts(src: string): Stmt[] {
+  src = lineEnds(src);
   const c = new Cursor(src);
   c.known = { has: () => true } as unknown as Set<string>;             // the scope is not in sight: a comparison
   const out: Stmt[] = [];

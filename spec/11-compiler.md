@@ -664,6 +664,40 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   are not in the store; no unit needed one (the 2026-11-28 spike found
   the same: each task commits its module's `.d.ts`), and the prelude is the file
   rx-tsc writes (`node_modules/.reactivescript/prelude.d.ts`).
+- **CP-8h (positions, line ends, a byte-order mark; 2026-11-29).**
+  *A position is a byte offset into the file as it was read* — a span, a
+  mapping, a range's `offsets` — and a line and a column are computed from
+  it when one is printed (`spans.rs` `Lines`). *A line ends* at `\n`,
+  `\r\n` or a lone `\r`, as LSP counts lines: in every tool — the crate,
+  `ref/`, `rxc check`, the language server, `rx-tsc`. U+2028 and U+2029 are
+  no line ends to a position (LSP does not count them; TypeScript does,
+  and `rx-tsc` places its errors by offset). *A column* is UTF-16 code
+  units from the line's start (LSP's) and stops at the line's text: an
+  offset on a line's `\r\n` is the column past its last character, not
+  one between the `\r` and the `\n`. *The parser reads a lone `\r` as
+  `\n`* (`parse::line_ends`, `lineEnds`: one byte, or one UTF-16 unit, for
+  one, so every offset holds), so a file saved with classic Mac line ends
+  is the program saved with `\n` ones; the loader keeps the module's text
+  as the parser read it, so spans, ranges and the projection read one text
+  at one offset. *A line comment ends* at any of JavaScript's line ends —
+  `\n`, `\r`, U+2028, U+2029 — as JavaScript's and TypeScript's do (and
+  the TSX grammar tree-sitter's extends); U+2028 and U+2029 are passed
+  over between tokens where `\n` is. *A leading byte-order mark* (U+FEFF)
+  is not part of the program: the parser starts after it, so no node
+  starts in it, and no column counts it, since an editor shows none (VS
+  Code takes it off the text it holds); but it stays in the text, and
+  offsets count it, so a span is still an offset into the file as read. A
+  language server whose client holds the mark in its text counts it in
+  each character it sends (`rxc.js` `character`); the Vite plugin's scan of
+  a module's imports reads past it. Why: each of these was a bug both
+  checkers had alike, which parity cannot see — a file saved with a mark
+  was a `PARSE` error on line 1 about writes; with lone `\r` line ends every
+  diagnostic was on line 1; with lone `\r` after a leading `//` comment the
+  comment ran to the end of the file, so the module was empty and checked
+  clean (a `.d.rx` declared nothing). `ref/crate.ts --text` runs every
+  program also with a mark, with lone `\r` line ends and after a comment
+  ended by one, and holds each to the program without (the same tree,
+  lines and diagnostics, on each side).
 
 ## CP-9 — The crate's structure, a ratchet
 

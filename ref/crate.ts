@@ -91,6 +91,21 @@ function refOf(r: Req) {
   });
 }
 /** The first place two JSON values differ, as a path. */
+// --text, CP-8h: a program read with a leading byte-order mark, or with lone `\r` line ends, is the program read without:
+// the same tree with the same lines, the same diagnostics on the same lines (what both sides agreed on, held against the
+// (wide) program both agreed on); one that starts with a line comment ended by a lone `\r` is (cr) a line further down.
+const seen = new Map<string, any>();
+function sameAs(id: string, have: any, pick: (x: any) => any = x => x, entry?: string): string | null {
+  seen.set(id, have);
+  const m = / \((bom|cr|cr comment)\)$/.exec(id); if (!m) return null;
+  const base = seen.get(id.slice(0, m.index) + (m[1] === "cr comment" ? " (cr)" : " (wide)")); if (base === undefined) return null;
+  const down = (x: any): any => Array.isArray(x) ? x.map(down) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "line" && typeof v === "number" && v > 0 ? v - 1 : down(v)])) : typeof x === "string" ? x.replace(/\bline (\d+)/g, (_, n) => `line ${n - 1}`) : x;
+  // (cr comment): the entry module, and what is said about it, a line down; with no entry named, only (bom) and (cr)
+  if (m[1] === "cr comment" && entry === undefined) return null;
+  const own = (x: any) => m[1] !== "cr comment" ? pick(x) : { error: typeof x.error === "string" && !x.error.startsWith("line ") && !x.error.startsWith(entry!) ? undefined : x.error, ast: x.asts?.[entry!], diags: (x.diags ?? []).filter((d: any) => d.file === entry) };
+  const d = diff(own(base), m[1] === "cr comment" ? down(own(have)) : own(have));
+  return d && `not what the program gives without the ${m[1] === "bom" ? "byte-order mark" : m[1] === "cr" ? "lone \\r line ends" : "leading comment"}: ${d}`;
+}
 function diff(a: any, b: any, at = ""): string | null {
   if (a === b) return null;
   if (typeof a !== typeof b || a === null || b === null || typeof a !== "object" || Array.isArray(a) !== Array.isArray(b))
@@ -106,14 +121,18 @@ function diff(a: any, b: any, at = ""): string | null {
 // drawn from a fixed seed. A program is one that parses no more than the original did: what is compared is the two sides.
 if (textMode) {
   let seed = 7; const pick = (n: number) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
-  const INS = ["é", "漢", "😀", "e\u0301", "\ufeff", "\u2028", "\u00a0", "\u0085", "é\n", "\"é", "`漢", "/*é", "//é\n", "<é", "\r\n"];
+  const INS = ["é", "漢", "😀", "e\u0301", "\ufeff", "\u2028", "\u00a0", "\u0085", "é\n", "\"é", "`漢", "/*é", "//é\n", "<é", "\r\n", "\r", "//é\r"];
   const own = reqs.splice(0);
   for (const r of own) {
     const entry = r.files[r.entry]; if (entry === undefined) continue;
     const wide = (t: string) => t.replace(/(from\s*|import\s*|fetch\w*\(\s*)?"([^"\n\\]*)"/g, (m, kept, x) => kept ? m : `"é${x}漢😀"`).replace(/\/\/ /g, "// 😀é ");
     const files = (f: (t: string) => string) => ({ ...r.files, [r.entry]: f(entry) });
     reqs.push({ ...r, id: `${r.id} (wide)`, files: files(wide) }, { ...r, id: `${r.id} (crlf)`, files: files(t => wide(t).replace(/\n/g, "\r\n")) });
+    // CP-8h: a leading byte-order mark, lone `\r` line ends, and a line comment ended by one; the first two must also give
+    // what (wide) gives, on each side (sameAs, below)
+    reqs.push({ ...r, id: `${r.id} (bom)`, files: files(t => "\ufeff" + wide(t)) }, { ...r, id: `${r.id} (cr)`, files: files(t => wide(t).replace(/\n/g, "\r")) });
     if (lowerMode || projectMode) continue;
+    reqs.push({ ...r, id: `${r.id} (cr comment)`, files: files(t => ("// a comment\n" + wide(t)).replace(/\n/g, "\r")) });
     const chars = [...entry]; const cut = chars.slice(0, pick(chars.length + 1)).join("");
     const gaps = [0, entry.length]; for (let i = 1; i < entry.length; i++) if (!/^[\w$]{2}$/.test(entry.slice(i - 1, i + 1)) && (entry.slice(0, i) as any).isWellFormed()) gaps.push(i);
     const at = gaps[pick(gaps.length)], ins = INS[pick(INS.length)];
@@ -129,7 +148,7 @@ let bad = 0;
 for (const r of reqs) {
   const want = refOf(r); const { id: _, spans, ...have } = got.get(r.id) ?? {};
   const broken = textMode && / at \d+\)$/.test(r.id);   // (a line break put after a declaration's word: its span starts on the line before its name's)
-  const d = diff(want, have) ?? (!broken && spans && Object.keys(spans).length ? `spans (CP-8): ${JSON.stringify(spans).slice(0, 400)}` : null);
+  const d = diff(want, have) ?? (!broken && spans && Object.keys(spans).length ? `spans (CP-8): ${JSON.stringify(spans).slice(0, 400)}` : null) ?? sameAs(r.id, have, undefined, r.entry);
   if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); } else if (verbose) console.log(`ok   ${r.id}`);
 }
 console.log(`${reqs.length - bad}/${reqs.length} programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)`);
@@ -188,6 +207,7 @@ async function lower(): Promise<number> {
         if (d) break;
       }
     } else d = diff(want, (({ id: _, ...x }) => x)(have ?? {}));
+    if (!d) d = sameAs(r.id, have, x => x?.files ?? (({ id: _, ...y }) => y)(x ?? {}));
     if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); } else if (verbose) console.log(`ok   ${r.id}`);
   }
   console.log(`${reqs.length - bad}/${reqs.length} programs lowered alike (${compiled} compiled, ${modules} modules × universal, dom, ssr; ${mapped} source maps onto .rx checked)`);
@@ -212,7 +232,7 @@ function decodeMappings(mappings: string): [number, number, number][] {
  *  is declared (`const v$x`, `const [v$x, w$x]`) at a position mapped to its line; on dom, every element's line is mapped. */
 function checkMap(code: string, map: string | undefined, prog: any, text: string, target: string): string | null {
   if (!map) return "none";
-  const m = JSON.parse(map); const nlines = text.split("\n").length;
+  const m = JSON.parse(map); const nlines = text.split(/\r\n|\r|\n/).length;   // CP-8h: lines as a position counts them
   if (m.sourcesContent?.[0] !== text) return "sourcesContent is not the module's text";
   const toks = decodeMappings(m.mappings);
   const outside = toks.find(t => t[2] < 0 || t[2] >= nlines); if (outside) return `line ${outside[2] + 1} is past the module's ${nlines}`;
@@ -257,6 +277,8 @@ async function project(): Promise<number> {
       ?? (have.files.some((f: any) => f.unverified) ? `mappings that do not hold: ${have.files.filter((f: any) => f.unverified).map((f: any) => `${f.path} ${f.unverified}`).join(", ")}` : null)
       ?? (have.files.some((f: any) => f.misplaced?.length) ? `names mapped to another occurrence than the syntax tree's: ${have.files.filter((f: any) => f.misplaced?.length).map((f: any) => `${f.path} ${f.misplaced.length}: ${misplaced(r, f)}`).join(", ")}` : null)
       : `crate: ${JSON.stringify(have).slice(0, 300)}`;
+    const same = d ? null : sameAs(r.id, have.files, fs => fs.map((f: any) => ({ path: f.path, code: f.code, lines: f.lines })));
+    if (same) { bad++; console.log(`FAIL ${r.id}\n  ${same}`); continue; }
     if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); continue; }
     for (const f of have.files) { files++; maps += f.mappings.length; names += f.names ?? 0; ambiguous += f.ambiguous ?? 0; own += f.own_ambiguous ?? 0; }
     if (verbose) console.log(`ok   ${r.id}`);

@@ -8,6 +8,7 @@
 const fs = require("node:fs");
 const { plain, versionText } = require("./checker.js");
 const { Checker, overlay, readConfig, placed } = require("./program.js");
+const { character } = require("./rxc.js");
 
 /** @param {{ text: (file: string) => string | undefined, say: (message: string) => void }} editor `text`: an open document's */
 function typeErrors({ text, say }) {
@@ -76,8 +77,9 @@ function withTypeErrors(services, errors) {
             const uri = URI.parse(document.uri), source = context.decodeEmbeddedDocumentUri(uri)?.[0] ?? uri;
             const project = context.project.typescript;
             if (source.scheme !== "file" || !source.fsPath.endsWith(".rx") || source.fsPath.endsWith(".d.rx") || !project) return;
+            const text = document.getText();   // (the editor's: a leading byte-order mark is counted when it holds one, CP-8h)
             return errors.of(source.fsPath, project).map(d => ({
-              range: { start: { line: d.line - 1, character: d.column }, end: { line: d.end.line - 1, character: d.end.column } },
+              range: { start: { line: d.line - 1, character: character(text, d.line, d.column) }, end: { line: d.end.line - 1, character: character(text, d.end.line, d.end.column) } },
               severity: d.category === 1 ? 1 : d.category === 0 ? 2 : 4, source: "ts", code: d.code, message: d.message,
               relatedInformation: d.related.filter(r => r.file !== undefined).map(r => ({ location: { uri: URI.file(r.file).toString(), range: { start: { line: r.line - 1, character: r.column }, end: { line: r.end.line - 1, character: r.end.column } } }, message: r.message })),
             }));

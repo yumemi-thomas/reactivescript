@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**Positions: line ends and a byte-order mark** (spec/11 CP-8h; the architecture review of 2026-11-28, item 6)
+
+- **Fixed: a module saved with a byte-order mark is read** (11 CP-8h). It was a `PARSE` error on line 1 about writes in
+  `rxc check`, `ref/check.ts` and the build, while the editor showed none. The mark is passed over; offsets still count
+  it, columns do not (an editor shows none). `rx-tsc` and the language server place errors on line 1 so too.
+- **Fixed: lone `\r` line ends are line ends** (11 CP-8h). Every diagnostic of a file saved with classic Mac line ends
+  was on line 1; lines are now counted as LSP counts them (`\n`, `\r\n`, `\r`) in the crate, `ref/`, `rxc check`, the
+  language server and `rx-tsc`, and the parser reads a lone `\r` as `\n`.
+- **Fixed: a `//` comment ends at any line end** (11 CP-8h): `\r`, U+2028 and U+2029 too, as in JavaScript. A module
+  with lone `\r` line ends that began with a comment was read as empty and checked clean, and such a `.d.rx` declared
+  nothing. **Migration:** text after a U+2028 or U+2029 inside a `//` comment is now code, as JavaScript reads it.
+- **Fixed: a parse error at the end of a CRLF line is placed past the line's text**, not between its `\r` and `\n`.
+- `ref/crate.ts --text` runs every program also with a byte-order mark, with lone `\r` line ends and after a comment
+  ended by one, and holds each to the program without on each side: the two checkers agreeing is not enough here.
+
 **The review of 25a35680** (spec/09 MO-10b, MO-8x)
 
 - **Fixed: a result read by its parts is the library's own object where it is handed to JavaScript** (09 MO-10b): an

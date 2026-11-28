@@ -6,7 +6,7 @@ const path = require("node:path");
 const KIND = ["warning", "error", "suggestion", "message"], COLOR = [93, 91, 90, 94];
 const c = (n, s) => `\u001b[${n}m${s}\u001b[0m`;
 const lines = new Map();
-const lineOf = (f, n) => { if (!lines.has(f)) { try { lines.set(f, fs.readFileSync(f, "utf8").split(/\r\n|\r|\n/)); } catch { lines.set(f, []); } } return lines.get(f)[n - 1] ?? ""; };
+const lineOf = (f, n) => { if (!lines.has(f)) { try { lines.set(f, fs.readFileSync(f, "utf8").replace(/^\ufeff/, "").split(/\r\n|\r|\n/)); } catch { lines.set(f, []); } } return lines.get(f)[n - 1] ?? ""; };
 const rel = f => path.relative(process.cwd(), f).split(path.sep).join("/");
 
 function context(d, indent, color) {

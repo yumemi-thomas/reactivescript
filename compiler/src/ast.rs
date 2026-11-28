@@ -40,13 +40,19 @@ impl Span {
     pub fn is_none(&self) -> bool {
         self.start == 0 && self.end == 0
     }
-    /// The 1-based line `start` is on.
+    /// The 1-based line `start` is on, its lines ended as a position counts them (`\r\n`, `\r`, `\n`: 11 CP-8h).
     pub fn line(&self, src: &str) -> usize {
-        src.as_bytes()[..(self.start as usize).min(src.len())].iter().filter(|b| **b == b'\n').count() + 1
+        line_end_bytes(src.as_bytes()).take_while(|&i| i < self.start as usize).count() + 1
     }
     pub fn text<'a>(&self, src: &'a str) -> &'a str {
         src.get(self.start as usize..self.end as usize).unwrap_or("")
     }
+}
+
+/// The last byte of each line end of a text, as a position counts them (11 CP-8h, LSP's): `\n`, `\r\n` (its `\n`), and a
+/// `\r` alone. U+2028 and U+2029 are not line ends here (LSP does not count them; TypeScript does).
+pub fn line_end_bytes(b: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    (0..b.len()).filter(move |&i| b[i] == b'\n' || (b[i] == b'\r' && b.get(i + 1) != Some(&b'\n')))
 }
 
 /// An expression and where it was written.

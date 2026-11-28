@@ -437,6 +437,37 @@ if (mine("cold")) {   // a dependency asked for before its entry, as Vitest's `f
     pass++; console.log("✓ cold dependency: compiled from the program that holds it, or that program's diagnostics");
   } catch (e) { fail++; console.log(`✗ cold dependency: ${e.message.split("\n")[0]}`); }
 }
+if (mine("line-ends")) {   // 11 CP-8h: modules saved with a byte-order mark, CRLF or lone `\r` line ends build as the same modules saved with `\n`
+  const { default: rx } = await import(pathToFileURL(path.join(pkg, "vite.mjs")).href);
+  const root = project("line-ends", "shop/main.rx"), shop = path.join(root, "src/shop");
+  const ctx = (id, moduleId) => ({ id, moduleId, root, ssr: false, solid: { generate: "dom", hydratable: false }, addWatchFile() {} });
+  const files = readdirSync(shop).filter(f => f.endsWith(".rx")), lf = Object.fromEntries(files.map(f => [f, readFileSync(path.join(shop, f), "utf8").replace(/\r\n?/g, "\n")]));
+  const main = path.join(shop, "main.rx"), catalog = path.join(shop, "catalog.rx");
+  // the catalog asked for first (its entry found by reading the others' imports, the first line's after a byte-order mark too), then the entry
+  const build = variant => {
+    for (const f of files) writeFileSync(path.join(shop, f), variant(lf[f], f));
+    const out = { catalog: rx().compile("", ctx(catalog, `${catalog}?rx-dep`)).code, main: rx().compile("", ctx(main, main)).code };
+    writeFileSync(catalog, variant(lf["catalog.rx"] + "export bad = missingName\n", "catalog.rx"));
+    try { rx().compile("", ctx(catalog, `${catalog}?rx-dep`)); out.report = "compiled"; } catch (e) { out.report = /catalog\.rx:(\d+)/.exec(e.message)?.[1] ?? e.message.slice(0, 200); }
+    return out;
+  };
+  try {
+    const want = build(t => t);
+    if (!/^\d+$/.test(want.report)) throw new Error(`the module with an error reports ${JSON.stringify(want.report)}`);
+    for (const [name, variant, down] of [["a byte-order mark", t => "\ufeff" + t, 0], ["a byte-order mark before an import on the first line", (t, f) => "\ufeff" + (f === "catalog.rx" ? t : t.replace(/^(\/\/[^\n]*\n)+/, "")), 0], ["CRLF", t => t.replace(/\n/g, "\r\n"), 0], ["a byte-order mark and CRLF", t => "\ufeff" + t.replace(/\n/g, "\r\n"), 0], ["lone \\r", t => t.replace(/\n/g, "\r"), 0], ["a line comment ended by a lone \\r", t => ("// saved on a classic Mac\n" + t).replace(/\n/g, "\r"), 1]]) {
+      const got = build(variant);
+      if (got.catalog !== want.catalog || got.main !== want.main) throw new Error(`with ${name}, a module compiles to other code`);
+      if (got.report !== String(+want.report + down)) throw new Error(`with ${name}, the error is reported on ${JSON.stringify(got.report)}, not line ${+want.report + down}`);
+    }
+    // a dependency whose one importer imports it on its first line, after a byte-order mark: found by that import
+    const lone = path.join(root, "src/lone"); mkdirSync(lone, { recursive: true });
+    writeFileSync(path.join(lone, "a.rx"), "\ufeffimport { x } from \"./b.rx\"\nexport default component A() {\n  <p>{x}</p>\n}\n");
+    writeFileSync(path.join(lone, "b.rx"), "export x = 1\n");
+    let alone = ""; try { alone = rx().compile("", ctx(path.join(lone, "b.rx"), `${path.join(lone, "b.rx")}?rx-dep`)).code; } catch (e) { alone = e.message; }
+    if (!/export\b/.test(alone) || /no program/.test(alone)) throw new Error(`a dependency imported on the first line after a byte-order mark: ${alone.split("\n")[0].slice(0, 200)}`);
+    pass++; console.log("✓ line ends: modules saved with a byte-order mark, CRLF or lone \\r line ends compile as with \\n, and an error is on its line");
+  } catch (e) { fail++; console.log(`✗ line ends: ${e.message.split("\n")[0]}`); }
+}
 await browser.close();
 console.log(`\n${pass} pass, ${fail} fail (vite ${vite.version}, @solidjs/vite-plugin ${JSON.parse(readFileSync(path.join(pluginDir, "package.json"), "utf8")).version})`);
 process.exit(fail ? 1 : 0);

@@ -152,7 +152,7 @@ function entriesOf(file, root) {
       if (e.name === "node_modules" || e.name.startsWith(".")) continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith(".rx")) for (const [, , spec] of readFileSync(p, "utf8").matchAll(RX_IMPORT)) {
+      else if (e.name.endsWith(".rx")) for (const [, , spec] of readFileSync(p, "utf8").replace(/^\ufeff/, "").matchAll(RX_IMPORT)) {   // (an import on the first line of a file saved with a byte-order mark, 11 CP-8h)
         const dep = path.resolve(path.dirname(p), spec);
         importers.set(dep, [...(importers.get(dep) ?? []), p]);
       }

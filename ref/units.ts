@@ -742,4 +742,15 @@ export const units: [string, () => void][] = [
     const set = loadModules("/main.rx", files({ "/main.rx": "import { createRouter } from \"./r.js\"\ncomponent Z() { <b>z</b> }\ncomponent A() { <b>a</b> }\ncomponent M() { <b>m</b> }\ncomponent End() { <b>end</b> }\nQ = createRouter({ routes: [{ component: M, children: [{ component: End }] }] })\nR = createRouter({ routes: [{ component: Z, children: [{ component: M, children: [{ component: End }] }] }, { children: [{ component: End }], component: A }] })\nexport default component App() { <main><Q /><R /></main> }", "/r.d.rx": "export pure fn createRouter(config: { routes: any[] }): Component nests(children in component)" }));
     deepStrictEqual(checkModules(set).diags.map(d => [d.line, d.code, d.msg.split(" ")[0]]), [[8, "NESTED_NOT_RENDERED", "M"], [8, "NESTED_NOT_RENDERED", "Z"], [8, "NESTED_NOT_RENDERED", "A"]]);
   }],
+  ["line_ends_and_a_byte_order_mark", () => {                                            // 11 CP-8h: saved with a mark, CRLF or lone `\r`, the program saved with `\n`
+    const src = "// a module\nsource count := 0\ndoubled = count * 2\naction inc() {\n  count := count + 1\n}\nexport default component App() {\n  <p onClick={inc}>{doubled}</p>\n}\n";
+    const want = JSON.stringify(parseProgram(src));
+    for (const text of ["\ufeff" + src, src.replace(/\n/g, "\r\n"), "\ufeff" + src.replace(/\n/g, "\r\n"), src.replace(/\n/g, "\r")]) deepStrictEqual(JSON.stringify(parseProgram(text)), want);
+    deepStrictEqual(parseProgram(src.replace(/\n/g, "\r")).decls.length, 4);             // a line comment ends at a lone `\r`
+    const rows = "// declared by hand\rexport pure fn twice(n: number): number\rexport pure fn thrice(n: number): number\r";
+    deepStrictEqual(parseDeclarations(rows).length, 2);
+    deepStrictEqual(parseDeclarations("\ufeff" + rows.replace(/\r/g, "\r\n")).length, 2);
+    // U+2028 ends a line comment, as JavaScript's line ends do (and is no line to a position)
+    let refused = false; try { parseProgram("source a := 1 // a\u2028 b\n"); } catch { refused = true; } deepStrictEqual(refused, true);
+  }],
 ];

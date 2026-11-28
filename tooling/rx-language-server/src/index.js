@@ -1,7 +1,7 @@
 // The .rx language plugin for Volar (spec/11 CP-8). A `.rx` file's virtual code is its TSX projection (spec/13 TY-1c),
 // made by the crate with mappings onto the `.rx`: TypeScript's hover, definition, references, rename, completion and
 // type errors come back through them. The crate's own diagnostics (rule IDs, spec/99) are a service of their own.
-const { analyze, preludeFor } = require("./rxc");
+const { analyze, preludeFor, character } = require("./rxc");
 
 /** The page that explains a diagnostic code and its fix (the compiler's guide/diagnostics.md, one section a code). */
 const guideUrl = code => `https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#${String(code).toLowerCase()}`;
@@ -111,11 +111,11 @@ function rxDiagnostics() {
           if (source.scheme !== "file") return;
           const file = source.fsPath;
           if (!isModule(file)) return;
-          const a = analysis(file, document.getText());
+          const text = document.getText(), a = analysis(file, text);
           return (a.diagnostics ?? []).filter(d => d.range).map(d => ({
             range: {
-              start: { line: d.range.start.line - 1, character: d.range.start.column },
-              end: { line: d.range.end.line - 1, character: d.range.end.column },
+              start: { line: d.range.start.line - 1, character: character(text, d.range.start.line, d.range.start.column) },
+              end: { line: d.range.end.line - 1, character: character(text, d.range.end.line, d.range.end.column) },
             },
             severity: 1,
             source: "rx",
