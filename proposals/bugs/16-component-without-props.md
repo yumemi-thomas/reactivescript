@@ -7,7 +7,7 @@ A library that asks for a function of nothing is refused it.
 export component Saved() { <p>saved</p> }
 export default component App() { <Saved /> }
 -- file: ./use.ts
-import { Saved } from "./main.rx";
+import { Saved } from "./main.rx?rx-lib";
 declare function toast(view: () => unknown): void;
 toast(Saved);
 ```

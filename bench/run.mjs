@@ -32,7 +32,7 @@ import { here, ws, given, workspace, stage, loadRef, shareKeys, reaches, driven,
 
 /** The codes of a program that cannot be written: the grammar has no position for it (99, bin U as the parser reports
  *  it, and the habits it names), or a name resolves to nothing. */
-const UNWRITABLE = new Set(["PARSE", "ASSIGNMENT", "UNBOUND", "UNKNOWN_COMPONENT", "JS_LOCAL", "JS_FUNCTION", "JS_RETURN", "JS_API"]);
+const UNWRITABLE = new Set(["PARSE", "ASSIGNMENT", "UNBOUND", "UNKNOWN_COMPONENT", "JS_LOCAL", "JS_FUNCTION", "JS_RETURN", "JS_API", "MARKUP_AS_EXPRESSION", "TEXT_AT_TOP", "CALL_AT_TOP", "TYPE_AS_NAME"]);   // the parse errors that name a habit (spec/99) are parse errors
 
 const args = process.argv.slice(2);
 const flag = f => args.includes(f);

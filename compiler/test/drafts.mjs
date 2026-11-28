@@ -182,7 +182,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   let kept = null, threw = r.threw; try { kept = JSON.stringify(lib.sunk.lent); } catch (e) { threw = e; }
   check("a JS helper with a `draft` parameter is given the draft itself: its change is the store's", !r.refused && !threw && same(state?.items, ["b", "c", "a"]), r.refused ?? threw?.stack ?? state);
   check(`…and one without is lent a copy: what it kept reads after the revocation (${kept}), and what it changed was not the store`, !threw && kept === '["a","c","b"]', threw?.stack ?? kept);
-  check("the compiled call: the draft as it is at the `draft` parameter, `__rt.lend` at the other", /v\$moveItem\(v\$d\?\.items, 0, 2\)/.test(r.code ?? "") && /v\$sortCopy\(__rt\.lend\(v\$d\?\.items, "sortCopy"\)\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 300));
+  check("the compiled call: the draft as it is at the `draft` parameter, `__rt.lend` at the other", /v\$moveItem\(v\$d\.items, 0, 2\)/.test(r.code ?? "") && /v\$sortCopy\(__rt\.lend\(v\$d\.items, "sortCopy"\)\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 300));
 }
 {
   const r = await run("named", named);

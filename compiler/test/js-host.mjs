@@ -97,7 +97,7 @@ page.on("console", m => { if (m.type() !== "log") said.push(m.text().split("\n")
 await page.setContent("<p></p>"); await page.addScriptTag({ type: "module", content: r.outputFiles[0].text }); await page.waitForTimeout(100);
 const got = await page.evaluate(() => [window.shown, window.value, window.seen]);
 check("children of a JavaScript host, in the browser", JSON.stringify(got[0]) === JSON.stringify(want), [got[0], want]);
-check("a value prints as it did, beside a name imported for its type", got[1] === "undefined 1", got[1]);
+check("a value prints as it did, beside a name imported for its type (`undefined` as nothing, as JSX has it: 11 `show`)", got[1] === " 1", got[1]);
 check("a `ref` closure's read of a prop is a snapshot", got[2] === 1 && !said.some(s => /STRICT_READ/.test(s)), [got[2], said]);
 {
   const page = await browser.newPage(); const said = []; page.on("console", m => { if (m.type() !== "log") said.push(m.text().split("\n")[0]); }); page.on("pageerror", e => said.push(e.message));
@@ -178,7 +178,7 @@ const lib = library(kit, "kit/kit"); const text = v => renderToString(v).replace
 console.log(JSON.stringify([views(lib).map(text), text(() => createComponent(lib.Value, {}))]));`);
 const s = spawnSync(process.execPath, ["server.mjs"], { cwd: dir, encoding: "utf8", timeout: 60000 });
 const [shown, value] = s.status === 0 ? JSON.parse(s.stdout.trim().split("\n").pop()) : [];
-check("children of a JavaScript host, on the server", JSON.stringify(shown) === JSON.stringify(want) && value === "undefined 1", [shown, want, value, s.stderr.slice(-600)]);
+check("children of a JavaScript host, on the server", JSON.stringify(shown) === JSON.stringify(want) && value === " 1", [shown, want, value, s.stderr.slice(-600)]);
 // a view given to a JavaScript component that provides (RG-7a): its context is for what is in it, in the browser, on the
 // server and where the browser takes over what the server made
 {
