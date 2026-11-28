@@ -409,6 +409,10 @@ struct Gen<'p> {
     made: Vec<std::rc::Rc<Decl>>,
     /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`)
     lent: HashMap<*const Expr, String>,
+    /// MO-10f (2026-11-28): what is handed whole to JavaScript — an argument of a JS fn or of a JS value's method, a prop of
+    /// a JS component, what a JS context is provided: a result read by its parts is the library's own object there, not
+    /// the `.rx` view of it whose `ref` parts are values (`to_js`)
+    whole: HashSet<*const Expr>,
     /// MO-10i: closures written where a JS fn hands their parameters a draft, with those positions
     draft_closures: HashMap<*const Expr, Vec<usize>>,
     /// MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name →
@@ -510,6 +514,7 @@ impl<'p> Gen<'p> {
             kept: HashSet::new(),
             made: vec![],
             lent: HashMap::new(),
+            whole: HashSet::new(),
             draft_closures: HashMap::new(),
             arg_calls: HashMap::new(),
         }
@@ -1306,8 +1311,35 @@ impl<'p> Gen<'p> {
         }
         self.reg(name, kv)
     }
+    /// MO-10f: what is handed whole to JavaScript, and the lists and records written there around it.
+    fn to_js(&mut self, a: &Expr) {
+        self.whole.insert(a as *const Expr);
+        match &a.k {
+            ExprKind::Arr(items) => items.iter().filter(|i| !matches!(i.k, ExprKind::Spread(_))).for_each(|i| self.to_js(i)),
+            ExprKind::Rec(fields) => fields.iter().for_each(|f| if let Field::Kv { v, .. } = f { self.to_js(v) }),
+            _ => {}
+        }
+    }
+    /// MO-10f: whether a call's callee is JavaScript's — a JS fn, or a method of a value that came from JavaScript (a JS
+    /// import, a library's result, read along a path).
+    fn js_callee(&self, f: &Expr, env: Env) -> bool {
+        let mut r = f;
+        if matches!(r.k, ExprKind::Id(_)) {
+            return matches!(&r.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.js_fn));
+        }
+        if !matches!(r.k, ExprKind::Member { .. } | ExprKind::Index { .. }) {
+            return false;
+        }
+        while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
+            r = o;
+        }
+        matches!(&r.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.js_fn || b.inst.is_some()))
+    }
     fn value(&mut self, d: &Decl, env: Env) -> R<Vec<S>> {
         if let Decl::Provide { name, e, .. } = d {
+            if self.lookup(env, name).is_some_and(|b| b.js_fn) {
+                self.to_js(e); // MO-10f: a JS context's value is read by JavaScript
+            }
             let b = if let ExprKind::Id(n) = &e.k { self.lookup(env, n) } else { None };
             let src = b.as_ref().filter(|b| b.kind == Kind::Src);
             // RG-7b: a `use` of its own context, written in what it is given, is what is above it: read before it is provided
@@ -2051,7 +2083,11 @@ impl<'p> Gen<'p> {
         let sub = Ctx { tail: false, ..ctx.clone() };
         Ok(match &e.k {
             ExprKind::Lit(l) => lit(l),
-            ExprKind::Id(n) => self.reference(n, env, ctx)?,
+            ExprKind::Id(n) => match self.lookup(env, n).filter(|b| self.whole.contains(&(e as *const Expr)) && b.shape.as_ref().is_some_and(|sh| sh.has_ref() && matches!(sh, FShape::Items(_) | FShape::Fields(_)))).and_then(|b| b.inst) {
+                // MO-10f: the library's own object
+                Some(inst) => id(inst),
+                None => self.reference(n, env, ctx)?,
+            },
             ExprKind::Pre { name, init } => {
                 let i = match init {
                     Some(i) => self.expr(i, env, &sub)?,
@@ -2222,6 +2258,17 @@ impl<'p> Gen<'p> {
                                 self.lent.insert(a as *const Expr, n.clone());
                             }
                         }
+                    }
+                }
+                // MO-10f: handed whole to JavaScript; a method of a result read by its parts is called on the library's object
+                if self.js_callee(f, env) {
+                    for a in args {
+                        self.to_js(a);
+                    }
+                }
+                if let ExprKind::Member { o, .. } = &f.k {
+                    if matches!(o.k, ExprKind::Id(_)) {
+                        self.whole.insert(&**o as *const Expr);
                     }
                 }
                 self.raw.insert(&**f as *const Expr);
@@ -2764,6 +2811,12 @@ impl<'p> Gen<'p> {
                     (None, None) => unreachable!(),
                 };
                 let mut xs = vec![];
+                if shape == Some(FShape::Comp) {
+                    // MO-10f: a JS component's props are handed to JavaScript
+                    for a in attrs {
+                        self.to_js(&a.e);
+                    }
+                }
                 for a in attrs {
                     // MO-11t: a component given by name to a prop typed `View` is applied there, with no arguments: the
                     // element, made where the library reads the prop (JSX's `fallback={<Empty />}`, a getter)

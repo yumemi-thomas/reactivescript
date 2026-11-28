@@ -573,7 +573,7 @@ export class Oracle {
         return ab && (ab.k === "sig" || ab.k === "memo" || ab.k === "store") ? ab.get : createMemo(() => this.ev(a, scope));
       });
       const r = b.f(...args) as any; const shape = b.shape;
-      const bind = typeof shape === "string" ? bindPart(r, shape) : { k: "memo" as const, get: (() => { const o: any = "items" in shape ? [] : {}; for (const [k, p] of "items" in shape ? shape.items.map((p, i) => [i, p] as const) : shape.fields) Object.defineProperty(o, k, { get: () => p === "ref" ? r[k]() : r[k], enumerable: true }); return () => o; })() };   // R-f-5, MO-10f: each part read where it is read (compile/rt.ts `lazy`)
+      const bind = typeof shape === "string" ? bindPart(r, shape) : { k: "memo" as const, get: (() => { const o: any = "items" in shape ? [] : {}; const bound = new Map<unknown, [any, any]>(); for (const [k, p] of "items" in shape ? shape.items.map((p, i) => [i, p] as const) : shape.fields) Object.defineProperty(o, k, { get: () => p === "ref" ? r[k]() : typeof r[k] === "function" ? (bound.get(k)?.[0] === r[k] ? bound.get(k)![1] : (bound.set(k, [r[k], r[k].bind(r)]), bound.get(k)![1])) : r[k], enumerable: true }); return () => o; })() };   // R-f-5, MO-10f: each part read where it is read (compile/rt.ts `lazy`)
       this.instances.set(bind, { r, shape }); scope.vars.set(d.name, bind); return true;
     }
     if ((e.k === "index" && e.i.k === "lit") || e.k === "member") {
@@ -683,8 +683,13 @@ export class Oracle {
         let f: any, self: any;
         if (e.f.k === "id" && this.lang(e.f.name, scope, env) === "until") { const p = e.args[0]; if (p?.k !== "fn") throw new Error("UNTIL_PREDICATE"); return until(() => this.ev(p.body, scope, env)); }   // AC-6: Solid's until
         if (e.f.k === "id" && ["onSettled", "onFlush"].includes(this.lang(e.f.name, scope, env)!)) { const cb = this.ev(e.args[0], scope, env) as () => void; return (e.f.name === "onSettled" ? onSettled : onFlush)(cb); }   // EF-7, EF-8: Solid's own
-        if (e.f.k === "member") { self = this.ev(e.f.o, scope, env); f = self == null ? undefined : self[e.f.p]; } else f = this.ev(e.f, scope, env);
-        const args = e.args.map(a => this.ev(a, scope, env));
+        // MO-10f: a result read by its parts is the library's own object where it is handed to JavaScript, and a method is
+        // called on that object
+        const own = (x: Expr) => { if (x.k !== "id" || env?.has(x.name)) return undefined; const b = scope.lookup(x.name); const i = b && this.instances.get(b); return i && typeof i.shape === "object" && ("items" in i.shape ? i.shape.items : i.shape.fields.map(f => f[1])).includes("ref") ? i : undefined; };
+        if (e.f.k === "member") { const i = own(e.f.o); self = i ? i.r : this.ev(e.f.o, scope, env); f = self == null ? undefined : self[e.f.p]; } else f = this.ev(e.f, scope, env);
+        let root = e.f; while (root.k === "member" || root.k === "index") root = root.o;
+        const rb = root.k === "id" && !env?.has(root.name) ? scope.lookup(root.name) : undefined, toJs = !!rb && (rb.k === "jfn" || this.instances.has(rb));
+        const args = e.args.map(a => (toJs && own(a)?.r) || this.ev(a, scope, env));
         if (f === BUILTINS.fetch) { const fl = this.flight(String(args[0])); return process.env.ORACLE_PROMISES ? fl.first : fl; }
         while (Array.isArray(f) && f.length === 1 && isView(f) && typeof f[0] === "function") f = f[0]();   // RG-4c, a function prop: the children are one closure, as JSX passes it
         if (typeof f !== "function") throw new Error("call of non-function");

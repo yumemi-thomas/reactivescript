@@ -230,5 +230,47 @@ at.querySelector("p").click(); flush(); seen.push(at.textContent, ${how === "hyd
   const missing = ["bare.d.ts", "bare.js", "deep.d.ts", "rows.d.ts", "rows.d.rx"].filter(x => !existsSync(path.join(pkg, "dist", x)));
   check("rx-lib ships what a package imports for its types alone", b.ok && !missing.length, [b.problems, missing]);
 }
+// MO-10f (2026-11-28): a result read by its parts, whose `ref` part is a value to `.rx`, is the library's own object where it
+// is handed whole to JavaScript — a JS fn's argument, inside a record given to one, a JS component's prop — and a method
+// of it keeps its `this`, called on the name or read through the `.rx` view (`[picker][0].label()`). The view was handed
+// over (`p.files is not a function`, found by the review of 25a35680) and `lazy` read a method off the object unbound
+// (`n=undefined`). On the server and in the browser.
+{
+  writeFileSync(path.join(dir, "acc.js"), `import { createSignal } from "solid-js";
+class Picker { constructor() { const [f] = createSignal(["a.png"]); this.files = f; this.n = 5; } label() { return "n=" + this.n; } }
+export function createPicker() { return new Picker(); }
+export function describe(p) { return p.files().length + " via helper"; }
+export function nested(o) { return o.p.files()[0]; }
+export const Shown = props => () => props.p.files().join(",");
+`);
+  writeFileSync(path.join(dir, "acc.d.rx"), `export fn createPicker(): { files: ref string[]; label: () => string } instantiates
+export pure fn describe(p: { files: () => string[] }): string
+export pure fn nested(o: { p: { files: () => string[] } }): string
+export component Shown(props: { p: { files: () => string[] } })
+`);
+  writeFileSync(path.join(dir, "parts.rx"), `import { createPicker, describe, nested, Shown } from "./acc.js"
+export component Parts() {
+  picker = createPicker()
+  <p>{picker.files.length}|{describe(picker)}|{nested({ p: picker })}|{picker.label()}|{[picker][0].label()}|<Shown p={picker} /></p>
+}
+`);
+  for (const target of ["dom", "ssr"]) for (const m of Object.values(JSON.parse(execFileSync(rxc, ["app", path.join(dir, "parts.rx"), "--lib", "--target", target], { encoding: "utf8" })).modules)) writeFileSync(path.join(dir, `parts.${target}.mjs`), m.code);
+  const want = "1|1 via helper|a.png|n=5|n=5|a.png";
+  writeFileSync(path.join(dir, "parts-server.mjs"), `import kit from "./parts.ssr.mjs"; import { library } from "@reactivescript/runtime"; import { createComponent } from "solid-js"; import { renderToString } from "@solidjs/web";
+console.log(renderToString(() => createComponent(library(kit, "kit/parts").Parts, {})).replace(/<!--.*?-->|<[^>]*>/g, ""));`);
+  const out = spawnSync(process.execPath, ["parts-server.mjs"], { cwd: dir, encoding: "utf8", timeout: 60000 });
+  check("a result read by its parts, handed whole to JavaScript (MO-10f): on the server", out.stdout.trim() === want, [out.stdout.trim(), out.stderr.slice(-600)]);
+  const browser = await req("playwright").chromium.launch();
+  for (const mode of ["development", "production"]) {
+    const r = await build({ stdin: { resolveDir: dir, contents: `import kit from "./parts.dom.mjs"; import { library } from "@reactivescript/runtime"; import { createComponent, flush } from "solid-js"; import { render } from "@solidjs/web";
+const at = document.createElement("div"); render(() => createComponent(library(kit, "kit/parts").Parts, {}), at); flush(); window.parts = at.textContent;` }, bundle: true, write: false, format: "esm", conditions: ["browser", mode] });
+    const page = await browser.newPage(); const said = []; page.on("console", m => { if (m.type() !== "log") said.push(m.text().split("\n")[0]); }); page.on("pageerror", e => said.push(e.message));
+    await page.setContent("<p></p>"); await page.addScriptTag({ type: "module", content: r.outputFiles[0].text }); await page.waitForTimeout(100);
+    const got = await page.evaluate(() => window.parts);
+    check(`a result read by its parts, handed whole to JavaScript (MO-10f): ${mode}, in the browser`, got === want && !said.length, [got, said]);
+    await page.close();
+  }
+  await browser.close();
+}
 console.log(fail ? `${fail} failed` : "ok");
 process.exit(fail ? 1 : 0);

@@ -653,6 +653,25 @@ export component Search(props: { start: boolean, q: string }) {
     object; one with a `ref` part is wrapped, to call the accessor where the
     part is read. Only the return and its tuple or object parts, one level,
     are declared; an accessor nested deeper is a value.
+  - *Handed whole to JavaScript, it is the library's own object (2026-11-28).*
+    The wrapper is `.rx`'s view of the result; JavaScript is given what the
+    library made. A name bound to a result read by its parts, written whole
+    where JavaScript reads it — an argument of a JS fn, or of a method of a
+    value that came from JavaScript (a JS import, a library's result, read
+    along a path), a list or a record written in such an argument, a prop of
+    a JS component, what a JS context is provided — is the library's object,
+    whose `ref` part is its accessor again: `describe(picker)` hands over
+    `picker` as `createFilePicker` made it, as the `.d.rx` row of `describe`
+    (`p: FilePicker`, or `{ files: () => … }`) and the JavaScript expect.
+    A method of such a result is called on the library's object, so its
+    `this` is the object (`picker.label()`); one read through the wrapper
+    some other way (`[picker][0].label()`) is the library's method bound to
+    its object. Anywhere else — an `.rx` fn's or component's argument, an
+    equation, a view — the name is the wrapper. It handed the wrapper over
+    (`TypeError: p.files is not a function`, a crash every gate passed, and
+    `this.n` undefined in a method), found by the review of 25a35680
+    (4f21683e made the wrapper); compiler/test/js-host.mjs, on the server
+    and in both browser builds.
   - TypeScript's `readonly` is a modifier: `readonly [ref T, …]` is a tuple
     and `{ readonly width: number }` has the field `width`.
 - **MO-10c (Where a package's declaration is).** Beside the file the import

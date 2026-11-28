@@ -428,7 +428,8 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createMemo(named(name, fn) as any, opts as any) as Acc,
     /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
      *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
-    lazy: (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; for (const k of keys) Object.defineProperty(o, k, { get: () => refs.includes(k) ? r[k]() : r[k], enumerable: true }); return () => o; },
+    // MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
+    lazy: (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; const bound = new Map<string | number, [unknown, unknown]>(); for (const k of keys) Object.defineProperty(o, k, { get: () => { if (refs.includes(k)) return r[k](); const v = r[k]; if (typeof v !== "function") return v; let b = bound.get(k); if (!b || b[0] !== v) bound.set(k, b = [v, v.bind(r)]); return b[1]; }, enumerable: true }); return () => o; },
     /** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
      *  library's own object, which it may take back when its callback returns (`copyOf`). */
     copy: (v: unknown): unknown => copyOf(v, new Map()),

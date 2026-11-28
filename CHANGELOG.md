@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**The review of 25a35680** (spec/09 MO-10b, MO-8x)
+
+- **Fixed: a result read by its parts is the library's own object where it is handed to JavaScript** (09 MO-10b): an
+  argument of a JS fn or method, a prop of a JS component, a JS context's value. It was `.rx`'s wrapper, whose `ref`
+  parts are values, so `describe(picker)` crashed at run time (`p.files is not a function`) with every gate passing.
+- **Fixed: a method of such a result keeps its `this`** (`picker.label()` rendered `n=undefined`), in the browser's,
+  the server's and the scenario runtime.
+
 **Development builds: keys and hot replacement** (spec/14; solidjs/reactivescript#99 and #100's ideas, re-implemented)
 
 - **Added: an edit under `vite dev` replaces the program in place and keeps its state** (14 DEV-3). The entry is a hot
