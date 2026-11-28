@@ -404,6 +404,169 @@ pub struct Program {
     pub names: Vec<Span>,
 }
 
+// ---------------------------------------------------------------- the tree walker
+/// A node of the tree, as the reference walks it generically (`Object.values`): an expression, a statement, a
+/// declaration, markup. The one walker of the typed tree: what a pass asks of every node is a `match` on it, and
+/// `children` the way down — no copy of the tree as data (rsvelte P5).
+#[derive(Clone, Copy)]
+pub enum Node<'a> {
+    E(&'a Expr),
+    S(&'a Stmt),
+    D(&'a Decl),
+    M(&'a Markup),
+}
+/// The children of a node in the order `Object.values` gives them over `to_json` (its keys' order); `paths`: also a
+/// write's target path (an object without `k`, which only a walk over every value reaches).
+pub fn children<'a>(n: Node<'a>, paths: bool) -> Vec<Node<'a>> {
+    let mut out = vec![];
+    let ss = |out: &mut Vec<Node<'a>>, ss: &'a [Stmt]| out.extend(ss.iter().map(Node::S));
+    match n {
+        Node::E(e) => match &e.k {
+            ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
+            ExprKind::Bin { l, r, .. } => out.extend([Node::E(l), Node::E(r)]),
+            ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) => out.push(Node::E(e)),
+            ExprKind::Pre { init, .. } => out.extend(init.iter().map(|x| Node::E(x))),
+            ExprKind::Await { e, init, .. } => {
+                out.push(Node::E(e));
+                out.extend(init.iter().map(|x| Node::E(x)));
+            }
+            ExprKind::If { c, t, f } => out.extend([Node::E(c), Node::E(t), Node::E(f)]),
+            ExprKind::Tpl(parts) => out.extend(parts.iter().filter_map(|p| if let TplPart::Expr(e) = p { Some(Node::E(e)) } else { None })),
+            ExprKind::Member { o, .. } => out.push(Node::E(o)),
+            ExprKind::Index { o, i, .. } => out.extend([Node::E(o), Node::E(i)]),
+            ExprKind::Call { f, args, .. } => {
+                out.push(Node::E(f));
+                out.extend(args.iter().map(Node::E));
+            }
+            ExprKind::Arr(items) => out.extend(items.iter().map(Node::E)),
+            ExprKind::Rec(fields) => out.extend(fields.iter().map(|f| match f {
+                Field::Kv { v, .. } => Node::E(v),
+                Field::Spread(e) => Node::E(e),
+            })),
+            ExprKind::Fn { body, stmts, .. } => {
+                out.push(Node::E(body));
+                if let Some(s) = stmts {
+                    ss(&mut out, s);
+                }
+            }
+            ExprKind::Draft { seed, body } => {
+                out.push(Node::E(seed));
+                ss(&mut out, body);
+            }
+            ExprKind::Catch { e, alt, .. } => out.extend([Node::E(e), Node::E(alt)]),
+            ExprKind::ServerFn { body, .. } => ss(&mut out, body),
+        },
+        Node::S(s) => match &s.k {
+            StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                if paths {
+                    out.extend(target.path.iter().filter_map(|p| if let PathSeg::Expr(x) = p { Some(Node::E(x)) } else { None }));
+                }
+                out.push(Node::E(e));
+            }
+            StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) => out.push(Node::E(e)),
+            StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
+            StmtKind::Action(body) => ss(&mut out, body),
+            StmtKind::Sif { c, t, f } => {
+                out.push(Node::E(c));
+                ss(&mut out, t);
+                ss(&mut out, f);
+            }
+            StmtKind::For { e, body, .. } => {
+                out.push(Node::E(e));
+                ss(&mut out, body);
+            }
+            StmtKind::Return(e) => out.extend(e.iter().map(Node::E)),
+            StmtKind::Try { body, handler, fin, .. } => {
+                ss(&mut out, body);
+                if let Some(h) = handler {
+                    ss(&mut out, h);
+                }
+                if let Some(f) = fin {
+                    ss(&mut out, f);
+                }
+            }
+        },
+        Node::D(d) => match d {
+            Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => out.push(Node::E(e)),
+            Decl::Import { .. } | Decl::TypeDecl { .. } => {}
+            Decl::Error { msg, .. } => out.extend(msg.iter().map(Node::E)),
+            Decl::Effect { inputs, body, .. } => {
+                out.extend(inputs.iter().map(Node::E));
+                ss(&mut out, body);
+            }
+            Decl::Fn { decls, tail, .. } => {
+                out.extend(decls.iter().map(Node::D));
+                out.push(Node::E(tail));
+            }
+            Decl::Component { decls, view, .. } => {
+                out.extend(decls.iter().map(Node::D));
+                out.extend(view.iter().map(Node::M));
+            }
+            Decl::Action { body, .. } | Decl::Server { body, .. } => ss(&mut out, body),
+            Decl::Context { dflt, .. } => out.extend(dflt.iter().map(Node::E)),
+        },
+        Node::M(m) => {
+            let ms = |out: &mut Vec<Node<'a>>, ms: &'a [Markup]| out.extend(ms.iter().map(Node::M));
+            let ds = |out: &mut Vec<Node<'a>>, ds: &'a [Decl]| out.extend(ds.iter().map(Node::D));
+            match &m.kind {
+                MarkupKind::El { attrs, children, .. } => {
+                    out.extend(attrs.iter().map(|a| Node::E(&a.e)));
+                    ms(&mut out, children);
+                }
+                MarkupKind::Read(e) => out.push(Node::E(e)),
+                MarkupKind::Text(_) | MarkupKind::Style(_) => {}
+                MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
+                    out.push(Node::E(c));
+                    ms(&mut out, t);
+                    ds(&mut out, t_decls);
+                    ms(&mut out, f);
+                    ds(&mut out, f_decls);
+                }
+                MarkupKind::Mview { decls, body, .. } => {
+                    ds(&mut out, decls);
+                    ms(&mut out, body);
+                }
+                MarkupKind::Mfor { xs, decls, body, .. } => {
+                    out.push(Node::E(xs));
+                    ds(&mut out, decls);
+                    ms(&mut out, body);
+                }
+                MarkupKind::Loading { on, fallback, decls, body } => {
+                    out.extend(on.iter().map(Node::E));
+                    ms(&mut out, fallback);
+                    ds(&mut out, decls);
+                    ms(&mut out, body);
+                }
+                MarkupKind::Errored { fallback, decls, body, .. } => {
+                    ms(&mut out, fallback);
+                    ds(&mut out, decls);
+                    ms(&mut out, body);
+                }
+                MarkupKind::Portal { to, decls, body } => {
+                    out.extend(to.iter().map(Node::E));
+                    ds(&mut out, decls);
+                    ms(&mut out, body);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A program's top nodes, in `to_json`'s order: its declarations, then its view.
+pub fn program_nodes(p: &Program) -> impl Iterator<Item = Node<'_>> {
+    p.decls.iter().map(Node::D).chain(p.view.iter().map(Node::M))
+}
+/// Whether `n` or a node anywhere in it (closures, a write's path) is one `f` says: what a search of the printed tree for
+/// `"k":"…"` found.
+pub fn any_node(n: Node, f: &dyn Fn(Node) -> bool) -> bool {
+    f(n) || children(n, true).into_iter().any(|c| any_node(c, f))
+}
+/// An `await` anywhere in it, closures included (`JSON.stringify(x).includes('"k":"await"')`).
+pub fn has_await(n: Node) -> bool {
+    any_node(n, &|n| matches!(n, Node::E(Expr { k: ExprKind::Await { .. }, .. })))
+}
+
 // ---------------------------------------------------------------- every expression of a program, with its scope, to change in place
 
 /// Calls `f` on every expression of the program, each before the expressions inside it (as `f` left it), with the names
@@ -470,7 +633,7 @@ pub fn fns_mut(p: &mut Program, d: &mut dyn FnMut(&mut Decl)) {
 /// makes anything. Whether one of them is a call that instantiates is the loader's to see (`modules::name_locals`).
 pub fn names_only(d: &Decl) -> bool {
     let Decl::Fn { params, decls, tail, .. } = d else { return false };
-    if decls.is_empty() || params.iter().any(|p| p.r#ref) || !decls.iter().all(|d| matches!(d, Decl::Eq { deferred: false, key: None, .. } | Decl::TypeDecl { .. })) || std::iter::once(tail).chain(decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e) } else { None })).any(|e| reads_context(crate::check::Node::E(e))) {
+    if decls.is_empty() || params.iter().any(|p| p.r#ref) || !decls.iter().all(|d| matches!(d, Decl::Eq { deferred: false, key: None, .. } | Decl::TypeDecl { .. })) || std::iter::once(tail).chain(decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e) } else { None })).any(|e| reads_context(Node::E(e))) {
         return false;
     }
     let mut ok = true;
@@ -482,7 +645,6 @@ pub fn names_only(d: &Decl) -> bool {
 /// whether it is read in one place and not in a closure, so that its expression can stand there (E-3: it is then evaluated
 /// when that place is, as in the one-line form). The others are shared: evaluated at most once for a call.
 pub fn locals_of<'a>(decls: &'a [Decl], tail: &'a Expr) -> Vec<(&'a str, &'a Expr, bool)> {
-    use crate::check::Node;
     struct W<'a> {
         eqs: HashMap<&'a str, &'a Expr>,
         seen: HashMap<&'a str, usize>,
@@ -509,7 +671,7 @@ pub fn locals_of<'a>(decls: &'a [Decl], tail: &'a Expr) -> Vec<(&'a str, &'a Exp
                 }
                 inner |= matches!(e.k, ExprKind::Fn { .. });
             }
-            for c in crate::check::children(n, true) {
+            for c in children(n, true) {
                 self.go(c, inner);
             }
         }
@@ -1103,11 +1265,10 @@ impl Program {
 }
 
 /// A context read anywhere in it (`use c`, RG-7b).
-fn reads_context(n: crate::check::Node) -> bool {
-    use crate::check::Node;
+fn reads_context(n: Node) -> bool {
     matches!(n, Node::E(Expr { k: ExprKind::Use(_), .. }))
         || matches!(n, Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) if target.is_ctx())
-        || crate::check::children(n, true).into_iter().any(reads_context)
+        || children(n, true).into_iter().any(reads_context)
 }
 /// E-9, RG-6: a call of a fn happens once, where it is written — it has a `ref` parameter, its body declares, or it reads
 /// a context (RG-7b: the provision above the region of the call, as MO-12b's `uses(c)` on a JS fn).
@@ -1116,7 +1277,7 @@ pub fn instantiates(params: &[Param], decls: &[Decl], tail: &Expr, named: bool) 
 }
 /// RG-6a: its call is a region of its own.
 pub fn has_region(decls: &[Decl], tail: &Expr, named: bool) -> bool {
-    !named && !decls.is_empty() || reads_context(crate::check::Node::E(tail))
+    !named && !decls.is_empty() || reads_context(Node::E(tail))
 }
 /// E-9: what makes it instantiate, for a message (bug 22): its first `ref` parameter, its first declaration, or a context.
 pub fn instantiates_why(params: &[Param], decls: &[Decl]) -> String {
@@ -1141,8 +1302,8 @@ pub fn instantiates_why(params: &[Param], decls: &[Decl]) -> String {
     }
 }
 
-fn reads_own(n: crate::check::Node, me: &str) -> bool {
-    matches!(n, crate::check::Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if name == me) || crate::check::children(n, true).into_iter().any(|c| reads_own(c, me))
+fn reads_own(n: Node, me: &str) -> bool {
+    matches!(n, Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if name == me) || children(n, true).into_iter().any(|c| reads_own(c, me))
 }
 /// C-2: the places of an equation that builds on its own last value (`pre self`) whose value the result may hold: an item,
 /// a field, an arm, an argument, what a draft's write gives. A whole store held there is a copy (`kept`), as a write of its
@@ -1180,7 +1341,7 @@ pub fn kept_parts<'a>(e: &'a Expr, me: &str) -> Vec<&'a Expr> {
         }
     }
     let mut out = vec![];
-    if reads_own(crate::check::Node::E(e), me) {
+    if reads_own(Node::E(e), me) {
         go(e, &mut out);
     }
     out

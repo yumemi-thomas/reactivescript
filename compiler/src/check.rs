@@ -563,6 +563,7 @@ fn snapshot_reads<'a>(n: Node<'a>, caught: bool, locals: &mut HashSet<String>, o
             }
             _ => {}
         },
+        Node::D(_) | Node::M(_) => {}
     }
     for c in children(n, false) {
         snapshot_reads(c, caught, locals, out);
@@ -605,6 +606,7 @@ fn prop_snapshot_reads<'a>(n: Node<'a>, caught: bool, locals: &mut HashSet<Strin
             }
             _ => {}
         },
+        Node::D(_) | Node::M(_) => {}
     }
     for c in children(n, false) {
         prop_snapshot_reads(c, caught, locals, out);
@@ -758,87 +760,6 @@ fn probe_root(e: &Expr) -> Option<&str> {
         _ => None,
     }
 }
-/// A node the reference walks generically (`Object.values`): an expression, or a statement inside one.
-#[derive(Clone, Copy)]
-pub(crate) enum Node<'a> {
-    E(&'a Expr),
-    S(&'a Stmt),
-}
-/// The children of a node in the order `Object.values` gives them; `paths`: also a write's target path (an object without
-/// `k`, which only a walk over every value reaches).
-pub(crate) fn children<'a>(n: Node<'a>, paths: bool) -> Vec<Node<'a>> {
-    let mut out = vec![];
-    let ss = |out: &mut Vec<Node<'a>>, ss: &'a [Stmt]| out.extend(ss.iter().map(Node::S));
-    match n {
-        Node::E(e) => match &e.k {
-            ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
-            ExprKind::Bin { l, r, .. } => out.extend([Node::E(l), Node::E(r)]),
-            ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) => out.push(Node::E(e)),
-            ExprKind::Pre { init, .. } => out.extend(init.iter().map(|x| Node::E(x))),
-            ExprKind::Await { e, init, .. } => {
-                out.push(Node::E(e));
-                out.extend(init.iter().map(|x| Node::E(x)));
-            }
-            ExprKind::If { c, t, f } => out.extend([Node::E(c), Node::E(t), Node::E(f)]),
-            ExprKind::Tpl(parts) => out.extend(parts.iter().filter_map(|p| if let TplPart::Expr(e) = p { Some(Node::E(e)) } else { None })),
-            ExprKind::Member { o, .. } => out.push(Node::E(o)),
-            ExprKind::Index { o, i, .. } => out.extend([Node::E(o), Node::E(i)]),
-            ExprKind::Call { f, args, .. } => {
-                out.push(Node::E(f));
-                out.extend(args.iter().map(Node::E));
-            }
-            ExprKind::Arr(items) => out.extend(items.iter().map(Node::E)),
-            ExprKind::Rec(fields) => out.extend(fields.iter().map(|f| match f {
-                Field::Kv { v, .. } => Node::E(v),
-                Field::Spread(e) => Node::E(e),
-            })),
-            ExprKind::Fn { body, stmts, .. } => {
-                out.push(Node::E(body));
-                if let Some(s) = stmts {
-                    ss(&mut out, s);
-                }
-            }
-            ExprKind::Draft { seed, body } => {
-                out.push(Node::E(seed));
-                ss(&mut out, body);
-            }
-            ExprKind::Catch { e, alt, .. } => out.extend([Node::E(e), Node::E(alt)]),
-            ExprKind::ServerFn { body, .. } => ss(&mut out, body),
-        },
-        Node::S(s) => match &s.k {
-            StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
-                if paths {
-                    out.extend(target.path.iter().filter_map(|p| if let PathSeg::Expr(x) = p { Some(Node::E(x)) } else { None }));
-                }
-                out.push(Node::E(e));
-            }
-            StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) => out.push(Node::E(e)),
-            StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
-            StmtKind::Action(body) => ss(&mut out, body),
-            StmtKind::Sif { c, t, f } => {
-                out.push(Node::E(c));
-                ss(&mut out, t);
-                ss(&mut out, f);
-            }
-            StmtKind::For { e, body, .. } => {
-                out.push(Node::E(e));
-                ss(&mut out, body);
-            }
-            StmtKind::Return(e) => out.extend(e.iter().map(Node::E)),
-            StmtKind::Try { body, handler, fin, .. } => {
-                ss(&mut out, body);
-                if let Some(h) = handler {
-                    ss(&mut out, h);
-                }
-                if let Some(f) = fin {
-                    ss(&mut out, f);
-                }
-            }
-        },
-    }
-    out
-}
-
 // ---------------------------------------------------------------- free names
 /// Free identifiers of an expression (`pre:x` for `pre x`), minus names bound inside it.
 pub(crate) fn free_names(e: &Expr, bound: &HashSet<String>, out: &mut IndexSet<String>) {
@@ -1176,6 +1097,7 @@ fn param_uses<'e>(n: Node<'e>, p: &str, tail: bool, prim: bool, u: &mut ParamUse
             }
             _ => children(n, true).into_iter().for_each(|k| param_uses(k, p, false, false, u)),
         },
+        Node::D(_) | Node::M(_) => children(n, true).into_iter().for_each(|k| param_uses(k, p, false, false, u)),
     }
 }
 /// Every provision a program writes, by its context's name, and every name it declares by `action`: read from the text.
@@ -12288,7 +12210,7 @@ impl<'a> Checker<'a> {
                 out.cls.insert(self.class_of(x, env, bound));
                 return out;
             }
-            Node::S(_) => {
+            Node::S(_) | Node::D(_) | Node::M(_) => {
                 for c in children(n, false) {
                     let f = self.fails_node(c, env, imp, bound);
                     out.add(f);

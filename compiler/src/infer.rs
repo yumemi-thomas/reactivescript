@@ -154,15 +154,15 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
         seen: HashSet<*const Expr>,
     }
     /// a call written in an expression, outside the closures it makes, of anything but a hook of the language
-    fn calls(n: crate::check::Node, hook: &dyn Fn(&str) -> bool) -> bool {
-        if let crate::check::Node::E(e) = n {
+    fn calls(n: crate::ast::Node, hook: &dyn Fn(&str) -> bool) -> bool {
+        if let crate::ast::Node::E(e) = n {
             match &e.k {
                 ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => return false,
                 ExprKind::Call { f, .. } if !matches!(&f.k, ExprKind::Id(n) if hook(n)) => return true,
                 _ => {}
             }
         }
-        crate::check::children(n, true).into_iter().any(|c| calls(c, hook))
+        crate::ast::children(n, true).into_iter().any(|c| calls(c, hook))
     }
     fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S, hook: &dyn Fn(&str) -> bool) {
         let mut local = cl.clone();
@@ -215,14 +215,14 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
                     }
                 }
                 StmtKind::Sif { c, t, f } => {
-                    if calls(crate::check::Node::E(c), hook) {
+                    if calls(crate::ast::Node::E(c), hook) {
                         st.starts = true;
                     }
                     go(t, &local, st, hook);
                     go(f, &local, st, hook);
                 }
                 StmtKind::For { e, body, .. } => {
-                    if calls(crate::check::Node::E(e), hook) {
+                    if calls(crate::ast::Node::E(e), hook) {
                         st.starts = true;
                     }
                     go(body, &local, st, hook);
@@ -238,7 +238,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
                 }
                 _ => {}
             }
-            if !matches!(&s.k, StmtKind::Sif { .. } | StmtKind::For { .. } | StmtKind::Try { .. } | StmtKind::Action(_)) && calls(crate::check::Node::S(s), hook) {
+            if !matches!(&s.k, StmtKind::Sif { .. } | StmtKind::For { .. } | StmtKind::Try { .. } | StmtKind::Action(_)) && calls(crate::ast::Node::S(s), hook) {
                 st.starts = true;
             }
         }
@@ -359,8 +359,8 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
 /// that waits. Own statements, as AC-1b reads them (through the local closures the body calls by name); a name a `let`,
 /// a loop or a `catch` of the block binds is not the action's.
 pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<String> {
-    fn call_in(n: crate::check::Node, out: &dyn Fn(&str) -> bool) -> Option<String> {
-        if let crate::check::Node::E(e) = n {
+    fn call_in(n: crate::ast::Node, out: &dyn Fn(&str) -> bool) -> Option<String> {
+        if let crate::ast::Node::E(e) = n {
             match &e.k {
                 ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => return None,
                 ExprKind::Call { f, .. } => {
@@ -373,7 +373,7 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
                 _ => {}
             }
         }
-        crate::check::children(n, true).into_iter().find_map(|c| call_in(c, out))
+        crate::ast::children(n, true).into_iter().find_map(|c| call_in(c, out))
     }
     fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, acts: &HashSet<String>, seen: &mut HashSet<*const Expr>, outer: &dyn Fn(&str) -> bool) -> Option<String> {
         let mut local = cl.clone();
@@ -420,12 +420,12 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
                     }
                 }
                 StmtKind::Sif { c, t, f } => {
-                    if let Some(r) = call_in(crate::check::Node::E(c), &out).or_else(|| go(t, &local, &acts, seen, &out)).or_else(|| go(f, &local, &acts, seen, &out)) {
+                    if let Some(r) = call_in(crate::ast::Node::E(c), &out).or_else(|| go(t, &local, &acts, seen, &out)).or_else(|| go(f, &local, &acts, seen, &out)) {
                         return Some(r);
                     }
                 }
                 StmtKind::For { e, body, .. } => {
-                    if let Some(r) = call_in(crate::check::Node::E(e), &out).or_else(|| go(body, &local, &acts, seen, &out)) {
+                    if let Some(r) = call_in(crate::ast::Node::E(e), &out).or_else(|| go(body, &local, &acts, seen, &out)) {
                         return Some(r);
                     }
                 }
@@ -437,7 +437,7 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
                     }
                 }
                 _ => {
-                    if let Some(r) = call_in(crate::check::Node::S(s), &out) {
+                    if let Some(r) = call_in(crate::ast::Node::S(s), &out) {
                         return Some(r);
                     }
                 }

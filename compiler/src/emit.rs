@@ -6,7 +6,8 @@
 
 use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind, TplPart};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
-use crate::check::{children, unwrap_server, Node};
+use crate::ast::{children, Node};
+use crate::check::unwrap_server;
 use crate::js::*;
 use crate::modules::{defaulted, given, shown, shown_in, takes_view, type_only, types_of, views_of, Given, ModuleSet, Types};
 use crate::names::{in_prelude, language, scalar, Lang};

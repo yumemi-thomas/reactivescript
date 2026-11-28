@@ -4,21 +4,13 @@
       "uses": 2,
       "what": "serve::parse_error_in, parse_message: a parse error's place and text"
     },
-    "ast -> check": {
-      "uses": 11,
-      "what": "the tree walker (check::Node, check::children) lives in check.rs"
-    },
-    "awaits -> check": {
-      "uses": 1,
-      "what": "the same walker"
-    },
     "check -> emit": {
       "uses": 1,
       "what": "emit::uses_now"
     },
     "infer -> check": {
-      "uses": 15,
-      "what": "the same walker, check::show, check::free_names"
+      "uses": 3,
+      "what": "check::show, check::free_names"
     },
     "modules -> check": {
       "uses": 1,
@@ -39,9 +31,9 @@
   },
   "sizes": {
     "app.rs": 155,
-    "ast.rs": 1172,
+    "ast.rs": 1348,
     "awaits.rs": 252,
-    "check.rs": 14497,
+    "check.rs": 14424,
     "content.rs": 163,
     "devkeys.rs": 150,
     "emit.rs": 3151,

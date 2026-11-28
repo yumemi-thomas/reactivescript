@@ -3,7 +3,7 @@
 //! hoists each into its own async node, asked only while its guards hold; the equation reads it where the `await` was.
 
 use crate::ast::{Expr, ExprKind, Markup, MarkupKind};
-use crate::check::{children, Node};
+use crate::ast::{children, Node};
 
 #[derive(Clone, Copy)]
 pub struct Guard<'a> {
