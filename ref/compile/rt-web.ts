@@ -121,7 +121,7 @@ const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, rep
 
 // ---------------------------------------------------------------- values
 export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { toString: () => "#pending" };
-export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
 /** `==` through a store (ST-2): a store's proxy is its record's one identity, so two proxies compare as they are; a proxy
  *  and a plain object compare by the store's own value, which is that object while nothing below it was written. */
 const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === b : a === snapshot(b)));

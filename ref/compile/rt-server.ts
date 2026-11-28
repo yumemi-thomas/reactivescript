@@ -33,7 +33,7 @@ export { generateHydrationScript };
 
 // ---------------------------------------------------------------- values (as rt.ts)
 export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { toString: () => "#pending" };
-export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
 /** A view: an ssr() result, a function (a hole), or an array of views mixed with compiled JSX's static strings. */
 const isNode = (v: unknown): boolean => typeof v === "function" || (typeof v === "object" && v !== null && "t" in (v as object));
 const isView = (v: unknown): boolean => isNode(v) || (Array.isArray(v) && (v.length === 0 || (v.every(x => x == null || typeof x === "string" || isView(x)) && v.some(x => x != null && typeof x !== "string"))));

@@ -3,7 +3,7 @@
 import { PRELUDE_FILES } from "./names.ts";
 import { parseProgram, parseDeclarations, ParseError, fieldName, isViewType, splitTop, closes, type JsDecl } from "./parse.ts";
 import type { Decl, Expr, Markup, Stmt, Program } from "./ast.ts";
-import { instantiates, namesOnly } from "./ast.ts";
+import { astJson, instantiates, namesOnly } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModSig } from "./check.ts";
 import { parseSignature, SignatureError } from "./signature.ts";
@@ -537,7 +537,7 @@ export function given(e: Expr, look: (n: string) => Given | undefined): Given | 
 }
 /** A view with a default, `{ children = "none" } = props`: read once. Of text, it is still the children. */
 export function defaulted(e: Expr, look: (n: string) => Given | undefined): Given | undefined {
-  if (e.k !== "if" || e.c.k !== "bin" || e.c.op !== "==" || e.c.r.k !== "lit" || e.c.r.v !== undefined || JSON.stringify(e.c.l) !== JSON.stringify(e.f)) return undefined;
+  if (e.k !== "if" || e.c.k !== "bin" || e.c.op !== "==" || e.c.r.k !== "lit" || e.c.r.v !== undefined || astJson(e.c.l) !== astJson(e.f)) return undefined;
   const g = given(e.f, look); return !g?.held ? undefined : e.t.k === "lit" && typeof e.t.v === "string" ? g : { held: "view", field: g.field, ...(g.view ? { view: true } : {}) };
 }
 /** Names the equations of a block that are projections of its component's props, in whatever order they are written. */

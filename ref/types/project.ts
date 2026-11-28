@@ -7,6 +7,7 @@
 // The projection is for checking only: it is never run, and its order is the dependency order (E-7).
 import { inPrelude, language } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt, Target } from "../src/ast.ts";
+import { astJson } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import { isRx, optionalView, relativeModule, ViewProps, type ModuleSet, shown, typesOf } from "../src/modules.ts";
 import { splitTop, members, shapeHasRef, litJs, type JsDecl, type Shape } from "../src/parse.ts";
@@ -492,7 +493,7 @@ function idsIn(x: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(x)) { x.forEach(y => idsIn(y, out)); return out; } if (!x || typeof x !== "object") return out;
   const o = x as Record<string, unknown>; if (o.k === "id") out.add(o.name as string); for (const v of Object.values(o)) idsIn(v, out); return out;
 }
-function hasAwait(x: unknown): boolean { return JSON.stringify(x).includes('"k":"await"'); }
+function hasAwait(x: unknown): boolean { return astJson(x).includes('"k":"await"'); }
 function freeIds(e: unknown, out = new Set<string>()): Set<string> {
   if (!e || typeof e !== "object") return out;
   if (Array.isArray(e)) { e.forEach(x => freeIds(x, out)); return out; }

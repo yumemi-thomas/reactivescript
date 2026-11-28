@@ -105,7 +105,7 @@ const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, rep
 
 // ---------------------------------------------------------------- values
 export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { toString: () => "#pending" };
-export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
 /** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
  *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
  *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */

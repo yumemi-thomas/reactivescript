@@ -5,7 +5,7 @@
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
 import { inPrelude, language, scalar } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
-import { instantiates, keptParts, localsOf, ownUses, usesNow } from "../src/ast.ts";
+import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "../src/ast.ts";
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
 export { madeComponent };
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
@@ -756,7 +756,7 @@ class Gen {
   }
   /** R-f-4: error class names → a JS array of their values; `undefined`: every failure. */
   private classes(names: string[] | undefined, env: Env): string { return names ? `[${names.map(n => n === "Error" ? "Error" : n === "Panic" ? "__rt.PANIC" : this.ref(n, env, { imp: false })).join(", ")}]` : "undefined"; }
-  private hasAwait(ss: unknown): boolean { const s = JSON.stringify(ss); return s.includes('"k":"await"'); }
+  private hasAwait(ss: unknown): boolean { const s = astJson(ss); return s.includes('"k":"await"'); }
 
   // ---- imperative scope ----
   stmts(ss: Stmt[], env0: Env, ctx: Ctx, ind: number, returnLast = false): string {

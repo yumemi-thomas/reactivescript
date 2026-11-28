@@ -4,7 +4,7 @@
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import { HARNESS, language, scalar, listOf } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
-import { hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./ast.ts";
+import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
@@ -1943,7 +1943,7 @@ class Checker {
     const memo = this.constEqs.get(s); if (memo !== undefined) return memo === true;   // null: being decided (a cycle is not constant)
     this.constEqs.set(s, null);
     const { e, env } = s.eqExpr;
-    let ok = !/"k":"(await|latest|use|pre)"/.test(JSON.stringify(e));
+    let ok = !/"k":"(await|latest|use|pre)"/.test(astJson(e));
     // RFC 14: a field read of an instance tracks (MO-10b), so an equation that reads one, or is bound to one, changes
     if (ok && s.viaField) ok = false;
     if (ok) { const rooted = new Set<string>(); rootedReads(e, rooted); ok = ![...rooted].some(n => !!env.lookup(n)?.foreign); }
@@ -2311,7 +2311,7 @@ class Checker {
     const d = f.fnDecl; const names = new Set<string>(); const bound = new Set([...d.params.map(p => p.name), ...d.decls.flatMap(x => "name" in x ? [x.name] : [])]);
     for (const x of d.decls) if (x.k === "eq") freeNames(x.e, bound, names); else if (x.k === "source") freeNames(x.init, bound, names);
     freeNames(d.tail, bound, names);
-    const u = /"k":"use","name":"([^"]+)"/.exec(JSON.stringify([d.decls, d.tail])); if (u) return `use ${u[1]}`;
+    const u = /"k":"use","name":"([^"]+)"/.exec(astJson([d.decls, d.tail])); if (u) return `use ${u[1]}`;
     for (const n0 of names) {
       const n = n0.startsWith("pre:") ? n0.slice(4) : n0; const s = f.declEnv.lookup(n); if (!s) continue;
       if (reactiveKinds.has(s.kind) || s.kind === "context") return n;

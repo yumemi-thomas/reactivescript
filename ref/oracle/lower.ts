@@ -174,7 +174,7 @@ const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, rep
 };
 const isView = (v: unknown): boolean => typeof v === "function" || (Array.isArray(v) && v.every(x => isView(x))) || (typeof v === "object" && v !== null && "kind" in (v as object) && ("tag" in (v as object) || "text" in (v as object)));
 export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { toString: () => "#pending" };
-export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
 
 // ---------------------------------------------------------------- scopes
 type Binding =

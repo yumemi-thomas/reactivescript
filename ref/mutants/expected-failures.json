@@ -1198,17 +1198,6 @@
    "parity: lines differ"
   ]
  },
- "insert-unary-bd5c1edd9198": {
-  "source": "examples/todos.rx",
-  "op": "insert-unary",
-  "line": 22,
-  "from": "",
-  "to": "+",
-  "cause": "F8 ref/compile drops the parentheses of an arrow operand (`a + (f => …)`): Solid's transform refuses its module (Expected `,` or `)` but found `=>`); the crate compiles it — likely F7's cause (a guess) (README F8)",
-  "lanes": [
-   "lower: crash"
-  ]
- },
  "literal-1c8c493c0088": {
   "source": "examples/rx-std-ui/src/tabs.rx",
   "op": "literal",

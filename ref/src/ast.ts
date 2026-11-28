@@ -1,6 +1,10 @@
 // Abstract syntax for the reference interpreter (spec/02-core.md §1).
 // Operators are spelled as in JS; this is a spelling, not surface syntax.
 
+/** A node as JSON text, for the readers that search it (`"k":"await"`): a BigInt literal (07 §3b) as `{ bigint }`, as the
+ *  crate writes it, where JSON.stringify throws. */
+export const astJson = (x: unknown): string => JSON.stringify(x, (_k, v) => typeof v === "bigint" ? { bigint: String(v) } : v);
+
 export type Expr =
   | { k: "lit"; v: unknown }
   | { k: "id"; name: string }
@@ -102,7 +106,7 @@ export function instantiatesWhy(f: Extract<Decl, { k: "fn" }>): string {
 /** E-9b: a body that only names values — plain equations, and nothing in it that waits, remembers, reads a context or
  *  makes anything. Whether one of them is a call that instantiates is the loader's to see (`nameLocals`). */
 export const namesOnly = (f: Extract<Decl, { k: "fn" }>): boolean => f.decls.length > 0 && !f.params.some(p => p.ref) && f.decls.every(d => (d.k === "eq" && !d.deferred && d.key === undefined) || d.k === "typedecl")   // a type declares no node (E-9: a source, an effect, a region)
-  && !/"k":"(?:await|pre|use|draft|serverfn|stylemap)"|"ctx":true/.test(JSON.stringify([f.decls, f.tail]));
+  && !/"k":"(?:await|pre|use|draft|serverfn|stylemap)"|"ctx":true/.test(astJson([f.decls, f.tail]));
 /** E-9b: how the names of a fn's body are read from its result: `order`, the ones reached, a name after those it reads;
  *  `once`, those read in one place and not in a closure, whose expression can stand there (E-3: it is then evaluated when
  *  that place is, as in the one-line form). The others are shared: evaluated at most once for a call. */
