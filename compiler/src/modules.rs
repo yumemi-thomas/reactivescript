@@ -2,7 +2,7 @@
 //! parses every module once, and orders them dependencies first (MO-1). A cycle is refused (MO-5).
 
 use crate::parse::JsTrim;
-use crate::ast::{decls_json, markups_json, Decl, Expr, ExprKind, ImportName, Lit, Markup, MarkupKind, Program};
+use crate::ast::{Decl, Expr, ExprKind, ImportName, Lit, Markup, MarkupKind, Program};
 use crate::check::Diagnostic;
 use crate::parse::{field_name, is_view_type, parse_declarations, parse_program, split_top, JsDecl, ParseError};
 use crate::signature::{parse_signature, ModSig};
@@ -671,41 +671,29 @@ fn reexported(p: &mut Program, path: &str, programs: &HashMap<String, Program>) 
 /// application of it, all in this module, gives a value between the tags: one `{…}`, text alone, or nothing. Then they
 /// are the value they were before W4, for the checkers and every runner alike. `ref/src/modules.ts` `kidsValues`.
 pub fn kids_values(p: &mut Program) {
-    use serde_json::Value;
+    use crate::ast::{children, program_nodes, Node};
     let is = |d: &Decl| matches!(d, Decl::Component { exported: false, props_type: None, no_props: false, .. });
     if !p.decls.iter().any(is) {
         return;
     }
     let mut applied: HashMap<String, bool> = HashMap::new();
     let mut named: HashSet<String> = HashSet::new();
-    fn walk(x: &Value, applied: &mut HashMap<String, bool>, named: &mut HashSet<String>) {
-        match x {
-            Value::Object(o) => {
-                let k = o.get("k").and_then(|k| k.as_str());
-                if let (Some("id"), Some(n)) = (k, o.get("name").and_then(|n| n.as_str())) {
-                    named.insert(n.to_string());
-                }
-                if let (Some("el"), Some(tag), Some(Value::Array(cs))) = (k, o.get("tag").and_then(|t| t.as_str()), o.get("children")) {
-                    let kind = |c: &Value| c.get("k").and_then(|k| k.as_str()).unwrap_or("").to_string();
-                    let cs: Vec<&Value> = cs.iter().filter(|c| !(kind(c) == "text" && c.get("s").and_then(|s| s.as_str()).unwrap_or("").js_trim().is_empty())).collect();
-                    let ok = cs.iter().all(|c| kind(c) == "text") || (cs.len() == 1 && kind(cs[0]) == "read");
-                    let e = applied.entry(tag.to_string()).or_insert(true);
-                    *e = *e && ok;
-                }
-                for v in o.values() {
-                    walk(v, applied, named);
-                }
+    fn walk(n: Node, applied: &mut HashMap<String, bool>, named: &mut HashSet<String>) {
+        match n {
+            Node::E(Expr { k: ExprKind::Id(name), .. }) => {
+                named.insert(name.clone());
             }
-            Value::Array(a) => {
-                for v in a {
-                    walk(v, applied, named);
-                }
+            Node::M(Markup { kind: MarkupKind::El { tag, children: cs, .. }, .. }) => {
+                let cs: Vec<&Markup> = cs.iter().filter(|c| !matches!(&c.kind, MarkupKind::Text(t) if t.js_trim().is_empty())).collect();
+                let ok = cs.iter().all(|c| matches!(c.kind, MarkupKind::Text(_))) || matches!(&cs[..], [Markup { kind: MarkupKind::Read(_), .. }]);
+                let e = applied.entry(tag.clone()).or_insert(true);
+                *e = *e && ok;
             }
             _ => {}
         }
+        children(n, true).into_iter().for_each(|c| walk(c, applied, named));
     }
-    walk(&decls_json(&p.decls), &mut applied, &mut named);
-    walk(&markups_json(&p.view), &mut applied, &mut named);
+    program_nodes(p).for_each(|n| walk(n, &mut applied, &mut named));
     let types = Types::new();
     for d in p.decls.iter_mut() {
         if !is(d) {
@@ -1058,25 +1046,70 @@ pub fn hosts_as_keys(set: &ModuleSet, hosts: &[String]) -> Vec<String> {
 /// The names a module imports from JavaScript and writes only in its types: nothing to import when it runs, as TypeScript
 /// leaves them out. A name a declaration gives a row is that row's to say. `ref/src/modules.ts` `typeOnly`.
 pub fn type_only(p: &Program, set: &ModuleSet) -> HashSet<String> {
-    use serde_json::Value;
-    fn walk(x: &Value, key: &str, values: &mut HashSet<String>, types: &mut Vec<String>) {
-        match x {
-            Value::String(s) if matches!(key, "type" | "ptypes" | "ret" | "targs" | "propsType") => types.push(s.clone()),
-            Value::String(s) => {
-                values.insert(s.clone());
-                values.insert(s.split('.').next().unwrap_or("").to_string());
-            }
-            Value::Array(xs) => xs.iter().for_each(|y| walk(y, key, values, types)),
-            Value::Object(o) => {
-                let k = o.get("k").and_then(|k| k.as_str()).unwrap_or("");
-                if matches!(k, "import" | "lit" | "text" | "style") {
-                    return;
+    use crate::ast::{children, program_nodes, Field, Node, PathSeg, StmtKind, TplPart};
+    /// every name the module writes outside its types: each text leaf of the tree but a literal's, a text's, a stylesheet's
+    /// and an import's, and the types (`type`, `ptypes`, `ret`, `targs`, `propsType`, a type declaration's text)
+    fn walk(n: Node, values: &mut HashSet<String>) {
+        let mut put = |s: &str| {
+            values.insert(s.to_string());
+            values.insert(s.split('.').next().unwrap_or("").to_string());
+        };
+        match n {
+            Node::E(e) => match &e.k {
+                ExprKind::Lit(_) => return,
+                ExprKind::Id(x) | ExprKind::Use(x) | ExprKind::Pre { name: x, .. } | ExprKind::Bin { op: x, .. } | ExprKind::Un { op: x, .. } | ExprKind::Member { p: x, .. } | ExprKind::StyleMap { css: x, .. } => put(x),
+                ExprKind::Omit { keys, .. } => keys.iter().for_each(|k| put(k)),
+                ExprKind::Tpl(parts) => parts.iter().for_each(|p| {
+                    if let TplPart::Str(x) = p {
+                        put(x)
+                    }
+                }),
+                ExprKind::Rec(fields) => fields.iter().for_each(|f| {
+                    if let Field::Kv { key, .. } = f {
+                        put(key)
+                    }
+                }),
+                ExprKind::Fn { params, .. } | ExprKind::ServerFn { params, .. } => params.iter().for_each(|x| put(x)),
+                ExprKind::Catch { name, classes, .. } => name.iter().chain(classes.iter().flatten()).for_each(|x| put(x)),
+                _ => {}
+            },
+            Node::S(s) => match &s.k {
+                StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. } => {
+                    put(&target.name);
+                    target.path.iter().for_each(|p| {
+                        if let PathSeg::Name(x) = p {
+                            put(x)
+                        }
+                    });
                 }
-                for (f, v) in o.iter().filter(|(f, _)| *f != "k") {
-                    walk(v, if k == "typedecl" && f == "text" { "type" } else { f }, values, types);
-                }
-            }
-            _ => {}
+                StmtKind::Let { name, .. } | StmtKind::Refresh(name) | StmtKind::Affects(name) | StmtKind::For { name, .. } => put(name),
+                StmtKind::Try { catch_name, catch_classes, .. } => catch_name.iter().chain(catch_classes.iter().flatten()).for_each(|x| put(x)),
+                _ => {}
+            },
+            Node::D(d) => match d {
+                Decl::Import { .. } => return,
+                Decl::Source { name, key, .. } | Decl::Eq { name, key, .. } => name_key(name, key, &mut put),
+                Decl::Error { name, params, .. } | Decl::Action { name, params, .. } | Decl::Server { name, params, .. } => std::iter::once(name).chain(params).for_each(|x| put(x)),
+                Decl::Fn { name, params, tparams, .. } => std::iter::once(name).chain(params.iter().map(|p| &p.name)).chain(tparams).for_each(|x| put(x)),
+                Decl::Component { name, props, tparams, .. } => [name, props].into_iter().chain(tparams).for_each(|x| put(x)),
+                Decl::TypeDecl { name, .. } | Decl::Provide { name, .. } | Decl::Context { name, .. } => put(name),
+                Decl::Effect { .. } => {}
+            },
+            Node::M(m) => match &m.kind {
+                MarkupKind::Text(_) | MarkupKind::Style(_) => return,
+                MarkupKind::El { tag, attrs, .. } => std::iter::once(tag).chain(attrs.iter().map(|a| &a.name)).for_each(|x| put(x)),
+                MarkupKind::Mfor { name, .. } => put(name),
+                MarkupKind::Mview { prop, params, .. } => prop.iter().chain(params).for_each(|x| put(x)),
+                MarkupKind::Errored { err_name, classes, .. } => err_name.iter().chain(classes.iter().flatten()).for_each(|x| put(x)),
+                _ => {}
+            },
+        }
+        children(n, true).into_iter().for_each(|c| walk(c, values));
+    }
+    fn name_key(name: &str, key: &Option<String>, put: &mut dyn FnMut(&str)) {
+        put(name);
+        if let Some(k) = key {
+            put(k);
         }
     }
     let names: Vec<(&str, &str)> = p.decls.iter().filter_map(|d| match d {
@@ -1086,11 +1119,9 @@ pub fn type_only(p: &Program, set: &ModuleSet) -> HashSet<String> {
     if names.is_empty() {
         return HashSet::new();
     }
-    let (mut values, mut types) = (HashSet::new(), vec![]);
-    walk(&decls_json(&p.decls), "", &mut values, &mut types);
-    walk(&markups_json(&p.view), "", &mut values, &mut types);
+    let mut values = HashSet::new();
+    program_nodes(p).for_each(|n| walk(n, &mut values));
     // …and a name the module writes nowhere (2026-11-27): it may be a type of a `.d.ts`, which the JS module does not export
-    let _ = &types;
     names.into_iter().filter(|(_, a)| !values.contains(*a)).map(|(_, a)| a.to_string()).collect()
 }
 
@@ -1785,54 +1816,52 @@ pub fn view_type(t: &str) -> Option<(bool, Option<String>)> {
 /// content as well is not): the field, and its line. A projection that takes it out of a rest
 /// (`{ children: none, ...rest } = props`) and is not named again is none.
 pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &IndexMap<String, Shown>, ctx: &dyn Fn(&str) -> bool) -> Option<(String, usize)> {
-    use serde_json::Value;
-    fn of<'v>(v: &'v Value, p: &str, fields: &IndexMap<String, Shown>) -> Option<&'v str> {
-        (v["k"] == "member" && v["o"]["k"] == "id" && v["o"]["name"] == p).then(|| v["p"].as_str()).flatten().filter(|f| fields.contains_key(*f))
+    use crate::ast::{children, Node};
+    fn of<'e>(e: &'e Expr, p: &str, fields: &IndexMap<String, Shown>) -> Option<&'e str> {
+        let ExprKind::Member { o, p: f, .. } = &e.k else { return None };
+        (matches!(&o.k, ExprKind::Id(n) if n == p) && fields.contains_key(f.as_str())).then_some(f.as_str())
     }
-    fn mentions(v: &Value, n: &str) -> bool {
-        match v {
-            Value::Array(xs) => xs.iter().any(|x| mentions(x, n)),
-            Value::Object(o) => {
-                let k = o.get("k").and_then(Value::as_str);
-                (matches!(k, Some("id" | "pre")) && v["name"] == n) || (k == Some("el") && v["tag"].as_str().is_some_and(|t| t == n || t.strip_prefix(n).is_some_and(|r| r.starts_with('.')))) || o.values().any(|x| mentions(x, n))
-            }
-            _ => false,
+    fn mentions(n: Node, name: &str) -> bool {
+        match n {
+            Node::E(Expr { k: ExprKind::Id(x) | ExprKind::Pre { name: x, .. }, .. }) if x == name => true,
+            Node::M(Markup { kind: MarkupKind::El { tag, .. }, .. }) if tag == name || tag.strip_prefix(name).is_some_and(|r| r.starts_with('.')) => true,
+            _ => children(n, true).into_iter().any(|c| mentions(c, name)),
         }
     }
-    fn walk(v: &Value, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool) -> Option<(String, usize)> {
-        match v {
-            Value::Array(xs) => xs.iter().find_map(|x| walk(x, p, fields, line, ctx)),
-            Value::Object(o) => {
-                let line = o.get("line").and_then(Value::as_u64).map(|l| l as usize).unwrap_or(line);
-                let k = o.get("k").and_then(Value::as_str);
-                let of_props = |f: &str| v[f]["k"] == "id" && v[f]["name"] == p;
-                // `provide item = props.f` of a context that holds a view with a parameter: carried to where it is shown
-                if k == Some("provide") && v["name"].as_str().is_some_and(ctx) && of(&v["e"], p, fields).is_some() {
-                    return None;
-                }
-                if k == Some("member") && of_props("o") {
-                    return of(v, p, fields).map(|f| (f.to_string(), line));
-                }
+    fn walk(n: Node, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool) -> Option<(String, usize)> {
+        let line = match n {
+            Node::D(d) => d.line(),
+            Node::S(s) => s.line as usize,
+            Node::M(m) => m.line.unwrap_or(line),
+            Node::E(Expr { k: ExprKind::StyleMap { line, .. }, .. }) => *line,
+            Node::E(_) => line,
+        };
+        let of_props = |e: &Expr| matches!(&e.k, ExprKind::Id(n) if n == p);
+        match n {
+            // `provide item = props.f` of a context that holds a view with a parameter: carried to where it is shown
+            Node::D(Decl::Provide { name, e, .. }) if ctx(name) && of(e, p, fields).is_some() => return None,
+            Node::E(e) => match &e.k {
+                ExprKind::Member { o, .. } if of_props(o) => return of(e, p, fields).map(|f| (f.to_string(), line)),
                 // `props["aria-label"]` is one prop, as `props.label` is
-                if k == Some("index") && of_props("o") && v["i"]["k"] == "lit" {
-                    if let Some(f) = v["i"]["v"].as_str() {
-                        return fields.contains_key(f).then(|| (f.to_string(), line));
-                    }
+                ExprKind::Index { o, i, .. } if of_props(o) && matches!(i.k, ExprKind::Lit(Lit::Str(_))) => {
+                    let ExprKind::Lit(Lit::Str(f)) = &i.k else { unreachable!() };
+                    return fields.contains_key(f.as_str()).then(|| (f.clone(), line));
                 }
-                if k == Some("omit") && of_props("e") && v["keys"].as_array().is_some_and(|ks| fields.keys().all(|f| ks.iter().any(|x| x == f))) {
-                    return None;
-                }
-                if matches!(k, Some("id" | "pre")) && v["name"] == p {
-                    return fields.keys().next().map(|f| (f.clone(), line));
-                }
-                o.iter().find_map(|(f, x)| if k == Some("mif") && f == "c" && of(x, p, fields).is_some_and(|g| !fields[g].mixed) { None } else { walk(x, p, fields, line, ctx) })
+                ExprKind::Omit { e: x, keys } if of_props(x) && fields.keys().all(|f| keys.contains(f)) => return None,
+                ExprKind::Id(x) | ExprKind::Pre { name: x, .. } if x == p => return fields.keys().next().map(|f| (f.clone(), line)),
+                _ => {}
+            },
+            Node::M(Markup { kind: MarkupKind::Mif { c, .. }, .. }) => {
+                let skip = of(c, p, fields).is_some_and(|g| !fields[g].mixed);
+                return children(n, true).into_iter().skip(usize::from(skip)).find_map(|x| walk(x, p, fields, line, ctx));
             }
-            _ => None,
+            _ => {}
         }
+        children(n, true).into_iter().find_map(|x| walk(x, p, fields, line, ctx))
     }
-    let all: Vec<Value> = decls.iter().map(|d| d.to_json()).chain(view.iter().map(|m| m.to_json())).collect();
-    let out = |d: &Value| d["k"] == "eq" && of(&d["e"], props, fields).is_some() && !all.iter().any(|x| mentions(x, d["name"].as_str().unwrap_or_default()));
-    all.iter().find_map(|d| if out(d) { None } else { walk(d, props, fields, 0, ctx) })
+    let all: Vec<Node> = decls.iter().map(Node::D).chain(view.iter().map(Node::M)).collect();
+    let out = |d: &Decl| matches!(d, Decl::Eq { e, name, .. } if of(e, props, fields).is_some() && !all.iter().any(|x| mentions(*x, name)));
+    all.iter().find_map(|n| if matches!(n, Node::D(d) if out(d)) { None } else { walk(*n, props, fields, 0, ctx) })
 }
 
 /// RG-4c: what a component does with the views it is given: the props declared `View` where its type is read
