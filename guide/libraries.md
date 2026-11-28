@@ -580,7 +580,7 @@ npx rx-declare --host --routes src/routes src/App.rx --out src/host.d.rx        
 ```
 
 The first line of the file it writes records where it came from (`//@ routes ./routeTree.gen.ts ./main.rx`), and
-from then on the file is that tree's: the dev server writes it again when a route file is added or moved; `rx-tsc`,
+from then on the file is that tree's: the dev server writes it again when a route file is added, moved or deleted; `rx-tsc`,
 `rx-verify` and a build refuse it once it has fallen behind (`HOST_VIEW_STALE`, saying which route and where;
 `rx-declare --host --sync src/host.d.rx` writes it again, `--check` only asks). The `.rx` module named after the
 source is your entry, where it is `.rx`: its component goes around the routes, with the component of your own it

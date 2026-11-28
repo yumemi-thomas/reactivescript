@@ -1470,7 +1470,12 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
   written whole by `rx-declare --host --routes`. To the checkers it is a
   comment (CN-8). A declaration that has fallen behind its source is
   `HOST_VIEW_STALE`: the tools' diagnostic (`rx-tsc`, `rx-verify`, a build;
-  the dev server writes the file again), no checker's. The sources are in
+  the dev server writes the file again), no checker's. The dev server
+  writes it when it compiles a module (a route file added), and when an
+  `.rx` file is deleted, which compiles nothing (a route file deleted or
+  renamed: Solid's plugin hands the front end the change, `hotUpdate`;
+  2026-11-29, the newcomer's port, entry 26: a deleted page stayed in the
+  view; `compiler/test/server-fns.mjs`). The sources are in
   DECLARATIONS.md.
 - **MO-14h (A page given to a fn that `renders(H)`).** Where a program is under
   a host declaration, a component its view places, given to a fn declared

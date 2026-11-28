@@ -15,7 +15,7 @@
 // Needs the crate's Node-API build (`npm run build` here), the runtime's (`npm run build` in ../runtime) and the
 // benchmark's install (bench/run.mjs installs it; `scripts/ci --only bench-install`).
 // Usage: node compiler/test/server-fns.mjs
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -313,6 +313,34 @@ try {
       await p.click("a.tow");
       check("dev: a Date in a result named as in production", await until(async () => /failed: WIRE_VALUE: when: its result\.at is an instance of Date/.test(await text()), 300), await text());
       await p.close();
+    } finally { dev.kill(); }
+  }
+
+  // ---- 09 MO-14g: the host's declaration follows the routes directory while a dev server runs (a fresh one: what a page
+  // the browser loaded makes the server compile again on a change is not what is tested) ----
+  console.log("the host's declaration under the dev server");
+  {
+    const dev = spawn(process.execPath, ["--max-old-space-size=2000", "dev.mjs"], { cwd: dir, env });
+    try {
+      const base = `http://127.0.0.1:${await listening(dev, /listening (\d+)/)}`;
+      await fetch(base + "/", { headers: { accept: "text/html" } }).then(r => r.text());
+      // a route file added is written in when it is compiled; one deleted, or renamed, compiles nothing, and is taken out all the same
+      const host = path.join(dir, "src/host.d.rx"), routes = path.join(dir, "src/routes/(app)"), view = () => readFileSync(host, "utf8");
+      const routeFile = name => `export default component ${name}() {\n  <h1 class="added">${name}</h1>\n}\n`;
+      const shown = async (url, name) => until(async () => { try { return (await (await fetch(base + url, { headers: { accept: "text/html" } })).text()).includes(`>${name}<`); } catch { return false; } }, 300);
+      writeFileSync(path.join(routes, "about.rx"), routeFile("About"));
+      check("dev: a route file added is served", await shown("/about", "About"), "");
+      check("dev: …and written into the host's declaration", await until(async () => /\{ component: About \}/.test(view()), 300), view());
+      rmSync(path.join(routes, "about.rx"));
+      check("dev: a route file deleted is taken out of the host's declaration (no module is compiled for it)", await until(async () => !/About/.test(view()), 300), view());
+      writeFileSync(path.join(routes, "help.rx"), routeFile("Help"));
+      await shown("/help", "Help");
+      await until(async () => /\{ component: Help \}/.test(view()), 300);
+      renameSync(path.join(routes, "help.rx"), path.join(routes, "assist.rx"));
+      check("dev: a route file renamed: its page imported from the new file, and not from the old one, before any request", await until(async () => !/help\.rx/.test(view()) && /import \{ Help \} from "\.\/routes\/\(app\)\/assist\.rx"/.test(view()), 300), view());
+      check("dev: …and served at its new path", await shown("/assist", "Help"), "");
+      rmSync(path.join(routes, "assist.rx"));
+      check("dev: and taken out again", await until(async () => !/assist\.rx|Help/.test(view()), 300), view());
     } finally { dev.kill(); }
   }
 

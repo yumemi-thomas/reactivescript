@@ -417,6 +417,23 @@ export default function rx(options = {}) {
         return hostsVia(lastRoot ?? process.cwd(), context.resolve, options.alias, via, options.hostRoots).then(hosts => compileWith(context, withPages(hosts, lastRoot ?? process.cwd())));
       return compileWith(context, hostsNow());
     },
+    // MO-14g under the dev server: a route file deleted, or renamed (deleted, then made), compiles no module, so nothing
+    // above writes again the host declaration that follows the routes directory — a page added is written in when it is
+    // compiled, and one deleted stayed in the view (HOST_VIEW_STALE at the next check). Solid's plugin calls this for each
+    // change of an `.rx` file under the dev server, a deletion too: the declaration of the deleted file's folder, and of
+    // each entry this server compiled, is written again from the router's tree as it is now.
+    hotUpdate({ file }) {
+      if (!serving || existsSync(file)) return;
+      let H; try { H = hostRoutes(file); } catch { return; }
+      if (!H) return;
+      const hosts = new Set([file, ...[...builds.values()].map(b => b.entry)].map(f => { try { return H.hostFor(f); } catch { return undefined; } }).filter(Boolean));
+      for (const host of hosts) {
+        let d; try { d = H.drift(host); } catch { continue; }
+        if (!d?.stale) continue;
+        let wrote = false; try { wrote = H.sync(host); } catch {}
+        if (wrote) console.info(`[reactivescript] ${path.relative(process.cwd(), host)} written again from the router's tree: ${d.problems.join("; ")} (MO-14g)`);
+      }
+    },
     // TY-1d: a build starts (Solid's plugin calls this where it has the hook: each `vite build`, each rebuild of
     // `vite build --watch`, each environment). A rebuild after an edit of a `.ts` module alone compiles no `.rx` entry,
     // so nothing above would check it: here the project is checked again when anything its last check read (by
