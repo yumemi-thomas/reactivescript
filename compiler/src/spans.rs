@@ -1,5 +1,5 @@
 //! What the parser's spans promise (spec/11 CP-8), checked on a parsed program: each span is inside the source and inside
-//! its parent's, a declaration's and a markup item's span starts on the line the node records, and a leaf's span is the
+//! its parent's, a declaration's, a statement's and a markup item's span starts on the line the node records, and a leaf's span is the
 //! text it was parsed from (a name is its name, a member ends with its property). `ref/crate.ts` runs this on every
 //! program; an editor's positions are only as good as these.
 
@@ -92,6 +92,9 @@ impl Spans<'_> {
         if !self.inside(at, parent, "statement") {
             self.bad(parent, format!("a {} statement has no span", s.kind()));
             return;
+        }
+        if at.line(self.src) != s.line as usize {
+            self.bad(at, format!("statement on line {}, its span starts on line {}", s.line, at.line(self.src)));
         }
         match &s.k {
             StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
@@ -503,5 +506,9 @@ mod tests {
         let r = ranges.of(4).unwrap();
         assert_eq!(r.text(src), "count := count + 1");
         assert_eq!(ranges.lines.line_col(r.start as usize), (4, 2));
+        // a statement's line is held to its span too: one a line off is caught
+        let Decl::Action { body, .. } = &mut p.decls[2] else { panic!() };
+        body[0].line += 1;
+        assert!(check_spans(src, &p).iter().any(|e| e.contains("statement on line 5, its span starts on line 4")), "{:?}", check_spans(src, &p));
     }
 }

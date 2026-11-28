@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-**Positions: line ends and a byte-order mark** (spec/11 CP-8h; the architecture review of 2026-11-28, item 6)
+**Positions: line ends and a byte-order mark** (spec/11 CP-8h, CP-8b; the architecture review of 2026-11-28, item 6)
 
 - **Fixed: a module saved with a byte-order mark is read** (11 CP-8h). It was a `PARSE` error on line 1 about writes in
   `rxc check`, `ref/check.ts` and the build, while the editor showed none. The mark is passed over; offsets still count
@@ -14,6 +14,7 @@
   with lone `\r` line ends that began with a comment was read as empty and checked clean, and such a `.d.rx` declared
   nothing. **Migration:** text after a U+2028 or U+2029 inside a `//` comment is now code, as JavaScript reads it.
 - **Fixed: a parse error at the end of a CRLF line is placed past the line's text**, not between its `\r` and `\n`.
+- **Added: `spans.rs` holds a statement's line to its span** (11 CP-8b), as it held declarations' and markup's.
 - `ref/crate.ts --text` runs every program also with a byte-order mark, with lone `\r` line ends and after a comment
   ended by one, and holds each to the program without on each side: the two checkers agreeing is not enough here.
 

@@ -542,10 +542,13 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   `ref/` keeps lines: its AST is the grammar's specification, and the spans
   are where the crate's parser was, not a second grammar.
 - **CP-8b (what a span promises).** Inside the source and inside its
-  parent's span; a declaration's and a markup item's span starts on the
-  line the node records; a name's span is the name, a member's ends with
-  its property, an element's starts with its tag. `compiler/src/spans.rs`
-  checks this, and `ref/crate.ts` runs it on every program.
+  parent's span; a declaration's, a statement's and a markup item's span
+  starts on the line the node records; a name's span is the name, a
+  member's ends with its property, an element's starts with its tag.
+  `compiler/src/spans.rs` checks this, and `ref/crate.ts` runs it on every
+  program. (Statements' lines were not checked until 2026-11-29: a parser
+  that gave each statement the line it ends on passed the check — the
+  2026-11-28 review's plant B — and was caught only where `ref/` disagreed.)
 - **CP-8c (the projection).** The crate projects a checked program as
   `ref/types/project.ts` does, text for text (`ref/crate.ts --project`), and
   records mappings: a piece of the projection that is a piece of the `.rx`,
