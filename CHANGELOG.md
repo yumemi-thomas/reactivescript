@@ -13,6 +13,8 @@
   function type's, `infer U`, a mapped key, and an alias body's own `<T>`.
 - **Fixed: an alias may hold a method named `fails` or `catches`** (09 MO-8x): `{ fails(): number }` was refused as a
   row's word.
+- **Fixed: a record written one field to a line is read field by field** (09 MO-8x): a line break ends a member as in
+  TypeScript; the crate's `rows` read such a record as one field and dropped its callbacks.
 
 **Development builds: keys and hot replacement** (spec/14; solidjs/reactivescript#99 and #100's ideas, re-implemented)
 

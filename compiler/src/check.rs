@@ -14042,7 +14042,7 @@ pub fn ty_fields(t: &str) -> Option<Vec<(String, String)>> {
         return None;
     }
     Some(
-        split_top(&t[1..t.len() - 1], ",;")
+        crate::parse::members(&t[1..t.len() - 1])
             .iter()
             .filter_map(|f| {
                 if let Some(m) = ty_method(f) {

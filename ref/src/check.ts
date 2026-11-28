@@ -8,7 +8,7 @@ import { hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./as
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
-import { closes, splitTop, fieldRows, instance, isGenerated, isViewType, type JsDecl, type Shape } from "./parse.ts";
+import { closes, splitTop, members, fieldRows, instance, isGenerated, isViewType, type JsDecl, type Shape } from "./parse.ts";
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
@@ -4481,7 +4481,7 @@ function printedType(t: string): { type?: string } {
 export function tyFields(t: string): [string, string][] | undefined {
   const ms = tyMembers(t, true); if (ms.length !== 1) return undefined; t = ms[0];
   if (!(t.startsWith("{") && t.endsWith("}") && t.length >= 2)) return undefined;
-  return splitTop(t.slice(1, -1), ",;").flatMap(f => { const m = tyMethod(f); if (m) return [m]; const i = f.indexOf(":"); if (i < 0) return []; const k = f.slice(0, i).trim().replace(/^readonly\s+/, "").replace(/\?$/, "").replace(/^["']|["']$/g, ""); return [[k, f.slice(i + 1).trim()] as [string, string]]; });
+  return members(t.slice(1, -1)).flatMap(f => { const m = tyMethod(f); if (m) return [m]; const i = f.indexOf(":"); if (i < 0) return []; const k = f.slice(0, i).trim().replace(/^readonly\s+/, "").replace(/\?$/, "").replace(/^["']|["']$/g, ""); return [[k, f.slice(i + 1).trim()] as [string, string]]; });
 }
 /** MO-8t (2026-11-25): a member of a record type written as a method, `navigate(to: string): Promise<void>` — the field it
  *  is, `navigate: (to: string) => Promise<void>`. It was read as a field named `navigate(to` and told nothing. */

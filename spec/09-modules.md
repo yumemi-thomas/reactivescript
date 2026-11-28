@@ -423,6 +423,16 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     number) => void` read `cb` as a callback, `g<T>(x: T)` beside `type T =
     { a: string }` read `x` as that record (the review of 25a35680, c1, c3,
     c11; `compiler/test/aliases.mjs`).
+  - *A record's members are TypeScript's (2026-11-28).* In a row's type, an
+    alias's body or a props type alike, `,` and `;` end a member, and so
+    does a line break, unless the line ends, or the next begins, with a
+    token that goes on with the type (`string |` / `| number`, `=>`, a
+    conditional's `?` and `:`, `extends`, an opening bracket); a comment is
+    no part of a member. Every reader of a record's fields — its parts, its
+    callbacks, its draft parts, the `rows` facts, the projection — splits it
+    so (`members`, in both). The crate's `rows` read a record written one
+    field to a line as one field (`a: string\n  b: …`) and dropped the
+    callback obligation of `b` (the review of 25a35680, c6, c9).
   - *An alias of an alias* is followed to the end. *A recursive alias* (a route
     tree, `RouteDefinition = { …; children?: RouteDefinition[] }`) is written
     out once: where it names itself inside a record, a list, a tuple, a

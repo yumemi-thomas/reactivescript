@@ -627,6 +627,72 @@ pub(crate) fn top_ranges(s: &str, seps: &str) -> Vec<(usize, usize)> {
 pub(crate) fn split_top(s: &str, seps: &str) -> Vec<String> {
     top_ranges(s, seps).into_iter().map(|(a, b)| s[a..b].to_string()).collect()
 }
+// ---- a record's members, as TypeScript separates them (2026-11-28) ---------------------------------------------------------
+// `,` and `;` end a member, and so does a line break, unless the line ends, or the next begins, with a token that goes on
+// with the type (`string |` / `| number`, `=>`, a conditional's `?` and `:`, `extends`, an opening bracket). A comment is
+// no part of a member. `ref/src/parse.ts` `memberRanges`.
+const GOES_ON_AFTER: &[&str] = &["|", "&", "=>", ":", ",", "?", "(", "<", "=", "[", "{", "extends", "keyof", "typeof", "infer", "readonly", "unique", "new", "asserts", "is"];
+const GOES_ON_BEFORE: &[&str] = &["|", "&", "=>", "?", ":", "extends", ".", ")", "]", ">", "}"];
+fn sig_token(s: &str, mut i: usize, end: usize) -> Option<(usize, usize)> {
+    let b = s.as_bytes();
+    while i < end {
+        let ch = s[i..].chars().next()?;
+        if js_ws(ch) {
+            i += ch.len_utf8();
+            continue;
+        }
+        if s[i..].starts_with("//") || s[i..].starts_with("/*") {
+            i = token_end(s, i);
+            continue;
+        }
+        if word_byte(b[i]) {
+            let mut j = i;
+            while j < end && word_byte(b[j]) {
+                j += 1;
+            }
+            return Some((i, j));
+        }
+        return Some((i, token_end(s, i).min(end)));
+    }
+    None
+}
+fn last_sig(s: &str, a: usize, b: usize) -> Option<(usize, usize)> {
+    let (mut last, mut t) = (None, sig_token(s, a, b));
+    while let Some(x) = t {
+        last = Some(x);
+        t = sig_token(s, x.1, b);
+    }
+    last
+}
+pub(crate) fn member_ranges(s: &str) -> Vec<(usize, usize)> {
+    let b = s.as_bytes();
+    let (mut out, mut depth, mut from, mut i) = (vec![], 0i64, 0usize, 0usize);
+    let push = |a: usize, z: usize, out: &mut Vec<(usize, usize)>| {
+        if let (Some(f), Some(l)) = (sig_token(s, a, z), last_sig(s, a, z)) {
+            out.push((f.0, l.1));
+        }
+    };
+    while i < b.len() {
+        if depth == 0 && (b[i] == b',' || b[i] == b';') {
+            push(from, i, &mut out);
+            from = i + 1;
+        } else if depth == 0 && b[i] == b'\n' {
+            if let (Some(l), Some(n)) = (last_sig(s, from, i), sig_token(s, i + 1, b.len())) {
+                if !GOES_ON_AFTER.contains(&&s[l.0..l.1]) && !GOES_ON_BEFORE.contains(&&s[n.0..n.1]) {
+                    push(from, i, &mut out);
+                    from = i + 1;
+                }
+            }
+        }
+        depth += nests(s, i);
+        i = token_end(s, i);
+    }
+    push(from, b.len(), &mut out);
+    out
+}
+pub(crate) fn members(s: &str) -> Vec<String> {
+    member_ranges(s).into_iter().map(|(a, b)| s[a..b].to_string()).collect()
+}
 re!(REF_PART, r"^ref\s");
 re!(FN_PART, r"\)\s*=>");
 re!(INSTANTIATES, r"(^|[^A-Za-z0-9_$])instantiates([^A-Za-z0-9_$]|$)");
@@ -687,7 +753,7 @@ fn shape_of(t: &str) -> Shape {
     }
     if t.starts_with('{') && t.ends_with('}') && t.len() >= 2 {
         return Shape::Fields(
-            split_top(&t[1..t.len() - 1], ",;")
+            members(&t[1..t.len() - 1])
                 .iter()
                 .map(|f| {
                     let (k, v) = match f.find(':') {
@@ -796,7 +862,7 @@ pub fn callbacks_of(params: &[String], ptypes: &[Option<String>], cbs: &[Option<
         if fn_typed(t) {
             out.push(Callback { index, name, field: None, handler: marked.is_some_and(|m| m.0) });
         } else if t.starts_with('{') && t.ends_with('}') {
-            for f in split_top(&t[1..t.len() - 1], ",;") {
+            for f in members(&t[1..t.len() - 1]) {
                 let Some(at) = f.find(':') else { continue };
                 if fn_typed(&f[at + 1..]) {
                     let field = field_name(&f[..at]);
@@ -912,7 +978,7 @@ fn draft_parts(ret: Option<&str>) -> Vec<(String, Vec<(usize, Vec<usize>)>)> {
             }
         }
     } else if t.starts_with('{') && t.ends_with('}') {
-        for f in split_top(&t[1..t.len() - 1], ",;") {
+        for f in members(&t[1..t.len() - 1]) {
             if let Some(c) = f.find(':') {
                 let d = drafts_of_fn(f[c + 1..].js_trim());
                 if !d.is_empty() {
@@ -2971,7 +3037,7 @@ fn callbacks(ptypes: &[Option<String>]) -> Vec<Option<(bool, Vec<String>)>> {
                 return Some((true, vec![]));
             }
             if t.starts_with('{') && t.ends_with('}') && t.len() >= 2 {
-                let fs: Vec<String> = split_top(&t[1..t.len() - 1], ",;")
+                let fs: Vec<String> = members(&t[1..t.len() - 1])
                     .iter()
                     .filter_map(|f| {
                         let i = f.find(':')?;
@@ -3029,7 +3095,7 @@ pub(crate) fn type_words(t: &str, at: Words) -> Option<TypeWords> {
     }
     impl W<'_> {
         fn fields(&mut self, a: usize, b: usize, prefix: &str, depth: usize) {
-            for (x, y) in top_ranges(&self.t[a + 1..b - 1], ",;").into_iter().map(|(x, y)| (x + a + 1, y + a + 1)) {
+            for (x, y) in member_ranges(&self.t[a + 1..b - 1]).into_iter().map(|(x, y)| (x + a + 1, y + a + 1)) {
                 let Some(i) = self.t[x..y].find(':') else { continue };
                 let path = format!("{}{}", prefix, field_name(&self.t[x..x + i]));
                 let v = &self.t[x + i + 1..y];

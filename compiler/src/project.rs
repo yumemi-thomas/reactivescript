@@ -1484,7 +1484,7 @@ pub(crate) fn accessor_result(ret: Option<&String>, shape: &crate::parse::Shape)
             format!("[{}]", xs.iter().enumerate().map(|(i, x)| if items.get(i) == Some(&Part::Ref) { accessor(x.trim()) } else { x.trim().to_string() }).collect::<Vec<_>>().join(", "))
         }
         Shape::Fields(fields) if fields.iter().any(|f| f.1 == Part::Ref) && r.starts_with('{') && r.ends_with('}') => {
-            let xs = crate::parse::split_top(&r[1..r.len() - 1], ",;");
+            let xs = crate::parse::members(&r[1..r.len() - 1]);
             format!(
                 "{{ {} }}",
                 xs.iter()

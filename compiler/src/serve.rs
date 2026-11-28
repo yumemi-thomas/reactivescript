@@ -273,7 +273,7 @@ fn type_places(d: &crate::parse::JsDecl) -> Vec<(String, String)> {
         let body = t.strip_prefix("readonly").map(str::trim_start).filter(|r| r.starts_with('[')).unwrap_or(t);
         let shut = closes(body, 0) == Some(body.len());
         if body.starts_with('{') && shut {
-            for (k, f) in split_top(&body[1..body.len() - 1], ",;").iter().enumerate() {
+            for (k, f) in crate::parse::members(&body[1..body.len() - 1]).iter().enumerate() {
                 let name = f.find(':').map(|i| f[..i].trim().trim_start_matches("readonly ").trim().trim_end_matches('?').to_string()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$'));
                 match name {
                     Some(n) => walk(format!("{id}.{n}"), &f[f.find(':').unwrap() + 1..], out),
@@ -327,7 +327,7 @@ fn type_places(d: &crate::parse::JsDecl) -> Vec<(String, String)> {
 /// a record's fields, a plain record below a field too — each with `ref`, `pending`, `fails`, `draft`). A component: its
 /// props (`name`, `type`, `optional`, `function`, `handler`, `render`, `component`, `components`, `view`) and its words.
 fn facts(d: &crate::parse::JsDecl) -> Value {
-    use crate::parse::{split_top, JsDecl, Part, Shape};
+    use crate::parse::{JsDecl, Part, Shape};
     match d {
         JsDecl::Fn { pure, params, rejects, side, ptypes, ret, refs, shape, instantiates, uses, provides, nests, held, opts, waits, part_drafts, draft_args, renders, cbs, .. } => {
             let ps: Vec<Value> = params
@@ -344,7 +344,7 @@ fn facts(d: &crate::parse::JsDecl) -> Value {
                 if !(t.len() >= 2 && t.starts_with('{') && t.ends_with('}')) {
                     return false;
                 }
-                for f in split_top(&t[1..t.len() - 1], ",;") {
+                for f in crate::parse::members(&t[1..t.len() - 1]) {
                     let Some(i) = f.find(':') else { continue };
                     let k = f[..i].trim().trim_start_matches("readonly ").trim().trim_end_matches('?').to_string();
                     if k.is_empty() || !k.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$') {
@@ -373,7 +373,7 @@ fn facts(d: &crate::parse::JsDecl) -> Value {
                     "items"
                 }
                 Shape::Fields(fields) => {
-                    let texts = if body.len() >= 2 { split_top(&body[1..body.len() - 1], ",;") } else { vec![] };
+                    let texts = if body.len() >= 2 { crate::parse::members(&body[1..body.len() - 1]) } else { vec![] };
                     for (i, (name, k)) in fields.iter().enumerate() {
                         let ty = texts.get(i).and_then(|f| f.find(':').map(|at| f[at + 1..].to_string())).unwrap_or_default();
                         if *k != Part::Value || !below(&ty, std::slice::from_ref(name), &mut parts) {

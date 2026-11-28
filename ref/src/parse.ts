@@ -518,7 +518,7 @@ function callbacks(ptypes: (string | undefined)[]): ([boolean, string[]] | null)
   const out = ptypes.map((t): [boolean, string[]] | null => {
     if (!t) return null;
     if (isHandler(t)) return [true, []];
-    if (t.startsWith("{") && t.endsWith("}")) { const fs = splitTop(t.slice(1, -1), ",;").filter(f => f.includes(":") && isHandler(f.slice(f.indexOf(":") + 1).trim())).map(f => fieldName(f.slice(0, f.indexOf(":")))); return fs.length ? [false, fs] : null; }
+    if (t.startsWith("{") && t.endsWith("}")) { const fs = members(t.slice(1, -1)).filter(f => f.includes(":") && isHandler(f.slice(f.indexOf(":") + 1).trim())).map(f => fieldName(f.slice(0, f.indexOf(":")))); return fs.length ? [false, fs] : null; }
     return null;
   });
   return out.some(Boolean) ? out : undefined;
@@ -543,7 +543,7 @@ export type TypeWords = { text: string; parts: string; /** MO-10b: `text` with e
 export function typeWords(src: string, at: "result" | "props"): TypeWords | undefined {
   const t = src.trim(); const rows: [number, number][] = []; const refs: [number, number][] = []; const ios: [number, number][] = []; const held: Held = []; let whole: [boolean, string[]] | undefined; let bad = false;
   const fields = (a: number, b: number, prefix: string, depth: number) => {
-    for (const [x0, y0] of topRanges(t.slice(a + 1, b - 1), ",;")) {
+    for (const [x0, y0] of memberRanges(t.slice(a + 1, b - 1))) {
       const x = x0 + a + 1, y = y0 + a + 1; const i = t.slice(x, y).indexOf(":"); if (i < 0) continue;
       const v = t.slice(x + i + 1, y);
       part(y - v.trimStart().length, y, prefix + fieldName(t.slice(x, x + i)), depth + 1);
@@ -632,7 +632,7 @@ function draftsOfFn(t: string): [number, number[]][] {
 function draftParts(ret: string | undefined): Record<string, [number, number[]][]> | undefined {
   if (!ret) return undefined; const t = ret.trim(); const out: Record<string, [number, number[]][]> = {};
   if (t.startsWith("[") && t.endsWith("]")) splitTop(t.slice(1, -1), ",").forEach((x, i) => { const d = draftsOfFn(x); if (d.length) out[String(i)] = d; });
-  else if (t.startsWith("{") && t.endsWith("}")) for (const f of splitTop(t.slice(1, -1), ",;")) { const c = f.indexOf(":"); if (c < 0) continue; const d = draftsOfFn(f.slice(c + 1).trim()); if (d.length) out[fieldName(f.slice(0, c))] = d; }
+  else if (t.startsWith("{") && t.endsWith("}")) for (const f of members(t.slice(1, -1))) { const c = f.indexOf(":"); if (c < 0) continue; const d = draftsOfFn(f.slice(c + 1).trim()); if (d.length) out[fieldName(f.slice(0, c))] = d; }
   return Object.keys(out).length ? out : undefined;
 }
 /** The words and forms a declaration had and has no more, each with what says it now: a row written with one is refused
@@ -774,6 +774,33 @@ export function topRanges(s: string, seps: string): [number, number][] {
   push(from, s.length); return out;
 }
 export function splitTop(s: string, seps: string): string[] { return topRanges(s, seps).map(([a, b]) => s.slice(a, b)); }
+// ---- a record's members, as TypeScript separates them (2026-11-28) ---------------------------------------------------------
+// `,` and `;` end a member, and so does a line break, unless the line ends, or the next begins, with a token that goes on
+// with the type (`string |` / `| number`, `=>`, a conditional's `?` and `:`, `extends`, an opening bracket). A comment is
+// no part of a member. compiler/src/parse.rs `member_ranges`.
+const GOES_ON_AFTER = new Set(["|", "&", "=>", ":", ",", "?", "(", "<", "=", "[", "{", "extends", "keyof", "typeof", "infer", "readonly", "unique", "new", "asserts", "is"]);
+const GOES_ON_BEFORE = new Set(["|", "&", "=>", "?", ":", "extends", ".", ")", "]", ">", "}"]);
+function sigToken(s: string, i: number, end: number): [number, number] | null {
+  while (i < end) {
+    if (/\s/.test(s[i])) { i++; continue; }
+    if (s.startsWith("//", i) || s.startsWith("/*", i)) { i = tokenEnd(s, i); continue; }
+    if (wordCh(s[i])) { let j = i; while (j < end && wordCh(s[j])) j++; return [i, j]; }
+    return [i, Math.min(tokenEnd(s, i), end)];
+  }
+  return null;
+}
+function lastSig(s: string, a: number, b: number): [number, number] | null { let last: [number, number] | null = null; for (let t = sigToken(s, a, b); t; t = sigToken(s, t[1], b)) last = t; return last; }
+export function memberRanges(s: string): [number, number][] {
+  const out: [number, number][] = []; let depth = 0, from = 0;
+  const push = (a: number, b: number) => { const f = sigToken(s, a, b), l = lastSig(s, a, b); if (f && l) out.push([f[0], l[1]]); };
+  for (let i = 0; i < s.length; i = tokenEnd(s, i)) {
+    if (depth === 0 && (s[i] === "," || s[i] === ";")) { push(from, i); from = i + 1; }
+    else if (depth === 0 && s[i] === "\n") { const l = lastSig(s, from, i), n = sigToken(s, i + 1, s.length); if (l && n && !GOES_ON_AFTER.has(s.slice(l[0], l[1])) && !GOES_ON_BEFORE.has(s.slice(n[0], n[1]))) { push(from, i); from = i + 1; } }
+    depth += nests(s, i);
+  }
+  push(from, s.length); return out;
+}
+export function members(s: string): string[] { return memberRanges(s).map(([a, b]) => s.slice(a, b)); }
 /** MO-10b: a part of a declared result. `fn`: a function called for what it does — one the row marks `io`, or one whose
  *  type answers nothing or a promise; it is io, called from imperative scope. A function that answers a value and is
  *  not marked is a value like any other: the row's promise is that it only computes (2026-11-26: it was `fn`, io by a
@@ -791,7 +818,7 @@ export function fieldName(k: string): string { return k.trim().replace(/^readonl
 function shapeOf(t: string): Shape {
   if (/^readonly\s+\[/.test(t)) return shapeOf(t.replace(/^readonly\s+/, ""));   // MO-10b: a read-only tuple is a tuple (`as const` results)
   if (t.startsWith("[") && t.endsWith("]")) return { items: splitTop(t.slice(1, -1), ",").map(partOf) };
-  if (t.startsWith("{") && t.endsWith("}")) return { fields: splitTop(t.slice(1, -1), ",;").map(f => { const i = f.indexOf(":"); return [fieldName(f.slice(0, i)), partOf(f.slice(i + 1).trim())] as [string, Part]; }) };
+  if (t.startsWith("{") && t.endsWith("}")) return { fields: members(t.slice(1, -1)).map(f => { const i = f.indexOf(":"); return [fieldName(f.slice(0, i)), partOf(f.slice(i + 1).trim())] as [string, Part]; }) };
   if (isComponentType(t)) return "comp";
   return partOf(t);
 }

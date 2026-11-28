@@ -151,6 +151,24 @@ CASES.push({
   out: ["export pure fn api(): { fails(): number; catches(x: string): boolean; size: number }"],
   programs: [{ src: `import { api } from "./lib.js"\nexport default component App() {\n  a = api()\n  <p>{a.size}</p>\n}`, codes: [] }],
 });
+// a record whose fields are on lines of their own, as TypeScript separates them (c6, c9): each field read as a field (its
+// type, a callback among them), the same as with `;` between them
+CASES.push({
+  name: "a record alias on several lines, with a comment",
+  lines: true,
+  types: [],
+  named: ["export type P = {", "  a: string", "  // note", "  b: (x: number) => void", "}", "export fn f(p: P): void"],
+  out: ["export fn f(p: { a: string; b: (x: number) => void }): void"],
+  programs: [{ src: `import { f } from "./lib.js"\nsource n := 0\nexport default component App() {\n  r = f({ a: "x", b: (x) => { n := 1 } })\n  <p>{n}</p>\n}`, codes: null }],
+});
+CASES.push({
+  name: "a record on several lines in the row itself",
+  lines: true,
+  types: [],
+  named: ["export fn f(p: {", "  a: string", "  b: (x: number) => void", "}): void"],
+  out: ["export fn f(p: { a: string; b: (x: number) => void }): void"],
+  programs: [{ src: `import { f } from "./lib.js"\nsource n := 0\nexport default component App() {\n  r = f({ a: "x", b: (x) => { n := 1 } })\n  <p>{n}</p>\n}`, codes: null }],
+});
 /** Files both checkers refuse: the message, and what it says. */
 const REFUSED = [
   { name: "a cycle", file: ["export type A = B | string", "export type B = A", "export fn f(a: A): void"], says: /type A: A names itself: A → B → A/ },
@@ -165,9 +183,11 @@ const REFUSED = [
 for (const [ci, c] of CASES.entries()) {
   const dirs = { named: path.join(tmp, `c${ci}-named`), out: path.join(tmp, `c${ci}-out`) };
   for (const [k, dir] of Object.entries(dirs)) { mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, "lib.d.rx"), [...c.types, ...c[k]].join("\n") + "\n"); }
-  const r1 = rows(path.join(dirs.named, "lib.d.rx")), r2 = rows(path.join(dirs.out, "lib.d.rx"));
+  // `lines`: the record is written on several lines in one file and on one in the other — the same rows but for that text
+  const text = x => !c.lines ? x : x.replace(/"(?:[^"\\]|\\.)*"/g, q => JSON.stringify(JSON.parse(q).replace(/\/\/[^\n]*/g, "").replace(/\s*\n\s*/g, "; ").replace(/\{(\s*;)+\s*/g, "{ ").replace(/(;\s*)+\}/g, " }").replace(/(;\s*){2,}/g, "; ")));
+  const r1 = text(rows(path.join(dirs.named, "lib.d.rx"))), r2 = text(rows(path.join(dirs.out, "lib.d.rx")));
   ran++; if (r1 !== r2) bad(`${c.name}: the crate's rows`, `\n  named: ${r1}\n  out:   ${r2}`);
-  const f1 = refRows(path.join(dirs.named, "lib.d.rx")), f2 = refRows(path.join(dirs.out, "lib.d.rx"));
+  const f1 = text(refRows(path.join(dirs.named, "lib.d.rx"))), f2 = text(refRows(path.join(dirs.out, "lib.d.rx")));
   ran++; if (f1 !== f2) bad(`${c.name}: ref's rows`, `\n  named: ${f1}\n  out:   ${f2}`);
   for (const [pi, p] of c.programs.entries()) {
     const what = `${c.name}, program ${pi}`; const said = {};
