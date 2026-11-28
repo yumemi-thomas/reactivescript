@@ -3160,7 +3160,7 @@ pub struct CheckResult {
     /// 99, the advisory rows: advice about a correct program, never an error
     pub advice: Vec<Diagnostic>,
     pub sig: ModSig,
-    pub model: serde_json::Value,
+    pub model: crate::model::Model,
     pub peeks: PeekFacts,
 }
 
@@ -3190,7 +3190,7 @@ pub struct Checked {
     /// 99, the advisory rows: advice about a correct program — it never fails a build
     pub advice: Vec<Diagnostic>,
     pub sigs: IndexMap<String, ModSig>,
-    pub models: IndexMap<String, serde_json::Value>,
+    pub models: IndexMap<String, crate::model::Model>,
 }
 /// CN-4b / MO-3: check every module of a program, dependencies first, each against its imports' signatures only.
 pub fn check_modules(set: &ModuleSet, spa: bool) -> Checked {
@@ -3649,13 +3649,14 @@ impl<'a> Checker<'a> {
         let kind = self.syms[s].kind.as_str();
         self.model.read(s, kind, ctx.imperative, pre, field);
     }
-    pub fn build_model(&self, file: &str) -> serde_json::Value {
-        self.model.build(file, |i| {
-            let s = &self.syms[i];
+    pub fn build_model(&mut self, file: &str) -> crate::model::Model {
+        let (syms, regions) = (&self.syms, &self.regions);
+        self.model.finish(file, |i| {
+            let s = &syms[i];
             ModelSymbol {
                 name: s.name.clone(),
                 kind: s.kind.as_str(),
-                region: self.regions[s.region].id,
+                region: regions[s.region].id,
                 line: s.line,
                 question: if s.kind == SymKind::Source { Some(s.question) } else { None },
                 io: s.io,

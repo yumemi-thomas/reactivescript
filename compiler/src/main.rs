@@ -80,7 +80,7 @@ fn conform_one(r: &Value, entry: &str, files: &HashMap<String, String>, spa: boo
     }
     let mut models = Map::new();
     for (p, m) in &checked.models {
-        models.insert(p.clone(), m.clone());
+        models.insert(p.clone(), m.to_json());
     }
     let mut spans = Map::new();
     for p in &set.order {
@@ -454,7 +454,7 @@ fn main() {
                         .order
                         .iter()
                         .map(|p| {
-                            let mut m = checked.models[p].clone();
+                            let mut m = checked.models[p].to_json();
                             m["file"] = json!(p.replacen(&cwd, "", 1));
                             m
                         })

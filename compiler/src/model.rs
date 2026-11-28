@@ -147,8 +147,24 @@ impl ModelBuilder {
             c.calls.push(id);
         }
     }
-    /// The model, given each recorded symbol as the checker ends with it.
-    pub fn build(&self, file: &str, sym: impl Fn(usize) -> ModelSymbol) -> Value {
+    /// The model, given each recorded symbol as the checker ends with it: the builder's regions and computations are moved
+    /// into it (the walk is over).
+    pub fn finish(&mut self, file: &str, sym: impl Fn(usize) -> ModelSymbol) -> Model {
+        Model { file: file.to_string(), regions: std::mem::take(&mut self.regions), symbols: self.order.iter().map(|&i| sym(i)).collect(), computations: std::mem::take(&mut self.computations) }
+    }
+}
+
+/// A module's resolved model, typed; JSON only where it is printed (`rxc model`, `conform`: what `ref/crate.ts` diffs).
+#[derive(Debug, Clone)]
+pub struct Model {
+    pub file: String,
+    pub regions: Vec<ModelRegion>,
+    pub symbols: Vec<ModelSymbol>,
+    pub computations: Vec<Computation>,
+}
+impl Model {
+    pub fn to_json(&self) -> Value {
+        let file = &self.file;
         let regions: Vec<Value> = self
             .regions
             .iter()
@@ -166,11 +182,10 @@ impl ModelBuilder {
             })
             .collect();
         let symbols: Vec<Value> = self
-            .order
+            .symbols
             .iter()
             .enumerate()
-            .map(|(id, &index)| {
-                let s = sym(index);
+            .map(|(id, s)| {
                 let mut m = Map::new();
                 m.insert("id".into(), json!(id));
                 m.insert("name".into(), json!(s.name));
@@ -183,7 +198,7 @@ impl ModelBuilder {
                 if s.io {
                     m.insert("io".into(), json!(true));
                 }
-                if let Some(f) = s.from {
+                if let Some(f) = &s.from {
                     m.insert("from".into(), json!(f));
                 }
                 Value::Object(m)
