@@ -19,7 +19,8 @@ fails("upward", run(f => prepend(f, "names.rs", "use crate::emit::Target;")), /^
 // a sideways edge, grouped: emit and project are one rank
 fails("sideways", run(f => prepend(f, "emit.rs", "use crate::{project::PRELUDE, ast::Decl};")), /^emit -> project \(1 uses\): goes sideways/);
 // an allowed edge used once more
-fails("more uses", run(f => prepend(f, "infer.rs", "use crate::check::Node;")), /^infer -> check: 16 uses, more than the 15 allowed/);
+const allowed = record.allowed["infer -> check"].uses;
+fails("more uses", run(f => prepend(f, "infer.rs", "use crate::check::show;")), new RegExp(`^infer -> check: ${allowed + 1} uses, more than the ${allowed} allowed`));
 // an allowed edge removed from the code and left in the record
 fails("edge gone", run(f => f.set("app.rs", f.get("app.rs").replaceAll("serve::", "elsewhere::"))), /^app -> serve: allowed, and no longer used/);
 // a file past its record and the margin
