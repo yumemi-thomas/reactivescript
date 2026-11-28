@@ -146,6 +146,7 @@ named.
 | `CLIENT_NOT_AWAITED`              | S   | 12 SF-5b | S-server-3 |
 | `STYLE_PLACEMENT`                 | S   | 07 CSS-1: a `<style>` off its view's top level, or a second one | S-surface-2 |
 | `STYLE_SCOPE`                     | S   | 07 CSS-2a: a `<style>` names a class or an element type only another component of the module has — a rule that styles nothing | S-surface-19 |
+| `DEAD_TYPED_BOUNDARY`             | S   | 04 R-f-4a: a typed `errored` whose content a catch-all inside it, with a fallback that cannot fail, takes whole | S-fail-11 |
 | `UNTIL_PREDICATE`                 | S   | 06 AC-6: `until`'s argument is not a predicate `() => e` | S-action-2 |
 | `HOOK_CALLBACK` (new)             | S   | 02 EF-7, EF-8: `onSettled`'s or `onFlush`'s argument is not a closure `() => { … }` | S-flush-1 |
 | `SETTLED_CLEANUP_UNOWNED`, `IO_IN_REACTIVE` (EF-7, EF-8) | S | an `onSettled` callback returning a cleanup; either hook called in reactive scope | S-settled-1, S-flush-1 |

@@ -2528,6 +2528,29 @@ export default component App() {
 }
 ```
 
+### DEAD_TYPED_BOUNDARY
+
+A catch-all boundary inside a typed one takes every failure first, and its fallback cannot fail, so the typed fallback
+never shows. Put the typed boundary inside the catch-all.
+
+```rx before
+error NotFound
+export default component App() {
+  errored fallback(e: NotFound) { <p>missing</p> } {
+    errored fallback { <p>failed</p> } { <p>x</p> }
+  }
+}
+```
+
+```rx after
+error NotFound
+export default component App() {
+  errored fallback { <p>failed</p> } {
+    errored fallback(e: NotFound) { <p>missing</p> } { <p>x</p> }
+  }
+}
+```
+
 ### STYLE_SCOPE
 
 A component is its own view (CSS-2): a rule in one component's `<style>` for the elements of another component of the

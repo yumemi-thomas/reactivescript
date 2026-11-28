@@ -10281,6 +10281,16 @@ impl<'a> Checker<'a> {
                     self.regions[b].catches = Some(Catch::of(classes));
                     let be = self.env(Some(env), b);
                     self.block(decls, body, be, Ctx::reactive());
+                    // R-f-4a: DEAD_TYPED_BOUNDARY
+                    if let Some(cs) = classes.as_ref().filter(|cs| !cs.is_empty() && !cs.iter().any(|c| c == "Panic") && decls.is_empty()) {
+                        if let Some(inner) = covering_catch_all(body) {
+                            if let Some(l) = m.line {
+                                self.line = l as i64;
+                            }
+                            let at = if inner > 0 { format!(" (line {inner})") } else { String::new() };
+                            self.err("DEAD_TYPED_BOUNDARY", "R-f-4a", format!("errored fallback(e: {}) can show nothing: the catch-all boundary inside it{at} takes every failure of its content first, and its fallback cannot fail — put the typed boundary inside the catch-all, or give the catch-all the classes it is for", cs.join(" | ")));
+                        }
+                    }
                 }
             }
         }
@@ -14423,4 +14433,35 @@ fn style_scope(decls: &serde_json::Value) -> Vec<(i64, String)> {
         )));
     }
     out
+}
+
+/// R-f-4a: whether a boundary's content is wholly taken by a catch-all inside it — untyped `errored`s whose fallback cannot
+/// fail, markup that cannot fail, and plain elements with literal attributes around them: the line of the first such
+/// catch-all (0 where it has none), or None where there is none, or anything else stands in the content.
+/// `ref/src/check.ts` `coveringCatchAll`.
+fn covering_catch_all(ms: &[Markup]) -> Option<usize> {
+    let mut inner = None;
+    for m in ms {
+        if static_markup(std::slice::from_ref(m)) {
+            continue;
+        }
+        match &m.kind {
+            MarkupKind::Errored { classes: None, fallback, .. } if static_markup(fallback) => inner = inner.or(Some(m.line.unwrap_or(0))),
+            MarkupKind::El { tag, attrs, children } if plain_tag(tag) && attrs.iter().all(|a| matches!(a.e.k, ExprKind::Lit(_))) => inner = inner.or(Some(covering_catch_all(children)?)),
+            _ => return None,
+        }
+    }
+    inner
+}
+/// R-f-4a: markup that cannot fail — text, a literal read, plain elements with literal attributes around more of it.
+fn static_markup(ms: &[Markup]) -> bool {
+    ms.iter().all(|m| match &m.kind {
+        MarkupKind::Text(_) | MarkupKind::Style(_) => true,
+        MarkupKind::Read(e) => matches!(e.k, ExprKind::Lit(_)),
+        MarkupKind::El { tag, attrs, children } => plain_tag(tag) && attrs.iter().all(|a| matches!(a.e.k, ExprKind::Lit(_))) && static_markup(children),
+        _ => false,
+    })
+}
+fn plain_tag(t: &str) -> bool {
+    t.starts_with(|c: char| c.is_ascii_lowercase()) && t.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }

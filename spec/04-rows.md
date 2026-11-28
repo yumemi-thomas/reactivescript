@@ -394,6 +394,22 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
     to the next one up — the boundary does not show its fallback for it, and
     re-decides when the failure it shows changes class (S-fail-1 instant 6),
     after a pending answer as well (S-fail-10; Solid keeps it, 05 DV-31).
+  - **R-f-4a (A typed boundary a catch-all takes whole) — 2026-11-28.**
+    `errored fallback(e: A) { … } { errored fallback { <p>failed</p> } { … } }`:
+    the catch-all inside takes every failure of the content first, and a
+    fallback that cannot fail sends nothing on, so the typed fallback can
+    never show — `DEAD_TYPED_BOUNDARY` (bin S). The form is narrow on
+    purpose: the typed boundary declares nothing, and its content is only
+    catch-alls (`fallback` or `fallback(e)`) whose fallbacks are text,
+    literals and plain elements with literal attributes, besides markup of
+    that kind and plain elements with literal attributes around them. A
+    fallback is outside its own boundary: one that reads a value or
+    renders a component can fail into the typed boundary, which then shows
+    (S-fail-11's program), so it is not judged; nor is content that can
+    fail beside the catch-all. `fallback(e: Panic)` is not judged (R-f-10).
+    The fix is the typed boundary inside the catch-all.
+    (solidjs/reactivescript#98, 4fa970ad and caa132d4, which narrowed it to
+    static fallbacks; S-fail-11.)
   - `await e catch (x: A | B) => alt`, at the `await` only: when the
     promise rejects with `A` or `B` the answer is `alt`, with `x` the error;
     other failures and pending pass through untouched. `catch (x) => alt`

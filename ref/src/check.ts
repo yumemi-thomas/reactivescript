@@ -3722,6 +3722,10 @@ class Checker {
           if (m.classes) for (const n of m.classes) this.errClass(n, env);
           const body = this.region(env.region, "errored"); body.catches = catchOf(m.classes);                 // R-f-4: the boundary discharges its classes for its content
           this.block(m.decls, m.body, new Env(env, body), { scope: "reactive" });
+          if (m.classes?.length && !m.classes.includes("Panic") && !m.decls.length) {                           // R-f-4a: DEAD_TYPED_BOUNDARY
+            const inner = coveringCatchAll(m.body);
+            if (inner !== null) { this.line = m.line ?? this.line; this.err("DEAD_TYPED_BOUNDARY", "R-f-4a", `errored fallback(e: ${m.classes.join(" | ")}) can show nothing: the catch-all boundary inside it${inner ? ` (line ${inner})` : ""} takes every failure of its content first, and its fallback cannot fail — put the typed boundary inside the catch-all, or give the catch-all the classes it is for`); }
+          }
           break;
         }
       }
@@ -4615,3 +4619,22 @@ function heldMatch(held: [string, boolean, string[]][], path: (string | undefine
   }
   return out;
 }
+
+/** R-f-4a: whether a boundary's content is wholly taken by a catch-all inside it — untyped `errored`s whose fallback cannot
+ *  fail, markup that cannot fail, and plain elements with literal attributes around them: the line of the first such
+ *  catch-all (0 where it has none), or null where there is none, or anything else stands in the content. */
+function coveringCatchAll(ms: Markup[]): number | null {
+  let inner: number | null = null;
+  for (const m of ms) {
+    if (staticMarkup([m])) continue;
+    if (m.k === "errored" && !m.classes && staticMarkup(m.fallback)) { inner ??= m.line ?? 0; continue; }
+    if (m.k === "el" && plainTag(m.tag) && m.attrs.every(a => a.e.k === "lit")) { const c = coveringCatchAll(m.children); if (c === null) return null; inner ??= c; continue; }
+    return null;
+  }
+  return inner;
+}
+/** R-f-4a: markup that cannot fail — text, a literal read, plain elements with literal attributes around more of it. */
+function staticMarkup(ms: Markup[]): boolean {
+  return ms.every(m => m.k === "text" || m.k === "style" || (m.k === "read" && m.e.k === "lit") || (m.k === "el" && plainTag(m.tag) && m.attrs.every(a => a.e.k === "lit") && staticMarkup(m.children)));
+}
+function plainTag(t: string): boolean { return /^[a-z][a-z0-9-]*$/.test(t); }

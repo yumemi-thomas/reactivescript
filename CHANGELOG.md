@@ -22,6 +22,8 @@
   (`{if detail != null { … }}`) no longer narrows it there, as the branch may be gone; before the `await` it still does.
 - **Added: `STYLE_SCOPE`** (07 CSS-2a): a component's `<style>` that names a class or an element type only another
   component of the module has (a rule that styles nothing). `examples/notes/ui.rx` had two, moved into Row's style.
+- **Added: `DEAD_TYPED_BOUNDARY`** (04 R-f-4a): a typed `errored` whose content a catch-all inside it takes whole,
+  where the catch-all's fallback cannot fail.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 
