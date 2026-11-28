@@ -3,8 +3,8 @@
 Standalone scripts against Solid's `next` branch built from source at the
 commit in `ref/SOLID_NEXT` (every one re-run there, `0847122`, 2026-10-26; and
 again at `30e7805` on 2026-11-27: every bug marked fixed shows the ruled
-output; DV-26, DV-27 and DV-28 still reproduce; and at `510bb8d01` on
-2026-11-28, see the last section) — no ReactiveScript code
+output; DV-26, DV-27 and DV-28 still reproduce; and at `510bb8d01` and
+`caba92afb` on 2026-11-28, see the last two sections) — no ReactiveScript code
 involved. Run from `ref/oracle/` after `npm install`:
 
 ```
@@ -533,3 +533,16 @@ Outside this folder: X1's draft (`solid-main.noindex/drafts/1-reconcile-kept-row
 keeps the served node at 510bb8d01 (#5235). Every other line is the same on both pins: DV-19's store form (#5234,
 open), DV-30, DV-10, DV-21/22's neighbours, the fixed DVs' ruled outputs.
 
+## The pin move to caba92afb (2026-11-28)
+
+Two commits past 510bb8d01: #5188 (the server's nodes kept during deferred hydration, issue #5166) and #5263 (Link
+headers for the client entry's assets). Every repro here was run on both pins, 68 runs: each mode its header lists,
+and the ones with an `ms` argument or an optional mode (`w3-error-through-a-part.mjs` direct, part and prop at 1 and
+200, `dv9-ssr-after-shell.mjs` at 1, `dv30-refresh-then-guess.mjs … norefresh`, `dv31-rethrow-then-caught.mjs` sync,
+async, own and effect, `keyed-guess-refresh-tear.mjs` without `fresh`), each with a heap cap, a wall-time limit and an
+RSS watchdog (`rx-pin3.noindex/run-repros.mjs`, logs `rx-pin3.noindex/logs/repros-{old,new}.txt`). **No line moved**:
+the two logs differ only in their paths. The hydration repros (DV-9, DV-11, DV-12, DV-14, DV-15, DV-27, the projection
+and the table) print the same, DV-11 included (`hydrate shows "loading" … after it lands: "loading"`). Outside this
+folder, X1's draft (`repro.mjs none|reads`: 0 of 2 rows made again) and DV-28b's draft 5 (`minimal/run.mjs main`, with
+the minimal and the standalone app: the `ref` called once, the served node kept) are the same on both checkouts. No DV
+is #5166, and none changes.

@@ -2712,3 +2712,30 @@ Both items "found, not decided" in the section above.
   a file under a running server, and every check is the same. The first request's retry (5 × 1 s on `fetch failed`)
   hid the same restart: it is asked once now. Under 20 threads of CPU load: before, 4 of 5 runs failed (all
   `hoisted`, all the overlay); after, 10 of 10 passed.
+
+## Pin moved to Solid main caba92afb (2026-11-28)
+
+`ref/SOLID_NEXT` moves from 510bb8d01 to caba92afb (Solid main, two commits). Built fresh at `rx-pin3.noindex/solid-next`
+with `ref/scripts/solid-next.sh`, and Kobalte 9c237a06 rebuilt against it at `rx-pin3.noindex/kobalte`
+(`ref/scripts/kobalte.sh`). Neither commit touches `packages/compiler`, so `compiler/Cargo.toml`'s crate pin stays; the
+runtime's peer stays `>2.0.4`. The old pin, `rx-pin2.noindex/solid-next`, is untouched and was the "before"
+(`rx-pin3.noindex/old/rs`, a worktree of 85bcbc76 linked to it). Logs: `rx-pin3.noindex/logs`.
+
+| Solid commit | what | for us |
+| --- | --- | --- |
+| 8fa0476c5 #5188 | the server's nodes kept during deferred hydration (issue #5166) | nothing: no DV is #5166, every hydration repro and served scenario the same |
+| caba92afb #5263 | Link headers for the client entry's assets (server only) | nothing: the language's server output does not use them |
+
+(The task named 8fa0476c5 as "two commits past 510bb8d01, with #5188 and #5263"; 8fa0476c5 is #5188 alone, and
+#5263 is caba92afb, the next commit and main's head, so the pin is caba92afb.)
+
+- **Repros**: every file in `ref/oracle/repros`, 68 runs on both pins (each mode its header lists, and the `ms` and
+  optional modes), each under a heap cap, a wall-time limit and an RSS watchdog: **no line moved** (the logs differ
+  only in their paths). X1's and DV-28b's drafts the same on both. The repros README, "The pin move to caba92afb".
+- **DV records**: none removed, none added. The open ones say "unchanged at caba92afb" (spec/05 DV-30, DV-31; spec/10
+  DV-26's after-shell case).
+- **Scenarios** on the new pin (`scripts/ci --only ref-oracle,ref-compiled,ref-ssr,rows,runtime-test`): oracle 264 of
+  264 (10 recorded divergences, each still Solid's), compiled 264 of 264, served and hydrated in Chromium 264 of 264,
+  `rows` and `runtime-test` pass. A divergence row Solid now gets right would fail; none did.
+- No new Solid bug from the two commits.
+

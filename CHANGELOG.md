@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
+
+- **Changed: the pin moves to Solid main caba92afb**, two commits past 510bb8d01: #5188 (the server's nodes kept
+  during deferred hydration) and #5263 (Link headers for the client entry's assets). No repro, scenario or divergence
+  record changes; no DV is fixed or found.
+
 **Solid main 510bb8d01** (DECISION.md, "Pin moved to Solid main 510bb8d01")
 
 - **Changed: the pin moves to Solid main 510bb8d01**, which fixes four Solid bugs the language recorded: a kept keyed row

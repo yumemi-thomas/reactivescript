@@ -607,7 +607,7 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   as JSX nests `<Errored>` (made beside it and read in the content, it
   hands over); and the failing read is a render effect's, as `insert`'s is.
   With `createErrorBoundary` or `<Errored>`, two levels or three, the same.
-  Main 510bb8d01 and npm 2.0.4 alike. The oracle and both emitters lower a
+  Main 510bb8d01, caba92afb and npm 2.0.4 alike. The oracle and both emitters lower a
   typed boundary as Solid's own `<Errored>`, whose fallback throws another
   class (the lowering DV-7's fix allowed). They show it as Solid does,
   recorded as an `oracle` divergence. The served runner shows it too. Not
@@ -639,7 +639,7 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   `setFilter("open")` shows `open | a,z` where H-11 says `all | a,z`. Without
   the earlier refresh it holds; `createOptimistic` (a signal, not a store)
   holds; an unrelated signal written between the steps hides it. Torn on
-  Solid main 50a4bfdde, 510bb8d01 and npm 2.0.4 alike (run here). The first
+  Solid main 50a4bfdde, 510bb8d01, caba92afb and npm 2.0.4 alike (run here). The first
   form, as found: `createOptimisticStore(async () => fetch(filter()), [], {
   key: "id" })` and an action that guesses a row, awaits and refreshes. On a
   fresh store a `filter` switch while the guess is out joins its hold (H-11,
@@ -657,7 +657,7 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   program is the guide's §3 shape and nothing is refused. *Memo:* the user's
   to file; no draft, the repro is the plain-Solid program to start from.
   Unchanged at Solid main 510bb8d01 (2026-11-28: the repro prints the same
-  frames on both pins, S-guess-filter's row still needed).
+  frames on both pins, S-guess-filter's row still needed), and at caba92afb.
 - **DV-29 (a reader misses a change after an effect's cleanup called an
   action) — a Solid bug, a regression in 2.0.4; fixed on Solid main
   510bb8d01 (solidjs/solid#5236, issue #5233), not in a release yet**

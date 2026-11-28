@@ -322,7 +322,7 @@ Each has a standalone repro with nothing of ReactiveScript in it — one
   Solid main 510bb8d01** by solidjs/solid#5225 (not in a release yet): the
   repro's `part` and `prop` with `ms` 1 draw `<p>bad: no</p>` in the shell
   (at 50a4bfdde `<b></b>`). The after-shell case, which S-server-7 shows,
-  is unchanged at 510bb8d01 (`<template id="100" e></template>`); its fix is
+  is unchanged at 510bb8d01 and caba92afb (`<template id="100" e></template>`); its fix is
   a draft upstream (#5237, the rest of issue #5223). S-server-7's `server`
   record stays. Nothing here changes when it is fixed but this record.
 
