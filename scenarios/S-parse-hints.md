@@ -86,6 +86,44 @@ export default component App() {
 }
 ```
 
+A handler's body that holds a `let` is still a block, and the error is where the block fails, not where the record a
+`{` could also begin fails; `n++` is named wherever it is read as `n +` and a sign that begins nothing (2026-11-28,
+solidjs/reactivescript#98: these were `JS_LOCAL` on the `let`, which is in a handler, and a bare `PARSE`):
+
+```
+-- reject: ASSIGNMENT
+export default component App() {
+  source n := 0
+  <button onClick={() => {
+    let k = 1
+    n++
+  }}>{n}</button>
+}
+```
+
+```
+-- reject: ASSIGNMENT
+export default component App() {
+  source n := 0
+  <button onClick={() => {
+    let k = 1
+    n--
+  }}>{n}</button>
+}
+```
+
+```
+-- reject: ASSIGNMENT
+export default component App() {
+  source n := 0
+  action go() {
+    let k = 1
+    n++
+  }
+  <button onClick={() => { go() }}>{n}</button>
+}
+```
+
 ```
 -- reject: REACTIVE_WRITE_IN_OWNED_SCOPE
 export default component App() {

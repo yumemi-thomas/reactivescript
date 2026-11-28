@@ -231,6 +231,13 @@ section with a fix in `guide/diagnostics.md`, and the compiler's tests check its
 | `ASSIGNMENT` | `x = …`, `x += …`, `x++` where a write `x := …` was meant (W-1) |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE` | `() => x := …`: the arrow needs a braced body (W-2, SC-3) |
 
+Where the parse failed decides the code, so it must be where the program is wrong (2026-11-28). An arrow's `{ … }` body
+that is neither a block nor a record is refused by the reading that got further into it: a handler's `let k = 1` and
+then `n++` failed as a block at `n++` and as a record at `let`, and the record's failure was kept — `JS_LOCAL` on a
+`let` that is in a handler. And `x++` is named however it fails: read as `x +` and a `+` that begins nothing (at the
+second sign), or `x--` read as `x - -…` (at what follows the line). Both were found by solidjs/reactivescript#98
+(3805aeb0); S-parse-hints.
+
 ## Counting
 
 | bin | codes |

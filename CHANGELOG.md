@@ -16,6 +16,8 @@
 - **Added: a member chain may go on on the next line** (07 §3), a line that begins with `.name` or `?.`.
 - **Changed: `rxc check` reports every module** (11 CP-8f): each module that does not parse gives its parse error, and
   the modules that import none of those are checked. It stopped at the first parse error.
+- **Fixed: `n++` in a handler or action body is `ASSIGNMENT`** (99), wherever it fails: a handler with a `let` before
+  it was `JS_LOCAL` on the `let`, and an action's was a bare `PARSE`.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 

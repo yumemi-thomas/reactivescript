@@ -5,7 +5,7 @@ import type { Shape as ContentShape } from "./content.ts";
 import { contentShapeOf } from "./signature.ts";
 
 /** A parse error; `code` names the habit it looks like when `hint` recognises one (guide/diagnostics.md), else `PARSE`. */
-export class ParseError extends Error { code = "PARSE"; }
+export class ParseError extends Error { code = "PARSE"; at?: number; }   // at: where the parse stopped
 
 const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(/;
 /** `e as T`: TypeScript's assertion, which the language does not have (2026-11-27). */
@@ -19,7 +19,10 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   const lineStart = (k: number) => src.slice(0, k).lastIndexOf("\n") + 1;
   const line = src.slice(lineStart(p), (src.indexOf("\n", p) + 1 || src.length + 1) - 1).trim();
   const before = src.slice(lineStart(i), i);
-  const name = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*$/.exec(before)?.[1] ?? "x";
+  // `n++` read as `n +` and then a `+` that begins nothing: the failure is at the second sign (or `n--` read as `n - -…`, at
+  // what follows); the name is the one before the operator
+  const incr = (before.endsWith("+") && rest.startsWith("+")) || (before.endsWith("-") && rest.startsWith("-")) || /[A-Za-z0-9_$)\]](\+\+|--)\s*$/.test(src.slice(0, i));
+  const name = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*$/.exec((incr ? src.slice(0, i) : before).replace(/[-+*\/%&|?\s]+$/, ""))?.[1] ?? "x";
   if (msg.startsWith("W-2") && rest.startsWith(":=") && /=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$/.test(before))
     return ["REACTIVE_WRITE_IN_OWNED_SCOPE", `an arrow that writes takes a braced body, \`() => { ${name} := … }\`: an expression-bodied arrow is a pure function (SC-3)`];
   if (/^=(?![=>])/.test(rest) && /\b(fn|action)\s+[A-Za-z_$][\w$]*\s*\([^)]*$/.test(before))
@@ -28,7 +31,7 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
     return ["PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn"];
   if (AS_CAST.test(rest.split("\n")[0]))
     return ["PARSE", "\`as\` is not .rx: a value has the type it was made with — give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
-  if (/^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=|=(?![=>]))/.test(rest))
+  if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=|=(?![=>]))/.test(rest))
     return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state`];
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
     return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`"];
@@ -73,7 +76,7 @@ class Cursor {
     const h = hint(this.src, this.i, msg);
     const near = [...this.src.slice(this.i, this.i + 40)].slice(0, 20).join("").split("\n")[0];
     const e = new ParseError(`line ${this.line}: ${msg} ${near.trim() ? `near '${near}'` : "at the end of the line"}${h ? ` — ${h[1]}` : ""}`);
-    if (h) e.code = h[0];
+    if (h) e.code = h[0]; e.at = this.i;
     throw e;
   }
   /** The names bound so far, in any scope. `known`: those of the whole module, on the second parse (`parseProgram`). */
@@ -1129,9 +1132,12 @@ function parseExprNoCatch(c: Cursor): Expr {
     if (ok) {
       params.forEach(p => c.binds(p)); c.expect("=>"); c.ws();
       if (c.peek() === "{") {                                        // `=> { … }`: a statement body (imperative scope) unless it reads as a record literal
-        const at = c.i;
-        try { const stmts = parseBlock(c); if (stmts.some(st => !(st.k === "expr" && st.e.k === "id"))) return { k: "fn", params, body: { k: "lit", v: undefined }, stmts, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (!(e instanceof ParseError)) throw e; }
+        const at = c.i; let blockErr: ParseError | undefined;
+        try { const stmts = parseBlock(c); if (stmts.some(st => !(st.k === "expr" && st.e.k === "id"))) return { k: "fn", params, body: { k: "lit", v: undefined }, stmts, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (!(e instanceof ParseError)) throw e; blockErr = e; }
         c.i = at;
+        // 07 §3: a body that is neither a block nor a record is refused by the reading that went further — a handler's
+        // `let k = 1` then `n++` is the block's `++`, not the record's `let` (solidjs/reactivescript#98)
+        if (blockErr) { try { return { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (e instanceof ParseError && (e.at ?? 0) > (blockErr.at ?? 0)) throw e; if (e instanceof ParseError) throw blockErr; throw e; } }
       }
       return { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) };   // 07 §3: `(v: string) => …`, the type is TypeScript's
     }

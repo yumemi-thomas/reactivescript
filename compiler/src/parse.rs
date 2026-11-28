@@ -393,6 +393,7 @@ re!(ARROW_BEFORE, r"=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$");
 // `e as T`: TypeScript's assertion, which the language does not have (2026-11-27)
 re!(AS_CAST, r#"^as\s+\S|^=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]"#);
 re!(COMPUTED_KEY, r"[{,]\s*\[[^\]\n]+\]\s*:");
+re!(INCR_BEFORE, r"[A-Za-z0-9_$)\]](\+\+|--)\s*$");
 re!(OP_ASSIGN, r"^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*/%])=)");
 
 /// What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: its code and the
@@ -406,7 +407,10 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     let end = src[p..].find('\n').map(|j| p + j).unwrap_or(src.len());
     let line = js_trim(&src[start..end]);
     let before = &src[src[..i].rfind('\n').map(|j| j + 1).unwrap_or(0)..i];
-    let name = NAME_BEFORE.captures(before).map(|c| c[1].to_string()).unwrap_or_else(|| "x".into());
+    // `n++` read as `n +` and then a `+` that begins nothing: the failure is at the second sign
+    // (or `n--` read as `n - -…`, at what follows); the name is the one before the operator
+    let incr = matches!((before.chars().last(), rest.chars().next()), (Some('+'), Some('+')) | (Some('-'), Some('-'))) || INCR_BEFORE.is_match(&src[..i]);
+    let name = NAME_BEFORE.captures(if incr { &src[..i] } else { before }.trim_end_matches(|ch: char| "+-*/%&|?".contains(ch) || js_ws(ch))).map(|c| c[1].to_string()).unwrap_or_else(|| "x".into());
     if msg.starts_with("W-2") && rest.starts_with(":=") && ARROW_BEFORE.is_match(before) {
         return Some(("REACTIVE_WRITE_IN_OWNED_SCOPE", format!("an arrow that writes takes a braced body, `() => {{ {} := … }}`: an expression-bodied arrow is a pure function (SC-3)", name)));
     }
@@ -420,7 +424,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     if AS_CAST.is_match(rest.split('\n').next().unwrap_or("")) {
         return Some(("PARSE", "`as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
     }
-    if OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
+    if incr || OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
         return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state", n = name)));
     }
     if JS_FUNCTION.is_match(line) {
@@ -4156,13 +4160,26 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
                 // (an editor's parse notes what it skips: what this attempt noted is moot when the body is a record — C8,
                 // 2026-11-27: `its => { ...its, name: n }` was a record to the compiler and four PARSE errors to rx-tsc)
                 let (at, noted) = (c.i, c.errors.len());
-                if let Ok(stmts) = parse_block(c) {
-                    if stmts.iter().any(|st| !matches!(&st.k, StmtKind::Expr(Expr { k: ExprKind::Id(_), .. }))) {
-                        return Ok(ex(start, ExprKind::Fn { params, body: Box::new(Expr::made(ExprKind::Lit(Lit::Undefined))), stmts: Some(stmts), ptypes: ptypes.clone() }, c));
+                let mut block_err = None;
+                match parse_block(c) {
+                    Ok(stmts) => {
+                        if stmts.iter().any(|st| !matches!(&st.k, StmtKind::Expr(Expr { k: ExprKind::Id(_), .. }))) {
+                            return Ok(ex(start, ExprKind::Fn { params, body: Box::new(Expr::made(ExprKind::Lit(Lit::Undefined))), stmts: Some(stmts), ptypes: ptypes.clone() }, c));
+                        }
                     }
+                    Err(e) => block_err = Some(e),
                 }
                 c.i = at;
                 c.errors.truncate(noted);
+                // 07 §3: a body that is neither a block nor a record is refused by the reading that went further — a
+                // handler's `let k = 1` then `n++` is the block's `++`, not the record's `let` (solidjs/reactivescript#98)
+                if let Some(be) = block_err {
+                    return match parse_expr(c) {
+                        Ok(body) => Ok(ex(start, ExprKind::Fn { params, body: Box::new(body), stmts: None, ptypes }, c)),
+                        Err(re) if re.1.unwrap_or(0) > be.1.unwrap_or(0) => Err(re),
+                        Err(_) => Err(be),
+                    };
+                }
             }
             let body = parse_expr(c)?;
             return Ok(ex(start, ExprKind::Fn { params, body: Box::new(body), stmts: None, ptypes }, c));
