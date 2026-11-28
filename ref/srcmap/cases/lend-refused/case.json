@@ -1,0 +1,1 @@
+{ "what": "MO-10i: a JS fn whose parameter is not `draft` changes the copy it is lent; a development build refuses it where it is changed", "event": "thrown", "message": "reverseIt\\(…\\) changed what it was given", "line": 8 }

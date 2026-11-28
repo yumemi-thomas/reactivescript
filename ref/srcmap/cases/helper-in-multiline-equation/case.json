@@ -1,0 +1,1 @@
+{ "what": "a helper that throws, called on a later line of a multi-line equation", "event": "thrown", "message": "boom: multiline", "line": 7 }

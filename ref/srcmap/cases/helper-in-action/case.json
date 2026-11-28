@@ -1,0 +1,1 @@
+{ "what": "a helper that throws, called by a statement of an action body (the action run by a handler after the mount; an action does not run on the server, SV-2)", "runtime": "web", "event": "thrown", "message": "boom: action", "line": 8 }

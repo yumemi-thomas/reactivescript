@@ -1,0 +1,1 @@
+{ "what": "MO-10i on the browser runtime: the lent copy refused in a development build", "runtime": "web", "event": "thrown", "message": "reverseIt\\(…\\) changed what it was given", "line": 8 }
