@@ -8,7 +8,7 @@
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
     "parse": "tree-sitter parse",
-    "parse:repo": "git ls-files ':(top)*.rx' > .rx-files && tree-sitter parse -q -s --paths .rx-files",
+    "parse:repo": "git ls-files ':(top)*.rx' ':(top,exclude)ref/test262/corpus/**' > .rx-files && tree-sitter parse -q -s --paths .rx-files",
     "query": "tree-sitter query queries/highlights.scm"
   },
   "devDependencies": {
