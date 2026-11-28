@@ -1,0 +1,6 @@
+// test262 test/language/expressions/arrow-function/cannot-override-this-with-thisArg.js @ 4e4505c343d6 — outcome c: .rx removes ThisExpression (07 §3)
+export default component App() {
+  v = this
+  w = str(v)
+  <p>{w}</p>
+}

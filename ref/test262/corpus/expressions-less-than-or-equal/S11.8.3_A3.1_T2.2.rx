@@ -1,0 +1,6 @@
+// test262 test/language/expressions/less-than-or-equal/S11.8.3_A3.1_T2.2.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = 1 <= "1"
+  w = str(v)
+  <p>{w}</p>
+}

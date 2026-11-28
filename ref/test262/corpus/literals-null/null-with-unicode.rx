@@ -1,0 +1,6 @@
+// test262 test/language/literals/null/null-with-unicode.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = n\u{75}ll
+  w = str(v)
+  <p>{w}</p>
+}

@@ -216,6 +216,7 @@ node --experimental-strip-types compiler/test/names.mjs   # every function of th
 (cd tooling/rx-language-server && npm test)   # its suites at once, RX_JOBS at a time (scripts/parallel.mjs); ref's `npm run types` asks its checker too: npm ci there first
 node scripts/spec-refs.mjs       # every rule and diagnostic that is named is in spec/
 node scripts/structure.mjs       # compiler/src's layering and file sizes against scripts/structure.json, a ratchet (spec/11 CP-9); --tighten lowers the record, never raises it
+node ref/test262/run.mjs         # the expressions .rx lexes itself against test262's, in every lane; a failure not in ref/test262/expected-failures.json fails (ref/test262/README.md)
 node proposals/check.mjs         # every program in proposals/ has the verdict stated for it (--upstream <an exported, built main>: there too); not in CI
 node bench/measure.test.mjs      # the benchmark's own counting
 node bench/mapper.mjs            # the tasks without a `prepare` and examples/shop type-checked by tsrs through the crate's content mapper (`rxc project --store`, `rxc mapper`), against rx-tsc error for error (spec/11 CP-8g); --plant shift|atom|drop must fail it

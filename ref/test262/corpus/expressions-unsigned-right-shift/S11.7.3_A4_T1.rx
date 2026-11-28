@@ -1,0 +1,6 @@
+// test262 test/language/expressions/unsigned-right-shift/S11.7.3_A4_T1.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = 4 >>> 0
+  w = str(v)
+  <p>{w}</p>
+}

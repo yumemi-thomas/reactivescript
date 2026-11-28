@@ -1,0 +1,6 @@
+// test262 test/language/literals/bigint/numeric-separators/numeric-separator-literal-nonoctal-0_9-err.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = 0_9n
+  w = str(v)
+  <p>{w}</p>
+}

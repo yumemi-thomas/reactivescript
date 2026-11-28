@@ -105,6 +105,8 @@ jobs:
           # from the lockfile, as bench/harness.mjs installs them: every machine resolves the same tree
           mkdir -p bench/.out/ws && cp bench/package.json bench/package-lock.json bench/.out/ws/
           (cd bench/.out/ws && npm ci --no-audit --no-fund --legacy-peer-deps && cp package-lock.json node_modules/.installed-from-lock)
+      - name: "test262: the expressions .rx lexes itself, against test262's (ref/test262: both checkers, the crate's three targets run, ref's interpreter and compiler; the expected failures only shrink)"
+        run: RX_JOBS=2 node --max-old-space-size=2048 ref/test262/run.mjs
       - name: "the guarantees, run: the counterexamples and their controls, in Chromium (CN-7)"
         run: node compiler/test/confined.mjs
       - name: What unmounted is collected; a package under a JavaScript host

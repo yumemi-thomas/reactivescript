@@ -1,0 +1,6 @@
+// test262 test/language/literals/regexp/named-groups/invalid-non-id-start-groupspecifier-3.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = /(?<a\uD83D\uDF12>.)/
+  w = str(v)
+  <p>{w}</p>
+}

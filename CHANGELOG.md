@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**test262: the expressions .rx lexes itself** (ref/test262/README.md; the rsvelte #5431 idea)
+
+- **Added: `ref/test262`**, 854 of test262's expression-level tests (at 4e4505c343d6) as `.rx` equations, run in both
+  checkers, the crate's dom, ssr and universal modules, and `ref/`'s interpreter and compiler, each value held to Node's
+  (or, for `==`, to E-6's meaning); what `.rx` removes, and what JavaScript refuses, must be refused. In scripts/ci
+  (`test262`) and the suites workflow. The 268 failures of this tree are `ref/test262/expected-failures.json`, by case,
+  with their cause; the list only shrinks. Silent ones among them: `2.e1` is `2 .e1` (undefined), `--x` is `-(-x)`,
+  `() => { }` is `() => ({})`, `005` and `1__0` are accepted, and `??` mixed with `||` is accepted.
+
 **Positions: line ends and a byte-order mark** (spec/11 CP-8h, CP-8b; the architecture review of 2026-11-28, item 6)
 
 - **Fixed: a module saved with a byte-order mark is read** (11 CP-8h). It was a `PARSE` error on line 1 about writes in

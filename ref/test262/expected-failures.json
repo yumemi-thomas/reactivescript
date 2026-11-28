@@ -1,0 +1,2152 @@
+{
+ "expressions-addition/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-arrow-function/variations": {
+  "cause": "F2: ref's compiler prints an arrow called where it is written without parentheses: `(() => 1)()` → `() => 1()` (ref/compile/emit.ts:714) — silent wrong value (a function) in ref's compiled lane; the crate is right",
+  "lanes": [
+   "ref-compiled: silent wrong value"
+  ]
+ },
+ "expressions-arrow-function/variations.2": {
+  "cause": "F2: ref's compiler prints an arrow called where it is written without parentheses: `(() => 1)()` → `() => 1()` (ref/compile/emit.ts:714) — silent wrong value (a function) in ref's compiled lane; the crate is right",
+  "lanes": [
+   "ref-compiled: silent wrong value"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T1.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.6": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.7": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/S11.10.1_A3_T2.8": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-and/bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A2.1_T1": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A3_T1": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A3_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A3_T3": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A3_T3.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S11.4.8_A3_T4": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S9.5_A2.1_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S9.5_A2.2_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S9.5_A2.3_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/S9.5_A3.2_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-not/bigint": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T1.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.5": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.7": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/S11.10.3_A3_T2.8": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-or/bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T1.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.6": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.7": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/S11.10.2_A3_T2.8": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-bitwise-xor/bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-coalesce/cannot-chain-head-with-logical-and": {
+  "cause": "O5: `??` mixed with `||` or `&&` without parentheses is accepted (JavaScript refuses it): LEVELS makes `??` a level below `||` (compiler/src/parse.rs:4422; ref/src/parse.ts:1227) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-coalesce/cannot-chain-head-with-logical-or": {
+  "cause": "O5: `??` mixed with `||` or `&&` without parentheses is accepted (JavaScript refuses it): LEVELS makes `??` a level below `||` (compiler/src/parse.rs:4422; ref/src/parse.ts:1227) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-coalesce/cannot-chain-tail-with-logical-and": {
+  "cause": "O5: `??` mixed with `||` or `&&` without parentheses is accepted (JavaScript refuses it): LEVELS makes `??` a level below `||` (compiler/src/parse.rs:4422; ref/src/parse.ts:1227) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-coalesce/cannot-chain-tail-with-logical-or": {
+  "cause": "O5: `??` mixed with `||` or `&&` without parentheses is accepted (JavaScript refuses it): LEVELS makes `??` a level below `||` (compiler/src/parse.rs:4422; ref/src/parse.ts:1227) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-comma/S11.14_A2.1_T1": {
+  "cause": "O3: the comma operator (`1, 2`) is not read (parse_expr, compiler/src/parse.rs:4225; ref/src/parse.ts:1173) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-concatenation/S9.8_A1_T2.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-division/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-does-not-equals/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-does-not-equals/bigint-and-incomparable-primitive": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-does-not-equals/bigint-and-non-finite": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-does-not-equals/bigint-and-object": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-equals/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-equals/bigint-and-incomparable-primitive": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-equals/bigint-and-non-finite": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-equals/bigint-and-object": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/bigint-arithmetic.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/bigint-zero-base-zero-exponent": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/exp-operator": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/exp-operator-precedence-unary-expression-semantics": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-exponentiation/exp-operator-precedence-unary-expression-semantics.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-greater-than-or-equal/bigint-and-incomparable-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-greater-than-or-equal/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-greater-than/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-greater-than/bigint-and-incomparable-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-greater-than/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-grouping/S11.1.6_A3_T4.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A3_T1.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A3_T2.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A3_T2.5": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A3_T2.7": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A4_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A4_T3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A4_T4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S11.7.1_A5.2_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S9.5_A2.3_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-left-shift/S9.5_A3.1_T3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-less-than-or-equal/bigint-and-incomparable-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-less-than-or-equal/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-less-than/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-less-than/bigint-and-incomparable-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-less-than/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-logical-not/bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-modulus/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-multiplication/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-object/cpn-obj-lit-computed-property-name-from-arrow-function-expression": {
+  "cause": "A1: an arrow's braced body that is empty or holds only names is read as a record: `() => { }` is `() => ({})` (JavaScript: a block, undefined), compiler/src/parse.rs:4359-4364 (ref/src/parse.ts:1201 alike) — accepted, with another meaning",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-optional-chaining/punctuator-decimal-lookahead": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-prefix-decrement/S11.4.5_A2.1_T1": {
+  "cause": "O4: `--x` is read as `-(-x)`: parse_unary takes a `-` and then another unary, with no `--` token (compiler/src/parse.rs:4450-4452; ref/src/parse.ts:1243) — JavaScript's prefix decrement, which .rx removes (07 §3), compiles to a double negation: accepted what must be refused, with another meaning",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-prefix-decrement/S11.4.5_A2.2_T1": {
+  "cause": "O4: `--x` is read as `-(-x)`: parse_unary takes a `-` and then another unary, with no `--` token (compiler/src/parse.rs:4450-4452; ref/src/parse.ts:1243) — JavaScript's prefix decrement, which .rx removes (07 §3), compiles to a double negation: accepted what must be refused, with another meaning",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-prefix-decrement/S11.4.5_A4_T4": {
+  "cause": "O4: `--x` is read as `-(-x)`: parse_unary takes a `-` and then another unary, with no `--` token (compiler/src/parse.rs:4450-4452; ref/src/parse.ts:1243) — JavaScript's prefix decrement, which .rx removes (07 §3), compiles to a double negation: accepted what must be refused, with another meaning",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "expressions-property-accessors/S11.2.1_A3_T1.2": {
+  "cause": "F1: ref's interpreter calls a method read through a computed member without its receiver (`1[\"toString\"]()`: the call case handles a `member` callee, not an `index` one, ref/src/runtime.ts:1133) — no value (#error); the crate and ref's compiler are right",
+  "lanes": [
+   "ref-interp: crash"
+  ]
+ },
+ "expressions-property-accessors/S11.2.1_A3_T2": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-property-accessors/S11.2.1_A3_T2.3": {
+  "cause": "F1: ref's interpreter calls a method read through a computed member without its receiver (`1[\"toString\"]()`: the call case handles a `member` callee, not an `index` one, ref/src/runtime.ts:1133) — no value (#error); the crate and ref's compiler are right",
+  "lanes": [
+   "ref-interp: crash"
+  ]
+ },
+ "expressions-property-accessors/S11.2.1_A3_T3.2": {
+  "cause": "F1: ref's interpreter calls a method read through a computed member without its receiver (`1[\"toString\"]()`: the call case handles a `member` callee, not an `index` one, ref/src/runtime.ts:1133) — no value (#error); the crate and ref's compiler are right",
+  "lanes": [
+   "ref-interp: crash"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T1.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T2.1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T2.3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T2.5": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T2.7": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A3_T2.9": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A4_T2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A4_T3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A5.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-right-shift/S11.7.2_A5.2_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-boolean": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-boolean.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-incomparable-primitive": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-non-finite": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-object": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-does-not-equals/bigint-and-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-bigint.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-boolean": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-incomparable-primitive": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-incomparable-primitive.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-non-finite": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-number": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-number.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-object": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-strict-equals/bigint-and-string": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-subtraction/S11.6.2_A4_T8": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-subtraction/bigint-arithmetic": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/bigint": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/boolean": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/boolean.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/null": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/number": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/number.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/number.3": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/string": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/string.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/string.3": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-typeof/undefined": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-minus/bigint": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-minus/bigint.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-minus/bigint.3": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/11.4.6-2-1": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S11.4.6_A2.1_T1": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S11.4.6_A3_T1": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S11.4.6_A3_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S11.4.6_A3_T4": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A2_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A3_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A3_T2.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A4.1_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A4.1_T2.2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unary-plus/S9.3_A4.2_T2": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A2.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T1.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T1.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T2.2": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T2.4": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T2.6": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A3_T2.8": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A4_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A4_T3": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S11.7.3_A5.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S9.6_A1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "expressions-unsigned-right-shift/S9.6_A3.1_T1": {
+  "cause": "O1: binary operators with no level in the parsers: `**`, `&`, `|`, `^`, `<<`, `>>`, `>>>` (LEVELS, compiler/src/parse.rs:4422; ref/src/parse.ts:1227; the interpreter's BIN has none either, ref/src/runtime.ts:1512) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-bil-bd-nsl-bd": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-bil-bd-nsl-bds": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-bil-bds-nsl-bd": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-dd-nsl-dd-one-of": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-dds-nsl-dd": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-hil-hd-nsl-hd": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-hil-hd-nsl-hds": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-hil-hds-nsl-hds": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-hil-od-nsl-od-one-of": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-oil-od-nsl-od-one-of": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-oil-od-nsl-od-one-of.2": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-oil-od-nsl-ods": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-oil-ods-nsl-od": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-oil-ods-nsl-ods": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-bigint/numeric-separator-literal-sign-minus-dds-nsl-dd": {
+  "cause": "N5: BigInt literals (`1n`) are refused: NUMBER has no `n` suffix and a literal number is an f64 (`Lit::Num`, compiler/src/parse.rs:4658; ref/src/parse.ts:1548) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T1": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T2": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T3": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T4": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T5": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T6": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T7": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A1.2_T8": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.1_T1": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.1_T2": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.1_T3": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T1": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T2": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T3": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T4": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T6": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T7": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A2.2_T8": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.1_T1": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.1_T2": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T1": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T2": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T3": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T4": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T5": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T6": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T7": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.3_T8": {
+  "cause": "N3: number literal `2.e1` is read as `2 .e1` (a member read: undefined) and `2.e-1` as `2 .e - 1` (NaN): NUMBER takes `.` only before a digit, and `.e1` is then a member step (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — silent wrong value in every target, both checkers accept",
+  "lanes": [
+   "crate-dom: silent wrong value",
+   "crate-ssr: silent wrong value",
+   "crate-universal: silent wrong value",
+   "ref-compiled: silent wrong value",
+   "ref-interp: silent wrong value"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T2": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T3": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T4": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T5": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T6": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T7": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A3.4_T8": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T1": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T2": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T3": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T4": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T5": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T6": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T7": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A4.2_T8": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T1": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T2": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T5": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T6": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T7": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/S7.8.3_A5.1_T8": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/binary": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/legacy-octal-integery-005-strict": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/legacy-octal-integery-06-strict": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-bil-bd-nsl-bd": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-bil-bds-nsl-bd": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-bil-bds-nsl-bds": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dd-dot-dd-ep-sign-minus-dd-nsl-dd": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dd-dot-dd-ep-sign-plus-dds-nsl-dd": {
+  "cause": "N1: number literal with an exponent (`1e3`, `1E-1`, `.5e1`) is refused: NUMBER is `^\\d[\\d_]*(\\.\\d+)?` (compiler/src/parse.rs:67, read at :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dd-nsl-dds-dunder-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dds-nsl-dds-dunder-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dil-dot-nsl-dd-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dot-dd-nsl-dd-ep": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-dot-dds-nsl-dds-ep": {
+  "cause": "N2: number literal with a leading or trailing dot (`.5`, `5.`, `1..toString()`) is refused: the same NUMBER pattern (compiler/src/parse.rs:67, :4655; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-hil-hd-nsl-hd": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-hil-hds-nsl-hd": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-hil-od-nsl-od-one-of": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-lol-01-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-lol-0_1-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-nonoctal-09-err": {
+  "cause": "N6: number literals strict JavaScript refuses are accepted: a legacy octal-like `005`/`06`/`09_0` read as decimal, `_` doubled or after a leading 0 (`1__0`, `0_1`), and `10._1` read as `10 ._1` (a member read): NUMBER allows `[\\d_]*` after the first digit and drops every `_` (compiler/src/parse.rs:67, :4658; ref/src/parse.ts:1547-1548) — accepted what must be refused",
+  "lanes": [
+   "crate-check: accepted what must be refused",
+   "crate-lower: accepted what must be refused",
+   "ref-check: accepted what must be refused"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-oil-od-nsl-od": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-oil-od-nsl-od-one-of": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-oil-od-nsl-ods": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-oil-ods-nsl-ods": {
+  "cause": "N4: hex, octal and binary integer literals (`0x1`, `0o7`, `0b1`) are refused: NUMBER is decimal only (compiler/src/parse.rs:67; ref/src/parse.ts:1547) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-numeric/numeric-separator-literal-sign-plus-dds-nsl-dd": {
+  "cause": "O2: unary operators the parsers do not read: `+`, `~`, `typeof`, `void` (parse_unary reads only `!` and `-`, compiler/src/parse.rs:4444-4453; ref/src/parse.ts:1240-1243) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/S7.8.5_A1.1_T1": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/S7.8.5_A1.4_T1": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/S7.8.5_A2.1_T1": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/S7.8.5_A2.4_T1": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/mongolian-vowel-separator": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/u-astral-char-class-invert": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/u-case-mapping": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/u-null-character-escape": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ },
+ "literals-regexp/u-surrogate-pairs-atom-char-class": {
+  "cause": "R1: regular-expression literals (`/a/.source`) are not read: parse_primary has no `/` form (compiler/src/parse.rs:4570; ref/src/parse.ts:1513) — wrong refusal (PARSE)",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ }
+}
