@@ -205,7 +205,7 @@ export class Runtime {
     while (v instanceof ViewFn && v.plain && v.m.body.length === 1) {
       const r = v.m.body[0]; if (r.k !== "read" || r.e.k === "fn" || placed(r.e)) break;
       const x = this.ev(r.e, v.region); if (isAbsent(x)) return x;
-      v = x instanceof ViewFn || x instanceof ViewValue || (x === undefined && this.held.has(r)) ? x : fmt(x);
+      v = x instanceof ViewFn || x instanceof ViewValue || (x === undefined && this.held.has(r)) ? x : shownText(x);   // JSX's: `undefined`, `null` and a boolean are nothing
     }
     return v;
   }
@@ -530,7 +530,7 @@ export class Runtime {
           i.node.heldOn = null;
           if (i.shown === null && [...i.node.lanes].some(l => this.heldLanes.has(l))) {                                   // D-25: mounted mid-hold: shows the committed world
             this.committedView = true; i.node.evaluated = false; i.node.state = "dirty";
-            try { i.shown = fmt(this.pull(i.node)); } finally { this.committedView = false; i.node.evaluated = false; i.node.state = "dirty"; }
+            try { i.shown = shownText(this.pull(i.node)); } finally { this.committedView = false; i.node.evaluated = false; i.node.state = "dirty"; }
           }
           return;
         }
@@ -563,8 +563,8 @@ export class Runtime {
           if (lb && lb.armed && !i.node.hasCommitted) { this.bornHeldOwn.push({ reader: i.node, lb }); lb.bornCandidates++; }   // D-25: born held if this instant ends up held — decided after the hold decision
           i.node.heldOn = this.find(this.instant); return;
         }
-        if (ownServed) { i.node.heldOn = this.find(this.instant); holding.push(i.node); i.shown = fmt(v); return; }        // served this change's own flight: publishes committed-derived text, holds the change (S-solid-27)
-        i.node.heldOn = null; i.shown = fmt(v); return;                                                                    // only committed / served values: shows now (Solid D-3)
+        if (ownServed) { i.node.heldOn = this.find(this.instant); holding.push(i.node); i.shown = shownText(v); return; }        // served this change's own flight: publishes committed-derived text, holds the change (S-solid-27)
+        i.node.heldOn = null; i.shown = shownText(v); return;                                                                    // only committed / served values: shows now (Solid D-3)
       }
       case "el": { for (const a of i.attrs) if (this.pull(a.node) instanceof PendingVal) this.holdPending(a.node, holding, boundary); for (const c of i.children) this.settleItem(c, holding, boundary); return; }   // a pending attribute waits as a pending read does: its boundary catches it, or it holds (X7: the interpreter showed the element at once)
       case "mif": {
@@ -671,7 +671,7 @@ export class Runtime {
         if (val instanceof ViewValue) { this.commit(val, g); i.shown = null; return; }
         if (i.node.heldOn !== null) return;                             // still held on another group: keeps what it showed
         if (i.node.lane && this.laneHeld(i.node)) return;   // H-7: its lane is held: keeps what it showed
-        if (val instanceof PendingVal) { i.shown = i.shown ?? ""; } else i.shown = fmt(val); return;
+        if (val instanceof PendingVal) { i.shown = i.shown ?? ""; } else i.shown = shownText(val); return;
       }
       case "el": { for (const c of i.children) this.commitItem(c, g); return; }
       case "mif": {
@@ -723,7 +723,7 @@ export class Runtime {
   private patchItem(i: VItem) {
     switch (i.k) {
       case "read": { if (i.node.value instanceof ViewValue) return this.patchLanes(i.node.value);   // children rendered by a component (found by S-app-shop)
-        if (i.node.lane && i.node.heldOn === null && !(i.node.value instanceof PendingVal) && !this.laneHeld(i.node)) i.shown = fmt(i.node.value); return; }
+        if (i.node.lane && i.node.heldOn === null && !(i.node.value instanceof PendingVal) && !this.laneHeld(i.node)) i.shown = shownText(i.node.value); return; }
       case "el": { for (const c of i.children) this.patchItem(c); return; }
       case "comp": return this.patchLanes(i.inst);
       case "mif": {
@@ -1510,6 +1510,8 @@ export class Runtime {
   private allNodes(): Node[] { const out: Node[] = []; const walk = (r: Region) => { out.push(...r.nodes); for (const c of r.children) walk(c); }; walk(this.root); return out; }
 }
 
+/** `{e}`'s text (11 `show`): JSX's — `undefined`, `null` and a boolean show nothing — else the value formatted. */
+export const shownText = (v: unknown): string => v == null || typeof v === "boolean" ? "" : fmt(v);
 export const fmt = (v: unknown): string => v instanceof ErrVal ? "#error" : v instanceof PendingVal ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
 const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,

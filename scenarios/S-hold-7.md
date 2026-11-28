@@ -9,7 +9,7 @@ export default component App() {
   source s := 1
   A = await fetch("a:" + s)
 
-  <div><p>{s} {pending? A}</p>{errored fallback(e) { <i>X</i> } {
+  <div><p>{s} {str(pending? A)}</p>{errored fallback(e) { <i>X</i> } {
     {if A == "a5" { <i>yes</i> } else { <i>{A}</i> }}
   }}</div>
 }

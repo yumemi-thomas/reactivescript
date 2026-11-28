@@ -435,7 +435,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     // ---- views: compiled JSX (compile/jsx.ts, generate "ssr", hydratable) does the rest ----
     // a value is formatted, a view is inserted. The text is escaped by the compiled view, which wraps every hole in Solid's
     // `escape` (strings, and the strings of a list): escaping here as well showed `a < b` as `a &lt; b` (2026-11-24)
-    show: (v: unknown) => isView(v) ? v : fmt(v),
+    show: (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v),   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
     /** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
     view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : app.kids(c); },
     /** RG-4c: whether a view was given, asked without making it. The argument is read as it was written, and while it

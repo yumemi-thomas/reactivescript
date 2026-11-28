@@ -91,7 +91,8 @@ export default component App() { source n := "A"
 ## Variant: an argument is its value; a value written as content is its text
 
 `!= undefined` asks that alone (`null` is not `undefined`); `??` takes both for nothing. Content that is a value is
-shown as its text and was given, but for the empty text.
+shown as its text and was given, but for the empty text and what JSX shows as nothing (`undefined`, `null`, a
+boolean: 2026-11-29).
 
 ```rx
 component A(p: { l?: View }) { <b>{p.l != undefined ? "Y" : "N"}{if p.l { <i>y</i> } else { <i>n</i> }}[{p.l ?? "D"}]</b> }
@@ -101,7 +102,7 @@ export default component App() { <A l={undefined} /><A l={null} /><A l={0} /><A 
 
 | instant | action | frame | effect |
 | --- | --- | --- | --- |
-| 0 | mount | `Nn[D]Yn[D]Yn[0]Yn[]y[undefined]y[0]n[]y[]n[]` |  |
+| 0 | mount | `Nn[D]Yn[D]Yn[0]Yn[]n[]y[0]n[]y[]n[]` |  |
 
 ## Variant: a view the root may not have been given: the context then holds none, and nothing is shown
 
@@ -177,8 +178,9 @@ component Root(p: { item: (o: { v: string }) => View; children?: View }) { provi
 export default component App() { <Root>{view item (o) { <b>{o.v}</b> }}<Part /></Root> }
 ```
 
-A flag before the view: where the flag is false the context holds `false`, which is shown as text, and text is not a
-row.
+A flag before the view: where the flag is false the context holds `false`, a value given for a view, which the
+checker counts as text, and text is not a row. (A value shows nothing where JSX shows nothing — `false`, `null`,
+`undefined`, since 2026-11-29 — so this refusal is cautious: the checker does not tell `false` from text.)
 
 ```rx
 -- reject: CONTENT_MODEL
@@ -190,7 +192,7 @@ component Give(p: { children: View; z: boolean }) { <Rt z={p.z} b={p.children}><
 export default component App() { <Give z={true}><tr><td>a</td></tr></Give> }
 ```
 
-`null` is a value too, and is shown:
+`null` is a value too, counted as text the same way:
 
 ```rx
 -- reject: CONTENT_MODEL

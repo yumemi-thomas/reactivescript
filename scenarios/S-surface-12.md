@@ -14,7 +14,7 @@ export default component App() {
   source fallback := { n: 1 }
   source effect := 1
   source refresh := "a"
-  <p>{on} {fallback.n} {effect} {refresh}</p>
+  <p>{str(on)} {fallback.n} {effect} {refresh}</p>
 }
 ```
 

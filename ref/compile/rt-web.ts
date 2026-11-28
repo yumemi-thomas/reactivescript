@@ -604,7 +604,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     fmt,
 
     // ---- views: compiled JSX (compile/jsx.ts, generate "dom") does the rest ----
-    show: (v: unknown) => isView(v) ? v : fmt(v),
+    show: (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v),   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
     /** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
     view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : app.kids(c); },
     /** RG-4c: whether a view was given, asked without making it. The argument is read as it was written, and while it

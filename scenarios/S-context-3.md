@@ -52,7 +52,7 @@ export default component App() {
   source lit := true
   <p><Named><Seen label="a" /></Named><Pattern label="p"><Seen label="b" /></Pattern><Rest><Seen label="r" /></Rest><Dflt><Seen label="d" /></Dflt></p>
   <p><Unused><Seen label="never" /></Unused><Shown><Seen label="s" /></Shown></p>
-  <p>{if lit { <Named><Seen label="l" /></Named> }}<Named>text {lit}</Named></p>
+  <p>{if lit { <Named><Seen label="l" /></Named> }}<Named>text {str(lit)}</Named></p>
   <p>{loading fallback { <u>wait</u> } { <Caught><Boom /></Caught> }}</p>
 }
 ```

@@ -10,7 +10,7 @@ export default component App() {
   selected = fixed ? 2 : count
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    <p>Fixed {fixed} / Count {count} / Selected {selected} / Slow {slow}</p>
+    <p>Fixed {str(fixed)} / Count {count} / Selected {selected} / Slow {str(slow)}</p>
   }
 }
 ```

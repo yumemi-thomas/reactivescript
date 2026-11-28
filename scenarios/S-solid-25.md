@@ -13,7 +13,7 @@ export default component App() {
   slow = await fetch("s:" + count)
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    <div><p>{count}</p> <p>{latest count}</p> <p>{latest doubled}</p> <p>{pending? count}</p> <i>{slow}</i></div>
+    <div><p>{count}</p> <p>{latest count}</p> <p>{latest doubled}</p> <p>{str(pending? count)}</p> <i>{slow}</i></div>
   }
 }
 ```
