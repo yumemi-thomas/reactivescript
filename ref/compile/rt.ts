@@ -106,6 +106,18 @@ const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, rep
 // ---------------------------------------------------------------- values
 export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { toString: () => "#pending" };
 export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+/** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
+ *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
+ *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
+const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
+  if (v === null || typeof v !== "object" || seen.has(v)) return v;
+  if (isStore(v)) return untrack(() => snapshot(v));
+  const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
+  seen.add(v); let changed = false;
+  const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
+  const out = Array.isArray(v) ? v.map(at) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, at(x)]));
+  return changed ? out : v;
+};
 /** `==` through a store (ST-2): a store's proxy is its record's one identity, so two proxies compare as they are; a proxy
  *  and a plain object compare by the store's own value, which is that object while nothing below it was written. */
 const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === b : a === snapshot(b)));
@@ -397,7 +409,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
     action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) {
       const run = action(gen as any) as (...a: unknown[]) => Promise<unknown>;
-      return (...a: unknown[]) => { const p = run(...a); p.catch(e => { app.asyncError = e; }); return p; };
+      return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
     },
     /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
      *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */

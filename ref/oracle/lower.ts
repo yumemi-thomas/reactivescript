@@ -55,6 +55,18 @@ function assignDraft(draft: any, v: unknown) {
 }
 
 const isPlain = (v: object) => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === Array.prototype || p === null; };
+/** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
+ *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
+ *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
+const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
+  if (v === null || typeof v !== "object" || seen.has(v)) return v;
+  if ((v as any)[$PROXY] === v) return untrack(() => snapshot(v));
+  const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
+  seen.add(v); let changed = false;
+  const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
+  const out = Array.isArray(v) ? v.map(at) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, at(x)]));
+  return changed ? out : v;
+};
 /** EF-2: what an effect's input is — a store whole, as a snapshot, wherever the input holds one (`{ tags: tags, n: n }`, a
  *  list of rows): its contents are what is compared. A getter (a JS result's parts, `lazy`) is not read. */
 const inputWhole = (v: unknown, seen = new Set<unknown>()): unknown => {
@@ -752,7 +764,7 @@ export class Oracle {
       const env = new Map(outer); params.forEach((p, i) => env.set(p, args[i]));
       const r = yield* self.block(body, scope, env); return r ? r.value : undefined;
     });
-    return (...args: unknown[]) => { const p = run(...args); p.catch(e => { self.asyncError = e; }); return p; };
+    return (...args: unknown[]) => { const p = run(...args.map(x => calledWith(x))); p.catch(e => { self.asyncError = e; }); return p; };   // AC-1j: each argument as it is at the call
   }
   /** 12 SF-7b: a server function as the client sees it — a call is a flight. The body runs in place (its generator driven by
    *  promises, not by an action: it is no change of the client's), behind a wire that copies arguments and result (SF-6a) and

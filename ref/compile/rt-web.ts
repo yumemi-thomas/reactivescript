@@ -26,6 +26,18 @@ export { hot } from "./rt-dev.ts";
 // 05 H-9 / Solid D-23: `isPending(fn)` judges the reads fn makes, never its return value, so `pending? x` over a structured
 // value (a store, a keyed projection) reads its keys — Solid's "whole-store questions are asked through reads"
 const readWhole = (v: unknown) => { if (v !== null && typeof v === "object") Reflect.ownKeys(v); return v; };
+/** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
+ *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
+ *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
+const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
+  if (v === null || typeof v !== "object" || seen.has(v)) return v;
+  if (isStore(v)) return untrack(() => snapshot(v));
+  const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
+  seen.add(v); let changed = false;
+  const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
+  const out = Array.isArray(v) ? v.map(at) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, at(x)]));
+  return changed ? out : v;
+};
 /** `latest x` (R-12) of a store is its whole value, read inside `latest` and handed out as a snapshot: a later read of a
  *  field outside `latest` would be a tracked read of the store (found by desk9-rx-7: `len(latest rows)` held a `loading on`). */
 /** A store's whole value, copied by reading through the store (so a guess still in flight shows, as R-12 asks of
@@ -445,7 +457,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
     action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) {
       const run = action(gen as any) as (...a: unknown[]) => Promise<unknown>;
-      return (...a: unknown[]) => { const p = run(...a); p.catch(e => { app.asyncError = e; }); return p; };
+      return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
     },
     /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
      *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */

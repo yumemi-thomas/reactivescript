@@ -993,7 +993,7 @@ export class Runtime {
           return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, args[i])); return f.named ? this.withLocals(f, home, en) : this.evalExpr(f.tail, home, en); };   // lexical: the declaration's names, not the caller's locals
         }
         if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
-        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true); }, { io: true }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
+        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
       case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[e.p]; } this.track(v, e.p); return v[e.p]; }
@@ -1133,6 +1133,7 @@ export class Runtime {
         if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
         else f = this.ev(e.f, region, env);
         const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
+        if ((f as { byValue?: boolean })?.byValue) e.args.forEach((x, i) => { args[i] = this.calledWith(x, args[i], region, env); });   // 06 AC-1j
         if (bad && this.demandMode) return bad;                        // absence propagates in reactive scope; in imperative scope an error is a value (E-12)
         // RG-4c, a function prop: `props.children(…)` where the children are one closure, as JSX passes it
         while (f instanceof ViewFn && f.plain && f.m.body.length === 1 && f.m.body[0].k === "read") { const v: ViewFn = f, r = v.m.body[0] as Extract<Markup, { k: "read" }>; f = this.readNode(v.one ??= this.mkNode("reader", "reader", v.region, rt => rt.evalExpr(r.e, v.region))); if (isAbsent(f)) return f; }
@@ -1233,6 +1234,17 @@ export class Runtime {
   }
 
   // ---- imperative scope (SC-2) ----
+  /** 06 AC-1j: an action's argument as it is at the call. A source's value (an argument read from a source, along a path or
+   *  not) is copied, deeply, since a later write along a path changes the interpreter's value in place; inside a list or
+   *  a record written at the call, so is each source read; anything else is itself, and keeps its identity (S-region-7
+   *  removes a row by identity) — what Solid's `snapshot` does to a store's proxy and to a value that is none. */
+  private calledWith(x: Expr, v: unknown, region: Region, env?: Map<string, unknown>): unknown {
+    let r = x; while (r.k === "member" || r.k === "index") r = r.o;
+    if (r.k === "id" && !env?.has(r.name)) { const b = region.lookup(r.name); if (b instanceof Node && (b.kind === "source" || b.question)) return called(v); }
+    if (x.k === "arr" && Array.isArray(v) && x.items.every(i => i.k !== "spread")) return x.items.map((y, i) => this.calledWith(y, v[i], region, env));
+    if (x.k === "rec" && isObj(v) && x.fields.every(f => !("spread" in f))) return Object.fromEntries(x.fields.map(f => "key" in f ? [f.key, this.calledWith(f.v, (v as Record<string, unknown>)[f.key], region, env)] : []));
+    return v;
+  }
   runStmts(stmts: Stmt[], region: Region, env: Map<string, unknown>, params: unknown[] = [], action = false): unknown {
     params.forEach((p, i) => env.set(`$${i}`, p));
     return this.startRun(stmts, region, env, action);
@@ -1543,4 +1555,11 @@ function placed(e: unknown): boolean {
   if (Array.isArray(e)) return e.some(placed);
   const o = e as { k?: string };
   return o.k === "use" || o.k === "await" || Object.values(e).some(placed);
+}
+
+/** 06 AC-1j: an action's argument as it is at the call — a list or a plain record copied, deeply; a value of a class as it is. */
+function called(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(called);
+  if (v !== null && typeof v === "object" && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, called(x)]));
+  return v;
 }

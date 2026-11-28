@@ -417,6 +417,37 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   it a caller's way to wait for a change that has already settled when the
   call returns. Lowers to a plain function (`__rt.now`), not to `action`.
   S-answer-1.
+- **AC-1j (An action's arguments are what it was called with) —
+  2026-11-28.** A call of a declared action binds each parameter to its
+  argument's value *at the call*: a list or a record a source holds is
+  passed as it is then, nested lists and records included, and the body
+  reads that value after any `await`, whatever was written since — a
+  replacement (`selected := []`) or a write along a path
+  (`packet.nested[0] := []`). A parameter is a value, never a view into a
+  source; the body reads a source's later value by naming the source (W-4
+  then says what it sees). *Why:* the action is the user's intent at the
+  click — `bulk(selected)` sends what was selected then, not what a reset
+  made of it while the request was out — and AC-1g and W-4 take an
+  action's plain arguments to be what it was called with. The two runtimes
+  disagreed, and neither was right: the interpreter kept a replaced list
+  but saw a path write inside a record, the compiled code read the store
+  itself after the `await` (solidjs/reactivescript#98 found it, d3033417).
+  *Lowering:* the call takes Solid's `snapshot` of each argument that is
+  a store (its value as it is, with its guesses, untracked; later writes
+  do not reach it), and rebuilds a list or a plain record written at the
+  call around the snapshots of the stores in it; anything else is passed
+  as it is and keeps its identity — S-region-7 removes a row by identity
+  (`calledWith` in rt-web.ts, rt.ts and the oracle; the first runtime is
+  the one a page runs). The interpreter, whose path writes change a value
+  in place, copies an argument read from a source (along a path or not)
+  deeply, and each source read inside a list or a record written at the
+  call; anything else is itself. (So a value read from a source and
+  compared by identity in the body differs between the interpreter, which
+  passed a copy, and Solid, whose `==` through a store compares a store's
+  value with its raw object, ST-2; no scenario does it.) An action that
+  answers at the call (AC-1i) runs at
+  once and is not changed; an inline `action { … }` and an inferred action
+  (AC-1b) take no arguments of their own — what they read is named. S-action-6.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.

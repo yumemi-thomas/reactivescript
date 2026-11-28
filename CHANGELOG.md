@@ -36,6 +36,9 @@
   component of the module has (a rule that styles nothing). `examples/notes/ui.rx` had two, moved into Row's style.
 - **Added: `DEAD_TYPED_BOUNDARY`** (04 R-f-4a): a typed `errored` whose content a catch-all inside it takes whole,
   where the catch-all's fallback cannot fail.
+- **Fixed: an action's arguments are what it was called with** (06 AC-1j): a store passed to an action is its value at
+  the call (Solid's `snapshot`), so a reset while the action waits no longer reaches it. The interpreter and the
+  compiled code disagreed, and neither was right.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 
