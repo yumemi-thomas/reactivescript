@@ -1,6 +1,7 @@
 // 14 DEV-1, DEV-2 on the Node-API build (what the Vite front end calls) and `rxc app --dev`: a development build's keys and
 // shapes are stable across rebuilds, unchanged by an edit anywhere but the declaration itself, and changed by that; the
-// module part of a key is relative to the root; a production build has none and is what it was.
+// module part of a key is relative to the root; a production build has none and is what it was. DEV-8: each element of
+// an .rx component is made through its site, `<module>|<scope>|<Tag>[#n]`, and each `for` row is marked with its item.
 // Usage: node compiler/test/dev.mjs   (after `npm run build` and `cargo build --release` here)
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -16,7 +17,7 @@ let fail = 0;
 const check = (name, ok, detail = "") => { if (!ok) fail++; console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? `: ${detail}` : ""}`); };
 const put = (f, t) => writeFileSync(path.join(root, f), t);
 const lib = (extra = "") => `export source total := 0\n${extra}export component Part(props: { label: string }) {\n  source open := false\n  if open { source note := "a"\n    <p>{note}</p> } else { source note := "b"\n    <p>{note}</p> }\n  <b onClick={() => { open := !open }}>{props.label}</b>\n}\n`;
-const main = (init = "0", view = "<p>{n}</p>") => `import { Part } from "./parts/part.rx"\n\nexport default component App() {\n  source n := ${init}\n  source rows = n * 2\n  <main>${view}<Part label="x" /></main>\n}\n`;
+const main = (init = "0", view = "<p>{n}</p>") => `import { Part } from "./parts/part.rx"\n\nexport default component App() {\n  source n := ${init}\n  source rows = n * 2\n  <main>${view}<Part label="x" />{for r in [1, 2] {\n    <Part label="r" />\n  }}</main>\n}\n`;
 const keys = devRoot => {
   const out = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, devRoot));
   if (!out.modules) throw new Error(JSON.stringify(out).slice(0, 400));
@@ -38,11 +39,14 @@ const prod = JSON.parse(app(path.join(root, "src/main.rx"), "dom"));
 const prodSame = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, null));
 check("a production build has no key and is the same with the dev argument absent (DEV-5a)", Object.values(prod.modules).every(m => !m.code.includes("__rt.key(")) && JSON.stringify(prod) === JSON.stringify(prodSame));
 const dev = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, root));
-/** `__rt.key("k", "shape", () => call)` → `call`: the close of the key's own parenthesis found by depth, outside strings */
+/** `__rt.key("k", "shape", () => call)` → `call`: the close of the call's own parenthesis found by depth, outside
+ *  strings; DEV-8: `const S$n = __rt.site("site", V$X);` and `__rt.row(v$x);` dropped, and `S$n` read as `V$X` */
 const strip = code => {
+  const sites = new Map([...code.matchAll(/^\s*const (S\$\d+) = __rt\.site\("[^"]+", ([\w$]+)\);\n/gm)].map(x => [x[1], x[2]]));
+  code = code.replace(/^\s*const S\$\d+ = __rt\.site\("[^"]+", [\w$]+\);\n/gm, "").replace(/^\s*__rt\.row\([\w$]+\);\n/gm, "").replace(/\bS\$\d+\b/g, a => sites.get(a) ?? a);
   for (let at; (at = code.search(/__rt\.key\("[^"]+", "[0-9a-f]{8}", \(\) => /)) >= 0;) {
     const head = code.slice(at).match(/^__rt\.key\("[^"]+", "[0-9a-f]{8}", \(\) => /)[0];
-    let i = at + "__rt.key".length, depth = 0, q = null;
+    let i = at + head.indexOf("("), depth = 0, q = null;
     for (; i < code.length; i++) {
       const ch = code[i];
       if (q) { if (ch === "\\") i++; else if (ch === q) q = null; continue; }
@@ -52,7 +56,14 @@ const strip = code => {
   }
   return code;
 };
-check("a development build differs only by `__rt.key(…, () => …)` around each source's creating call (DEV-1b)", Object.keys(prod.modules).every(p => strip(dev.modules[p].code) === prod.modules[p].code), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
+const sitesOf = out => Object.values(out.modules).flatMap(m => [...m.code.matchAll(/__rt\.site\("([^"]+)", ([\w$]+)\)/g)].map(x => `${x[1]} ${x[2]}`)).sort();
+check("each element of an .rx component is made through its site, `<module>|<scope>|<Tag>:<attrs>[#n]` (DEV-8a)", JSON.stringify(sitesOf(dev).map(x => x.replace(/:[0-9a-f]{8}/, ""))) === JSON.stringify(["src/main.rx|App|Part V$Part", "src/main.rx|App|Part V$Part", "src/main.rx||App V$App"]) && new Set(sitesOf(dev)).size === 3, JSON.stringify(sitesOf(dev)));
+put("src/main.rx", main("0", `<Part label="new" /><p>{n}</p>`));
+const inserted = sitesOf(JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, root)));
+check("…and an element of the same tag inserted before others, with other attributes, moves no site (DEV-8a)", inserted.length === 4 && sitesOf(dev).every(x => inserted.includes(x)), JSON.stringify([sitesOf(dev), inserted]));
+put("src/main.rx", main("1"));
+check("…and each `for` row is marked with its item (DEV-8b)", Object.values(dev.modules).some(m => /\(v\$r\) => \{\s*__rt\.row\(v\$r\);/.test(m.code)) && Object.values(prod.modules).every(m => !m.code.includes("__rt.row(") && !m.code.includes("__rt.site(")), "");
+check("a development build differs only by `__rt.key(…, () => …)` around each source's creating call, and DEV-8's sites and rows (DEV-1b)", Object.keys(prod.modules).every(p => strip(dev.modules[p].code) === prod.modules[p].code), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
 const cli = JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev"], { cwd: root, encoding: "utf8" }));
 check("`rxc app --dev` keys relative to the cwd; --root names another", Object.values(cli.modules).some(m => m.code.includes(`"src/main.rx|App|n"`)) && Object.values(JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev", "--root", "src"], { cwd: root, encoding: "utf8" })).modules).some(m => m.code.includes(`"main.rx|App|n"`)));
 process.exit(fail ? 1 : 0);

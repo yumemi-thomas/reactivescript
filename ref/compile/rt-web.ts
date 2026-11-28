@@ -19,7 +19,7 @@ import { getContext, setContext, $PROXY, $RECORD, snapshot } from "@solidjs/sign
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
 import { hydrate, render } from "@solidjs/web";
 import { topOwner } from "./solid-internals.ts";
-import { devOf, seeded, seededQuestion } from "./rt-dev.ts";
+import { devOf, seeded, seededQuestion, site, row } from "./rt-dev.ts";
 /** 14 DEV-3a: the dev server's hot boundary around a program's entry (rt-dev.ts). */
 export { hot } from "./rt-dev.ts";
 
@@ -596,6 +596,8 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     catchMemo: (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, truth?: Acc) => { const acc = catchAcc(f, match, alt) as Acc; if (truth) truthOf.set(acc, truth); return acc; },
     /** 14 DEV-1b: a development build's source, created under its key and shape (rt-dev.ts) */
     key: dev.key,
+    /** 14 DEV-8a, b: a component made at its site, a `for`'s row marked with its item (rt-dev.ts) */
+    site, row,
     /** DEV-3: the hot boundary's handle on this app */
     hot: dev,
     throw: (e: unknown): never => { throw e; },

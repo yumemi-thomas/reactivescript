@@ -36,13 +36,17 @@ this is the one met on every save.
   explicitly; `ref/compile/emit.ts` takes `{ dev: root }`. The server's
   build is never a development build: what the server renders is the
   production lowering, also under the dev server (DEV-4).
-- **DEV-1b (what changes).** Exactly one thing in the compiled code: each
+- **DEV-1b (what changes).** Three things in the compiled code: each
   source's creating call runs under its key (DEV-2) —
   `__rt.key("<key>", "<shape>", () => __rt.source(…))`, the same for
-  `__rt.question(…)`. Nothing else is emitted differently; no owner is
-  added, so the hydration ids are the production build's (DEV-4). The
-  production lowering is byte for byte what it was: without the flag no
-  key is computed.
+  `__rt.question(…)`; each element of an `.rx` component is made through
+  its site (DEV-8a), `const S$3 = __rt.site("<site>", V$Counter)` declared
+  by the block whose view holds it and `<S$3 …/>` in place of
+  `<V$Counter …/>`; and each `for` row's function begins with
+  `__rt.row(item)` (DEV-8b). Nothing else is emitted differently; no owner
+  is added and no prop changed, so the hydration ids are the production
+  build's (DEV-4). The production lowering is byte for byte what it was:
+  without the flag no key or site is computed.
 - **DEV-1c (both runtimes).** `key(k, shape, f)` is `f()` on the server
   (`rt-server.ts`) and in the scenario runtime (`rt.ts`), and in the
   browser's against Solid's production build (no `DEV`). In the browser's
@@ -114,19 +118,23 @@ this is the one met on every save.
   - a structured question, an equation, a draft, a projection, a context's
     value and an effect are not carried: they are derived, and the new
     program derives them again from what was carried.
+
+  What is carried is carried per instance (DEV-8): by key, and by the
+  instance's place in the program.
 - **DEV-3d (what is reset, and said so).** A source whose shape changed
   starts from its new initializer: the edit was of that state's own
-  declaration, and showing the old value would hide it. A key with more
-  than one live instance (a component rendered twice, a source in a `for`
-  row) is reset too: an instance has no identity across a re-run that a
-  key alone can name — pairing by creation order would hand one row's
+  declaration, and showing the old value would hide it. Two live instances
+  of a key at one place (DEV-8c: nothing in their paths tells them apart)
+  are reset too — pairing them by creation order would hand one row's
   state to another after the list was reordered — and a reset is visible
   where a wrong pairing is not. A question whose answer had not landed,
   or had failed, has nothing to carry. A source of a key that no longer
   exists is dropped. A renamed or moved declaration is a new key, and
   starts fresh. Each replacement says on the console, once, which keys it
   reset and why (`[rx] hot update: kept 4 sources; reset src/App.rx|App|draft
-  (its declaration changed)`).
+  (its declaration changed)`); a key with more than one live instance is
+  named with the instance's path (`… reset src/App.rx|Counter|n at
+  src/App.rx||App:1f0c33a2 > src/App.rx|App|Counter:9b1e07d4 (…)`).
 - **DEV-3e (the window).** A carried value is taken by the first creation
   under its key during the replacement's flush. A source created later —
   under a `loading` boundary whose content mounts after an answer, a
@@ -142,6 +150,81 @@ this is the one met on every save.
   hosts it, keep Vite's behaviour (their importer's boundary, else a
   reload). A `.d.rx` edit re-checks the program (MO-8k) and replaces it
   as a module's edit does.
+
+## DEV-8 — Per instance (2026-11-29)
+
+DEV-3 carried a key's value only when the key had one live instance: two
+`<Counter />`s, or a source in a `for` row, were reset on every save. Here
+an instance has a place in the program that survives a re-run, and each
+live instance of a source is carried by its key *and* its place.
+
+- **DEV-8a (sites).** Each element of an `.rx` component has a *site*:
+  `<module>|<scope>|<Tag>:<attrs>[#n]` — the module as in a key (DEV-2a);
+  the component or `fn` whose view holds it (empty for the module's own
+  view, `<App />`); the tag as written; eight hex digits of DEV-2b's hash
+  over the element's attributes, its children left out; and `#n` on the
+  (n+1)th element of that tag and those attributes in that scope, in source
+  order. The attributes are in it so that an element inserted before
+  others of its tag, with other attributes, moves none of their sites —
+  numbering by tag alone would hand each following instance the state of
+  the one before it. `compiler/src/devkeys.rs` and `ref/compile/devkeys.ts`
+  compute it in the walk that computes keys; `ref/crate.ts --lower --dev`
+  holds the two to the same sites. The element is made through
+  `__rt.site(site, V$X)`: one function per component and site, which marks
+  the owner Solid's development build gives each component (its
+  `createComponent` runs the component in a root of its own) with the
+  site, through a context (`setContext` on that owner adds no owner and
+  takes no hydration id, DEV-4), and calls the component with the props it
+  was given. A JS component (MO-11) and a member tag (`<Dialog.Root>`) are
+  not sited: they declare no source, and an `.rx` component they render is
+  sited by its own element.
+- **DEV-8b (rows).** Each `for` row's function begins with
+  `__rt.row(item)`, which marks the row's owner (`For` makes one per row)
+  with its item.
+- **DEV-8c (an instance's path).** An instance's path is the sites and
+  rows from the program down to the owner its source is created under; a
+  source is carried by (key, path). A row is known by its *item's value* —
+  its canonical JSON, keys sorted, a store's as its snapshot — so the row
+  of the same item is found wherever the new code puts it (a sort changed,
+  the list reversed, a filter added before it), and is never paired by
+  position. Two live instances at one place — rows of equal items, a site
+  a JS host or a `view` callback renders more than once, a `fn` that
+  declares called twice in one component — are reset and said (DEV-3d):
+  nothing tells them apart. A row whose item has no value (a function, a
+  class instance other than `Date`, a cycle) is reset and said.
+- **DEV-8d (what is carried, what is derived again).** Per instance,
+  exactly what DEV-3c carries: a writable source's value; an atomic
+  question's answer, shown while it asks again (its code may have changed
+  what it asks; showing the old answer meanwhile keeps the page from
+  falling back to `loading` on every save). Never carried, derived again
+  by the new code from what was carried: equations, structured questions
+  (their answer is a store the new code's question reconciles into; it
+  asks again plainly), drafts, projections and a context's value. Effects:
+  the old program's owners are disposed, so every cleanup runs once, and
+  the new program's effects run as they do at a mount (EF-4: `effect ()`
+  runs again) — an effect is what the program does about its state, not
+  state.
+- **DEV-8e (instances that come and go; a parent that re-renders).** A
+  path that is gone is dropped and not reported, as a key that is gone
+  (DEV-3d). A new path starts fresh: an element at a new site, a row of a
+  new item, a row whose item the new code shows differently (another
+  value is another row). A component in Solid runs once; within one
+  version an instance lives as long as its region, and a region made again
+  (a branch closed and opened, a row whose item was replaced by a new
+  object under `For`'s identity keying) is a new instance by the language's
+  own rules, before any save. Across a replacement every instance is made
+  again and paired by path: a child keeps its state when its parent's code
+  is edited, as long as its own site is unchanged — the edit of an element's
+  attributes is the edit of its site, and its instance and those inside it
+  start fresh.
+- **DEV-8f (what still resets).** Rows of a JS component's render prop
+  (`view (x) { … }`, made by the library's own loop: not marked); an `.rx`
+  component a JavaScript host renders (`?rx-lib`, DEV-3g); identical
+  elements at one site, one inserted before the others (the same tag and
+  attributes, so `#n` shifts: the instances after it take the state of the
+  ones before them — the one case of a wrong pairing, as a key's `#n` has,
+  DEV-2a, and it is not detected). The first two are said on the console
+  when they reset.
 
 ## DEV-4 — Hydration under a development build
 
@@ -164,10 +247,13 @@ this is the one met on every save.
 - **DEV-5a (production output).** Unchanged: a production build computes
   no key and emits no `key` call; the bench and `ref/crate.ts --lower`
   compare it as before.
-- **DEV-5b (the runtime package).** `key`, and in the browser's runtime a
-  few lines in `source`, `question` and `module`, each behind Solid's
-  `DEV`; `hot` is its own export, imported only by the dev server's
-  entry, so a production bundle tree-shakes it away.
+- **DEV-5b (the runtime package).** `key`, `site` and `row`, and in the
+  browser's runtime a few lines in `source`, `question` and `module`, each
+  behind Solid's `DEV` (against Solid's production build `site` hands the
+  component back and `row` does nothing); `hot` is its own export,
+  imported only by the dev server's entry, so a production bundle
+  tree-shakes it away. An instance's path, and a row's item's value, are
+  computed only while a replacement runs.
 
 ## DEV-6 — The ideas of #99 and #100, weighed
 
@@ -183,7 +269,7 @@ what it depends on. *Reject*: not on this design, with the reason.
 | 4 | A dev client hydrates non-dev server output (#99) | the dev server's server render is the production lowering; a dev-only owner would shift every hydration id | **Take** as a rule (DEV-4), with a runner mode | No exception needed: nothing added takes an id |
 | 5 | Node-API `app(…, dev, root)` (#99) | the front end must ask for a dev build | **Adapt** (DEV-1a) | A trailing `devRoot` argument after this branch's own; `rxc app/compile --dev [--root]`, `rxc lower`'s `dev` |
 | 6 | Wait for server-function frames in the SSR runner (#99) | a row driven before the previous row's request has landed reads a stale frame | **Take** | Harness robustness: the next row waits (bounded) for the flight a server function's request registers |
-| 7 | Repeated instances paired in mount order at a stable render site (#100) | per-row state in lists resets | **Reject** (DEV-3d) | A reordered list pairs the wrong rows; #100 bounds it with render-site and owner-path heuristics over Solid's observe build. Reset instead, and say so |
+| 7 | Repeated instances paired in mount order at a stable render site (#100) | per-row state in lists resets | **Adapt** (DEV-8) | Mount order pairs the wrong rows after a reorder; #100 bounds it with render-site and owner-path heuristics over Solid's observe build. Here an instance is its place: the compiler names each element's site, a row is known by its item's value, and what nothing tells apart is reset and said (DEV-3d) |
 | 8 | Rename / `#n` shift / scope move detected as a move (#100) | renaming a source resets it | **Reject** | Text heuristics; a wrong carry is worse than a reset |
 | 9 | Unchanged dependency modules keep their live owners (#100) | module-level effects and questions re-run on every save | **Reject** | Their owners are the old program's, under the memo that is disposed; keeping them needs persistent module roots and changes owner order. Re-running is what a remount does; questions keep their answers on screen (3) |
 | 10 | Deferred carry for mounts under a pending `loading`, bounded wait, input listeners (#100) | state under a boundary still loading at the save resets | **Reject** (DEV-3e) | Polling and global listeners for an edge; the carry window is the replacement's flush |
@@ -202,10 +288,9 @@ what it depends on. *Reject*: not on this design, with the reason.
 
 ## DEV-7 — Next steps (not done)
 
-- **Per-instance carry** (7): needs an instance identity that survives a
-  re-run — a row's key within its `for`, a component's place among its
-  siblings — recorded by the runtime as it creates components. Then
-  two counters, and rows of a keyed list, keep their own state.
+- **Per instance, further** (DEV-8f): rows of a JS component's render
+  prop, an `.rx` component a JavaScript host renders, identical elements
+  at one site.
 - **Node names** (11), when the map or Solid's tools read them.
 - **The map** (12, 14, 16): `rxc model` with keys, then a static view; the
   live view on Solid's attribution and view APIs, which wait on Solid
@@ -219,9 +304,17 @@ what it depends on. *Reject*: not on this design, with the reason.
 
 `compiler/test/dev.mjs` (keys and shapes: stable across rebuilds,
 unchanged by edits elsewhere, changed by the declaration's own edit;
+sites, an element inserted before others moving none; rows marked;
 production output unchanged), `compiler/test/vite-hot.mjs` (a real dev
 server and Chromium: state kept across an edit of the view, of a handler
 and of a dependency; reset when the declaration changes; no reload; a
-broken edit shows the overlay and the next good one replaces), `runtime/test.mjs`
-(*hot*: carry, reset, several instances), `ref/crate.ts --lower --dev`,
-`RX_DEV=1 npm run compiled`, `RX_DEV=1 npm run ssr`.
+broken edit shows the overlay and the next good one replaces; on a second
+page, DEV-8: two instances and three rows each keeping its own state, the
+rows reordered by the edit, the equation computed again, one effect alive
+per instance and the old program's sources gone, an instance added or
+inserted before others starting fresh), `runtime/test.mjs` (*hot*: carry,
+reset, several instances; per instance: sites, rows reordered, a row whose
+item changed, an instance gone or added, two at one place, equal items,
+nothing left alive), `compiler/src/devkeys.rs`'s tests,
+`ref/crate.ts --lower --dev`, `RX_DEV=1 npm run compiled`,
+`RX_DEV=1 npm run ssr`.

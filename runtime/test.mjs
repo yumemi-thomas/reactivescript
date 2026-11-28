@@ -126,6 +126,24 @@ console.log(JSON.stringify({ own: a.first === a.again && b.first === b.again, ap
   check("hot: a replacement that fails as it runs reloads the page (DEV-3f)", hotDev.invalidated === "the replaced program failed as it ran", J(hotDev.invalidated));
   const hotProd = execFileSync(process.execPath, ["--conditions=browser", "test-hot.mjs"], { cwd: tmp }).toString().trim();
   check("hot: against Solid's production build, `hot(main)` is `main` (DEV-1c)", hotProd === J({ prod: true }), hotProd);
+  // 14 DEV-8: per-instance carry (test-hot-instances.mjs): two instances of a component and the rows of a `for` keep their
+  // own values, a row its item's wherever the new code puts it; equations are computed again; nothing of the old program
+  // is left alive (its sources and its effects); a row whose item changed, an instance at a new site, two instances at
+  // one place and a changed declaration start fresh
+  cpSync(path.join(here, "test-hot-instances.mjs"), path.join(tmp, "test-hot-instances.mjs"));
+  const inst = JSON.parse(execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "test-hot-instances.mjs"], { cwd: tmp }).toString().trim());
+  const rows = (s, r1, r2, r3) => s.row1 === r1 && s.row2 === r2 && s.row3 === r3;
+  const whole = x => x.live === 6 && x.effects === 5;
+  check("hot: each instance keeps its own value — two at their sites, three rows, the rows reordered by the new code (DEV-8)", inst.v2.state.a === 1 && inst.v2.state.b === 2 && rows(inst.v2.state, 10, 20, 30) && inst.v2.view === "a,b,row3,row2,row1" && inst.v2.said === "[rx] hot update: kept 6 sources", J(inst.v2));
+  check("hot: an equation is computed again, by the new code, from the carried values (DEV-8d)", inst.v2.shown.a === 3 && inst.v2.shown.b === 6 && inst.v2.shown.row1 === 30, J(inst.v2.shown));
+  check("hot: nothing of the replaced program stays alive — its sources and its effects' owners are disposed (DEV-8e)", [inst.before, inst.v2, inst.v3, inst.v4, inst.v6].every(whole), J([inst.before, inst.v2, inst.v3, inst.v4, inst.v6].map(x => [x.live, x.effects])));
+  check("hot: a row whose item the new code shows differently starts fresh; the other rows keep theirs (DEV-8c)", rows(inst.v3.state, 11, 0, 33) && inst.v3.said === "[rx] hot update: kept 5 sources", J(inst.v3));
+  check("hot: an instance gone is dropped, unreported; one at a new site starts fresh (DEV-8e)", inst.v4.state.a === 1 && inst.v4.state.c === 0 && !("b" in inst.v4.state) && inst.v4.said === "[rx] hot update: kept 4 sources", J(inst.v4));
+  check("hot: two instances at one place are reset, and the console names the place (DEV-8c)", inst.v5.state.a === 0 && inst.v5.state.a2 === 0 && /reset App\.rx\|Counter\|n at App\.rx\|App\|Counter \(2 instances at one place/.test(inst.v5.said), J(inst.v5));
+  check("hot: rows of equal items are two instances at one place, not paired by position (DEV-8c)", /reset App\.rx\|Counter\|n at \[\{"id":1\}\] > App\.rx\|App\|Counter#2 \(2 instances/.test(inst.v7.said), J(inst.v7));
+  check("hot: a declaration changed starts every instance from its new initializer (DEV-3d)", Object.values(inst.v6.state).every(v => v === 100) && /its declaration changed/.test(inst.v6.said), J(inst.v6));
+  const instProd = execFileSync(process.execPath, ["--conditions=browser", "test-hot-instances.mjs"], { cwd: tmp }).toString().trim();
+  check("hot: against Solid's production build, `site` is the component and `row` does nothing (DEV-8a)", instProd === J({ prod: true }), instProd);
   writeFileSync(path.join(tmp, "host2.mjs"), `import pages from "./lib.mjs";\nimport { components, library } from "@reactivescript/runtime";\nimport { renderToString } from "@solidjs/web";\nconst out = {};\ntry { out.components = renderToString(() => components(pages).Hello({})); out.library = renderToString(() => library(pages, "t/lib").Hello({})); } catch (e) { out.threw = String(e.message); }\nconsole.log(JSON.stringify(out));\n`);
   const host2 = spawnSync(process.execPath, ["host2.mjs"], { cwd: tmp, encoding: "utf8" });
   const plainRender = JSON.parse(host2.stdout.trim().split("\n").pop() || "{}");

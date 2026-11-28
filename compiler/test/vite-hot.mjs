@@ -3,6 +3,9 @@
 // every source whose declaration is unchanged keeps its value (an atomic source, a structured one, a module's); an edit
 // of a source's own declaration starts it again; a program that does not compile shows Vite's overlay and keeps the page,
 // and the next good edit replaces it. The production build of the same app has no key and no hot boundary (DEV-5a).
+// A second page (DEV-8): two instances of a component and the rows of a `for`, each keeping its own state across edits
+// — the rows reordered by the edit — its equation computed again by the new code, every effect of the old program
+// cleaned up, and every instance started again when the source's declaration changes.
 // Usage: node compiler/test/vite-hot.mjs   (SOLID_VITE_PLUGIN=dir picks the plugin, as compiler/test/vite.mjs; the
 // Node-API build first, `npm run build` here, and the runtime's, `npm run build` in ../runtime)
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -61,6 +64,33 @@ export default component App() {
 `;
 put("badge.rx", badge("badge")); put("main.rx", main());
 writeFileSync(path.join(dir, "src/entry.js"), `import { createApp } from "@reactivescript/runtime";\nimport main from "./main.rx";\nconst app = createApp({ root: document.getElementById("app") });\napp.mount(main(app));\n`);
+// DEV-8: the second page's program
+const counters = ({ title = "t1", times = 2, init = 0, reverse = true, extra = false, before = false } = {}) => `component Counter(props: { label: string }) {
+  source n := ${init}
+  shown = n * ${times}
+  effect () {
+    log("rx-mount")
+    return () => { log("rx-unmount") }
+  }
+  <button class="c" id={"c-" + props.label} onClick={() => { n := n + 1 }}>{props.label}:{n}:{shown}</button>
+}
+
+export default component Counters() {
+  source items := [{ id: 1 }, { id: 2 }, { id: 3 }]
+  rows = ${reverse ? "[...items].reverse()" : "items"}
+  <main>
+    <p id="title">${title}</p>${before ? `\n    <Counter label="z" />` : ""}
+    <Counter label="a" />
+    <Counter label="b" />
+    {for it in rows {
+      <Counter label={"row" + str(it.id)} />
+    }}${extra ? `\n    <Counter label="c" />` : ""}
+  </main>
+}
+`;
+put("counters.rx", counters());
+writeFileSync(path.join(dir, "src/inst.js"), `import { createApp } from "@reactivescript/runtime";\nimport main from "./counters.rx";\nconst app = createApp({ root: document.getElementById("app") });\nwindow.__rxApp = app;\napp.mount(main(app));\n`);
+writeFileSync(path.join(dir, "instances.html"), `<!doctype html><html><head><meta charset="utf-8"><title>instances</title></head><body><div id="app"></div><script type="module" src="/src/inst.js"></script></body></html>\n`);
 writeFileSync(path.join(dir, "index.html"), `<!doctype html><html><head><meta charset="utf-8"><title>hot</title></head><body><div id="app"></div><script type="module" src="/src/entry.js"></script></body></html>\n`);
 const config = {
   root: dir, configFile: false, logLevel: "silent", clearScreen: false, plugins: [solid()],
@@ -126,6 +156,55 @@ try {
 
   await page.reload(); await until("#n", "count 100", "after a reload");
   check("a reload starts the program fresh from its current text", await state() === "count 100 | items 1 | Badge 0", await state());
+} catch (e) { fail++; console.log(`✗ ${e.message.split("\n")[0]}`); }
+
+// DEV-8: per instance
+try {
+  const page = await browser.newPage();
+  const said = [], errors = []; let loads = 0;
+  page.on("console", m => { said.push(m.text()); if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("load", () => { loads++; });
+  const text = sel => page.textContent(sel).catch(() => "");
+  const until = async (sel, want, what) => {
+    for (let i = 0; i < 100 && (await text(sel)) !== want; i++) await page.waitForTimeout(100);
+    const got = await text(sel); if (got !== want) throw new Error(`${what}: ${sel} is ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  };
+  const shown = () => page.$$eval(".c", bs => bs.map(b => b.textContent).join(" "));
+  // the old program's effects are cleaned up: each one alive is one instance on the page; its sources are no longer live
+  const alive = async () => ({ effects: said.filter(s => s === "rx-mount").length - said.filter(s => s === "rx-unmount").length, live: await page.evaluate(() => window.__rxApp.hot.live()) });
+  const whole = async (n) => { const a = await alive(); return a.effects === n && a.live === n + 1; };
+  await page.goto(server.resolvedUrls.local[0] + "instances.html");
+  await until("#c-a", "a:0:0", "first load of the second page");
+  await page.evaluate(() => { window.__mark = "same page"; });
+  const clicks = { a: 1, b: 2, row1: 1, row2: 2, row3: 3 };
+  for (const [k, n] of Object.entries(clicks)) for (let i = 0; i < n; i++) await page.click(`#c-${k}`);
+  await until("#c-row3", "row3:3:6", "after the clicks");
+  const first = await shown();
+  check("two instances and three rows, each with its own state (DEV-8)", first === "a:1:2 b:2:4 row3:3:6 row2:2:4 row1:1:2" && await whole(5), `${first} ${JSON.stringify(await alive())}`);
+  const samePage = async () => await page.evaluate(() => window.__mark) === "same page" && loads === 1;
+
+  put("counters.rx", counters({ title: "t2", times: 3, reverse: false }));
+  await until("#title", "t2", "an edit of the equation and of the rows' order");
+  check("an edit of an equation and of the rows' order: each instance keeps its own value, each row its item's (DEV-8b, c)", await samePage() && await shown() === "a:1:3 b:2:6 row1:1:3 row2:2:6 row3:3:9", await shown());
+  check("…the equation computed again by the new code, and the console says what was kept (DEV-8d)", said.some(s => s === "[rx] hot update: kept 6 sources"), said.filter(s => s.startsWith("[rx]")).join(" / "));
+  check("…and nothing of the old program left: one effect alive per instance, its sources gone (DEV-8e)", await whole(5), JSON.stringify(await alive()));
+
+  put("counters.rx", counters({ title: "t3", times: 3, reverse: false, init: 5 }));
+  await until("#title", "t3", "an edit of the source's declaration");
+  check("an edit of the source's declaration starts every instance from its new initializer (DEV-3d)", await samePage() && await shown() === "a:5:15 b:5:15 row1:5:15 row2:5:15 row3:5:15" && await whole(5), `${await shown()} ${JSON.stringify(await alive())}`);
+  check("…and the console names each instance it reset", said.some(s => /reset src\/counters\.rx\|Counter\|n at src\/counters\.rx\|\|Counters:[0-9a-f]{8} > src\/counters\.rx\|Counters\|Counter:[0-9a-f]{8} \(its declaration changed\)/.test(s)), said.filter(s => s.startsWith("[rx]")).join(" / "));
+
+  await page.click("#c-a"); await page.click("#c-row2");
+  await until("#c-row2", "row2:6:18", "clicks after the reset");
+  put("counters.rx", counters({ title: "t4", times: 3, reverse: false, init: 5, extra: true }));
+  await until("#title", "t4", "a component added at a new site");
+  check("an instance added at a new site starts fresh; the others keep theirs (DEV-8e)", await samePage() && await shown() === "a:6:18 b:5:15 row1:5:15 row2:6:18 row3:5:15 c:5:15" && await whole(6), `${await shown()} ${JSON.stringify(await alive())}`);
+  put("counters.rx", counters({ title: "t5", times: 3, reverse: false, init: 5, extra: true, before: true }));
+  await until("#title", "t5", "a component inserted before the others");
+  check("an instance inserted before others of its tag starts fresh, and moves none of their states (DEV-8a)", await samePage() && await shown() === "z:5:15 a:6:18 b:5:15 row1:5:15 row2:6:18 row3:5:15 c:5:15" && await whole(7), `${await shown()} ${JSON.stringify(await alive())}`);
+  check("no error on the second page", errors.filter(e => !/Failed to load resource|\[vite\]|server responded/.test(e)).length === 0, errors.join(" / "));
+  await page.close();
 } catch (e) { fail++; console.log(`✗ ${e.message.split("\n")[0]}`); }
 finally { await browser.close(); await server.close(); }
 

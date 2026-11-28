@@ -17,7 +17,7 @@ import { scopeFacts } from "../src/scope.ts";
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
 import { instance, litJs } from "../src/parse.ts";
-import { devKeys, moduleKey } from "./devkeys.ts";
+import { devIds, moduleKey } from "./devkeys.ts";
 
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
@@ -87,7 +87,9 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][]; de
   const files = new Map<string, string>();
   for (const path of set.order) {
     const p = set.programs.get(path)!; g.beginModule(path, p);
-    g.devKeys = opts.dev === undefined ? new Map() : devKeys(p, moduleKey(path, opts.dev));
+    g.dev = opts.dev !== undefined;
+    const ids = opts.dev === undefined ? { keys: new Map(), sites: new Map() } : devIds(p, moduleKey(path, opts.dev));
+    g.devKeys = ids.keys; g.devSites = ids.sites;
     // MO-6e: an import a signature's re-export sent to the declaring module is reached through the module it named (`through`)
     const deps = [...new Set(p.decls.flatMap(d => d.k === "import" && d.resolved ? [d.through?.resolved ?? d.resolved] : []))];
     // MO-13c: a module a JS import's printed signature stands for is the compiled JavaScript that import names, whose `__rx` is the module's factory
@@ -115,6 +117,16 @@ class Gen {
   devKeys = new Map<Decl, [string, string]>();
   /** DEV-1b: in a development build, a source's creating call under its key and shape */
   private devKey(d: Decl, call: string): string { const k = this.devKeys.get(d); return k ? `__rt.key(${J(k[0])}, ${J(k[1])}, () => ${call})` : call; }
+  /** DEV-8a: each component element's site, in a development build; the block being emitted collects the aliases its
+   *  view's elements are made through (`const S$n = __rt.site(site, V$X)`, declared before its view) */
+  devSites = new Map<Markup, string>(); dev = false;
+  private siteAliases: string[] | null = null;
+  private sited(m: Markup, js: string): string {
+    const site = this.devSites.get(m); if (!site || !this.siteAliases) return js;
+    const a = `S$${[...this.devSites.keys()].indexOf(m)}`, line = `const ${a} = __rt.site(${J(site)}, ${js});`;
+    if (!this.siteAliases.includes(line)) this.siteAliases.push(line);
+    return a;
+  }
   file = "main.rx"; css: string[] = [];
   top: string[] = [];                                   // module-level code: hoisted server functions and the module's error classes
   serverNames = new Map<string, string>();              // a module-level server fn → its hoisted function
@@ -351,7 +363,10 @@ class Gen {
       out.push(`${pad}__rt.effect(${d.inputs.length}, () => [${d.inputs.map(i => this.expr(i, env, { imp: false })).join(", ")}], ($p) => __rt.untrack(() => {\n${this.stmts(d.body, inner, { imp: true, effect: true }, ind + 1, true)}\n${pad}}));   // SC-2: the apply reads σ, untracked`);
     }
     if (!exportsTail) out.push(...this.hoistAll(viewReaders(view, t => /^[A-Z]/.test(t)), env, pad));
-    out.push(exportsTail ? `${pad}return ${exportsTail};` : `${pad}return ${view.length ? this.markup(view, env, ind) : "null"};`);   // a block with no view returns null, which a fn's body drops
+    const aliases: string[] = [], was = this.siteAliases; this.siteAliases = aliases;   // DEV-8a: the sites of this block's view
+    let ret: string;
+    try { ret = exportsTail ? `${pad}return ${exportsTail};` : `${pad}return ${view.length ? this.markup(view, env, ind) : "null"};`; } finally { this.siteAliases = was; }   // a block with no view returns null, which a fn's body drops
+    out.push(...aliases.map(a => pad + a), ret);
     return out.join("\n");
   }
   private above = new Map<object, string>(); private upSeq = 0;   // RG-7b: a `use` written in its own provision, and the name of what is above it
@@ -887,9 +902,10 @@ class Gen {
           const kids = m.children.filter(c => !(c.k === "mview" && c.prop));
           const props = attrs + named.map(v => ` ${v.prop}={${this.regionFn(v.decls, v.body, env, ind + 1, b.shape === "comp" ? v.params.map(mg).join(", ") : viewParam(v), e => { for (const p of v.params) e.vars.set(p, { kind: "val", js: mg(p) }); return ""; })}}`).join("");
           const view = b.shape === "comp" ? undefined : kids.length === 1 && kids[0].k === "mview" ? kids[0] : kids.length && "plain" in b && b.plain ? { k: "mview" as const, params: [], decls: [], body: kids } : undefined;   // RG-4c: what is given as plain content where a view is taken is one that asks nothing
-          if (view) return `<${b.js}${props}>{${this.regionFn(view.decls, view.body, env, ind + 2, viewParam(view), e => { for (const p of view.params) e.vars.set(p, { kind: "val", js: mg(p) }); return ""; })}}</${b.js}>`;
-          return kids.some(c => c.k !== "text" || c.s.trim()) ? `<${b.js}${props}>${this.content(kids, env, ind + 1, !!(b as { kidsValue?: boolean }).kidsValue)}</${b.js}>` :   // RG-4c: content is a block of the caller's names, made and owned where it is shown
-            kids.length ? `<${b.js}${props}>${kids.map(c => this.child(c, env, ind + 1)).join("")}</${b.js}>` : `<${b.js}${props} />`;   // MO-11: a JS component gets JSX's own <X />
+          const tag = b.shape === "comp" ? b.js : this.sited(m, b.js);   // DEV-8a: an .rx component, made at its site
+          if (view) return `<${tag}${props}>{${this.regionFn(view.decls, view.body, env, ind + 2, viewParam(view), e => { for (const p of view.params) e.vars.set(p, { kind: "val", js: mg(p) }); return ""; })}}</${tag}>`;
+          return kids.some(c => c.k !== "text" || c.s.trim()) ? `<${tag}${props}>${this.content(kids, env, ind + 1, !!(b as { kidsValue?: boolean }).kidsValue)}</${tag}>` :   // RG-4c: content is a block of the caller's names, made and owned where it is shown
+            kids.length ? `<${tag}${props}>${kids.map(c => this.child(c, env, ind + 1)).join("")}</${tag}>` : `<${tag}${props} />`;   // MO-11: a JS component gets JSX's own <X />
         }
         // R-11a: an attribute that reads ahead is a reader of its own — one render effect, made by the element's `ref` (`__rt.own`); where it
         // was written, the server's value (`__rt.served`). Solid's compiler computes the others of the template in one effect
@@ -916,7 +932,7 @@ class Gen {
         return `{${body}}`;
       }
       case "mfor": {
-        const body = this.regionFn(m.decls, m.body, env, ind + 1, mg(m.name), e => { e.vars.set(m.name, { kind: "val", js: mg(m.name) }); return ""; });
+        const body = this.regionFn(m.decls, m.body, env, ind + 1, mg(m.name), e => { e.vars.set(m.name, { kind: "val", js: mg(m.name) }); return this.dev ? `${pad}  __rt.row(${mg(m.name)});\n` : ""; });   // DEV-8b: in a development build, a row is marked with its item
         return `<For each={${this.expr(m.xs, env, re)}}>{${body}}</For>`;
       }
       case "loading": {

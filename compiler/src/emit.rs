@@ -263,7 +263,8 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
         let css0 = g.css.len();
         g.begin_module(path, p);
         if let Some(root) = &g.dev {
-            g.dev_keys = crate::devkeys::dev_keys(p, &crate::devkeys::module_key(path, root));
+            let ids = crate::devkeys::dev_ids(p, &crate::devkeys::module_key(path, root));
+            (g.dev_keys, g.dev_sites) = (ids.keys, ids.sites);
         }
         let mut deps: Vec<&str> = vec![];
         // MO-13c: a module a JS import's printed signature stands for is the compiled JavaScript that import names,
@@ -338,6 +339,10 @@ struct Gen<'p> {
     /// in the module being compiled (DEV-2, `devkeys.rs`)
     dev: Option<String>,
     dev_keys: HashMap<*const Decl, (String, String)>,
+    /// DEV-8a: each component element's site and place in the module being compiled; the block being emitted collects the
+    /// aliases its view's elements are made through (`const S$n = __rt.site(site, V$X)`, declared before its view)
+    dev_sites: HashMap<*const Markup, (String, usize)>,
+    site_aliases: Option<Vec<(String, E, Option<usize>)>>,
     /// MO-10i: expressions written where a read of a draft needs no copy: handed straight back to the library (a value
     /// written to a draft's path, the callback's result, an argument of a draft's own method), or consumed by an operator
     /// that makes a primitive of them
@@ -424,6 +429,8 @@ impl<'p> Gen<'p> {
         Gen {
             dev: None,
             dev_keys: HashMap::new(),
+            dev_sites: HashMap::new(),
+            site_aliases: None,
             u,
             plans: None,
             set,
@@ -1172,7 +1179,16 @@ impl<'p> Gen<'p> {
                 let mut h = self.hoist_all(&view_readers(view, &|t| t.starts_with(|c: char| c.is_ascii_uppercase())), env)?;
                 out.append(&mut h);
                 // a block with no view returns null, which a fn's body drops (strip_return_null)
-                let m = if view.is_empty() { E::Null } else { self.markup(view, env)? };
+                // DEV-8a: the sites of this block's view, declared before it
+                let was = self.site_aliases.replace(vec![]);
+                let m = if view.is_empty() { Ok(E::Null) } else { self.markup(view, env) };
+                let aliases = std::mem::replace(&mut self.site_aliases, was).unwrap_or_default();
+                let m = m?;
+                // each at its element's line, as the element is (a source map names the component there)
+                out.extend(aliases.into_iter().map(|(a, e, line)| match line {
+                    Some(l) => S::At(l, Box::new(konst(&a, e))),
+                    None => konst(&a, e),
+                }));
                 out.push(S::Return(Some(m)));
             }
         }
@@ -1423,6 +1439,16 @@ impl<'p> Gen<'p> {
             out.append(&mut self.hoist(None, x, env, false)?);
         }
         Ok(out)
+    }
+    /// DEV-8a: the alias an element of an .rx component is made through in a development build, declared by the block whose
+    /// view it is in; the component's own name elsewhere.
+    fn sited(&mut self, m: &Markup, js: String) -> String {
+        let (Some((site, n)), Some(aliases)) = (self.dev_sites.get(&(m as *const Markup)), self.site_aliases.as_mut()) else { return js };
+        let a = format!("S${n}");
+        if !aliases.iter().any(|(x, _, _)| *x == a) {
+            aliases.push((a.clone(), rtc("site", vec![str(site.clone()), id(js)]), m.line));
+        }
+        a
     }
     /// 14 DEV-1b: in a development build, a source's creating call under its key and shape.
     fn dev_key(&self, d: &Decl, call: E) -> E {
@@ -2611,15 +2637,23 @@ impl<'p> Gen<'p> {
     fn guessed_eq(&self, name: &str, e: &Expr, deferred: bool) -> bool {
         self.u.optimistic.contains(name) && !deferred && !matches!(&e.k, ExprKind::Draft { .. }) && unwrap_server(e).is_none()
     }
-    fn region_fn(&mut self, decls: &[Decl], view: &[Markup], env: Env, param: Option<String>, narrow: Option<(String, Bind)>, bind_name: Option<String>) -> R<E> {
+    fn region_fn(&mut self, decls: &[Decl], view: &[Markup], env: Env, param: Option<String>, narrow: Option<(String, Bind)>, bind_name: Option<(String, Option<usize>)>) -> R<E> {
         let inner = self.new_env(Some(env));
         let mut pre = vec![];
         if let Some((n, b)) = narrow {
             pre.push(konst(b.js.clone(), id("__item")));
             self.set(inner, &n, b);
         }
-        if let Some(n) = bind_name {
+        if let Some((n, line)) = bind_name {
             self.set(inner, &n, val(mg(&n)));
+            if self.dev.is_some() {
+                // DEV-8b: in a development build, a `for`'s row is marked with its item (at the `for`'s line)
+                let mark = sexpr(rtc("row", vec![id(mg(&n))]));
+                pre.push(match line {
+                    Some(l) => S::At(l, Box::new(mark)),
+                    None => mark,
+                });
+            }
         }
         pre.append(&mut self.owned(decls, view, inner, false)?);
         Ok(arrow_block(param.into_iter().map(P::Id).collect(), pre, false))
@@ -2740,7 +2774,8 @@ impl<'p> Gen<'p> {
                 let kids_value = matches!(&b, Some(Some(b)) if b.kids_value);
                 let (name, shape) = match (&member, b.flatten()) {
                     (Some((o, m)), _) => (JsxName::Member(o.clone(), m.clone()), Some(FShape::Comp)),
-                    (None, Some(b)) => (JsxName::Ident(b.js), b.shape),
+                    (None, Some(b)) if b.shape == Some(FShape::Comp) => (JsxName::Ident(b.js), b.shape),
+                    (None, Some(b)) => (JsxName::Ident(self.sited(m, b.js)), b.shape), // DEV-8a: an .rx component, made at its site
                     (None, None) => unreachable!(),
                 };
                 let mut xs = vec![];
@@ -2885,7 +2920,7 @@ impl<'p> Gen<'p> {
             MarkupKind::Mview { prop: Some(_), .. } => return Ok(None), // an attribute of the component it is given to
             MarkupKind::Mview { params, decls, body, .. } => Child::Expr(self.view_fn(params, decls, body, env, false)?),
             MarkupKind::Mfor { name, xs, decls, body } => {
-                let b = self.region_fn(decls, body, env, Some(mg(name)), None, Some(name.clone()))?;
+                let b = self.region_fn(decls, body, env, Some(mg(name)), None, Some((name.clone(), line)))?;
                 let each = self.expr(xs, env, &re)?;
                 el(JsxName::Ident("For".into()), vec![("each".into(), AttrValue::Expr(each))], vec![Child::Expr(b)], false)
             }

@@ -427,6 +427,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     catchMemo: (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, _truth?: unknown) => catchAcc(f, match, alt),   // (rt.ts: `truth` is what `refresh` re-asks, a client's word)
     /** 14 DEV-1c: a development build's source, created under its key and shape; the server build is never a development build (DEV-1a): the call alone. */
     key: <T,>(_k: string, _shape: string, f: () => T): T => f(),
+    site: <C,>(_k: string, c: C): C => c, row: (_item: unknown): void => {},   // 14 DEV-8a, b: the component; nothing
     throw: (e: unknown): never => { throw e; },
     eq: (a: unknown, b: unknown) => a === b,
     untrack, omit, latest: (f: () => unknown) => latest(() => latestWhole(f())), isPending: (f: () => unknown) => isPending(() => readWhole(f())),

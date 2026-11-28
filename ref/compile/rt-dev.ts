@@ -1,9 +1,10 @@
 // 14 — the browser runtime's development half: the keys a development build creates each source under (DEV-2), and hot
 // replacement (DEV-3): the program re-run under a memo when its entry's module is replaced, each live source's value
-// carried by its key where its declaration's shape is unchanged. Everything here is behind Solid's `DEV`: against Solid's
-// production build `key` is the call alone, and `hot` hands `main` back.
+// carried by its key and its instance (DEV-8) where its declaration's shape is unchanged. Everything here is behind Solid's
+// `DEV`: against Solid's production build `key` is the call alone, `site` the component itself, `row` nothing,
+// and `hot` hands `main` back.
 import { createMemo, createSignal, flush, getOwner, onCleanup, untrack, NotReadyError, DEV } from "solid-js";
-import { $PROXY, $RECORD, snapshot } from "@solidjs/signals";
+import { $PROXY, $RECORD, snapshot, createContext, getContext, setContext } from "@solidjs/signals";
 
 type Acc = () => unknown;
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
@@ -23,15 +24,80 @@ export function seededQuestion<O extends { loadingValue?: unknown } | undefined>
   return structured ? opts : { ...opts, loadingValue: s.v } as O;
 }
 
-type Live = { shape: string; read: () => { v: unknown } | undefined };
+/** DEV-8: an instance's place — the site of the component it is in (`site`), or the item of the row of a `for` it is in
+ *  (`row`), and the place of what that one is in. Kept on the instance's own owner through a context: a component of
+ *  Solid's development build has an owner of its own, a row of `For` has one, and `setContext` adds none (DEV-4). */
+type Seg = { up: Seg | null; site?: string; item?: unknown };
+const SEG = createContext<Seg | null>(null, "rx instance");
+const here = (): Seg | null => (getOwner() ? getContext(SEG) : null);
+const mark = (seg: Omit<Seg, "up">): void => { const o = getOwner(); if (o) setContext(SEG, { up: getContext(SEG, o), ...seg }, o); };
+const sites = new WeakMap<object, Map<string, unknown>>();
+/** DEV-8a: `<S$n …/>`, an .rx component made at its site: the component itself, its owner marked with the site. One
+ *  function per component and site, whichever instance asks. */
+export function site<C extends (props: any) => unknown>(k: string, comp: C): C {
+  if (!DEV || typeof comp !== "function") return comp;
+  let by = sites.get(comp); if (!by) sites.set(comp, by = new Map());
+  let w = by.get(k) as C | undefined;
+  if (!w) {
+    w = function (this: unknown, props: unknown) { mark({ site: k }); return comp.call(this, props); } as C;
+    Object.defineProperty(w, "name", { value: comp.name });
+    by.set(k, w);
+  }
+  return w;
+}
+/** DEV-8b: `__rt.row(item)`, the first statement of a `for`'s row: the row's owner (`For` makes one per row) marked with
+ *  its item. */
+export function row(item: unknown): void { if (DEV) mark({ item }); }
+/** DEV-8c: a row's identity is its item's value — canonical JSON (keys sorted, a store's as its snapshot) — so the row of
+ *  the same item is found wherever the list now puts it; an item with no such value (a function, a class instance, a
+ *  cycle) has none. */
+function fingerprint(item: unknown): string | undefined {
+  const seen = new Set<object>();
+  const c = (x: unknown): string => {
+    if (x === undefined) return "undefined";
+    if (typeof x === "function" || typeof x === "symbol") throw 0;
+    if (typeof x === "bigint") return `${x}n`;
+    if (x === null || typeof x !== "object") return JSON.stringify(x);
+    if (seen.has(x)) throw 0;
+    seen.add(x);
+    let out: string;
+    if (Array.isArray(x)) out = `[${x.map(c).join(",")}]`;
+    else if (x instanceof Date) out = `Date(${x.getTime()})`;
+    else {
+      const proto = Object.getPrototypeOf(x); if (proto !== Object.prototype && proto !== null) throw 0;
+      out = `{${Object.keys(x).sort().map(k => `${JSON.stringify(k)}:${c((x as Record<string, unknown>)[k])}`).join(",")}}`;
+    }
+    seen.delete(x); return out;
+  };
+  try { return untrack(() => c(isStore(item) ? snapshot(item as object) : item)); } catch { return undefined; }
+}
+/** DEV-8: an instance's path — its sites and rows from the program down, `null` where a row has no identity. */
+function pathOf(seg: Seg | null, memo: Map<Seg, string | null>): string | null {
+  if (!seg) return "";
+  const m = memo.get(seg); if (m !== undefined) return m;
+  const up = pathOf(seg.up, memo);
+  let p: string | null = null;
+  if (up !== null) {
+    const own = seg.site !== undefined ? seg.site : (() => { const f = fingerprint(seg.item); return f === undefined ? null : `[${f}]`; })();
+    p = own === null ? null : up ? `${up} > ${own}` : own;
+  }
+  memo.set(seg, p); return p;
+}
+
+type Live = { shape: string; seg: Seg | null; read: () => { v: unknown } | undefined };
 export type Report = { carried: string[]; reset: [string, string][] };
 
 /** One app's keys: its live sources, and the carry of a replacement in progress. `modules`: the app's instances, whose
  *  entries made inside the program are dropped when it is replaced (DEV-3b). */
 export function devOf(modules: Map<unknown, unknown>) {
   const live = new Map<string, Set<Live>>();
-  // a key's carried value, or why it has none (said only if the key is created again: one that is gone is not reset)
+  // an instance's carried value by key and path (DEV-8), or why it has none (said only if it is created again: one that
+  // is gone is not reset)
   let carry: Map<string, { shape: string; v: unknown } | { why: string }> | undefined;
+  let paths = new Map<Seg, string | null>();   // the replacement's paths, each computed once
+  let several = new Set<string>();             // the keys of more than one live instance: said with their path
+  const at = (k: string, p: string | null) => p === null ? `${k}@?` : `${k}@${p}`;
+  const label = (k: string, p: string | null) => several.has(k) && p ? `${k} at ${p}` : k;
   let report: Report = { carried: [], reset: [] };
   let running = 0;
   const made = new Set<unknown>();
@@ -39,37 +105,48 @@ export function devOf(modules: Map<unknown, unknown>) {
     /** `__rt.key(k, shape, () => …)` (DEV-1b): a source's creating call under its key and shape. */
     key<T>(k: string, shape: string, f: () => T): T {
       if (!DEV) return f();
-      const c = carry?.get(k);
+      const seg = here();
+      const p = carry ? pathOf(seg, paths) : null, full = at(k, p);
+      const c = carry?.get(full);
       const kept = c && "shape" in c && c.shape === shape ? c : undefined;
-      if (c) { carry!.delete(k); if (kept) report.carried.push(k); else report.reset.push([k, "why" in c ? c.why : "its declaration changed"]); }
+      if (c) { carry!.delete(full); if (kept) report.carried.push(label(k, p)); else report.reset.push([label(k, p), "why" in c ? c.why : "its declaration changed"]); }
       const was = seed; seed = kept ? { v: kept.v } : undefined;
       let out: T;
       try { out = f(); } finally { seed = was; }
       const get = (out as unknown as [Acc])[0];
-      const me: Live = { shape, read: () => { try { const v = untrack(get); return { v: isStore(v) ? snapshot(v) : v }; } catch { return undefined; } } };
+      const me: Live = { shape, seg, read: () => { try { const v = untrack(get); return { v: isStore(v) ? snapshot(v) : v }; } catch { return undefined; } } };
       let set = live.get(k); if (!set) live.set(k, set = new Set());
       const own = set; own.add(me);
       if (getOwner()) onCleanup(() => { own.delete(me); if (!own.size && live.get(k) === own) live.delete(k); });
       return out;
     },
+    /** How many sources are live in this app now (a test's count: what a replacement disposed is not). */
+    live(): number { let n = 0; for (const set of live.values()) n += set.size; return n; },
     /** `__rt.module`: a module instance made while the program runs is the program's (DEV-3b). */
     made(k: unknown) { if (DEV && running) made.add(k); },
     /** The program, run by the hot boundary. */
     run<T>(f: () => T): T { running++; try { return f(); } finally { running--; } },
-    /** DEV-3c, d: a replacement begins — every live source's value, by key; the program's module instances dropped. */
+    /** DEV-3c, d, DEV-8: a replacement begins — every live source's value, by key and instance path; the program's
+     *  module instances dropped. */
     begin() {
       report = { carried: [], reset: [] };
-      carry = new Map();
+      carry = new Map(); paths = new Map(); several = new Set();
       for (const [k, set] of live) {
-        if (set.size > 1) { carry.set(k, { why: `${set.size} instances: an instance has no identity across a re-run` }); continue; }
-        const [one] = set; const r = one.read();
-        carry.set(k, r ? { shape: one.shape, v: r.v } : { why: "it had no value yet" });
+        if (set.size > 1) several.add(k);
+        const by = new Map<string, Live[]>();
+        for (const me of set) { const full = at(k, pathOf(me.seg, paths)); let xs = by.get(full); if (!xs) by.set(full, xs = []); xs.push(me); }
+        for (const [full, xs] of by) {
+          if (full.endsWith("@?")) { carry.set(full, { why: "its row's item has no value to know it by" }); continue; }
+          if (xs.length > 1) { carry.set(full, { why: `${xs.length} instances at one place: nothing tells them apart across a re-run` }); continue; }
+          const r = xs[0].read();
+          carry.set(full, r ? { shape: xs[0].shape, v: r.v } : { why: "it had no value yet" });
+        }
       }
       for (const k of made) modules.delete(k);
       made.clear();
     },
     /** DEV-3e: the replacement's flush is over; what was carried and what was reset. */
-    end(): Report { carry = undefined; const r = report; report = { carried: [], reset: [] }; return r; },
+    end(): Report { carry = undefined; paths = new Map(); const r = report; report = { carried: [], reset: [] }; return r; },
   };
 }
 export type Dev = ReturnType<typeof devOf>;
