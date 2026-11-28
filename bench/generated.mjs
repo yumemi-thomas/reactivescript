@@ -99,6 +99,7 @@ function reason(d, u, row) {
   if (/^export component /.test(row) && ["COMPONENT_AS_VALUE", "SERVER_CAPTURE", "NOT_AN_ERROR_CLASS", "UNCAUGHT_ACTION_FAILURE", "INSTANTIATION_NOT_BOUND"].includes(d.code)) return "a component: applied in a view, not called or kept as a value";
   if (makes && d.code === "INSTANTIATION_NOT_BOUND" && /^(handler|action|effect|server|thrown|caught)/.test(u.use)) return "proven `instantiates`: the call makes what its owner keeps, and a handler, an action, an effect's block and a server fn have no owner";
   if ((makes || ref || made) && ["NOT_AN_ERROR_CLASS", "UNCAUGHT_ACTION_FAILURE"].includes(d.code)) return "a primitive: no error class";
+  if (ref && d.code === "REF_PART_CALLED") return "a `ref` (the gain): a reader is read by the name its call is bound to";   // 09 MO-10b: a call of it calls its value
   if (ref && ["INSTANTIATION_NOT_BOUND", "SNAPSHOT_ARGUMENT", "IO_IN_REACTIVE"].includes(d.code) && !/^(handler|action|effect|server)/.test(u.use)) return "a `ref` (the gain): a reader is read by the name its call is bound to";
   if (made && ["INSTANTIATION_NOT_BOUND", "SNAPSHOT_ARGUMENT", "COMPONENT_AS_VALUE", "IO_IN_REACTIVE"].includes(d.code) && !/^(handler|action|effect|server)/.test(u.use)) return "a component the call makes (the gain): it is bound, and applied";
   if (/\bdraft /.test(row) && d.code === "MUTATION_IN_PLACE") return "proven `draft`: the fn changes the value it is given in place";
