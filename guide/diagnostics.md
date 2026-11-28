@@ -102,6 +102,109 @@ export default component App() {
 }
 ```
 
+### MARKUP_AS_EXPRESSION
+
+Markup is not an expression in `.rx` (07 §4): it stands where markup does, and control flow is braced. What JSX writes
+as an expression has a form of its own — `c ? <b/> : <i/>` and `c && <b/>` are `{if c { … } else { … }}`,
+`xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { … }}`, a function a component calls to render is
+`{view (x) { … }}`, and an element given to a prop is a component given by name (`fallback={Spinner}`).
+
+```rx before
+export default component App() {
+  source xs := ["a", "b"]
+  <ul>{xs.map((s) => <li>{s}</li>)}</ul>
+}
+```
+
+```rx after
+export default component App() {
+  source xs := ["a", "b"]
+  <ul>{for s in xs { <li>{s}</li> }}</ul>
+}
+```
+
+```rx before
+export default component App() {
+  source ok := true
+  <p>{ok ? <b>yes</b> : <i>no</i>}</p>
+}
+```
+
+```rx after
+export default component App() {
+  source ok := true
+  <p>{if ok { <b>yes</b> } else { <i>no</i> }}</p>
+}
+```
+
+### TEXT_AT_TOP
+
+A block's top level — a component's body, the body of `{if …}`, `{for …}`, `loading`, `errored` — holds declarations
+and markup; a bare word there would read as the start of a declaration. Text goes inside an element or a fragment
+(JSX's `<Show>` takes it as a child; here the fragment says where it ends), or in braces as a string.
+
+```rx before
+export default component App() {
+  source by := "pg"
+  {if by != "" {
+    by <a href="/user">{by}</a>
+  }}
+}
+```
+
+```rx after
+export default component App() {
+  source by := "pg"
+  {if by != "" {
+    <>by <a href="/user">{by}</a></>
+  }}
+}
+```
+
+### CALL_AT_TOP
+
+A call standing alone is how a JS component runs `onMount(…)` or `createEffect(…)`; in `.rx` a block's top level holds
+declarations and markup. What runs when values change is an effect, `effect (x) { … }`; a value a call computes is an
+equation, `x = f(…)`; statements run in a handler, `() => { … }`.
+
+```rx before
+export default component App() {
+  source n := 0
+  onSettled(() => { n := 1 })
+  <p>{n}</p>
+}
+```
+
+```rx after
+fn twice(x: number) => x * 2
+export default component App() {
+  source n := 0
+  doubled = twice(n)
+  <button onClick={() => { n := 1 }}>{doubled}</button>
+}
+```
+
+### TYPE_AS_NAME
+
+`type` begins a type declaration (`type T = …`, kept as TypeScript's), so it is no value's name in `.rx`, where
+TypeScript lets a value be called `type`. Call the value something else.
+
+```rx before
+fn asKind(s: string): string => s
+export default component App() {
+  type = asKind("top")
+  <p>{type}</p>
+}
+```
+
+```rx after
+fn asKind(s: string): string => s
+export default component App() {
+  kind = asKind("top")
+  <p>{kind}</p>
+}
+```
+
 ### ASSIGNMENT
 
 A source is written with `:=` as a statement, in a handler or an action (W-1). There is no `=`, `+=` or `++` on state.

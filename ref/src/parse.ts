@@ -31,6 +31,13 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
     return ["PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn"];
   if (AS_CAST.test(rest.split("\n")[0]))
     return ["PARSE", "\`as\` is not .rx: a value has the type it was made with — give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
+  // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
+  if (msg.startsWith("type name") && /^=(?!=)/.test(rest))
+    return ["TYPE_AS_NAME", "`type` begins a type declaration in .rx (`type T = …`), so it is no value's name: call the value something else, `kind = …` (07 §2)"];
+  // markup where an expression is read: what JSX writes as an expression is a form of .rx's markup
+  if (msg === "expression" && /^<[A-Za-z>]/.test(rest) && /(=>|[?:({=,]|&&|\|\|)$/.test(src.slice(0, i).trimEnd()))
+    return ["MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`"];
+
   if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=|=(?![=>]))/.test(rest))
     return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state`];
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
@@ -43,6 +50,14 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   const api = JS_APIS.exec(line);
   if (api)
     return ["JS_API", `\`${api[1]}\` is not .rx: state is \`source x := …\`, a value computed from others is \`x = …\`, a side effect is \`effect (x) { … }\``];
+  if (msg.startsWith("expected a declaration or markup")) {
+    // text written where a block holds declarations and markup (`{if c { by <a/> }}`)
+    if (rest.startsWith("<") && /[^\s{}<>/=:(,][ \t]*$/.test(before))
+      return ["TEXT_AT_TOP", "text is not a declaration: at a block's top level (a component's, `{if …}`'s, `{for …}`'s) text is written inside an element or a fragment, `<>by <a …/></>`, or as `{\"by \"}` (07 §4)"];
+    // a call standing alone, as a JS component calls `onMount(…)` or `createEffect(…)`
+    if (/^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(/.test(line))
+      return ["CALL_AT_TOP", "a call is not a declaration (07 §2): what runs when values change is `effect (x) { … }`, a value computed by a call is an equation, `x = f(…)`, and a handler's statements run in `() => { … }`"];
+  }
   return null;
 }
 let viewAt = 0;
@@ -396,6 +411,10 @@ export function parseDeclarations(src: string): JsDecl[] {
       for (const [fn, h, at] of hosts) if (!out.some(d => d.kind === "comp" && d.name === h)) { c.i = at; c.fail(`renders(${h}) on fn ${fn}: this file declares no component ${h} — the word names the component beneath which the library renders what the fn is given, declared here as \`export component ${h}(props: { … })\` (MO-11u)`); }
       // MO-8t: a method's row is written beside its object's — a `const`, or a fn that has methods of its own
       for (const [fn, at] of members) { const base = fn.slice(0, fn.indexOf(".")); if (!out.some(d => (d.kind === "value" || d.kind === "fn") && d.name === base)) { c.i = at; c.fail(`fn ${fn}: this file declares no const or fn ${base} — a method's row is written beside its object's, \`export const ${base}: …\` (MO-8t)`); } }
+      // MO-14: an import is read in a host declaration (the view it states) and nowhere else — in a JS module's declaration
+      // it was dropped without a word, and the types it named were not found (2026-11-29)
+      const imp = out.some(d => d.kind === "host") ? undefined : out.find(d => d.kind === "import") as Extract<JsDecl, { kind: "import" }> | undefined;
+      if (imp) { const n = imp.names[0]?.name ?? "T", f = JSON.stringify(imp.from); c.i = imp.span[0]; c.fail(`import … from ${f}: only a host declaration imports (its view's components, MO-14); here nothing reads the import and its names are no types — a type of another module is \`export type ${n} = import(${f}).${n}\`, or \`import(${f}).${n}\` where it is used (09 MO-8x)`); }
       return out;
     }
     const line = c.line;

@@ -1402,7 +1402,11 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
   declaration file leaves both out, as it leaves a context (2026-11-28: the
   reference's projection read an import row as a function's and threw, so
   a program importing from a declaration file with one could not be type
-  checked; S-module-51).
+  checked; S-module-51). An import row in any other declaration file is
+  refused where it is written (`PARSE`), naming the type it meant as
+  `import("./types.ts").T` (2026-11-29: it was read and dropped, and each
+  row that named an imported type failed at line 1 as a name the
+  declaration did not have; S-module-53).
 - **MO-14b (The view).** `export default component provides(router)
   nests(children in component) = { component: Layout, children: [{ component:
   Home }, { component: Person }] }`, written once in a file. The words are a

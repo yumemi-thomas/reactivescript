@@ -234,6 +234,10 @@ section with a fix in `guide/diagnostics.md`, and the compiler's tests check its
 | `JS_API`     | `createSignal(…)`, `useState(…)`, … on a failing line, or `[a, b] = createStore(…)` when the module does not import that name (an imported one is its declared JS fn, 09 MO-10i) |
 | `ASSIGNMENT` | `x = …`, `x += …`, `x++` where a write `x := …` was meant (W-1) |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE` | `() => x := …`: the arrow needs a braced body (W-2, SC-3) |
+| `MARKUP_AS_EXPRESSION` | markup where an expression is read: `c ? <b/> : <i/>`, `xs.map((x) => <li/>)`, `fallback={<p/>}` — named with `{if}`, `{for}`, `{view}` and a component given by name (2026-11-29) |
+| `TEXT_AT_TOP` | text at a block's top level, before markup (`{if c { by <a/> }}`): inside an element or a fragment (2026-11-29) |
+| `CALL_AT_TOP` | a call standing alone at a block's top level (`onSettled(…)`, `createEffect(…)`): `effect`, an equation or a handler (2026-11-29) |
+| `TYPE_AS_NAME` | `type = …`: `type` begins a type declaration, so it names no value (2026-11-29; the message spoke of writing a source) |
 
 Where the parse failed decides the code, so it must be where the program is wrong (2026-11-28). An arrow's `{ … }` body
 that is neither a block nor a record is refused by the reading that got further into it: a handler's `let k = 1` and

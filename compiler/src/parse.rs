@@ -65,6 +65,10 @@ re!(BRACE_AHEAD, r"^\s*\{");
 re!(STYLE, r"^<style([^A-Za-z0-9_]|$)");
 re!(SERVER_FN_EXPR, r"^server\s+fn\s*\(");
 re!(REJECTS, r"(^|[^A-Za-z0-9_])rejects\(");
+re!(MARKUP_AHEAD, r"^<[A-Za-z>]");
+re!(JSX_SLOT_BEFORE, r"(=>|[?:({=,]|&&|\|\|)$");
+re!(TEXT_BEFORE, r"[^\s{}<>/=:(,][ \t]*$");
+re!(CALL_LINE, r"^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(");
 re!(NAMES_BODY, r"^\{[\s,]*([A-Za-z_$][A-Za-z0-9_$]*[\s,]*)*\}");
 
 static KEYWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
@@ -487,6 +491,14 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     if AS_CAST.is_match(rest.split('\n').next().unwrap_or("")) {
         return Some(("PARSE", "`as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
     }
+    // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
+    if msg.starts_with("type name") && rest.starts_with('=') && !rest[1..].starts_with('=') {
+        return Some(("TYPE_AS_NAME", "`type` begins a type declaration in .rx (`type T = …`), so it is no value's name: call the value something else, `kind = …` (07 §2)".into()));
+    }
+    // markup where an expression is read: what JSX writes as an expression is a form of .rx's markup
+    if msg == "expression" && MARKUP_AHEAD.is_match(rest) && JSX_SLOT_BEFORE.is_match(src[..i].trim_end_matches(js_ws)) {
+        return Some(("MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`".into()));
+    }
     if incr || OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
         return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state", n = name)));
     }
@@ -501,6 +513,16 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     }
     if let Some(c) = JS_APIS.captures(line) {
         return Some(("JS_API", format!("`{}` is not .rx: state is `source x := …`, a value computed from others is `x = …`, a side effect is `effect (x) {{ … }}`", &c[1])));
+    }
+    if msg.starts_with("expected a declaration or markup") {
+        // text written where a block holds declarations and markup (`{if c { by <a/> }}`)
+        if rest.starts_with('<') && TEXT_BEFORE.is_match(before) {
+            return Some(("TEXT_AT_TOP", "text is not a declaration: at a block's top level (a component's, `{if …}`'s, `{for …}`'s) text is written inside an element or a fragment, `<>by <a …/></>`, or as `{\"by \"}` (07 §4)".into()));
+        }
+        // a call standing alone, as a JS component calls `onMount(…)` or `createEffect(…)`
+        if CALL_LINE.is_match(line) {
+            return Some(("CALL_AT_TOP", "a call is not a declaration (07 §2): what runs when values change is `effect (x) { … }`, a value computed by a call is an equation, `x = f(…)`, and a handler's statements run in `() => { … }`".into()));
+        }
     }
     None
 }
@@ -2522,6 +2544,16 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
                 if !out.iter().any(|d| matches!(d, JsDecl::Value { name, .. } | JsDecl::Fn { name, .. } if name == base)) {
                     c.i = *at;
                     return c.fail(&format!("fn {f}: this file declares no const or fn {base} — a method's row is written beside its object's, `export const {base}: …` (MO-8t)"));
+                }
+            }
+            // MO-14: an import is read in a host declaration (the view it states) and nowhere else — in a JS module's
+            // declaration it was dropped without a word, and the types it named were not found (2026-11-29)
+            if !out.iter().any(|d| matches!(d, JsDecl::Host { .. })) {
+                if let Some(JsDecl::Import { names, from, span, .. }) = out.iter().find(|d| matches!(d, JsDecl::Import { .. })) {
+                    let n = names.first().map(|(n, _)| n.as_str()).unwrap_or("T");
+                    let f = serde_json::to_string(from).unwrap_or_default();
+                    c.i = span.0;
+                    return c.fail(&format!("import … from {f}: only a host declaration imports (its view's components, MO-14); here nothing reads the import and its names are no types — a type of another module is `export type {n} = import({f}).{n}`, or `import({f}).{n}` where it is used (09 MO-8x)"));
                 }
             }
             return Ok((out, starts));

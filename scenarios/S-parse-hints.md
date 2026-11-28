@@ -149,3 +149,50 @@ export default component App() {
   <p>{Math.round(n)}</p>
 }
 ```
+
+Markup where an expression is read, text at a block's top level, a call standing alone, and `type` as a name
+(2026-11-29: a newcomer's port met each, and the message named none of the forms):
+
+```
+-- reject: MARKUP_AS_EXPRESSION
+export default component App() {
+  source xs := ["a"]
+  <ul>{xs.map((s) => <li>{s}</li>)}</ul>
+}
+```
+
+```
+-- reject: MARKUP_AS_EXPRESSION
+export default component App() {
+  source ok := true
+  <p>{ok ? <b>yes</b> : <i>no</i>}</p>
+}
+```
+
+```
+-- reject: TEXT_AT_TOP
+export default component App() {
+  source ok := true
+  {if ok {
+    by <a href="x">me</a>
+  }}
+}
+```
+
+```
+-- reject: CALL_AT_TOP
+export default component App() {
+  source w := 0
+  onSettled(() => { w := 1 })
+  <p>{w}</p>
+}
+```
+
+```
+-- reject: TYPE_AS_NAME
+fn asKind(s: string): string => s
+export default component App() {
+  type = asKind("a")
+  <p>{type}</p>
+}
+```
