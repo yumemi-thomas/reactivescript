@@ -1,0 +1,1 @@
+{ "about": "the imported module parses and has a checker error", "roots": [{ "file": "lib.rx", "line": 7, "code": "UNBOUND" }], "importers": { "main.rx": [1] } }

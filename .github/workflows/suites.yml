@@ -109,6 +109,8 @@ jobs:
         run: RX_JOBS=2 node --max-old-space-size=2048 ref/test262/run.mjs
       - name: "mutants: the examples' and the benchmark's programs broken a token at a time (ref/mutants: no crash or hang, one verdict from both checkers, few diagnostics, what is accepted compiled alike, run and typed; the expected failures only shrink)"
         run: RX_JOBS=2 node --max-old-space-size=2048 ref/mutants/run.mjs
+      - name: "broken modules: what the importer of a module that does not parse, does not check, lacks an export or is not there is told, on every surface (ref/broken: rxc check, --json, rxc app, the Vite front end, ref's checker, the language server, rx-tsc; the expected failures only shrink)"
+        run: node --max-old-space-size=2048 ref/broken/run.mjs
       - name: "the guarantees, run: the counterexamples and their controls, in Chromium (CN-7)"
         run: node compiler/test/confined.mjs
       - name: What unmounted is collected; a package under a JavaScript host

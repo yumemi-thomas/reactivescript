@@ -218,6 +218,7 @@ node scripts/spec-refs.mjs       # every rule and diagnostic that is named is in
 node scripts/structure.mjs       # compiler/src's layering and file sizes against scripts/structure.json, a ratchet (spec/11 CP-9); --tighten lowers the record, never raises it
 node ref/test262/run.mjs         # the expressions .rx lexes itself against test262's, in every lane; a failure not in ref/test262/expected-failures.json fails (ref/test262/README.md)
 node ref/mutants/run.mjs         # the examples' and the benchmark's programs broken a token at a time, through both implementations; a failure not in ref/mutants/expected-failures.json fails (--full: four per module and operator; ref/mutants/README.md)
+node ref/broken/run.mjs          # what the importer of a broken module is told (a parse error, a checker error, an export gone, a file not there, `from ""`), on each surface; a failure not in ref/broken/expected-failures.json fails (ref/broken/README.md)
 node proposals/check.mjs         # every program in proposals/ has the verdict stated for it (--upstream <an exported, built main>: there too); not in CI
 node bench/measure.test.mjs      # the benchmark's own counting
 node bench/mapper.mjs            # the tasks without a `prepare` and examples/shop type-checked by tsrs through the crate's content mapper (`rxc project --store`, `rxc mapper`), against rx-tsc error for error (spec/11 CP-8g); --plant shift|atom|drop must fail it

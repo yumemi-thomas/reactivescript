@@ -1,0 +1,508 @@
+{
+  "check/ls": {
+    "cause": "TypeScript's TS2304 beside the crate's UNBOUND on the same line of lib.rx: the root reported twice (the importer is quiet)",
+    "importer": 0,
+    "broken": 2,
+    "missing": [],
+    "cascade": 0,
+    "twice": 1,
+    "extraImport": [],
+    "diags": [
+      "lib.rx:7 TS2304",
+      "lib.rx:7 UNBOUND"
+    ]
+  },
+  "check/tsc": {
+    "cause": "TypeScript's TS2304 beside the crate's UNBOUND on the same line of lib.rx: the root reported twice (the importer is quiet)",
+    "importer": 0,
+    "broken": 2,
+    "missing": [],
+    "cascade": 0,
+    "twice": 1,
+    "extraImport": [],
+    "diags": [
+      "lib.rx:7 TS2304",
+      "lib.rx:7 UNBOUND"
+    ]
+  },
+  "empty-specifier/app": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/check": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/check-json": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/ls": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/ref": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/tsc": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "empty-specifier/vite": {
+    "cause": "no diagnostic at the import of \"\" (ref/mutants F5): the specifier is read as a JS package without a declaration, so each <Thing> is UNKNOWN_COMPONENT and each fmt(…) in markup IO_IN_REACTIVE (an undeclared JS fn is io)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [
+      "main.rx:1"
+    ],
+    "cascade": 4,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT",
+      "main.rx:6 IO_IN_REACTIVE",
+      "main.rx:7 IO_IN_REACTIVE"
+    ]
+  },
+  "missing-file/app": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT",
+    "importer": 3,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/check": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT",
+    "importer": 3,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/check-json": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT",
+    "importer": 3,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/ls": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT; and TypeScript's TS2307 on the import line, a second code there",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:1 TS2307",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/ref": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT",
+    "importer": 3,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/tsc": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT; and TypeScript's TS2307 on the import line, a second code there",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:1 TS2307",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "missing-file/vite": {
+    "cause": "MODULE_NOT_FOUND at the import, then the missing module's names are bound as a JS module's with no declaration: each <Thing> is UNKNOWN_COMPONENT",
+    "importer": 3,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 MODULE_NOT_FOUND",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/app": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/check": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/check-json": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/ls": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6); and TypeScript's TS2614/TS2724 on the import line, more codes there",
+    "importer": 6,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "main.rx:1 TS2724",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/ref": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/tsc": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6); and TypeScript's TS2614/TS2724 on the import line, more codes there",
+    "importer": 6,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "main.rx:1 TS2724",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "not-exported/vite": {
+    "cause": "NOT_EXPORTED at the import (once a name), then each name left unbound is read as a JS import with no declaration: each <Thing> is UNKNOWN_COMPONENT (ref/mutants F6)",
+    "importer": 4,
+    "broken": 0,
+    "missing": [],
+    "cascade": 2,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:4 UNKNOWN_COMPONENT",
+      "main.rx:5 UNKNOWN_COMPONENT"
+    ]
+  },
+  "parse/ls": {
+    "cause": "the editor's per-module load (CP-8e) reads lib.rx recovering, whose exports are not known: NOT_EXPORTED (untrue: the name is exported, the module does not parse) and TypeScript's TS2614 (the module's projection is empty) at main.rx's import, two codes; the uses stay quiet",
+    "importer": 2,
+    "broken": 1,
+    "missing": [],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614"
+    ]
+  },
+  "parse/tsc": {
+    "cause": "the editor's per-module load (CP-8e) reads lib.rx recovering, whose exports are not known: NOT_EXPORTED (untrue: the name is exported, the module does not parse) and TypeScript's TS2614 (the module's projection is empty) at main.rx's import, two codes; the uses stay quiet",
+    "importer": 2,
+    "broken": 1,
+    "missing": [],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614"
+    ]
+  },
+  "sibling-check/app": {
+    "cause": "the build stops at the module that does not parse (11 CP-8f: `rxc compile` and the builds still stop): other.rx's own UNBOUND is not reported with it",
+    "importer": 0,
+    "broken": 1,
+    "missing": [
+      "other.rx:2 UNBOUND"
+    ],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "lib.rx:3 PARSE"
+    ]
+  },
+  "sibling-check/ls": {
+    "cause": "the editor's per-module load reads lib.rx recovering, whose exports are not known: NOT_EXPORTED and TS2614 at main.rx's import (two codes, the first saying something untrue); and TS2304 beside the crate's UNBOUND in other.rx (twice)",
+    "importer": 2,
+    "broken": 3,
+    "missing": [],
+    "cascade": 0,
+    "twice": 1,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "other.rx:2 TS2304",
+      "other.rx:2 UNBOUND"
+    ]
+  },
+  "sibling-check/ref": {
+    "cause": "ref/'s loader stops at the first module it cannot load (11 CP-8f: the reference has no recovering load): other.rx's own UNBOUND is never reported",
+    "importer": 0,
+    "broken": 1,
+    "missing": [
+      "other.rx:2 UNBOUND"
+    ],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "lib.rx:3 PARSE"
+    ]
+  },
+  "sibling-check/tsc": {
+    "cause": "the editor's per-module load reads lib.rx recovering, whose exports are not known: NOT_EXPORTED and TS2614 at main.rx's import (two codes, the first saying something untrue); and TS2304 beside the crate's UNBOUND in other.rx (twice)",
+    "importer": 2,
+    "broken": 3,
+    "missing": [],
+    "cascade": 0,
+    "twice": 1,
+    "extraImport": [
+      "main.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "other.rx:2 TS2304",
+      "other.rx:2 UNBOUND"
+    ]
+  },
+  "sibling-check/vite": {
+    "cause": "the build stops at the module that does not parse (11 CP-8f: `rxc compile` and the builds still stop): other.rx's own UNBOUND is not reported with it",
+    "importer": 0,
+    "broken": 1,
+    "missing": [
+      "other.rx:2 UNBOUND"
+    ],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [],
+    "diags": [
+      "lib.rx:3 PARSE"
+    ]
+  },
+  "transitive-parse/ls": {
+    "cause": "as parse/: NOT_EXPORTED and TS2614 at each importer's import, main.rx's of mid.rx (which does parse) included; the uses stay quiet",
+    "importer": 4,
+    "broken": 1,
+    "missing": [],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [
+      "main.rx",
+      "mid.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "mid.rx:1 NOT_EXPORTED",
+      "mid.rx:1 TS2614"
+    ]
+  },
+  "transitive-parse/tsc": {
+    "cause": "as parse/: NOT_EXPORTED and TS2614 at each importer's import, main.rx's of mid.rx (which does parse) included; the uses stay quiet",
+    "importer": 4,
+    "broken": 1,
+    "missing": [],
+    "cascade": 0,
+    "twice": 0,
+    "extraImport": [
+      "main.rx",
+      "mid.rx"
+    ],
+    "diags": [
+      "lib.rx:3 PARSE",
+      "main.rx:1 NOT_EXPORTED",
+      "main.rx:1 TS2614",
+      "mid.rx:1 NOT_EXPORTED",
+      "mid.rx:1 TS2614"
+    ]
+  }
+}
