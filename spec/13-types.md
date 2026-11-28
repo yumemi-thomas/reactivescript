@@ -103,6 +103,9 @@ does for `.tsrx`. Nothing here is a second type system.
   for the next build's type-check; it does not start a compile by itself,
   because neither Vite's dev server (which resolves what a module watches)
   nor Rolldown's `vite build --watch` watches a path that has no file.
+  The same projections are also checked a second way, as a cross-check
+  and not a verdict: tsrs's command line reading each `.rx` through the
+  crate's content mapper (11 CP-8g), compared with rx-tsc error for error.
 
 ## TY-2 — What each form is, as a value
 

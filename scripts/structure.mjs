@@ -33,7 +33,7 @@ export const LAYERS = [
   ["js"],                               // 10 the lowered module as a tree (CP-1a)
   ["oxc"],                              // 11 js → oxc_ast::Program (CP-1c)
   ["emit", "project"],                  // 12 the two back ends: lowering and the TSX projection (CP-1, TY-1)
-  ["app"],                              // 13 a program for a bundler (CP-4b)
+  ["app", "mapper"],                    // 13 a program for a bundler (CP-4b); the projection as a content mapper serves it (CP-8g)
   ["serve"],                            // 14 the editor's requests (CP-8e)
   ["node", "wasm", "main"],             // 15 entry points
 ];

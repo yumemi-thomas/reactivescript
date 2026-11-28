@@ -99,6 +99,8 @@ const steps = [
   // 12 SF-7a: server fns in Vite — refused with the plugin's pass off, never in a client bundle, a request's own app
   { id: "server-fns", dir: ".", run: "node compiler/test/server-fns.mjs", after: ["node-build", "bench-install", "runtime", "npm-language-server"], uses: ["ws", "binding-read"] },
   { id: "rows", dir: ".", run: "node compiler/test/rows.mjs", after: ["node-build", "bench-install", "runtime"], uses: ["ws", "binding-read"], quick: true },
+  // 11 CP-8g: the benchmark's programs type-checked by tsrs through the crate's content mapper, against rx-tsc
+  { id: "mapper", dir: ".", run: "node --max-old-space-size=2048 bench/mapper.mjs", after: ["crate", "wasm", "node-build", "bench-install", "runtime", "npm-language-server"], uses: ["ws", "binding-read"] },
   { id: "measure", dir: ".", run: "node bench/measure.test.mjs", after: ["wasm", "npm-language-server"], quick: true },
   { id: "generated", dir: ".", run: `${strip} bench/generated.mjs`, after: ["wasm", "node-build", "bench-install", "runtime", "npm-language-server"], uses: ["ws"], n: jobs, heavy: true },
   // the tasks and the coverage suite, in one pool (CI runs them apart: --tasks-only, --coverage-only, --shard)

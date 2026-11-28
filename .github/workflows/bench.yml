@@ -28,6 +28,8 @@ jobs:
           - { name: tasks 2/2, run: "--tasks-only --shard 2/2" }
           - { name: coverage 1/2, run: "--coverage-only --shard 1/2" }
           - { name: coverage 2/2, run: "--coverage-only --shard 2/2" }
+          # 11 CP-8g: the same tasks type-checked by tsrs through the crate's content mapper, compared with rx-tsc
+          - { name: mapper, run: "" }
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -67,11 +69,16 @@ jobs:
           mkdir -p bench/.out/ws && cp bench/package.json bench/package-lock.json bench/.out/ws/
           (cd bench/.out/ws && npm ci --no-audit --no-fund --legacy-peer-deps && cp package-lock.json node_modules/.installed-from-lock && npx playwright install --with-deps chromium)
       - name: The benchmark's own counting
+        if: matrix.name != 'mapper'
         run: RXC=$GITHUB_WORKSPACE/compiler/target/release/rxc node bench/measure.test.mjs
       - name: A generated declaration refuses nothing an import with none is accepted for
         if: startsWith(matrix.name, 'tasks')
         run: node --experimental-strip-types --no-warnings bench/generated.mjs --shard ${{ endsWith(matrix.name, '1/2') && '1/2' || '2/2' }}
       - name: The benchmark, against bench/scorecard.json and bench/coverage/coverage.json
+        if: matrix.name != 'mapper'
         env:
           BENCH_JOBS: 4   # the machine is this job's alone: every core (by default, half)
         run: node bench/run.mjs ${{ matrix.run }} --check --strict
+      - name: "The content mapper's cross-check: every task without a prepare step and examples/shop, by tsrs -p … --runExternalCode over `rxc project --store`, against rx-tsc by file, line, column, code and message (11 CP-8g)"
+        if: matrix.name == 'mapper'
+        run: node --max-old-space-size=2048 bench/mapper.mjs

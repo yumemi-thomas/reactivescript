@@ -7,6 +7,10 @@
 //!   rxc project app.rx     TY-1c: the program's TSX projection, each file with its mappings onto the `.rx`
 //!                          (`[generated offset, source offset, length]`, CP-8), and the prelude it imports; with no
 //!                          file, reads `[{id, entry, files}]` on stdin, as `conform` does (`ref/crate.ts --project`)
+//!   rxc project --store [--prelude path] a.rx…
+//!                          CP-8g: each module's projection as a TypeScript content mapper's store, `{files: {path:
+//!                          {source, text, extension, mappings}}}`, segments flattened, in UTF-8 bytes (mapper.rs)
+//!   rxc mapper             CP-8g: the content mapper a checker starts, answering `transform` from that store
 //!   rxc serve              for a language server: one JSON request a line on stdin, `{id, method: "analyze", params:
 //!                          {file, overlays, prelude}}`, answered a line each with the file's projection (mappings in
 //!                          UTF-16 offsets; `ranges`, `[generated, length, source, length]`) and its diagnostics, the parse recovering (CP-8e); `method: "prelude"` too (`serve.rs`; `wasm.rs` answers the
@@ -234,6 +238,16 @@ fn main() {
                 .collect();
             println!("{}", serde_json::to_string(&out).unwrap());
         }
+        // CP-8g: the content mapper's store, and the mapper itself (mapper.rs)
+        "project" if args.get(1).map(String::as_str) == Some("--store") => {
+            let (mut files, mut prelude) = (vec![], None);
+            let mut rest = args[2..].iter();
+            while let Some(a) = rest.next() {
+                if a == "--prelude" { prelude = rest.next().cloned() } else { files.push(abs(a)) }
+            }
+            println!("{}", reactivescript::mapper::store(&files, &read_disk, prelude.as_deref()));
+        }
+        "mapper" => reactivescript::mapper::serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock()),
         "project" if args.len() == 1 => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");

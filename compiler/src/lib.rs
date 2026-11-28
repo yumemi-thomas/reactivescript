@@ -11,6 +11,7 @@ pub mod devkeys;
 pub mod emit;
 pub mod infer;
 pub mod js;
+pub mod mapper;
 pub mod model;
 pub mod modules;
 pub mod names;

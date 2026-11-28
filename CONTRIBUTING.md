@@ -218,6 +218,7 @@ node scripts/spec-refs.mjs       # every rule and diagnostic that is named is in
 node scripts/structure.mjs       # compiler/src's layering and file sizes against scripts/structure.json, a ratchet (spec/11 CP-9); --tighten lowers the record, never raises it
 node proposals/check.mjs         # every program in proposals/ has the verdict stated for it (--upstream <an exported, built main>: there too); not in CI
 node bench/measure.test.mjs      # the benchmark's own counting
+node bench/mapper.mjs            # the tasks without a `prepare` and examples/shop type-checked by tsrs through the crate's content mapper (`rxc project --store`, `rxc mapper`), against rx-tsc error for error (spec/11 CP-8g); --plant shift|atom|drop must fail it
 node bench/run.mjs --check     # BENCH_JOBS processes (default: its lease of the machine's cores); the representative tasks and the coverage suite (bench/README.md): real libraries, good programs and one-line mistakes; every package of four libraries drafted and used
 node bench/run.mjs --write     # after a change that is meant to move it: the scorecard and the coverage record, from a fresh install (rm -rf bench/.out)
 BENCH_WORDS=1 node bench/run.mjs <task>   # each row of the task's declarations written by hand, beside rx-declare's row of the same export; and each row with an inferred word that rx-verify did not run

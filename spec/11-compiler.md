@@ -601,6 +601,69 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   `compiler/tests/cli.rs`). `rxc compile` and the builds still stop: they
   have nothing to emit for a module that does not parse. The reference has
   no command line; its runners load programs that parse.
+- **CP-8g (a content mapper, a cross-check, 2026-11-29).** A checker that
+  takes content mappers (TypeScript 7.1's protocol; tsrs has it) can read
+  a `.rx` file itself as the TSX the crate projects it to
+  (spec/archive/rsvelte-architecture-2026-11-28.md, item 1: adapt, served
+  to tsrs and not to Microsoft's TypeScript 7 builds). The crate writes
+  the **store**: `rxc project --store [--prelude path] a.rx…` loads each
+  module as rx-tsc asks for it (recovering, with what it imports:
+  `serve::analyze`'s projection, importing the prelude from `path`) and
+  prints `{files: {path: {source, text, extension: ".tsx", mappings}}}`, a
+  segment `[virtualStart, virtualLength, originalStart, originalLength,
+  kind]` in UTF-8 bytes — kind 0 a mapping (CP-8c, the same text on both
+  sides), kind 1 a range (an atom: a place in it is its original whole).
+  The protocol's segments may not nest and the crate's do, so they are
+  flattened (`mapper.rs`): a mapping inside a longer one is left out, and
+  a range keeps only the gaps no finer segment covers, ranges innermost
+  first; a module that does not parse is an empty projection, as rx-tsc
+  reads it. `rxc mapper` is the **mapper**: the process the checker
+  starts (a package's `typescript.contentMapper.exec`), JSON-RPC 2.0 over
+  stdio with `Content-Length` headers — `initialize` (positions in
+  UTF-8), `openProject` (its options name the store:
+  `contentMappers: [{package, extensions: [".rx"], options: {projections:
+  <store>}}]` in the tsconfig), `transform` (the store's file, refused
+  where its `source` is not the text the checker read), `closeProject`,
+  `shutdown`. The checker runs a mapper only with `--runExternalCode`
+  (without it: `TS18068: Content mappers require the '--runExternalCode'
+  command line flag`), so every run that uses one passes the flag; tsrs's
+  API (`parseConfigFile`, what rx-tsc calls) does not take it.
+  `bench/mapper.mjs` is the **cross-check**: over every task of the
+  benchmark without a `prepare` step and `examples/shop`, each as its good
+  program, each `types` probe and each `bad` entry TypeScript refuses,
+  rx-tsc and `tsrs -p tsconfig.mapper.json --runExternalCode` (the unit's
+  tsconfig extended, `.d.rx` excluded) are run, and every TypeScript error
+  is compared by file, line, column, code and message, chain included;
+  any difference, a checker that does not finish, or a refused variant
+  with no error fails it. What rx-tsc says of a `.d.rx` (TY-6) is not
+  compared: the mapper arm reads none. It runs in `scripts/ci` (`mapper`)
+  and as the bench workflow's `mapper` job. **rx-tsc stays the checker of
+  record**: it also runs the boundary checks (TY-6), `--rx-strict`'s gates
+  and the host-drift check, and the benchmark's `gate` and `ts` rows read
+  its output. Measured at its commit (tsrs `7.1.0-beta.tsrs5`, TypeScript
+  `7.1.0-beta` at `microsoft/TypeScript@3e9236361fa9`; Solid caba92afb;
+  darwin-arm64): 121 units of 31 tasks and the example, 97 errors, the
+  same 97 in both, place for place (the spike of 2026-11-28 found 78 of
+  97 in place before CP-8c's ranges). Positive controls: every segment's
+  original one byte on fails 226 comparisons (tsrs itself refuses each
+  verbatim segment whose text differs, `TS18073`), only each range's
+  fails 41 (which tsrs cannot see), a unit's last file with no segments
+  fails 178. Times (`node scripts/heavy.mjs … --exclusive`, release
+  builds, per unit the median of three warm runs after a first, summed
+  over the 121): rx-tsc 21.3 s wall, 25.7 s CPU (first runs 21.8 s,
+  24.7 s); the store 0.78 s wall and tsrs through the mapper 3.38 s wall,
+  6.8 s CPU (first runs 0.78 s and 3.39 s) — 4.2 s against 21.3 s, about
+  5x; per unit, a median of 0.144 s against 0.026 s. rx-tsc's time also
+  holds the crate's own diagnostics and TY-6, which the other arm does
+  not do; a first run is the first process on a unit with the file cache
+  warm (a cold disk: UNMEASURED), and the store's CPU is under
+  `/usr/bin/time`'s 10 ms a run (UNMEASURED). Not run on Linux or Windows yet (tsrs ships both,
+  x64 and arm64; the workflow's job runs on ubuntu-latest x64): UNMEASURED
+  until it has run there. A `.d.ts` that a `.d.rx` stands for (TY-4b) and
+  a package declared in `rx-types/` are served by rx-tsc from memory and
+  are not in the store; no unit needed one (the 2026-11-28 spike found
+  the same: each task commits its module's `.d.ts`), and the prelude is the file
+  rx-tsc writes (`node_modules/.reactivescript/prelude.d.ts`).
 
 ## CP-9 — The crate's structure, a ratchet
 
