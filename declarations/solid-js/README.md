@@ -3,8 +3,11 @@
 The declaration of `solid-js` 2.0 for ReactiveScript (`spec/09-modules.md`, MO-8k): the rows the checker reads when an
 `.rx` module imports from Solid itself.
 
+Not published to npm yet (2026-11-29: `npm i -D @rx-types/solid-js` answers 404). Install it from this folder, or copy
+`index.d.rx` to the project's `rx-types/solid-js.d.rx`:
+
 ```sh
-npm i -D @rx-types/solid-js
+npm i -D <path to the repository>/declarations/solid-js
 ```
 
 ```rx

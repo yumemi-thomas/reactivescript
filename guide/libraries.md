@@ -75,8 +75,11 @@ import("@ui-sdk/solid").DatePickerClear>[0] & { … }`: the record shows what th
 props' type has no prop for, or one given another type than the library's (it may be narrower). Don't write `any` where the library has a type: name the type (`rx-declare --explain`
 says which `any`s are the library's own and which are the draft's).
 
-Solid itself needs none of this: `npm i -D @rx-types/solid-js` is its declaration (`createStore`, `snapshot`, `merge`,
-`omit`, `flush`), found as an `@types` package is.
+Solid itself needs none of this: its declaration (`createStore`, `snapshot`, `merge`, `omit`, `flush`) is
+`@rx-types/solid-js`, found as an `@types` package is. It is not on npm yet (`npm i -D @rx-types/solid-js` answers 404):
+install it from this repository's folder, `npm i -D <path to the repository>/declarations/solid-js`, or copy its
+`index.d.rx` to your project's `rx-types/solid-js.d.rx`, which is read first. Without either, the rows are a draft from
+Solid's own types (`node_modules/.rx-types/`), and a draft never says `pure`.
 
 ```rx
 // media.d.rx, beside media.js — or shipped by the package beside the file its import resolves to
@@ -692,6 +695,13 @@ whole-program build, since JavaScript may render that one anywhere.
   }
   ```
 
+  `$$route: undefined` leaves out what a route file exports for the router besides its page: a page with
+  `export route = { preload: (args: RoutePreloadFuncArgs) => getPerson(args.params.id ?? "") }` needs
+  `$$route: { src: \`${src}?rx-page\`, pick: ["route"] }`, or its preload is dropped without a word (a newcomer's port,
+  2026-11-29). The record is the page module's own export (CP-4d), so the page's module is then in the chunk that holds
+  the routes — 2.5 kB more in that port's entry; SolidStart's `?pick=route`, a route module without its page, has no
+  `.rx` equivalent yet.
+
   `host.d.rx` imports each route file's page by its name (`import { Person } from "./routes/(app)/people/[id].rx"`).
   With the declaration there, a route file's default component is not a mounted view: it is the host's to render.
   The plugin's `types` option writes the manifest as a literal tuple, which types the router's `paths`:
@@ -734,7 +744,7 @@ whole-program build, since JavaScript may render that one anywhere.
     // `vite` renders each request; `vite build`, then `node dist/server/node.js`. The root is the .rx file itself,
     // said once: start mode imports the file it is given, and the front end compiles that file as a page
     solid({ ssr: true, serverFunctions: true, start: { app, nodeServer: true }, frontends: { ".rx": rx({ pages: [app] }) } }),
-  ] })                                                      // const app = "src/App.rx"; rx from "@reactivescript/compiler/vite"
+  ] })                                                      // const app = "src/App.rx"; import rx from "@reactivescript/compiler/vite" (its default export)
   ```
 
   `serverFunctions: true` turns on Solid's server-function pass, which makes each `server fn` a request to the server
