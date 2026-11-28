@@ -437,7 +437,11 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     refused, not followed.
   - *A word is a row's.* `handler`, `draft`, `ref`, `io`, `pending`,
     `fails(…)`, `catches(…)` say how the checker reads a place of a row, and
-    an alias's body holds none: an alias that writes one is refused. The word
+    an alias's body holds none: an alias that writes one is refused.
+    `fails(…)` and `catches(…)` are words only as a row reads them, before
+    a type (`fails(NotFound) string`): a method of that name, `{ fails():
+    number }`, is a method (2026-11-28: it was refused, the review of
+    25a35680, c10). The word
     is written where a row names the alias, `onOpenChange?: handler Change`,
     and applies there exactly as before the written-out text (the row is read
     written out first). A record whose field carries a word keeps that field

@@ -143,6 +143,14 @@ CASES.push({
   out: ["export fn f(g: <T>(x: T) => T, h: string extends infer U ? U : never, m: { [K in \"a\" | \"b\"]: number }): void"],
   programs: [],
 });
+// a method named as a word of a row (c10): `fails(`, `catches(` are a row's words only as a row reads them, before a type
+CASES.push({
+  name: "a method named fails",
+  types: [],
+  named: ["export type Api = { fails(): number; catches(x: string): boolean; size: number }", "export pure fn api(): Api"],
+  out: ["export pure fn api(): { fails(): number; catches(x: string): boolean; size: number }"],
+  programs: [{ src: `import { api } from "./lib.js"\nexport default component App() {\n  a = api()\n  <p>{a.size}</p>\n}`, codes: [] }],
+});
 /** Files both checkers refuse: the message, and what it says. */
 const REFUSED = [
   { name: "a cycle", file: ["export type A = B | string", "export type B = A", "export fn f(a: A): void"], says: /type A: A names itself: A → B → A/ },
@@ -150,6 +158,7 @@ const REFUSED = [
   { name: "a word in an alias's body", file: ["export type Change = handler (open: boolean) => void", "export fn later(f: Change): void"], says: /is a row's, not an alias's/ },
   { name: "too many type arguments", file: ["export type P<S> = (s: S) => View", "export component C(props: { render: P<string, number> })"], says: /P takes 1 type argument, and is given 2/ },
   { name: "a missing type argument", file: ["export type P<S> = (s: S) => View", "export fn f(r: P): void"], says: /P is given 0 type arguments: its parameter S has no default/ },
+  { name: "a failure row in an alias's body", file: ["export type R = fails(NotFound) string", "export fn f(): R"], says: /a word .* is a row's, not an alias's/ },
   { name: "an alias declared twice", file: ["export type P = string", "export type P = number"], says: /type P is declared twice/ },
 ];
 

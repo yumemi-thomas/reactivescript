@@ -1997,7 +1997,7 @@ pub struct Aliases(pub std::collections::HashMap<String, Alias>);
 /// How long an expanded type may grow: aliases that double at each step are refused, not followed until memory runs out.
 const ALIAS_LIMIT: usize = 1 << 20;
 // a word of a row, in an alias's body: the row's, said where a row names the alias
-re!(ALIAS_WORD, r#"(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\()"#);
+re!(ALIAS_WORD, r#"(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\([^()]*\)\s*[A-Za-z_$({\["'`])"#); // a word only as a row reads it, `fails(A) T`: not a method, `{ fails(): number }`
 fn word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
 }

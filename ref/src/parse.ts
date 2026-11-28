@@ -232,7 +232,7 @@ export type JsProp = { name: string; optional: boolean; type?: string; catches?:
 // sees it. compiler/src/parse.rs `collect_aliases`, `expand_aliases`.
 export type Aliases = Map<string, { params: [string, string | undefined][]; body: string }>;
 const ALIAS_LIMIT = 1 << 20;
-const ALIAS_WORD = /(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\()/;
+const ALIAS_WORD = /(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\([^()]*\)\s*[A-Za-z_$({\["'`])/;   // a word only as a row reads it: `fails(A) T`, followed by a type — not a method, `{ fails(): number }`
 const wordCh = (ch: string | undefined) => !!ch && /[A-Za-z0-9_$]/.test(ch);
 /** The token before a place in a type's text (it ends `before`): "" at the start, `=>`, a word, or one character. */
 function tokenBefore(before: string): string {
