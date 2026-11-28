@@ -476,7 +476,7 @@ The first form, as found:
 that guesses a row (`setTodos(ts => [...ts, { id }])`), awaits, and refreshes. After one add has settled, a second
 add's guess is out and `filter` is switched. **Expected** (H-11, Solid D-34; what the `fresh` argument shows): the
 switch joins the guess's hold — `all | a,x,z` until the action ends, then `open | o,z`. **Actual** at 50a4bfdde:
-`open | a,x,z` for the whole action. Found by the claims hunt at 41142a46 (finding 4). Not filed here. The same at
+`open | a,x,z` for the whole action. Found by the claims hunt at 41142a46 (finding 4). Filed as solidjs/solid#5253. The same at
 510bb8d01.
 
 ## DV-31 — an outer boundary keeps a rethrown failure after the inner one takes the next (open, 2026-11-28)
@@ -491,7 +491,7 @@ unread, as JSX nests `<Errored>`, so the reader resolves the accessors (made bes
 effect`, it is ok). `effect`: the failing read is a render effect's, as `insert`'s is (`async own` is ok).
 `component` (`<Errored>` with the typed fallback's memo, as `TypedErrored` is) and `three` (an untyped boundary
 above) stick alike. The same on 510bb8d01 and npm 2.0.4. It was first run here in the forms without `own`, all of
-which recover, and was taken as "not shown to be Solid's". scenarios/S-fail-10 and spec/05 DV-31. Not filed here.
+which recover, and was taken as "not shown to be Solid's". scenarios/S-fail-10 and spec/05 DV-31. Filed as solidjs/solid#5261.
 
 **Cause** (traced in an instrumented copy of the pin's `dist/dev.js`, 2026-11-28; `boundaries.ts`). While the
 outer boundary shows its fallback, the render effect going pending passes it by and is recorded there as a reader

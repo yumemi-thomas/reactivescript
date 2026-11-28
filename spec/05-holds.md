@@ -625,9 +625,9 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   error boundary not keeping an errored reader that an error boundary below
   it has recorded (`caughtBelow`'s counterpart), gives S-fail-10's spec
   frames in the oracle with no divergence rows and leaves every other
-  oracle scenario as it is. So the lowering is right as it stands. *Memo:*
-  the user's to file. No draft: the repro and the candidate fix are in
-  repros/README.
+  oracle scenario as it is. So the lowering is right as it stands. Filed as
+  solidjs/solid#5261 (the repro and the candidate fix are in
+  repros/README).
 - **DV-30 (a guess on an optimistic store holds no switch once a refresh of
   it has landed) — a Solid bug; open, 2026-11-27; reduced 2026-11-28**
   (`ref/oracle/repros/dv30-refresh-then-guess.mjs`, the reduced form;
@@ -654,8 +654,8 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   equation — ours, fixed (H-11 was read for a source with a question only).
   Found by the claims hunt (finding 4, `rx-hunt.noindex/claims/app/t/
   s01-solid-tear`, `s02-solid-fresh`). Recorded as an `oracle` divergence; the
-  program is the guide's §3 shape and nothing is refused. *Memo:* the user's
-  to file; no draft, the repro is the plain-Solid program to start from.
+  program is the guide's §3 shape and nothing is refused. Filed as
+  solidjs/solid#5253 (the repro is the plain-Solid program).
   Unchanged at Solid main 510bb8d01 (2026-11-28: the repro prints the same
   frames on both pins, S-guess-filter's row still needed), and at caba92afb.
 - **DV-29 (a reader misses a change after an effect's cleanup called an
