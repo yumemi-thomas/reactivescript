@@ -9,6 +9,8 @@
   parts are values, so `describe(picker)` crashed at run time (`p.files is not a function`) with every gate passing.
 - **Fixed: a method of such a result keeps its `this`** (`picker.label()` rendered `n=undefined`), in the browser's,
   the server's and the scenario runtime.
+- **Fixed: a type parameter in scope is not the file's alias of the same name** (09 MO-8x): a row's own `<T>`, a generic
+  function type's, `infer U`, a mapped key, and an alias body's own `<T>`.
 
 **Development builds: keys and hot replacement** (spec/14; solidjs/reactivescript#99 and #100's ideas, re-implemented)
 

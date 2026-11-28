@@ -410,6 +410,19 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     union, a union before `[]`). Alone in its place — a field's, a
     parameter's, a type argument's, after a word — a union among a union's
     members, an intersection among an intersection's, it is written as it is.
+  - *A name in scope is no alias (2026-11-28).* A type parameter the row
+    declares (`fn g<T>(x: T): T`, `component Select<Option>(…)`), and a name
+    the type text binds itself — a generic function type's or a method's
+    `<T>(…)`, `infer U`, a mapped type's `[K in …]` — is that parameter,
+    not the file's alias of the same name, as TypeScript reads it; and an
+    alias's body that binds its own `<T>` (`type Id<T> = <T>(x: T) => T`)
+    keeps it where the alias's parameter `T` is put in. A name bound
+    anywhere in a text is left as it is everywhere in that text (a reading
+    a little wider than TypeScript's scopes, never narrower). It was the
+    alias written in its place — `run<S>(cb: S)` beside `type S = (x:
+    number) => void` read `cb` as a callback, `g<T>(x: T)` beside `type T =
+    { a: string }` read `x` as that record (the review of 25a35680, c1, c3,
+    c11; `compiler/test/aliases.mjs`).
   - *An alias of an alias* is followed to the end. *A recursive alias* (a route
     tree, `RouteDefinition = { …; children?: RouteDefinition[] }`) is written
     out once: where it names itself inside a record, a list, a tuple, a

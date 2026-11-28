@@ -114,6 +114,8 @@ pub struct Cursor<'a> {
     type_args: bool,
     /// `peek(`, `latest(`, …: a form's word, written as a call
     form_calls: Vec<(String, usize)>,
+    /// MO-8x: the type parameters of the row being read, which no alias of the file is
+    pub type_scope: std::collections::HashSet<String>,
 }
 enum Known {
     /// not yet read
@@ -124,7 +126,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: 0, lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![] }
+        Cursor { src, i: 0, lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new() }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -1847,6 +1849,7 @@ fn parse_js_component(c: &mut Cursor, line: usize, al: &Aliases) -> R<JsDecl> {
     }
     c.ws(true);
     let tparams = type_params(c); // MO-8d: `component Select<Option, G = never>(…)`, TypeScript's, for TY
+    c.type_scope = tparams.as_deref().map(|t| alias_params(t).into_iter().map(|p| p.0).collect()).unwrap_or_default();
     c.ws(true);
     c.expect("(")?;
     c.ws(true);
@@ -2154,14 +2157,38 @@ fn rewrite_names(t: &str, mut put: impl FnMut(&str, &str, &str, usize, bool) -> 
     out.push_str(&t[kept..]);
     Ok(out)
 }
-/// `body` with each of its parameters given its value.
+re!(INFER_NAME, r"\binfer\s+([A-Za-z_$][\w$]*)");
+re!(MAPPED_KEY, r"\[\s*([A-Za-z_$][\w$]*)\s+in\b");
+/// MO-8x (2026-11-28): the type names a type's text binds itself — a generic function's or method's `<T>(…)`, `infer U`, a
+/// mapped type's `[K in …]` —, which are no alias's there, nor an alias's parameter. Read for the whole text: a name bound
+/// anywhere in it is left as it is everywhere in it. `ref/src/parse.ts` `boundNames`.
+fn bound_names(t: &str) -> std::collections::HashSet<String> {
+    let mut out: std::collections::HashSet<String> = INFER_NAME.captures_iter(t).chain(MAPPED_KEY.captures_iter(t)).map(|m| m[1].to_string()).collect();
+    for (i, _) in t.match_indices('<') {
+        if let Some(e) = closes(t, i) {
+            if t[e..].js_trim_start().starts_with('(') {
+                out.extend(alias_params(&t[i..e]).into_iter().map(|p| p.0));
+            }
+        }
+    }
+    out
+}
+/// `body` with each of its parameters given its value — not where the body binds the name itself.
 fn put_params(body: &str, vals: &[(String, String)]) -> Result<String, String> {
+    let own = bound_names(body);
     rewrite_names(body, |w, before, t, j, _| {
+        if own.contains(w) {
+            return Ok(None);
+        }
         Ok(vals.iter().find(|(p, _)| p == w).map(|(_, v)| (if needs_parens(v, before, &t[j..]) { format!("({v})") } else { v.clone() }, j)))
     })
 }
-fn expand_in(t: &str, al: &Aliases, stack: &mut Vec<String>) -> Result<String, String> {
+fn expand_in(t: &str, al: &Aliases, stack: &mut Vec<String>, scope: &std::collections::HashSet<String>) -> Result<String, String> {
+    let own = bound_names(t);
     rewrite_names(t, |w, before, t, j, inside| {
+        if own.contains(w) || scope.contains(w) {
+            return Ok(None);
+        }
         let Some(a) = al.0.get(w) else { return Ok(None) };
         let gap = t[j..].len() - t[j..].js_trim_start().len();
         let (args, end) = if t[j + gap..].starts_with('<') {
@@ -2185,7 +2212,10 @@ fn expand_in(t: &str, al: &Aliases, stack: &mut Vec<String>) -> Result<String, S
             return Err(format!("{w}: aliases nested deeper than 64 (MO-8x)"));
         }
         let given: Vec<String> = match args {
-            Some(a) => split_top(a, ",").iter().map(|x| expand_in(js_trim(x), al, stack)).collect::<Result<_, _>>()?,
+            Some(a) => {
+                let inner: std::collections::HashSet<String> = scope.iter().chain(own.iter()).cloned().collect();
+                split_top(a, ",").iter().map(|x| expand_in(js_trim(x), al, stack, &inner)).collect::<Result<_, _>>()?
+            }
             None => vec![],
         };
         if given.len() > a.params.len() {
@@ -2202,23 +2232,23 @@ fn expand_in(t: &str, al: &Aliases, stack: &mut Vec<String>) -> Result<String, S
         }
         let body = put_params(&a.body, &vals)?;
         stack.push(w.to_string());
-        let x = expand_in(&body, al, stack)?;
+        let x = expand_in(&body, al, stack, &std::collections::HashSet::new())?;
         stack.pop();
         Ok(Some((if needs_parens(&x, before, &t[end..]) { format!("({x})") } else { x }, end)))
     })
 }
 /// A row's type text with every reference to an alias of the file written out.
-pub fn expand_aliases(t: &str, al: &Aliases) -> Result<String, String> {
+pub fn expand_aliases(t: &str, al: &Aliases, scope: &std::collections::HashSet<String>) -> Result<String, String> {
     if al.0.is_empty() {
         return Ok(t.to_string());
     }
-    expand_in(t, al, &mut vec![])
+    expand_in(t, al, &mut vec![], scope)
 }
 fn expanded(c: &Cursor, al: &Aliases, t: String) -> R<String> {
     if al.0.is_empty() {
         return Ok(t);
     }
-    expand_aliases(&t, al).or_else(|e| c.fail(&e))
+    expand_aliases(&t, al, &c.type_scope).or_else(|e| c.fail(&e))
 }
 /// `<S = {}, const T extends X = Y>`: each parameter's name and its default.
 fn alias_params(tp: &str) -> Vec<(String, Option<String>)> {
@@ -2296,7 +2326,7 @@ pub fn collect_aliases(src: &str) -> R<Aliases> {
         i = token_end(src, i);
     }
     for (name, at) in &order {
-        if let Err(e) = expand_in(&al.0[name].body, &al, &mut vec![name.clone()]) {
+        if let Err(e) = expand_in(&al.0[name].body, &al, &mut vec![name.clone()], &al.0[name].params.iter().map(|p| p.0.clone()).collect()) {
             c.i = *at;
             return c.fail(&format!("type {name}: {e}"));
         }
@@ -2467,6 +2497,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         }
         if c.keyword("const") {
             // MO-8g
+            c.type_scope.clear();
             c.ws(true);
             let name = c.ident_or("const name")?;
             c.ws(false);
@@ -2536,6 +2567,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         }
         c.ws(true);
         let tparams = type_params(&mut c); // MO-8d: `fn f<const S extends string>(…)`, TypeScript's, for TY
+        c.type_scope = tparams.as_deref().map(|t| alias_params(t).into_iter().map(|p| p.0).collect()).unwrap_or_default();
         c.ws(true);
         c.expect("(")?;
         c.ws(true);

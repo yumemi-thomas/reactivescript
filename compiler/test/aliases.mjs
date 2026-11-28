@@ -108,6 +108,41 @@ CASES.push({
     { src: `import { routes, tree } from "./lib.js"\nsource n := 0\nexport default component App() {\n  t = tree()\n  <button onClick={() => { routes([{ path: "/" }], (r) => { n := 1 }) }}>{t.root.path}</button>\n}`, codes: [] },
   ],
 });
+// MO-8x (2026-11-28): a name the row or the type binds itself is no alias there — the row's own type parameter (c1, c11 of
+// the review of 25a35680), a generic function type's, an alias body's own `<T>` beside the alias's parameter T (c3), an
+// `infer` name, a mapped type's key. Each was the file's alias written in its place (a callback, a record), so the row
+// said another thing than TypeScript reads.
+CASES.push({
+  name: "a row's own type parameter",
+  types: [],
+  named: ["export type S = (x: number) => void", "export fn run<S>(cb: S): void"],
+  out: ["export fn run<S>(cb: S): void"],
+  programs: [
+    { src: `import { run } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <button onClick={() => { run((x) => { n := 1 }) }}>x</button>\n}`, codes: null },
+    { src: `import { run } from "./lib.js"\nsource n := 0\nexport default component App() {\n  r = run((x) => { n := 1 })\n  <p>{n}</p>\n}`, codes: null },
+  ],
+});
+CASES.push({
+  name: "an alias body's own type parameter",
+  types: [],
+  named: ["export type Id<T> = <T>(x: T) => T", "export fn f(g: Id<string>): void"],
+  out: ["export fn f(g: <T>(x: T) => T): void"],
+  programs: [],
+});
+CASES.push({
+  name: "a row's own type parameter, named as a record alias",
+  types: [],
+  named: ["export type T = { a: string }", "export pure fn g<T>(x: T): T"],
+  out: ["export pure fn g<T>(x: T): T"],
+  programs: [{ src: `import { g } from "./lib.js"\nexport default component App() {\n  <p>{g(1)}</p>\n}`, codes: null }],
+});
+CASES.push({
+  name: "a generic function type's parameter, an infer name, a mapped type's key",
+  types: [],
+  named: ["export type T = { a: string }", "export type U = (x: number) => void", "export type K = { k: number }", "export fn f(g: <T>(x: T) => T, h: string extends infer U ? U : never, m: { [K in \"a\" | \"b\"]: number }): void"],
+  out: ["export fn f(g: <T>(x: T) => T, h: string extends infer U ? U : never, m: { [K in \"a\" | \"b\"]: number }): void"],
+  programs: [],
+});
 /** Files both checkers refuse: the message, and what it says. */
 const REFUSED = [
   { name: "a cycle", file: ["export type A = B | string", "export type B = A", "export fn f(a: A): void"], says: /type A: A names itself: A → B → A/ },

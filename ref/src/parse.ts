@@ -51,6 +51,7 @@ export function viewStart(src: string): number { parseProgram(src); return viewA
 
 class Cursor {
   i = 0;
+  typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
   pendingStmts: Stmt[] = [];           // a destructuring `let` (07 §5) is several statements: the rest of them, after the first
   imported = new Set<string>();        // the names this module imports so far (a hook's pair is a habit only when it is not one of them)
   temps = 0;                           // `$$n`: the bound value of a destructuring whose right side is not a name (RG-4b)
@@ -292,11 +293,22 @@ function rewriteNames(t: string, put: (w: string, before: string, t: string, j: 
   }
   return out + t.slice(kept);
 }
-const putParams = (body: string, vals: [string, string][]) => rewriteNames(body, (w, before, t, j) => { const v = vals.find(([p]) => p === w)?.[1]; return v === undefined ? undefined : [needsParens(v, before, t.slice(j)) ? `(${v})` : v, j]; });
+/** MO-8x (2026-11-28): the type names a type's text binds itself — a generic function's or method's `<T>(…)`, `infer U`, a
+ *  mapped type's `[K in …]` —, which are no alias's there, nor an alias's parameter. Read for the whole text: a name bound
+ *  anywhere in it is left as it is everywhere in it. */
+function boundNames(t: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of t.matchAll(/\binfer\s+([A-Za-z_$][\w$]*)/g)) out.add(m[1]);
+  for (const m of t.matchAll(/\[\s*([A-Za-z_$][\w$]*)\s+in\b/g)) out.add(m[1]);
+  for (let i = t.indexOf("<"); i >= 0; i = t.indexOf("<", i + 1)) { const e = closes(t, i); if (e !== undefined && /^\s*\(/.test(t.slice(e))) for (const [p] of aliasParams(t.slice(i, e))) out.add(p); }
+  return out;
+}
+const putParams = (body: string, vals: [string, string][]) => { const own = boundNames(body); return rewriteNames(body, (w, before, t, j) => { const v = own.has(w) ? undefined : vals.find(([p]) => p === w)?.[1]; return v === undefined ? undefined : [needsParens(v, before, t.slice(j)) ? `(${v})` : v, j]; }); };
 const plural = (n: number) => n === 1 ? "" : "s";
-function expandIn(t: string, al: Aliases, stack: string[]): string {
+function expandIn(t: string, al: Aliases, stack: string[], scope: Set<string> = new Set()): string {
+  const own = boundNames(t);
   return rewriteNames(t, (w, before, t, j, inside) => {
-    const a = al.get(w); if (!a) return undefined;
+    const a = own.has(w) || scope.has(w) ? undefined : al.get(w); if (!a) return undefined;
     const gap = t.slice(j).length - t.slice(j).trimStart().length;
     let args: string | undefined, end = j;
     if (t.startsWith("<", j + gap)) { const e = closes(t, j + gap); if (e === undefined) throw new Error(`${w}<…: its type arguments are not closed (MO-8x)`); args = t.slice(j + gap + 1, e - 1); end = e; }
@@ -304,7 +316,7 @@ function expandIn(t: string, al: Aliases, stack: string[]): string {
     if (stack.includes(w) && (inside || tokenAfter(t.slice(end)) === "[")) return undefined;   // `children?: RouteDefinition[]`: what TypeScript defers — it stays its name
     if (stack.includes(w)) throw new Error(`${w} names itself: ${stack.join(" → ")} → ${w} with nothing between to defer it (a record's field, a list's element, a function's part, a type argument, a conditional's branch): written out, it has no end (MO-8x)`);
     if (stack.length > 64) throw new Error(`${w}: aliases nested deeper than 64 (MO-8x)`);
-    const given = args === undefined ? [] : splitTop(args, ",").map(x => expandIn(x.trim(), al, stack));
+    const given = args === undefined ? [] : splitTop(args, ",").map(x => expandIn(x.trim(), al, stack, new Set([...scope, ...own])));
     if (given.length > a.params.length) throw new Error(`${w} takes ${a.params.length} type argument${plural(a.params.length)}, and is given ${given.length} (MO-8x)`);
     const vals: [string, string][] = [];
     a.params.forEach(([p, d], k) => {
@@ -318,8 +330,8 @@ function expandIn(t: string, al: Aliases, stack: string[]): string {
   });
 }
 /** A row's type text with every reference to an alias of the file written out. */
-export function expandAliases(t: string, al: Aliases): string { return al.size ? expandIn(t, al, []) : t; }
-function expanded(c: Cursor, al: Aliases, t: string): string { if (!al.size) return t; try { return expandAliases(t, al); } catch (e) { return c.fail((e as Error).message); } }
+export function expandAliases(t: string, al: Aliases, scope: Set<string> = new Set()): string { return al.size ? expandIn(t, al, [], scope) : t; }
+function expanded(c: Cursor, al: Aliases, t: string): string { if (!al.size) return t; try { return expandAliases(t, al, c.typeScope); } catch (e) { return c.fail((e as Error).message); } }
 /** `<S = {}, const T extends X = Y>`: each parameter's name and its default. */
 function aliasParams(tp: string): [string, string | undefined][] {
   return splitTop(tp.slice(1, -1), ",").flatMap(p => {
@@ -346,7 +358,7 @@ export function collectAliases(src: string): Aliases {
     }
     depth += nests(src, i); i = tokenEnd(src, i);
   }
-  for (const [name, at] of order) { try { expandIn(al.get(name)!.body, al, [name]); } catch (e) { if (e instanceof ParseError) throw e; c.i = at; c.fail(`type ${name}: ${(e as Error).message}`); } }
+  for (const [name, at] of order) { try { expandIn(al.get(name)!.body, al, [name], new Set(al.get(name)!.params.map(p => p[0]))); } catch (e) { if (e instanceof ParseError) throw e; c.i = at; c.fail(`type ${name}: ${(e as Error).message}`); } }
   return al;
 }
 
@@ -401,7 +413,7 @@ export function parseDeclarations(src: string): JsDecl[] {
       if (c.eat("(")) { const t0 = c.i, shut = closes(c.src, t0 - 1); c.i = shut ?? c.src.length; fields = splitTop(c.src.slice(t0, shut === undefined ? c.i : shut - 1), ",").map(f => f.split(":")[0].replace(/\s+/g, "")).filter(f => f && f !== "?"); }   // an optional field keeps its `?` (`code?`): an instance may come without it
       out.push({ kind: "error", name, line, ...(fields?.length ? { fields } : {}) }); continue;
     }
-    if (c.keyword("const")) { c.ws(); const name = c.ident() ?? c.fail("const name"); c.ws(false); const type = c.eat(":") ? (c.ws(), expanded(c, al, parseType(c, false, true))) : undefined; out.push({ kind: "value", name, line, ...(type ? { type } : {}) }); continue; }   // MO-8g
+    if (c.keyword("const")) { c.typeScope = new Set(); c.ws(); const name = c.ident() ?? c.fail("const name"); c.ws(false); const type = c.eat(":") ? (c.ws(), expanded(c, al, parseType(c, false, true))) : undefined; out.push({ kind: "value", name, line, ...(type ? { type } : {}) }); continue; }   // MO-8g
     if (c.keyword("context")) { c.ws(); const name = c.ident() ?? c.fail("context name");   // MO-12a
       const save = c.i; c.ws(false); let from: string | undefined;
       if (c.keyword("from")) { c.ws(false); const m = parsePrimary(c); if (m.k !== "lit" || typeof m.v !== "string") c.fail("export context c from \"<module>\": the module whose declaration declares the context (MO-12e)"); from = (m as { v: string }).v; } else c.i = save;   // MO-12e
@@ -413,7 +425,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     c.ws(); let name = c.ident() ?? c.fail("fn name");
     // MO-8t (2026-11-25): a method of a value this file declares — `export fn toaster.show(…)`, `export fn toast.success(…)`
     { const at = c.i; while (c.peek() === ".") { c.i++; name += "." + (c.ident() ?? c.fail("a method's name: `fn toaster.show(…)` (MO-8t)")); } if (name.split(".").length > 2) c.fail("a method is named by one step from the value this file declares: `fn toaster.show(…)` (MO-8t)"); if (name.includes(".")) members.push([name, at]); }
-    c.ws(); const tparams = typeParams(c); c.ws(); c.expect("("); c.ws();   // MO-8d: `fn f<const S extends string>(…)`, TypeScript's, for TY
+    c.ws(); const tparams = typeParams(c); c.typeScope = new Set(tparams ? aliasParams(tparams).map(p => p[0]) : []); c.ws(); c.expect("("); c.ws();   // MO-8d: `fn f<const S extends string>(…)`, TypeScript's, for TY
     const params: string[] = []; const ptypes: (string | undefined)[] = []; const refs: boolean[] = [];
     const opts: boolean[] = [];
     const draftArgs: number[] = [];   // MO-10i (2026-11-22): `draft list: T[]` — a parameter the fn changes in place, now, and does not keep: a draft is given to it as it is
@@ -698,7 +710,7 @@ function propFields(c: Cursor, al: Aliases, props: JsProp[]): void {
 function parseJsComponent(c: Cursor, line: number, al: Aliases): JsDecl {
   c.ws(); let name = c.ident() ?? c.fail("component name");
   while (c.peek() === ".") { c.i++; name += "." + (c.ident() ?? c.fail("a member component's name: `component Dialog.Root(…)`")); }   // MO-11q
-  c.ws(); const tparams = typeParams(c);   // MO-8d: `component Select<Option, G = never>(…)`, TypeScript's, for TY
+  c.ws(); const tparams = typeParams(c); c.typeScope = new Set(tparams ? aliasParams(tparams).map(p => p[0]) : []);   // MO-8d: `component Select<Option, G = never>(…)`, TypeScript's, for TY
   c.ws(); c.expect("("); c.ws();
   const props: JsProp[] = []; let propsType: string | undefined;
   if (!c.startsWith(")")) {
