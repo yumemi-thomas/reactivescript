@@ -359,7 +359,11 @@ fn main() {
                     }
                     continue;
                 }
-                let set = match load_modules(&abs(f), &read_disk) {
+                // CP-8f: `check` loads the program recovering, so that a module that does not parse hides no other's errors:
+                // each such module's parse error (the one a strict parse stops at), then the checker's diagnostics of the
+                // modules that import none of them, even through others (what a broken module declares is not known)
+                let loaded = if cmd == "check" { reactivescript::modules::load_modules_recovering(&abs(f), &read_disk) } else { load_modules(&abs(f), &read_disk) };
+                let set = match loaded {
                     Ok(s) => s,
                     Err(e) => {
                         bad += 1;
@@ -371,8 +375,27 @@ fn main() {
                         continue;
                     }
                 };
+                let broken: Vec<&String> = set.order.iter().filter(|p| set.parse_errors.iter().any(|e| e.2.as_deref() == Some(p.as_str()))).collect();
+                for p in &broken {
+                    bad += 1;
+                    let strict = set.sources.get(*p).and_then(|src| reactivescript::parse::parse_program(src).err());
+                    let e = match strict {
+                        Some(e) => reactivescript::parse::ParseError(format!("{}: {}", p, e.0), e.1, Some(p.to_string()), e.3),
+                        None => set.parse_errors.iter().find(|e| e.2.as_deref() == Some(p.as_str())).cloned().unwrap(),
+                    };
+                    if as_json {
+                        found.push(parse_error_json(f, &e));
+                    } else {
+                        eprintln!("{}", parse_error_text(f, &e));
+                    }
+                }
+                let tainted = reactivescript::modules::importing(&set, &broken);
                 let mut ranges = serve::Diagnostics::new(&set);
-                let checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
+                let mut checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
+                if !broken.is_empty() {
+                    checked.diags.retain(|d| !d.file.as_ref().is_some_and(|x| tainted.contains(x)));
+                    checked.advice.retain(|d| !d.file.as_ref().is_some_and(|x| tainted.contains(x)));
+                }
                 for d in &checked.diags {
                     bad += 1;
                     if as_json {
@@ -401,7 +424,7 @@ fn main() {
                         })
                         .collect();
                     println!("{}", serde_json::to_string_pretty(&ms).unwrap());
-                } else if checked.diags.is_empty() && !as_json {
+                } else if checked.diags.is_empty() && broken.is_empty() && !as_json {
                     println!("{}: ok", f);
                 }
             }

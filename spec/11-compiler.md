@@ -572,6 +572,19 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   checker diagnostics (CP-8d). `tooling/rx-language-server` is a Volar
   server over the same requests, and `tooling/vscode-rx` its VS Code client.
   The server runs the crate's WebAssembly build in process (decision 10).
+- **CP-8f (`rxc check` reports every module, 2026-11-28).** `rxc check`
+  loads the program as the editor does (CP-8e), so a module that does not
+  parse hides no other's errors. For each module that does not parse it
+  reports the parse error a strict parse stops at (the message it always
+  gave), and then the checker's diagnostics of every module that imports
+  none of those, directly or through another. A module that imports one
+  is not checked: what the broken module declares is not known, and its
+  diagnostics there would be about the parse error again. It stopped at
+  the first module that did not parse, so a second file's errors showed
+  only once the first was fixed (solidjs/reactivescript#98, 81aaa4a7;
+  `compiler/tests/cli.rs`). `rxc compile` and the builds still stop: they
+  have nothing to emit for a module that does not parse. The reference has
+  no command line; its runners load programs that parse.
 
 ## Decisions taken by default (veto here)
 

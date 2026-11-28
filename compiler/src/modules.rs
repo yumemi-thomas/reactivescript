@@ -808,6 +808,22 @@ pub fn load_conformance(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> R
 pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
     load(entry, read, true, false)
 }
+/// CP-8f: the modules of `set` that are among `of` or import one of them, directly or through others.
+pub fn importing(set: &ModuleSet, of: &[&String]) -> HashSet<String> {
+    let mut out: HashSet<String> = of.iter().map(|p| p.to_string()).collect();
+    loop {
+        let more: Vec<String> = set
+            .programs
+            .iter()
+            .filter(|(p, prog)| !out.contains(*p) && prog.decls.iter().any(|d| matches!(d, Decl::Import { resolved: Some(r), .. } if out.contains(r))))
+            .map(|(p, _)| p.clone())
+            .collect();
+        if more.is_empty() {
+            return out;
+        }
+        out.extend(more);
+    }
+}
 /// MO-14: with a host declaration at or above the entry's folder, the program that stands for the host's view is loaded
 /// beside the entry's (`host`), with the modules it imports (`hosted`) and the components it places (`placed`).
 fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, conformance: bool) -> Result<ModuleSet, ParseError> {
