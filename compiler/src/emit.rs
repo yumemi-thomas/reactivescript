@@ -1231,6 +1231,8 @@ impl<'p> Gen<'p> {
                 b.shape = Some(FShape::Comp);
                 b
             }
+            // SF-1d: a wrapped server fn is the function, as it is in its own module, not an accessor
+            Decl::Eq { e, .. } if unwrap_server(e).is_some() => val(js),
             Decl::Source { .. } | Decl::Eq { .. } => bind(Kind::Acc, js),
             _ => val(js),
         }

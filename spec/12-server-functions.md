@@ -54,6 +54,14 @@ rule the checker can state precisely.
   wrapper's, unchecked, as `pure` is the import's; its types are checked
   (13). Lowered, the wrapping call is kept around the module-level
   function (SF-7a): a `GET` server fn is called with an HTTP GET (S-sf-2).
+  Exported, it is the server fn in the importing module too, not an
+  equation's value (S-sf-3; until 2026-11-29 an importer read it as an
+  accessor and called it with no arguments). A router's cache is such a
+  wrapper: `export stories = query(server fn (kind: string) { … },
+  "stories")`, `query` from `@solidjs/router`, answers Back and a preloaded
+  page from its cache (run in the HackerNews port, `compiler/test/server-fns.mjs`).
+  The wire check reads a type that holds itself (a comment's replies) eight
+  levels deep, and the run-time check stands past that (S-types-1).
 
 ## SF-2 — Calling one: the call site decides
 

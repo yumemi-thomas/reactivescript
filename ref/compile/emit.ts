@@ -223,7 +223,7 @@ class Gen {
       case "fn": return { kind: instantiates(d) ? "ifn" : "fn", js, fn: d };
       case "component": return { kind: "comp", js: cm(alias), ...this.plain(d, path) };
       case "action": return { kind: "act", js };
-      case "eq": if (madeComponent(this.mods!.set.programs.get(path)!, name, this.mods!.set.declarations)) return { kind: "comp", js: cm(alias), shape: "comp" }; return { kind: "acc", js };   // MO-11j: a JS component, applied as JSX's <X />
+      case "eq": if (madeComponent(this.mods!.set.programs.get(path)!, name, this.mods!.set.declarations)) return { kind: "comp", js: cm(alias), shape: "comp" }; if (unwrapServer(d.e)) return { kind: "val", js }; return { kind: "acc", js };   // MO-11j: a JS component, applied as JSX's <X />; SF-1d: a wrapped server fn is the function, as in its own module
       case "source": return { kind: "acc", js };
       default: return { kind: "val", js };
     }

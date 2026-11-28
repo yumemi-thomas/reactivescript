@@ -172,6 +172,20 @@ SF-6a, statically: a `Date` is an instance of a class, so the result is
 not data. (Untyped, the check is the run time's, S-sf-1.)
 
 ```rx
+-- types: WIRE_VALUE
+type Reply = { text: string; replies: Reply[]; at: Date }
+server fn thread(): Reply[] { return [] }
+export default component App() {
+  r = await thread() catch (e) => []
+
+  <p>{len(r)}</p>
+}
+```
+
+The same in a type that holds itself: the `Date` is found where it is, one
+level down.
+
+```rx
 -- types: MISSING_AWAIT
 import { fetchUser } from "./api"
 export default component App() {
@@ -199,3 +213,21 @@ export default component App() {
 ```
 
 A promise on one branch is enough: on that branch Solid consumes it.
+
+## Accepted variants
+
+```rx
+-- accept
+type Reply = { text: string; replies: Reply[] }
+server fn thread(): Reply[] { return [] }
+export default component App() {
+  r = await thread() catch (e) => []
+
+  <p>{len(r)}</p>
+}
+```
+
+SF-6a: a type that holds itself is data (a comment's replies are comments, as
+the HackerNews fixture's are). The check reads it eight levels deep and the
+run-time check stands past that; it read it without end, and TypeScript
+refused the type (TS2615, *circularly references itself in mapped type*).

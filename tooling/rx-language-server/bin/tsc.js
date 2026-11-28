@@ -184,7 +184,7 @@ function namedEntryImports(files) {
         const name = /^\s*(?:type\s+)?([A-Za-z_$][\w$]*)/.exec(part), only = /^\s*type\s/.test(part);
         if (name && !only && name[1] !== "default") {
           const pos = at + off + part.indexOf(name[1]), before = text.slice(0, pos).split("\n");
-          out.push({ file: f, line: before.length, column: before[before.length - 1].length + 1, message: `\`${name[1]}\` from ${JSON.stringify(spec)}: JavaScript that imports an .rx module with no query gets the program's entry, whose one export is its default (it mounts the program) — a component by its name is from ${JSON.stringify(spec + "?rx-lib")}, a route file's page from \`?rx-page\`; a fn or a server fn of an .rx module is .rx's own: keep the one JavaScript calls in a JavaScript module, declared in a .d.rx beside it, and import it into .rx from there` });
+          out.push({ file: f, line: before.length, column: before[before.length - 1].length + 1, message: `\`${name[1]}\` from ${JSON.stringify(spec)}: JavaScript that imports an .rx module with no query gets the program's entry, whose one export is its default (it mounts the program) — a component by its name is from ${JSON.stringify(spec + "?rx-lib")}, a route file's page from \`?rx-page\`; a fn or a server fn of an .rx module is .rx's own, and JavaScript does not call it: wrap a server fn where it is declared, \`export stories = query(server fn (kind: string) { … }, "stories")\` (12 SF-1d), and import what the wrapper answers from that .rx module` });
         }
         off += part.length + 1;
       }

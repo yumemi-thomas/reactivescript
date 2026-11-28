@@ -130,7 +130,26 @@ export default component When() {
   }
 }
 `;
-const LINKS = `<nav><a href={paths()}>Home</a> <a href={paths.people("1")}>Ann</a> <a href={paths.people("9")}>Nobody</a> <a class="tou" href="/u/1">user</a> <a class="toe9" href="/e/9">e9</a> <a class="toelong" href="/e/long">elong</a> <a class="tow" href="/w">w</a></nav>`;
+// /q/:id — the router's cache over a server fn (12 SF-1d), declared in a module of its own and imported by the page, as
+// an app keeps its data layer: Back is answered from the cache, where /u/:id's plain server fn asks again
+const USERS_RX = `import pure { query } from "@solidjs/router"
+import { dbUser } from "./db.js"
+export userQ = query(server fn (id: string) {
+  let u = await dbUser(id)
+  return { name: u.name, n: u.n }
+}, "userq")
+`;
+const QPAGE = `import { useParams } from "@solidjs/router"
+import { userQ } from "../../../users.rx"
+export default component QPage() {
+  params = useParams()
+  user = await userQ(params.id ?? "")
+  errored fallback(e) { <p class="err">err: {e.message}</p> } {
+    <h1 class="quser">{user.name} ({user.n})</h1>
+  }
+}
+`;
+const LINKS = `<nav><a href={paths()}>Home</a> <a href={paths.people("1")}>Ann</a> <a href={paths.people("9")}>Nobody</a> <a class="tou" href="/u/1">user</a> <a class="toe9" href="/e/9">e9</a> <a class="toelong" href="/e/long">elong</a> <a class="tow" href="/w">w</a> <a class="toq" href="/q/1">q</a></nav>`;
 
 /** A start-mode app (bench/tasks/start-mode) with the pages above; `on`: the plugin's server-function pass. */
 function startApp(name, on) {
@@ -139,7 +158,10 @@ function startApp(name, on) {
   cpSync(path.join(repo, "bench/tasks/start-mode/src"), dir, { recursive: true });
   const at = f => path.join(dir, "src", f);
   writeFileSync(at("db.js"), DB); writeFileSync(at("db.d.rx"), DB_RX);
-  for (const [f, src] of [["routes/(app)/u/[id].rx", USER], ["routes/(app)/e/[id].rx", ERRORS], ["routes/(app)/w.rx", WHEN]]) { mkdirSync(path.dirname(at(f)), { recursive: true }); writeFileSync(at(f), src); }
+  writeFileSync(at("users.rx"), USERS_RX);
+  // the router's row for `query`, beside the task's hand-written ones (SF-1d: the wrapper is `pure`)
+  writeFileSync(path.join(dir, "rx-types/@solidjs/router.d.rx"), readFileSync(path.join(dir, "rx-types/@solidjs/router.d.rx"), "utf8") + `export type CachedFunction<T extends (...args: any) => any> = import("@solidjs/router").CachedFunction<T>\nexport pure fn query<T extends (...args: any) => any>(fn_: T, name: string): CachedFunction<T>\n`);
+  for (const [f, src] of [["routes/(app)/u/[id].rx", USER], ["routes/(app)/e/[id].rx", ERRORS], ["routes/(app)/w.rx", WHEN], ["routes/(app)/q/[id].rx", QPAGE]]) { mkdirSync(path.dirname(at(f)), { recursive: true }); writeFileSync(at(f), src); }
   const layout = at("routes/(app).rx");
   writeFileSync(layout, readFileSync(layout, "utf8").replace(/<nav>.*<\/nav>/, LINKS));
   const config = path.join(dir, "vite.config.ts");
@@ -212,6 +234,35 @@ try {
       check("an action's server fn call, then `refresh` of the question: the server's write and its new answer", await until(async () => /Zed \(2\)/.test(await text()) && /status: saved 2/.test(await text())), await text());
       const calls = requests.filter(r => r.includes("/_server"));
       check("each call was a request to the server's endpoint, nothing else left the page", calls.length >= 3 && requests.every(r => r.startsWith(`GET ${s.base}`) || r.startsWith(`POST ${s.base}/_server`) || r.includes("/_server")), requests);
+      await p.close();
+    } finally { s.stop(); }
+  }
+  {
+    // 12 SF-1d: Back to a page over the router's cache asks nothing; Back to one over a plain server fn asks again
+    const s = await serve(dir);
+    try {
+      const { p, requests, text } = await page();
+      const asked = from => requests.slice(from).filter(r => r.includes("/_server"));
+      await p.goto(s.base + "/people/1");
+      await until(async () => /Ann\s*engineer/.test(await text()));
+      await p.click("a.toq");
+      check("a page over `query(server fn …)` exported from an .rx module: the server fn is called with its argument", await until(async () => /Ann \(1\)/.test(await text())), await text());
+      check("…as a GET (`query` implies it)", asked(0).some(r => r.startsWith("GET ") && r.includes("userQ")), asked(0));
+      await p.click("a[href='/people/1']");
+      await until(async () => /Ann\s*engineer/.test(await text()));
+      let from = requests.length;
+      await p.goBack();
+      check("Back to it: shown again", await until(async () => /Ann \(1\)/.test(await text())), await text());
+      await new Promise(r => setTimeout(r, 300));
+      check("…from the router's cache, with no request", asked(from).length === 0, asked(from));
+      await p.click("a.tou");
+      await until(async () => /Ann \(1\)/.test(await text()) && /status:/.test(await text()));
+      await p.click("a[href='/people/1']");
+      await until(async () => /Ann\s*engineer/.test(await text()));
+      from = requests.length;
+      await p.goBack();
+      await until(async () => /status:/.test(await text()));
+      check("the control: Back to a page over a plain server fn asks the server again", await until(async () => asked(from).length > 0), asked(from));
       await p.close();
     } finally { s.stop(); }
   }

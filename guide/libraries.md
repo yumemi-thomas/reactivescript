@@ -755,6 +755,28 @@ whole-program build, since JavaScript may render that one anywhere.
   an app of its own request (each request its own, whatever page the server rendered before), so a page reached by a
   link and a client-only app call it as a served page does (`compiler/test/server-fns.mjs`).
 
+  The router's cache over a server fn is the wrapper it is in Solid (spec/12 SF-1d): `server fn (…) { … }` is also an
+  expression, and `query` is applied to it where it is declared, once, as the module loads —
+
+  ```rx
+  // src/api.rx
+  import pure { query } from "@solidjs/router"
+  import { fetchStories } from "./hn.ts"             // server-only: hn.d.rx declares it `server pure fn`
+  import { StoryTypes } from "./types.ts"
+  export getStories = query(server fn (kind: StoryTypes, page: number) {
+    let stories = await fetchStories(kind, page)
+    return stories
+  }, "stories")
+  ```
+
+  `getStories` is the server fn `query` answers, with the body's rows (here a loader), so a page imports it from
+  `./api.rx` and asks it as it would the server fn itself — `stories = await getStories(kind, page)` — and a route's
+  `export route = { preload: … }` calls it the same way. The router keeps each answer: Back, a link to a page already
+  seen and a preload followed by its page are answered from its cache, with no request, and `query` makes each call a
+  GET. `import pure` is the wrapper's word, the import's (with a declaration of the router kept in `rx-types/`, its row
+  says `pure fn query`). The data layer stays `.rx`: no JavaScript module of server functions, and no `.d.rx` for one
+  (the HackerNews port, spec/archive/newcomer-port-2026-11-29.md).
+
   ```rx
   // src/App.rx
   import { Router } from "./router.ts"
@@ -776,8 +798,8 @@ whole-program build, since JavaScript may render that one anywhere.
   person` over `@solidjs/router`'s `query(getPerson, "person")` calls `getPerson` and gets the cached answer back,
   with no request. To have the router fetch again — after a write, or to retry — say so to its cache:
   `revalidate("person")` (or `revalidate(getPerson.keyFor(id))` for one entry), declared in the router's `.d.rx` as
-  the io it is (`bench/tasks/router-data`). A `server fn` question has no such cache: `refresh user` re-asks it over
-  the wire.
+  the io it is (`bench/tasks/router-data`). A `server fn` question that no `query` wraps has no such cache: `refresh
+  user` re-asks it over the wire, and so does Back.
 
 For a host with no tree to read, `rx-declare --host src/pages.rx` (or the route files) drafts what it can: the
 imports, the contexts those modules' imports are declared to use, and a view with every component at the top; which

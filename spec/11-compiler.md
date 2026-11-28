@@ -305,8 +305,12 @@ record argued each way; this is the decision.
   than `default` imported so is `ENTRY_NAMED_IMPORT` in `rx-tsc`
   (2026-11-29: TypeScript read the projection's exports, so a server fn
   imported from a `.ts` module type-checked and the build failed with
-  `MISSING_EXPORT`); a fn or a server fn JavaScript calls stays a
-  JavaScript module's, declared in a `.d.rx`. What the host does with the components it renders — which
+  `MISSING_EXPORT`); a server fn JavaScript would wrap (a router's
+  `query`) is wrapped where it is declared (12 SF-1d), and the pages
+  import what the wrapper answers from that `.rx` module (2026-11-29: the
+  HackerNews port's data layer, run, Back answered from the router's
+  cache; a fn JavaScript calls stays a JavaScript module's, declared in a
+  `.d.rx`). What the host does with the components it renders — which
   contexts it provides, which layout a page is rendered in — is said by a
   host declaration (09 MO-14), and a component its view names is then
   checked there, not under a root of its own. A component of the host's

@@ -2895,8 +2895,9 @@ Reported by `rx-tsc`, not by a checker (CP-4d). A JavaScript or TypeScript modul
 with no query. The build gives such an import the program's entry — its one export the default, which mounts the
 program — so the name is `MISSING_EXPORT` there, while TypeScript reads the module's projection and finds it. A
 component is imported by its name with `?rx-lib`, a route file's page with `?rx-page`. A fn or a server fn of an `.rx`
-module is `.rx`'s own: one that JavaScript calls (a router's `query`, a `preload`) is written in a JavaScript module,
-declared in a `.d.rx` beside it, and imported into `.rx` from there.
+module is `.rx`'s own, and JavaScript does not call it: what JavaScript would have done with it is done in `.rx`. A
+router's cache over a server fn is `query` applied where the server fn is declared (12 SF-1d), and the pages import
+the cached function from that `.rx` module.
 
 ```ts before
 // queries.ts
@@ -2905,11 +2906,14 @@ import { getStories } from "./api.rx"
 export const stories = query(getStories, "stories")
 ```
 
-```ts after
-// queries.ts — the server function is JavaScript's; .rx imports `stories` (queries.d.rx declares it)
-import { query } from "@solidjs/router"
+```rx after
+// api.rx — the pages import `stories` from here
+import pure { query } from "@solidjs/router"
 import { fetchStories } from "./hn.ts"
-export const stories = query(async (kind: string) => { "use server"; return fetchStories(kind) }, "stories")
+export stories = query(server fn (kind: string) {
+  let found = await fetchStories(kind)
+  return found
+}, "stories")
 ```
 
 ### DECLARATION_VERSION
