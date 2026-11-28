@@ -111,6 +111,21 @@ console.log(JSON.stringify({ own: a.first === a.again && b.first === b.again, ap
   writeFileSync(path.join(tmp, "keyed.mjs"), `import { createApp } from "@reactivescript/runtime";\nconst app = createApp({ root: null });\nconst f = () => () => ({});\nconst a = f(), b = f(), c = f(), d = f(); a.__rxKey = b.__rxKey = "src/team.rx#1"; c.__rxKey = "src/team.rx#2";\nconsole.log(JSON.stringify({ same: app.module(a, a) === app.module(b, b), edited: app.module(c, c) !== app.module(a, a), unnamed: app.module(d, d) !== app.module(a, a) && app.module(d, d) === app.module(d, d) }));\n`);
   const keyedOut = execFileSync(process.execPath, ["--conditions=browser", "keyed.mjs"], { cwd: tmp }).toString().trim();
   check("a module the dev server served twice is one instance: keyed by its name, not by its factory (CP-4b)", keyedOut === JSON.stringify({ same: true, edited: true, unnamed: true }), keyedOut);
+  // 14 DEV-3: hot replacement (test-hot.mjs): a source whose declaration is unchanged keeps its value across a
+  // replacement (a store's as a copy, a module's too), an edited one starts again, a key in two instances is reset, an
+  // atomic question shows its carried answer while it asks again, a program that fails as it runs reloads the page;
+  // under Solid's production build `hot` is `main` itself
+  cpSync(path.join(here, "test-hot.mjs"), path.join(tmp, "test-hot.mjs"));
+  const hotDev = JSON.parse(execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "test-hot.mjs"], { cwd: tmp }).toString().trim());
+  const J = JSON.stringify;
+  check("hot: the entry's wrapper is one function for every version (DEV-3a)", hotDev.sameWrapper === true && hotDev.v2.view === "v2", J(hotDev));
+  check("hot: unchanged sources keep their values across a replacement — atomic, structured (a copy), a module's (DEV-3c)", hotDev.v2.a === 5 && hotDev.v2.list === 2 && hotDev.v2.listIsCopy && hotDev.v2.n === 3 && hotDev.v2.made === 2, J(hotDev.v2));
+  check("hot: a key with two live instances is reset, and the console says so (DEV-3d)", hotDev.v2.row1 === false && /kept 4 sources; reset App\.rx\|Row\|open \(2 instances/.test(hotDev.said2), J([hotDev.v2.row1, hotDev.said2]));
+  check("hot: an atomic question asks again, showing its carried answer meanwhile (DEV-3c)", hotDev.qWhile === "answer 1" && hotDev.qAfter === "answer 2", J([hotDev.qWhile, hotDev.qAfter]));
+  check("hot: a source whose declaration changed starts from its new initializer; a key that is gone is not reported (DEV-3d)", hotDev.v3.a === 100 && hotDev.v3.list === 2 && hotDev.said3 === "[rx] hot update: kept 1 source; reset App.rx|App|a (its declaration changed)", J([hotDev.v3, hotDev.said3]));
+  check("hot: a replacement that fails as it runs reloads the page (DEV-3f)", hotDev.invalidated === "the replaced program failed as it ran", J(hotDev.invalidated));
+  const hotProd = execFileSync(process.execPath, ["--conditions=browser", "test-hot.mjs"], { cwd: tmp }).toString().trim();
+  check("hot: against Solid's production build, `hot(main)` is `main` (DEV-1c)", hotProd === J({ prod: true }), hotProd);
   writeFileSync(path.join(tmp, "host2.mjs"), `import pages from "./lib.mjs";\nimport { components, library } from "@reactivescript/runtime";\nimport { renderToString } from "@solidjs/web";\nconst out = {};\ntry { out.components = renderToString(() => components(pages).Hello({})); out.library = renderToString(() => library(pages, "t/lib").Hello({})); } catch (e) { out.threw = String(e.message); }\nconsole.log(JSON.stringify(out));\n`);
   const host2 = spawnSync(process.execPath, ["host2.mjs"], { cwd: tmp, encoding: "utf8" });
   const plainRender = JSON.parse(host2.stdout.trim().split("\n").pop() || "{}");

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Development builds: keys and hot replacement** (spec/14; solidjs/reactivescript#99 and #100's ideas, re-implemented)
+
+- **Added: an edit under `vite dev` replaces the program in place and keeps its state** (14 DEV-3). The entry is a hot
+  boundary: an edit of any module of the program re-runs it without reloading the page, and every source whose
+  declaration is unchanged keeps its value (a structured one as a copy, a module's too); an atomic question shows its
+  last answer while it asks again. An edited declaration, a key with several live instances and a question with no
+  answer start fresh, and the console says which. A program that fails as it runs reloads the page.
+- **Added: a development build keys each source** (14 DEV-1, DEV-2): `rxc app --dev [--root dir]`, `rxc compile
+  --dev`, the Node-API `app(…, devRoot)`. Production output is unchanged.
+- **Added: a development client hydrates the production server's output** (14 DEV-4): `RX_DEV=1 npm run ssr` and
+  `npm run compiled` run every scenario so.
+
 **solidjs/reactivescript#98's findings, re-implemented** (spec/07 §3a and below)
 
 - **Fixed: a string's escapes are cooked as JavaScript's** (07 §3a). `"a\nb"` was the text `anb` and `"\x41"` was

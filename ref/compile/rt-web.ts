@@ -19,6 +19,9 @@ import { getContext, setContext, $PROXY, $RECORD, snapshot } from "@solidjs/sign
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
 import { hydrate, render } from "@solidjs/web";
 import { topOwner } from "./solid-internals.ts";
+import { devOf, seeded, seededQuestion } from "./rt-dev.ts";
+/** 14 DEV-3a: the dev server's hot boundary around a program's entry (rt-dev.ts). */
+export { hot } from "./rt-dev.ts";
 
 // 05 H-9 / Solid D-23: `isPending(fn)` judges the reads fn makes, never its return value, so `pending? x` over a structured
 // value (a store, a keyed projection) reads its keys — Solid's "whole-store questions are asked through reads"
@@ -270,6 +273,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
   const contexts = new Map<string, ReturnType<typeof createContext<Entry | undefined>>>();
   const storeAccs = new WeakSet<object>();
   const modules = new Map<unknown, Record<string, unknown>>();
+  const dev = devOf(modules);                                               // 14 DEV-2, DEV-3: keys, and hot replacement's carry
   // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
   // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
   const hoistedBy = new Map<string, Acc[]>();
@@ -337,6 +341,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     /** ST-4a: `source xs key id := …` — a new value written to it is reconciled by its key: a row whose key is kept
      *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
     source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
+      init = seeded(init);                                                // 14 DEV-3c: a value carried across a hot replacement
       oneKeyEach(name, key, init);
       if (typeof init === "object" && init !== null) {
         const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
@@ -365,6 +370,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     /** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
      *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
     question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
+      opts = seededQuestion(opts, mode.structured);                      // 14 DEV-3c: a carried answer, shown while it asks again
       const fn = named(name, compute);
       const land = (draft: any, v: unknown) => { oneKeyEach(name, key, v); return landDraft(draft, v, key); };   // ST-4d in development: a keyed answer's rows
       const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => land(draft, r instanceof Flight ? await r.first : await r))(); return land(draft, r); };
@@ -522,7 +528,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
       const p = PARTS.get(a); if (p) return p();
       throw new Error(`${name}: its package was compiled by an older version of ReactiveScript, which hands out no parts: build it again (09 MO-13i)`);
     },
-    module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { const k = (typeof key === "function" && (key as { __rxKey?: string }).__rxKey) || key; let m = modules.get(k); if (!m) { m = factory(app); modules.set(k, m); } return m; },
+    module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { const k = (typeof key === "function" && (key as { __rxKey?: string }).__rxKey) || key; let m = modules.get(k); if (!m) { m = factory(app); modules.set(k, m); dev.made(k); } return m; },
     // ---- context (RG-7) ----
     owner: () => getOwner(),
     /** `context x: T = d` (RG-7): the declaration is the identity; `d`, if any, is evaluated once, owned where it is declared. */
@@ -575,6 +581,10 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     isA, PANIC, tryCatch, catchRead,
     /** R-f-4 over a tail await: the boundary an equation is read through; `truth`, the inner memo that asks — what `refresh` re-asks (AC-4) */
     catchMemo: (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, truth?: Acc) => { const acc = catchAcc(f, match, alt) as Acc; if (truth) truthOf.set(acc, truth); return acc; },
+    /** 14 DEV-1b: a development build's source, created under its key and shape (rt-dev.ts) */
+    key: dev.key,
+    /** DEV-3: the hot boundary's handle on this app */
+    hot: dev,
     throw: (e: unknown): never => { throw e; },
     eq: storeEq,
     untrack, omit, latest: (f: () => unknown) => latest(() => latestWhole(f())), isPending: (f: () => unknown) => isPending(() => readWhole(f())),

@@ -353,8 +353,8 @@ export default function rx(options = {}) {
   const withPages = (hosts, root) => options.pages?.length ? [...new Set([...hosts, ...pagesUnder(root).filter(existsSync).flatMap(f => [...keysOf(f, root)])])].sort() : hosts;
   const hostsNow = () => options.wholeProgram ? withPages(hostsUnder(lastRoot ?? process.cwd(), options.alias, options.hostRoots), lastRoot ?? process.cwd()) : [];
   const fresh = (b, hosts = hostsNow()) => [...b.stamps].every(([f, t]) => mtime(f) === t) && b.hosts.join("\0") === hosts.join("\0");
-  function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow()) {
-    const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}`;
+  function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow(), devRoot = undefined) {
+    const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}\0${devRoot ?? ""}`;
     const prior = builds.get(key);
     // a failed build's stamps miss what it failed to find (MO-6 names the importer), so it is never reused
     if (prior?.out.modules && fresh(prior, hosts)) return prior;
@@ -371,13 +371,14 @@ export default function rx(options = {}) {
     hostInStep(entry);
     // E-5a: `rx({ wholeProgram: true })` checks a build as the whole program, counting every module a JS host imports with
     // ?rx-lib as applied from outside; off by default, so a build and the editor (per module) agree
-    const out = JSON.parse(options.wholeProgram ? app(entry, target, moduleName, spa, lib, true, hosts) : app(entry, target, moduleName, spa, lib));
+    // 14 DEV-1a: `devRoot`, a development build (each source created under its key, its module relative to the root)
+    const out = JSON.parse(options.wholeProgram ? app(entry, target, moduleName, spa, lib, true, hosts, false, devRoot) : devRoot ? app(entry, target, moduleName, spa, lib, false, [], false, devRoot) : app(entry, target, moduleName, spa, lib));
     if (out.modules) out.modules = Object.fromEntries(Object.entries(out.modules).map(([p, m]) => [path.resolve(p), m]));
     // what the build was made from: its modules, and every file the crate read or looked for (`asked`: declarations, a
     // package.json, and where a declaration would be, MO-8k), so an edited or added `.d.rx` makes it stale as an edited
     // module does; a file that is not there is stamped so, and appearing changes it
     const files = [...new Set([...(out.modules ? Object.keys(out.modules) : out.diagnostics ? [entry, ...out.diagnostics.map(d => d.file)] : [entry]), ...(out.asked ?? []).map(f => path.resolve(f))])];
-    const b = { entry, target, moduleName, spa, lib, out, hosts, stamps: new Map(files.map(f => [f, mtime(f)])) };
+    const b = { entry, target, moduleName, spa, lib, devRoot, out, hosts, stamps: new Map(files.map(f => [f, mtime(f)])) };
     builds.set(key, b);
     return b;
   }
@@ -389,17 +390,17 @@ export default function rx(options = {}) {
     if (serving) { let wrote = false; try { wrote = H.sync(file); } catch {} if (wrote) { console.info(`[reactivescript] ${path.relative(process.cwd(), file)} written again from the router's tree: ${d.problems.join("; ")} (MO-14g)`); return; } }
     throw new Error(`HOST_VIEW_STALE [MO-14g] ${H.message(file, d)}\n\nHOST_VIEW_STALE: why, and the fix — ${GUIDE}#host_view_stale`);
   }
-  const built = (file, target, moduleName, spa) =>
-    [...builds.values()].filter(b => b.target === target && b.moduleName === moduleName && b.spa === spa && b.out.modules?.[file]);
+  const built = (file, target, moduleName, spa, devRoot) =>
+    [...builds.values()].filter(b => b.target === target && b.moduleName === moduleName && b.spa === spa && b.devRoot === devRoot && b.out.modules?.[file]);
   /** A dependency: from a build of a program that has it, rebuilt if that program changed. */
-  function containing(file, target, moduleName, spa, root, hosts = hostsNow()) {
-    const has = built(file, target, moduleName, spa);
+  function containing(file, target, moduleName, spa, root, hosts = hostsNow(), devRoot = undefined) {
+    const has = built(file, target, moduleName, spa, devRoot);
     const b = has.find(x => fresh(x, hosts)) ?? has[0];
-    if (b) return build(b.entry, target, moduleName, spa, false, hosts);
+    if (b) return build(b.entry, target, moduleName, spa, false, hosts, devRoot);
     // the entry's compile was skipped (Vitest's `fsModuleCache` served it), so find the program from the files
     let failed;
     for (const entry of entriesOf(file, root)) {
-      const found = build(entry, target, moduleName, spa, false, hosts);
+      const found = build(entry, target, moduleName, spa, false, hosts, devRoot);
       if (found.out.modules?.[file]) return found;
       if (!failed && found.out.diagnostics) failed = found;   // the program holds it but does not compile: report why
     }
@@ -431,7 +432,7 @@ export default function rx(options = {}) {
       if (failed) throw new Error(failed);
     },
   };
-  function compileWith({ id, moduleId, root, solid, addWatchFile }, hosts) {
+  function compileWith({ id, moduleId, root, solid, addWatchFile, hot }, hosts) {
       const file = path.resolve(id);
       const target = solid.generate === "ssr" ? "ssr" : solid.generate === "universal" ? "universal" : "dom";
       const moduleName = solid.moduleName ?? "@solidjs/web";
@@ -452,7 +453,11 @@ export default function rx(options = {}) {
         if (!st || changed(st)) st = check(file, options.wholeProgram ? hosts : []);
         typeOutcome = st.outcome;
       }
-      const { entry, out } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts) : build(file, target, moduleName, spa, lib, hosts);
+      // 14 DEV-1a: under the dev server, with hot updates (Solid's plugin says `hot`; one that does not, by `serving`), the
+      // browser's build is a development build: its sources keyed (DEV-2), its entry a hot boundary (DEV-3a). The server's
+      // build is the production lowering, also under the dev server (DEV-4)
+      const devRoot = target !== "ssr" && (hot ?? (serving && !!solid.dev)) ? posix(path.resolve(root ?? lastRoot ?? process.cwd())) : undefined;
+      const { entry, out } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts, devRoot) : build(file, target, moduleName, spa, lib, hosts, devRoot);
       // a declaration the program read is watched as its modules are: fixing a row re-checks the program, also after it
       // failed (so before any error below is thrown). One that is not there yet (rx-types/, beside a JS module) cannot be
       // watched: the dev server resolves what a module watches and refuses a path with no file, and Rolldown's
@@ -503,6 +508,11 @@ export default function rx(options = {}) {
         const code = guard(tagDeps(m.code)).replace(/^export default function module\(/m, "export function __rxModule(");
         return { code: keyed(code + named.replace("__rxComponents(module,", "__rxComponents(__rxModule,").replace("__rxLibrary(module,", "__rxLibrary(__rxModule,").replace("\nmodule.__rxName = ", "\n__rxModule.__rxName = ") + `export default __rx.${out.page};\n`, "__rxModule"), map: m.map, css: m.css ?? "" };
       }
+      // 14 DEV-3a: a development build's entry accepts its own updates: `main` under the runtime's hot boundary, one
+      // function for every version of the module, which re-runs the program and carries each source by its key. Appended,
+      // and the export rewritten in place, so the source map's lines still hold
+      if (devRoot && file === entry && !lib && /^export default function main\(/m.test(m.code))
+        return { code: `${guard(tagDeps(m.code)).replace(/^export default function main\(/m, "function main(")}\nimport { hot as __rxHot } from ${rt};\nexport default __rxHot(main, import.meta.hot);\nif (import.meta.hot) import.meta.hot.accept();\n`, map: m.map, css: m.css ?? "" };
       return { code: keyed(guard(tagDeps(m.code)) + named, "module"), map: m.map, css: m.css ?? "" };
   }
 }
