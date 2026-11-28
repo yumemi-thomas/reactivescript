@@ -1145,149 +1145,259 @@ fn strip_pre(n: &str) -> &str {
 /// returns (its parameters give nothing by themselves: the call that hands them a value is where they are named). Names
 /// bound inside (`bound`) give nothing; a closure's own locals (`locals`) give what their values do. `use c` is written
 /// `use:c`, for the checks that must know a value came from where they cannot look.
-/// A name bound around a node of a module's tree (`scoped`): the line of the declaration or the `let` that binds it; -1
+/// A name bound around a node of a module's tree (`scope_facts`): the line of the declaration or the `let` that binds it; -1
 /// for a parameter, props, a loop's variable, a caught error, a draft's `d`. An import binds nothing here.
 type Bound = (String, i64);
-/// The scopes of a program's tree, read off the tree as data (as `ref/src/scope.ts` reads them): calls `visit` on every
-/// node with the names bound around it, innermost last. A block's declarations are bound in all of it (a component may be
-/// applied above its declaration), a statement list's `let`s in all of the list.
-fn scoped(v: &serde_json::Value, bound: &mut Vec<Bound>, visit: &mut dyn FnMut(&serde_json::Map<String, serde_json::Value>, &[Bound])) {
-    use serde_json::Value;
-    type Obj = serde_json::Map<String, Value>;
-    fn list<'v>(o: &'v Obj, key: &str) -> &'v [Value] {
-        o.get(key).and_then(|x| x.as_array()).map(|x| x.as_slice()).unwrap_or(&[])
-    }
-    fn line(d: &Value) -> i64 {
-        d.get("line").and_then(|l| l.as_i64()).unwrap_or(-1)
-    }
-    fn declared(o: &Obj, key: &str) -> Vec<Bound> {
-        list(o, key).iter().filter(|d| !matches!(d.get("k").and_then(|k| k.as_str()), Some("import" | "provide"))).filter_map(|d| Some((d.get("name")?.as_str()?.to_string(), line(d)))).collect()
-    }
-    fn lets(o: &Obj, key: &str) -> Vec<Bound> {
-        list(o, key).iter().filter(|d| d.get("k").and_then(|k| k.as_str()) == Some("let")).filter_map(|d| Some((d.get("name")?.as_str()?.to_string(), line(d)))).collect()
-    }
-    fn names(ps: &[Value]) -> Vec<Bound> {
-        ps.iter().filter_map(|x| x.as_str().or_else(|| x.get("name").and_then(|n| n.as_str()))).map(|n| (n.trim_start_matches("...").to_string(), -1)).collect()
-    }
-    fn one(o: &Obj, key: &str) -> Vec<Bound> {
-        names(o.get(key).map(std::slice::from_ref).unwrap_or(&[]))
-    }
-    let o = match v {
-        Value::Array(xs) => return xs.iter().for_each(|x| scoped(x, bound, visit)),
-        Value::Object(o) => o,
-        _ => return,
-    };
-    visit(o, bound);
-    let mut each = |keys: &[&str], more: Vec<Bound>| {
-        let n = bound.len();
-        bound.extend(more);
-        for k in keys {
-            if let Some(x) = o.get(*k) {
-                scoped(x, bound, visit);
-            }
-        }
-        bound.truncate(n);
-    };
-    let with = |mut a: Vec<Bound>, b: Vec<Bound>| {
-        a.extend(b);
-        a
-    };
-    let k = o.get("k").and_then(|k| k.as_str());
-    if k.is_none() && o.contains_key("decls") && o.contains_key("view") {
-        return each(&["decls", "view"], declared(o, "decls")); // the program
-    }
-    let params = names(list(o, "params"));
-    match k {
-        Some("fn") if o.contains_key("decls") => each(&["decls", "tail"], with(params, declared(o, "decls"))),
-        Some("fn") => {
-            each(&["body"], params.clone());
-            each(&["stmts"], with(params, lets(o, "stmts")));
-        }
-        Some("component") => each(&["decls", "view"], with(one(o, "props"), declared(o, "decls"))),
-        Some("action" | "server" | "serverfn") => each(&["body"], with(params, lets(o, "body"))),
-        Some("error") => each(&["msg"], params),
-        Some("effect") => {
-            each(&["inputs"], vec![]);
-            each(&["body"], lets(o, "body"));
-        }
-        Some("draft") => {
-            each(&["seed"], vec![]);
-            each(&["body"], with(vec![("d".to_string(), -1)], lets(o, "body")));
-        }
-        Some("catch") => {
-            each(&["e"], vec![]);
-            each(&["alt"], one(o, "name"));
-        }
-        Some("sif") => {
-            each(&["c"], vec![]);
-            each(&["t"], lets(o, "t"));
-            each(&["f"], lets(o, "f"));
-        }
-        Some("for") => {
-            each(&["e"], vec![]);
-            each(&["body"], with(one(o, "name"), lets(o, "body")));
-        }
-        Some("try") => {
-            each(&["body"], lets(o, "body"));
-            each(&["handler"], with(one(o, "catchName"), lets(o, "handler")));
-            each(&["fin"], lets(o, "fin"));
-        }
-        Some("mif") => {
-            each(&["c"], vec![]);
-            each(&["tDecls", "t"], declared(o, "tDecls"));
-            each(&["fDecls", "f"], declared(o, "fDecls"));
-        }
-        Some("mfor") => {
-            each(&["xs"], vec![]);
-            each(&["decls", "body"], with(one(o, "name"), declared(o, "decls")));
-        }
-        Some("mview") => each(&["decls", "body"], with(params, declared(o, "decls"))),
-        Some("loading") => {
-            each(&["on", "fallback"], vec![]);
-            each(&["decls", "body"], declared(o, "decls"));
-        }
-        Some("errored") => {
-            each(&["fallback"], one(o, "errName"));
-            each(&["decls", "body"], declared(o, "decls"));
-        }
-        Some("portal") => {
-            each(&["to"], vec![]);
-            each(&["decls", "body"], declared(o, "decls"));
-        }
-        _ => o.values().for_each(|x| scoped(x, bound, visit)),
-    }
-}
 /// MO-11c, MO-10i: how many times each binding is mentioned as an expression of its own (an `id`, a `pre`), and where it
 /// is written as a call's whole argument — `f(x)` gives `x → (f, 0)`. By binding (`name@line`: a declaration or a
-/// `let`), not by spelling: a sibling component's local of the same name is another binding. Read off the tree as data,
-/// so no mention is missed: a callee, a path, a handler's statement.
+/// `let`), not by spelling: a sibling component's local of the same name is another binding. Read off every node of the
+/// tree, so no mention is missed: a callee, a path, a handler's statement.
 #[derive(Default)]
 pub(crate) struct ScopeFacts {
     pub(crate) mentions: HashMap<String, usize>,
     pub(crate) arg_calls: HashMap<String, Vec<(String, usize)>>,
 }
-pub(crate) fn scope_facts(tree: &serde_json::Value) -> ScopeFacts {
-    let mut out = ScopeFacts::default();
-    let binding = |name: &str, bound: &[Bound]| bound.iter().rev().find(|b| b.0 == name).filter(|b| b.1 >= 0).map(|b| format!("{name}@{}", b.1));
-    scoped(tree, &mut vec![], &mut |o, bound| {
-        let k = o.get("k").and_then(|k| k.as_str());
-        let id = |v: &serde_json::Value| v.get("name").and_then(|n| n.as_str()).filter(|_| v.get("k").and_then(|k| k.as_str()) == Some("id")).map(str::to_string);
-        if matches!(k, Some("id" | "pre")) {
-            if let Some(b) = o.get("name").and_then(|n| n.as_str()).and_then(|n| binding(n, bound)) {
-                *out.mentions.entry(b).or_default() += 1;
+/// MO-11c, MO-10i: the facts read off a module's tree with the names bound around each node (as `ref/src/scope.ts` reads
+/// them), innermost last: a block's declarations are bound in all of it (a component may be applied above its
+/// declaration), a statement list's `let`s in all of the list, a parameter, props, a loop's variable, a caught error and a
+/// draft's `d` with no line. An import binds nothing here.
+pub(crate) fn scope_facts(decls: &[Decl], view: &[Markup]) -> ScopeFacts {
+    struct W {
+        bound: Vec<Bound>,
+        out: ScopeFacts,
+    }
+    fn declared(ds: &[Decl]) -> Vec<Bound> {
+        ds.iter().filter(|d| !matches!(d, Decl::Import { .. } | Decl::Provide { .. })).filter_map(|d| Some((d.name()?.to_string(), d.line() as i64))).collect()
+    }
+    fn lets(ss: &[Stmt]) -> Vec<Bound> {
+        ss.iter().filter_map(|s| if let StmtKind::Let { name, .. } = &s.k { Some((name.clone(), s.line as i64)) } else { None }).collect()
+    }
+    fn ps<'a>(xs: impl IntoIterator<Item = &'a String>) -> Vec<Bound> {
+        xs.into_iter().map(|n| (n.trim_start_matches("...").to_string(), -1)).collect()
+    }
+    impl W {
+        fn binding(&self, name: &str) -> Option<String> {
+            self.bound.iter().rev().find(|b| b.0 == name).filter(|b| b.1 >= 0).map(|b| format!("{name}@{}", b.1))
+        }
+        fn with(&mut self, more: Vec<Bound>, go: impl FnOnce(&mut Self)) {
+            let n = self.bound.len();
+            self.bound.extend(more);
+            go(self);
+            self.bound.truncate(n);
+        }
+        fn block(&mut self, more: Vec<Bound>, ds: &[Decl], rest: impl FnOnce(&mut Self)) {
+            let mut b = more;
+            b.extend(declared(ds));
+            self.with(b, |w| {
+                w.decls(ds);
+                rest(w);
+            });
+        }
+        fn opt(&mut self, e: &Option<Box<Expr>>) {
+            if let Some(e) = e {
+                self.expr(e);
             }
         }
-        if k == Some("call") {
-            if let (Some(f), Some(args)) = (o.get("f").and_then(id), o.get("args").and_then(|a| a.as_array())) {
-                for (i, a) in args.iter().enumerate() {
-                    if let Some(b) = id(a).and_then(|n| binding(&n, bound)) {
-                        out.arg_calls.entry(b).or_default().push((f.clone(), i));
+        fn expr(&mut self, e: &Expr) {
+            match &e.k {
+                ExprKind::Id(n) | ExprKind::Pre { name: n, .. } => {
+                    if let Some(b) = self.binding(n) {
+                        *self.out.mentions.entry(b).or_default() += 1;
+                    }
+                }
+                ExprKind::Call { f, args, .. } => {
+                    if let ExprKind::Id(fname) = &f.k {
+                        for (i, a) in args.iter().enumerate() {
+                            if let ExprKind::Id(an) = &a.k {
+                                if let Some(b) = self.binding(an) {
+                                    self.out.arg_calls.entry(b).or_default().push((fname.clone(), i));
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            match &e.k {
+                ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
+                ExprKind::Bin { l, r, .. } => {
+                    self.expr(l);
+                    self.expr(r);
+                }
+                ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) | ExprKind::Member { o: e, .. } => self.expr(e),
+                ExprKind::Pre { init, .. } => self.opt(init),
+                ExprKind::Await { e, init, .. } => {
+                    self.expr(e);
+                    self.opt(init);
+                }
+                ExprKind::If { c, t, f } => {
+                    self.expr(c);
+                    self.expr(t);
+                    self.expr(f);
+                }
+                ExprKind::Tpl(parts) => parts.iter().for_each(|p| {
+                    if let TplPart::Expr(e) = p {
+                        self.expr(e);
+                    }
+                }),
+                ExprKind::Index { o, i, .. } => {
+                    self.expr(o);
+                    self.expr(i);
+                }
+                ExprKind::Call { f, args, .. } => {
+                    self.expr(f);
+                    args.iter().for_each(|a| self.expr(a));
+                }
+                ExprKind::Arr(items) => items.iter().for_each(|x| self.expr(x)),
+                ExprKind::Rec(fields) => fields.iter().for_each(|x| match x {
+                    Field::Kv { v, .. } => self.expr(v),
+                    Field::Spread(e) => self.expr(e),
+                }),
+                ExprKind::Fn { params, body, stmts, .. } => {
+                    self.with(ps(params), |w| w.expr(body));
+                    if let Some(ss) = stmts {
+                        let mut b = ps(params);
+                        b.extend(lets(ss));
+                        self.with(b, |w| w.stmts(ss));
+                    }
+                }
+                ExprKind::Draft { seed, body } => {
+                    self.expr(seed);
+                    let mut b = vec![("d".to_string(), -1)];
+                    b.extend(lets(body));
+                    self.with(b, |w| w.stmts(body));
+                }
+                ExprKind::Catch { e, name, alt, .. } => {
+                    self.expr(e);
+                    self.with(ps(name.iter()), |w| w.expr(alt));
+                }
+                ExprKind::ServerFn { params, body, .. } => {
+                    let mut b = ps(params);
+                    b.extend(lets(body));
+                    self.with(b, |w| w.stmts(body));
+                }
+            }
+        }
+        /// a statement list whose `let`s the caller has bound
+        fn stmts(&mut self, ss: &[Stmt]) {
+            for s in ss {
+                match &s.k {
+                    StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                        for p in &target.path {
+                            if let PathSeg::Expr(x) = p {
+                                self.expr(x);
+                            }
+                        }
+                        self.expr(e);
+                    }
+                    StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) => self.expr(e),
+                    StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
+                    StmtKind::Action(body) => self.with(lets(body), |w| w.stmts(body)),
+                    StmtKind::Sif { c, t, f } => {
+                        self.expr(c);
+                        self.with(lets(t), |w| w.stmts(t));
+                        self.with(lets(f), |w| w.stmts(f));
+                    }
+                    StmtKind::For { name, e, body } => {
+                        self.expr(e);
+                        let mut b = ps([name]);
+                        b.extend(lets(body));
+                        self.with(b, |w| w.stmts(body));
+                    }
+                    StmtKind::Return(e) => {
+                        if let Some(e) = e {
+                            self.expr(e);
+                        }
+                    }
+                    StmtKind::Try { body, catch_name, handler, fin, .. } => {
+                        self.with(lets(body), |w| w.stmts(body));
+                        if let Some(h) = handler {
+                            let mut b = ps(catch_name.iter());
+                            b.extend(lets(h));
+                            self.with(b, |w| w.stmts(h));
+                        }
+                        if let Some(h) = fin {
+                            self.with(lets(h), |w| w.stmts(h));
+                        }
                     }
                 }
             }
         }
-    });
-    out
+        fn decls(&mut self, ds: &[Decl]) {
+            for d in ds {
+                match d {
+                    Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => self.expr(e),
+                    Decl::Import { .. } | Decl::TypeDecl { .. } => {}
+                    Decl::Error { params, msg, .. } => {
+                        if let Some(m) = msg {
+                            self.with(ps(params), |w| w.expr(m));
+                        }
+                    }
+                    Decl::Effect { inputs, body, .. } => {
+                        inputs.iter().for_each(|i| self.expr(i));
+                        self.with(lets(body), |w| w.stmts(body));
+                    }
+                    Decl::Fn { params, decls, tail, .. } => {
+                        let names: Vec<String> = params.iter().map(|p| p.name.clone()).collect();
+                        self.block(ps(&names), decls, |w| w.expr(tail));
+                    }
+                    Decl::Component { props, decls, view, .. } => self.block(ps([props]), decls, |w| w.markups(view)),
+                    Decl::Action { params, body, .. } | Decl::Server { params, body, .. } => {
+                        let mut b = ps(params);
+                        b.extend(lets(body));
+                        self.with(b, |w| w.stmts(body));
+                    }
+                    Decl::Context { dflt, .. } => {
+                        if let Some(e) = dflt {
+                            self.expr(e);
+                        }
+                    }
+                }
+            }
+        }
+        fn markups(&mut self, ms: &[Markup]) {
+            for m in ms {
+                match &m.kind {
+                    MarkupKind::El { attrs, children, .. } => {
+                        attrs.iter().for_each(|a| self.expr(&a.e));
+                        self.markups(children);
+                    }
+                    MarkupKind::Read(e) => self.expr(e),
+                    MarkupKind::Text(_) | MarkupKind::Style(_) => {}
+                    MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
+                        self.expr(c);
+                        self.block(vec![], t_decls, |w| w.markups(t));
+                        self.block(vec![], f_decls, |w| w.markups(f));
+                    }
+                    MarkupKind::Mfor { name, xs, decls, body } => {
+                        self.expr(xs);
+                        self.block(ps([name]), decls, |w| w.markups(body));
+                    }
+                    MarkupKind::Mview { params, decls, body, .. } => self.block(ps(params), decls, |w| w.markups(body)),
+                    MarkupKind::Loading { on, fallback, decls, body } => {
+                        if let Some(e) = on {
+                            self.expr(e);
+                        }
+                        self.markups(fallback);
+                        self.block(vec![], decls, |w| w.markups(body));
+                    }
+                    MarkupKind::Errored { fallback, decls, body, err_name, .. } => {
+                        self.with(ps(err_name.iter()), |w| w.markups(fallback));
+                        self.block(vec![], decls, |w| w.markups(body));
+                    }
+                    MarkupKind::Portal { to, decls, body } => {
+                        if let Some(e) = to {
+                            self.expr(e);
+                        }
+                        self.block(vec![], decls, |w| w.markups(body));
+                    }
+                }
+            }
+        }
+    }
+    let mut w = W { bound: vec![], out: ScopeFacts::default() };
+    w.block(vec![], decls, |w| w.markups(view));
+    w.out
 }
 /// MO-11c (2026-11-25): an equation bound to a record or array literal with components in it, read as that literal where
 /// it is given, by name, to a JS component's prop whose type holds components.
@@ -3585,9 +3695,8 @@ impl<'a> Checker<'a> {
     }
     pub fn run(&mut self, p: &'a Program) {
         self.nss = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
-        let tree = p.to_json();
-        self.scope = scope_facts(&tree);
-        self.through_pre(p, &tree);
+        self.scope = scope_facts(&p.decls, &p.view);
+        self.through_pre(p);
         let r = self.region(None, "program", false, None);
         let root = self.env(None, r);
         self.root_env = Some(root);
@@ -3648,7 +3757,7 @@ impl<'a> Checker<'a> {
     }
     /// MO-14f (2026-11-25): read off the module's tree before it is walked (a component may be applied above its
     /// declaration); a tag that a component declared inside the view also names is left out.
-    fn through_pre(&mut self, p: &'a Program, tree: &serde_json::Value) {
+    fn through_pre(&mut self, p: &'a Program) {
         if self.opts.through.is_empty() {
             return;
         }
@@ -3668,44 +3777,27 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        fn walk(v: &serde_json::Value, applied: &mut HashSet<String>, inner: &mut HashSet<String>) {
-            match v {
-                serde_json::Value::Array(xs) => xs.iter().for_each(|x| walk(x, applied, inner)),
-                serde_json::Value::Object(o) => {
-                    match o.get("k").and_then(|k| k.as_str()) {
-                        Some("el") => {
-                            if let Some(t) = o.get("tag").and_then(|t| t.as_str()).filter(|t| is_upper_tag(t)) {
-                                applied.insert(t.to_string());
-                            }
-                        }
-                        Some("component") => {
-                            if let Some(n) = o.get("name").and_then(|n| n.as_str()) {
-                                inner.insert(n.to_string());
-                            }
-                        }
-                        _ => {}
-                    }
-                    o.values().for_each(|x| walk(x, applied, inner));
+        fn walk(n: Node, applied: &mut HashSet<String>, inner: &mut HashSet<String>) {
+            match n {
+                Node::M(Markup { kind: MarkupKind::El { tag, .. }, .. }) if is_upper_tag(tag) => {
+                    applied.insert(tag.clone());
+                }
+                Node::D(Decl::Component { name, .. }) => {
+                    inner.insert(name.clone());
                 }
                 _ => {}
             }
+            children(n, true).into_iter().for_each(|c| walk(c, applied, inner));
         }
         let mut tags: Vec<(String, HashSet<String>)> = vec![];
-        for d in tree.get("decls").and_then(|d| d.as_array()).map(|d| d.as_slice()).unwrap_or(&[]) {
-            if d.get("k").and_then(|k| k.as_str()) != Some("component") {
-                continue;
-            }
-            let Some(name) = d.get("name").and_then(|n| n.as_str()) else { continue };
+        for d in &p.decls {
+            let Decl::Component { name, .. } = d else { continue };
             let (mut applied, mut inner) = (HashSet::new(), HashSet::new());
-            for part in ["decls", "view"] {
-                if let Some(v) = d.get(part) {
-                    walk(v, &mut applied, &mut inner);
-                }
-            }
+            children(Node::D(d), true).into_iter().for_each(|c| walk(c, &mut applied, &mut inner));
             for n in &inner {
                 applied.remove(n);
             }
-            tags.push((name.to_string(), applied));
+            tags.push((name.clone(), applied));
         }
         loop {
             let mut grew = false;

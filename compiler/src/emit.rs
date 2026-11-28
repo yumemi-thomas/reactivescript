@@ -572,7 +572,7 @@ impl<'p> Gen<'p> {
         self.top_fns = HashSet::new();
         self.mod_decls = decls;
         self.views = crate::modules::ViewProps::of(self.set, decls);
-        self.arg_calls = crate::check::scope_facts(&serde_json::json!({ "decls": crate::ast::decls_json(decls), "view": [] })).arg_calls;
+        self.arg_calls = crate::check::scope_facts(decls, &[]).arg_calls;
         self.server_names = IndexMap::new();
         for d in decls {
             match d {
