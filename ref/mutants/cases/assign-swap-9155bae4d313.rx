@@ -1,0 +1,85 @@
+// feed.rx — a chat feed: rooms fetched once, the selected room's messages as a
+// stream, a compose box whose send is an optimistic action, a typing indicator,
+// and a room list that reads the selected room through context and picks one
+// through the function the context provides.
+// Written from the spec alone (02–08) as a cold test of the language.
+
+import pure { fetchRooms, streamMessages, sendMessage } from "./api"
+import pure { len } from "./prelude"
+import { log } from "./prelude"
+
+type Room = { id: number; name: string }
+type Message = { id: number; from: string; text: string }
+
+// --- app state (module level: lives for the module's lifetime, 07 §1) ---
+source selected: number := 1                       // E-4: a plain source
+action pick(id) { selected := id }                 // O-4: the module owns `selected`; this is the one write it allows
+context room: { current: number; pick: (id: number) => void }   // RG-7: a declared context
+provide room = { current: selected, pick: pick }   // readers beneath read `current` and call `pick`
+
+rooms: Room[] = await fetchRooms()                 // R-1: fetched once; pending until it lands (no inputs → never re-asked)
+source messages: Message[] = await* streamMessages(selected) -> []   // ST-5 + ST-6b: a stream, first paint `[]` (R-7)
+msgs key id = messages                             // ST-4: each message keyed by id
+
+source draftText = ""                              // ST-5a: a constant question — provisional UI state a guess can clear
+source sending = false                             // same shape: `guess sending := true` reverts when the hold ends
+source error := ""
+
+effect (len(msgs)) { log("count", $0) }            // EF: runs when the committed count changes
+
+// --- the send action: one change across the awaited work (AC-1) ---
+action send() {
+  try {                                            // R-f-6: reading `messages` (a fetch) and the send can both fail
+    let text = draftText                           // snapshots (SC-2)
+    let room = selected
+    let msg = { id: len(messages) + 1, from: "me", text }
+    guess draftText := ""                     // AC-3: the guesses show now, display-ahead
+    guess sending := true
+    guess messages := m => [...m, msg]        // W-6: a functional guess appends
+    await sendMessage(room, text)                  // AC-1: a hold-safe suspension
+    draftText := ""                                // the truth, after the await (07 §5)
+  } catch (e) {
+    error := e.message                             // AC-7: still the action's change
+  }
+}
+
+// --- components ---
+component RoomList(props: { rooms: Room[] }) {
+  <ul>
+    {for r in props.rooms { <RoomItem room={r} /> }}
+  </ul>
+}
+
+component RoomItem(props: { room: Room }) {
+  active = (use room).current == props.room.id      // RG-7b: `use` is an equation over the provision
+  <li onClick={() => { (use room).pick(props.room.id) }}>{props.room.name} {active ? "*" : "-"}{" "}</li>
+}
+
+// AC-3a: the send button is disabled while a new room's messages load, so a guess never composes on the old room's list
+component Compose(props: {}) {
+  <form onSubmit={() => { send() }}>
+    <input value={draftText} onInput={e => { draftText := e.target.value }} />
+    <span>{draftText}</span>
+    {if draftText != "" { <i>typing…</i> }}
+    <button disabled={pending? messages}>{sending ? "sending…" : "send"}</button>
+    <p>{error}</p>
+  </form>
+}
+
+// --- the mounted view (07 §1: trailing markup is the app entry) ---
+
+export default component App() {
+  errored fallback(e) { <p class="error">The feed is unavailable: {e.message}</p> } {   // R-f-5: the fetches can fail; one boundary at the root discharges them
+    <main>
+      {loading fallback { <p>rooms…</p> } {
+        <RoomList rooms:={rooms} />
+      }}
+      {loading on(selected) fallback { <p>loading…</p> } {
+        <ol>
+          {for m in msgs { <li>{m.from}: {m.text}{" "}</li> }}
+        </ol>
+      }}
+      <Compose />
+    </main>
+  }
+}

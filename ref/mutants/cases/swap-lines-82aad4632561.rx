@@ -1,0 +1,6 @@
+// A routed app on @solidjs/router 2.0: the router comes from its own module, checked through its signature (MO-11j).
+import { Router } from "./routes.rx"
+
+export default component App() {
+}
+  <Router />
