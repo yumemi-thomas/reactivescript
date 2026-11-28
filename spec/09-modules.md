@@ -1266,7 +1266,11 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
   (a module's default component by its own name), and one view (MO-14b). It
   declares the contexts its view names (`export context router`, or MO-12e's
   form). An import from any other module names a component the host renders
-  through (MO-14f).
+  through (MO-14f). Neither row is TypeScript: the projection of a
+  declaration file leaves both out, as it leaves a context (2026-11-28: the
+  reference's projection read an import row as a function's and threw, so
+  a program importing from a declaration file with one could not be type
+  checked; S-module-51).
 - **MO-14b (The view).** `export default component provides(router)
   nests(children in component) = { component: Layout, children: [{ component:
   Home }, { component: Person }] }`, written once in a file. The words are a

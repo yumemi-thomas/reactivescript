@@ -1,0 +1,30 @@
+# S-module-51 — a declaration file's `import` row is not projected as a function
+
+Rules exercised: MO-14a, TY-4b. A `.d.rx` may hold an `import` row (MO-14a: a host declaration's components; read in
+any declaration file). The crate's projection leaves it out of the TypeScript it writes for the file, as it leaves a
+context; the reference's projection read it as a function's row and threw (`TypeError … reading 'map'` in `sigOf`),
+so the types runner failed on the program instead of checking it. Found by the comparison with
+solidjs/reactivescript#98 (its scenario of type imports in a declaration file; that feature is not taken here).
+
+## Modules
+
+```rx
+-- module: ./api.d.rx
+import { Card } from "./cards"
+export pure fn titleOf(c: { title: string }): string
+```
+
+## Program
+
+```rx
+import { titleOf } from "./api"
+export default component App() { <p>{titleOf({ title: "ok" })}</p> }
+```
+
+## Rejected variants
+
+```rx
+-- types: TS2345
+import { titleOf } from "./api"
+export default component App() { <p>{titleOf(1)}</p> }
+```

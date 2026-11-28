@@ -39,6 +39,8 @@
 - **Fixed: an action's arguments are what it was called with** (06 AC-1j): a store passed to an action is its value at
   the call (Solid's `snapshot`), so a reset while the action waits no longer reaches it. The interpreter and the
   compiled code disagreed, and neither was right.
+- **Fixed: the reference's type projection no longer throws on a `.d.rx` `import` row** (09 MO-14a): it left only
+  contexts out, where the crate leaves imports and the host's view out too.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 

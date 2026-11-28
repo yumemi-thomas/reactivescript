@@ -163,7 +163,7 @@ function declarationFile(decls: JsDecl[]): string {
   type FnRow = Extract<JsDecl, { kind: "fn" }>;
   const sigOf = (d: FnRow): [string, string, string] => [d.tparams ?? "", d.params.map((n, i) => { const o = d.opts?.[i] ? "?" : ""; return d.refs?.[i] ? `${n}${o}: (() => ${d.ptypes?.[i] ?? "any"})` : d.ptypes?.[i] ? `${n}${o}: ${d.ptypes[i]}` : o ? `${n}?: any` : n; }).join(", "), accessorResult(d.ret, d.shape)];   // MO-8e: an optional parameter   // MO-10a: a `ref` parameter is an accessor in JS
   const methodsOf = (h: string) => decls.filter((d): d is FnRow => d.kind === "fn" && d.name.includes(".") && d.name.slice(0, d.name.indexOf(".")) === h);
-  return [...head, ...objects, ...decls.filter(d => d.kind !== "context" && !((d.kind === "comp" || d.kind === "fn") && d.name.includes("."))).map(d => {   // MO-12a: a JS context has no TypeScript of its own
+  return [...head, ...objects, ...decls.filter(d => d.kind !== "context" && d.kind !== "import" && d.kind !== "host" && !((d.kind === "comp" || d.kind === "fn") && d.name.includes("."))).map(d => {   // MO-12a: a JS context has no TypeScript of its own; MO-14: nor a host declaration's import or tree (the crate's filter: an import row was read as a fn's, and `sigOf` threw)
     if (d.kind === "type") return `export ${d.text ?? `type ${d.name} = any`}`;
     // MO-8u: the row named `default` is the module's default export — a word TypeScript does not take as a name
     if (d.name === "default") {
