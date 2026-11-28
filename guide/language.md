@@ -27,6 +27,11 @@ component it is that instance's state. Only the block that declares a source wri
 parameters and contexts are read-only, at every path into a store. To let other code write it, hand it an action that
 does (`export action select(id) { selected := id }`, or an action passed as a prop or provided in a context).
 
+Under `vite dev`, saving a `.rx` file replaces the program in place: the page is not reloaded, and every `source`
+whose declaration you did not edit keeps its value (what you typed, the row you opened); a question shows its last
+answer while it asks again. A source you edited starts from its new initializer, and so does one with several live
+instances (a component rendered twice, a source in a `for` row); the console says which (spec/14).
+
 ## Declarations
 
 ```rx
