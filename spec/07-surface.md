@@ -286,10 +286,21 @@ attributes are equations, children are readers, components are applied as
   solidjs/reactivescript#98, S-surface-16). Among an element's children a
   fragment is lowered as its children, since Solid's DOM compiler takes no
   fragment inside an element.
-- Text follows JSX: whitespace that contains a line break is not text, a
-  line's leading and trailing whitespace is not text, and text that runs
-  over two lines is joined by one space. Write `{" "}` where a space is
-  wanted between elements. (The first parser made every run of whitespace
+- Text follows Solid's JSX (revised 2026-11-28): a run of text between two
+  nodes is read as Solid's compiler reads it (Babel's `trimWhitespace`).
+  Where the run holds a line break, each line after the first loses its
+  leading white space, a line of white space alone goes, and the lines
+  left are joined by one space; then every run of white space is one
+  space. So same-line white space is text, at an element's edge too
+  (`<span> · note</span>`, `{n} </b>`), and the indentation and line
+  breaks between elements are not. Write `{" "}` where a space is wanted
+  between elements on two lines. (Until 2026-11-28 a line's leading and
+  trailing white space was not text, which JSX keeps: `<span> · note`
+  lost its space, and `{d} </label>` its trailing one;
+  solidjs/reactivescript#98 found it, S-surface-17. S-context-2's and
+  S-module-45's frames gained the space their programs write.) A space
+  between two cells on one line is text inside a `<tr>`, which Solid's
+  compiler refuses as HTML does. (The first parser made every run of whitespace
   between nodes a space; Solid's compiler — which lowers the views, 10 —
   rejected the text it put inside a `<tr>`, which HTML forbids, and
   S-app-users found it. 140 frames in 15 scenarios lost spaces that were

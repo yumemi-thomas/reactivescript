@@ -50,9 +50,9 @@ export default component App() {
 
 | instant | action | frame |
 | ------- | ------ | ----- |
-| 0 | mount | `a-x.10b-y.20` |
-| 1 | handler `bad := true` | `a-x!10b-y.20` |
-| 2 | handler `by := 3` | `a-x!10b-y.30` |
+| 0 | mount | `a-x.10 b-y.20` |
+| 1 | handler `bad := true` | `a-x!10 b-y.20` |
+| 2 | handler `by := 3` | `a-x!10 b-y.30` |
 
 ## Variant: what a fn provides is its call's
 

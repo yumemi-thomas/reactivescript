@@ -10,6 +10,9 @@
 - **Fixed: an empty fragment renders nothing in compiled code** (07 §4). The crate wrote `<></>` as the text `null`. A
   fragment among an element's children is now its children in both emitters: Solid's DOM compiler refuses a fragment
   inside an element ("Fragments … are not implemented yet").
+- **Changed: JSX text keeps the white space of its line** (07 §4), as Solid's compiler reads it: `<span> · note</span>`
+  keeps its space and `{n} </b>` its trailing one; indentation and line breaks between elements are still no text.
+  S-context-2's and S-module-45's frames gain the space their programs write.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 

@@ -4550,19 +4550,16 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
         Close::Brace => Some("}".to_string()),
         Close::Tag(t) => Some(t.clone()),
     };
-    let mut broke = false;
     loop {
-        let start = c.i;
         if in_element {
-            let mut s = String::new();
-            while !c.eof() && " \t\r\n".contains(c.peek()) {
-                s.push(c.peek());
+            // 07 §4: the text up to the next node, as Solid's JSX reads it (`jsx_text`)
+            let s0 = c.i;
+            while !c.eof() && !"<{}".contains(c.peek()) {
                 c.bump();
             }
-            broke = s.contains('\n');
-            let tag = close_text.as_deref().unwrap();
-            if !s.is_empty() && !broke && !c.starts_with(&format!("</{}>", tag)) && !out.is_empty() {
-                out.push(Markup { kind: MarkupKind::Text(" ".into()), line: None, span: Span::NONE });
+            let t = jsx_text(&c.src[s0..c.i]);
+            if !t.is_empty() {
+                out.push(Markup { kind: MarkupKind::Text(t), line: None, span: Span::new(s0, c.i) });
             }
         } else {
             c.ws(true);
@@ -4621,7 +4618,6 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
             return c.fail("declaration after markup: a block is declarations, then its view");
         }
         let mut s = String::new();
-        let s0 = c.i;
         while !c.eof() && !"<{}\n".contains(c.peek()) {
             s.push(c.peek());
             c.bump();
@@ -4644,18 +4640,34 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
             }
             return c.fail("expected a declaration or markup");
         }
-        if broke && matches!(out.last(), Some(Markup { kind: MarkupKind::Text(_), .. })) {
-            out.push(Markup { kind: MarkupKind::Text(" ".into()), line: None, span: Span::NONE });
-        }
-        if !s.is_empty() {
-            let span = Span::new(s0, s0 + s.len());
-            out.push(Markup { kind: MarkupKind::Text(s), line: None, span });
-        }
-        if c.i == start {
-            // a stray `}` in an element
-            return c.fail("expected a declaration or markup");
+        // in an element, what is left here is a stray `}`: the text before it was read above
+        return c.fail("expected a declaration or markup");
+    }
+}
+/// 07 §4: a run of JSX text as Solid's compiler reads it (its `trim_jsx_text`, Babel's `trimWhitespace`): `\r` dropped;
+/// where the run holds a line break, each line after the first loses its leading white space, the lines that are only
+/// white space go, and the rest are joined by a space; then every run of white space is one space. So `<span> · note`
+/// keeps its space, and the indentation between elements is nothing.
+pub fn jsx_text(raw: &str) -> String {
+    let text = raw.replace('\r', "");
+    let text = if text.contains('\n') {
+        text.split('\n').enumerate().map(|(i, l)| if i > 0 { l.trim_start_matches(js_ws) } else { l }).filter(|l| !l.chars().all(js_ws)).collect::<Vec<_>>().join(" ")
+    } else {
+        text
+    };
+    let (mut out, mut ws) = (String::with_capacity(text.len()), false);
+    for ch in text.chars() {
+        if js_ws(ch) {
+            if !ws {
+                out.push(' ');
+            }
+            ws = true;
+        } else {
+            out.push(ch);
+            ws = false;
         }
     }
+    out
 }
 
 /// Control forms of a view: `if c { … } else if d { … } else { … }`, `for x in e { … }`, `loading … { … }`, `errored …`, `portal …`.

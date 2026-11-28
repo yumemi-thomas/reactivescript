@@ -1497,12 +1497,10 @@ function parsePrimary(c: Cursor): Expr {
 function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
   const out: Markup[] = [];
   const inElement = closeTag !== null && closeTag !== "}";
-  let broke = false;   // JSX whitespace (07: elements are JSX): whitespace that holds a line break is not text — except between two text runs, which it joins with one space
   for (;;) {
-    if (inElement) {
-      let s = ""; while (!c.eof() && " \t\r\n".includes(c.peek())) { s += c.peek(); c.i++; }
-      broke = s.includes("\n");
-      if (s && !broke && !c.startsWith(`</${closeTag}>`) && out.length) out.push({ k: "text", s: " " });   // same-line whitespace between nodes is a space
+    if (inElement) {                                                 // 07 §4: the text up to the next node, as Solid's JSX reads it (jsxText)
+      const s0 = c.i; while (!c.eof() && !"<{}".includes(c.peek())) c.i++;
+      const t = jsxText(c.src.slice(s0, c.i)); if (t) out.push({ k: "text", s: t });
     } else c.ws();
     if (c.eof()) { if (closeTag !== null) c.fail(`expected </${closeTag}>`); return out; }
     if (closeTag !== null && closeTag !== "}" && c.startsWith(`</${closeTag}>`)) { c.i += closeTag.length + 3; return out; }   // `""` is a fragment's close tag
@@ -1517,7 +1515,6 @@ function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
     }
     if (!inElement) { const ctl = parseControl(c); if (ctl) { out.push({ ...ctl, line }); continue; } }
     if (closeTag === null && looksLikeDecl(c)) c.fail("declaration after markup: a block is declarations, then its view");
-    if (inElement && c.peek() === "}") c.fail("expected a declaration or markup");   // a `}` that closes nothing: no text is read there, again and again
     // text up to < { } or newline; a line's trailing whitespace is not text (JSX)
     let s = "";
     while (!c.eof() && !"<{}\n".includes(c.peek())) { s += c.peek(); c.i++; }
@@ -1528,9 +1525,17 @@ function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
       if (s.includes(":=")) c.fail("W-2: write in reactive scope (no statement position)");
       c.fail("expected a declaration or markup");
     }
-    if (broke && out.length && out[out.length - 1].k === "text") out.push({ k: "text", s: " " });   // text on two lines: one space between
-    if (s) out.push({ k: "text", s });
+    c.fail("expected a declaration or markup");                      // in an element, a stray `}`: the text before it was read above
   }
+}
+/** 07 §4: a run of JSX text as Solid's compiler reads it (its `trim_jsx_text`, Babel's `trimWhitespace`): `\r` dropped;
+ *  where the run holds a line break, each line after the first loses its leading white space, the lines that are only
+ *  white space go, and the rest are joined by a space; then every run of white space is one space. So `<span> · note`
+ *  keeps its space, and the indentation between elements is nothing. */
+export function jsxText(raw: string): string {
+  let t = raw.replace(/\r/g, "");
+  if (t.includes("\n")) t = t.split("\n").map((l, i) => i ? l.replace(/^\s+/, "") : l).filter(l => !/^\s*$/.test(l)).join(" ");
+  return t.replace(/\s+/g, " ");
 }
 /** Control forms of a view: `if c { … } else if d { … } else { … }`, `for x in e { … }`, `loading … { … }`. Bare at block level, braced inside elements. */
 function parseControl(c: Cursor): Markup | null {

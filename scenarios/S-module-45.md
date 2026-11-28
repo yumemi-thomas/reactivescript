@@ -42,9 +42,9 @@ export default component App() {
 | instant | action | frame |
 | ------- | ------ | ----- |
 | 0 | mount | `` |
-| 1 | resolve "every:k" "asked" | `1&2 <a> 3 2 fine 0 s asked m1o` |
-| 2 | handler `log("mine")` | `1&2 <a> 3 2 fine 0 s asked mine m1o` |
-| 3 | handler `onSettled(str)` | `1&2 <a> 3 2 fine 0 s asked s m1o` |
+| 1 | resolve "every:k" "asked" | `1&2 <a> 3 2 fine 0 s asked m1 o` |
+| 2 | handler `log("mine")` | `1&2 <a> 3 2 fine 0 s asked mine m1 o` |
+| 3 | handler `onSettled(str)` | `1&2 <a> 3 2 fine 0 s asked s m1 o` |
 
 ## Rejected variants
 
