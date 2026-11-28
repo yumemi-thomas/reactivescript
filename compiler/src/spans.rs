@@ -52,7 +52,7 @@ impl Spans<'_> {
     fn decl(&mut self, d: &Decl, parent: Span) {
         let at = d.span();
         if !self.inside(at, parent, "declaration") {
-            self.bad(at, format!("a {} declaration has no span", d.to_json()["k"]));
+            self.bad(at, format!("a \"{}\" declaration has no span", d.kind()));
             return;
         }
         if at.line(self.src) != d.line() {

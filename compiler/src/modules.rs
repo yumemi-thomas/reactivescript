@@ -1183,7 +1183,7 @@ pub fn given(e: &Expr, look: &dyn Fn(&str) -> Option<Given>) -> Option<Given> {
 pub fn defaulted(e: &Expr, look: &dyn Fn(&str) -> Option<Given>) -> Option<Given> {
     let ExprKind::If { c, t, f } = &e.k else { return None };
     let ExprKind::Bin { op, l, r } = &c.k else { return None };
-    if op != "==" || !matches!(r.k, ExprKind::Lit(Lit::Undefined)) || l.to_json() != f.to_json() {
+    if op != "==" || !matches!(r.k, ExprKind::Lit(Lit::Undefined)) || **l != **f {
         return None;
     }
     let g = given(f, look).filter(|g| g.held())?;

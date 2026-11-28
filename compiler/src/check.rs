@@ -82,7 +82,13 @@ fn is_upper_tag(tag: &str) -> bool {
 }
 static ROW_WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^((?:io|pending|lane|fails\([^)]*\))\s+)+").unwrap());
 static DOLLAR_PARAM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\$\d+$").unwrap());
-static USE_JSON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#""k":"use","name":"([^"]+)""#).unwrap());
+/// The first context read in it, as written (`use c`): what a fn reaches that makes its call a region of its own.
+fn first_use<'a>(n: Node<'a>) -> Option<&'a str> {
+    if let Node::E(Expr { k: ExprKind::Use(c), .. }) = n {
+        return Some(c);
+    }
+    children(n, true).into_iter().find_map(first_use)
+}
 static AT_SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@\d+$").unwrap());
 
 /// `s.split(/\s+(?![^(]*\))/)`: whitespace runs, except those inside a parenthesis.
@@ -5786,8 +5792,7 @@ impl<'a> Checker<'a> {
             return *m == Some(true); // None: being decided (a cycle is not constant)
         }
         self.const_eqs.insert(s, None);
-        let text = e.to_json().to_string();
-        let mut ok = !["\"k\":\"await\"", "\"k\":\"latest\"", "\"k\":\"use\"", "\"k\":\"pre\""].iter().any(|k| text.contains(k));
+        let mut ok = !any_node(Node::E(e), &|n| matches!(n, Node::E(Expr { k: ExprKind::Await { .. } | ExprKind::Latest(_) | ExprKind::Use(_) | ExprKind::Pre { .. }, .. })));
         // RFC 14: a field read of an instance tracks (MO-10b), so an equation that reads one, or is bound to one, changes
         if ok && self.syms[s].via_field {
             ok = false;
@@ -6619,9 +6624,9 @@ impl<'a> Checker<'a> {
             }
         }
         free_names(tail, &bound, &mut names);
-        let text = serde_json::Value::Array(vec![decls_json(decls), tail.to_json()]).to_string();
-        if let Some(u) = USE_JSON.captures(&text) {
-            return Some(format!("use {}", &u[1]));
+        let first = decls.iter().map(Node::D).chain(std::iter::once(Node::E(tail))).find_map(first_use);
+        if let Some(u) = first {
+            return Some(format!("use {u}"));
         }
         for n0 in names {
             let n = strip_pre(&n0);

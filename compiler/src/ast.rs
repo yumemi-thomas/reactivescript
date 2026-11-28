@@ -18,13 +18,13 @@ pub enum Lit {
     Regex(String, String),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TplPart {
     Str(String),
     Expr(Expr),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Field {
     Kv { key: String, v: Expr },
     Spread(Expr),
@@ -65,6 +65,13 @@ pub struct Expr {
     pub k: ExprKind,
     pub span: Span,
 }
+/// Two expressions are the same when they are written the same, wherever: the span is left out (as `to_json` leaves it
+/// out), a statement's line in them is not (as it keeps it).
+impl PartialEq for Expr {
+    fn eq(&self, other: &Self) -> bool {
+        self.k == other.k
+    }
+}
 impl Expr {
     pub fn new(k: ExprKind, span: Span) -> Self {
         Expr { k, span }
@@ -75,7 +82,7 @@ impl Expr {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
     Lit(Lit),
     Id(String),
@@ -115,13 +122,13 @@ pub enum ExprKind {
     ServerFn { params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt> },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PathSeg {
     Name(String),
     Expr(Expr),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Target {
     pub name: String,
     pub path: Vec<PathSeg>,
@@ -143,7 +150,7 @@ pub struct Stmt {
     pub line: u32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum StmtKind {
     Write { target: Target, e: Expr },
     Let { name: String, e: Expr, ty: Option<String> },
@@ -158,6 +165,11 @@ pub enum StmtKind {
     Return(Option<Expr>),
     Try { body: Vec<Stmt>, catch_name: Option<String>, catch_classes: Option<Vec<String>>, handler: Option<Vec<Stmt>>, fin: Option<Vec<Stmt>> },
     Throw(Expr),
+}
+impl PartialEq for Stmt {
+    fn eq(&self, other: &Self) -> bool {
+        self.k == other.k && self.line == other.line
+    }
 }
 impl Stmt {
     pub fn kind(&self) -> &'static str {
@@ -311,6 +323,23 @@ impl Decl {
             | Decl::Server { span, .. }
             | Decl::Provide { span, .. }
             | Decl::Context { span, .. } => *span = to,
+        }
+    }
+    /// Its `k`, as `to_json` writes it.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Decl::Source { .. } => "source",
+            Decl::Eq { .. } => "eq",
+            Decl::Import { .. } => "import",
+            Decl::Error { .. } => "error",
+            Decl::TypeDecl { .. } => "typedecl",
+            Decl::Effect { .. } => "effect",
+            Decl::Fn { .. } => "fn",
+            Decl::Component { .. } => "component",
+            Decl::Action { .. } => "action",
+            Decl::Server { .. } => "server",
+            Decl::Provide { .. } => "provide",
+            Decl::Context { .. } => "context",
         }
     }
     /// The name a declaration binds (`"name" in d`): every kind but `import` and `effect`.
