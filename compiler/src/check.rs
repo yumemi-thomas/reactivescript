@@ -3733,7 +3733,7 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         // 07 CSS-2a
-        for (line, msg) in style_scope(&crate::ast::decls_json(&p.decls)) {
+        for (line, msg) in style_scope(&p.decls) {
             self.line = line;
             self.err("STYLE_SCOPE", "CSS-2a", msg);
         }
@@ -14363,76 +14363,59 @@ pub fn selector_names(css: &str) -> (std::collections::BTreeSet<String>, std::co
 
 /// 07 CSS-2a, STYLE_SCOPE: what a component's own markup holds, anywhere in it — the element types written in lowercase,
 /// the classes their `class` attributes give, and whether those are every class an element of it can have.
-fn view_names(d: &serde_json::Value) -> (HashSet<String>, HashSet<String>, bool) {
-    use serde_json::Value;
+fn view_names(d: &Decl) -> (HashSet<String>, HashSet<String>, bool) {
     fn words(s: &str) -> Vec<String> {
         s.split(crate::parse::js_ws).filter(|w| !w.is_empty()).map(String::from).collect()
     }
-    fn lits(e: &Value) -> Option<Vec<String>> {
-        let get = |k: &str| e.get(k).unwrap_or(&Value::Null);
-        match e.get("k").and_then(|k| k.as_str()) {
-            Some("lit") => match get("v") {
-                Value::String(s) => Some(words(s)),
-                Value::Bool(_) | Value::Null => Some(vec![]),
-                _ => None,
-            },
-            Some("tpl") => {
-                let ps = get("parts").as_array()?;
-                ps.iter().map(|p| p.as_str()).collect::<Option<Vec<&str>>>().map(|v| words(&v.concat()))
-            }
-            Some("if") => Some([lits(get("t"))?, lits(get("f"))?].concat()),
-            Some("bin") => {
-                let op = get("op").as_str().unwrap_or("");
-                if !matches!(op, "&&" | "||" | "??") {
-                    return None;
-                }
-                let r = lits(get("r"))?;
+    /// the classes an attribute's value gives, where every one is written: a string, a template of text, an arm of `?:`,
+    /// `&&` / `||` / `??` over them, an array of them, a record's keys
+    fn lits(e: &Expr) -> Option<Vec<String>> {
+        match &e.k {
+            ExprKind::Lit(Lit::Str(s)) => Some(words(s)),
+            ExprKind::Lit(Lit::Bool(_) | Lit::Null | Lit::Undefined) => Some(vec![]),
+            ExprKind::Lit(_) => None,
+            ExprKind::Tpl(ps) => ps.iter().map(|p| if let TplPart::Str(s) = p { Some(s.as_str()) } else { None }).collect::<Option<Vec<&str>>>().map(|v| words(&v.concat())),
+            ExprKind::If { t, f, .. } => Some([lits(t)?, lits(f)?].concat()),
+            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => {
+                let r = lits(r)?;
                 if op == "&&" {
                     return Some(r);
                 }
-                Some([lits(get("l"))?, r].concat())
+                Some([lits(l)?, r].concat())
             }
-            Some("arr") => get("items").as_array()?.iter().map(lits).collect::<Option<Vec<_>>>().map(|v| v.concat()),
-            Some("rec") => get("fields").as_array()?.iter().map(|f| f.get("key").and_then(|k| k.as_str()).map(words)).collect::<Option<Vec<_>>>().map(|v| v.concat()),
+            ExprKind::Arr(items) => items.iter().map(lits).collect::<Option<Vec<_>>>().map(|v| v.concat()),
+            ExprKind::Rec(fields) => fields.iter().map(|f| if let Field::Kv { key, .. } = f { Some(words(key)) } else { None }).collect::<Option<Vec<_>>>().map(|v| v.concat()),
             _ => None,
         }
     }
-    fn walk(v: &Value, tags: &mut HashSet<String>, classes: &mut HashSet<String>, known: &mut bool) {
-        match v {
-            Value::Array(xs) => xs.iter().for_each(|x| walk(x, tags, classes, known)),
-            Value::Object(o) => {
-                if o.get("k").and_then(|k| k.as_str()) == Some("el") {
-                    if let Some(tag) = o.get("tag").and_then(|t| t.as_str()).filter(|t| t.starts_with(|c: char| c.is_ascii_lowercase()) && !t.contains('.')) {
-                        tags.insert(tag.to_lowercase());
-                        for a in o.get("attrs").and_then(|a| a.as_array()).into_iter().flatten() {
-                            let name = a.get("name").and_then(|n| n.as_str()).unwrap_or("");
-                            if name == "..." {
-                                *known = false;
-                            }
-                            if name == "class" {
-                                match a.get("e").and_then(lits) {
-                                    Some(l) => classes.extend(l),
-                                    None => *known = false,
-                                }
-                            }
+    fn walk(n: Node, tags: &mut HashSet<String>, classes: &mut HashSet<String>, known: &mut bool) {
+        if let Node::M(Markup { kind: MarkupKind::El { tag, attrs, .. }, .. }) = n {
+            if tag.starts_with(|c: char| c.is_ascii_lowercase()) && !tag.contains('.') {
+                tags.insert(tag.to_lowercase());
+                for a in attrs {
+                    if a.name == "..." {
+                        *known = false;
+                    }
+                    if a.name == "class" {
+                        match lits(&a.e) {
+                            Some(l) => classes.extend(l),
+                            None => *known = false,
                         }
                     }
                 }
-                o.values().for_each(|x| walk(x, tags, classes, known));
             }
-            _ => {}
         }
+        children(n, true).into_iter().for_each(|c| walk(c, tags, classes, known));
     }
     let (mut tags, mut classes, mut known) = (HashSet::new(), HashSet::new(), true);
-    walk(d, &mut tags, &mut classes, &mut known);
+    walk(Node::D(d), &mut tags, &mut classes, &mut known);
     (tags, classes, known)
 }
 
 /// 07 CSS-2a, STYLE_SCOPE: a component's stylesheet that names a class or an element type its own markup does not have,
 /// and another component of the module does — a rule that styles nothing, since that component is its own view (CSS-2).
 /// Each as `(line, message)`, in the module's order. `ref/src/style.ts` `styleScope`.
-fn style_scope(decls: &serde_json::Value) -> Vec<(i64, String)> {
-    use serde_json::Value;
+fn style_scope(decls: &[Decl]) -> Vec<(i64, String)> {
     struct C {
         name: String,
         line: i64,
@@ -14441,16 +14424,16 @@ fn style_scope(decls: &serde_json::Value) -> Vec<(i64, String)> {
         classes: HashSet<String>,
         known: bool,
     }
-    fn collect(ds: &Value, out: &mut Vec<C>) {
-        for d in ds.as_array().into_iter().flatten() {
-            if d.get("k").and_then(|k| k.as_str()) == Some("component") {
-                let st = d.get("view").and_then(|v| v.as_array()).into_iter().flatten().find(|m| m.get("k").and_then(|k| k.as_str()) == Some("style"));
+    fn collect(ds: &[Decl], out: &mut Vec<C>) {
+        for d in ds {
+            if let Decl::Component { name, view, line, .. } = d {
+                let st = view.iter().find_map(|m| if let MarkupKind::Style(css) = &m.kind { Some((m, css)) } else { None });
                 let (tags, classes, known) = view_names(d);
-                let line = st.and_then(|m| m.get("line")).and_then(|l| l.as_i64()).or_else(|| d.get("line").and_then(|l| l.as_i64())).unwrap_or(0);
-                out.push(C { name: d.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string(), line, css: st.and_then(|m| m.get("css")).and_then(|c| c.as_str()).map(String::from), tags, classes, known });
+                let line = st.and_then(|(m, _)| m.line).unwrap_or(*line) as i64;
+                out.push(C { name: name.clone(), line, css: st.map(|(_, css)| css.clone()), tags, classes, known });
             }
-            if let Some(inner) = d.get("decls").filter(|x| x.is_array()) {
-                collect(inner, out);
+            if let Decl::Component { decls, .. } | Decl::Fn { decls, .. } = d {
+                collect(decls, out);
             }
         }
     }
