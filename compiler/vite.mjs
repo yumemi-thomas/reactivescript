@@ -56,6 +56,7 @@ const { app } = createRequire(import.meta.url)("./index.js");
 const DEP = "rx-dep";
 const LIB = "rx-lib";   // CP-4d: a JS module imports an .rx module's components: `import { PersonCard } from "./pages.rx?rx-lib"`
 const PAGE = "rx-page";   // CP-4d: … and a route file's page, the module's default component: `import Person from "./routes/people.rx?rx-page"`
+const PICK = "pick";   // CP-4d: … and of a page, its records alone (`?rx-page?pick=route`, as filesystem-routing writes a route's record)
 // the page each code points to: the package's copy (scripts/guide.mjs), else the repository's
 const GUIDE = [path.join(path.dirname(fileURLToPath(import.meta.url)), "guide/diagnostics.md"), path.join(path.dirname(fileURLToPath(import.meta.url)), "../guide/diagnostics.md")].find(existsSync)
   ?? "https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md";
@@ -353,8 +354,8 @@ export default function rx(options = {}) {
   const withPages = (hosts, root) => options.pages?.length ? [...new Set([...hosts, ...pagesUnder(root).filter(existsSync).flatMap(f => [...keysOf(f, root)])])].sort() : hosts;
   const hostsNow = () => options.wholeProgram ? withPages(hostsUnder(lastRoot ?? process.cwd(), options.alias, options.hostRoots), lastRoot ?? process.cwd()) : [];
   const fresh = (b, hosts = hostsNow()) => [...b.stamps].every(([f, t]) => mtime(f) === t) && b.hosts.join("\0") === hosts.join("\0");
-  function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow(), devRoot = undefined) {
-    const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}\0${devRoot ?? ""}`;
+  function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow(), devRoot = undefined, pick = []) {
+    const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}\0${devRoot ?? ""}\0${pick.join(",")}`;
     const prior = builds.get(key);
     // a failed build's stamps miss what it failed to find (MO-6 names the importer), so it is never reused
     if (prior?.out.modules && fresh(prior, hosts)) return prior;
@@ -372,13 +373,14 @@ export default function rx(options = {}) {
     // E-5a: `rx({ wholeProgram: true })` checks a build as the whole program, counting every module a JS host imports with
     // ?rx-lib as applied from outside; off by default, so a build and the editor (per module) agree
     // 14 DEV-1a: `devRoot`, a development build (each source created under its key, its module relative to the root)
-    const out = JSON.parse(options.wholeProgram ? app(entry, target, moduleName, spa, lib, true, hosts, false, devRoot) : devRoot ? app(entry, target, moduleName, spa, lib, false, [], false, devRoot) : app(entry, target, moduleName, spa, lib));
+    // CP-4d: `pick`, a route-only module of the page (its records alone, `?pick=route`)
+    const out = JSON.parse(options.wholeProgram ? app(entry, target, moduleName, spa, lib, true, hosts, false, devRoot, pick) : app(entry, target, moduleName, spa, lib, false, [], false, devRoot, pick));
     if (out.modules) out.modules = Object.fromEntries(Object.entries(out.modules).map(([p, m]) => [path.resolve(p), m]));
     // what the build was made from: its modules, and every file the crate read or looked for (`asked`: declarations, a
     // package.json, and where a declaration would be, MO-8k), so an edited or added `.d.rx` makes it stale as an edited
     // module does; a file that is not there is stamped so, and appearing changes it
     const files = [...new Set([...(out.modules ? Object.keys(out.modules) : out.diagnostics ? [entry, ...out.diagnostics.map(d => d.file)] : [entry]), ...(out.asked ?? []).map(f => path.resolve(f))])];
-    const b = { entry, target, moduleName, spa, lib, devRoot, out, hosts, stamps: new Map(files.map(f => [f, mtime(f)])) };
+    const b = { entry, target, moduleName, spa, lib, devRoot, pick, out, hosts, stamps: new Map(files.map(f => [f, mtime(f)])) };
     builds.set(key, b);
     return b;
   }
@@ -391,7 +393,7 @@ export default function rx(options = {}) {
     throw new Error(`HOST_VIEW_STALE [MO-14g] ${H.message(file, d)}\n\nHOST_VIEW_STALE: why, and the fix — ${GUIDE}#host_view_stale`);
   }
   const built = (file, target, moduleName, spa, devRoot) =>
-    [...builds.values()].filter(b => b.target === target && b.moduleName === moduleName && b.spa === spa && b.devRoot === devRoot && b.out.modules?.[file]);
+    [...builds.values()].filter(b => b.target === target && b.moduleName === moduleName && b.spa === spa && b.devRoot === devRoot && !b.pick?.length && b.out.modules?.[file]);
   /** A dependency: from a build of a program that has it, rebuilt if that program changed. */
   function containing(file, target, moduleName, spa, root, hosts = hostsNow(), devRoot = undefined) {
     const has = built(file, target, moduleName, spa, devRoot);
@@ -460,6 +462,12 @@ export default function rx(options = {}) {
       // CP-4d: a page by its query, or — imported with none — by `rx({ pages })`: a root a JS host names as a file
       const page = query.has(PAGE) || (!dep && !query.has(LIB) && !!options.pages?.length && pagesUnder(path.resolve(root ?? lastRoot ?? process.cwd())).includes(real(file)));
       const lib = page || query.has(LIB);
+      // CP-4d (2026-11-29): a route-only module — the names a file-based router picks of a page (filesystem-routing writes
+      // `x.rx?rx-page?pick=route` for a route's record, SolidStart's `?pick=route`): the page's exported records alone, so
+      // that the route tree, which the entry holds, does not bring every page's components with it. Its default and its
+      // stylesheet (`pick=default`, `$css`) are the page's module, whole
+      const picks = moduleId.includes("?") ? new URLSearchParams(moduleId.slice(moduleId.indexOf("?") + 1).replaceAll("?", "&")).getAll(PICK) : [];
+      const routeOnly = page && picks.length && picks.every(p => p !== "default" && p !== "$css") ? picks : [];
       let typeOutcome = null;
       if (typed() && !dep) {
         const key = projectKey(file);
@@ -474,7 +482,7 @@ export default function rx(options = {}) {
       // browser's build is a development build: its sources keyed (DEV-2), its entry a hot boundary (DEV-3a). The server's
       // build is the production lowering, also under the dev server (DEV-4)
       const devRoot = target !== "ssr" && (hot ?? (serving && !!solid.dev)) ? posix(path.resolve(root ?? lastRoot ?? process.cwd())) : undefined;
-      const { entry, out } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts, devRoot) : build(file, target, moduleName, spa, lib, hosts, devRoot);
+      const { entry, out } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts, devRoot) : build(file, target, moduleName, spa, lib, hosts, devRoot, routeOnly);
       // a declaration the program read is watched as its modules are: fixing a row re-checks the program, also after it
       // failed (so before any error below is thrown). One that is not there yet (rx-types/, beside a JS module) cannot be
       // watched: the dev server resolves what a module watches and refuses a path with no file, and Rolldown's
@@ -505,7 +513,7 @@ export default function rx(options = {}) {
       // once and names nothing. The name has the way the module is imported in it (a dependency, `?rx-lib`, `?rx-page`):
       // those are three modules to a bundler, with an instance each (CP-4d), and the dev server keeps to that.
       const keyed = (code, fn) => solid.dev && /^export (?:default )?function (?:module|__rxModule)\(/m.test(code)
-        ? `${code}\n${fn}.__rxKey = ${JSON.stringify(`${path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/")}?${page ? PAGE : lib ? LIB : DEP}#${createHash("sha1").update(m.code).digest("hex").slice(0, 12)}`)};\n` : code;
+        ? `${code}\n${fn}.__rxKey = ${JSON.stringify(`${path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/")}?${routeOnly.length ? `${PAGE}&${PICK}=${routeOnly.join(",")}` : page ? PAGE : lib ? LIB : DEP}#${createHash("sha1").update(m.code).digest("hex").slice(0, 12)}`)};\n` : code;
       const libName = JSON.stringify(path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/"));
       // CP-4d (2026-11-25): … and its exported records of functions (`export route = { loader: …, validateSearch: … }`),
       // each a plain record to JavaScript — what a file-based router spreads into the route it makes of the file. Each
@@ -520,6 +528,9 @@ export default function rx(options = {}) {
       // CP-4d: a route file's page (`?rx-page`) — the default export is the module's default component, bound as the named
       // ones are (a file-based router imports a route file for its default export); the module itself is `__rxModule`.
       // The compiled module's own line is rewritten in place, so the source map's lines still hold.
+      // CP-4d: a route-only module exports its records alone (the module itself is its default, as a library's), and a
+      // picked name the page does not export as `undefined`: a route with no record, as the router reads one
+      if (routeOnly.length && file === entry) return { code: keyed(guard(tagDeps(m.code)) + named + routeOnly.filter(n => !(n in (out.records ?? {}))).map(n => `export const ${n} = undefined;\n`).join(""), "module"), map: m.map, css: m.css ?? "" };
       if (page && file === entry) {
         if (!out.page) throw new Error(`${path.relative(process.cwd(), file)} is imported as a route file's page (?rx-page) and has no default component: write \`export default component Page() { … }\` (11 CP-4d)`);
         const code = guard(tagDeps(m.code)).replace(/^export default function module\(/m, "export function __rxModule(");

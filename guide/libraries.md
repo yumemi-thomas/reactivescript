@@ -698,9 +698,12 @@ whole-program build, since JavaScript may render that one anywhere.
   `$$route: undefined` leaves out what a route file exports for the router besides its page: a page with
   `export route = { preload: (args: RoutePreloadFuncArgs) => getPerson(args.params.id ?? "") }` needs
   `$$route: { src: \`${src}?rx-page\`, pick: ["route"] }`, or its preload is dropped without a word (a newcomer's port,
-  2026-11-29). The record is the page module's own export (CP-4d), so the page's module is then in the chunk that holds
-  the routes — 2.5 kB more in that port's entry; SolidStart's `?pick=route`, a route module without its page, has no
-  `.rx` equivalent yet.
+  2026-11-29). That asks for the route file's record alone, as SolidStart's `?pick=route` does: a route-only module of
+  the page, the record and the fns, types and imports it names, without the page's components, which stay in the page's
+  own chunk (spec/11 CP-4d; the HackerNews port's client entry 18.85 kB with the whole page, 13.63 kB with the record
+  alone). A route file with no `route` gives the router none, so the same `toRoute` serves every file. The record is a
+  module of its own, so it names nothing the page's instance holds — a source, an equation, a server fn of the page:
+  call what it needs from a module of its own (`../api.rx`), which is one instance for the record and the page.
 
   `host.d.rx` imports each route file's page by its name (`import { Person } from "./routes/(app)/people/[id].rx"`).
   With the declaration there, a route file's default component is not a mounted view: it is the host's to render.

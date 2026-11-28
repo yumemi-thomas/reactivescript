@@ -68,6 +68,77 @@ pub fn app_with(entry: &str, target: Target, module_name: &str, spa: bool, libra
 /// 14 DEV-1a: `app_with`, as a development build when `dev` is the project root the keys' modules are relative to.
 #[allow(clippy::too_many_arguments)]
 pub fn app_dev(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>) -> Value {
+    app_full(entry, target, module_name, spa, library, whole, hosts, unchecked, dev, &[])
+}
+
+/// CP-4d (2026-11-29): a route-only module of a page — what a file-based router asks for a route's record apart from its
+/// page (`x.rx?rx-page&pick=route`, SolidStart's `?pick=route`), so that the route tree, which every page's record is in,
+/// does not bring each page's components into the entry. The entry keeps the exported records `pick` names, the fns and
+/// types they name, and the names of its imports they name (read off their text: a written type names an import too);
+/// nothing else of it is compiled, and its components are left to the page's own module; a name it does not declare is
+/// none (the Vite plugin exports it `undefined`, a route with no record). A record that names anything
+/// else of the module — a source, an equation, a server fn, an error class, a context, a component — is refused: the
+/// route-only module is a JavaScript module of its own, with an instance of its own, and that is the page's.
+fn pick_records(set: &mut crate::modules::ModuleSet, pick: &[String]) -> Result<(), String> {
+    use crate::ast::{Decl, ExprKind, Field};
+    use std::collections::HashSet;
+    let entry = set.entry.clone();
+    let text = set.sources.get(&entry).cloned().unwrap_or_default();
+    let words = |d: &Decl| -> HashSet<String> {
+        let sp = d.span();
+        let t = text.get(sp.start as usize..sp.end as usize).unwrap_or("");
+        t.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).filter(|w| !w.is_empty()).map(String::from).collect()
+    };
+    let p = set.programs.get_mut(&entry).ok_or_else(|| format!("{entry}: not loaded"))?;
+    let mut keep: HashSet<String> = HashSet::new();
+    let mut named: HashSet<String> = HashSet::new();
+    for name in pick {
+        let record = p.decls.iter().find(|d| matches!(d, Decl::Eq { name: n, exported: true, e, .. } if n == name && matches!(&e.k, ExprKind::Rec(fs) if !fs.is_empty() && fs.iter().all(|f| matches!(f, Field::Kv { v, .. } if matches!(v.k, ExprKind::Fn { .. }))))));
+        let Some(d) = record else {
+            // (a page with no record: the router reads none, as the route-only module answers `undefined` for it)
+            if p.decls.iter().any(|d| d.name() == Some(name.as_str()) && !matches!(d, Decl::Import { .. })) {
+                return Err(format!("{name} is picked (`?pick={name}`), and the module's {name} is no exported record of functions: `export {name} = {{ preload: (args) => … }}` (11 CP-4d)"));
+            }
+            continue;
+        };
+        keep.insert(name.clone());
+        named.extend(words(d));
+    }
+    loop {
+        let mut more = false;
+        for d in &p.decls {
+            let Some(n) = d.name() else { continue };
+            if matches!(d, Decl::Import { .. }) || keep.contains(n) || !named.contains(n) {
+                continue;
+            }
+            match d {
+                Decl::Fn { .. } | Decl::TypeDecl { .. } => {}
+                _ => return Err(format!("the record {} names {n}, which is the page's (its instance holds it): a route-only module (`?pick=…`) takes the record's own fns and imports alone — import {n} from a module of its own, or import the page whole (`?rx-page`) (11 CP-4d)", pick.join(", "))),
+            }
+            keep.insert(n.to_string());
+            named.extend(words(d));
+            more = true;
+        }
+        if !more {
+            break;
+        }
+    }
+    p.decls.retain_mut(|d| match d {
+        Decl::Import { names, ns, .. } => {
+            names.retain(|x| named.contains(&x.alias));
+            !names.is_empty() || ns.as_ref().is_some_and(|n| named.contains(n))
+        }
+        d => d.name().is_some_and(|n| keep.contains(n)),
+    });
+    p.view.clear();
+    // MO-14: the host's view places the page's components, which the page's own module is checked under
+    set.host = None;
+    Ok(())
+}
+
+/// `app_dev`, with `pick`: a route-only module of the entry (`pick_records`).
+#[allow(clippy::too_many_arguments)]
+pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>, pick: &[String]) -> Value {
     // module keys are POSIX paths (`modules::join_path`); Windows takes `D:/a/b.rx` as it takes `D:\a\b.rx`
     let entry = &entry.replace('\\', "/");
     // every file the program was read from or looked for (its modules, each declaration and package.json, and where a
@@ -81,13 +152,17 @@ pub fn app_dev(entry: &str, target: Target, module_name: &str, spa: bool, librar
         if read_disk(entry).is_none() {
             return Err(json!({ "error": format!("{entry}: no such file") }));
         }
-        let set = load_modules(entry, &read_noting).map_err(|e| {
+        let mut set = load_modules(entry, &read_noting).map_err(|e| {
             // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
             let file = e.2.clone().unwrap_or_else(|| entry.to_string());
             let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
             d["msg"] = json!(crate::serve::parse_message(&e));
             json!({ "diagnostics": [d] })
         })?;
+        if !pick.is_empty() {
+            pick_records(&mut set, pick).map_err(|e| json!({ "error": format!("{entry}: {e}") }))?;
+        }
+        let set = set;
         let hosts: Vec<String> = hosts.iter().map(|h| h.replace('\\', "/")).collect();
         let hosts = crate::modules::hosts_as_keys(&set, &hosts); // E-5a: a host is the module whose real path is its own
         let checked = if whole { crate::check::check_modules_hosts(&set, spa, true, &hosts) } else { check_modules(&set, spa) };

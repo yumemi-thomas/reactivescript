@@ -141,6 +141,9 @@ export userQ = query(server fn (id: string) {
 `;
 const QPAGE = `import { useParams } from "@solidjs/router"
 import { userQ } from "../../../users.rx"
+export route = {
+  preload: (args: { params: { id?: string } }) => userQ(args.params.id ?? "")
+}
 export default component QPage() {
   params = useParams()
   user = await userQ(params.id ?? "")
@@ -165,7 +168,9 @@ function startApp(name, on) {
   const layout = at("routes/(app).rx");
   writeFileSync(layout, readFileSync(layout, "utf8").replace(/<nav>.*<\/nav>/, LINKS));
   const config = path.join(dir, "vite.config.ts");
-  writeFileSync(config, linkedSolid(readFileSync(config, "utf8").replace("solid({ ssr: true,", on ? "solid({ ssr: true, serverFunctions: true," : "solid({ ssr: true,")));
+  // 11 CP-4d: each route's record picked apart from its page (`?rx-page?pick=route`, as SolidStart's `?pick=route`): the
+  // route-only module, its records alone; a page with none answers undefined
+  writeFileSync(config, linkedSolid(readFileSync(config, "utf8").replace("solid({ ssr: true,", on ? "solid({ ssr: true, serverFunctions: true," : "solid({ ssr: true,").replace("$$route: undefined", () => "$$route: { src: `${src}?rx-page`, pick: [\"route\"] }")));
   // MO-14g: the host's declaration follows the routes directory
   const d = spawnSync(process.execPath, [path.join(ws, "node_modules/@reactivescript/language-server/bin/declare.js"), "--host", "--sync", "src/host.d.rx"], { cwd: dir, encoding: "utf8" });
   if (d.status !== 0) throw new Error(`rx-declare --host --sync: ${d.stdout}${d.stderr}`);
@@ -220,6 +225,13 @@ try {
     const shipped = client.filter(f => { const t = readFileSync(f, "utf8"); return t.includes("SECRET_FIELD") || t.includes("would run in the browser: turn on Solid's server-function pass") || /function\*\s*\(\s*\w*\$?id\b[\s\S]{0,200}dbSave/.test(t); });
     check("the client's files hold no server fn body and nothing of the server-only database", client.length > 0 && shipped.length === 0, shipped.map(f => path.relative(dir, f)));
     check("the server's build holds the bodies", files(path.join(dir, "dist/server")).some(f => readFileSync(f, "utf8").includes("SECRET_FIELD")), "");
+    // 11 CP-4d: the route tree is loaded with the entry, with each page's record; the pages are not — what the client's
+    // entry imports statically, file by file (a dynamic import is a page's chunk)
+    const assets = path.join(dir, "dist/client/assets"), loaded = new Set(), todo = readdirSync(assets).filter(f => /entry-client.*\.js$/.test(f));
+    while (todo.length) { const f = todo.pop(); if (loaded.has(f)) continue; loaded.add(f); for (const m of readFileSync(path.join(assets, f), "utf8").matchAll(/(?:^|[;\n}])\s*(?:import|export)\s*(?:[^"'();]*?from\s*)?["']\.\/([^"']+\.js)["']/g)) todo.push(m[1]); }
+    const withEntry = [...loaded].map(f => readFileSync(path.join(assets, f), "utf8")).join("\n");
+    check("the client's entry loads the /q page's record (its preload over the router's cache)", /preload/.test(withEntry) && /userQ/.test(withEntry), [...loaded]);
+    check("…and none of a page: the record is a route-only module of it (?rx-page?pick=route)", loaded.size > 1 && !/quser|class="role"|status: /.test(withEntry), [...loaded]);
   }
   {
     // a fresh server: the first page it renders has no server fn; the user page is reached by a link

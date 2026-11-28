@@ -123,3 +123,41 @@ fn check_reports_every_module_past_a_parse_error() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("UNBOUND"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 11 CP-4d (2026-11-29): a route-only module of a page (`rxc app page.rx --pick route`, what `?rx-page?pick=route` asks
+/// of the Vite plugin): the record and what it names, and nothing of the page's components or the modules only they
+/// import; a record that names the page's state is refused, since the route-only module is an instance of its own.
+#[test]
+fn a_route_only_module_holds_the_record_and_what_it_names() {
+    let rxc = env!("CARGO_BIN_EXE_rxc");
+    let dir = std::env::temp_dir().join(format!("rxc-pick-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("card.rx"), "export component Card(props: { t: string }) {\n  <p class=\"card-only\">{props.t}</p>\n}\n").unwrap();
+    std::fs::write(dir.join("load.rx"), "export fn load(id: string): string => `item ${id}`\n").unwrap();
+    let page = |record: &str| format!("import {{ Card }} from \"./card.rx\"\nimport {{ load }} from \"./load.rx\"\ntype Args = {{ params: {{ id?: string }} }}\nfn idOf(a: Args): string => a.params.id ?? \"\"\nsource seen := 0\n{record}\nexport default component Page() {{\n  <Card t=\"page-only\" />\n}}\n");
+    std::fs::write(dir.join("page.rx"), page("export route = {\n  preload: (a: Args) => load(idOf(a))\n}")).unwrap();
+    let file = dir.join("page.rx");
+    let out = Command::new(rxc).args(["app", file.to_str().unwrap(), "--pick", "route"]).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stdout)));
+    let code = v["modules"].as_object().and_then(|m| m.iter().find(|(k, _)| k.ends_with("/page.rx"))).map(|(_, m)| m["code"].as_str().unwrap().to_string()).unwrap_or_else(|| panic!("{v}"));
+    assert!(code.contains("\"preload\"") && code.contains("v$idOf") && code.contains("load.rx"), "{code}");
+    assert!(!code.contains("card.rx") && !code.contains("page-only") && !code.contains("v$seen") && !code.contains("Page"), "{code}");
+    assert_eq!(v["records"], serde_json::json!({ "route": ["preload"] }));
+    // the whole page, for the control: its components and their module are there
+    let whole = Command::new(rxc).args(["app", file.to_str().unwrap(), "--lib"]).output().unwrap();
+    let w = String::from_utf8_lossy(&whole.stdout);
+    assert!(w.contains("page-only") && w.contains("card.rx"), "{w}");
+    // a record that names the page's state is refused
+    std::fs::write(dir.join("page.rx"), page("export route = {\n  preload: (a: Args) => load(`${idOf(a)} ${seen}`)\n}")).unwrap();
+    let out = Command::new(rxc).args(["app", file.to_str().unwrap(), "--pick", "route"]).output().unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("names seen, which is the page's"), "{s}");
+    // a name of the page's that is no record is refused; one it does not declare is none (the plugin exports it undefined)
+    let out = Command::new(rxc).args(["app", file.to_str().unwrap(), "--pick", "idOf"]).output().unwrap();
+    assert!(String::from_utf8_lossy(&out.stdout).contains("idOf is no exported record"), "{}", String::from_utf8_lossy(&out.stdout));
+    let out = Command::new(rxc).args(["app", file.to_str().unwrap(), "--pick", "loader"]).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["records"], serde_json::json!({}), "{v}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

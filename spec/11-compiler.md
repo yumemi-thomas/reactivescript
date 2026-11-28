@@ -376,6 +376,36 @@ record argued each way; this is the decision.
   `compiler/test/vite.mjs` (`records`); `bench/tasks/router-rx-routes`
   (a loader and a validated search, three type probes, three variants).
 
+  *A route's record apart from its page (2026-11-29).* A file-based
+  router builds its tree from every route's record when the app starts,
+  and loads a page when it is shown; SolidStart asks a route file for its
+  record alone (`?pick=route`), so that the tree in the entry holds no
+  page. filesystem-routing writes the same for an `.rx` route file
+  (`$$route: { src: \`${src}?rx-page\`, pick: ["route"] }` asks for
+  `x.rx?rx-page?pick=route`), and the plugin compiles it as a
+  **route-only module**: the exported records picked, the fns and types
+  of the module they name, and the module's imports they name, read off
+  their text — nothing else, so neither a component of the page nor a
+  module only its components import. A name picked that the module does
+  not declare is `undefined` (a route with no record, as the router reads
+  one), so one `toRoute` serves every route file; one that is not an
+  exported record of functions is an error. The route-only module is a
+  JavaScript module of its own, with an instance of its own (MO-13e), so
+  a record that names anything of the page that an instance holds — a
+  source, an equation, a server fn, an error class, a context, a
+  component — is refused, naming it: import it from a module of its own,
+  or the page whole (`?rx-page`, the record then in the page's instance).
+  What the record calls of another `.rx` module (`./api.rx`'s
+  `getStories`) is that module's, one instance in the app as for the
+  page. `rxc app page.rx --pick route`, `app(…, pick)` in the Node-API
+  build. Measured on the HackerNews port (the same tree, its client entry
+  chunk): the whole page with its record 18.85 kB (gzip 6.77), the
+  route-only module 13.63 kB (5.29), no record at all 12.55 kB (5.03).
+  `compiler/tests/cli.rs` (the record and what it names, no component;
+  a record that names the page's state refused), `compiler/test/server-fns.mjs`
+  (start mode, every route picked: the entry loads the record of `/q`
+  and none of a page, and each page is served).
+
   *Solid's start mode (2026-11-24).* `@solidjs/vite-plugin` 3 has Start as
   a mode of the plugin — `solid({ start: true, ssr: true })` — which owns
   the entries, the dev server's render and the build: an app is its root

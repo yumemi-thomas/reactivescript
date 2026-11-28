@@ -364,14 +364,16 @@ fn main() {
         "app" => {
             let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
             let Some(file) = args.get(1) else {
-                eprintln!("usage: rxc app app.rx [--target dom|ssr|universal] [--module-name name]");
+                eprintln!("usage: rxc app app.rx [--target dom|ssr|universal] [--module-name name] [--lib] [--pick record,…]");
                 std::process::exit(2);
             };
             let target = app::target(opt("--target").as_deref().unwrap_or("dom"));
             let module_name = opt("--module-name").unwrap_or_else(|| "@solidjs/web".into());
             let library = args.iter().any(|a| a == "--lib");   // CP-4d: the entry's exports, for a JS host
             let unchecked = args.iter().any(|a| a == "--unchecked");   // MO-14g: for the tool that asks a router's module for its routes
-            println!("{}", serde_json::to_string(&app::app_dev(&abs(file), target, &module_name, spa, library, false, &[], unchecked, dev_root(&args).as_deref())).unwrap());
+            // CP-4d: a route-only module of the entry, its records named (`--pick route`)
+            let pick: Vec<String> = opt("--pick").map(|p| p.split(',').map(String::from).collect()).unwrap_or_default();
+            println!("{}", serde_json::to_string(&app::app_full(&abs(file), target, &module_name, spa, library || !pick.is_empty(), false, &[], unchecked, dev_root(&args).as_deref(), &pick)).unwrap());
         }
         "check" | "model" => {
             let mut bad = 0;
