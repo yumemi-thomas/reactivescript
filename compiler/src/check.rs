@@ -3666,6 +3666,11 @@ impl<'a> Checker<'a> {
         self.guess_while_loading();
         self.kept_peek_check();
         self.named_lit_check();
+        // 07 CSS-2a
+        for (line, msg) in style_scope(&crate::ast::decls_json(&p.decls)) {
+            self.line = line;
+            self.err("STYLE_SCOPE", "CSS-2a", msg);
+        }
     }
     /// MO-11c (2026-11-25): the components in a literal bound to a name are values on a condition — every mention of the
     /// name is the whole value of a prop that holds components, it is given to one, and it is not exported. A mention is
@@ -14268,4 +14273,154 @@ fn disposer_paths(ss: &[Stmt], name: &str, mut named: bool) -> DisposerPaths {
 /// Whether a declared type is a function's.
 pub fn ty_fn(t: &str) -> bool {
     ty_step(t, &TStep::Call).is_some()
+}
+
+/// 07 CSS-2a, STYLE_SCOPE: the classes (`.x`) and element types (`td`) a stylesheet's selectors name, outside `:global(…)` —
+/// each rule's prelude (the text before its `{`, after a nested rule's `;`), an at-rule's left out. `ref/src/style.ts`.
+pub fn selector_names(css: &str) -> (std::collections::BTreeSet<String>, std::collections::BTreeSet<String>) {
+    static COMMENT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| crate::parse::js_regex(r"/\*[\s\S]*?\*/"));
+    static GLOBAL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| crate::parse::js_regex(r":global\([^)]*\)"));
+    static CLASS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| crate::parse::js_regex(r"\.(-?[A-Za-z_][\w-]*)"));
+    static TAG: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| crate::parse::js_regex(r"(?:^|[\s>+~,(])([A-Za-z][A-Za-z0-9-]*)"));
+    let (mut classes, mut tags) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    let src = COMMENT.replace_all(css, "");
+    let src = GLOBAL.replace_all(&src, " ");
+    let mut start = 0;
+    for (i, ch) in src.char_indices() {
+        if ch != '{' && ch != '}' {
+            continue;
+        }
+        let pre = crate::parse::js_trim(src[start..i].rsplit(';').next().unwrap_or("")).to_string();
+        start = i + 1;
+        if ch != '{' || pre.is_empty() || pre.starts_with('@') {
+            continue;
+        }
+        classes.extend(CLASS.captures_iter(&pre).map(|m| m[1].to_string()));
+        tags.extend(TAG.captures_iter(&pre).map(|m| m[1].to_lowercase()));
+    }
+    (classes, tags)
+}
+
+/// 07 CSS-2a, STYLE_SCOPE: what a component's own markup holds, anywhere in it — the element types written in lowercase,
+/// the classes their `class` attributes give, and whether those are every class an element of it can have.
+fn view_names(d: &serde_json::Value) -> (HashSet<String>, HashSet<String>, bool) {
+    use serde_json::Value;
+    fn words(s: &str) -> Vec<String> {
+        s.split(crate::parse::js_ws).filter(|w| !w.is_empty()).map(String::from).collect()
+    }
+    fn lits(e: &Value) -> Option<Vec<String>> {
+        let get = |k: &str| e.get(k).unwrap_or(&Value::Null);
+        match e.get("k").and_then(|k| k.as_str()) {
+            Some("lit") => match get("v") {
+                Value::String(s) => Some(words(s)),
+                Value::Bool(_) | Value::Null => Some(vec![]),
+                _ => None,
+            },
+            Some("tpl") => {
+                let ps = get("parts").as_array()?;
+                ps.iter().map(|p| p.as_str()).collect::<Option<Vec<&str>>>().map(|v| words(&v.concat()))
+            }
+            Some("if") => Some([lits(get("t"))?, lits(get("f"))?].concat()),
+            Some("bin") => {
+                let op = get("op").as_str().unwrap_or("");
+                if !matches!(op, "&&" | "||" | "??") {
+                    return None;
+                }
+                let r = lits(get("r"))?;
+                if op == "&&" {
+                    return Some(r);
+                }
+                Some([lits(get("l"))?, r].concat())
+            }
+            Some("arr") => get("items").as_array()?.iter().map(lits).collect::<Option<Vec<_>>>().map(|v| v.concat()),
+            Some("rec") => get("fields").as_array()?.iter().map(|f| f.get("key").and_then(|k| k.as_str()).map(words)).collect::<Option<Vec<_>>>().map(|v| v.concat()),
+            _ => None,
+        }
+    }
+    fn walk(v: &Value, tags: &mut HashSet<String>, classes: &mut HashSet<String>, known: &mut bool) {
+        match v {
+            Value::Array(xs) => xs.iter().for_each(|x| walk(x, tags, classes, known)),
+            Value::Object(o) => {
+                if o.get("k").and_then(|k| k.as_str()) == Some("el") {
+                    if let Some(tag) = o.get("tag").and_then(|t| t.as_str()).filter(|t| t.starts_with(|c: char| c.is_ascii_lowercase()) && !t.contains('.')) {
+                        tags.insert(tag.to_lowercase());
+                        for a in o.get("attrs").and_then(|a| a.as_array()).into_iter().flatten() {
+                            let name = a.get("name").and_then(|n| n.as_str()).unwrap_or("");
+                            if name == "..." {
+                                *known = false;
+                            }
+                            if name == "class" {
+                                match a.get("e").and_then(lits) {
+                                    Some(l) => classes.extend(l),
+                                    None => *known = false,
+                                }
+                            }
+                        }
+                    }
+                }
+                o.values().for_each(|x| walk(x, tags, classes, known));
+            }
+            _ => {}
+        }
+    }
+    let (mut tags, mut classes, mut known) = (HashSet::new(), HashSet::new(), true);
+    walk(d, &mut tags, &mut classes, &mut known);
+    (tags, classes, known)
+}
+
+/// 07 CSS-2a, STYLE_SCOPE: a component's stylesheet that names a class or an element type its own markup does not have,
+/// and another component of the module does — a rule that styles nothing, since that component is its own view (CSS-2).
+/// Each as `(line, message)`, in the module's order. `ref/src/style.ts` `styleScope`.
+fn style_scope(decls: &serde_json::Value) -> Vec<(i64, String)> {
+    use serde_json::Value;
+    struct C {
+        name: String,
+        line: i64,
+        css: Option<String>,
+        tags: HashSet<String>,
+        classes: HashSet<String>,
+        known: bool,
+    }
+    fn collect(ds: &Value, out: &mut Vec<C>) {
+        for d in ds.as_array().into_iter().flatten() {
+            if d.get("k").and_then(|k| k.as_str()) == Some("component") {
+                let st = d.get("view").and_then(|v| v.as_array()).into_iter().flatten().find(|m| m.get("k").and_then(|k| k.as_str()) == Some("style"));
+                let (tags, classes, known) = view_names(d);
+                let line = st.and_then(|m| m.get("line")).and_then(|l| l.as_i64()).or_else(|| d.get("line").and_then(|l| l.as_i64())).unwrap_or(0);
+                out.push(C { name: d.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string(), line, css: st.and_then(|m| m.get("css")).and_then(|c| c.as_str()).map(String::from), tags, classes, known });
+            }
+            if let Some(inner) = d.get("decls").filter(|x| x.is_array()) {
+                collect(inner, out);
+            }
+        }
+    }
+    let mut comps = vec![];
+    collect(decls, &mut comps);
+    let mut out = vec![];
+    for (i, c) in comps.iter().enumerate() {
+        let Some(css) = &c.css else { continue };
+        let (sc, st) = selector_names(css);
+        let others: Vec<&C> = comps.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, o)| o).collect();
+        let cls: Vec<&String> = if c.known { sc.iter().filter(|x| !c.classes.contains(*x) && others.iter().any(|o| o.classes.contains(*x))).collect() } else { vec![] };
+        let tgs: Vec<&String> = st.iter().filter(|x| !c.tags.contains(*x) && others.iter().any(|o| o.tags.contains(*x))).collect();
+        if cls.is_empty() && tgs.is_empty() {
+            continue;
+        }
+        let who: Vec<&str> = others.iter().filter(|o| cls.iter().any(|x| o.classes.contains(*x)) || tgs.iter().any(|x| o.tags.contains(*x))).map(|o| o.name.as_str()).collect();
+        let names: Vec<String> = cls.iter().map(|x| format!("`.{x}`")).chain(tgs.iter().map(|x| format!("`{x}`"))).collect();
+        let many = cls.len() + tgs.len() > 1;
+        out.push((c.line, format!(
+            "{} in {}'s <style> {} only what {} {}, and a component is its own view (CSS-2): {} nothing — move {} into {} own <style>, or give {} a class map (CSS-5)",
+            names.join(", "),
+            c.name,
+            if many { "name" } else { "names" },
+            who.join(" and "),
+            if who.len() > 1 { "render" } else { "renders" },
+            if many { "these rules style" } else { "the rule styles" },
+            if many { "them" } else { "it" },
+            if who.len() > 1 { "those components'".to_string() } else { format!("{}'s", who[0]) },
+            if who.len() > 1 { "them" } else { "it" },
+        )));
+    }
+    out
 }

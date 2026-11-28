@@ -511,6 +511,23 @@ component Card(props) {
   A component's body is its own view, with its own stylesheet or none.
   Children belong to the view that wrote them, wherever the component
   places them.
+- **CSS-2a (A rule for another component's elements) — 2026-11-28.** A
+  class (`.when`) or an element type (`td`) that a component's stylesheet
+  names, that the component's own markup does not have and another
+  component of the same module does, is `STYLE_SCOPE` (bin S): by CSS-2
+  that rule styles nothing, and CSS-3 prunes it without a word. Its own
+  markup is its view and every element written in it (an equation's
+  markup too); a part inside `:global(…)` is not judged, nor is an
+  at-rule's prelude. Where an element of the component computes its class
+  from what is not a literal (`class={kind}`, a spread), the classes it
+  may have are not known, and no class of that stylesheet is judged; its
+  element types still are. Only another component of the module is
+  looked at: a rule that names nothing anywhere is CSS-3's to prune, and
+  a rule for an imported component's elements is out of sight. The fix is
+  the rule in the other component's `<style>`, or a class map passed to
+  it (CSS-5). (solidjs/reactivescript#98 found it, a5e90309: our own
+  `examples/notes/ui.rx` had `td` and `.when` in NoteList's style, for
+  Row's elements; #98 judges classes only. S-surface-19.)
 - **CSS-3 (The stylesheet).** TSRX's engine, unchanged (`tsrx::style` in
   Solid's compiler; 11 CP-1d): selectors are scoped to the class
   (`tsrx-` and eight hex digits of the module, the style's position and its

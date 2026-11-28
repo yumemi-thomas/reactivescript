@@ -6,6 +6,7 @@ import { HARNESS, language, scalar, listOf } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import { hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
+import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
 import { closes, splitTop, fieldRows, instance, isGenerated, isViewType, type JsDecl, type Shape } from "./parse.ts";
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
@@ -974,6 +975,7 @@ class Checker {
     this.guessWhileLoading();
     this.keptPeekCheck();
     this.litCheck();
+    for (const [line, msg] of styleScope(p.decls)) { this.line = line; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
 
   // ---- R-11 (99): a computation that reads ahead beside a plain read of a value that can be held ----

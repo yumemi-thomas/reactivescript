@@ -2528,6 +2528,35 @@ export default component App() {
 }
 ```
 
+### STYLE_SCOPE
+
+A component is its own view (CSS-2): a rule in one component's `<style>` for the elements of another component of the
+file styles nothing. Move the rule into that component's own `<style>`, or pass it a class map (CSS-5).
+
+```rx before
+component Row() {
+  <li class="row">x</li>
+}
+export default component App() {
+  <style>
+    .row { color: red }
+  </style>
+  <ul><Row /></ul>
+}
+```
+
+```rx after
+component Row() {
+  <style>
+    .row { color: red }
+  </style>
+  <li class="row">x</li>
+}
+export default component App() {
+  <ul><Row /></ul>
+}
+```
+
 ## Types (`rx-tsc`, the editor)
 
 These come from the TypeScript layer, which checks the program's projection (13).

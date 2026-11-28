@@ -20,6 +20,8 @@
   it was `JS_LOCAL` on the `let`, and an action's was a bare `PARSE`.
 - **Changed: after an `await`, a handler's read of a source has its declared type** (13 TY-2a): a view branch
   (`{if detail != null { … }}`) no longer narrows it there, as the branch may be gone; before the `await` it still does.
+- **Added: `STYLE_SCOPE`** (07 CSS-2a): a component's `<style>` that names a class or an element type only another
+  component of the module has (a rule that styles nothing). `examples/notes/ui.rx` had two, moved into Row's style.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 
