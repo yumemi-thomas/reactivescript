@@ -648,6 +648,11 @@ export component Search(props: { start: boolean, q: string }) {
     equation of `T`, read without a call. Passed to a `ref` parameter, the
     accessor is passed as it is. `.rx` has no accessor type: `ref` is the one
     word for an accessor at the boundary, in either direction.
+    A call of it — `picker.files()`, `files()` after `files =
+    picker.files`, `count()` of a whole `ref` result — calls the value, and
+    is `REF_PART_CALLED` (2026-11-28; S-module-52). It was the type layer's
+    alone (rx-tsc in a production build), so a development build ran it to
+    a `TypeError`: the review of 25a35680 asked for it in `rxc check`.
   - A function part is told apart by what the row says of it (revised
     2026-11-26), read off the result where it is called or bound by a name,
     the same: one that answers nothing, or any promise, is io,

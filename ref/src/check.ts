@@ -3099,6 +3099,18 @@ class Checker {
     return undefined;
   }
   /** `field`: the member read of an identifier (`props.title`), for the model (CP-6). */
+  /** MO-10b (2026-11-28): a `ref` part of a result is read as the value its accessor answers, so a call of it — of the part
+   *  read off the result, or of a name bound to it — calls that value: REF_PART_CALLED. (A JavaScript fn that wants the
+   *  accessor is given the library's object whole.) */
+  private refCalled(e: Extract<Expr, { k: "call" }>, env: Env) {
+    const f = e.f; let what: string | undefined;
+    if (f.k === "id") { const s = env.lookup(f.name); if (s?.foreign === "ref" && s.kind !== "fn") what = f.name; }
+    else if ((f.k === "member" || f.k === "index") && f.o.k === "id") {
+      const sh = env.lookup(f.o.name)?.foreign; const key = f.k === "member" ? f.p : litKey(f.i);
+      if (sh && typeof sh === "object" && key !== undefined && ("items" in sh ? sh.items[Number(key)] : sh.fields.find(x => x[0] === key)?.[1]) === "ref") what = f.k === "member" ? `${f.o.name}.${f.p}` : `${f.o.name}[${key}]`;
+    }
+    if (what) this.err("REF_PART_CALLED", "MO-10b", `${what}() calls a \`ref\` part of a library's result, which .rx reads as the value its accessor answers: write \`${what}\` — the accessor is called where the part is read (a JavaScript fn that takes the accessor is given the library's object whole)`);
+  }
   private expr(e: Expr, env: Env, ctx: Ctx, field?: string): void {
     if (e.k === "fn") {
       if (this.updaters.has(e)) { this.exprK(e, env, ctx, field); return; }                // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
@@ -3162,6 +3174,7 @@ class Checker {
       case "arr": for (const x of e.items) if (x.k === "fn" && x.stmts) this.callbackFns.add(x); e.items.forEach(go); return;
       case "rec": for (const f of e.fields) if (!("spread" in f) && f.v.k === "fn" && f.v.stmts) this.callbackFns.add(f.v); for (const f of e.fields) go("spread" in f ? f.spread : f.v); return;
       case "call": {
+        this.refCalled(e, env);
         this.callMarks(e.f, e.args, env);
         // MO-8j (2026-11-26): an action or an io value given by name to what calls it while the call runs is called here,
         // as its closure `(x) => name(x)` is: the language's own methods and functions that call what they are given, and a

@@ -15,6 +15,12 @@
   row's word.
 - **Fixed: a record written one field to a line is read field by field** (09 MO-8x): a line break ends a member as in
   TypeScript; the crate's `rows` read such a record as one field and dropped its callbacks.
+- **Added: `REF_PART_CALLED`** (09 MO-10b): a call of a `ref` part (`picker.files()`), or of a name bound to one, is
+  refused by `rxc check`. **Migration:** a declaration whose result was the library's type read as one value
+  (`createFilePicker(): FilePicker`) and is now written by its parts (`{ files: ref UploadFile[]; … }`) reads each
+  `ref` part as its value: write `picker.files`, not `picker.files()`. Only the type layer said so before, in a
+  production build; a development build crashed. A JavaScript fn that takes the accessor is given the library's object
+  whole (`describe(picker)` stays as it is). Every `.d.rx` and program in this repository already reads them so.
 
 **Development builds: keys and hot replacement** (spec/14; solidjs/reactivescript#99 and #100's ideas, re-implemented)
 

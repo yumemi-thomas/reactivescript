@@ -3627,6 +3627,35 @@ impl<'a> Checker<'a> {
         })
     }
 
+    /// MO-10b (2026-11-28): a `ref` part of a result is read as the value its accessor answers, so a call of it — of the
+    /// part read off the result, or of a name bound to it — calls that value: REF_PART_CALLED. `ref/src/check.ts` `refCalled`.
+    fn ref_called(&mut self, f: &Expr, env: EId) {
+        let what = match &f.k {
+            ExprKind::Id(n) => self.lookup(env, n).filter(|&s| self.syms[s].foreign == Some(FShape::Part(Part::Ref)) && self.syms[s].kind != SymKind::Fn).map(|_| n.clone()),
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => {
+                let ExprKind::Id(on) = &o.k else { return };
+                let key = match &f.k {
+                    ExprKind::Member { p, .. } => Some(p.clone()),
+                    ExprKind::Index { i, .. } => lit_key(i),
+                    _ => None,
+                };
+                let sh = self.lookup(env, on).and_then(|s| self.syms[s].foreign.clone());
+                let part = match (&sh, &key) {
+                    (Some(FShape::Items(items)), Some(k)) => k.parse::<usize>().ok().and_then(|i| items.get(i).copied()),
+                    (Some(FShape::Fields(fields)), Some(k)) => fields.iter().find(|x| &x.0 == k).map(|x| x.1),
+                    _ => None,
+                };
+                (part == Some(Part::Ref)).then(|| match &f.k {
+                    ExprKind::Member { p, .. } => format!("{on}.{p}"),
+                    _ => format!("{on}[{}]", key.clone().unwrap_or_default()),
+                })
+            }
+            _ => None,
+        };
+        if let Some(w) = what {
+            self.err("REF_PART_CALLED", "MO-10b", format!("{w}() calls a `ref` part of a library's result, which .rx reads as the value its accessor answers: write `{w}` — the accessor is called where the part is read (a JavaScript fn that takes the accessor is given the library's object whole)"));
+        }
+    }
     pub fn run(&mut self, p: &'a Program) {
         self.nss = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
         let tree = p.to_json();
@@ -8783,6 +8812,7 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Call { f, args, .. } => {
+                self.ref_called(f, env);
                 self.call_marks(f, args, env);
                 // MO-8j (2026-11-26): an action or an io value given by name to what calls it while the call runs is called
                 // here, as its closure `(x) => name(x)` is: the language's own methods and functions that call what they are

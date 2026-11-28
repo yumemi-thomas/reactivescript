@@ -2165,6 +2165,37 @@ export default component App() {
 
 ## Modules
 
+### REF_PART_CALLED
+
+A result whose row reads it by its parts gives you each `ref` part as the value its accessor answers (09 MO-10b): the
+accessor is called where the part is read. Calling it again calls that value. Write the part without the call. A
+JavaScript fn that takes the accessor is given the library's object whole, so pass the result itself to it.
+
+*Migrating:* a row that was `createFilePicker(): FilePicker` (the library's type, read as one value) and is now written
+by its parts (`{ files: ref UploadFile[]; … }`) turns every `picker.files()` into this error; `picker.files` is the fix.
+
+```rx before
+-- module: ./upload.d.rx
+export fn createPicker(): { files: ref string[]; clear: () => void } instantiates
+-- main
+import { createPicker } from "./upload.js"
+export default component App() {
+  picker = createPicker()
+  <p>{picker.files().length}</p>
+}
+```
+
+```rx after
+-- module: ./upload.d.rx
+export fn createPicker(): { files: ref string[]; clear: () => void } instantiates
+-- main
+import { createPicker } from "./upload.js"
+export default component App() {
+  picker = createPicker()
+  <p>{picker.files.length}</p>
+}
+```
+
 ### TOP_LEVEL_MARKUP
 
 A module is declarations (MO-1c). The app's view is a component: `export default component App() { … }`.

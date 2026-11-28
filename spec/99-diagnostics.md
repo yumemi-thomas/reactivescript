@@ -95,6 +95,7 @@ named.
 | `VIEW_FN_EXPECTED`, `VIEW_FN_MISPLACED` | S | MO-11k (render props), RG-4c (a view an `.rx` component shows) | S-module-14, S-view-3 to S-view-7 |
 | `NESTED_NOT_RENDERED` (new, 2026-11-23) | S | 09 MO-11i, MO-14f: a component a record nests others in (a factory's tree, a host declaration's view) renders none of its children — no `{props.children}`, no component the host renders through, itself or through the `.rx` components it applies (2026-11-25) | S-module-38, S-module-40 |
 | `INSTANTIATION_NOT_BOUND`         | S   | E-9 / RG-6 | S-region-6 |
+| `REF_PART_CALLED` (new, 2026-11-28) | S | 09 MO-10b: a call of a `ref` part of a result read by its parts, or of a name bound to one, which `.rx` reads as the value its accessor answers | S-module-52 |
 | `SNAPSHOT_ARGUMENT`               | S   | E-10  | S-region-6 |
 | `SNAPSHOT_INITIALIZER`            | S   | E-4 / DV-6 | S-surface-1 |
 | `SNAPSHOT_KEPT`                   | S   | E-5a  | S-surface-6, S-surface-8 |
