@@ -54,7 +54,7 @@ change is followed: an object of the answer that one of them reaches is *changed
 | word | proved | assumed |
 | --- | --- | --- |
 | `pure` | the reading of the call ends: it writes what it made, calls what is read, and asks no clock, chance, environment or owner; a function of the caller's is called at once, on primitives and the caller's own values, and only where the row shows one; every function it answers is shown to only compute and read (the last section), or the row is an instantiation and writes that part a function that answers nothing or a promise, which a view may not call (MO-10b); nothing of what it answers is changed later; nothing is scheduled but a promise's and a timer's continuation, itself read. It makes signals, memos and stores; effects only beside `instantiates`. Where a build or a test of the environment could change what it answers, it answers no data | MO-8j: "what a getter, a proxy or a callback among its arguments does is the caller's. A callback is a function where the row shows one that answers something (… a parameter, a field of a record parameter, a rest parameter's item)". An argument is of the row's type (13 TY-6) |
-| `instantiates` | a statement of the body that no path can return without passing calls what Solid's development build reports without an owner: an effect, `onCleanup`, a boundary, `useContext` — itself, or through the body of a known function that is not async, the same way; in the browser's builds | MO-8l: "the call has no owner in a handler, an action, an effect's block or a server fn" |
+| `instantiates` | a statement of the body that no path can return without passing calls what Solid's development build reports without an owner: an effect, `onCleanup`, a boundary, `useContext` — itself, or through the body of a known function that is not async, the same way; in the browser's builds. Where there is no owner, `a || b` and `a ?? b` go on to `b` when `a` answers nothing there (below, 2026-11-29); what `b` calls counts for this word alone | MO-8l: "the call has no owner in a handler, an action, an effect's block or a server fn" |
 | `uses(c)` | the same, of `useContext(C)`: `C` a context of the package made with no default, or with `null` and the next statements throw on it; and a `provides(c)` of the same draft | — |
 | `provides(c)` | every return is a provider; `C` is provided above **every** view the component is given, each time with a value shown to be an object, a function or a primitive that is no false one; the props are named only as `props.x`, and one that may hold a view only among those children, in elements, fragments and providers (no value reads one) | — |
 | `handler` | every reference to the callback is called, or handed on, where Solid's owner and observer are none whoever runs the code: a timer, a microtask, a promise of the language's, after an `await` no path passes by (an effect's second function is not one: `flush()` in an owned scope runs it there), an observer; or it is handed to the platform as a listener (next section). One such call at least | MO-10g: "as the DOM calls an event handler" |
@@ -131,11 +131,32 @@ accessors are read as values, `picker.files`, as every drafted accessor is); 2 o
 `instantiates` is not written twice. The test took a record's field *named* `ref` (`{ ref: (el: T) => void }`) for the
 word, and a proven `instantiates` was left off such a row. It reads the word alone now.
 
+**A context read that answers nothing where there is no owner (2026-11-29).** The router's hooks were drafted io and every
+page of a router app was refused (`IO_IN_REACTIVE`) until its declaration was edited by hand (the newcomer's port,
+spec/archive/newcomer-port-2026-11-29.md, entry 8). `useLocation` and `useNavigate` were already proven `instantiates`
+(`useRouter()`: `invariant(useContext(RouterContextObj), …)` on every path); `useParams` reads
+`TempRoute || useOptionalContext(RouteContextObj) || useRouter().base`, where `useOptionalContext` is
+`try { return useContext(c) } catch { return undefined }`, and a `||` was read as its left alone. Where there is no
+owner the try throws (`NoOwnerError`), the catch answers `undefined`, and so the right is evaluated: what it calls is made
+on every path that has no owner. `place.rs` (`unowned_nothing`) reads that of: a call of a function whose whole body is a
+`try` that reads a context before any path of it can return, with no `finally`, and a `catch` that answers `undefined`
+or `null` and does nothing else; a name whose one declaration gives it nothing (or `undefined`, `null`) and that nothing
+writes (`let TempRoute`); those literals; and `||`, `??` of two of them. *Sound:* `instantiates` says the call fails or is
+reported where there is no owner (MO-8l), and on that path it is; where there is an owner the right may not run, so
+what it calls counts for no `uses(c)` (a provider of the route's context answers without the router's). `pure` is not
+asked, as of any context read. *Run:* `rx-verify` calls the row with no owner, and Solid's development build throws
+("Context can only be accessed under a reactive root"): held, for `useParams`, `useLocation` and `useNavigate` of
+`@solidjs/router` 2.0.1. Cases: `test/words/cases.json`, `owner/instantiates/optionalThenRequired` and the ten beside it
+(a catch that answers something, a fallback that needs no owner, a name something writes, a `try` that reads no context,
+`&&`, a catch that does something; no `uses` from the fallback; a hook that reads a context and fetches is not `pure`).
+
 **What no sound rule covers** (the reasons `pure` is not proven, over the census's 8,211 rows; what stands in the way):
 - *An object of the module that code may change or let go* (137 rows; `INTERNAL_OPTIONS`, which `@solid-primitives/utils`
   exports, alone stops 30, valibot's 33): whoever has it may write it, and what it holds is read by the call. A frozen
   literal is read already; nothing else shows that no one writes.
-- *A context read* (93) is a hook: `instantiates` is proven, `pure` is not asked.
+- *A context read* (93) is a hook: `instantiates` is proven, `pure` is not asked. (Not `pure`, and not on purpose: Solid's
+  `useContext` throws where there is no owner, `NoOwnerError`, so a hook called in a handler fails, which `pure` would
+  accept and `instantiates` refuses, `INSTANTIATION_NOT_BOUND`. In a component either word lets the call be made.)
 - *What the call answers is Solid's own, or is changed by a function beside it* (97, 85): a store's proxy, a schema whose
   `~run` and `reference` are functions under names a row cannot write. There is no part to mark.
 - *An argument that may run code* (`toString`, a method that is not the language's, a value not shown to be a function or

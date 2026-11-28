@@ -613,7 +613,12 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   words a file already has against the same reading (`--audit`: proven,
   unproven). No word is written off a name, a shape, a run or a
   list of libraries (ruled 2026-11-24): `ref` is the types' own `Accessor`, or
-  proven by the code, as `instantiates` is (the call makes what its owner keeps on every path that returns). Nothing in a checker knows where a word came from.
+  proven by the code, as `instantiates` is (the call makes what its owner keeps on every path that returns). A hook
+  that reads a context is `instantiates`, never `pure` for it: Solid's context read throws where there is no owner, so a
+  call in a handler is refused (`INSTANTIATION_NOT_BOUND`) and one in a component is made. That holds through a read
+  that answers nothing where there is no owner (a `try` around it whose `catch` answers `undefined`), when what comes
+  after it on that path (`optional(C) || required()`, `??`) reads one that throws (2026-11-29: `@solidjs/router`'s
+  `useParams`, which every page of a router app calls; compiler/words/DESIGN.md). Nothing in a checker knows where a word came from.
   What proves each is in DECLARATIONS.md and compiler/words/DESIGN.md.
   A `pure` fn's answer may hold functions: each is proven to only compute, or
   the row is an instantiation and the part is one MO-10b refuses in a view, or

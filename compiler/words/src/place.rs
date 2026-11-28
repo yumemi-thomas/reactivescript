@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 const NEEDS_OWNER: &[&str] = &["createEffect", "createRenderEffect", "createTrackedEffect", "onCleanup", "createErrorBoundary", "createLoadingBoundary", "useContext"];
 
 #[derive(Clone, Debug)]
-pub struct Hit { pub api: String, pub module: usize, pub at: Span, pub arg: Option<(usize, SymbolId)>, /** the call's value, where the next statements throw on one that is null */ pub guarded: bool }
+pub struct Hit { pub api: String, pub module: usize, pub at: Span, pub arg: Option<(usize, SymbolId)>, /** the call's value, where the next statements throw on one that is null */ pub guarded: bool, /** made only where there is no owner: past a context read that answers nothing there (`unowned_nothing`) */ pub unowned: bool }
 #[derive(Clone, Debug)]
 pub struct Why { pub why: String, pub module: usize, pub at: u32 }
 fn why(m: usize, at: Span, w: impl Into<String>) -> Why { Why { why: w.into(), module: m, at: at.start } }
@@ -183,7 +183,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
                 if let Some(n) = self.solid(mi, callee) {
                     if n == "untrack" { if let Some(f) = c.arguments.first().and_then(|a| a.as_expression()).and_then(|a| self.called(mi, a)) { if !self.waits(f) { self.must(f, depth + 1, out); } } }
                     let arg = c.arguments.first().and_then(|a| a.as_expression()).and_then(|a| match unwrap(a) { Expression::Identifier(i) => match self.name(mi, i) { Some(Origin::Symbol(m, s)) => Some((m, s)), _ => None }, _ => None });
-                    out.push(Hit { api: n, module: mi, at: c.span, arg, guarded: false });
+                    out.push(Hit { api: n, module: mi, at: c.span, arg, guarded: false, unowned: false });
                 } else if let Some(f) = self.called(mi, callee) {
                     self.must(f, depth + 1, out);
                 }
@@ -199,7 +199,18 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
             Expression::UnaryExpression(u) => go(&u.argument, out),
             Expression::SequenceExpression(s) => { for x in &s.expressions { if !go(x, out) { return false; } } true }
             Expression::TemplateLiteral(t) => { for x in &t.expressions { if !go(x, out) { return false; } } true }
-            Expression::LogicalExpression(l) => go(&l.left, out) && !waits_in(l.right.span(), m),
+            Expression::LogicalExpression(l) => {
+                if !go(&l.left, out) { return false; }
+                // `useOptionalContext(C) || useRouter().base`: where there is no owner the left answers nothing, so the right is
+                // evaluated there; what it calls is made on every path that has no owner, and on no path that has one
+                if matches!(l.operator, LogicalOperator::Or | LogicalOperator::Coalesce) && self.unowned_nothing(mi, &l.left, depth) {
+                    let from = out.len();
+                    let r = go(&l.right, out);
+                    for h in &mut out[from..] { h.unowned = true; }
+                    return r && !waits_in(l.right.span(), m);
+                }
+                !waits_in(l.right.span(), m)
+            }
             Expression::ConditionalExpression(c) => {
                 if !go(&c.test, out) { return false; }
                 match self.known_test(mi, &c.test) { Some(b) => go(if b { &c.consequent } else { &c.alternate }, out), None => !waits_in(c.span, m) }
@@ -208,6 +219,49 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
             Expression::ComputedMemberExpression(p) => go(&p.object, out) && (p.optional || go(&p.expression, out)),
             Expression::ChainExpression(c) => !waits_in(c.span, m),
             e => !waits_in(e.span(), m),
+        }
+    }
+    /// What answers nothing where there is no owner (`undefined` or `null`): a call of a function whose whole body is a `try`
+    /// that reads a context (`useContext`, which Solid's development build throws on there: NoOwnerError) before any path of
+    /// it can return, with no `finally`, and a `catch` that answers `undefined` or `null` and does nothing else; a name whose
+    /// one declaration gives it no value or one of those, and that nothing writes; those literals; `a || b` and `a ?? b` of
+    /// two of these. (What such a call makes on the way is not counted: what is counted is what the expression after it makes.)
+    fn unowned_nothing(&self, mi: usize, e: &'m Expression<'a>, depth: u32) -> bool {
+        if depth > 8 { return false; }
+        let m = self.m(mi);
+        if m.banned.is_some() { return false; }
+        match unwrap(e) {
+            Expression::NullLiteral(_) => true,
+            Expression::UnaryExpression(u) => u.operator == UnaryOperator::Void && matches!(unwrap(&u.argument), Expression::NumericLiteral(_)),
+            Expression::Identifier(i) if m.is_global(i, "undefined") => true,
+            Expression::Identifier(i) => {
+                let Some(Origin::Symbol(m2, s)) = self.name(mi, i) else { return false };
+                let mm = self.m(m2);
+                if !mm.known_symbol(s) || mm.banned.is_some() { return false; }
+                let AstKind::VariableDeclarator(v) = mm.nodes.kind(mm.scoping.symbol_declaration(s)) else { return false };
+                matches!(v.id, BindingPattern::BindingIdentifier(_)) && v.init.as_ref().is_none_or(|x| match unwrap(x) { Expression::NullLiteral(_) => true, Expression::Identifier(u) => mm.is_global(u, "undefined"), Expression::UnaryExpression(u) => u.operator == UnaryOperator::Void && matches!(unwrap(&u.argument), Expression::NumericLiteral(_)), _ => false })
+            }
+            Expression::LogicalExpression(l) => matches!(l.operator, LogicalOperator::Or | LogicalOperator::Coalesce) && self.unowned_nothing(mi, &l.left, depth + 1) && self.unowned_nothing(mi, &l.right, depth + 1),
+            Expression::CallExpression(c) => {
+                if c.optional { return false; }
+                let Some(f) = self.called(mi, &c.callee) else { return false };
+                let Some((_, Ok(body), false, false)) = self.parts(f) else { return false };
+                let fm = self.m(f.module);
+                if fm.banned.is_some() { return false; }
+                let [Statement::TryStatement(t)] = body else { return false };
+                let (Some(h), None) = (&t.handler, &t.finalizer) else { return false };
+                let literal = |e: Option<&Expression>| match e.map(unwrap) {
+                    None | Some(Expression::NullLiteral(_)) => true,
+                    Some(Expression::Identifier(i)) => fm.is_global(i, "undefined"),
+                    Some(Expression::UnaryExpression(u)) => u.operator == UnaryOperator::Void && matches!(unwrap(&u.argument), Expression::NumericLiteral(_)),
+                    _ => false,
+                };
+                if !match &h.body.body[..] { [] => true, [Statement::ReturnStatement(r)] => literal(r.argument.as_ref()), _ => false } { return false; }
+                let mut out = vec![];
+                self.must_statements(f.module, &t.block.body, depth + 1, &mut out);
+                out.iter().any(|h| h.api == "useContext" && !h.unowned)
+            }
+            _ => false,
         }
     }
     fn waits(&self, f: FnAt) -> bool { self.parts(f).is_none_or(|(_, _, g, a)| g || a) }
@@ -232,7 +286,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
     pub fn uses(&self, f: FnAt) -> Vec<(usize, SymbolId, Hit)> {
         let mut out = vec![];
         self.must(f, 0, &mut out);
-        out.into_iter().filter(|h| h.api == "useContext").filter_map(|h| { let (m, s) = h.arg?; match self.context(m, s)? { Some(true) => Some((m, s, h)), Some(false) if h.guarded => Some((m, s, h)), _ => None } }).collect()
+        out.into_iter().filter(|h| h.api == "useContext" && !h.unowned).filter_map(|h| { let (m, s) = h.arg?; match self.context(m, s)? { Some(true) => Some((m, s, h)), Some(false) if h.guarded => Some((m, s, h)), _ => None } }).collect()
     }
 
     // ---- provides ----
