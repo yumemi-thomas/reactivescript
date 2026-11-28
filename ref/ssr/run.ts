@@ -8,7 +8,8 @@
 // node --experimental-strip-types ssr/run.ts [filter]      (default conditions: solid-js resolves to its server build)
 // The scenarios are run by several processes, each with its browser (RX_JOBS, else what is free of the machine's budget — a run is
 // nearly all waiting for frames), and reported in their order whatever the number.
-// env: RX_CRATE=1 serves and hydrates the Rust crate's output (compiler/, compile/lowered.ts); CSR=1 also mounts each table in the browser with no server; NO_HYDRATE=1 serves only; SV_SCOPE=1 renders in
+// env: RX_CRATE=1 serves and hydrates the Rust crate's output (compiler/, compile/lowered.ts); RX_DEV=1 hydrates with a
+// development build under the hot boundary (14 DEV-4b); CSR=1 also mounts each table in the browser with no server; NO_HYDRATE=1 serves only; SV_SCOPE=1 renders in
 // Solid's server-component scope (DV-9); DEBUG=1, DEBUG_NAMES=a,b and WAIT=ms help when a table disagrees.
 import { SOLID } from "../solid-version.ts";
 import { readdirSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
@@ -22,7 +23,7 @@ import { parseStmts } from "../src/parse.ts";
 import { checkModules } from "../src/check.ts";
 import { Runtime } from "../src/runtime.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "../compile/emit.ts";
-import { build, type Built } from "../compile/lowered.ts";
+import { build, devClient, type Built } from "../compile/lowered.ts";
 import { createApp, generateHydrationScript } from "../compile/rt-server.ts";
 import { transformDirectives } from "@solidjs/compiler";
 import { handleServerFunctionRequest } from "@solidjs/web/server-functions";
@@ -172,7 +173,10 @@ const rtWeb = fileURLToPath(new URL("../compile/rt-web.ts", import.meta.url));
 async function bundle(dir: string, views: Map<string, string>, entry: string) {
   const cdir = dir + "client/"; mkdirSync(cdir, { recursive: true });
   for (const [name, js] of views) writeFileSync(cdir + name, directives(js, dir + name, "client"));   // the server's filename: the same ids
-  writeFileSync(cdir + "client-entry.mjs", `import main from "./${entry}";\nimport { createApp, flush } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main };\n`);
+  // 14 DEV-4b: RX_DEV=1, the development build hydrates under the dev server's hot boundary (no hydration id of its own)
+  writeFileSync(cdir + "client-entry.mjs", devClient
+    ? `import dev from "./${entry}";\nimport { createApp, flush, hot } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst main = hot(dev, { data: {}, invalidate() {} });\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main };\n`
+    : `import main from "./${entry}";\nimport { createApp, flush } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main };\n`);
   // the dev builds: Solid reports a hydration key miss, a tag mismatch and unclaimed server nodes on the console
   // (no tsconfig is read: next's `paths` map solid-js to its source)
   return bundler.bundle(fileURLToPath(new URL("..", import.meta.url)), { entry: cdir + "client-entry.mjs", dir: cdir, conditions: ["browser", "development"] });
@@ -198,7 +202,9 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
   try { const set = moduleSet(sc, src); if (checkModules(set).diags.length) return true; out = build(sc, src, chains.flat().filter(r => r.action.startsWith("handler")).map(r => r.action.slice(7))); }
   catch (e) { if (e instanceof CompileError) return true; lines.push(`  ✗ ${t.title} [${label}]: ${(e as Error).message}`); return false; }
   const dir = `${outDir}${sc.name}.${++seq}/`; mkdirSync(dir, { recursive: true });
-  for (const [name, js] of out.views("ssr")) writeFileSync(dir + name, directives(js, dir + name, "server"));
+  const serverViews = out.views("ssr");
+  const hasRpc = [...serverViews.values()].some(js => js.includes('"use server"'));   // 12 SF-7b: a browser row may call the server
+  for (const [name, js] of serverViews) writeFileSync(dir + name, directives(js, dir + name, "server"));
   const main = (await import(pathToFileURL(dir + out.entry).href)).default;
   clientJs = await bundle(dir, out.views("dom"), out.entry);
   const app = createApp({ conformance: true }); let ended = false; let chunks = 0;
@@ -242,7 +248,11 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
       if (process.env.DEBUG) console.log("land on server:", r.action, await page.evaluate(() => JSON.stringify([...(window as any).__client.app.flights.keys()])));
     }
     const key = named ?? app.lastKey.get(m[2]);
-    const owner = key === undefined ? undefined : [app, ...[...rpcApps].reverse()].find(a => a.flights.has(key));   // the page's request, or a server function's
+    const ownerOf = () => key === undefined ? undefined : [app, ...[...rpcApps].reverse()].find(a => a.flights.has(key));   // the page's request, or a server function's
+    let owner = ownerOf();
+    // the request a browser row sent may not have reached the server fn's body yet (its flight is asked there): wait for it,
+    // a bounded while, before saying there is none (from solidjs/reactivescript#99, devagrawal09)
+    if (!owner && !server && hasRpc && key !== undefined) for (const end = Date.now() + 2000; !owner && Date.now() < end;) { await wait(15); owner = ownerOf(); }
     const f = owner?.flights.get(key!);
     if (!f) return false;
     const value = new Function("__rt", "__B", `return ${js};`)(owner, owner!.B);
@@ -303,7 +313,10 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     await wait(Number(process.env.WAIT ?? 60));
     await page.evaluate(() => { (window as any).__client.flush(); });
     if (process.env.DEBUG_NAMES) console.log("  after", r.instant, "ended=" + ended, await page.evaluate(() => { const sc = (window as any).__client.sharedConfig; return `done=${sc.done} hydrating=${sc.hydrating} HYdone=${(window as any)._$HY.done}`; }), await page.evaluate((names: string[]) => names.map(n => { try { return n + "=" + (window as any).__client.app.fmt((window as any).__client.app.dget(n)); } catch (e) { return n + "!" + (e as Error).message; } }).join(" "), process.env.DEBUG_NAMES.split(",")));
-    const got = norm(await textOf()); const last = c[c.length - 1];
+    let got = norm(await textOf()); const last = c[c.length - 1];
+    // 12 SF-7b: a flush does not wait for a server function's response, nor what runs after it: a row that called the
+    // server is given a bounded while to reach its frame before the next is driven (from solidjs/reactivescript#99)
+    if (hasRpc && i >= checkFrom) for (const end = Date.now() + 2000; !matches(last, got) && !(known(last) && got === norm((known(last) as { frame: string }).frame)) && Date.now() < end;) { await wait(15); await page.evaluate(() => { (window as any).__client.flush(); }); got = norm(await textOf()); }
     if (i < checkFrom) continue;   // a base row of a variant program: it drives state only
     const k = known(last); if (k && got === norm(k.frame)) { lines.push(`  ${k.ruled ? "✓" : "≠"} ${t.title} [${label}] instant ${last.instant}: ${got}  — ${k.ruled ? "SV-3b hydration window" : "recorded (hydrated)"}`); break; }
     if (!matches(last, got)) { ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${last.instant}: expected '${framesOf(last).join("' or '")}', got '${got}'${pageErrors.length ? `  (page: ${pageErrors.join(" | ")})` : ""}`); break; }

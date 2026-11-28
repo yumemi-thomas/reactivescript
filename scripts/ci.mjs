@@ -24,7 +24,7 @@ const has = c => { try { execFileSync("sh", ["-c", `command -v ${c}`], { stdio: 
 const targets = (() => { try { return execFileSync("rustup", ["target", "list", "--installed"], { encoding: "utf8" }).split("\n"); } catch { return []; } })();
 const installed = (dir, lock = "package-lock.json") => { try { return statSync(path.join(repo, dir, "node_modules")).mtimeMs >= 0 && statSync(path.join(repo, dir, "node_modules/.package-lock.json")).mtimeMs >= statSync(path.join(repo, dir, lock)).mtimeMs; } catch { return false; } };
 const ci = dir => quick && installed(dir) ? null : "npm ci --no-audit --no-fund";
-const strip = "node --experimental-strip-types --no-warnings", crate = ["", "--spa", "--whole-program", "--lower", "--project", "--text", "--text --lower", "--text --project"];
+const strip = "node --experimental-strip-types --no-warnings", crate = ["", "--spa", "--whole-program", "--lower", "--project", "--text", "--text --lower", "--text --project", "--lower --dev"];
 // quick's builds: the profile `checks` (compiler/Cargo.toml) — incremental, the crate not optimised, its dependencies as they
 // ship — one compilation of the crate under rxc, the tests and the binding (compiler/checks). Its tests run right after it
 // (every cargo run puts target/checks/rxc in place again, a moment with no file there: what runs rxc waits for them), and
@@ -56,7 +56,7 @@ function lsTests() {
   return out;
 }
 /** The suites that use what `t-vite` installs under compiler/test/.out: the plugin, the router. */
-const NEED_VITE = ["vite-types", "ssr-router", "vite-hosts"];
+const NEED_VITE = ["vite-types", "ssr-router", "vite-hosts", "vite-hot"];
 
 /** The steps. `after`: what they need; `uses`: what two steps may not use at once — cargo's target folder, the bench's
  *  workspace, compiler/test/.out, the package's built files; `n`: how many processes it counts as (it is given that many; 0: one that mostly waits, on timers);
@@ -75,6 +75,7 @@ const steps = [
   { id: "runtime-npm", dir: "runtime", run: "node npm.mjs", after: ["runtime-test"], uses: ["binding-read"] },
   { id: "names", dir: ".", run: `${strip} compiler/test/names.mjs`, after: ["crate", "cargo-test"], quick: true },
   { id: "aliases", dir: ".", run: `${strip} compiler/test/aliases.mjs`, after: ["crate", "cargo-test"], quick: true },   // 09 MO-8x
+  { id: "dev", dir: ".", run: "node compiler/test/dev.mjs", after: ["crate", "node-build"], uses: ["binding-read"], quick: true },   // 14 DEV-1, DEV-2
   { id: "spec-refs", dir: ".", run: "node scripts/spec-refs.mjs", quick: true },
   { id: "tools", dir: ".", run: "node scripts/lock.test.mjs && node scripts/cache.test.mjs" },
   { id: "tools-worker", dir: ".", run: "node scripts/tools.test.mjs", after: ["wasm", "npm-language-server"] },
@@ -85,6 +86,8 @@ const steps = [
   { id: "ref-types", dir: "ref", run: "npm run -s types", after: ["npm-language-server"], quick: true },
   { id: "ref-crate", dir: "ref", run: `node ../scripts/parallel.mjs ${crate.map(c => `"npm run -s crate -- ${c}"`).join(" ")}`, after: ["node-build"], uses: ["cargo"], n: jobs, quick: true },
   { id: "ref-ssr", dir: "ref", run: "npm run -s ssr", n: jobs, heavy: true, quick: true, waits: true },
+  { id: "ref-compiled-dev", dir: "ref", run: "RX_DEV=1 npm run -s compiled", n: 0 },   // 14 DEV-4b: every scenario on the development lowering
+  { id: "ref-ssr-dev", dir: "ref", run: "RX_DEV=1 npm run -s ssr", n: jobs, heavy: true, waits: true, after: ["ref-ssr"] },   // 14 DEV-4b: a development client hydrates the production server's output
   { id: "drafts", dir: ".", run: "node compiler/test/drafts.mjs", after: ["crate", "cargo-test", "runtime"], quick: true },
   { id: "lib", dir: ".", run: "node compiler/test/lib.mjs", after: ["node-build"], uses: ["binding-read"], quick: true },
   { id: "bench-install", dir: ".", run: 'test -d ../kobalte/packages/core/dist || { echo "no Kobalte built at ../kobalte (bench/package.json links it): sh ref/scripts/kobalte.sh"; exit 1; } && mkdir -p bench/.out/ws && cd bench/.out/ws && if cmp -s ../../package-lock.json node_modules/.installed-from-lock && cmp -s ../../package.json package.json; then echo installed; else cp ../../package.json ../../package-lock.json . && npm ci --no-audit --no-fund --legacy-peer-deps && cp package-lock.json node_modules/.installed-from-lock; fi', uses: ["ws"], quick: true },
@@ -103,7 +106,7 @@ const steps = [
   { id: "editor-ls", dir: LS, run: `node ../../scripts/parallel.mjs ${lsTests().map(c => JSON.stringify(c)).join(" ")} && RXC=${rxc} node test/run.js`, after: ["npm-language-server", "wasm", "crate", "runtime", "node-build"], n: jobs },
   { id: "editor-vscode", dir: "tooling/vscode-rx", run: "npm ci --no-audit --no-fund && npm run package && SERVER=dist/server.js node ../rx-language-server/test/run.js && rm -f *.vsix", after: ["editor-ls"], uses: ["ls-pack"] },
   { id: "editor-pack", dir: LS, run: "npm pack --silent && rm -f *.tgz", after: ["wasm", "editor-vscode"], uses: ["ls-pack"] },
-  ...["vite-gate", "vite-types", "vite", "wardic", "formisch", "ssr-router", "start"].map(t => ({ id: `t-${t}`, dir: ".", run: t === "vite" ? `node scripts/parallel.mjs ${[1, 2, 3].map(i => `"node compiler/test/vite.mjs --shard ${i}/3"`).join(" ")}` : `node compiler/test/${t}.mjs`, after: ["node-build", "runtime", "npm-language-server", ...(NEED_VITE.includes(t) ? ["t-vite"] : [])], uses: ["binding-read"], n: t === "vite" ? jobs : 1, heavy: t === "vite" })),
+  ...["vite-gate", "vite-types", "vite", "wardic", "formisch", "ssr-router", "start", "vite-hot"].map(t => ({ id: `t-${t}`, dir: ".", run: t === "vite" ? `node scripts/parallel.mjs ${[1, 2, 3].map(i => `"node compiler/test/vite.mjs --shard ${i}/3"`).join(" ")}` : `node compiler/test/${t}.mjs`, after: ["node-build", "runtime", "npm-language-server", ...(NEED_VITE.includes(t) ? ["t-vite"] : [])], uses: ["binding-read"], n: t === "vite" ? jobs : 1, heavy: t === "vite" })),
   ...["vite-hosts", "vite-watch"].map(t => ({ id: `t-${t}`, dir: ".", run: `node compiler/test/${t}.mjs`, after: ["node-build", "runtime", ...(NEED_VITE.includes(t) ? ["t-vite"] : [])], uses: ["binding-read"], not: pluginOf })),
   { id: "proposals", dir: ".", run: "node proposals/check.mjs", after: ["node-build", "runtime", "npm-language-server"], uses: [], n: jobs, heavy: true },
   // the package as it is published, last: these write over the binding the suites above have loaded
