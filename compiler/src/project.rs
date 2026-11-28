@@ -178,7 +178,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
     for path in &set.order {
         let p = &set.programs[path];
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
-        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![] };
+        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new() };
         pr.module(p);
         let w = pr.w;
         out.push(Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.clone(), mappings: w.buf.m, ranges: w.buf.r });
@@ -327,6 +327,45 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
 }
 
 /// `JSON.stringify(stmts).includes('"k":"await"')`: an `await` anywhere in them, closures included.
+/// TY-2a: the names a closure's JSON binds — its parameters, its `let`s and loop names, a `catch`'s, a nested arrow's.
+fn bound_in(params: &[String], v: &Value) -> HashSet<String> {
+    fn walk(v: &Value, out: &mut HashSet<String>) {
+        match v {
+            Value::Array(xs) => xs.iter().for_each(|x| walk(x, out)),
+            Value::Object(o) => {
+                match o.get("k").and_then(|k| k.as_str()) {
+                    Some("let" | "for") => out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from)),
+                    Some("fn") => out.extend(o.get("params").and_then(|p| p.as_array()).into_iter().flatten().filter_map(|p| p.as_str().map(String::from))),
+                    _ => {}
+                }
+                out.extend(o.get("catchName").and_then(|n| n.as_str()).map(String::from));
+                o.values().for_each(|x| walk(x, out));
+            }
+            _ => {}
+        }
+    }
+    let mut out: HashSet<String> = params.iter().cloned().collect();
+    walk(v, &mut out);
+    out
+}
+/// TY-2a: every name a JSON tree reads.
+fn ids_in(v: &Value) -> HashSet<String> {
+    fn walk(v: &Value, out: &mut HashSet<String>) {
+        match v {
+            Value::Array(xs) => xs.iter().for_each(|x| walk(x, out)),
+            Value::Object(o) => {
+                if o.get("k").and_then(|k| k.as_str()) == Some("id") {
+                    out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from));
+                }
+                o.values().for_each(|x| walk(x, out));
+            }
+            _ => {}
+        }
+    }
+    let mut out = HashSet::new();
+    walk(v, &mut out);
+    out
+}
 fn has_await(ss: &[Stmt]) -> bool {
     stmts_json(ss).to_string().contains("\"k\":\"await\"")
 }
@@ -383,7 +422,11 @@ struct Proj<'a> {
     prelude: Option<&'a str>,
     /// the sources the module writes, and per block being projected the sources and the other names it declares
     written: HashSet<String>,
-    scopes: Vec<(HashSet<String>, HashSet<String>)>,
+    scopes: Vec<(HashSet<String>, HashSet<String>, HashSet<String>)>,
+    /// TY-2a: the names read in a closure that runs later (a handler, an action), and those the closure being projected
+    /// binds itself (its parameters, its locals, anywhere in it)
+    held: HashSet<String>,
+    bound: HashSet<String>,
 }
 
 impl Proj<'_> {
@@ -479,7 +522,7 @@ impl Proj<'_> {
     // ---- declarations, in dependency order (functions are hoisted; values are not) ----
     /// A write names the alias of its source's type when the nearest block that declares its name declares a source.
     fn aliased(&self, name: &str) -> bool {
-        for (src, other) in self.scopes.iter().rev() {
+        for (src, other, _) in self.scopes.iter().rev() {
             if src.contains(name) {
                 return true;
             }
@@ -488,6 +531,30 @@ impl Proj<'_> {
             }
         }
         false
+    }
+    /// TY-2a: a read of `name` in a closure that runs later is of a source or an equation (the nearest block that declares
+    /// the name declares one), whose type alias the closure reads it by.
+    fn held_slot(&self, name: &str) -> bool {
+        for (_, other, slots) in self.scopes.iter().rev() {
+            if slots.contains(name) {
+                return true;
+            }
+            if other.contains(name) {
+                return false;
+            }
+        }
+        false
+    }
+    /// TY-2a: after a statement that awaits, a handler or an action reads a source or an equation as it is then, not as
+    /// the view branch around it (or a check before the `await`) narrowed it: the branch may no longer hold. The rest of
+    /// the statements are a block that binds each slot it reads again, to a value of the slot's declared type (`{ const
+    /// detail = __.now<__w_detail>(); …`). What the closure binds itself is its own. Sorted, as `ref/types/project.ts`.
+    fn shadows(&self, rest: &[Stmt]) -> Vec<String> {
+        let json = crate::ast::stmts_json(rest);
+        let inner = bound_in(&[], &json);
+        let mut out: Vec<String> = ids_in(&json).into_iter().filter(|n| !self.bound.contains(n) && !inner.contains(n) && self.held_slot(n)).collect();
+        out.sort();
+        out.iter().map(|n| format!("const {n} = __.now<__w_{n}>();")).collect()
     }
     /// A write is typed by what its source was declared to hold, not by what an `if` around it narrowed a read of it to
     /// (`if (a) { a := undefined }`): a source the module writes has an alias of its type beside it, `type __w_a = typeof
@@ -511,7 +578,34 @@ impl Proj<'_> {
                     _ => {}
                 }
             }
-            walk(&crate::ast::decls_json(ds), &mut self.written);
+            let json = crate::ast::decls_json(ds);
+            walk(&json, &mut self.written);
+            // TY-2a: every name read in a closure that runs later (a superset: what is bound there is left in)
+            fn held(v: &Value, inside: bool, out: &mut HashSet<String>) {
+                match v {
+                    Value::Array(xs) => xs.iter().for_each(|x| held(x, inside, out)),
+                    Value::Object(o) => {
+                        let k = o.get("k").and_then(|k| k.as_str());
+                        if inside && k == Some("id") {
+                            out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from));
+                        }
+                        let later = matches!(k, Some("fn") if o.get("stmts").is_some_and(|x| !x.is_null())) || k == Some("action");
+                        for (key, x) in o {
+                            let handler = key == "attrs" && x.as_array().is_some_and(|a| !a.is_empty());
+                            if handler {
+                                for a in x.as_array().unwrap() {
+                                    let on = a.get("name").and_then(|n| n.as_str()).is_some_and(is_handler);
+                                    held(a, inside || on, out);
+                                }
+                            } else {
+                                held(x, inside || later, out);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            held(&json, false, &mut self.held);
         }
         let src = ds.iter().filter_map(|d| match d {
             Decl::Source { name, .. } if self.written.contains(name) => Some(name.clone()),
@@ -522,8 +616,12 @@ impl Proj<'_> {
             Decl::Import { names, .. } => names.iter().map(|n| n.alias.clone()).collect(),
             _ => d.name().map(|n| vec![n.to_string()]).unwrap_or_default(),
         });
+        let slots = ds.iter().filter_map(|d| match d {
+            Decl::Source { name, .. } | Decl::Eq { name, .. } if self.held.contains(name) => Some(name.clone()),
+            _ => None,
+        });
         // (the block's: its view and its tail are in it too — who calls this ends it, `self.scopes.pop()`)
-        self.scopes.push((src.collect(), other.collect()));
+        self.scopes.push((src.collect(), other.collect(), slots.collect()));
         self.decls_in(ds, ind, top);
     }
     fn decls_in(&mut self, ds: &[Decl], ind: &str, top: bool) {
@@ -667,7 +765,9 @@ impl Proj<'_> {
                     };
                     let kw = if matches!(d, Decl::Action { ret: Some(_), .. }) { "function " } else { "async function " };
                     self.w.emit(Code::of(ind).t(ex(d)).t(kw).c(nm).t("(").c(ps).t(")").c(r).t(" {"), *line);
+                    let was = std::mem::replace(&mut self.bound, bound_in(params, &crate::ast::stmts_json(body)));
                     self.stmts(body, &format!("{ind}  "));
+                    self.bound = was;
                     self.w.emit(Code::of(&format!("{ind}}}")), *line);
                     if matches!(d, Decl::Server { .. }) {
                         // SF-6a, statically where the types are known
@@ -688,7 +788,7 @@ impl Proj<'_> {
                         Some(t) => Code::of(&format!("__.typed<{t}>(")).c(self.expr(init, false, None)).t(")"),
                         None => Code::of("__.src(").c(self.expr(init, false, None)).t(")"),
                     };
-                    let alias = if self.written.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
+                    let alias = if self.written.contains(name) || self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
                     self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), *line);
                 }
                 Decl::Eq { name, e, line, ty, .. } => {
@@ -707,7 +807,8 @@ impl Proj<'_> {
                     }
                     let whole = matches!(x, Some(crate::parse::Shape::Part(crate::parse::Part::Ref)));
                     let v = Code::of("__.eq(").c(self.expr(e, false, Some(name))).t(if whole { "(), true)" } else { ", true)" });   // R-1: no promise without `await`
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp), *line);
+                    let alias = if self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), *line);
                 }
                 Decl::Provide { name, e, line, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -877,6 +978,18 @@ impl Proj<'_> {
 
     // ---- imperative scope ----
     fn stmts(&mut self, ss: &[Stmt], ind: &str) {
+        // TY-2a: the statements after one that awaits, in a block of their own (`shadows`)
+        let Some(k) = ss.iter().position(|s| has_await(std::slice::from_ref(s))).filter(|k| k + 1 < ss.len()) else { return self.stmts_plain(ss, ind) };
+        self.stmts_plain(&ss[..=k], ind);
+        let sh = self.shadows(&ss[k + 1..]);
+        if sh.is_empty() {
+            return self.stmts(&ss[k + 1..], ind);
+        }
+        self.w.emit(Code::of(&format!("{ind}{{ {}", sh.join(" "))), 0);
+        self.stmts(&ss[k + 1..], &format!("{ind}  "));
+        self.w.emit(Code::of(&format!("{ind}}}")), 0);
+    }
+    fn stmts_plain(&mut self, ss: &[Stmt], ind: &str) {
         for s in ss {
             let sp = s.span;
             let mut at = sp.start as usize;
@@ -1093,7 +1206,9 @@ impl Proj<'_> {
                 let Some(ss) = stmts else {
                     return Code::of("((").c(ps).t(") => ").c(self.expr(body, imp, me)).t(")");
                 };
+                let was = std::mem::replace(&mut self.bound, bound_in(params, &crate::ast::stmts_json(ss)));
                 let inner = self.nested(|me| me.stmts(ss, "  "));
+                self.bound = was;
                 Code::of(if has_await(ss) { "(async (" } else { "((" }).c(ps).t(") => {\n").c(inner).t("\n})")
             }
             ExprKind::ServerFn { params, ptypes, ret, body } => {

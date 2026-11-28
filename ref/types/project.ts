@@ -52,6 +52,8 @@ export declare function setAt<T>(target: T): (v: Written<T> | ((p: T) => T)) => 
 export type Widen<T> = 0 extends (1 & T) ? any : [T] extends [null | undefined] ? any : [T] extends [never[]] ? any[] : [T] extends [string] ? string : [T] extends [number] ? number : [T] extends [boolean] ? boolean : T;
 export declare function src<T>(v: T): Widen<T>;
 export declare function typed<T>(v: T): T;
+/** TY-2a: a source or an equation as a handler reads it after an \`await\`: of its declared type, which no \`if\` narrowed. */
+export declare function now<T>(): T;
 type ElemOf<X> = 0 extends (1 & X) ? any : X extends Iterable<infer U> ? U : X extends ArrayLike<infer U> ? U : any;
 export declare function each<X>(xs: X, f: (x: ElemOf<X>) => JSX.Element): JSX.Element;
 /** 12 SF-6a: what crosses the wire — data. \`Bad<T>\` is true where a function or an instance of a class is in it (\`any\`: not
@@ -214,11 +216,33 @@ class Proj {
    *  a`, which a type query at the write would not be (it narrows as a read does). `written`: the names so written;
    *  `scopes`: per block being projected, the sources and the other names it declares — a write names the alias when
    *  the nearest block that declares its name declares a source. */
-  private written = new Set<string>(); private scopes: { src: Set<string>; other: Set<string> }[] = [];
+  private written = new Set<string>(); private scopes: { src: Set<string>; other: Set<string>; slots: Set<string> }[] = [];
   private aliased(name: string): boolean { for (let i = this.scopes.length - 1; i >= 0; i--) { if (this.scopes[i].src.has(name)) return true; if (this.scopes[i].other.has(name)) return false; } return false; }
+  /** TY-2a: `held`, the names read in a closure that runs later (a handler, an action); `bound`, those the closure being
+   *  projected binds itself (its parameters, its locals, anywhere in it). A read of a source or an equation (the nearest
+   *  block that declares the name declares one) there has the slot's type alias to be read by. */
+  private held = new Set<string>(); private bound = new Set<string>();
+  private heldSlot(name: string): boolean { for (let i = this.scopes.length - 1; i >= 0; i--) { if (this.scopes[i].slots.has(name)) return true; if (this.scopes[i].other.has(name)) return false; } return false; }
+  /** TY-2a: after a statement that awaits, a handler or an action reads a source or an equation as it is then, not as the
+   *  view branch around it (or a check before the `await`) narrowed it: the branch may no longer hold. The rest of the
+   *  statements are a block that binds each slot it reads again, to a value of the slot's declared type (`{ const detail =
+   *  __.now<__w_detail>(); …`). What the closure binds itself is its own. Sorted, as compiler/src/project.rs. */
+  private shadows(rest: Stmt[]): string[] {
+    const inner = boundIn([], rest);
+    return [...idsIn(rest)].filter(n => !this.bound.has(n) && !inner.has(n) && this.heldSlot(n)).sort().map(n => `const ${n} = __.now<__w_${n}>();`);
+  }
   decls(ds: Decl[], ind: string, top = false) {
-    if (top) { const walk = (x: unknown): void => { if (Array.isArray(x)) { x.forEach(walk); return; } if (!x || typeof x !== "object") return; const o = x as { k?: string; target?: { name: string; path: unknown[]; ctx?: boolean } }; if ((o.k === "write" || o.k === "optimistic") && o.target && !o.target.path.length && !o.target.ctx) this.written.add(o.target.name); for (const v of Object.values(o)) walk(v); }; walk(ds); }
-    this.scopes.push({ src: new Set(ds.flatMap(d => d.k === "source" && this.written.has(d.name) ? [d.name] : [])), other: new Set(ds.flatMap(d => d.k === "import" ? d.names.map(n => n.alias) : d.k !== "source" && "name" in d ? [d.name as string] : [])) });
+    if (top) { const walk = (x: unknown): void => { if (Array.isArray(x)) { x.forEach(walk); return; } if (!x || typeof x !== "object") return; const o = x as { k?: string; target?: { name: string; path: unknown[]; ctx?: boolean } }; if ((o.k === "write" || o.k === "optimistic") && o.target && !o.target.path.length && !o.target.ctx) this.written.add(o.target.name); for (const v of Object.values(o)) walk(v); }; walk(ds);
+      // TY-2a: every name read in a closure that runs later (a superset: what is bound there is left in)
+      const held = (x: unknown, inside: boolean): void => {
+        if (Array.isArray(x)) { x.forEach(y => held(y, inside)); return; } if (!x || typeof x !== "object") return;
+        const o = x as Record<string, unknown>; if (inside && o.k === "id") this.held.add(o.name as string);
+        const later = (o.k === "fn" && o.stmts != null) || o.k === "action";
+        for (const [key, v] of Object.entries(o)) { if (key === "attrs" && Array.isArray(v) && v.length) { for (const a of v) held(a, inside || isHandler((a as { name: string }).name)); } else held(v, inside || later); }
+      };
+      held(ds, false);
+    }
+    this.scopes.push({ src: new Set(ds.flatMap(d => d.k === "source" && this.written.has(d.name) ? [d.name] : [])), other: new Set(ds.flatMap(d => d.k === "import" ? d.names.map(n => n.alias) : d.k !== "source" && "name" in d ? [d.name as string] : [])), slots: new Set(ds.flatMap(d => (d.k === "source" || d.k === "eq") && this.held.has(d.name) ? [d.name] : [])) });
     this.declsIn(ds, ind, top);   // (the block's: its view and its tail are in it too — who calls this ends it, `this.scopes.pop()`)
   }
   private declsIn(ds: Decl[], ind: string, top = false) {
@@ -255,16 +279,16 @@ class Proj {
         const ps = d.params.map((n, i) => `${n}${d.k === "action" && d.required !== undefined && i >= d.required ? "?" : ""}${d.ptypes?.[i] ? `: ${d.ptypes[i]}` : ""}`).join(", ");
         if (d.k === "action" && d.ret !== undefined) this.w.emit(`${ind}${ex(d)}function ${d.name}(${ps}): ${d.ret} {`, d.line);   // AC-1i: answers at the call
         else this.w.emit(`${ind}${ex(d)}async function ${d.name}(${ps})${d.k === "server" && d.ret ? `: Promise<${d.ret}>` : ""} {`, d.line);
-        this.stmts(d.body, ind + "  "); this.w.emit(`${ind}}`, d.line);
+        const was = this.bound; if (d.k === "action") this.bound = boundIn(d.params, d.body); this.stmts(d.body, ind + "  "); this.bound = was; this.w.emit(`${ind}}`, d.line);
         if (d.k === "server") this.w.emit(`${ind}__.wire(${d.name}, true);`, d.line);   // SF-6a, statically where the types are known
       }
     }
     for (const d of this.order(ds)) {
-      if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`};${this.written.has(d.name) ? ` type __w_${d.name} = typeof ${d.name};` : ""}`, d.line);
+      if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`};${this.written.has(d.name) || this.held.has(d.name) ? ` type __w_${d.name} = typeof ${d.name};` : ""}`, d.line);
       if (d.k === "eq") {
         const x = d.e.k === "call" && d.e.f.k === "id" ? this.refFns.get(d.e.f.name) : undefined;   // MO-10b: a `ref` result is read as its value
         if (x && typeof x.shape === "object") this.refParts.set(d.name, x.shape);
-        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq(${this.expr(d.e, false, d.name)}${x?.shape === "ref" ? "()" : ""}, true);`, d.line);   // R-1: no promise without `await`
+        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq(${this.expr(d.e, false, d.name)}${x?.shape === "ref" ? "()" : ""}, true);${this.held.has(d.name) ? ` type __w_${d.name} = typeof ${d.name};` : ""}`, d.line);   // R-1: no promise without `await`
       }
       // RG-4c: a view the component may not have been given is provided as it is — the context then holds none, and what
       // shows it shows nothing (`item?: (o) => View`, `provide item = props.item`)
@@ -313,7 +337,15 @@ class Proj {
   }
 
   // ---- imperative scope ----
-  stmts(ss: Stmt[], ind: string) {
+  stmts(ss: Stmt[], ind: string): void {
+    const k = ss.findIndex(s => hasAwait([s]));                                  // TY-2a: the statements after one that awaits, in a block of their own (`shadows`)
+    if (k < 0 || k + 1 >= ss.length) { this.stmtsPlain(ss, ind); return; }
+    this.stmtsPlain(ss.slice(0, k + 1), ind);
+    const sh = this.shadows(ss.slice(k + 1));
+    if (!sh.length) { this.stmts(ss.slice(k + 1), ind); return; }
+    this.w.emit(`${ind}{ ${sh.join(" ")}`, 0); this.stmts(ss.slice(k + 1), ind + "  "); this.w.emit(`${ind}}`, 0);
+  }
+  private stmtsPlain(ss: Stmt[], ind: string) {
     for (const s of ss) {
       const e = (x: Expr) => this.expr(x, true);
       switch (s.k) {
@@ -373,7 +405,7 @@ class Proj {
       case "fn": {
         const ps = e.params.map((n, i) => `${n}${e.ptypes?.[i] ? `: ${e.ptypes[i]}` : ""}`).join(", ");   // 07 §3: a parameter's type
         if (!e.stmts) return `((${ps}) => ${this.expr(e.body, imp, self)})`;
-        const w = new W(); const saved = this.w; this.w = w; this.stmts(e.stmts, "  "); this.w = saved;
+        const w = new W(); const saved = this.w, was = this.bound; this.w = w; this.bound = boundIn(e.params, e.stmts); this.stmts(e.stmts, "  "); this.w = saved; this.bound = was;
         return `(${hasAwait(e.stmts) ? "async " : ""}(${ps}) => {\n${w.out.join("\n")}\n})`;
       }
       case "serverfn": {                                                                       // SF-1d: an async function, its wire checked (TY-5a)
@@ -449,6 +481,17 @@ class Proj {
   }
 }
 
+/** TY-2a: the names a closure binds — its parameters, its `let`s and loop names, a `catch`'s, a nested arrow's. */
+function boundIn(params: string[], x: unknown): Set<string> {
+  const out = new Set(params);
+  const walk = (v: unknown): void => { if (Array.isArray(v)) { v.forEach(walk); return; } if (!v || typeof v !== "object") return; const o = v as Record<string, unknown>; if ((o.k === "let" || o.k === "for") && typeof o.name === "string") out.add(o.name); if (o.k === "fn" && Array.isArray(o.params)) for (const p of o.params) if (typeof p === "string") out.add(p); if (typeof o.catchName === "string") out.add(o.catchName); Object.values(o).forEach(walk); };
+  walk(x); return out;
+}
+/** TY-2a: every name a tree reads. */
+function idsIn(x: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(x)) { x.forEach(y => idsIn(y, out)); return out; } if (!x || typeof x !== "object") return out;
+  const o = x as Record<string, unknown>; if (o.k === "id") out.add(o.name as string); for (const v of Object.values(o)) idsIn(v, out); return out;
+}
 function hasAwait(x: unknown): boolean { return JSON.stringify(x).includes('"k":"await"'); }
 function freeIds(e: unknown, out = new Set<string>()): Set<string> {
   if (!e || typeof e !== "object") return out;

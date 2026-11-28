@@ -120,8 +120,30 @@ does for `.tsrx`. Nothing here is a second type system.
 | `use c` / `provide c = e` | the context's type / `e` checked against it (RG-7) |
 | `error C(a: T) => …` | a class `C` (a subclass of `Error` with the field `a: T`), constructed by `C(a)` |
 | `fn`, `action`, `server fn` | functions of their parameters; an action and a server fn return a promise |
-| `if x { … }` | the branch narrows `x` (RG-1c); a handler is a closure that runs later, and TypeScript's rules for closures apply to it |
+| `if x { … }` | the branch narrows `x` (RG-1c); in a handler, up to its first `await` (TY-2a) |
 | `for x in xs { … }` | `x` is an element of `xs` |
+
+- **TY-2a (After an `await`, a read is of the declared type) — 2026-11-28.**
+  A handler fires while its element is on the screen, so up to its first
+  `await` it reads what the view branch that made the element narrowed:
+  `{if detail != null { <button onClick={() => { seen := detail.id }}/> }}`
+  is sound. After a statement that awaits, the branch may be gone (another
+  handler cleared `detail` while this one waited), and a read of a source
+  or an equation there has the slot's declared type: `detail.id` is
+  `TS18047`. So does a read after the handler's own check before the
+  `await` (`if (detail == null) return; await …; detail.id`). A value the
+  handler took before the `await` (`let d = detail`) keeps its narrowing;
+  it does not change. The same holds in an action's body. The projection
+  writes the statements after one that awaits as a block that binds each
+  slot they read again, `{ const detail = __.now<__w_detail>(); … }`, of
+  the type alias written beside the slot's declaration. Both projectors
+  let the branch narrow the handler's every read, through TypeScript's
+  narrowing of a captured `const`, and a read after an `await` could fail
+  with a `TypeError` that no check reported (solidjs/reactivescript#98
+  found it, f4667d72; #98 reads every handler read unnarrowed, which also
+  refuses the sound reads before an `await`). S-types-4. A handler's write
+  and then read before an `await` is the checker's `STALE_OWN_READ`
+  (AC-1d).
 
 ## TY-3 — Views
 

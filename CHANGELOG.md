@@ -18,6 +18,8 @@
   the modules that import none of those are checked. It stopped at the first parse error.
 - **Fixed: `n++` in a handler or action body is `ASSIGNMENT`** (99), wherever it fails: a handler with a `let` before
   it was `JS_LOCAL` on the `let`, and an action's was a bare `PARSE`.
+- **Changed: after an `await`, a handler's read of a source has its declared type** (13 TY-2a): a view branch
+  (`{if detail != null { … }}`) no longer narrows it there, as the branch may be gone; before the `await` it still does.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 
