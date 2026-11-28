@@ -12,3 +12,4 @@ implementation. Paths written `spec/rfc-….md` in older text are these files.
 | [09-modules-2026-11-27.md](09-modules-2026-11-27.md) | chapter 09 as it stood, whole (4,394 lines): each rule with its history, the withdrawn rules as they were, measurements, the bar's tables, the design note on routers, the implementation notes, the decisions |
 | [words-2026-11-26.md](words-2026-11-26.md) | every word `rx-declare` writes over the coverage suite's 193 modules, and what running it showed |
 | [mo8j-action-by-name-2026-11-26.md](mo8j-action-by-name-2026-11-26.md) | an action given by name to what calls it now (MO-8j): what a rule would refuse, counted |
+| [rsvelte-architecture-2026-11-28.md](rsvelte-architecture-2026-11-28.md) | six ideas from rsvelte measured here and decided (measuring rules, structure checks, a TypeScript 7.1 content mapper, a tree-built projection, a formatter, one position type), with the spikes in `rsvelte-2026-11-28/` |
