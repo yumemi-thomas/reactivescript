@@ -34,6 +34,17 @@
 - **Added: a development client hydrates the production server's output** (14 DEV-4): `RX_DEV=1 npm run ssr` and
   `npm run compiled` run every scenario so.
 
+**The projection's places** (spec/11 CP-8c)
+
+- **Fixed: a type error on what the projection writes around an expression starts where the expression does.** A
+  record's key (written quoted), an arrow, a binary or a conditional (written in parentheses), a record, an `await`, a
+  `ref` argument's accessor (`() => (a)`) each have a range of their own. Of the benchmark's 97 TypeScript errors, 18
+  started one to three columns into the token TypeScript names (`ines:` for `lines:`); they now start on it. A content
+  mapper's flattening (TypeScript 7.1) agreed with rx-tsc's column on 78 of the 97; it does on all 97. Lines are unchanged.
+- **Changed: a declared name, a parameter or a written type is mapped from its declaration's own text**, outside every
+  expression, statement or markup within it; `ref/crate.ts --project` checks each mapping against the syntax tree. No
+  mapping moved (0 of 50,772): the order the names are found in kept each in its place, but nothing checked it.
+
 **solidjs/reactivescript#98's findings, re-implemented** (spec/07 §3a and below)
 
 - **Fixed: a string's escapes are cooked as JavaScript's** (07 §3a). `"a\nb"` was the text `anb` and `"\x41"` was

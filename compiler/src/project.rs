@@ -41,25 +41,51 @@ pub struct Range {
     pub len: u32,
 }
 
-/// Text with the mappings of the pieces in it that came from the source.
+/// Text with the mappings of the pieces in it that came from the source, and for each mapping the node of the syntax tree
+/// it is the text of (`o`): a name, a literal or a member read is its own node, placed by its span; a declared name, a
+/// parameter or a written type is in the text of the declaration, statement or expression that declares it, and not in any
+/// node within that one, found there by its text (`Of::found`).
 #[derive(Default, Clone)]
 struct Code {
     s: String,
     m: Vec<Mapping>,
+    o: Vec<Of>,
     r: Vec<Range>,
+}
+/// The node a mapping is the text of, and whether it was found by its text in that node (`Proj::find`) or placed by a span.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Of {
+    pub node: Span,
+    pub found: bool,
 }
 impl Code {
     fn new() -> Self {
         Code::default()
     }
     fn of(s: &str) -> Self {
-        Code { s: s.to_string(), m: vec![], r: vec![] }
+        Code { s: s.to_string(), m: vec![], o: vec![], r: vec![] }
     }
     /// All of this text was written for `sp`.
     fn from(mut self, sp: Span) -> Self {
         if !sp.is_none() {
             self.r.push(Range { gen: 0, glen: self.s.len() as u32, src: sp.start, len: sp.end - sp.start });
         }
+        self
+    }
+    /// The text but its first `a` and last `b` bytes was written for `sp`: the expression inside the parentheses the
+    /// projection puts around it (`(a + b)`, `((x) => y)`), which is the node TypeScript reports on.
+    fn inside(mut self, sp: Span, a: usize, b: usize) -> Self {
+        if !sp.is_none() && self.s.len() >= a + b {
+            self.r.push(Range { gen: a as u32, glen: (self.s.len() - a - b) as u32, src: sp.start, len: sp.end - sp.start });
+        }
+        self
+    }
+    /// `text`, written for the `len` bytes at `src` (not the same text: a record's key, quoted).
+    fn for_text(mut self, text: &str, src: Option<(usize, usize)>) -> Self {
+        if let Some((src, len)) = src {
+            self.r.push(Range { gen: self.s.len() as u32, glen: text.len() as u32, src: src as u32, len: len as u32 });
+        }
+        self.s.push_str(text);
         self
     }
     fn t(mut self, s: &str) -> Self {
@@ -73,13 +99,18 @@ impl Code {
     fn push(&mut self, o: Code) {
         let at = self.s.len() as u32;
         self.m.extend(o.m.into_iter().map(|m| Mapping { gen: m.gen + at, ..m }));
+        self.o.extend(o.o);
         self.r.extend(o.r.into_iter().map(|r| Range { gen: r.gen + at, ..r }));
         self.s.push_str(&o.s);
     }
-    /// `text`, mapped to `src` when it was found there.
-    fn at(mut self, text: &str, src: Option<usize>) -> Self {
+    /// `text`, mapped to `src` when it was found there, in the text of the node `of`.
+    fn at(self, text: &str, src: Option<usize>, of: Span) -> Self {
+        self.at_of(text, src, Of { node: of, found: false })
+    }
+    fn at_of(mut self, text: &str, src: Option<usize>, of: Of) -> Self {
         if let Some(src) = src {
             self.m.push(Mapping { gen: self.s.len() as u32, src: src as u32, len: text.len() as u32 });
+            self.o.push(of);
         }
         self.s.push_str(text);
         self
@@ -130,6 +161,8 @@ pub struct Projected {
     pub lines: Vec<usize>,
     pub rx: String,
     pub mappings: Vec<Mapping>,
+    /// for each mapping, the node of the `.rx`'s syntax tree whose text it is (`names_misplaced`)
+    pub of: Vec<Of>,
     pub ranges: Vec<Range>,
 }
 
@@ -178,21 +211,21 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
     for path in &set.order {
         let p = &set.programs[path];
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
-        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new() };
+        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p) };
         pr.module(p);
         let w = pr.w;
-        out.push(Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.clone(), mappings: w.buf.m, ranges: w.buf.r });
+        out.push(Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.clone(), mappings: w.buf.m, of: w.buf.o, ranges: w.buf.r });
     }
     for (rx, sig) in &set.signatures {
-        out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], ranges: vec![] });
+        out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], of: vec![], ranges: vec![] });
     }
     for (dts, decls) in &set.declarations {
         let path = types_path_of(dts).unwrap_or_else(|| dts.strip_suffix(".d.rx").map(|s| format!("{s}.d.ts")).unwrap_or(dts.clone()));
-        out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], ranges: vec![] });
+        out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], of: vec![], ranges: vec![] });
     }
     for (m, names) in js_stubs {
         let code = names.iter().map(|n| if n == "default" { "declare const __d: any; export default __d;".to_string() } else { format!("export declare const {n}: any;") }).collect::<Vec<_>>().join("\n");
-        out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], ranges: vec![] });
+        out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], of: vec![], ranges: vec![] });
     }
     out
 }
@@ -208,6 +241,71 @@ pub fn unverified(p: &Projected, src: &str) -> Vec<Mapping> {
         })
         .copied()
         .collect()
+}
+
+/// The names of a projection against the syntax tree of its `.rx` (CP-8): text that is the same on both sides may still be
+/// the wrong occurrence of a name (a parameter's, mapped onto a read of it in the body). A mapping's node is the one it
+/// claims to be the text of; the mapping must be inside it, and in no node within it (an expression, a statement, a
+/// nested declaration, markup): a declared name, a parameter or a written type is in its declaration's own text, once.
+pub struct NameCheck {
+    /// the mappings found by their text within a node (a declared name, a parameter, a written type, an import's names)
+    pub names: usize,
+    /// …of which the node's text holds the same word more than once
+    pub ambiguous: usize,
+    /// …and its own text too (outside the nodes within it): which of those it is, the order of the declaration says
+    pub own_ambiguous: usize,
+    pub misplaced: Vec<Mapping>,
+}
+pub fn names_misplaced(p: &Projected, prog: &Program, src: &str) -> NameCheck {
+    let nodes = tree_nodes(prog);
+    let mut out = NameCheck { names: 0, ambiguous: 0, own_ambiguous: 0, misplaced: vec![] };
+    // a node's own text holds each name it declares once: two of its names on one place are one found twice (a type
+    // written twice in a head, `fn f(x: T): T`, mapped both times to the first)
+    let mut placed: HashSet<(u32, u32, u32)> = HashSet::new();
+    for (m, &Of { node: of, found }) in p.mappings.iter().zip(&p.of) {
+        let (a, b) = (m.src, m.src + m.len);
+        let inside = !of.is_none() && of.start <= a && b <= of.end;
+        if !inside || in_child(&nodes, of, a, b) || (found && !placed.insert((of.start, of.end, a))) {
+            out.misplaced.push(*m);
+        }
+        if found {
+            out.names += 1;
+            let word = src.get(a as usize..b as usize).unwrap_or("");
+            if occurrences(of.text(src), word, 0).nth(1).is_some() {
+                out.ambiguous += 1;
+                if occurrences(of.text(src), word, of.start as usize).filter(|&i| !in_child(&nodes, of, i as u32, (i + word.len()) as u32)).nth(1).is_some() {
+                    out.own_ambiguous += 1;
+                }
+            }
+        }
+    }
+    out
+}
+/// Every span of a program's syntax tree (`spans::walk`), sorted by start, the longest first.
+fn tree_nodes(prog: &Program) -> Vec<Span> {
+    let mut nodes: Vec<Span> = vec![];
+    crate::spans::walk(prog, &mut |s| {
+        if !s.is_none() {
+            nodes.push(s)
+        }
+    });
+    nodes.sort_by_key(|s| (s.start, std::cmp::Reverse(s.end)));
+    nodes.dedup();
+    nodes
+}
+/// `a..b` overlaps a node within `of` (`nodes` sorted by start, the longest first).
+fn in_child(nodes: &[Span], of: Span, a: u32, b: u32) -> bool {
+    let i = nodes.partition_point(|s| s.start < of.start);
+    nodes[i..].iter().take_while(|s| s.start < b).any(|s| *s != of && s.end <= of.end && a < s.end)
+}
+/// Where `word` is in `hay`, as a whole word when it is a word, each offset plus `base`.
+fn occurrences<'h>(hay: &'h str, word: &'h str, base: usize) -> impl Iterator<Item = usize> + 'h {
+    let wordy = word.starts_with(is_word);
+    hay.match_indices(word).filter_map(move |(i, _)| {
+        let before = hay[..i].chars().next_back();
+        let after = hay[i + word.len()..].chars().next();
+        (!word.is_empty() && (!wordy || (!before.is_some_and(is_word) && !after.is_some_and(is_word)))).then_some(base + i)
+    })
 }
 
 /// TY-4c: an `.rx` module read by its signature (MO-9) is typed by the `.d.ts` TypeScript emits from its projection (TY-1c);
@@ -423,6 +521,8 @@ struct Proj<'a> {
     /// the sources the module writes, and per block being projected the sources and the other names it declares
     written: HashSet<String>,
     scopes: Vec<(HashSet<String>, HashSet<String>, HashSet<String>)>,
+    /// every node of the module's syntax tree with a span (`tree_nodes`)
+    nodes: Vec<Span>,
     /// TY-2a: the names read in a closure that runs later (a handler, an action), and those the closure being projected
     /// binds itself (its parameters, its locals, anywhere in it)
     held: HashSet<String>,
@@ -431,19 +531,17 @@ struct Proj<'a> {
 
 impl Proj<'_> {
     // ---- where a name or a written type is, in the source ----
-    /// The first whole-word `word` in `within`, at or after `from`.
+    /// The first whole-word `word` in the text of the node `within` that is its own — in no expression, statement,
+    /// declaration or markup within it (a parameter is not the body's read of it) — at or after `from`. The parser keeps
+    /// no span of a declared name, a parameter or a written type (only of the node that declares it), so they are found
+    /// in their node's own text, in the order they are written; `names_misplaced` checks each mapping so made.
     fn find(&self, word: &str, within: Span, from: usize) -> Option<usize> {
         if within.is_none() || word.is_empty() {
             return None;
         }
         let (a, b) = ((within.start as usize).max(from), within.end as usize);
         let hay = self.src.get(a..b)?;
-        let wordy = word.starts_with(is_word);
-        hay.match_indices(word).find_map(|(i, _)| {
-            let before = hay[..i].chars().next_back();
-            let after = hay[i + word.len()..].chars().next();
-            (!wordy || (!before.is_some_and(is_word) && !after.is_some_and(is_word))).then_some(a + i)
-        })
+        occurrences(hay, word, a).find(|&i| !in_child(&self.nodes, within, i as u32, (i + word.len()) as u32))
     }
     /// `word` as found in `within` from `*from` on, mapped; `*from` moves past it.
     fn name(&self, word: &str, within: Span, from: &mut usize) -> Code {
@@ -451,7 +549,7 @@ impl Proj<'_> {
         if let Some(a) = at {
             *from = a + word.len();
         }
-        Code::new().at(word, at)
+        Code::new().at_of(word, at, Of { node: within, found: true })
     }
     /// A written type's text (row words dropped), found after `*from`.
     fn ty(&self, t: &str, within: Span, from: &mut usize) -> Code {
@@ -915,7 +1013,7 @@ impl Proj<'_> {
         }
         let q = js_str(from);
         let fa = self.find(&q[1..q.len() - 1], sp, at).map(|a| a - 1).filter(|a| self.src[*a..].starts_with(&q));
-        c = c.t(" from ").at(&q, fa).t(";");
+        c = c.t(" from ").at(&q, fa, sp).t(";");
         if bound {
             self.w.emit(c, *line);
         }
@@ -1102,14 +1200,14 @@ impl Proj<'_> {
             ExprKind::Lit(l) => {
                 let t = j(l);
                 let at = src_at(&t);
-                Code::new().at(&t, at)
+                Code::new().at(&t, at, sp)
             }
             ExprKind::Id(n) => {
                 if language(n, self.declared.contains(n), self.set.conformance).is_some() {
                     self.used.insert(n.clone());
                 }
                 let at = src_at(n);
-                Code::new().at(n, at)
+                Code::new().at(n, at, sp)
             }
             ExprKind::Pre { name, init } => {
                 let mut from = sp.start as usize;
@@ -1128,7 +1226,7 @@ impl Proj<'_> {
             ExprKind::Pending(x) => Code::of("__.pending(").c(go!(x)).t(")"),
             ExprKind::Await { e: x, init, stream } => {
                 if imp {
-                    return Code::of("(await ").c(go!(x)).t(")");
+                    return Code::of("(await ").c(go!(x)).t(")").inside(sp, 1, 1);
                 }
                 let v = Code::of(if *stream { "__.awaitS(" } else { "__.await_(" }).c(go!(x)).t(")");
                 match init {
@@ -1136,7 +1234,7 @@ impl Proj<'_> {
                     None => v,
                 }
             }
-            ExprKind::If { c, t, f } => Code::of("(").c(go!(c)).t(" ? ").c(go!(t)).t(" : ").c(go!(f)).t(")"),
+            ExprKind::If { c, t, f } => Code::of("(").c(go!(c)).t(" ? ").c(go!(t)).t(" : ").c(go!(f)).t(")").inside(sp, 1, 1),
             ExprKind::Throw(x) => Code::of("__.raise(").c(go!(x)).t(")"),
             ExprKind::Catch { e: x, name, classes, alt } => {
                 let v = go!(x);
@@ -1161,7 +1259,7 @@ impl Proj<'_> {
                     ExprKind::Id(on) => matches!(self.ref_parts.get(on), Some(crate::parse::Shape::Fields(fs)) if fs.iter().any(|f| &f.0 == p && f.1 == crate::parse::Part::Ref)),
                     _ => false,
                 };
-                go!(o).t(if *opt { "?" } else { "" }).at(&dot, at).t(if call { "()" } else { "" }) // MO-10b
+                go!(o).t(if *opt { "?" } else { "" }).at(&dot, at, sp).t(if call { "()" } else { "" }) // MO-10b
             }
             ExprKind::Index { o, i, opt } => {
                 let call = match (&o.k, &i.k) {
@@ -1178,7 +1276,7 @@ impl Proj<'_> {
                     _ => vec![],
                 };
                 let fc = go!(f);
-                let a = args.iter().enumerate().map(|(i, a)| if refs.get(i).copied().unwrap_or(false) { Code::of("() => (").c(go!(a)).t(")") } else { go!(a) }).collect();
+                let a = args.iter().enumerate().map(|(i, a)| if refs.get(i).copied().unwrap_or(false) { Code::of("() => (").c(go!(a)).t(")").from(a.span) } else { go!(a) }).collect();
                 fc.t(&format!("{}(", targs.as_ref().map(|t| format!("<{}>", t)).unwrap_or_default())).c(Code::join(a, ", ")).t(")")   // 07 §3: type arguments, as written
             }
             ExprKind::Arr(items) => {
@@ -1186,14 +1284,29 @@ impl Proj<'_> {
                 Code::of("[").c(Code::join(a, ", ")).t("]")
             }
             ExprKind::Rec(fields) => {
+                // a key is written quoted: a range onto where it is written (its quotes too), in the record's own text
+                let mut from = sp.start as usize;
                 let fs = fields
                     .iter()
                     .map(|f| match f {
-                        Field::Spread(x) => Code::of("...").c(go!(x)),
-                        Field::Kv { key, v } => Code::of(&js_str(key)).t(": ").c(go!(v)),
+                        Field::Spread(x) => {
+                            from = from.max(x.span.end as usize);
+                            Code::of("...").c(go!(x))
+                        }
+                        Field::Kv { key, v } => {
+                            let at = self.find(key, sp, from).map(|a| {
+                                let q = self.src[..a].chars().next_back().filter(|q| matches!(q, '"' | '\'') && self.src[a + key.len()..].starts_with(*q));
+                                q.map_or((a, key.len()), |_| (a - 1, key.len() + 2))
+                            });
+                            if let Some((a, n)) = at {
+                                from = a + n;
+                            }
+                            from = from.max(v.span.end as usize);
+                            Code::new().for_text(&js_str(key), at).t(": ").c(go!(v))
+                        }
                     })
                     .collect();
-                Code::of("({ ").c(Code::join(fs, ", ")).t(" })")
+                Code::of("({ ").c(Code::join(fs, ", ")).t(" })").inside(sp, 1, 1)
             }
             ExprKind::Spread(x) => Code::of("...").c(go!(x)),
             ExprKind::Omit { e: x, keys } => {
@@ -1204,12 +1317,12 @@ impl Proj<'_> {
                 let mut from = sp.start as usize;
                 let ps = self.params(params, ptypes, None, sp, &mut from);   // 07 §3: a parameter's type
                 let Some(ss) = stmts else {
-                    return Code::of("((").c(ps).t(") => ").c(self.expr(body, imp, me)).t(")");
+                    return Code::of("((").c(ps).t(") => ").c(self.expr(body, imp, me)).t(")").inside(sp, 1, 1);
                 };
                 let was = std::mem::replace(&mut self.bound, bound_in(params, &crate::ast::stmts_json(ss)));
                 let inner = self.nested(|me| me.stmts(ss, "  "));
                 self.bound = was;
-                Code::of(if has_await(ss) { "(async (" } else { "((" }).c(ps).t(") => {\n").c(inner).t("\n})")
+                Code::of(if has_await(ss) { "(async (" } else { "((" }).c(ps).t(") => {\n").c(inner).t("\n})").inside(sp, 1, 1)
             }
             ExprKind::ServerFn { params, ptypes, ret, body } => {
                 let mut from = sp.start as usize;
@@ -1237,9 +1350,9 @@ impl Proj<'_> {
                     "!=" => "!==",
                     o => o,
                 };
-                Code::of("(").c(go!(l)).t(&format!(" {o} ")).c(go!(r)).t(")")
+                Code::of("(").c(go!(l)).t(&format!(" {o} ")).c(go!(r)).t(")").inside(sp, 1, 1)
             }
-            ExprKind::Un { op, e: x } => Code::of("(").t(op).c(go!(x)).t(")"),
+            ExprKind::Un { op, e: x } => Code::of("(").t(op).c(go!(x)).t(")").inside(sp, 1, 1),
         }
     }
     /// What `f` writes, as one piece of text (a closure's body).
@@ -1302,12 +1415,12 @@ impl Proj<'_> {
                         continue;
                     }
                     let name_at = (!at.span.is_none() && at.span.text(self.src) == at.name).then_some(at.span.start as usize);
-                    a = a.t(" ").at(&at.name, name_at);
+                    a = a.t(" ").at(&at.name, name_at, at.span);
                     // MO-11t: a component given by name to a prop typed `View` is the component applied, which is what
                     // the library's type takes (an element) and what types its props (it is given none)
                     if let Some(n) = self.views.given(tag, &at.name, &at.e) {
                         let n_at = (!at.e.span.is_none() && at.e.span.text(self.src) == n).then_some(at.e.span.start as usize);
-                        a = a.t("={<").at(n, n_at).t(" />}");
+                        a = a.t("={<").at(n, n_at, at.e.span).t(" />}");
                         continue;
                     }
                     if !matches!(at.e.k, ExprKind::Lit(Lit::Bool(true))) {
@@ -1317,17 +1430,17 @@ impl Proj<'_> {
                 // RG-4c: optional, or plain content is taken as well
                 if self.loose.contains(tag) {
                     let name = Code::of("V$").from(tag_at.map_or(Span::NONE, |at| Span { start: at as u32, end: (at + tag.len()) as u32 }));
-                    self.w.emit(Code::of(&format!("{ind}{{((V$) => <")).c(name).c(a).t(" />)(__.view(").at(tag, tag_at).t("))}"), line);
+                    self.w.emit(Code::of(&format!("{ind}{{((V$) => <")).c(name).c(a).t(" />)(__.view(").at(tag, tag_at, sp).t("))}"), line);
                     return;
                 }
                 // RG-4c: the view a context holds, shown with what its type says
                 if let Some(u) = crate::modules::used_in(tag) {
                     // (the tag stands where it was written: an argument it lacks is reported there)
                     let name = Code::of("V$").from(tag_at.map_or(Span::NONE, |at| Span { start: at as u32, end: (at + tag.len()) as u32 }));
-                    self.w.emit(Code::of(&format!("{ind}{{((V$) => <")).c(name).c(a).t(" />)(__.use(").at(u, tag_at.map(|x| x + 4)).t("))}"), line);
+                    self.w.emit(Code::of(&format!("{ind}{{((V$) => <")).c(name).c(a).t(" />)(__.use(").at(u, tag_at.map(|x| x + 4), sp).t("))}"), line);
                     return;
                 }
-                let open = Code::of(&format!("{ind}<")).at(tag, tag_at).c(a);
+                let open = Code::of(&format!("{ind}<")).at(tag, tag_at, sp).c(a);
                 // MO-11k: named render props are attributes
                 let named: Vec<&Markup> = children.iter().filter(|c| matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
                 if !named.is_empty() {
@@ -1371,7 +1484,7 @@ impl Proj<'_> {
                     self.child(c, &i2);
                 }
                 let close_at = self.src.get(..sp.end as usize).filter(|s| !sp.is_none() && s.ends_with(&format!("</{tag}>"))).map(|_| sp.end as usize - tag.len() - 1);
-                self.w.emit(Code::of(&format!("{ind}</")).at(tag, close_at).t(">"), line);
+                self.w.emit(Code::of(&format!("{ind}</")).at(tag, close_at, sp).t(">"), line);
             }
             MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
                 let v = self.expr(c, false, None);
@@ -1751,5 +1864,34 @@ mod tests {
         let dep = out.iter().find(|p| p.rx == "app/badge.rx").unwrap();
         assert!(!dep.code.contains("export default"), "{}", dep.code);
         assert!(PRELUDE.contains("export type Main = (app: object) => () => View;"));
+    }
+
+    /// CP-8: a parameter is mapped to its declaration's own text, not to a read of it in the body (which is the same text,
+    /// and which `unverified` cannot tell from it); `names_misplaced` finds a mapping moved there, or found twice.
+    #[test]
+    fn a_name_maps_to_its_own_occurrence_and_the_check_sees_another() {
+        let src = "fn step(n: number, by: number): number => n + by\nexport default component App() {\n  source n := 0\n  action add(k: number) { n := step(n, k) }\n  <button onClick={() => add(1)}>{n}</button>\n}\n";
+        let files: HashMap<&str, &str> = [("main.rx", src)].into_iter().collect();
+        let set = load_modules("main.rx", &|p| files.get(p).map(|s| s.to_string())).expect("loads");
+        let prog = &set.programs["main.rx"];
+        let mut main = project_modules(&set).into_iter().find(|p| p.rx == "main.rx").unwrap();
+        assert!(unverified(&main, src).is_empty());
+        let c = names_misplaced(&main, prog, src);
+        assert!(c.misplaced.is_empty(), "{:?}", c.misplaced);
+        assert!(c.names >= 6 && c.ambiguous >= 2, "{} {}", c.names, c.ambiguous);
+        // the parameter `n` of `step`: at its declaration, the first `n` of the line
+        let i = main.mappings.iter().position(|m| m.src as usize == src.find("n:").unwrap() && m.len == 1).expect("the parameter is mapped");
+        assert!(main.of[i].found);
+        // moved onto the body's `n` (`n + by`): the same text, so it holds, but it is inside the body's expression
+        main.mappings[i].src = src.find("n + by").unwrap() as u32;
+        assert!(unverified(&main, src).is_empty());
+        assert_eq!(names_misplaced(&main, prog, src).misplaced.len(), 1);
+        // the return type `number` mapped onto the first parameter's: one place of the head found twice
+        main.mappings[i].src = src.find("n:").unwrap() as u32;
+        let ret = src.find("): number").unwrap() + 3;
+        let j = main.mappings.iter().position(|m| m.src as usize == ret).expect("the return type is mapped");
+        main.mappings[j].src = src.find("number").unwrap() as u32;
+        assert!(unverified(&main, src).is_empty());
+        assert_eq!(names_misplaced(&main, prog, src).misplaced.len(), 1);
     }
 }

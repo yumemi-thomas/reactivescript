@@ -39,7 +39,7 @@ use reactivescript::app::{self, read_disk};
 use reactivescript::check::{check_modules, check_modules_hosts};
 use reactivescript::emit::{lower_view, Target};
 use reactivescript::parse::parse_stmts;
-use reactivescript::project::{project_modules, unverified, PRELUDE};
+use reactivescript::project::{names_misplaced, project_modules, unverified, PRELUDE};
 use reactivescript::modules::{load_conformance, load_modules};
 use reactivescript::serve;
 use reactivescript::signature::print_signature;
@@ -117,7 +117,13 @@ fn projection_json(set: &reactivescript::modules::ModuleSet) -> Value {
         .iter()
         .map(|p| {
             let bad = set.sources.get(&p.rx).map(|src| unverified(p, src).len()).unwrap_or(0);
-            json!({ "path": p.path, "rx": p.rx, "code": p.code, "lines": p.lines, "mappings": p.mappings.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>(), "ranges": p.ranges.iter().map(|r| [r.gen, r.glen, r.src, r.len]).collect::<Vec<_>>(), "unverified": bad })
+            // CP-8: each name the occurrence the syntax tree says it is
+            let names = match (set.sources.get(&p.rx), set.programs.get(&p.rx)) {
+                (Some(src), Some(prog)) => Some(names_misplaced(p, prog, src)),
+                _ => None,
+            };
+            let (n, amb, own, mis) = names.map(|c| (c.names, c.ambiguous, c.own_ambiguous, c.misplaced.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>())).unwrap_or_default();
+            json!({ "path": p.path, "rx": p.rx, "code": p.code, "lines": p.lines, "mappings": p.mappings.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>(), "ranges": p.ranges.iter().map(|r| [r.gen, r.glen, r.src, r.len]).collect::<Vec<_>>(), "unverified": bad, "names": n, "ambiguous": amb, "own_ambiguous": own, "misplaced": mis })
         })
         .collect();
     json!({ "files": files })

@@ -553,6 +553,21 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   tag and attribute the projection copies. `rxc project app.rx` prints the
   files, their mappings (`[generated, source, length]`) and the prelude;
   `RX_CRATE=1 npm --prefix ref run types` checks the scenarios on it.
+  A name, a literal or a member is placed by its node's span. The parser
+  keeps no span of a declared name, a parameter, a written type or an
+  import's names, only of the node that declares them, so these are found
+  in that node's own text — outside every node within it — in the order
+  they are written (2026-11-28: they were found anywhere in the node, a
+  body's read of a parameter included). Same text on both sides does not
+  make a mapping right — a parameter mapped onto a read of it in the body
+  holds — so `ref/crate.ts --project` also checks each mapping against the
+  tree (`names_misplaced`): inside the node it is the text of, in no node
+  within it, and no two of a node's names on one place. The projection
+  writes a range too for what it puts around an expression: the
+  expression inside the parentheses it adds (`(a + b)`, `((x) => y)`,
+  `({ … })`), a `ref` argument's accessor (`() => (a)`), a record's key,
+  which it quotes — the node TypeScript reports on, so an error starts
+  where it does in the `.rx`.
 - **CP-8d (diagnostics).** `rxc check --json` gives each diagnostic and
   parse error a range, as an editor and an agent read it: 1-based lines,
   0-based columns in UTF-16 code units (LSP's), and byte offsets. The

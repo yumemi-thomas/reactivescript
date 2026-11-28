@@ -6,7 +6,8 @@
 // crate's source maps onto .rx must hold (checkMap, CP-1c).
 // With --project (TY-1c, CP-8): every program the checker accepts is projected to TSX by both — types/project.ts and the
 // crate's project.rs — and the files must be the same text, line for line; each of the crate's mappings must join the same
-// text on both sides.
+// text on both sides, and be the occurrence the syntax tree says it is (project.rs names_misplaced: in the node it is the
+// text of, in no node within it — a parameter's mapping is not on a read of it in the body).
 // With --lower --dev (14 DEV-1): the same, as development builds: every source's key and shape must agree too.
 // With --spa (08 CN-3d): every program is checked as a client-only build, on both sides.
 // With --whole-program (E-5a): every program is checked as the whole program, on both sides.
@@ -237,9 +238,13 @@ function checkMap(code: string, map: string | undefined, prog: any, text: string
 /** --project: types/project.ts's projection against the crate's, and the crate's mappings onto the `.rx`. */
 async function project(): Promise<number> {
   const { projectModules, PRELUDE } = await import("./types/project.ts");
-  const out = JSON.parse(rxc("project", JSON.stringify(reqs)));
+  const raw = rxc("project", JSON.stringify(reqs)), out = JSON.parse(raw);
+  if (process.env.DUMP_PROJECT) writeFileSync(process.env.DUMP_PROJECT, raw);   // the crate's answer as it came, to compare two builds
   const got = new Map((out.programs as any[]).map(x => [x.id, x]));
-  let bad = 0, n = 0, maps = 0, files = 0;
+  let bad = 0, n = 0, maps = 0, files = 0, names = 0, ambiguous = 0, own = 0;
+  // CP-8: a mapping whose two sides are the same text may still be the wrong occurrence of a name; the crate checks each
+  // against the syntax tree (project.rs, names_misplaced): the `.rx` text, a few bytes on each side, of each that is not
+  const misplaced = (r: Req, f: any) => f.misplaced.slice(0, 3).map(([g, s, l]: number[]) => { const t = r.files[f.rx] ?? ""; return `${JSON.stringify(t.slice(Math.max(0, s - 12), s) + "⟦" + t.slice(s, s + l) + "⟧" + t.slice(s + l, s + l + 12))} at ${s} (projection ${g})`; }).join("; ") + (f.misplaced.length > 3 ? `; and ${f.misplaced.length - 3} more` : "");
   if (out.prelude !== PRELUDE) { bad++; console.log("FAIL prelude: compiler/src/prelude.ts is not types/project.ts's PRELUDE"); }
   for (const r of reqs) {
     const read = (p: string) => r.files[p];
@@ -250,11 +255,12 @@ async function project(): Promise<number> {
     const have = got.get(r.id);
     const d = have?.files ? diff(want, have.files.map((f: any) => ({ path: f.path, rx: f.rx, code: f.code, lines: f.lines })))
       ?? (have.files.some((f: any) => f.unverified) ? `mappings that do not hold: ${have.files.filter((f: any) => f.unverified).map((f: any) => `${f.path} ${f.unverified}`).join(", ")}` : null)
+      ?? (have.files.some((f: any) => f.misplaced?.length) ? `names mapped to another occurrence than the syntax tree's: ${have.files.filter((f: any) => f.misplaced?.length).map((f: any) => `${f.path} ${f.misplaced.length}: ${misplaced(r, f)}`).join(", ")}` : null)
       : `crate: ${JSON.stringify(have).slice(0, 300)}`;
     if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); continue; }
-    for (const f of have.files) { files++; maps += f.mappings.length; }
+    for (const f of have.files) { files++; maps += f.mappings.length; names += f.names ?? 0; ambiguous += f.ambiguous ?? 0; own += f.own_ambiguous ?? 0; }
     if (verbose) console.log(`ok   ${r.id}`);
   }
-  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's (${files} files, ${maps} mappings onto .rx, all holding)`);
+  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's (${files} files, ${maps} mappings onto .rx, all holding; ${names} of them names found in a node's text, ${ambiguous} where the node holds the word more than once — ${own} of them in its own text — each mapped to an occurrence in its node's own text)`);
   return bad ? 1 : 0;
 }
