@@ -386,10 +386,12 @@ fn main() {
                         continue;
                     }
                 };
-                let broken: Vec<&String> = set.order.iter().filter(|p| set.parse_errors.iter().any(|e| e.2.as_deref() == Some(p.as_str()))).collect();
-                for p in &broken {
+                // a module is broken where the strict parse refuses it (some refusals, a form's word bound as a name, are made
+                // after the parse an editor's makes) or where the editor's parse noted an error
+                let strict: Vec<(&String, Option<reactivescript::parse::ParseError>)> = set.order.iter().map(|p| (p, set.sources.get(p).and_then(|src| reactivescript::parse::parse_program(src).err()))).collect();
+                let broken: Vec<&String> = strict.iter().filter(|(p, e)| e.is_some() || set.parse_errors.iter().any(|x| x.2.as_deref() == Some(p.as_str()))).map(|(p, _)| *p).collect();
+                for (p, strict) in strict.iter().filter(|(p, _)| broken.contains(p)) {
                     bad += 1;
-                    let strict = set.sources.get(*p).and_then(|src| reactivescript::parse::parse_program(src).err());
                     let e = match strict {
                         Some(e) => reactivescript::parse::ParseError(format!("{}: {}", p, e.0), e.1, Some(p.to_string()), e.3),
                         None => set.parse_errors.iter().find(|e| e.2.as_deref() == Some(p.as_str())).cloned().unwrap(),
@@ -404,8 +406,11 @@ fn main() {
                 let mut ranges = serve::Diagnostics::new(&set);
                 let mut checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
                 if !broken.is_empty() {
-                    checked.diags.retain(|d| !d.file.as_ref().is_some_and(|x| tainted.contains(x)));
-                    checked.advice.retain(|d| !d.file.as_ref().is_some_and(|x| tainted.contains(x)));
+                    // only the program's own modules that import no broken one: a host's view (MO-14), which renders the
+                    // program's components, would report what the broken module was to declare
+                    let kept = |f: &Option<String>| f.as_ref().is_some_and(|x| set.programs.contains_key(x) && !tainted.contains(x));
+                    checked.diags.retain(|d| kept(&d.file));
+                    checked.advice.retain(|d| kept(&d.file));
                 }
                 for d in &checked.diags {
                     bad += 1;

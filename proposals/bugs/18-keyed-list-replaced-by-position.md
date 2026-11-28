@@ -16,8 +16,10 @@ export default component App() {
 
 | instant | action | frame |
 | ------- | ------- | ------- |
-| 0 | mount | `aabb` |
-| 1 | handler `rows := [{ id: 2, name: "B" }, { id: 1, name: "A" }]` | `BbAa` |
+| 0 | mount | `aa bb` |
+| 1 | handler `rows := [{ id: 2, name: "B" }, { id: 1, name: "A" }]` | `Bb Aa` |
+
+(The space `{first} </li>` writes is text since 07 §4's revision of 2026-11-28; the frames were `aabb` and `BbAa`.)
 
 **On upstream (e650b85).** `expected 'BbAa', got 'BBAA'`: both rows are made again. Since #51 a keyed source that takes a guess is reconciled. A keyed *equation* over a question is. One over a source with no key was not, on both trees, until this round:
 

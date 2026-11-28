@@ -578,7 +578,8 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   reports the parse error a strict parse stops at (the message it always
   gave), and then the checker's diagnostics of every module that imports
   none of those, directly or through another. A module that imports one
-  is not checked: what the broken module declares is not known, and its
+  is not checked, nor is a JS host's view (MO-14), which renders the
+  program's components: what the broken module declares is not known, and its
   diagnostics there would be about the parse error again. It stopped at
   the first module that did not parse, so a second file's errors showed
   only once the first was fixed (solidjs/reactivescript#98, 81aaa4a7;
