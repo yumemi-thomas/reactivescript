@@ -567,6 +567,32 @@ pub fn has_await(n: Node) -> bool {
     any_node(n, &|n| matches!(n, Node::E(Expr { k: ExprKind::Await { .. }, .. })))
 }
 
+/// C-1: the contexts an expression uses where it stands — not in a closure, which runs later, unless a call has it
+/// (`ref/src/ast.ts` `usesNow`). `skip`: a context whose uses are not counted (a provision's own).
+pub fn uses_now(n: Node, called: bool, skip: Option<&str>, out: &mut indexmap::IndexSet<String>) {
+    let k = if let Node::E(e) = n { Some(&e.k) } else { None };
+    match k {
+        Some(ExprKind::Use(name)) => {
+            if skip != Some(name.as_str()) {
+                out.insert(name.clone());
+            }
+            return;
+        }
+        Some(ExprKind::ServerFn { .. }) => return,
+        Some(ExprKind::Fn { .. }) if !called => return,
+        _ => {}
+    }
+    let inner = matches!(k, Some(ExprKind::Call { .. })) || (called && !matches!(k, Some(ExprKind::Fn { .. })));
+    for c in children(n, true) {
+        uses_now(c, inner, skip, out);
+    }
+}
+/// RG-7b: a `use` of the context `name` written in what its provision is given (`ref/src/ast.ts` `ownUses`; an
+/// expression holds no block that could provide it itself).
+pub fn own_use(e: &Expr, name: &str) -> bool {
+    any_node(Node::E(e), &|n| matches!(n, Node::E(Expr { k: ExprKind::Use(u), .. }) if u == name))
+}
+
 // ---------------------------------------------------------------- every expression of a program, with its scope, to change in place
 
 /// Calls `f` on every expression of the program, each before the expressions inside it (as `f` left it), with the names

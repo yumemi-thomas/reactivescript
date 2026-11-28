@@ -4,10 +4,6 @@
       "uses": 2,
       "what": "serve::parse_error_in, parse_message: a parse error's place and text"
     },
-    "check -> emit": {
-      "uses": 1,
-      "what": "emit::uses_now"
-    },
     "infer -> check": {
       "uses": 3,
       "what": "check::show, check::free_names"
@@ -31,7 +27,7 @@
   },
   "sizes": {
     "app.rs": 155,
-    "ast.rs": 1348,
+    "ast.rs": 1374,
     "awaits.rs": 252,
     "check.rs": 14424,
     "content.rs": 163,

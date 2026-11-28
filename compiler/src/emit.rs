@@ -6,7 +6,7 @@
 
 use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind, TplPart};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
-use crate::ast::{children, Node};
+use crate::ast::{any_node, children, has_await, own_use, program_nodes, uses_now, Node};
 use crate::check::unwrap_server;
 use crate::js::*;
 use crate::modules::{defaulted, given, shown, shown_in, takes_view, type_only, types_of, views_of, Given, ModuleSet, Types};
@@ -14,7 +14,6 @@ use crate::names::{in_prelude, language, scalar, Lang};
 use crate::parse::{JsDecl, Part, Shape as FShape};
 use crate::signature::ExportSig;
 use indexmap::{IndexMap, IndexSet};
-use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -157,124 +156,63 @@ struct Usage {
 }
 fn usage(programs: &[&Program], extra: &[Vec<Stmt>]) -> Usage {
     let mut u = Usage::default();
-    fn walk(x: &Value, self_name: Option<&str>, u: &mut Usage) {
-        match x {
-            Value::Array(xs) => xs.iter().for_each(|y| walk(y, self_name, u)),
-            Value::Object(o) => {
-                let k = o.get("k").and_then(Value::as_str);
-                let target = o.get("target");
-                let tname = || target.and_then(|t| t["name"].as_str()).unwrap_or_default().to_string();
-                if k == Some("optimistic") {
-                    u.optimistic.insert(tname());
+    fn walk(n: Node, self_name: Option<&str>, u: &mut Usage) {
+        let mut next = self_name;
+        match n {
+            Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) => {
+                if matches!(n, Node::S(Stmt { k: StmtKind::Optimistic { .. }, .. })) {
+                    u.optimistic.insert(target.name.clone());
+                } else if !target.is_ctx() {
+                    u.plain.insert(target.name.clone());
                 }
-                if k == Some("write") && !target.and_then(|t| t["ctx"].as_bool()).unwrap_or(false) {
-                    u.plain.insert(tname());
-                }
-                if matches!(k, Some("write" | "optimistic")) && target.and_then(|t| t["path"].as_array()).is_some_and(|p| !p.is_empty()) {
-                    u.paths.insert(tname());
-                }
-                if k == Some("pending") && matches!(o["e"]["k"].as_str(), Some("member" | "index")) {
-                    let mut y = &o["e"];
-                    while matches!(y["k"].as_str(), Some("member" | "index")) {
-                        y = &y["o"];
-                    }
-                    if y["k"] == "id" {
-                        u.paths.insert(y["name"].as_str().unwrap().to_string());
-                    }
-                }
-                if k == Some("pre") && o["name"].as_str() != self_name {
-                    u.prev_of.insert(o["name"].as_str().unwrap().to_string());
-                }
-                let next = if matches!(k, Some("eq" | "source")) { o["name"].as_str() } else { self_name };
-                for v in o.values() {
-                    walk(v, next, u);
+                if !target.path.is_empty() {
+                    u.paths.insert(target.name.clone());
                 }
             }
+            Node::E(Expr { k: ExprKind::Pending(e), .. }) if matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. }) => {
+                let mut y = &**e;
+                while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &y.k {
+                    y = o;
+                }
+                if let ExprKind::Id(name) = &y.k {
+                    u.paths.insert(name.clone());
+                }
+            }
+            Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if Some(name.as_str()) != self_name => {
+                u.prev_of.insert(name.clone());
+            }
+            Node::D(Decl::Eq { name, .. } | Decl::Source { name, .. }) => next = Some(name),
             _ => {}
+        }
+        for c in children(n, true) {
+            walk(c, next, u);
         }
     }
     for p in programs {
-        walk(&p.to_json(), None, &mut u);
+        program_nodes(p).for_each(|n| walk(n, None, &mut u));
     }
     for ss in extra {
-        walk(&Value::Array(ss.iter().map(|s| s.to_json()).collect()), None, &mut u);
+        ss.iter().for_each(|s| walk(Node::S(s), None, &mut u));
     }
     u
 }
 /// Free names of an expression, for ordering declarations (JS consts have a temporal dead zone; memos compute eagerly).
-fn deps(e: &Value, self_name: &str, out: &mut IndexSet<String>) {
-    match e {
-        Value::Array(xs) => xs.iter().for_each(|x| deps(x, self_name, out)),
-        Value::Object(o) => {
-            let k = o.get("k").and_then(Value::as_str);
-            if k == Some("id") {
-                out.insert(o["name"].as_str().unwrap().to_string());
-            }
-            if k == Some("pre") && o["name"].as_str() != Some(self_name) {
-                out.insert(o["name"].as_str().unwrap().to_string());
-            }
-            if matches!(k, Some("write" | "optimistic")) {
-                out.insert(o["target"]["name"].as_str().unwrap().to_string());
-            }
-            for (key, v) in o {
-                if key != "k" {
-                    deps(v, self_name, out);
-                }
-            }
+fn deps(n: Node, self_name: &str, out: &mut IndexSet<String>) {
+    match n {
+        Node::E(Expr { k: ExprKind::Id(name), .. }) => {
+            out.insert(name.clone());
+        }
+        Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if name != self_name => {
+            out.insert(name.clone());
+        }
+        Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) => {
+            out.insert(target.name.clone());
         }
         _ => {}
     }
-}
-/// RG-7b: a `use` of the context `name` written in what its provision is given — not in a block there that provides it
-/// itself (ref/src/ast.ts `ownUses`).
-fn own_use(e: &Value, name: &str) -> bool {
-    match e {
-        Value::Array(xs) => xs.iter().any(|x| own_use(x, name)),
-        Value::Object(o) => {
-            let k = o.get("k").and_then(Value::as_str);
-            if k == Some("use") {
-                return o.get("name").and_then(Value::as_str) == Some(name);
-            }
-            if let Some(Value::Array(ds)) = o.get("decls") {
-                if ds.iter().any(|d| d.get("k").and_then(Value::as_str) == Some("provide") && d.get("name").and_then(Value::as_str) == Some(name)) {
-                    return false;
-                }
-            }
-            o.iter().any(|(key, v)| key != "k" && own_use(v, name))
-        }
-        _ => false,
+    for c in children(n, true) {
+        deps(c, self_name, out);
     }
-}
-/// C-1: the contexts an expression uses where it stands — not in a closure, which runs later, unless a call has it
-/// (ref/src/ast.ts `usesNow`). `skip`: a context whose uses are not counted (a provision's own).
-pub(crate) fn uses_now(e: &Value, called: bool, skip: Option<&str>, out: &mut IndexSet<String>) {
-    match e {
-        Value::Array(xs) => xs.iter().for_each(|x| uses_now(x, called, skip, out)),
-        Value::Object(o) => {
-            let k = o.get("k").and_then(Value::as_str);
-            if k == Some("use") {
-                if let Some(n) = o.get("name").and_then(Value::as_str) {
-                    if skip != Some(n) {
-                        out.insert(n.to_string());
-                    }
-                }
-                return;
-            }
-            if k == Some("serverfn") || (k == Some("fn") && !called) {
-                return;
-            }
-            let inner = k == Some("call") || (called && k != Some("fn"));
-            for (key, v) in o {
-                if key != "k" {
-                    uses_now(v, inner, skip, out);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-fn has_await_json(v: &Value) -> bool {
-    serde_json::to_string(v).unwrap().contains("\"k\":\"await\"")
 }
 
 // ---------------------------------------------------------------- the modules
@@ -1178,8 +1116,7 @@ impl<'p> Gen<'p> {
                 _ => unreachable!(),
             };
             let mut ds = IndexSet::new();
-            let j = e.to_json();
-            deps(&j, self_name, &mut ds);
+            deps(Node::E(e), self_name, &mut ds);
             for n in &ds {
                 if local.contains(n.as_str()) && n != self_name {
                     if let Some(t) = vals.iter().find(|x| !matches!(x, Decl::Provide { .. }) && x.name() == Some(n.as_str())) {
@@ -1190,7 +1127,7 @@ impl<'p> Gen<'p> {
             // RG-7b: a block's provision is the block's, wherever it is written in it: what uses it here is made after it
             let own = if let Decl::Provide { name, .. } = d { Some(name.as_str()) } else { None };
             let mut us = IndexSet::new();
-            uses_now(&j, false, own, &mut us);
+            uses_now(Node::E(e), false, own, &mut us);
             for c in &us {
                 for t in vals.iter() {
                     if matches!(t, Decl::Provide { name, .. } if name == c) {
@@ -1346,7 +1283,7 @@ impl<'p> Gen<'p> {
             // RG-7b: a `use` of its own context, written in what it is given, is what is above it: read before it is provided
             let n = self.above.len();
             let mut out = vec![];
-            if own_use(&e.to_json(), name) {
+            if own_use(e, name) {
                 let v = format!("up${}", self.up_seq);
                 self.up_seq += 1;
                 out.push(konst(v.clone(), rtc("above", vec![self.reference(name, env, &reactive())?, id("__o")])));
@@ -2162,7 +2099,7 @@ impl<'p> Gen<'p> {
             // R-f-4a: the await is settled to what it caught, a failure of its operand too; the answer is computed here, with no boundary of its own
             ExprKind::Catch { e: x, .. } if !ctx.imp && self.settled.contains_key(&(&**x as *const Expr)) => self.expr(x, env, &sub)?,
             ExprKind::Catch { e: x, name, classes, alt } => {
-                if ctx.imp && has_await_json(&x.to_json()) {
+                if ctx.imp && has_await(Node::E(x)) {
                     return fail("`await … catch` inside an expression of imperative scope (AWAIT_IN_EXPRESSION, AC-1)");
                 }
                 let inner = self.new_env(Some(env));
@@ -2329,7 +2266,7 @@ impl<'p> Gen<'p> {
                         E::Arrow { params: ps, body: Body::Expr(Box::new(call(rtc("action", vec![gen]), vec![]))), is_async: false }
                     }
                     Some(ss) => {
-                        let is_async = has_await_json(&Value::Array(ss.iter().map(|s| s.to_json()).collect()));
+                        let is_async = ss.iter().any(|s| has_await(Node::S(s)));
                         let b = self.stmts(ss, inner, &Ctx { imp: true, is_async, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, false)?;
                         arrow_block(ps, b, is_async)
                     }
@@ -2710,41 +2647,33 @@ impl<'p> Gen<'p> {
     /// R-11a: whether a reader's expression reads ahead where it stands: a probe (`latest`, `pending?`) outside a closure and
     /// `peek`, or a read of an equation or a source with a question that does, or a call of a fn whose body does (as
     /// ref/compile/emit.ts `readsAhead`)
-    fn reads_ahead(&self, v: &serde_json::Value, env: Env, seen: &mut HashSet<usize>) -> bool {
-        use serde_json::Value as V;
-        match v {
-            V::Array(xs) => xs.iter().any(|x| self.reads_ahead(x, env, seen)),
-            V::Object(o) => match o.get("k").and_then(|k| k.as_str()) {
-                Some("latest" | "pending") => true,
-                Some("fn" | "serverfn" | "peek") => false,
-                Some("id") => {
-                    let Some(b) = o.get("name").and_then(|n| n.as_str()).and_then(|n| self.lookup(env, n)) else { return false };
-                    if let Some((e, at)) = b.of {
-                        if !seen.insert(e as usize) {
+    fn reads_ahead(&self, n: Node, env: Env, seen: &mut HashSet<usize>) -> bool {
+        match n {
+            Node::E(Expr { k: ExprKind::Latest(_) | ExprKind::Pending(_), .. }) => true,
+            Node::E(Expr { k: ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Peek(_), .. }) => false,
+            Node::E(Expr { k: ExprKind::Id(name), .. }) => {
+                let Some(b) = self.lookup(env, name) else { return false };
+                if let Some((e, at)) = b.of {
+                    if !seen.insert(e as usize) {
+                        return false;
+                    }
+                    // SAFETY: the declarations outlive the emitter's pass over them
+                    return self.reads_ahead(Node::E(unsafe { &*e }), at, seen);
+                }
+                if b.kind == Kind::Fn {
+                    if let Some(d) = b.f.as_ref().and_then(|f| f.decl) {
+                        if !seen.insert(d as usize) {
                             return false;
                         }
-                        // SAFETY: the declarations outlive the emitter's pass over them
-                        let j = unsafe { &*e }.to_json();
-                        return self.reads_ahead(&j, at, seen);
-                    }
-                    if b.kind == Kind::Fn {
-                        if let Some(d) = b.f.as_ref().and_then(|f| f.decl) {
-                            if !seen.insert(d as usize) {
-                                return false;
-                            }
-                            // SAFETY: as above
-                            if let Decl::Fn { decls, tail, .. } = unsafe { &*d } {
-                                let mut xs: Vec<V> = decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e.to_json()) } else { None }).collect();
-                                xs.push(tail.to_json());
-                                return self.reads_ahead(&V::Array(xs), env, seen);
-                            }
+                        // SAFETY: as above
+                        if let Decl::Fn { decls, tail, .. } = unsafe { &*d } {
+                            return decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e) } else { None }).chain(std::iter::once(tail)).any(|e| self.reads_ahead(Node::E(e), env, seen));
                         }
                     }
-                    false
                 }
-                _ => o.iter().any(|(k, x)| k != "k" && self.reads_ahead(x, env, seen)),
-            },
-            _ => false,
+                false
+            }
+            _ => children(n, true).into_iter().any(|c| self.reads_ahead(c, env, seen)),
         }
     }
     fn attr(&mut self, name: &str, e: &Expr, env: Env) -> R<(String, AttrValue)> {
@@ -2856,7 +2785,7 @@ impl<'p> Gen<'p> {
                 }
                 // RG-4c: content is a block of the caller's names, made and owned where it is shown. One `{e}` that asks
                 // nothing of its place (no `use`, no `await`) is given as the value it is: a function prop is one
-                let lone = matches!(&rest[..], [Markup { kind: MarkupKind::Read(e), .. }] if matches!(e.k, ExprKind::Fn { .. }) || !placed(&e.to_json()));
+                let lone = matches!(&rest[..], [Markup { kind: MarkupKind::Read(e), .. }] if matches!(e.k, ExprKind::Fn { .. }) || !placed(e));
                 let blank = rest.iter().all(|c| matches!(&c.kind, MarkupKind::Text(t) if t.trim().is_empty()));
                 if !lone && !blank {
                     let f = self.region_fn(&[], children, env, None, None, None)?; // a named view among them is an attribute: no child
@@ -2877,7 +2806,7 @@ impl<'p> Gen<'p> {
                 // R-11a: an attribute that reads ahead is a reader of its own — one render effect, made by the element's `ref`
                 // (`__rt.own`); where it was written, the server's value (`__rt.served`). Solid's compiler computes the others
                 // of the template in one effect
-                let apart: Vec<bool> = attrs.iter().map(|a| a.name != "..." && !is_handler(&a.name) && self.reads_ahead(&a.e.to_json(), env, &mut HashSet::new())).collect();
+                let apart: Vec<bool> = attrs.iter().map(|a| a.name != "..." && !is_handler(&a.name) && self.reads_ahead(Node::E(&a.e), env, &mut HashSet::new())).collect();
                 let mut own = vec![];
                 let mut user_ref = None;
                 for (i, a) in attrs.iter().enumerate() {
@@ -3141,13 +3070,6 @@ fn constant(e: &Expr) -> bool {
 }
 
 /// Whether an expression asks something of the place it is evaluated at: a `use`, an `await` (not in a closure, which is a value).
-fn placed(v: &serde_json::Value) -> bool {
-    match v {
-        serde_json::Value::Array(xs) => xs.iter().any(placed),
-        serde_json::Value::Object(o) => match o.get("k").and_then(|k| k.as_str()) {
-            Some("use" | "await") => true,
-            _ => o.values().any(placed),
-        },
-        _ => false,
-    }
+fn placed(e: &Expr) -> bool {
+    any_node(Node::E(e), &|n| matches!(n, Node::E(Expr { k: ExprKind::Use(_) | ExprKind::Await { .. }, .. })))
 }

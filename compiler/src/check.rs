@@ -5085,7 +5085,7 @@ impl<'a> Checker<'a> {
         // (its own provision's: what is above it — here, the default.) … and a context's default, where nothing provides it
         if eqs.keys().any(|k| k.starts_with("provide ") || k.starts_with("default ")) {
             let mut us = IndexSet::new();
-            crate::emit::uses_now(&eqs[n].0.to_json(), false, None, &mut us);
+            uses_now(Node::E(eqs[n].0), false, None, &mut us);
             for c in us {
                 let (p, d) = (format!("provide {c}"), format!("default {c}"));
                 let k = if eqs.contains_key(p.as_str()) && p != n { p } else if eqs.contains_key(d.as_str()) { d } else { continue };
