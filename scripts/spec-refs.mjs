@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const spec = readdirSync(path.join(root, "spec")).filter(f => f.endsWith(".md"));
 const text = spec.map(f => readFileSync(path.join(root, "spec", f), "utf8")).join("\n");
-const ID = /\b(?:MO|DV|RG|CN|SC|AC|EF|ST|TY|SV|SF|CP|IO)-\d+[a-z]?\b|\bR-(?:io|f)-\d+[a-z]?\b/g;
+const ID = /\b(?:MO|DV|RG|CN|SC|AC|EF|ST|TY|SV|SF|CP|IO|DEV)-\d+[a-z]?\b|\bR-(?:io|f)-\d+[a-z]?\b/g;
 const defined = new Set();
 for (const l of text.split("\n")) {
   if (/^\s*(?:[-*]\s+)?\*\*/.test(l) || /^#/.test(l) || /^\|/.test(l.trim())) for (const m of l.match(ID) ?? []) defined.add(m);
