@@ -108,6 +108,19 @@ fn js_line_end(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
+/// The leaves a parse read (`Program::names`): sorted, each once.
+fn leaves(c: &Cursor) -> Vec<Span> {
+    let mut v: Vec<Span> = c.leaves.iter().copied().filter(|s| !s.is_none()).collect();
+    v.sort_by_key(|s| (s.start, s.end));
+    v.dedup();
+    v
+}
+/// A string the tree keeps as text (an import's path, a quoted key), its span recorded as a leaf's (CP-8a).
+fn leaf(c: &mut Cursor) -> R<Expr> {
+    let e = parse_primary(c)?;
+    c.leaf(e.span);
+    Ok(e)
+}
 /// An expression from `start` to where the cursor is.
 fn ex(start: usize, k: ExprKind, c: &Cursor) -> Expr {
     Expr::new(k, Span::new(start, c.i))
@@ -142,6 +155,8 @@ pub struct Cursor<'a> {
     form_calls: Vec<(String, usize)>,
     /// MO-8x: the type parameters of the row being read, which no alias of the file is
     pub type_scope: std::collections::HashSet<String>,
+    /// CP-8a: where each name, written type, import path and record key was read (`Program::names`)
+    pub leaves: Vec<Span>,
 }
 enum Known {
     /// not yet read
@@ -152,7 +167,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new() }
+        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![] }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -237,9 +252,18 @@ impl<'a> Cursor<'a> {
         let tail = h.as_ref().map(|(_, t)| format!(" — {}", t)).unwrap_or_default();
         Err(ParseError(format!("line {}: {} {}{}", self.line(), msg, near, tail), Some(self.i), None, h.map(|(c, _)| c).unwrap_or("PARSE")))
     }
+    /// A leaf read (CP-8a). One recorded before it that starts at or after it and is not inside it was read by a parse the
+    /// cursor went back from (a word tried as an expression, then read as a keyword): it is dropped.
+    fn leaf(&mut self, s: Span) {
+        while self.leaves.last().is_some_and(|l| l.start >= s.start && (l.end > s.end || *l == s)) {
+            self.leaves.pop();
+        }
+        self.leaves.push(s);
+    }
     pub fn ident(&mut self) -> Option<String> {
         let m = IDENT.find(self.rest())?;
         let s = m.as_str().to_string();
+        self.leaf(Span::new(self.i, self.i + s.len()));
         self.i += s.len();
         Some(s)
     }
@@ -254,11 +278,15 @@ impl<'a> Cursor<'a> {
     }
     pub fn keyword(&mut self, k: &str) -> bool {
         let save = self.i;
-        if self.ident().as_deref() == Some(k) && !is_ident_char(self.peek()) {
-            return true;
+        let word = self.ident();
+        if word.is_some() {
+            self.leaves.pop(); // a keyword is no name, nor is a word looked at as one
         }
-        self.i = save;
-        false
+        let is = word.as_deref() == Some(k) && !is_ident_char(self.peek());
+        if !is {
+            self.i = save;
+        }
+        is
     }
     /// A name that is bound.
     fn bound(&mut self, what: &str) -> R<String> {
@@ -352,6 +380,8 @@ fn parse_type(c: &mut Cursor, brace_stops: bool, arrows: bool) -> R<String> {
     if t.is_empty() {
         return c.fail("type");
     }
+    let lead = c.src[start..c.i].len() - c.src[start..c.i].js_trim_start().len();
+    c.leaf(Span::new(start + lead, start + lead + t.len()));
     Ok(t)
 }
 /// JavaScript's `trim`, `trimStart`, `trimEnd`.
@@ -513,10 +543,10 @@ fn program(c: &mut Cursor) -> R<Program> {
             _ => unreachable!(),
         };
         let el = Markup { kind: MarkupKind::El { tag: name, attrs: vec![], children: vec![] }, line: Some(line), span: Span::NONE };
-        return Ok(Program { decls, view: vec![el], legacy_view: None });
+        return Ok(Program { decls, view: vec![el], legacy_view: None, names: leaves(c) });
     }
     let legacy = !view.is_empty();
-    Ok(Program { decls, view, legacy_view: Some(legacy) })
+    Ok(Program { decls, view, legacy_view: Some(legacy), names: leaves(c) })
 }
 
 /// A word that begins an expression reads as its form wherever it is mentioned — `peek(x)` is `peek e` — and a binding of
@@ -546,9 +576,10 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
             let (at, n) = (c.i, c.errors.len());
             match parse_markup(&mut c, Close::Top) {
                 Ok(view) if !view.is_empty() => {
+                    let names = leaves(&c);
                     let mut errors = c.errors;
                     errors.push(ParseError("line 1: markup at a module's top level (MO-1c)".into(), Some(at), None, "PARSE"));
-                    return (Program { decls, view, legacy_view: Some(true) }, errors);
+                    return (Program { decls, view, legacy_view: Some(true), names }, errors);
                 }
                 Ok(_) => break,
                 Err(e) => {
@@ -579,7 +610,7 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
         Some(Decl::Component { name, line, .. }) => (vec![Markup { kind: MarkupKind::El { tag: name.clone(), attrs: vec![], children: vec![] }, line: Some(*line), span: Span::NONE }], None),
         _ => (vec![], Some(false)),
     };
-    let mut p = Program { decls, view, legacy_view };
+    let mut p = Program { decls, view, legacy_view, names: leaves(&c) };
     crate::ast::namespaces(&mut p); // MO-6d
     (p, c.errors)
 }
@@ -3252,6 +3283,7 @@ fn type_params(c: &mut Cursor) -> Option<String> {
     }
     let t0 = c.i;
     c.i = closes(c.src, t0).unwrap_or(c.src.len());
+    c.leaf(Span::new(t0, c.i));
     Some(c.src[t0..c.i].to_string())
 }
 
@@ -3318,7 +3350,7 @@ fn parse_pattern(c: &mut Cursor) -> R<Pat> {
             // RG-4b (2026-11-26): a key that is no name is written as a string, and bound to a name: `{ "aria-label": label }`
             let quoted = matches!(c.peek(), '"' | '\'');
             let key = if quoted {
-                match parse_primary(c)?.k {
+                match leaf(c)?.k {
                     ExprKind::Lit(Lit::Str(v)) => v,
                     _ => return c.fail("a field name"),
                 }
@@ -3561,7 +3593,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
                 return c.fail("export { … } from \"./m.rx\": a module re-exports what another declares (a name of its own is exported where it is declared, `export fn f`)");
             }
             c.ws(true);
-            let from = match parse_primary(c)?.k {
+            let from = match leaf(c)?.k {
                 ExprKind::Lit(Lit::Str(s)) => s,
                 _ => return c.fail("module path"),
             };
@@ -3581,7 +3613,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.ws(true);
         if c.peek() == '"' || c.peek() == '\'' {
             // 07 §1a: `import "./styles.css"`, for its effect (a stylesheet, a polyfill)
-            let from = match parse_primary(c)?.k {
+            let from = match leaf(c)?.k {
                 ExprKind::Lit(Lit::Str(s)) => s,
                 _ => return c.fail("module path"),
             };
@@ -3650,7 +3682,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             return c.fail("from");
         }
         c.ws(true);
-        let from = match parse_primary(c)?.k {
+        let from = match leaf(c)?.k {
             ExprKind::Lit(Lit::Str(s)) => s,
             _ => return c.fail("module path"),
         };
@@ -3711,6 +3743,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.expect("{")?;
             c.i = closes(c.src, c.i - 1).unwrap_or(c.src.len());
         }
+        c.leaf(Span::new(t0, c.i)); // (the projection copies it whole)
         return Ok(Decl::TypeDecl { name, line, span: Span::NONE, text: c.src[t0..c.i].to_string(), exported: false });
     }
     if c.keyword("source") {
@@ -4670,7 +4703,7 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
                 Some(k) => k,
                 None => {
                     if c.peek() == '"' || c.peek() == '\'' {
-                        match parse_primary(c)?.k {
+                        match leaf(c)?.k {
                             ExprKind::Lit(Lit::Str(s)) => s,
                             _ => unreachable!(),
                         }

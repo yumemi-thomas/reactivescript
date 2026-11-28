@@ -538,7 +538,8 @@ TY-1c), so every position has to cross between `.rx` and the projection.
 - **CP-8a (spans).** The crate's AST records the byte range each node was
   parsed from: every expression and statement (a kind plus its span), every
   declaration (from its first keyword, `export` included), markup item and
-  attribute (its name). A node the compiler makes has none (`Span::NONE`).
+  attribute (its name), and each leaf kept as text (CP-8c). A node the
+  compiler makes has none (`Span::NONE`).
   `ref/` keeps lines: its AST is the grammar's specification, and the spans
   are where the crate's parser was, not a second grammar.
 - **CP-8b (what a span promises).** Inside the source and inside its
@@ -556,12 +557,14 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   tag and attribute the projection copies. `rxc project app.rx` prints the
   files, their mappings (`[generated, source, length]`) and the prelude;
   `RX_CRATE=1 npm --prefix ref run types` checks the scenarios on it.
-  A name, a literal or a member is placed by its node's span. The parser
-  keeps no span of a declared name, a parameter, a written type or an
-  import's names, only of the node that declares them, so these are found
-  in that node's own text — outside every node within it — in the order
-  they are written (2026-11-28: they were found anywhere in the node, a
-  body's read of a parameter included). Same text on both sides does not
+  A name, a literal or a member is placed by its node's span. A declared
+  name, a parameter, a written type, a write's target, an import's names
+  and path and a record's key are fields of their node, kept as text; the
+  parser records where each was read (`Program::names`, its leaves,
+  2026-11-29), and they are mapped from there: the first leaf of the node,
+  outside every node within it, that holds the text, in the order they are
+  written (2026-11-28: they were searched for in the node's own text;
+  before, anywhere in the node, a body's read of a parameter included). Same text on both sides does not
   make a mapping right — a parameter mapped onto a read of it in the body
   holds — so `ref/crate.ts --project` also checks each mapping against the
   tree (`names_misplaced`): inside the node it is the text of, in no node

@@ -395,6 +395,9 @@ pub struct Program {
     pub view: Vec<Markup>,
     /// markup written at the top level (refused, TOP_LEVEL_MARKUP); `None` when the view is the default component's (MO-1c)
     pub legacy_view: Option<bool>,
+    /// CP-8a: where each leaf the tree keeps as text was written — a declared name, a parameter, a written type, a write's
+    /// target, an import's names and path, a record's key — sorted by start; the projection maps them from here
+    pub names: Vec<Span>,
 }
 
 // ---------------------------------------------------------------- every expression of a program, with its scope, to change in place

@@ -262,11 +262,20 @@ pub fn names_misplaced(p: &Projected, prog: &Program, src: &str) -> NameCheck {
     // a node's own text holds each name it declares once: two of its names on one place are one found twice (a type
     // written twice in a head, `fn f(x: T): T`, mapped both times to the first)
     let mut placed: HashSet<(u32, u32, u32)> = HashSet::new();
+    // CP-8a: a found name is in a leaf of its node (`Program::names`), and every own leaf of a node that holds a word the
+    // projection found for that node is where one of them was placed (a name put on a later leaf leaves its own unmapped)
+    let nodes_ = &nodes;
+    let own = |of: Span| prog.names.iter().filter(move |l| of.start <= l.start && l.end <= of.end && !in_child(nodes_, of, l.start, l.end));
+    let mut words: HashMap<(u32, u32), Vec<(String, Mapping)>> = HashMap::new();
     for (m, &Of { node: of, found }) in p.mappings.iter().zip(&p.of) {
         let (a, b) = (m.src, m.src + m.len);
         let inside = !of.is_none() && of.start <= a && b <= of.end;
-        if !inside || in_child(&nodes, of, a, b) || (found && !placed.insert((of.start, of.end, a))) {
+        let in_leaf = !found || own(of).any(|l| l.start <= a && b <= l.end);
+        if !inside || !in_leaf || in_child(&nodes, of, a, b) || (found && !placed.insert((of.start, of.end, a))) {
             out.misplaced.push(*m);
+        }
+        if found && inside {
+            words.entry((of.start, of.end)).or_default().push((src.get(a as usize..b as usize).unwrap_or("").to_string(), *m));
         }
         if found {
             out.names += 1;
@@ -276,6 +285,15 @@ pub fn names_misplaced(p: &Projected, prog: &Program, src: &str) -> NameCheck {
                 if occurrences(of.text(src), word, of.start as usize).filter(|&i| !in_child(&nodes, of, i as u32, (i + word.len()) as u32)).nth(1).is_some() {
                     out.own_ambiguous += 1;
                 }
+            }
+        }
+    }
+    for ((s, e), ws) in &words {
+        let of = Span { start: *s, end: *e };
+        // a name is a whole leaf: each own leaf that is the same name is one the projection placed a name on
+        for (w, m) in ws.iter().filter(|(_, m)| own(of).any(|l| l.start == m.src && l.end == m.src + m.len)) {
+            if let Some(l) = own(of).find(|l| l.text(src) == w && !ws.iter().any(|(_, x)| x.src == l.start)) {
+                out.misplaced.push(Mapping { gen: m.gen, src: l.start, len: m.len });
             }
         }
     }
@@ -531,17 +549,22 @@ struct Proj<'a> {
 
 impl Proj<'_> {
     // ---- where a name or a written type is, in the source ----
-    /// The first whole-word `word` in the text of the node `within` that is its own — in no expression, statement,
-    /// declaration or markup within it (a parameter is not the body's read of it) — at or after `from`. The parser keeps
-    /// no span of a declared name, a parameter or a written type (only of the node that declares it), so they are found
-    /// in their node's own text, in the order they are written; `names_misplaced` checks each mapping so made.
+    /// The first whole-word `word` at or after `from` in a leaf of the node `within` (CP-8a, `Program::names`: where the
+    /// parser read a declared name, a parameter, a written type, a target, an import's name or path, a record's key) that
+    /// is its own — in no expression, statement, declaration or markup within it (a parameter is not the body's read of
+    /// it). A name is its leaf; a written type's text with its row words dropped is found in its leaf, in the order the
+    /// pieces are written. `names_misplaced` checks each mapping so made.
     fn find(&self, word: &str, within: Span, from: usize) -> Option<usize> {
         if within.is_none() || word.is_empty() {
             return None;
         }
-        let (a, b) = ((within.start as usize).max(from), within.end as usize);
-        let hay = self.src.get(a..b)?;
-        occurrences(hay, word, a).find(|&i| !in_child(&self.nodes, within, i as u32, (i + word.len()) as u32))
+        let a = (within.start as usize).max(from);
+        let leaves = &self.set.programs.get(self.path)?.names;
+        let lo = leaves.partition_point(|s| s.start < within.start);
+        leaves[lo..].iter().take_while(|s| s.start < within.end).filter(|s| s.end <= within.end && s.end as usize > a && !in_child(&self.nodes, within, s.start, s.end)).find_map(|s| {
+            let b = (s.start as usize).max(a);
+            occurrences(self.src.get(b..s.end as usize)?, word, b).next()
+        })
     }
     /// `word` as found in `within` from `*from` on, mapped; `*from` moves past it.
     fn name(&self, word: &str, within: Span, from: &mut usize) -> Code {
@@ -1885,13 +1908,13 @@ mod tests {
         // moved onto the body's `n` (`n + by`): the same text, so it holds, but it is inside the body's expression
         main.mappings[i].src = src.find("n + by").unwrap() as u32;
         assert!(unverified(&main, src).is_empty());
-        assert_eq!(names_misplaced(&main, prog, src).misplaced.len(), 1);
+        assert!(!names_misplaced(&main, prog, src).misplaced.is_empty()); // (and its own leaf is left unmapped)
         // the return type `number` mapped onto the first parameter's: one place of the head found twice
         main.mappings[i].src = src.find("n:").unwrap() as u32;
         let ret = src.find("): number").unwrap() + 3;
         let j = main.mappings.iter().position(|m| m.src as usize == ret).expect("the return type is mapped");
         main.mappings[j].src = src.find("number").unwrap() as u32;
         assert!(unverified(&main, src).is_empty());
-        assert_eq!(names_misplaced(&main, prog, src).misplaced.len(), 1);
+        assert!(!names_misplaced(&main, prog, src).misplaced.is_empty());
     }
 }

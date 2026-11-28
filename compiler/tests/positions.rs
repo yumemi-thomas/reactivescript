@@ -37,3 +37,16 @@ fn line_ends_and_a_byte_order_mark() {
     // U+2028 ends a line comment, as JavaScript's line ends do (and is no line to a position)
     assert!(parse_program("source a := 1 // a\u{2028} b\n").is_err());
 }
+
+/// CP-8a, CP-8c: a name is mapped from the leaf the parser read it as — a write's target named `guess` is the name after
+/// the word `guess`, not the word (it was, found by its text, 2026-11-28 to 2026-11-29)
+#[test]
+fn a_target_maps_to_its_name_and_not_to_the_word_before_it() {
+    let src = "export default component App() {\n  source n := 0\n  source guess = n\n  action save() {\n    guess guess := value => value + 1\n  }\n  <p onClick={save}>{guess}</p>\n}\n";
+    let set = reactivescript::modules::load_modules("main.rx", &|p: &str| (p == "main.rx").then(|| src.to_string())).expect("loads");
+    let main = reactivescript::project::project_modules(&set).into_iter().find(|p| p.rx == "main.rx").unwrap();
+    let target = src.find("guess guess").unwrap() + "guess ".len();
+    assert!(main.mappings.iter().any(|m| m.src as usize == target && m.len == 5), "the target is mapped");
+    assert!(!main.mappings.iter().any(|m| m.src as usize == target - 6), "the word is not");
+    assert!(reactivescript::project::names_misplaced(&main, &set.programs["main.rx"], src).misplaced.is_empty());
+}

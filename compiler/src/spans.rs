@@ -294,6 +294,7 @@ pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
     let mut s = Spans { src, out: vec![] };
     s.decls(&p.decls, Span::NONE);
     s.markups(&p.view, Span::NONE);
+    p.names.iter().for_each(|&l| _ = s.inside(l, Span::NONE, "a name's span")); // each leaf a range of the source (CP-8a)
     s.out
 }
 

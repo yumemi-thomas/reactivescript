@@ -17,6 +17,11 @@
 - **Added: `spans.rs` holds a statement's line to its span** (11 CP-8b), as it held declarations' and markup's.
 - `ref/crate.ts --text` runs every program also with a byte-order mark, with lone `\r` line ends and after a comment
   ended by one, and holds each to the program without on each side: the two checkers agreeing is not enough here.
+- **Fixed: a name is mapped from where the parser read it** (11 CP-8a, CP-8c). The parser records a span for each declared
+  name, parameter, written type, write target, import name and path, and record key (`Program::names`); the projection
+  maps them from those, not by searching the node's text. A write to a source named `guess` (`guess guess := v`) was
+  mapped onto the word `guess`. `names_misplaced` also holds each name to a leaf of its node, and each such leaf to a
+  mapping.
 
 **The review of 25a35680** (spec/09 MO-10b, MO-8x)
 
