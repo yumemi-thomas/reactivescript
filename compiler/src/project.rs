@@ -10,7 +10,6 @@ use crate::parse::JsDecl;
 use crate::signature::{ExportSig, ModSig};
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
-use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -448,76 +447,85 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
         + "\n"
 }
 
-/// `JSON.stringify(stmts).includes('"k":"await"')`: an `await` anywhere in them, closures included.
-/// TY-2a: the names a closure's JSON binds — its parameters, its `let`s and loop names, a `catch`'s, a nested arrow's.
-fn bound_in(params: &[String], v: &Value) -> HashSet<String> {
-    fn walk(v: &Value, out: &mut HashSet<String>) {
-        match v {
-            Value::Array(xs) => xs.iter().for_each(|x| walk(x, out)),
-            Value::Object(o) => {
-                match o.get("k").and_then(|k| k.as_str()) {
-                    Some("let" | "for") => out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from)),
-                    Some("fn") => out.extend(o.get("params").and_then(|p| p.as_array()).into_iter().flatten().filter_map(|p| p.as_str().map(String::from))),
-                    _ => {}
-                }
-                out.extend(o.get("catchName").and_then(|n| n.as_str()).map(String::from));
-                o.values().for_each(|x| walk(x, out));
+/// TY-2a: the names a closure binds — its parameters, its `let`s and loop names, a `catch`'s, a nested arrow's.
+fn bound_in(params: &[String], ss: &[Stmt]) -> HashSet<String> {
+    fn walk(n: Node, out: &mut HashSet<String>) {
+        match n {
+            Node::S(Stmt { k: StmtKind::Let { name, .. } | StmtKind::For { name, .. }, .. }) => {
+                out.insert(name.clone());
             }
+            Node::S(Stmt { k: StmtKind::Try { catch_name: Some(name), .. }, .. }) => {
+                out.insert(name.clone());
+            }
+            Node::E(Expr { k: ExprKind::Fn { params, .. }, .. }) => out.extend(params.iter().cloned()),
             _ => {}
         }
+        children(n, true).into_iter().for_each(|c| walk(c, out));
     }
     let mut out: HashSet<String> = params.iter().cloned().collect();
-    walk(v, &mut out);
+    ss.iter().for_each(|s| walk(Node::S(s), &mut out));
     out
 }
-/// TY-2a: every name a JSON tree reads.
-fn ids_in(v: &Value) -> HashSet<String> {
-    fn walk(v: &Value, out: &mut HashSet<String>) {
-        match v {
-            Value::Array(xs) => xs.iter().for_each(|x| walk(x, out)),
-            Value::Object(o) => {
-                if o.get("k").and_then(|k| k.as_str()) == Some("id") {
-                    out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from));
-                }
-                o.values().for_each(|x| walk(x, out));
-            }
-            _ => {}
+/// TY-2a: every name statements read.
+fn ids_in(ss: &[Stmt]) -> HashSet<String> {
+    fn walk(n: Node, out: &mut HashSet<String>) {
+        if let Node::E(Expr { k: ExprKind::Id(name), .. }) = n {
+            out.insert(name.clone());
         }
+        children(n, true).into_iter().for_each(|c| walk(c, out));
     }
     let mut out = HashSet::new();
-    walk(v, &mut out);
+    ss.iter().for_each(|s| walk(Node::S(s), &mut out));
     out
 }
+/// An `await` anywhere in them, closures included.
 fn has_await(ss: &[Stmt]) -> bool {
-    stmts_json(ss).to_string().contains("\"k\":\"await\"")
+    ss.iter().any(|s| crate::ast::has_await(Node::S(s)))
 }
 /// The names an expression reads, in the order the reference's walk meets them; a `pre` reads the previous instant, so
 /// nothing under it orders.
 fn free_ids(e: &Expr) -> IndexSet<String> {
-    fn go(v: &Value, out: &mut IndexSet<String>) {
-        match v {
-            Value::Array(xs) => xs.iter().for_each(|x| go(x, out)),
-            Value::Object(o) => {
-                if o.get("k").and_then(|k| k.as_str()) == Some("id") {
-                    if let Some(n) = o.get("name").and_then(|n| n.as_str()) {
-                        out.insert(n.to_string());
-                    }
-                }
-                if o.get("k").and_then(|k| k.as_str()) == Some("pre") {
-                    return;
-                }
-                for (k, x) in o {
-                    if k != "k" {
-                        go(x, out);
-                    }
-                }
+    fn go(n: Node, out: &mut IndexSet<String>) {
+        match n {
+            Node::E(Expr { k: ExprKind::Id(name), .. }) => {
+                out.insert(name.clone());
             }
+            Node::E(Expr { k: ExprKind::Pre { .. }, .. }) => return,
             _ => {}
         }
+        children(n, true).into_iter().for_each(|c| go(c, out));
     }
     let mut out = IndexSet::new();
-    go(&e.to_json(), &mut out);
+    go(Node::E(e), &mut out);
     out
+}
+/// The sources a block's declarations write plainly (no path, not a context's): what has an alias of its declared type.
+fn written_in(n: Node, out: &mut HashSet<String>) {
+    if let Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) = n {
+        if target.path.is_empty() && !target.is_ctx() {
+            out.insert(target.name.clone());
+        }
+    }
+    children(n, true).into_iter().for_each(|c| written_in(c, out));
+}
+/// TY-2a: every name read in a closure that runs later — a handler, an action (declared, or a block), a statement-bodied
+/// arrow (a superset: what is bound there is left in).
+fn held_in(n: Node, inside: bool, out: &mut HashSet<String>) {
+    match n {
+        Node::E(Expr { k: ExprKind::Id(name), .. }) if inside => {
+            out.insert(name.clone());
+        }
+        Node::M(Markup { kind: MarkupKind::El { attrs, children: kids, .. }, .. }) => {
+            for a in attrs {
+                held_in(Node::E(&a.e), inside || is_handler(&a.name), out);
+            }
+            kids.iter().for_each(|m| held_in(Node::M(m), inside, out));
+            return;
+        }
+        _ => {}
+    }
+    let later = matches!(n, Node::E(Expr { k: ExprKind::Fn { stmts: Some(_), .. }, .. }) | Node::S(Stmt { k: StmtKind::Action(_), .. }) | Node::D(Decl::Action { .. }));
+    children(n, true).into_iter().for_each(|c| held_in(c, inside || later, out));
 }
 
 struct Proj<'a> {
@@ -677,9 +685,8 @@ impl Proj<'_> {
     /// the statements are a block that binds each slot it reads again, to a value of the slot's declared type (`{ const
     /// detail = __.now<__w_detail>(); …`). What the closure binds itself is its own. Sorted, as `ref/types/project.ts`.
     fn shadows(&self, rest: &[Stmt]) -> Vec<String> {
-        let json = crate::ast::stmts_json(rest);
-        let inner = bound_in(&[], &json);
-        let mut out: Vec<String> = ids_in(&json).into_iter().filter(|n| !self.bound.contains(n) && !inner.contains(n) && self.held_slot(n)).collect();
+        let inner = bound_in(&[], rest);
+        let mut out: Vec<String> = ids_in(rest).into_iter().filter(|n| !self.bound.contains(n) && !inner.contains(n) && self.held_slot(n)).collect();
         out.sort();
         out.iter().map(|n| format!("const {n} = __.now<__w_{n}>();")).collect()
     }
@@ -688,51 +695,10 @@ impl Proj<'_> {
     /// a`, which a type query at the write would not be (it narrows as a read does).
     fn decls(&mut self, ds: &[Decl], ind: &str, top: bool) {
         if top {
-            fn walk(v: &Value, out: &mut HashSet<String>) {
-                match v {
-                    Value::Array(xs) => xs.iter().for_each(|x| walk(x, out)),
-                    Value::Object(o) => {
-                        if matches!(o.get("k").and_then(|k| k.as_str()), Some("write" | "optimistic")) {
-                            if let Some(t) = o.get("target") {
-                                let plain = t.get("path").and_then(|p| p.as_array()).is_some_and(|p| p.is_empty()) && t.get("ctx").and_then(|c| c.as_bool()) != Some(true);
-                                if let (true, Some(n)) = (plain, t.get("name").and_then(|n| n.as_str())) {
-                                    out.insert(n.to_string());
-                                }
-                            }
-                        }
-                        o.values().for_each(|x| walk(x, out));
-                    }
-                    _ => {}
-                }
+            for d in ds {
+                written_in(Node::D(d), &mut self.written);
+                held_in(Node::D(d), false, &mut self.held);
             }
-            let json = crate::ast::decls_json(ds);
-            walk(&json, &mut self.written);
-            // TY-2a: every name read in a closure that runs later (a superset: what is bound there is left in)
-            fn held(v: &Value, inside: bool, out: &mut HashSet<String>) {
-                match v {
-                    Value::Array(xs) => xs.iter().for_each(|x| held(x, inside, out)),
-                    Value::Object(o) => {
-                        let k = o.get("k").and_then(|k| k.as_str());
-                        if inside && k == Some("id") {
-                            out.extend(o.get("name").and_then(|n| n.as_str()).map(String::from));
-                        }
-                        let later = matches!(k, Some("fn") if o.get("stmts").is_some_and(|x| !x.is_null())) || k == Some("action");
-                        for (key, x) in o {
-                            let handler = key == "attrs" && x.as_array().is_some_and(|a| !a.is_empty());
-                            if handler {
-                                for a in x.as_array().unwrap() {
-                                    let on = a.get("name").and_then(|n| n.as_str()).is_some_and(is_handler);
-                                    held(a, inside || on, out);
-                                }
-                            } else {
-                                held(x, inside || later, out);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            held(&json, false, &mut self.held);
         }
         let src = ds.iter().filter_map(|d| match d {
             Decl::Source { name, .. } if self.written.contains(name) => Some(name.clone()),
@@ -892,7 +858,7 @@ impl Proj<'_> {
                     };
                     let kw = if matches!(d, Decl::Action { ret: Some(_), .. }) { "function " } else { "async function " };
                     self.w.emit(Code::of(ind).t(ex(d)).t(kw).c(nm).t("(").c(ps).t(")").c(r).t(" {"), *line);
-                    let was = std::mem::replace(&mut self.bound, bound_in(params, &crate::ast::stmts_json(body)));
+                    let was = std::mem::replace(&mut self.bound, bound_in(params, body));
                     self.stmts(body, &format!("{ind}  "));
                     self.bound = was;
                     self.w.emit(Code::of(&format!("{ind}}}")), *line);
@@ -1348,7 +1314,7 @@ impl Proj<'_> {
                 let Some(ss) = stmts else {
                     return Code::of("((").c(ps).t(") => ").c(self.expr(body, imp, me)).t(")").inside(sp, 1, 1);
                 };
-                let was = std::mem::replace(&mut self.bound, bound_in(params, &crate::ast::stmts_json(ss)));
+                let was = std::mem::replace(&mut self.bound, bound_in(params, ss));
                 let inner = self.nested(|me| me.stmts(ss, "  "));
                 self.bound = was;
                 Code::of(if has_await(ss) { "(async (" } else { "((" }).c(ps).t(") => {\n").c(inner).t("\n})").inside(sp, 1, 1)
