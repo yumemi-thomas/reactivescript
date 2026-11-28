@@ -42,5 +42,5 @@ frame before instant 6 is a tear.
 - oracle "Frames" instant 3: `3 9 9 false`
 
 Solid's S-44 `pending?` verdict is ruled, not built (#4695): on rc.22 `pending? comments` still reads `false` under the
-new question (DV-22). `latest comments` keeps the displayed guess there now (DV-19, fixed in rc.22). The screen is
+new question (DV-22; filed by the user as solidjs/solid#5255, 2026-11-28). `latest comments` keeps the displayed guess there now (DV-19, fixed in rc.22). The screen is
 the ruled one on every runner.

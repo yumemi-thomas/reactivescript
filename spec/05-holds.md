@@ -556,6 +556,10 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   `it.fails`. The held-region symptom no longer does: `disabled={pending? x}`
   inside a `loading on(sel)` region disables on both versions, and the probe
   outside reads the same — the eval repro of 2026-11-14 is fixed.
+  *Filed (2026-11-28):* the user filed the core fault as solidjs/solid#5255
+  (`isPending()` stays `false` while an input change's request is out under
+  an optimistic guess — S-44's shape, `sel 3 | comments 9 | … | isPending
+  false`).
 - **DV-23 (a born-held branch under a display-ahead condition) — Solid's
   ruling, built in 2.0.0-rc.22, no longer recorded** (#4695, decision 4: D-1; S-46's plain row). A branch a
   probe opens whose content read the held write plainly attaches with its
