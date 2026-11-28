@@ -1,4 +1,4 @@
-// test262 test/language/expressions/arrow-function/prototype-rules.js @ 4e4505c343d6 — outcome c: .rx removes an arrow with a statement body (SC-3) (07 §3)
+// test262 test/language/expressions/arrow-function/prototype-rules.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
 export default component App() {
   v = typeof (() => {})
   w = str(v)

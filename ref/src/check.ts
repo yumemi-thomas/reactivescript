@@ -8,7 +8,7 @@ import { hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./as
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
-import { closes, splitTop, members, fieldRows, instance, isGenerated, isViewType, type JsDecl, type Shape } from "./parse.ts";
+import { closes, splitTop, members, fieldRows, instance, isGenerated, isViewType, litJs, isRegexLit, type JsDecl, type Shape } from "./parse.ts";
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
@@ -294,7 +294,7 @@ function containsFn(f: Extract<Expr, { k: "fn" }>): boolean {
 /** A short rendering of an expression, for messages. */
 export function show(e: Expr): string {
   switch (e.k) {
-    case "lit": return JSON.stringify(e.v); case "id": return e.name; case "member": return `${show(e.o)}.${e.p}`;
+    case "lit": return typeof e.v === "number" && Number.isFinite(e.v) ? JSON.stringify(e.v) : typeof e.v === "number" && !Number.isNaN(e.v) ? String(e.v) : typeof e.v === "bigint" || isRegexLit(e.v) ? litJs(e.v) : JSON.stringify(e.v); case "id": return e.name; case "member": return `${show(e.o)}.${e.p}`;
     case "call": return `${show(e.f)}(…)`; case "await": return `await ${show(e.e)}`; case "latest": return `latest ${show(e.e)}`; case "pending": return `pending? ${show(e.e)}`;
     case "peek": return `peek ${show(e.e)}`; case "throw": return `throw ${show(e.e)}`; case "index": return `${show(e.o)}[…]`;
     case "use": return `use ${e.name}`; case "catch": return `${show(e.e)} catch …`; case "tpl": return "`…`"; case "bin": return `${show(e.l)} ${e.op} ${show(e.r)}`; case "if": return `${show(e.c)} ? … : …`;

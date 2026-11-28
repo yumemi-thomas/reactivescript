@@ -180,6 +180,12 @@ fn type_text(t: &Option<String>) -> Option<String> {
 }
 /// `JSON.stringify` of a literal.
 fn j(l: &Lit) -> String {
+    match l {
+        Lit::BigInt(d) => return format!("{d}n"),
+        Lit::Regex(p, f) => return format!("/{p}/{f}"),
+        Lit::Num(n) if !n.is_finite() => return "(1 / 0)".into(),
+        _ => {}
+    }
     match crate::ast::lit_json(l) {
         None => "undefined".into(),
         Some(v) => serde_json::to_string(&v).unwrap(),
@@ -1375,7 +1381,7 @@ impl Proj<'_> {
                 };
                 Code::of("(").c(go!(l)).t(&format!(" {o} ")).c(go!(r)).t(")").inside(sp, 1, 1)
             }
-            ExprKind::Un { op, e: x } => Code::of("(").t(op).c(go!(x)).t(")").inside(sp, 1, 1),
+            ExprKind::Un { op, e: x } => Code::of("(").t(op).t(if op.starts_with(|ch: char| ch.is_ascii_lowercase()) { " " } else { "" }).c(go!(x)).t(")").inside(sp, 1, 1),
         }
     }
     /// What `f` writes, as one piece of text (a closure's body).

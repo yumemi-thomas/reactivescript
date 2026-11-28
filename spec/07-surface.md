@@ -138,9 +138,27 @@ TypeScript expression grammar verbatim, with these removals and additions.
 
 Removed (unwritable, bin U): assignment and update operators (`=`, `+=`,
 `++`, …), `delete`, `new` on reactive values, `this`, `function`
-expressions, `async`/generators, `?.` on a probe. Arrow functions are
+expressions, `async`/generators, `?.` on a probe. `--x` and `++x` are
+refused by name (`PARSE`, naming `x := x - 1` in a handler), never read as
+a double sign; `-(-x)` and `- -x` are. Arrow functions are
 allowed and are reactive (lifted) in reactive scope, imperative in
-imperative scope (SC-3). An arrow's parameter may carry a TypeScript type
+imperative scope (SC-3). Braces after `=>` are a block, as in JavaScript:
+`() => {}` is the closure that does nothing and answers `undefined`, in
+either scope (it holds no statement); braces that hold only names
+(`x => { a }`, `x => { a, b }`) are refused, naming `=> ({ a })` — a block
+that answers nothing to JavaScript, a record to the reader (2026-11-29: both
+parsers read them as a record, `() => {}` as `() => ({})`). An arrow's
+parameters have distinct names. The operators are JavaScript's, with its
+precedence: unary `!`, `-`, `+`, `~`, `typeof`, `void`; `**` (right to
+left; a unary operator before its left side needs parentheses, `(-a) ** b`,
+as JavaScript refuses `-a ** b`); `*`, `/`, `%`, `+`, `-`; the shifts
+`<<`, `>>`, `>>>`; `<`, `<=`, `>`, `>=`, `in`, `instanceof`; `==`, `!=`
+(E-6); `&`, `^`, `|`; `&&`, `||`; `??`, which does not mix with `||` or
+`&&` without parentheses (`(a || b) ?? c`), as in JavaScript; `?:`; and
+the comma, `(a, b)`, where a comma separates nothing else — in
+parentheses and an equation's whole right side (2026-11-29: the parsers
+read `!`, `-`, the arithmetic and comparison operators, `&&`, `||` and `??`,
+and nothing else). An arrow's parameter may carry a TypeScript type
 (`(v: string) => …`, proposed 2026-11-19): it is TypeScript's alone,
 checked in the projection (13 TY-1) and dropped from the JavaScript, for
 a library that types what it passes as `unknown`. `:=` after a name is a
@@ -246,6 +264,29 @@ agreed and nothing flagged it. solidjs/reactivescript#98 (5fc18a64) found
 it. The rule is JavaScript's because a `.rx` string is read by people who
 write JavaScript, and the compiled module is JavaScript: a string that
 means one thing in each would be the worst of both. S-surface-15.
+
+### 3b. Numbers and regular expressions (2026-11-29)
+
+A number literal is read as an ES module reads it: decimal digits with an
+optional fraction and exponent (`1e3`, `1E-1`, `.5`, `5.`, `2.e1`), `0x`,
+`0o` and `0b` integers, `_` between two digits (`1_000`, `0x1F_FF`), and a
+BigInt (`1n`, `0xFFn`: an integer with `n`, a value of its own type). What
+JavaScript refuses in a module is `PARSE`, where it is written: a legacy
+octal (`005`, `09`), a separator that is not between two digits (`1__0`,
+`0_1`, `1_`), a prefix or an exponent without digits (`0x`, `1e`), and a
+name or a digit right after a number (`10._1`, `3in`, `0b12`). A number
+past the largest is `Infinity` (`1e400`), as JavaScript reads it.
+
+A regular expression literal (`/a+b/g`) is read where an operand begins,
+up to the `/` that is neither escaped nor in a class, on its line, with its
+flags; a pattern or flags JavaScript refuses before it runs are `PARSE`.
+It is a new object each time it is evaluated, as in JavaScript.
+
+*Why (2026-11-29).* Both parsers read a number with one pattern,
+`\d[\d_]*(\.\d+)?`: `2.e1` was `2 .e1`, a member read (undefined), and
+`2.e-1` was NaN — a silent wrong value, in every target, both checkers
+agreeing; `005` was 5 and `1__0` was 10; and every other form was refused.
+`ref/test262` found it (ba184b6f). S-surface-20.
 
 ## 4. Markup (02 §V, 03)
 

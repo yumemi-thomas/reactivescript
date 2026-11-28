@@ -9,7 +9,7 @@ import { inPrelude, language } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt, Target } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import { isRx, optionalView, relativeModule, ViewProps, type ModuleSet, shown, typesOf } from "../src/modules.ts";
-import { splitTop, members, shapeHasRef, type JsDecl, type Shape } from "../src/parse.ts";
+import { splitTop, members, shapeHasRef, litJs, type JsDecl, type Shape } from "../src/parse.ts";
 import type { ModSig } from "../src/check.ts";
 
 const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
@@ -377,7 +377,7 @@ class Proj {
   expr(e: Expr, imp: boolean, self?: string): string {
     const go = (x: Expr) => this.expr(x, imp, self);
     switch (e.k) {
-      case "lit": return J(e.v);
+      case "lit": return litJs(e.v);
       case "id": if (language(e.name, this.declared.has(e.name), this.set.conformance)) this.used.add(e.name); return e.name;
       case "pre": return e.name === self ? (e.init ? `__.pre(${go(e.init)})` : `__.pre<any>()`) : `__.pre<typeof ${e.name}>(${e.init ? go(e.init) : ""})`;
       case "peek": case "latest": return go(e.e);
@@ -416,7 +416,7 @@ class Proj {
       case "draft": { const w = new W(); const saved = this.w; this.w = w; this.stmts(e.body, "  "); this.w = saved; return `__.draft(${go(e.seed)}, (d) => {\n${w.out.join("\n")}\n})`; }
       case "use": return `__.use(${e.name})`;
       case "bin": return `(${go(e.l)} ${e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op} ${go(e.r)})`;
-      case "un": return `(${e.op}${go(e.e)})`;
+      case "un": return `(${e.op}${/^[a-z]/.test(e.op) ? " " : ""}${go(e.e)})`;
     }
   }
 

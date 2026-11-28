@@ -35,6 +35,7 @@ oxc_ast = "0.144"
 oxc_span = "0.144"
 oxc_sourcemap = "8.1"
 oxc_syntax = "0.144"
+oxc_regular_expression = "0.144"
 napi = { version = "=3.12.1", default-features = false, features = ["napi4"], optional = true }
 napi-derive = { version = "=3.6.3", optional = true }
 

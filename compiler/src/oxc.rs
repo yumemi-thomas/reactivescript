@@ -18,7 +18,7 @@ use std::cell::{Cell, RefCell};
 use oxc_ast::ast::*;
 use oxc_ast::builder::AstBuilder;
 use oxc_span::{GetSpanMut, SourceType, Span, SPAN};
-use oxc_syntax::number::NumberBase;
+use oxc_syntax::number::{BigintBase, NumberBase};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
 
 pub struct Build<'a> {
@@ -274,6 +274,11 @@ impl<'a> Build<'a> {
             E::Id(n) => Expression::new_identifier(SPAN, self.s(n), b),
             E::Str(s) => Expression::new_string_literal(SPAN, self.s(s), None, b),
             E::Num(n) => Expression::new_numeric_literal(SPAN, *n, None, NumberBase::Decimal, b),
+            E::BigInt(d) => Expression::new_big_int_literal(SPAN, self.s(d), None, BigintBase::Decimal, b),
+            E::Regex(p, f) => {
+                let flags = f.chars().fold(RegExpFlags::empty(), |a, ch| a | RegExpFlags::try_from(ch).unwrap_or(RegExpFlags::empty()));
+                Expression::new_reg_exp_literal(SPAN, RegExp { pattern: RegExpPattern { text: self.s(p).into(), pattern: None }, flags }, None, b)
+            }
             E::Bool(v) => Expression::new_boolean_literal(SPAN, *v, b),
             E::Null => Expression::new_null_literal(SPAN, b),
             E::Member(..) | E::Index(..) | E::Call(..) => self.link(e),
@@ -307,6 +312,7 @@ impl<'a> Build<'a> {
                     "&&" => Expression::new_logical_expression(SPAN, l, LogicalOperator::And, r, b),
                     "||" => Expression::new_logical_expression(SPAN, l, LogicalOperator::Or, r, b),
                     "??" => Expression::new_logical_expression(SPAN, l, LogicalOperator::Coalesce, r, b),
+                    "," => Expression::new_sequence_expression(SPAN, self.vec([l, r]), b),
                     op => Expression::new_binary_expression(SPAN, l, binary(op), r, b),
                 }
             }
@@ -317,6 +323,8 @@ impl<'a> Build<'a> {
                     "-" => UnaryOperator::UnaryNegation,
                     "+" => UnaryOperator::UnaryPlus,
                     "typeof" => UnaryOperator::Typeof,
+                    "~" => UnaryOperator::BitwiseNot,
+                    "void" => UnaryOperator::Void,
                     op => panic!("unary operator {op}"),
                 },
                 self.expr(x),
@@ -455,6 +463,12 @@ fn binary(op: &str) -> BinaryOperator {
         "!=" => BinaryOperator::Inequality,
         "===" => BinaryOperator::StrictEquality,
         "!==" => BinaryOperator::StrictInequality,
+        "&" => BinaryOperator::BitwiseAnd,
+        "|" => BinaryOperator::BitwiseOR,
+        "^" => BinaryOperator::BitwiseXOR,
+        "<<" => BinaryOperator::ShiftLeft,
+        ">>" => BinaryOperator::ShiftRight,
+        ">>>" => BinaryOperator::ShiftRightZeroFill,
         "in" => BinaryOperator::In,
         "instanceof" => BinaryOperator::Instanceof,
         op => panic!("binary operator {op}"),

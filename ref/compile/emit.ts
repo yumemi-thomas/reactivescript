@@ -16,7 +16,7 @@ import { unwrapServer, litKey } from "../src/check.ts";
 import { scopeFacts } from "../src/scope.ts";
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
-import { instance } from "../src/parse.ts";
+import { instance, litJs } from "../src/parse.ts";
 import { devKeys, moduleKey } from "./devkeys.ts";
 
 export class CompileError extends Error { name = "CompileError"; }
@@ -663,8 +663,9 @@ class Gen {
     const sub: Ctx = { ...ctx, tail: false };
     const go = (x: Expr) => this.expr(x, env, sub);
     const rawGo = (x: Expr) => { this.raw.add(x); return go(x); };
+    const arrowed = (x: Expr, t: string) => x.k === "fn" ? `(${t})` : t;   // an arrow is no operand of JavaScript's without its parentheses: `(typeof (() => 0))`, `(() => 0).name`
     switch (e.k) {
-      case "lit": return J(e.v);
+      case "lit": return litJs(e.v);
       case "id": { const b = this.whole.has(e) ? env.lookup(e.name) : undefined; if (b?.inst && byParts(b.shape)) return b.inst; return this.ref(e.name, env, ctx); }   // MO-10f: the library's own object
       case "pre": {
         const init = e.init ? this.expr(e.init, env, sub) : "undefined";
@@ -691,8 +692,8 @@ class Gen {
         return `__rt.${ctx.imp ? "tryCatch" : "catchRead"}(() => ${this.expr(e.e, env, sub)}, (__e) => __rt.isA(__e, ${this.classes(e.classes, env)}), (${e.name ? mg(e.name) : "__e"}) => ${this.expr(e.alt, inner, sub)})`;
       }
       case "tpl": return `(${e.parts.map(p => typeof p === "string" ? J(p) : `__rt.fmt(${rawGo(p)})`).join(" + ") || '""'})`;
-      case "member": return `${rawGo(e.o)}?.${e.p}`;
-      case "index": return `${rawGo(e.o)}?.[${rawGo(e.i)}]`;                                 // a key is a primitive
+      case "member": return `${arrowed(e.o, rawGo(e.o))}?.${e.p}`;
+      case "index": return `${arrowed(e.o, rawGo(e.o))}?.[${rawGo(e.i)}]`;                                 // a key is a primitive
       case "stylemap": return this.classMap(e.css, e.line);                                  // 07 CSS-5
       case "call": {
         if (e.f.k === "id" && language(e.f.name, env.lookup(e.f.name)) === "until" && e.args[0]?.k === "fn") { const p = e.args[0]; return `__rt.until(() => ${this.expr(p.body, env, { imp: false, dyn: ctx.dyn })})`; }   // AC-6: Solid's until; the predicate is reactive scope
@@ -710,8 +711,8 @@ class Gen {
         if (this.jsCallee(e.f, env)) e.args.forEach(a => this.toJs(a));   // MO-10f: handed whole to JavaScript
         if (e.f.k === "member" && e.f.o.k === "id") this.whole.add(e.f.o);   // MO-10f: a method of a result read by its parts is called on the library's object (its `this`)
         this.raw.add(e.f);
-        if (e.f.k === "member") return `${rawGo(e.f.o)}?.${e.f.p}(${e.args.map(go).join(", ")})`;
-        return `${e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : go(e.f)}(${e.args.map(go).join(", ")})`;
+        if (e.f.k === "member") return `${arrowed(e.f.o, rawGo(e.f.o))}?.${e.f.p}(${e.args.map(go).join(", ")})`;
+        return `${e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f))}(${e.args.map(go).join(", ")})`;   // an arrow called where it is written keeps its parentheses
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
       case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
@@ -734,7 +735,7 @@ class Gen {
         const side = (x: Expr) => x.k === "fn" ? `(${go(x)})` : go(x);   // an arrow is no operand of JavaScript's without its parentheses (`a ?? ((e) => 0)`)
         return `(${side(e.l)} ${e.op} ${side(e.r)})`;
       }
-      case "un": return this.asks(e, env, false) ?? `(${e.op}${rawGo(e.e)})`;
+      case "un": return this.asks(e, env, false) ?? `(${e.op}${/^[a-z]/.test(e.op) ? " " : ""}${arrowed(e.e, rawGo(e.e))})`;
       case "draft": throw new CompileError("a draft is an equation's whole expression");
       case "spread": throw new CompileError("spread outside an array literal");
       case "omit": return `__rt.omit(${[go(e.e), ...e.keys.map(k => J(k))].join(", ")})`;   // RG-4b: Solid's live view

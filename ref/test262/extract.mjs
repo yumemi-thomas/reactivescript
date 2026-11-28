@@ -57,7 +57,7 @@ function meta(src) {
 const walk = (n, f, parent) => { if (!n || typeof n.type !== "string") return; if (f(n, parent) === false) return; for (const [k, v] of Object.entries(n)) { if (k === "start" || k === "end") continue; if (Array.isArray(v)) v.forEach(x => x && walk(x, f, n)); else if (v && typeof v === "object" && typeof v.type === "string") walk(v, f, n); } };
 
 /** What an expression is made of: its free names (those no arrow parameter binds), whether it holds a form .rx removes,
- *  a node type outside an expression of constants, and an arrow with a statement body (allowed only in imperative scope, SC-3). */
+ *  a node type outside an expression of constants, and an arrow with a statement body (allowed only in imperative scope, SC-3; an empty one, `() => {}`, is not). */
 function shape(node) {
   const free = new Set(); let removed = [], foreign = [], blockArrow = false, eq = false, regex = false;
   const bound = [];
@@ -71,7 +71,7 @@ function shape(node) {
     if (n.type === "Literal" && n.regex) regex = true;
     if (n.type === "ArrowFunctionExpression") {
       const names = new Set(); for (const p of n.params) walk(p, x => { if (x.type === "Identifier") names.add(x.name); });
-      if (n.body.type === "BlockStatement") blockArrow = true;
+      if (n.body.type === "BlockStatement" && n.body.body.length) blockArrow = true;   // `() => {}` holds no statement: the closure that does nothing, in either scope (07 §3)
       const inner = new Set([...scope, ...names]);
       for (const p of n.params) walk(p, (x, par) => { if (x.type === "AssignmentPattern") { visit(x.right, inner); return false; } });
       visit(n.body, inner); return;

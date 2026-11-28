@@ -64,8 +64,8 @@ re!(DRAFT, r"^draft\s*\(");
 re!(BRACE_AHEAD, r"^\s*\{");
 re!(STYLE, r"^<style([^A-Za-z0-9_]|$)");
 re!(SERVER_FN_EXPR, r"^server\s+fn\s*\(");
-re!(NUMBER, r"^\d[\d_]*(\.\d+)?");
 re!(REJECTS, r"(^|[^A-Za-z0-9_])rejects\(");
+re!(NAMES_BODY, r"^\{[\s,]*([A-Za-z_$][A-Za-z0-9_$]*[\s,]*)*\}");
 
 static KEYWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     [
@@ -157,6 +157,9 @@ pub struct Cursor<'a> {
     pub type_scope: std::collections::HashSet<String>,
     /// CP-8a: where each name, written type, import path and record key was read (`Program::names`)
     pub leaves: Vec<Span>,
+    /// 07 §3: the spans of the expressions written in parentheses — `(a || b) ?? c` and `(-a) ** b` are JavaScript's,
+    /// `a || b ?? c` and `-a ** b` are refused as it refuses them
+    parened: std::collections::HashSet<(u32, u32)>,
 }
 enum Known {
     /// not yet read
@@ -167,7 +170,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![] }
+        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![], parened: std::collections::HashSet::new() }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -3978,7 +3981,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     if plain && c.peek() == '=' && c.peek_at(1) != '=' && c.peek_at(1) != '>' {
         c.bump();
         c.ws(true);
-        let e = parse_expr(c)?;
+        let e = parse_seq(c)?;
         return Ok(Decl::Eq { name: c.binds(name.unwrap()), e, line, span: Span::NONE, deferred: false, key, ty, exported: false });
     }
     c.i = save;
@@ -4253,6 +4256,24 @@ pub fn parse_expr(c: &mut Cursor) -> R<Expr> {
     }
 }
 
+/// 07 §3: JavaScript's comma operator, `a, b` — where a comma separates nothing else: in parentheses, an index and an
+/// equation's whole right side. Both are evaluated, in order; the value is the last.
+pub fn parse_seq(c: &mut Cursor) -> R<Expr> {
+    let mut e = parse_expr(c)?;
+    let start = e.span.start as usize;
+    loop {
+        let save = c.i;
+        c.ws(false);
+        if !c.eat(",") {
+            c.i = save;
+            return Ok(e);
+        }
+        c.ws(true);
+        let r = parse_expr(c)?;
+        e = Expr::new(ExprKind::Bin { op: ",".into(), l: Box::new(e), r: Box::new(r) }, Span::new(start, c.i));
+    }
+}
+
 fn draft_ahead(c: &Cursor) -> bool {
     if !(c.starts_with("draft") && DRAFT.is_match(c.rest())) {
         return false;
@@ -4346,11 +4367,29 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
             }
         }
         if ok {
+            if let Some(d) = params.iter().enumerate().find(|(i, p)| params[..*i].contains(p)).map(|(_, p)| p.clone()) {
+                c.i = save;
+                return c.fail(&format!("`{d}` names two parameters of one arrow: JavaScript refuses it (07 §3)"));
+            }
             for p in &params {
                 c.binds(p.clone());
             }
             c.expect("=>")?;
             c.ws(true);
+            // 07 §3: braces after `=>` are a block, as in JavaScript: `() => {}` does nothing and answers undefined (in
+            // either scope: no statement in it); braces that hold only names are a block that answers nothing there and a
+            // record to a reader who meant `({ a })` — refused, with both spellings
+            if let Some(m) = NAMES_BODY.find(c.rest()) {
+                let words: Vec<&str> = m.as_str().trim_matches(|ch| ch == '{' || ch == '}').split(|ch: char| ch == ',' || ch.is_whitespace()).filter(|w| !w.is_empty()).collect();
+                if words.is_empty() {
+                    c.i += m.as_str().len();
+                    return Ok(ex(start, ExprKind::Fn { params, body: Box::new(Expr::made(ExprKind::Lit(Lit::Undefined))), stmts: None, ptypes }, c));
+                }
+                if !words.iter().any(|w| is_kw(w)) {
+                    let names = words.join(", ");
+                    return c.fail(&format!("`{{ {names} }}` after `=>` is a block in JavaScript, which answers nothing: a record is written in parentheses, `=> ({{ {names} }})` (07 §3)"));
+                }
+            }
             if c.peek() == '{' {
                 // (an editor's parse notes what it skips: what this attempt noted is moot when the body is a record — C8,
                 // 2026-11-27: `its => { ...its, name: n }` was a record to the compiler and four PARSE errors to rx-tsc)
@@ -4401,7 +4440,7 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         let body = parse_expr(c)?;
         return Ok(ex(start, ExprKind::Fn { ptypes: vec![None; params.len()], params, body: Box::new(body), stmts: None }, c));
     }
-    let cond = parse_bin(c, 0)?;
+    let cond = parse_coalesce(c)?;
     c.ws(false);
     if c.starts_with(":=") {
         return c.fail("W-2: write in reactive scope (no statement position)");
@@ -4419,17 +4458,65 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
     Ok(cond)
 }
 
-const LEVELS: &[&[&str]] = &[&["??"], &["||"], &["&&"], &["===", "!==", "==", "!="], &["<=", ">=", "<", ">"], &["+", "-"], &["*", "/", "%"]];
+/// 07 §3: JavaScript's binary operators, loosest first (`??` is read apart: it does not mix with `||` and `&&`). An
+/// operator is not read where a longer one is written (`<` in `<<`, `&` in `&&`, `*` in `**`).
+const LEVELS: &[&[&str]] = &[&["||"], &["&&"], &["|"], &["^"], &["&"], &["===", "!==", "==", "!="], &["<=", ">=", "<", ">"], &[">>>", "<<", ">>"], &["+", "-"], &["*", "/", "%"]];
+const BITOR: usize = 2;
+fn is_parened(c: &Cursor, e: &Expr) -> bool {
+    c.parened.contains(&(e.span.start, e.span.end))
+}
+/// `??` and the operators below it: `a ?? b` mixed with `||` or `&&` is refused unless one side is in parentheses, as
+/// JavaScript refuses it (`a || b ?? c` has no meaning there either).
+fn parse_coalesce(c: &mut Cursor) -> R<Expr> {
+    let mut l = parse_bin(c, 0)?;
+    let start = l.span.start as usize;
+    let mixed = |c: &Cursor, e: &Expr| matches!(&e.k, ExprKind::Bin { op, .. } if op == "||" || op == "&&") && !is_parened(c, e);
+    loop {
+        c.ws(false);
+        if !(c.starts_with("??") && !c.starts_with("??=")) {
+            return Ok(l);
+        }
+        if mixed(c, &l) {
+            return c.fail("`??` beside `||` or `&&` needs parentheses, as in JavaScript: `(a || b) ?? c` or `a || (b ?? c)` (07 §3)");
+        }
+        c.i += 2;
+        c.ws(true);
+        let r = parse_bin(c, BITOR)?;
+        c.ws(false);
+        if (c.starts_with("||") || c.starts_with("&&")) && !c.starts_with("||=") && !c.starts_with("&&=") {
+            return c.fail("`??` beside `||` or `&&` needs parentheses, as in JavaScript: `(a ?? b) || c` or `a ?? (b || c)` (07 §3)");
+        }
+        l = Expr::new(ExprKind::Bin { op: "??".into(), l: Box::new(l), r: Box::new(r) }, Span::new(start, c.i));
+    }
+}
 fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
     if lvl >= LEVELS.len() {
-        return parse_unary(c);
+        return parse_exp(c);
     }
     let mut l = parse_bin(c, lvl + 1)?;
     let start = l.span.start as usize;
     loop {
         c.ws(false);
-        let op = LEVELS[lvl].iter().find(|o| c.starts_with(o) && !(**o == "-" && c.peek_at(1) == '>'));
-        let Some(op) = op else { return Ok(l) };
+        let op = LEVELS[lvl].iter().find(|o| {
+            c.starts_with(o)
+                && !(**o == "-" && c.peek_at(1) == '>')
+                && !(o.len() == 1 && matches!(**o, "|" | "&" | "*") && c.peek_at(1) == o.chars().next().unwrap())
+                && !(**o == "<" && c.peek_at(1) == '<')
+                && !(**o == ">" && c.peek_at(1) == '>')
+        });
+        // `in` and `instanceof`, words, beside the comparisons
+        let op = match op {
+            Some(o) => *o,
+            None if LEVELS[lvl][0] == "<=" => match ["instanceof", "in"].into_iter().find(|w| c.starts_with(w) && !is_ident_char(c.peek_at(w.len()))) {
+                Some(w) => w,
+                None => return Ok(l),
+            },
+            None => return Ok(l),
+        };
+        let op = &op;
+        if matches!(*op, "+" | "-") && c.peek_at(1) == op.chars().next().unwrap() {
+            return c.fail(&format!("`{op}{op}` after an operand is the update operator, which .rx removes (07 §3) — not two signs, which are `a {op} {op}b`"));
+        }
         c.i += op.len();
         c.ws(true);
         let r = parse_bin(c, lvl + 1)?;
@@ -4441,15 +4528,45 @@ fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
         l = Expr::new(ExprKind::Bin { op: op.to_string(), l: Box::new(l), r: Box::new(r) }, Span::new(start, c.i));
     }
 }
+/// `**`, right to left; JavaScript refuses a unary operator written before its left side without parentheses
+/// (`-a ** b`), and so does .rx.
+fn parse_exp(c: &mut Cursor) -> R<Expr> {
+    c.ws(true);
+    let at = c.i;
+    let l = parse_unary(c)?;
+    c.ws(false);
+    if !c.starts_with("**") || c.starts_with("**=") {
+        return Ok(l);
+    }
+    let prefixed = c.src[at..].starts_with(|ch: char| matches!(ch, '!' | '-' | '+' | '~')) || matches!(&l.k, ExprKind::Un { .. } | ExprKind::Await { .. } | ExprKind::Latest(_) | ExprKind::Pending(_) | ExprKind::Peek(_) | ExprKind::Pre { .. } | ExprKind::Throw(_) | ExprKind::Use(_)) && !is_parened(c, &l);
+    if prefixed {
+        return c.fail("a unary operator before the left side of `**` needs parentheses, as in JavaScript: `(-a) ** b` or `-(a ** b)` (07 §3)");
+    }
+    c.i += 2;
+    c.ws(true);
+    let r = parse_exp(c)?;
+    Ok(Expr::new(ExprKind::Bin { op: "**".into(), l: Box::new(l), r: Box::new(r) }, Span::new(at, c.i)))
+}
 fn parse_unary(c: &mut Cursor) -> R<Expr> {
     c.ws(true);
     let start = c.i;
     if c.eat("!") {
         return Ok(ex(start, ExprKind::Un { op: "!".into(), e: Box::new(parse_unary(c)?) }, c));
     }
-    if c.peek() == '-' && c.peek_at(1) != '>' {
-        c.bump();
-        return Ok(ex(start, ExprKind::Un { op: "-".into(), e: Box::new(parse_unary(c)?) }, c));
+    if (c.starts_with("--") || c.starts_with("++")) && c.peek_at(2) != '>' {
+        return c.fail(&format!("`{}` is the update operator, which .rx removes (07 §3) — not two signs, which are `{}({}x)`", &c.rest()[..2], &c.rest()[..1], &c.rest()[..1]));
+    }
+    for (sym, op) in [("-", "-"), ("+", "+"), ("~", "~")] {
+        if c.starts_with(sym) && c.peek_at(1) != '>' {
+            c.bump();
+            return Ok(ex(start, ExprKind::Un { op: op.into(), e: Box::new(parse_unary(c)?) }, c));
+        }
+    }
+    for op in ["typeof", "void"] {
+        if c.keyword(op) {
+            c.ws(true);
+            return Ok(ex(start, ExprKind::Un { op: op.into(), e: Box::new(parse_unary(c)?) }, c));
+        }
     }
     if c.keyword("pre") {
         c.ws(true);
@@ -4652,16 +4769,36 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.expect(&ch.to_string())?;
         return Ok(ex(start, ExprKind::Lit(Lit::Str(s)), c));
     }
-    if let Some(m) = NUMBER.find(c.rest()) {
-        let text = m.as_str().to_string();
-        c.i += text.len();
-        return Ok(ex(start, ExprKind::Lit(Lit::Num(text.replace('_', "").parse::<f64>().unwrap_or(f64::NAN))), c));
+    if ch.is_ascii_digit() || (ch == '.' && c.peek_at(1).is_ascii_digit()) {
+        return match crate::lex::read_number(c.rest()) {
+            Ok((len, lit)) => {
+                c.i += len;
+                Ok(ex(start, ExprKind::Lit(lit), c))
+            }
+            Err((off, msg)) => {
+                c.i += off;
+                c.fail(&msg)
+            }
+        };
+    }
+    if ch == '/' {
+        return match crate::lex::read_regex(c.rest()) {
+            Ok((len, lit)) => {
+                c.i += len;
+                Ok(ex(start, ExprKind::Lit(lit), c))
+            }
+            Err((off, msg)) => {
+                c.i += off;
+                c.fail(&msg)
+            }
+        };
     }
     if c.eat("(") {
         c.ws(true);
-        let e = parse_expr(c)?;
+        let e = parse_seq(c)?;
         c.ws(true);
         c.expect(")")?;
+        c.parened.insert((e.span.start, e.span.end));
         return Ok(e);
     }
     if c.eat("[") {

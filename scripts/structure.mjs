@@ -21,7 +21,7 @@ export const RECORD = path.join(import.meta.dirname, "structure.json");
 // Lowest first (spec/11 CP-9, which says where each comes from).
 export const LAYERS = [
   ["ast"],                              // 0  the syntax tree (02 §1)
-  ["names", "content"],                 // 1  leaves: the language's names (CP-4), HTML nesting (SV-7d)
+  ["names", "content", "lex"],          // 1  leaves: the language's names (CP-4), HTML nesting (SV-7d), the literals read as JavaScript reads them (07 §3b)
   ["parse"],                            // 2  text → ast (07)
   ["spans"],                            // 3  what parse's spans promise (CP-8)
   ["signature"],                        // 4  a module's signature and .d.rx text (MO-3, MO-9)

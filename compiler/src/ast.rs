@@ -12,6 +12,10 @@ pub enum Lit {
     Bool(bool),
     Num(f64),
     Str(String),
+    /// 07 §3b: a BigInt, its value in decimal digits
+    BigInt(String),
+    /// 07 §3b: a regular expression literal, its pattern and flags as written (a new object each time it is evaluated)
+    Regex(String, String),
 }
 
 #[derive(Debug, Clone)]
@@ -785,6 +789,8 @@ pub fn lit_json(l: &Lit) -> Option<Value> {
         Lit::Bool(b) => Some(Value::Bool(*b)),
         Lit::Num(n) => Some(num_json(*n)),
         Lit::Str(x) => Some(Value::String(x.clone())),
+        Lit::BigInt(d) => Some(json!({ "bigint": d })),
+        Lit::Regex(p, f) => Some(json!({ "regex": p, "flags": f })),
     }
 }
 pub fn num_json(n: f64) -> Value {

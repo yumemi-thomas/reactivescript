@@ -2,6 +2,7 @@
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
 import { inPrelude, language } from "./names.ts";
 import { classMap } from "./style.ts";
+import { isRegexLit } from "./parse.ts";
 import { nonTailAwaits } from "./awaits.ts";
 import { inferredAction } from "./infer.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "./ast.ts";
@@ -980,7 +981,7 @@ export class Runtime {
   }
   private ev0(e: Expr, region: Region, env?: Map<string, unknown>): unknown {
     switch (e.k) {
-      case "lit": return e.v;
+      case "lit": return isRegexLit(e.v) ? new RegExp(e.v.regex, e.v.flags) : e.v;   // 07 §3b: a regular expression literal is a new object each time
       case "id": {
         if (env?.has(e.name)) { const v = env.get(e.name); return v instanceof Local ? v.read() : v; }
         const b = region.lookup(e.name);
@@ -1079,7 +1080,7 @@ export class Runtime {
         const en = new Map(env); if (e.name) en.set(e.name, v.err);
         return this.ev(e.alt, region, en);
       }
-      case "un": { const v = e.op === "!" ? this.asked(this.ev(e.e, region, env)) : this.ev(e.e, region, env); if (isAbsent(v)) return v; return e.op === "!" ? !v : -(v as number); }
+      case "un": { const v = e.op === "!" ? this.asked(this.ev(e.e, region, env)) : this.ev(e.e, region, env); if (isAbsent(v)) return v; return UN[e.op](v); }
       case "bin": {                                                    // R-5: inputs are static — an absent operand does not erase the others
         const l = this.ev(e.l, region, env);
         if (e.op === "&&" || e.op === "||" || e.op === "??") {         // RG-4c: a view on the left is asked, not made
@@ -1131,6 +1132,7 @@ export class Runtime {
         if (lang === "until") return this.until(e.args[0], region, env);   // AC-6
         if (lang === "onSettled" || lang === "onFlush") return this.hook(lang, e.args[0], region, env);   // EF-7, EF-8
         if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
+        else if (e.f.k === "index") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; const k = this.ev(e.f.i, region, env); if (isAbsent(k)) return k; f = self == null ? undefined : (self as any)[k as PropertyKey]; if (isObj(self) && typeof k === "string") this.track(self, k); }   // a method read by a computed key keeps its receiver: `o["toString"]()`
         else f = this.ev(e.f, region, env);
         const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
         if ((f as { byValue?: boolean })?.byValue) e.args.forEach((x, i) => { args[i] = this.calledWith(x, args[i], region, env); });   // 06 AC-1j
@@ -1512,7 +1514,10 @@ export const fmt = (v: unknown): string => v instanceof ErrVal ? "#error" : v in
 const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,
   "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,
+  "**": (a, b) => a ** b, "&": (a, b) => a & b, "|": (a, b) => a | b, "^": (a, b) => a ^ b, "<<": (a, b) => a << b, ">>": (a, b) => a >> b, ">>>": (a, b) => a >>> b,   // 07 §3
+  ",": (_a, b) => b, "in": (a, b) => a in b, "instanceof": (a, b) => a instanceof b,
 };
+const UN: Record<string, (a: any) => unknown> = { "!": a => !a, "-": a => -a, "+": a => +a, "~": a => ~a, "typeof": a => typeof a, "void": () => undefined };   // 07 §3
 const BUILTINS: Record<string, unknown> = {
   len: (x: unknown) => (Array.isArray(x) || typeof x === "string") ? x.length : isObj(x) ? Object.keys(x).length : 0,
   str: (x: unknown) => fmt(x),

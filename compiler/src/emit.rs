@@ -2998,7 +2998,7 @@ impl<'p> Gen<'p> {
 }
 
 fn static_op(op: &str) -> &'static str {
-    const OPS: &[&str] = &["+", "-", "*", "/", "%", "**", "<", ">", "<=", ">=", "===", "!==", "&&", "||", "??", "!", "typeof", "in", "instanceof", "==", "!="];
+    const OPS: &[&str] = &["+", "-", "*", "/", "%", "**", "<", ">", "<=", ">=", "===", "!==", "&&", "||", "??", "!", "typeof", "in", "instanceof", "==", "!=", "&", "|", "^", "<<", ">>", ">>>", "~", "void", ","];
     OPS.iter().find(|o| **o == op).copied().unwrap_or_else(|| panic!("operator {op}"))
 }
 

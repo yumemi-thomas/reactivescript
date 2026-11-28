@@ -23,10 +23,12 @@ fails("more uses", run(f => prepend(f, "infer.rs", "use crate::check::Node;")), 
 // an allowed edge removed from the code and left in the record
 fails("edge gone", run(f => f.set("app.rs", f.get("app.rs").replaceAll("serve::", "elsewhere::"))), /^app -> serve: allowed, and no longer used/);
 // a file past its record and the margin
-const big = record.sizes["project.rs"], extra = "\n".repeat(margin(big) + 1);
-fails("oversized", run(f => f.set("project.rs", f.get("project.rs") + extra)), new RegExp(`^project\\.rs: ${big + margin(big) + 1} lines, past its record ${big}`));
+// (counted from the file as it is, which may stand anywhere within its margin: planted from the record alone, the test
+// failed whenever project.rs was not at its record exactly)
+const big = record.sizes["project.rs"], now = measure(base).sizes.get("project.rs"), room = big + margin(big) - now;
+fails("oversized", run(f => f.set("project.rs", f.get("project.rs") + "\n".repeat(room + 1))), new RegExp(`^project\\.rs: ${big + margin(big) + 1} lines, past its record ${big}`));
 // …and at the margin exactly, it passes
-assert.deepEqual(run(f => f.set("project.rs", f.get("project.rs") + "\n".repeat(margin(big)))), [], "a file at its record plus the margin passes");
+assert.deepEqual(run(f => f.set("project.rs", f.get("project.rs") + "\n".repeat(room))), [], "a file at its record plus the margin passes");
 // a file shrunk by more than the margin keeps no room
 fails("shrunk", run(f => f.set("names.rs", "")), /^names\.rs: 0 lines, 77 fewer than its record/);
 // a new module, in no layer and with no size

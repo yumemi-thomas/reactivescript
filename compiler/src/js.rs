@@ -8,6 +8,10 @@ pub enum E {
     Id(String),
     Str(String),
     Num(f64),
+    /// 07 §3b: a BigInt, in decimal digits
+    BigInt(String),
+    /// 07 §3b: a regular expression literal, pattern and flags
+    Regex(String, String),
     Bool(bool),
     Null,
     /// `f(args)`; an argument may be `E::Spread`
@@ -185,8 +189,12 @@ pub fn lit(l: &crate::ast::Lit) -> E {
         Lit::Null => E::Null,
         Lit::Bool(b) => E::Bool(*b),
         Lit::Num(n) if n.is_finite() => E::Num(*n),
-        Lit::Num(_) => E::Null,
+        // a literal past the largest number is Infinity, as JavaScript reads it (`1e400`); not the global's name, which a
+        // module may bind
+        Lit::Num(_) => E::Bin("/", Box::new(E::Num(1.0)), Box::new(E::Num(0.0))),
         Lit::Str(s) => str(s.clone()),
+        Lit::BigInt(d) => E::BigInt(d.clone()),
+        Lit::Regex(p, f) => E::Regex(p.clone(), f.clone()),
     }
 }
 pub fn strs(xs: &[String]) -> E {

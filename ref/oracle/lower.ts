@@ -8,6 +8,7 @@ import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
 import { instantiates, keptParts, ownUses, usesNow } from "../src/ast.ts";
+import { isRegexLit } from "../src/parse.ts";
 import { createRenderer } from "@solidjs/universal";
 import { Show, For, Loading, Errored } from "solid-js";
 import { getObserver, runRefCallback } from "@solidjs/signals";
@@ -619,7 +620,7 @@ export class Oracle {
   ev(e: Expr, scope: Scope, env?: Map<string, unknown>): unknown { const v = this.ev0(e, scope, env); return this.keptExprs.has(e) ? kept(v) : v; }
   private ev0(e: Expr, scope: Scope, env?: Map<string, unknown>): unknown {
     switch (e.k) {
-      case "lit": return e.v;
+      case "lit": return isRegexLit(e.v) ? new RegExp(e.v.regex, e.v.flags) : e.v;   // 07 §3b: a new object each time
       case "id": {
         if (env?.has(e.name)) { const v = env.get(e.name); return v instanceof Local ? v.read() : v; }
         const b = scope.lookup(e.name);
@@ -664,7 +665,7 @@ export class Oracle {
           if (hoisted) { const v = this.ev(e.e, scope, env); return v !== null && typeof v === "object" && "__rxCaught" in (v as object) ? alt((v as { __rxCaught: unknown }).__rxCaught) : v; } }
         return boundaryRead(() => { const v = this.ev(e.e, scope, env); if (v !== null && typeof v === "object" && "__rxCaught" in (v as object)) return alt((v as { __rxCaught: unknown }).__rxCaught); noFlight(v); return v; }, match, alt)();   // R-f-4a: an await settled to the failure it caught: the answer is computed here   // Solid: an error read inside try still reaches the boundary — a catch is a boundary around the read
       }
-      case "un": { const a = this.asks(e, scope, false); if (a !== undefined) return a; const v = this.ev(e.e, scope, env) as any; noFlight(v); return e.op === "!" ? !v : -v; }
+      case "un": { const a = this.asks(e, scope, false); if (a !== undefined) return a; const v = this.ev(e.e, scope, env) as any; noFlight(v); return UN[e.op](v); }
       case "bin": {
         { const a = this.asks(e, scope, false); if (a !== undefined) return a; if (e.op === "&&") { const l = this.asks(e.l, scope, true); if (l !== undefined) return this.ev(l ? e.r : e.l, scope, env); } }   // RG-4c: asked, not made
         const l = this.ev(e.l, scope, env) as any; noFlight(l);
@@ -920,7 +921,10 @@ const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,
   "==": (a, b) => storeEq(a, b), "!=": (a, b) => !storeEq(a, b),   // identity through a store is the raw object's (ST-2 keeps identity; Solid wraps)
   "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,
+  "**": (a, b) => a ** b, "&": (a, b) => a & b, "|": (a, b) => a | b, "^": (a, b) => a ^ b, "<<": (a, b) => a << b, ">>": (a, b) => a >> b, ">>>": (a, b) => a >>> b,   // 07 §3
+  ",": (_a, b) => b, "in": (a, b) => a in b, "instanceof": (a, b) => a instanceof b,
 };
+const UN: Record<string, (a: any) => unknown> = { "!": a => !a, "-": a => -a, "+": a => +a, "~": a => ~a, "typeof": a => typeof a, "void": () => undefined };   // 07 §3
 const BUILTINS: Record<string, unknown> = {
   len: (x: unknown) => (Array.isArray(x) || typeof x === "string") ? x.length : (typeof x === "object" && x) ? Object.keys(x).length : 0,
   str: (x: unknown) => fmt(x),

@@ -71,7 +71,11 @@ values, and `as`: a value has the type it was made with, so give the type where 
 "open" ? "open" : "closed"`. Nor computed keys (`{ ...u, [r]: 0 }`): a record's keys are names, which paths, rows
 and the types follow; write the one entry as a path, `guess unread[r] := 0` or `unread[r] := 0`. An arrow whose body
 is braces is a block when it holds statements and a record otherwise: `its => { ...its, name: n }` is a record (as
-`its => ({ ...its, name: n })`, which reads the same in JavaScript). Arrays and strings have their usual methods: `xs.filter(f)`, `xs.map(f)`, `xs.findIndex(f)`, `xs.some(f)`,
+`its => ({ ...its, name: n })`, which reads the same in JavaScript); `() => {}` is the closure that does nothing, and
+braces that hold only names (`x => { a }`) are refused — JavaScript reads them as a block, so write `x => ({ a })`.
+Numbers, regular expressions and operators are JavaScript's: `1e3`, `.5`, `0x1F`, `1_000`, `10n`, `/a+b/g`, unary
+`+`, `~`, `typeof`, `void`, `**`, `&`, `|`, `^`, the shifts, `in`, and the comma in parentheses; `??` beside `||` or
+`&&` needs parentheses, as in JavaScript, and `--x` is refused (it is not `-(-x)`). Arrays and strings have their usual methods: `xs.filter(f)`, `xs.map(f)`, `xs.findIndex(f)`, `xs.some(f)`,
 `xs.length`, `s.trim()`. Added forms:
 
 | Form | Meaning |

@@ -148,7 +148,8 @@ impl Spans<'_> {
             ExprKind::Member { p, .. } if !text.ends_with(p.as_str()) => self.bad(at, format!("the member `.{p}` spans `{text}`")),
             ExprKind::Use(n) | ExprKind::Pre { name: n, .. } => self.word_in(at, n, "the name"),
             ExprKind::Lit(Lit::Str(_)) if !(text.starts_with('"') || text.starts_with('\'')) => self.bad(at, format!("a string spans `{text}`")),
-            ExprKind::Lit(Lit::Num(_)) if !text.starts_with(|c: char| c.is_ascii_digit()) => self.bad(at, format!("a number spans `{text}`")),
+            ExprKind::Lit(Lit::Num(_) | Lit::BigInt(_)) if !text.starts_with(|c: char| c.is_ascii_digit() || c == '.') => self.bad(at, format!("a number spans `{text}`")),
+            ExprKind::Lit(Lit::Regex(..)) if !text.starts_with('/') => self.bad(at, format!("a regular expression spans `{text}`")),
             _ => {}
         }
         let mut sub = |x: &Expr| self.expr(x, at);

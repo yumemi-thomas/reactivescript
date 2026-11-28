@@ -637,6 +637,7 @@ fn const_eval(e: &Expr, site: SiteArgs) -> Option<CV> {
             Lit::Num(n) => CV::N(*n),
             Lit::Str(s) => CV::S(s.clone()),
             Lit::Null | Lit::Undefined => CV::Nil,
+            Lit::BigInt(_) | Lit::Regex(..) => return None,
         }),
         ExprKind::Member { o, p, .. } => {
             let (root, args) = site?;
@@ -2423,6 +2424,8 @@ pub fn show(e: &Expr) -> String {
             Lit::Bool(b) => b.to_string(),
             Lit::Num(n) => js_number(*n),
             Lit::Str(s) => js_string(s),
+            Lit::BigInt(d) => format!("{d}n"),
+            Lit::Regex(p, f) => format!("/{p}/{f}"),
         },
         ExprKind::Id(n) => n.clone(),
         ExprKind::Member { o, p, .. } => format!("{}.{}", show(o), p),
@@ -2444,6 +2447,8 @@ pub fn show(e: &Expr) -> String {
 pub fn js_number(n: f64) -> String {
     if n.is_nan() {
         "null".into()
+    } else if n.is_infinite() {
+        (if n > 0.0 { "Infinity" } else { "-Infinity" }).into()
     } else if n.fract() == 0.0 && n.abs() < 1e21 {
         format!("{}", n as i128)
     } else {

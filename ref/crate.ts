@@ -76,7 +76,7 @@ function rxc(command: string, request: string): string {
   try { return execFileSync(join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`), [command], { stdio: [fd, "pipe", "inherit"], maxBuffer: 1 << 30 }).toString(); }
   finally { closeSync(fd); rmSync(dir, { recursive: true, force: true }); }
 }
-const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v));
+const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : typeof v === "bigint" ? { bigint: String(v) } : v));   // 07 §3b: a BigInt as the crate writes it
 function refOf(r: Req) {
   const read = (p: string) => r.files[p];
   let set; try { set = loadModules(r.entry, read, r.conformance); } catch (e) { return { error: (e as Error).message }; }

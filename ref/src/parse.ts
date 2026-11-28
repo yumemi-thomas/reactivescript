@@ -59,7 +59,8 @@ const jsLineEnd = (c: string) => c === "\n" || c === "\r" || c === " " || c ==
 class Cursor {
   i = 0;
   typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
-  pendingStmts: Stmt[] = [];           // a destructuring `let` (07 §5) is several statements: the rest of them, after the first
+  pendingStmts: Stmt[] = [];
+  parened = new WeakSet<Expr>();       // 07 §3: the expressions written in parentheses — `(a || b) ?? c` and `(-a) ** b` are JavaScript's, `a || b ?? c` and `-a ** b` refused as it refuses them           // a destructuring `let` (07 §5) is several statements: the rest of them, after the first
   imported = new Set<string>();        // the names this module imports so far (a hook's pair is a habit only when it is not one of them)
   temps = 0;                           // `$$n`: the bound value of a destructuring whose right side is not a name (RG-4b)
   src: string;
@@ -1061,7 +1062,7 @@ function parseDecl(c: Cursor): Decl {
   if (name && !KEYWORDS.has(name) && /^key\s+[A-Za-z_$][\w$]*\s*=[^=>]/.test(c.src.slice(c.i))) { c.keyword("key"); c.ws(); key = c.ident() ?? c.fail("key name"); c.ws(false); }   // ST-4: `x key k = e`
   if (name && !KEYWORDS.has(name) && c.peek() === "=" && c.peek(1) !== "=" && c.peek(1) !== ">") {
     c.i++; c.ws();
-    return { k: "eq", name: c.binds(name), e: parseExpr(c), line, key, type };
+    return { k: "eq", name: c.binds(name), e: parseSeq(c), line, key, type };
   }
   c.i = save;
   if (c.peekIdent() && /^[A-Za-z_$][A-Za-z0-9_$.\[\]]*\s*:=/.test(c.src.slice(c.i)))
@@ -1169,6 +1170,16 @@ function parseStmt0(c: Cursor): Stmt {
 }
 
 // ---- expressions ----
+/** 07 §3: JavaScript's comma operator, `a, b` — where a comma separates nothing else: in parentheses and an equation's
+ *  whole right side. Both are evaluated, in order; the value is the last. */
+export function parseSeq(c: Cursor): Expr {
+  let e = parseExpr(c);
+  for (;;) {
+    const save = c.i; c.ws(false);
+    if (!c.eat(",")) { c.i = save; return e; }
+    c.ws(); e = { k: "bin", op: ",", l: e, r: parseExpr(c) };
+  }
+}
 /** An expression, with any trailing `catch (x: A | B) => alt` (R-f-4): looser than every operator, so the conditional's arms stop before it. */
 export function parseExpr(c: Cursor): Expr {
   let e = parseExprNoCatch(c);
@@ -1195,7 +1206,17 @@ function parseExprNoCatch(c: Cursor): Expr {
     if (c.peek() === "(") { c.i++; c.ws(); ok = true; while (!c.startsWith(")")) { const id = c.ident(); if (!id) { ok = false; break; } params.push(id); c.ws(); if (c.startsWith(":") && !c.startsWith(":=")) { c.i++; c.ws(); let t: string; try { t = parseType(c, false, true).trim(); /* a `=>` in it is a function type's (`(g: () => string) => g()`): the arrow's own follows the list's `)` */ } catch (e) { if (!(e instanceof ParseError)) throw e; ok = false; break; } if (!t) { ok = false; break; } ptypes.push(t); c.ws(); } else ptypes.push(undefined); /* `:=` is a write, not a type */ if (!c.eat(",")) break; c.ws(); } if (ok && c.eat(")")) { c.ws(false); ok = c.startsWith("=>"); } else ok = false; }
     else { const id = c.ident(); if (id && !KEYWORDS.has(id)) { params.push(id); c.ws(false); ok = c.startsWith("=>"); } }
     if (ok) {
+      const dup = params.find((p, i) => params.indexOf(p) < i); if (dup !== undefined) { c.i = save; c.fail(`\`${dup}\` names two parameters of one arrow: JavaScript refuses it (07 §3)`); }
       params.forEach(p => c.binds(p)); c.expect("=>"); c.ws();
+      // 07 §3: braces after `=>` are a block, as in JavaScript: `() => {}` does nothing and answers undefined (in either
+      // scope: no statement in it); braces that hold only names are a block that answers nothing there and a record to a
+      // reader who meant `({ a })` — refused, with both spellings
+      const nm = /^\{[\s,]*(?:[A-Za-z_$][A-Za-z0-9_$]*(?:[\s,]+|(?=\})))*\}/.exec(c.src.slice(c.i));
+      if (nm) {
+        const words = nm[0].replace(/^\{|\}$/g, "").split(/[\s,]+/).filter(Boolean);
+        if (!words.length) { c.i += nm[0].length; return { k: "fn", params, body: { k: "lit", v: undefined }, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; }
+        if (!words.some(w => KEYWORDS.has(w))) c.fail(`\`{ ${words.join(", ")} }\` after \`=>\` is a block in JavaScript, which answers nothing: a record is written in parentheses, \`=> ({ ${words.join(", ")} })\` (07 §3)`);
+      }
       if (c.peek() === "{") {                                        // `=> { … }`: a statement body (imperative scope) unless it reads as a record literal
         const at = c.i; let blockErr: ParseError | undefined;
         try { const stmts = parseBlock(c); if (stmts.some(st => !(st.k === "expr" && st.e.k === "id"))) return { k: "fn", params, body: { k: "lit", v: undefined }, stmts, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (!(e instanceof ParseError)) throw e; blockErr = e; }
@@ -1214,7 +1235,7 @@ function parseExprNoCatch(c: Cursor): Expr {
     c.expect(")"); c.ws(); c.expect("=>"); c.ws();
     return { k: "fn", params, body: parseExpr(c) };
   }
-  const cond = parseBin(c, 0);
+  const cond = parseCoalesce(c);
   c.ws(false);
   if (c.startsWith(":=")) c.fail("W-2: write in reactive scope (no statement position)");   // U: the grammar has no position for a write here
   if (c.peek() === "?" && c.peek(1) !== ".") {                         // E-11: `c ? a : b`, TS verbatim (ruled 2026-10-22: the only spelling)
@@ -1224,23 +1245,57 @@ function parseExprNoCatch(c: Cursor): Expr {
   return cond;
 }
 
-const LEVELS: string[][] = [["??"], ["||"], ["&&"], ["===", "!==", "==", "!="], ["<=", ">=", "<", ">"], ["+", "-"], ["*", "/", "%"]];
+/** 07 §3: JavaScript's binary operators, loosest first (`??` is read apart: it does not mix with `||` and `&&`). An
+ *  operator is not read where a longer one is written (`<` in `<<`, `&` in `&&`, `*` in `**`). */
+const LEVELS: string[][] = [["||"], ["&&"], ["|"], ["^"], ["&"], ["===", "!==", "==", "!="], ["<=", ">=", "<", ">"], [">>>", "<<", ">>"], ["+", "-"], ["*", "/", "%"]];
+const BITOR = 2;
 const OP_ALIAS: Record<string, string> = { "===": "==", "!==": "!=" };
+/** `??` and the operators below it: `a ?? b` mixed with `||` or `&&` is refused unless one side is in parentheses, as
+ *  JavaScript refuses it. */
+function parseCoalesce(c: Cursor): Expr {
+  let l = parseBin(c, 0);
+  const mixed = (e: Expr) => e.k === "bin" && (e.op === "||" || e.op === "&&") && !c.parened.has(e);
+  for (;;) {
+    c.ws(false);
+    if (!(c.startsWith("??") && !c.startsWith("??="))) return l;
+    if (mixed(l)) c.fail("`??` beside `||` or `&&` needs parentheses, as in JavaScript: `(a || b) ?? c` or `a || (b ?? c)` (07 §3)");
+    c.i += 2; c.ws();
+    const r = parseBin(c, BITOR); c.ws(false);
+    if ((c.startsWith("||") || c.startsWith("&&")) && !c.startsWith("||=") && !c.startsWith("&&=")) c.fail("`??` beside `||` or `&&` needs parentheses, as in JavaScript: `(a ?? b) || c` or `a ?? (b || c)` (07 §3)");
+    l = { k: "bin", op: "??", l, r };
+  }
+}
 function parseBin(c: Cursor, lvl: number): Expr {
-  if (lvl >= LEVELS.length) return parseUnary(c);
+  if (lvl >= LEVELS.length) return parseExp(c);
   let l = parseBin(c, lvl + 1);
   for (;;) {
     c.ws(false);
-    const op = LEVELS[lvl].find(o => c.startsWith(o) && !(o === "-" && c.peek(1) === ">"));
+    const op = LEVELS[lvl].find(o => c.startsWith(o) && !(o === "-" && c.peek(1) === ">") && !(o.length === 1 && ["|", "&", "*"].includes(o) && c.peek(1) === o) && !(o === "<" && c.peek(1) === "<") && !(o === ">" && c.peek(1) === ">"));
+    const word = !op && LEVELS[lvl][0] === "<=" ? ["instanceof", "in"].find(w => c.startsWith(w) && !/^[A-Za-z0-9_$]$/.test(c.peek(w.length))) : undefined;   // `in` and `instanceof`, words, beside the comparisons
+    if (word) { c.i += word.length; c.ws(); l = { k: "bin", op: word, l, r: parseBin(c, lvl + 1) }; continue; }
     if (!op) return l;
+    if ((op === "+" || op === "-") && c.peek(1) === op) c.fail(`\`${op}${op}\` after an operand is the update operator, which .rx removes (07 §3) — not two signs, which are \`a ${op} ${op}b\``);
     c.i += op.length; c.ws();
     l = { k: "bin", op: OP_ALIAS[op] ?? op, l, r: parseBin(c, lvl + 1) };
   }
 }
+/** `**`, right to left; JavaScript refuses a unary operator written before its left side without parentheses (`-a ** b`),
+ *  and so does .rx. */
+function parseExp(c: Cursor): Expr {
+  c.ws(); const at = c.i;
+  const l = parseUnary(c); c.ws(false);
+  if (!c.startsWith("**") || c.startsWith("**=")) return l;
+  const prefixed = /^[!\-+~]/.test(c.src.slice(at, at + 1)) || (["un", "await", "latest", "pending", "peek", "pre", "throw", "use"].includes(l.k) && !c.parened.has(l));
+  if (prefixed) c.fail("a unary operator before the left side of `**` needs parentheses, as in JavaScript: `(-a) ** b` or `-(a ** b)` (07 §3)");
+  c.i += 2; c.ws();
+  return { k: "bin", op: "**", l, r: parseExp(c) };
+}
 function parseUnary(c: Cursor): Expr {
   c.ws();
   if (c.eat("!")) return { k: "un", op: "!", e: parseUnary(c) };
-  if (c.peek() === "-" && c.peek(1) !== ">") { c.i++; return { k: "un", op: "-", e: parseUnary(c) }; }
+  if ((c.startsWith("--") || c.startsWith("++")) && c.peek(2) !== ">") { const t = c.src.slice(c.i, c.i + 2); c.fail(`\`${t}\` is the update operator, which .rx removes (07 §3) — not two signs, which are \`${t[0]}(${t[0]}x)\``); }
+  for (const op of ["-", "+", "~"]) if (c.startsWith(op) && c.peek(1) !== ">") { c.i++; return { k: "un", op, e: parseUnary(c) }; }
+  for (const op of ["typeof", "void"]) if (c.keyword(op)) { c.ws(); return { k: "un", op, e: parseUnary(c) }; }
   if (c.keyword("pre")) {
     c.ws(); const name = c.ident() ?? c.fail("pre name"); c.ws(false);
     if (c.eat("->")) { c.ws(); return { k: "pre", name, init: parseUnary(c) }; }
@@ -1268,6 +1323,84 @@ function parseUnary(c: Cursor): Expr {
 type TyTok = { w: string } | { lit: "num" | "str" } | { p: string };   // a number is a type after `-`, a string is not
 const TY_PUNCT = ["...", "=>", "-?", "+?", "<", ">", "(", ")", "[", "]", "{", "}", ",", ";", ":", "?", "|", "&", ".", "=", "-", "+"];
 const TY_RESERVED = new Set(["extends", "keyof", "typeof", "infer", "readonly", "unique", "new", "abstract", "import", "is", "asserts", "in", "as", "this"]);
+/** 07 §3b: a regular expression literal, its pattern and flags as written: a new object each time it is evaluated. */
+export type RegexLit = { regex: string; flags: string };
+export const isRegexLit = (v: unknown): v is RegexLit => typeof v === "object" && v !== null && typeof (v as RegexLit).regex === "string" && typeof (v as RegexLit).flags === "string" && Object.keys(v).length === 2;
+/** A literal's value as JavaScript text (07 §3b): a BigInt with its `n`, a regular expression between slashes, a number
+ *  past the largest as `(1 / 0)` (not the global's name, which a module may bind). */
+export function litJs(v: unknown): string {
+  if (typeof v === "bigint") return `${v}n`;
+  if (isRegexLit(v)) return `/${v.regex}/${v.flags}`;
+  if (typeof v === "number" && !Number.isFinite(v)) return "(1 / 0)";
+  return v === undefined ? "undefined" : JSON.stringify(v);
+}
+/** 07 §3b: the number literal at the start of `s`, as an ES module reads it — decimal (`1_000`, `.5`, `5.`, `2.e1`,
+ *  `1e-3`), `0x`/`0o`/`0b` with separators, and a BigInt (`1n`, `0xffn`) — with its length; or what JavaScript refuses
+ *  in a module, with the offset to refuse it at: a legacy octal (`005`, `09`), a separator not between two digits
+ *  (`1__0`, `0_1`, `1_`), an exponent or a base prefix without digits, and a name or a digit right after the literal
+ *  (`10._1`, `3in`, `0b12`). `compiler/src/parse.rs` `read_number`. */
+export function readNumber(s: string): { len: number; v: number | bigint } | { at: number; msg: string } {
+  const at = (i: number) => s[i] ?? "";
+  const digit = (ch: string, radix: number) => ch !== "" && /^[0-9a-zA-Z]$/.test(ch) && parseInt(ch, 36) < radix;
+  type Err = { at: number; msg: string };
+  const digits = (i: number, radix: number): [number, number] | Err => {
+    let n = 0;
+    for (;;) {
+      const ch = at(i);
+      if (digit(ch, radix)) { n++; i++; }
+      else if (ch === "_") { if (n === 0 || !digit(at(i + 1), radix)) return { at: i, msg: "a numeric separator `_` stands between two digits (07 §3b)" }; i++; }
+      else return [i, n];
+    }
+  };
+  const clean = (t: string) => t.replace(/_/g, "");
+  let end: number, v: number | bigint;
+  if (at(0) === "0" && /^[xob]$/i.test(at(1))) {
+    const radix = { x: 16, o: 8, b: 2 }[at(1).toLowerCase() as "x" | "o" | "b"];
+    const d = digits(2, radix); if (!Array.isArray(d)) return d;
+    if (d[1] === 0) return { at: 2, msg: `\`${s.slice(0, 2)}\` is followed by its digits (07 §3b)` };
+    const text = `0${at(1).toLowerCase()}${clean(s.slice(2, d[0]))}`;
+    if (at(d[0]) === "n") { end = d[0] + 1; v = BigInt(text); } else { end = d[0]; v = Number(text); }
+  } else {
+    if (at(0) === "0" && (/^[0-9]$/.test(at(1)) || at(1) === "_"))
+      return { at: 0, msg: at(1) === "_" ? "a numeric separator `_` does not follow a leading 0 (07 §3b)" : "a number does not begin with 0 (JavaScript's legacy octal, refused in a module): write it in decimal, or `0o` before octal digits (07 §3b)" };
+    const d = digits(0, 10); if (!Array.isArray(d)) return d;
+    let [e, int] = d; let whole = int > 0;
+    if (at(e) === ".") {
+      const f = digits(e + 1, 10); if (!Array.isArray(f)) return f;
+      if (int === 0 && f[1] === 0) return { at: 0, msg: "a number has a digit before or after its `.` (07 §3b)" };
+      e = f[0]; whole = false;
+    }
+    if (at(e) === "e" || at(e) === "E") {
+      const sign = at(e + 1) === "+" || at(e + 1) === "-" ? 1 : 0;
+      const x = digits(e + 1 + sign, 10); if (!Array.isArray(x)) return x;
+      if (x[1] === 0) return { at: e, msg: "an exponent has digits: `1e3`, `1e-3` (07 §3b)" };
+      e = x[0]; whole = false;
+    }
+    if (whole && at(e) === "n") { end = e + 1; v = BigInt(clean(s.slice(0, e))); } else { end = e; v = Number(clean(s.slice(0, e))); }
+  }
+  const next = String.fromCodePoint(s.codePointAt(end) ?? 0);
+  if (/^[\p{Alphabetic}\p{N}_$\\]$/u.test(next)) return { at: end, msg: `\`${next}\` directly after a number: JavaScript refuses a name or a digit there — a space or a parenthesis between them (07 §3b)` };
+  return { len: end, v };
+}
+/** 07 §3b: the regular expression literal at the cursor (a `/`), as JavaScript reads one — up to the `/` that is not
+ *  escaped and not in a class, on one line, then its flags — and checked as JavaScript checks it before it runs. */
+function readRegex(c: Cursor): RegexLit {
+  const at = c.i; c.i++; const start = c.i; let cls = false;
+  for (;;) {
+    const ch = c.peek();
+    if (c.eof() || jsLineEnd(ch)) { c.i = at; c.fail("a regular expression ends with `/` on its line (07 §3b)"); }
+    if (ch === "\\") { c.i++; if (c.eof() || jsLineEnd(c.peek())) continue; }
+    else if (ch === "[") cls = true;
+    else if (ch === "]") cls = false;
+    else if (ch === "/" && !cls) break;
+    c.i++;
+  }
+  const regex = c.src.slice(start, c.i); c.i++;
+  const fstart = c.i; while (/^[A-Za-z0-9_$]$/.test(c.peek())) c.i++;
+  const flags = c.src.slice(fstart, c.i);
+  try { new RegExp(regex, flags); } catch { c.i = at; c.fail("JavaScript refuses this regular expression: its pattern or its flags (07 §3b)"); }
+  return { regex, flags };
+}
 /** 07 §3a: the escape at the cursor (a `\`) of a quoted string or a template, cooked as JavaScript's strict mode (an ES
  *  module) cooks it; the cursor is left past it. What JavaScript refuses is refused, at the backslash: a legacy octal
  *  escape (`\01`, `\7`), `\8` and `\9`, an `\x` or `\u` without its hex digits, a code point past U+10FFFF — and a lone
@@ -1544,9 +1677,13 @@ function parsePrimary(c: Cursor): Expr {
     }
     c.expect(ch); return { k: "lit", v: s };
   }
-  const num = /^\d[\d_]*(\.\d+)?/.exec(c.src.slice(c.i));
-  if (num) { c.i += num[0].length; return { k: "lit", v: Number(num[0].replace(/_/g, "")) }; }
-  if (c.eat("(")) { c.ws(); const e = parseExpr(c); c.ws(); c.expect(")"); return e; }
+  if (/^[0-9]$/.test(ch) || (ch === "." && /^[0-9]$/.test(c.peek(1)))) {   // 07 §3b
+    const n = readNumber(c.src.slice(c.i));
+    if ("at" in n) { c.i += n.at; c.fail(n.msg); }
+    c.i += n.len; return { k: "lit", v: n.v };
+  }
+  if (ch === "/") return { k: "lit", v: readRegex(c) };                  // 07 §3b
+  if (c.eat("(")) { c.ws(); const e = parseSeq(c); c.ws(); c.expect(")"); c.parened.add(e); return e; }
   if (c.eat("[")) {
     c.ws(); const items: Expr[] = [];
     while (!c.startsWith("]")) { if (c.eat("...")) { c.ws(); items.push({ k: "spread", e: parseExpr(c) }); } else items.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }

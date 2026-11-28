@@ -6854,18 +6854,6 @@
    "why": "JavaScript refuses it (a strict-mode SyntaxError)"
   },
   {
-   "id": "expressions-object/cpn-obj-lit-computed-property-name-from-arrow-function-expression",
-   "file": "corpus/expressions-object/cpn-obj-lit-computed-property-name-from-arrow-function-expression.rx",
-   "test262": "test/language/expressions/object/cpn-obj-lit-computed-property-name-from-arrow-function-expression.js",
-   "category": "expressions/object",
-   "outcome": "c",
-   "expr": "o[() => { }]",
-   "sources": [
-    "o"
-   ],
-   "why": ".rx removes an arrow with a statement body (SC-3) (07 §3)"
-  },
-  {
    "id": "expressions-object/cpn-obj-lit-computed-property-name-from-assignment-expression-assignment",
    "file": "corpus/expressions-object/cpn-obj-lit-computed-property-name-from-assignment-expression-assignment.rx",
    "test262": "test/language/expressions/object/cpn-obj-lit-computed-property-name-from-assignment-expression-assignment.js",
@@ -6940,7 +6928,7 @@
    "sources": [
     "o"
    ],
-   "why": ".rx removes async arrow, an arrow with a statement body (SC-3) (07 §3)"
+   "why": ".rx removes async arrow (07 §3)"
   },
   {
    "id": "expressions-object/cpn-obj-lit-computed-property-name-from-function-expression",
@@ -7151,9 +7139,18 @@
    "file": "corpus/expressions-arrow-function/prototype-rules.rx",
    "test262": "test/language/expressions/arrow-function/prototype-rules.js",
    "category": "expressions/arrow-function",
-   "outcome": "c",
+   "outcome": "a",
    "expr": "typeof (() => {})",
-   "why": ".rx removes an arrow with a statement body (SC-3) (07 §3)"
+   "why": "constants, with operators whose meaning .rx keeps: Node's value"
+  },
+  {
+   "id": "expressions-arrow-function/prototype-rules.2",
+   "file": "corpus/expressions-arrow-function/prototype-rules.2.rx",
+   "test262": "test/language/expressions/arrow-function/prototype-rules.js",
+   "category": "expressions/arrow-function",
+   "outcome": "a",
+   "expr": "\"prototype\" in (() => {})",
+   "why": "constants, with operators whose meaning .rx keeps: Node's value"
   },
   {
    "id": "expressions-arrow-function/variations",
