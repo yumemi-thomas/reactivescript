@@ -74,6 +74,8 @@ jobs:
         run: node --experimental-strip-types compiler/test/names.mjs
       - name: "spec: every rule and diagnostic that is named is in it"
         run: node scripts/spec-refs.mjs
+      - name: "the crate's structure: compiler/src's layering and file sizes, a ratchet (11 CP-9), and its planted defects"
+        run: node scripts/structure.mjs && node scripts/structure.test.mjs
       - name: "ref: the interpreter over every scenario"
         working-directory: ref
         run: npm test

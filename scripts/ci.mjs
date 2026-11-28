@@ -77,6 +77,7 @@ const steps = [
   { id: "aliases", dir: ".", run: `${strip} compiler/test/aliases.mjs`, after: ["crate", "cargo-test"], quick: true },   // 09 MO-8x
   { id: "dev", dir: ".", run: "node compiler/test/dev.mjs", after: ["crate", "node-build"], uses: ["binding-read"], quick: true },   // 14 DEV-1, DEV-2
   { id: "spec-refs", dir: ".", run: "node scripts/spec-refs.mjs", quick: true },
+  { id: "structure", dir: ".", run: "node scripts/structure.mjs && node scripts/structure.test.mjs", quick: true },   // 11 CP-9: compiler/src's layering and file sizes, a ratchet
   { id: "tools", dir: ".", run: "node scripts/lock.test.mjs && node scripts/cache.test.mjs" },
   { id: "tools-worker", dir: ".", run: "node scripts/tools.test.mjs", after: ["wasm", "npm-language-server"] },
   { id: "ref-run", dir: "ref", run: "npm test -s", quick: true },

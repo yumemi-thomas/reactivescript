@@ -602,6 +602,67 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   have nothing to emit for a module that does not parse. The reference has
   no command line; its runners load programs that parse.
 
+## CP-9 — The crate's structure, a ratchet
+
+Taken 2026-11-29 (spec/archive/rsvelte-architecture-2026-11-28.md, item 3:
+adapt). The crate's modules are in layers; a module uses only modules of a
+lower rank, and one rank is siblings, which use each other in neither
+direction. Lowest first:
+
+| rank | modules | from |
+|---|---|---|
+| 0 | `ast` | 02 §1 |
+| 1 | `names`, `content` | CP-4, SV-7d |
+| 2 | `parse` | 07 |
+| 3 | `spans` | CP-8 (what parse's spans promise) |
+| 4 | `signature` | MO-3, MO-9 |
+| 5 | `modules` | 09 |
+| 6 | `model` | CP-6 (data only) |
+| 7 | `awaits`, `infer` | R-1, AC-1b…e (analyses the checker runs) |
+| 8 | `check` | 08 (fills `model`) |
+| 9 | `devkeys` | DEV-2 |
+| 10 | `js` | CP-1a |
+| 11 | `oxc` | CP-1c |
+| 12 | `emit`, `project` | CP-1, TY-1 (the two back ends) |
+| 13 | `app` | CP-4b |
+| 14 | `serve` | CP-8e |
+| 15 | `node`, `wasm`, `main` | entry points |
+
+- **CP-9a (the edges allowed).** The tree did not keep to the layers when
+  they were written down: 9 edges went up, with 35 uses (at c458a7c2) —
+  `ast → check` 11, `infer → check` 15 and `awaits → check` 1 (the tree
+  walker, `check::Node` and `check::children`, lives in check.rs),
+  `modules → check` 1 (`Diagnostic`), `check → emit` 1, `parse → spans`
+  2, `parse → signature` 1, `signature → modules` 1, `app → serve` 2 —
+  and with them 13 of the 21 modules are one cycle. They are listed in
+  `scripts/structure.json`, each with its uses and what it is, and the list
+  only shrinks: a new edge up or sideways fails, an allowed edge used more
+  fails, and an allowed edge used less or no longer fails until the record
+  is lowered, so the room it left is not taken again.
+- **CP-9b (sizes).** Each `.rs` file of `compiler/src` has its size in lines
+  recorded; it may grow past it by 3%, and at least 20 lines (check.rs
+  14,497 + 435, parse.rs 5,499 + 165, project.rs 1,897 + 57; a small file
+  20). There is no fixed limit (rsvelte's is 600 lines): the crate's
+  files are twins of `ref/`'s (CP-5), and splitting one side alone makes
+  the pair harder to read side by side. A file that shrinks by more than
+  the margin fails until its record is lowered. A record is never raised
+  by the tool: raising one is a decision, made by hand in the commit that
+  needs it and said in its message.
+- **CP-9c (the check).** `node scripts/structure.mjs` checks the tree
+  against the record (`--graph` prints every edge and size, and the
+  cycles); `--tighten` lowers the record to the tree and never raises it,
+  and gives a new file its first size. A new module goes in a layer
+  (`LAYERS` in the script) by hand. A use is a path `crate::m`,
+  `super::m` (every module is top level) or `reactivescript::m`, read with
+  regular expressions outside `//` comments; a path a macro builds is not
+  seen. A file's `#[cfg(test)] mod` and what follows are its tests: their
+  edges are printed (4 go up: integration tests placed in a lower module)
+  and not checked. `scripts/structure.test.mjs` plants an upward edge, a
+  grouped sideways edge, an allowed edge used once more and one no longer
+  used, a file past its margin and one shrunk, a new module, and a
+  comment, and each must be refused (the comment accepted). Both run in
+  `scripts/ci` (`structure`) and in the suites workflow.
+
 ## Decisions taken by default (veto here)
 
 1. **The helper API is CP-4b's** (pinned 2026-10-26, taken by default —

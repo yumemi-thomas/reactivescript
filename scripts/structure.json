@@ -1,0 +1,64 @@
+{
+  "allowed": {
+    "app -> serve": {
+      "uses": 2,
+      "what": "serve::parse_error_in, parse_message: a parse error's place and text"
+    },
+    "ast -> check": {
+      "uses": 11,
+      "what": "the tree walker (check::Node, check::children) lives in check.rs"
+    },
+    "awaits -> check": {
+      "uses": 1,
+      "what": "the same walker"
+    },
+    "check -> emit": {
+      "uses": 1,
+      "what": "emit::uses_now"
+    },
+    "infer -> check": {
+      "uses": 15,
+      "what": "the same walker, check::show, check::free_names"
+    },
+    "modules -> check": {
+      "uses": 1,
+      "what": "the Diagnostic type"
+    },
+    "parse -> signature": {
+      "uses": 1,
+      "what": "signature::content_shape_of"
+    },
+    "parse -> spans": {
+      "uses": 2,
+      "what": "spans::Lines, a line counter"
+    },
+    "signature -> modules": {
+      "uses": 1,
+      "what": "modules::alias_head"
+    }
+  },
+  "sizes": {
+    "app.rs": 155,
+    "ast.rs": 1172,
+    "awaits.rs": 252,
+    "check.rs": 14497,
+    "content.rs": 163,
+    "devkeys.rs": 150,
+    "emit.rs": 3151,
+    "infer.rs": 1054,
+    "js.rs": 194,
+    "lib.rs": 26,
+    "main.rs": 463,
+    "model.rs": 253,
+    "modules.rs": 3145,
+    "names.rs": 77,
+    "node.rs": 17,
+    "oxc.rs": 462,
+    "parse.rs": 5499,
+    "project.rs": 1897,
+    "serve.rs": 412,
+    "signature.rs": 945,
+    "spans.rs": 496,
+    "wasm.rs": 54
+  }
+}
