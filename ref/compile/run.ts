@@ -17,7 +17,7 @@ process.on("unhandledRejection", () => {});
 const settle = async () => { await new Promise(r => setTimeout(r, 0)); flush(); await new Promise(r => setTimeout(r, 0)); flush(); };
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 // (the crate's modules in a folder of their own: both runs at once)
-const outDir = fileURLToPath(new URL(process.env.RX_CRATE ? "./.out/crate/" : "./.out/", import.meta.url)); mkdirSync(outDir, { recursive: true });
+const outDir = fileURLToPath(new URL(`./.out/${process.env.RX_CRATE ? "crate/" : ""}${process.env.RX_DEV ? "dev/" : ""}`, import.meta.url));   // a run of its own per build: scripts/ci runs the production and the development runs at once (14 DEV-4b), which shared the folder and overwrote each other's modules mkdirSync(outDir, { recursive: true });
 let seq = 0, divergent = 0;
 
 async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scenario["tables"][number] | undefined, lines: string[]): Promise<boolean> {
