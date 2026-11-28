@@ -141,6 +141,49 @@ drafted type or varies from run to run blocks it. `test/checker.js` holds
 the differences the tooling stands on, so that a version that has lost
 one says so.
 
+## Measuring
+
+A claim that something was measured holds only with what it was measured on. This applies to a person and to an agent
+alike, in a commit message, a PR, an issue, a `spec/archive/` record, a scorecard row and a PREREG file.
+
+- **Name the tree.** Give `git rev-parse HEAD` (not a branch name), the Solid pin it ran on (`ref/SOLID_NEXT`, as
+  `ref/solid-version.ts` prints it: `solid-js <version> (next @ <pin>)`), the checker (`rx-tsc --version`: tsrs and the
+  TypeScript it is), and for anything run against a library, the install it ran on (`bench/package-lock.json`'s hash, or
+  the task's own lock). A result from a dirty tree says so, with `git status --short`.
+- **Count what was measured.** Say how many units the number is over, in the runner's own unit: scenarios for `npm test`
+  and `npm run oracle`, programs for `npm run crate` and each of its modes (`--spa`, `--whole-program`, `--lower`,
+  `--project`, `--text`), tasks and probes for `bench/run.mjs` (the scorecard's counts, `good accepted`, `types kept` and
+  so on), modules for the coverage suite, repros for `ref/oracle/repros`, runs per arm for an `eval/` round. "Passes"
+  with no count is not a result: a filter that matched nothing passes too.
+- **"Nothing found" needs a positive control.** Before reporting that a check finds no defect (no parity difference, no
+  misplaced error, no word contradicted, no leak), show that it can find one: plant the defect (a wrong mapping offset, a
+  diagnostic dropped from one checker, a scenario's expected frame changed), run the same command, see it fail with the
+  defect named, remove the plant, and run it again. Say which plant you used. A control that cannot fail is not one.
+- **Write `UNMEASURED` when nothing was measured.** If a step was skipped, timed out, crashed, was cached
+  (`RX_NO_CACHE=1` was not set, `scripts/quick` kept a result) or could not run on this machine (no Chromium, no tsrs
+  binary for the platform), write `UNMEASURED` and why, never a zero or a pass. `bench/measure.test.mjs` already holds the
+  benchmark to this: what could not be measured is a failure and not a zero.
+- **Read results from a file, whole.** Never read a result through `| tail`, `| head`, `2>/dev/null` or `|| echo 0`: they
+  cut off the line that failed, hide the error that explains it, or turn a crash into a number. Write the output to a file
+  (`node bench/run.mjs --check --strict > out.txt 2>&1; echo "exit $?" >> out.txt`) and read the file, including its exit
+  status.
+- **A reproduction is not a cause.** A behaviour reproduced (an oracle repro that fails, a bench probe that moves) says
+  what happens, not why. Mark a cause you have not shown as a guess.
+- **Timing.** Times are taken with nothing else heavy running (`node scripts/heavy.mjs <name> --exclusive -- …`), with the
+  release builds (not `scripts/quick`'s `checks` profile: see *Faster runs*), cold and warm reported apart, as medians of
+  at least three runs, wall and CPU both.
+
+Which runner settles which claim:
+
+| claim | run | the count to give |
+|---|---|---|
+| a semantics change | `npm test`, `npm run oracle`, `npm run compiled`, `npm run ssr` in `ref/` | scenarios run, passed, changed |
+| the crate agrees with `ref/` | `npm run crate` and the mode the change touches (`--project` for the projection, `--lower` for emit, `--text` for spans) | programs compared, differences |
+| the benchmark moved, or did not | `node bench/run.mjs --check --strict` (with `RX_NO_CACHE=1` before a push) | the scorecard's columns, before and after |
+| a Solid behaviour | the repro under `ref/oracle/repros/` at the pin | the repro, its arguments, and what it printed |
+| an AI-written-code result | the round's `eval/PREREG-*.md`, fixed before the first run | the runs per arm, as the PREREG says |
+| everything before a push | `scripts/ci` (nothing cached) | its summary, and every step it skipped |
+
 ## Running the suite
 
 Solid is built from its `main` branch at the pinned commit (needs Node 22+,
