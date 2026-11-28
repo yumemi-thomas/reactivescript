@@ -13,6 +13,7 @@
 - **Changed: JSX text keeps the white space of its line** (07 §4), as Solid's compiler reads it: `<span> · note</span>`
   keeps its space and `{n} </b>` its trailing one; indentation and line breaks between elements are still no text.
   S-context-2's and S-module-45's frames gain the space their programs write.
+- **Added: a member chain may go on on the next line** (07 §3), a line that begins with `.name` or `?.`.
 
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 

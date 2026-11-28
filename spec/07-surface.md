@@ -170,6 +170,16 @@ and `a<"x">(c)`, which name nothing, are always (revised 2026-11-24: they
 were calls, of a program that compared). A list with a name that is no
 value's (`f<string>(x)`, `f<Todos>(x)`) compared would be `UNBOUND`.
 
+A line break ends a declaration or a statement, except before a line that
+begins with `.name` or `?.` (2026-11-28): that line is the next step of
+the member chain before it, as a formatter breaks a long chain
+(`xs\n  .filter(f)\n  .map(g)`), in either scope; comments and blank
+lines may stand between. No line of .rx could begin so before, so no
+program changes meaning; a `.` before a digit (`.5`) or a spread (`...`)
+is no step. Both parsers ended the declaration at the break and refused
+the next line (solidjs/reactivescript#98 took the same form, d103f958;
+S-surface-18).
+
 Added:
 
 | form | meaning | rule |

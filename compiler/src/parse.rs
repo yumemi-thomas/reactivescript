@@ -4289,6 +4289,7 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
     let start = e.span.start as usize;
     let mut targs: Option<String> = None;
     loop {
+        chain_continues(c);
         if c.eat("?.") {
             if c.peek() == '[' {
                 c.bump();
@@ -4340,6 +4341,18 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
         } else {
             return Ok(e);
         }
+    }
+}
+/// 07 §3: a member chain may go on on the next line, a line that begins with `.name` or `?.` (a formatter's way to break
+/// a long chain): the cursor is moved there. Elsewhere, and where the next line begins otherwise, it stays.
+fn chain_continues(c: &mut Cursor) {
+    let save = c.i;
+    c.ws(true);
+    let r = c.rest();
+    let next = |n: usize| r[n..].chars().next().unwrap_or('\0');
+    let on = c.src[save..c.i].contains('\n') && ((r.starts_with('.') && (next(1).is_ascii_alphabetic() || next(1) == '_' || next(1) == '$')) || (r.starts_with("?.") && !next(2).is_ascii_digit()));
+    if !on {
+        c.i = save;
     }
 }
 fn parse_primary(c: &mut Cursor) -> R<Expr> {

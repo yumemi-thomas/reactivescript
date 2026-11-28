@@ -1417,9 +1417,17 @@ function typeArgsAt(s: string, i: number): { text: string; end: number } | null 
   }
   return null;
 }
+/** 07 §3: a member chain may go on on the next line, a line that begins with `.name` or `?.` (a formatter's way to break
+ *  a long chain): the cursor is moved there. Elsewhere, and where the next line begins otherwise, it stays. */
+function chainContinues(c: Cursor) {
+  const save = c.i; c.ws();
+  const on = c.src.slice(save, c.i).includes("\n") && ((c.peek() === "." && /^[A-Za-z_$]/.test(c.peek(1))) || (c.startsWith("?.") && !/[0-9]/.test(c.peek(2))));
+  if (!on) c.i = save;
+}
 function parsePostfix(c: Cursor): Expr {
   let e = parsePrimary(c); let targs: string | undefined;
   for (;;) {
+    chainContinues(c);
     if (c.peek() === "<" && (e.k === "id" || e.k === "member")) { const t = typeArgsAt(c.src, c.i); if (!t || (c.known && !namesType(t.text, c.known))) return e; c.typeArgs = true; c.i = t.end; targs = t.text; continue; }
     if (c.eat("?.")) { if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i, opt: true }; } else e = { k: "member", o: e, p: c.ident() ?? c.fail("member"), opt: true }; }
     else if (c.eat(".")) e = { k: "member", o: e, p: c.ident() ?? c.fail("member") };
