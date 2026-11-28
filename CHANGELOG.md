@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**solidjs/reactivescript#98's findings, re-implemented** (spec/07 §3a and below)
+
+- **Fixed: a string's escapes are cooked as JavaScript's** (07 §3a). `"a\nb"` was the text `anb` and `"\x41"` was
+  `x41`, in both parsers. Escapes JavaScript refuses in a module are `PARSE`, and so is a lone surrogate. An attribute's
+  quoted value is JSX's text, backslashes kept (`pattern="\d+"`). A quoted string that runs past its line is `PARSE`.
+
 **Solid main caba92afb** (DECISION.md, "Pin moved to Solid main caba92afb")
 
 - **Changed: the pin moves to Solid main caba92afb**, two commits past 510bb8d01: #5188 (the server's nodes kept

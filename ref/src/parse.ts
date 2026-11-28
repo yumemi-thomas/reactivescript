@@ -1197,6 +1197,35 @@ function parseUnary(c: Cursor): Expr {
 type TyTok = { w: string } | { lit: "num" | "str" } | { p: string };   // a number is a type after `-`, a string is not
 const TY_PUNCT = ["...", "=>", "-?", "+?", "<", ">", "(", ")", "[", "]", "{", "}", ",", ";", ":", "?", "|", "&", ".", "=", "-", "+"];
 const TY_RESERVED = new Set(["extends", "keyof", "typeof", "infer", "readonly", "unique", "new", "abstract", "import", "is", "asserts", "in", "as", "this"]);
+/** 07 §3a: the escape at the cursor (a `\`) of a quoted string or a template, cooked as JavaScript's strict mode (an ES
+ *  module) cooks it; the cursor is left past it. What JavaScript refuses is refused, at the backslash: a legacy octal
+ *  escape (`\01`, `\7`), `\8` and `\9`, an `\x` or `\u` without its hex digits, a code point past U+10FFFF — and a lone
+ *  surrogate (`"\uD800"`), which no string of the compiler holds (a pair is one code point). */
+function cookEscape(c: Cursor): string {
+  const at = c.i; c.i++;
+  const bad = (msg: string): never => { c.i = at; return c.fail(`${msg} (07 §3a)`); };
+  const hex = (n: number): number | null => { const t = c.src.slice(c.i, c.i + n); if (t.length !== n || !/^[0-9a-fA-F]*$/.test(t)) return null; c.i += n; return [...t].reduce((v, d) => Math.min(v * 16 + parseInt(d, 16), 0xFFFFFFFF), 0); };
+  if (c.eof()) return bad("an escape: a character after the backslash");
+  const cp = c.src.codePointAt(c.i)!, ch = String.fromCodePoint(cp); c.i += ch.length;
+  const simple: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v" };
+  if (ch in simple) return simple[ch];
+  if (ch === "0" && !/[0-9]/.test(c.peek())) return "\0";
+  if (/[0-9]/.test(ch)) return bad("an escape: `\\0` is the only digit escape — a character by its code is `\\xHH` or `\\u{…}`");
+  if (ch === "\r") { c.eat("\n"); return ""; }
+  if (ch === "\n" || ch === "\u2028" || ch === "\u2029") return "";
+  if (ch === "x") { const v = hex(2); return v === null ? bad("an escape: `\\x` takes two hex digits") : String.fromCharCode(v); }
+  if (ch === "u") {
+    const unit = (): number | null => {
+      if (c.eat("{")) { const n = /^[0-9a-fA-F]*/.exec(c.src.slice(c.i))![0].length; const v = n > 0 ? hex(n) : null; return v !== null && c.eat("}") && v <= 0x10FFFF ? v : null; }
+      return hex(4);
+    };
+    let v = unit(); if (v === null) return bad("an escape: `\\u` takes four hex digits, or a code point up to 10FFFF in braces");
+    if (v >= 0xD800 && v < 0xDC00) { const save = c.i; const lo = c.eat("\\u") ? hex(4) : null; if (lo !== null && lo >= 0xDC00 && lo < 0xE000) v = 0x10000 + ((v - 0xD800) << 10) + (lo - 0xDC00); else c.i = save; }
+    if (v >= 0xD800 && v < 0xE000) return bad("an escape: a lone surrogate is no character — write the pair, or the code point in braces (`\\u{1F30D}`)");
+    return String.fromCodePoint(v);
+  }
+  return ch;
+}
 /** R4 (RFC 11): the index just past the string or template literal opening at `s[j]`, with the spans of a template's own
  *  substitutions in `subs`. A substitution is scanned as code: braces nest, and a string or template inside it is skipped
  *  whole, so `${"}"}` does not end it. Null when the literal is not closed (`oneLine`: on its line). */
@@ -1421,14 +1450,19 @@ function parsePrimary(c: Cursor): Expr {
     c.i++; const parts: (string | Expr)[] = []; let s = "";
     while (!c.eof() && c.peek() !== "`") {
       if (c.startsWith("${")) { c.i += 2; if (s) parts.push(s); s = ""; c.ws(); parts.push(parseExpr(c)); c.ws(); c.expect("}"); continue; }
-      if (c.peek() === "\\") c.i++;
+      if (c.peek() === "\\") { s += cookEscape(c); continue; }
+      if (c.peek() === "\r") { c.i++; c.eat("\n"); s += "\n"; continue; }   // 07 §3a: a template's line end is a line feed, as JavaScript cooks it
       s += c.peek(); c.i++;
     }
     c.expect("`"); if (s || !parts.length) parts.push(s); return { k: "tpl", parts };
   }
   if (ch === '"' || ch === "'") {
     c.i++; let s = "";
-    while (!c.eof() && c.peek() !== ch) { if (c.peek() === "\\") { c.i++; } s += c.peek(); c.i++; }
+    while (!c.eof() && c.peek() !== ch) {
+      if (c.peek() === "\\") { s += cookEscape(c); continue; }
+      if (c.peek() === "\n" || c.peek() === "\r") c.fail("a quoted string ends on its line: a line break in it is `\\n`, or the string is a template (07 §3a)");
+      s += c.peek(); c.i++;
+    }
     c.expect(ch); return { k: "lit", v: s };
   }
   const num = /^\d[\d_]*(\.\d+)?/.exec(c.src.slice(c.i));
@@ -1598,6 +1632,10 @@ function parseElement(c: Cursor): Markup {
     if (!c.eat("=")) { attrs.push({ name, e: { k: "lit", v: true } }); continue; }   // boolean attribute
     c.ws();
     if (c.eat("{")) { c.ws(); attrs.push({ name, e: parseExpr(c) }); c.ws(); c.expect("}"); }
+    else if (c.peek() === '"' || c.peek() === "'") {                   // 07 §3a: an attribute's quoted value is JSX's, its text as written — no escape is cooked (`pattern="\d+"`)
+      const q = c.peek(); c.i++; const end = c.src.indexOf(q, c.i); if (end < 0) c.fail(`expected '${q}'`);
+      attrs.push({ name, e: { k: "lit", v: c.src.slice(c.i, end) } }); c.i = end + 1;
+    }
     else attrs.push({ name, e: parsePrimary(c) });
   }
   const children = parseMarkup(c, tag);

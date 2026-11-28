@@ -206,6 +206,37 @@ imperative scope a run suspends only at a statement
 (06 AC-1): `await e`, `let v = await e`, either followed by `catch (x: C)
 => alt`. `yield` is not an expression; a stream is `await*`.
 
+### 3a. Strings (2026-11-28)
+
+A quoted string and a template cook their escapes as an ES module does
+(strict mode): `\n \t \r \b \f \v \0`, `\'`, `\"`, `` \` ``, `\$`, `\\`,
+`\xHH`, `\uHHHH` (a high and a low surrogate written in a row are one
+character), `\u{H…}` up to `10FFFF`, and a line continuation (a backslash
+before a line end is nothing). A backslash before any other character is
+that character (`"\q"` is `"q"`). A template's own line end is `\n`, as
+JavaScript cooks `\r\n` and `\r`. What JavaScript refuses in a module is
+`PARSE`, at the backslash: `\x` or `\u` without their digits, a code point
+past `10FFFF`, a legacy octal escape (`\01`, `\7`), `\8` and `\9`, and a
+quoted string that runs past its line (a template may).
+
+One refusal is ours: a lone surrogate (`"\uD800"`, `"\u{DC00}"`) is
+`PARSE`. Rust's strings, which the compiler's are, cannot hold one, and a
+page shows it as `�`; a pair, or the code point in braces, is the
+character.
+
+An attribute's quoted value is not a string expression but JSX's
+attribute text, as Solid's compiler reads it: what is written between the
+quotes, no escape cooked, so `<input pattern="\d+">` keeps its backslash;
+`pattern={"\\d+"}` is the same value as an expression.
+
+*Why (2026-11-28).* Both parsers dropped every backslash and kept the
+character after it: `"a\nb"` was the text `anb` and `"\x41"` was `x41`,
+silently — the emitters quote what the parser read, so the crate and ref
+agreed and nothing flagged it. solidjs/reactivescript#98 (5fc18a64) found
+it. The rule is JavaScript's because a `.rx` string is read by people who
+write JavaScript, and the compiled module is JavaScript: a string that
+means one thing in each would be the worst of both. S-surface-15.
+
 ## 4. Markup (02 §V, 03)
 
 A reactive block is declarations, then markup. JSX elements are verbatim:

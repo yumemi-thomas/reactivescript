@@ -2775,6 +2775,76 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         out.push(row);
     }
 }
+/// 07 §3a: the escape at the cursor (a `\`) of a quoted string or a template, cooked as JavaScript's strict mode (an
+/// ES module) cooks it, onto `out`; the cursor is left past it. What JavaScript refuses is refused, at the backslash: a
+/// legacy octal escape (`\01`, `\7`), `\8` and `\9`, an `\x` or `\u` without its hex digits, a code point past
+/// U+10FFFF — and a lone surrogate (`"\uD800"`), which no string of the compiler holds (a pair is one code point).
+fn cook_escape(c: &mut Cursor, out: &mut String) -> R<()> {
+    let at = c.i;
+    c.bump();
+    let bad = |c: &mut Cursor, msg: &str| -> R<()> {
+        c.i = at;
+        c.fail(&format!("{msg} (07 §3a)"))
+    };
+    let hex = |c: &mut Cursor, n: usize| -> Option<u32> {
+        let t: String = c.rest().chars().take(n).collect();
+        if t.len() != n || !t.chars().all(|d| d.is_ascii_hexdigit()) {
+            return None;
+        }
+        c.i += n;
+        Some(t.chars().fold(0u32, |v, d| v.saturating_mul(16).saturating_add(d.to_digit(16).unwrap_or(0))))
+    };
+    if c.eof() {
+        return bad(c, "an escape: a character after the backslash");
+    }
+    let ch = c.peek();
+    c.bump();
+    let cooked = match ch {
+        'n' => '\n',
+        't' => '\t',
+        'r' => '\r',
+        'b' => '\u{8}',
+        'f' => '\u{c}',
+        'v' => '\u{b}',
+        '0' if !c.peek().is_ascii_digit() => '\0',
+        '0'..='9' => return bad(c, "an escape: `\\0` is the only digit escape — a character by its code is `\\xHH` or `\\u{…}`"),
+        '\r' => {
+            c.eat("\n");
+            return Ok(());
+        }
+        '\n' | '\u{2028}' | '\u{2029}' => return Ok(()),
+        'x' => match hex(c, 2).and_then(char::from_u32) {
+            Some(x) => x,
+            None => return bad(c, "an escape: `\\x` takes two hex digits"),
+        },
+        'u' => {
+            let unit = |c: &mut Cursor| -> Option<u32> {
+                if c.eat("{") {
+                    let n = c.rest().chars().take_while(|d| d.is_ascii_hexdigit()).count();
+                    let v = hex(c, n).filter(|_| n > 0)?;
+                    (c.eat("}") && v <= 0x10FFFF).then_some(v)
+                } else {
+                    hex(c, 4)
+                }
+            };
+            let Some(mut v) = unit(c) else { return bad(c, "an escape: `\\u` takes four hex digits, or a code point up to 10FFFF in braces") };
+            if (0xD800..0xDC00).contains(&v) {
+                let save = c.i;
+                match c.eat("\\u").then(|| hex(c, 4)).flatten() {
+                    Some(lo) if (0xDC00..0xE000).contains(&lo) => v = 0x10000 + ((v - 0xD800) << 10) + (lo - 0xDC00),
+                    _ => c.i = save,
+                }
+            }
+            match char::from_u32(v) {
+                Some(x) => x,
+                None => return bad(c, "an escape: a lone surrogate is no character — write the pair, or the code point in braces (`\\u{1F30D}`)"),
+            }
+        }
+        x => x,
+    };
+    out.push(cooked);
+    Ok(())
+}
 /// A declaration line without its `// comment` (not a `//` inside a string literal type).
 /// `t` with every byte inside a string literal, or inside brackets (`()`, `[]`, `{}`, `<>`), replaced by `_`: the same
 /// byte offsets, with only the row's top level left to search for row words.
@@ -4319,7 +4389,15 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
                 continue;
             }
             if c.peek() == '\\' {
+                cook_escape(c, &mut s)?;
+                continue;
+            }
+            if c.peek() == '\r' {
+                // 07 §3a: a template's line end is a line feed, as JavaScript cooks it (`\r\n` and `\r` alike)
                 c.bump();
+                c.eat("\n");
+                s.push('\n');
+                continue;
             }
             if !c.eof() {
                 s.push(c.peek());
@@ -4337,11 +4415,13 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         let mut s = String::new();
         while !c.eof() && c.peek() != ch {
             if c.peek() == '\\' {
-                c.bump();
+                cook_escape(c, &mut s)?;
+                continue;
             }
-            if !c.eof() {
-                s.push(c.peek());
+            if c.peek() == '\n' || c.peek() == '\r' {
+                return c.fail("a quoted string ends on its line: a line break in it is `\\n`, or the string is a template (07 §3a)");
             }
+            s.push(c.peek());
             c.bump();
         }
         c.expect(&ch.to_string())?;
@@ -4847,6 +4927,14 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
             attrs.push(Attr { name, e, span });
             c.ws(true);
             c.expect("}")?;
+        } else if let q @ ('"' | '\'') = c.peek() {
+            // 07 §3a: an attribute's quoted value is JSX's, its text as written — no escape is cooked (`pattern="\d+"`)
+            let s0 = c.i;
+            c.bump();
+            let Some(end) = c.rest().find(q) else { return c.fail(&format!("expected '{q}'")) };
+            let v = c.rest()[..end].to_string();
+            c.i += end + 1;
+            attrs.push(Attr { name, e: ex(s0, ExprKind::Lit(Lit::Str(v)), c), span });
         } else {
             let e = parse_primary(c)?;
             attrs.push(Attr { name, e, span });
