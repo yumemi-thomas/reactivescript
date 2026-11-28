@@ -386,5 +386,39 @@ check("...whose types hold: a wrong argument is TypeScript's error on the .rx", 
   fs.rmSync(hosted, { recursive: true });
 }
 
+// MO-14: what the host's view refuses is filed on the host declaration, which no module's own analysis reports — rx-tsc
+// passed a page with no boundary above it that `vite build` refused (UNHANDLED_FAILURE, newcomer port 2026-11-29)
+{
+  const hv = path.join(ws, "host-view"); fs.mkdirSync(hv, { recursive: true });
+  fs.writeFileSync(path.join(hv, "tsconfig.json"), JSON.stringify({ compilerOptions: { jsx: "preserve", jsxImportSource: "@solidjs/web", strict: true, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", noEmit: true, skipLibCheck: true, allowJs: true, lib: ["ES2022", "DOM"], types: [] }, include: ["*.rx"] }));
+  fs.writeFileSync(path.join(hv, "data.js"), "export async function load() { return \"x\" }\n");
+  fs.writeFileSync(path.join(hv, "data.d.rx"), "export pure fn load(): Promise<string>\n");
+  fs.writeFileSync(path.join(hv, "host.d.rx"), "import { Page } from \"./page.rx\"\nexport default component = [{ component: Page }]\n");
+  const tsc = () => { const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: hv, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
+  fs.writeFileSync(path.join(hv, "page.rx"), "import { load } from \"./data.js\"\nexport default component Page() {\n  v = await load()\n  <h1>{v}</h1>\n}\n");
+  const bare = tsc();
+  check("a page the host renders with no boundary above it is refused, on the host declaration, as the build refuses it", bare.status !== 0 && /host\.d\.rx:2:1 - error UNHANDLED_FAILURE: a reader of v at page\.rx:4 \(in <Page>\) \(in <JsHost>\)/.test(bare.out), bare.out);
+  fs.writeFileSync(path.join(hv, "page.rx"), "import { load } from \"./data.js\"\nexport default component Page() {\n  errored fallback(e) { <p>{e.message}</p> } {\n    v = await load()\n    <h1>{v}</h1>\n  }\n}\n");
+  const held = tsc();
+  check("...and passes with the boundary", held.status === 0, held.out);
+  fs.rmSync(hv, { recursive: true });
+}
+
+// 11 CP-4d: JavaScript that imports an .rx module with no query gets the program's entry (its default alone) — a name
+// imported from it type-checked against the projection and was MISSING_EXPORT in the build (newcomer port, 2026-11-29)
+{
+  const ei = path.join(ws, "entry-import"); fs.mkdirSync(ei, { recursive: true });
+  fs.writeFileSync(path.join(ei, "tsconfig.json"), JSON.stringify({ compilerOptions: { jsx: "preserve", jsxImportSource: "@solidjs/web", strict: true, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", noEmit: true, skipLibCheck: true, allowImportingTsExtensions: true, lib: ["ES2022", "DOM"], types: [] }, include: ["*.rx", "*.ts"] }));
+  fs.writeFileSync(path.join(ei, "api.rx"), "export server fn getStories(kind: string): string[] {\n  return [kind]\n}\nexport component Card(props: { t: string }) {\n  <p>{props.t}</p>\n}\nexport default component App() {\n  <h1>app</h1>\n}\n");
+  const tsc = () => { const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: ei, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
+  fs.writeFileSync(path.join(ei, "use.ts"), "import {\n  getStories,\n  Card as C,\n} from \"./api.rx\"\nimport App from \"./api.rx\"\nexport const a = [getStories, C, App]\n");
+  const named = tsc();
+  check("a name JavaScript imports from an .rx module with no query is refused where it is written (ENTRY_NAMED_IMPORT)", named.status !== 0 && /use\.ts:2:3 - error ENTRY_NAMED_IMPORT: `getStories` from "\.\/api\.rx"/.test(named.out) && /use\.ts:3:3 - error ENTRY_NAMED_IMPORT: `Card`/.test(named.out) && !/`default`|use\.ts:5/.test(named.out), named.out);
+  fs.writeFileSync(path.join(ei, "use.ts"), "import { Card } from \"./api.rx?rx-lib\"\nimport App from \"./api.rx\"\nexport const a = [Card, App]\n");
+  const lib = tsc();
+  check("...and a component by its name with ?rx-lib, the entry by its default, pass", lib.status === 0, lib.out);
+  fs.rmSync(ei, { recursive: true });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

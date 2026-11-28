@@ -1427,7 +1427,13 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
   and holds the view to it (`placement`, `provides:c`, `through:<component>`).
   In strict mode the view and each import from JavaScript must be recorded
   (`UNVERIFIED_ROW`), and what it imports from JavaScript is a declaration the
-  program consumes, held to its pin, record and types as any other.
+  program consumes, held to its pin, record and types as any other. What the
+  view refuses (a page it renders with no boundary above it, a context no
+  provision above it gives) is filed on the declaration, and every tool that
+  checks reports it there: `rx-tsc` checks each declaration's view once, as
+  the build checks a page under it (2026-11-29: a per-module analysis keeps
+  a module's own diagnostics, so `rx-tsc` passed the program `vite build`
+  refused, `UNHANDLED_FAILURE` at `host.d.rx`).
 - **MO-14f (What the host renders through).** A component the declaration
   imports from JavaScript (any module that is not `.rx`, whose own declaration
   declares the name a component, else `NOT_EXPORTED`), applied in the view of

@@ -39,9 +39,9 @@ let hostList = [];
 process.argv = process.argv.filter(a => a !== "--rx-whole-program");
 
 /** The crate's rows, and what is held of the declarations (MO-8f, MO-8j, MO-14g, TY-6), after TypeScript's: how many. */
-function crateReport(checker, cfg, parsed, options) {
-  let errors = 0;
-  const codes = new Set();
+function crateReport(checker, cfg, parsed, options, entryImports = 0) {
+  let errors = entryImports;
+  const codes = new Set(entryImports ? ["ENTRY_NAMED_IMPORT"] : []);
   // per module, as the editor has them; or, whole-program, from each program's entry
   let crateDiags = analyses().map(({ file, result }) => ({ file, diagnostics: result.diagnostics ?? [] }));
   if (wholeFlag) {
@@ -67,11 +67,28 @@ function crateReport(checker, cfg, parsed, options) {
     for (const a of all) if (!covered.has(path.resolve(a.file))) program(a.file);
     crateDiags = [...byFile].map(([file, diagnostics]) => ({ file, diagnostics }));
   }
+  // MO-14: what the host's view refuses — a page rendered under the layout with no boundary above it — is filed on the
+  // host declaration (`host.d.rx`), which no module's own analysis reports: a per-module check keeps the module's own
+  // diagnostics, and passed a program the build refuses (newcomer port, 2026-11-29). Each host declaration's view is
+  // checked once here, as the build checks a page under it, from a module it is above.
+  if (!wholeFlag) {
+    const { checkProgram } = require("../src/rxc.js");
+    const under = new Map();
+    for (const a of analyses()) if (a.result.host && !under.has(path.resolve(a.result.host))) under.set(path.resolve(a.result.host), a.file);
+    for (const [host, from] of under) {
+      const seen = new Set(), own = [];
+      for (const d of checkProgram(from).diagnostics ?? []) {
+        if (!d.file || path.resolve(d.file) !== host) continue;
+        const k = `${d.code}\0${d.line}\0${d.message}`; if (seen.has(k)) continue; seen.add(k); own.push(d);
+      }
+      if (own.length) crateDiags.push({ file: host, diagnostics: own });
+    }
+  }
   for (const { file, diagnostics } of crateDiags) {
     for (const d of diagnostics) {
       errors++;
       codes.add(d.code);
-      const where = d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : "1:1";
+      const where = d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : d.line ? `${d.line}:1` : "1:1";
       process.stdout.write(`${path.relative(process.cwd(), file)}:${where} - error ${d.code}: ${d.message} (${d.rule})\n`);
     }
   }
@@ -146,6 +163,36 @@ const usage = m => { process.stderr.write(`rx-tsc: ${m}\n`); process.exit(2); };
 if (argv.includes("--version") || argv.includes("-v")) { process.stdout.write(`Version ${versionText()}\n`); process.exit(0); }
 for (const f of ["-b", "--build", "--init", "--showConfig", "--lsp", "--help", "-h", "--all", "--locale"]) if (argv.includes(f)) usage(`${f} is not one of rx-tsc's: run the project's own tsc for it`);
 
+/** 11 CP-4d: a JavaScript module that imports an `.rx` module with no query gets the program's entry from the build — its
+ *  one export the default, which mounts the program — while TypeScript reads the module's projection, every export of
+ *  it: a name imported from it type-checked and was MISSING_EXPORT in the build (newcomer port, 2026-11-29). Each such
+ *  name, where it is written. */
+function namedEntryImports(files) {
+  const out = [];
+  for (const f of files) {
+    if (!/\.[mc]?[jt]sx?$/.test(f) || /\.d\.[mc]?ts$/.test(f) || f.endsWith(".rx.tsx") || /[\\/]node_modules[\\/]/.test(f)) continue;
+    let text; try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
+    // an import or a re-export clause holds no quote nor `;`: what is between `import`/`export` and `from "…"` is one
+    // statement's
+    for (const m of text.matchAll(/\b(import|export)\s+(type\s+)?([^;"'`]*?)\s*from\s*(["'])([^"'\n]+?)\4/g)) {
+      const [, , typeOnly, clause, , spec] = m;
+      if (typeOnly || !/\.rx$/.test(spec) || /\.d\.rx$/.test(spec)) continue;
+      const braces = /\{([^}]*)\}/.exec(clause); if (!braces) continue;
+      const at = m.index + m[0].indexOf(clause) + clause.indexOf("{") + 1;
+      let off = 0;
+      for (const part of braces[1].split(",")) {
+        const name = /^\s*(?:type\s+)?([A-Za-z_$][\w$]*)/.exec(part), only = /^\s*type\s/.test(part);
+        if (name && !only && name[1] !== "default") {
+          const pos = at + off + part.indexOf(name[1]), before = text.slice(0, pos).split("\n");
+          out.push({ file: f, line: before.length, column: before[before.length - 1].length + 1, message: `\`${name[1]}\` from ${JSON.stringify(spec)}: JavaScript that imports an .rx module with no query gets the program's entry, whose one export is its default (it mounts the program) — a component by its name is from ${JSON.stringify(spec + "?rx-lib")}, a route file's page from \`?rx-page\`; a fn or a server fn of an .rx module is .rx's own: keep the one JavaScript calls in a JavaScript module, declared in a .d.rx beside it, and import it into .rx from there` });
+        }
+        off += part.length + 1;
+      }
+    }
+  }
+  return out;
+}
+
 /** One check of the project: what it found, and the files it read that are the project's. */
 function run() {
   const checker = new Checker({ overlay: overlay(), record: !!inputs });
@@ -163,11 +210,12 @@ function run() {
     const roots = parsed ? parsed.roots : cmd.fileNames.map(f => isModule(f) ? f + ".tsx" : f);
     const pretty = options.pretty ?? !!process.stdout.isTTY;
     const { program, dispose } = checker.program({ roots, options, references: parsed?.references });
-    let found, emitted, files;
+    let found, emitted, files, entryImports = [];
     try {
       files = program.getSourceFileNames();
       if (options.listFiles || options.listFilesOnly) process.stdout.write(files.map(f => f.endsWith(".rx.tsx") ? f.slice(0, -4) : f).join("\n") + "\n");
       found = options.listFilesOnly ? [] : diagnosticsOf(program, options, errors);
+      if (!options.listFilesOnly) entryImports = namedEntryImports(files);
       if (!options.noEmit && !options.listFilesOnly) { const e = program.emit(); emitted = !e.emitSkipped;
         // a projection's JavaScript is `x.rx.js`, whatever `jsx` makes of a .tsx's name
         for (const f of e.emittedFiles) { const m = /\.rx\.jsx(\.map)?$/.exec(f); if (m && fs.existsSync(f)) fs.renameSync(f, f.slice(0, -m[0].length) + `.rx.js${m[1] ?? ""}`); }
@@ -175,7 +223,8 @@ function run() {
     } finally { dispose(); }
     process.stdout.write(report(found, { pretty }));
     const bad = found.filter(d => d.category === 1).length;
-    const rx = crateReport(checker, cfg, parsed, options);
+    for (const e of entryImports) process.stdout.write(`${path.relative(process.cwd(), e.file)}:${e.line}:${e.column} - error ENTRY_NAMED_IMPORT: ${e.message} (CP-4d)\n`);
+    const rx = crateReport(checker, cfg, parsed, options, entryImports.length);
     return { status: bad ? (options.noEmit || emitted ? 2 : 1) : rx ? 1 : 0, watch, files, cfg };
   } finally { checker.close(); }
 }

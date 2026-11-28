@@ -2786,6 +2786,29 @@ export default component nests(children in component) = [{ component: App, child
 A declaration with no `//@ routes` line is written by hand and is never stale in this sense: `rx-verify`'s probe is
 what holds it.
 
+### ENTRY_NAMED_IMPORT
+
+Reported by `rx-tsc`, not by a checker (CP-4d). A JavaScript or TypeScript module imports a name from an `.rx` module
+with no query. The build gives such an import the program's entry — its one export the default, which mounts the
+program — so the name is `MISSING_EXPORT` there, while TypeScript reads the module's projection and finds it. A
+component is imported by its name with `?rx-lib`, a route file's page with `?rx-page`. A fn or a server fn of an `.rx`
+module is `.rx`'s own: one that JavaScript calls (a router's `query`, a `preload`) is written in a JavaScript module,
+declared in a `.d.rx` beside it, and imported into `.rx` from there.
+
+```ts before
+// queries.ts
+import { query } from "@solidjs/router"
+import { getStories } from "./api.rx"
+export const stories = query(getStories, "stories")
+```
+
+```ts after
+// queries.ts — the server function is JavaScript's; .rx imports `stories` (queries.d.rx declares it)
+import { query } from "@solidjs/router"
+import { fetchStories } from "./hn.ts"
+export const stories = query(async (kind: string) => { "use server"; return fetchStories(kind) }, "stories")
+```
+
 ### DECLARATION_VERSION
 
 The `.d.rx` is pinned (`//@ for <package> <range>`) to versions of its package that are not the one installed (MO-8f).
