@@ -21,6 +21,10 @@ The sources are the modules (`.rx`, not `.d.rx`) of `examples/` and `bench/tasks
 (`rxc check --json` and `ref/`'s checker, as `bench/ref-check.ts` calls it, an app's check): the run says how many. Both
 folders are copied into a temporary folder (outside the repository: a module's loader looks for the `package.json` above
 it, and above `ref/mutants` is `ref/`'s; `bench/package.json` is copied beside `bench/tasks` as it is in the repository),
+with the benchmark's install linked above the tasks and the draft of each package they import written there
+(`bench/declared.mjs`: a task's `rx-types/<spec>.d.rx` is read over that draft, 09 MO-8y, as `bench/run.mjs` and rx-tsc
+read it — with nothing below it an `extend` row is refused and every export the file does not name is undeclared; with
+no `bench/.out/ws` the run is UNMEASURED and fails),
 and each mutant is written beside its module, under its own name, so that it imports what its module imports. A module
 that is not the same program under another name — a route file, whose path is its route: a copy of it beside it is
 refused, CONTEXT_NOT_FOUND — has its mutants written at its own path, in a copy of its project each (the run names them).
@@ -79,7 +83,7 @@ from them (none from `number-form`); none of this tree's two does; a change of t
   through the same lanes first, and a mutant is judged in the lanes its source runs cleanly in (a source that waits for a
   load no one answers does not finish on the server); there, the lanes must agree on whether it throws (a mutant whose
   every lane throws is the mutant's own error, counted, not a failure). rx-tsc type-checks a sample — the first `--tsc` by
-  id of the mutants compiled — each in a folder of its own beside the benchmark's install (`bench/.out/ws/node_modules`),
+  id of the mutants compiled — each in a folder of its own beside the benchmark's install as it is staged for the run,
   judged where its module, copied the same way, is clean: it must answer, clean or TypeScript's errors (TS2345, TS2322 on
   this tree's sample), and not crash or hang. An analysis that fails is a crash here (rx-tsc printed it and exited 0 until
   2026-11-29 — no `node_modules` above the program: `mkdir '/node_modules/.reactivescript'`; it now names the module on
@@ -132,7 +136,17 @@ The findings of the suite's first tree (162 listed mutants), what each was and w
 
 ## Known failures (this tree)
 
-None (`expected-failures.json` is `{}`). The last two, fixed 2026-11-29 (spec/09 MO-6g, *Beneath a component that is not
+One, **M3**, listed since the benchmark's tasks are read with their packages declared (`bench/declared.mjs`,
+2026-11-29): four modules became sources that were refused as they stood — `bench/tasks/query-forward`,
+`query-mutation` (their declarations are words over a draft, with nothing below them in the repository's own folder),
+`store-helper` and `store-updater` (they import `createStore` from `solid-js`, whose shared declaration is the
+install's) — 63 mutants more, and one of them fails: `[cart, setCart] = createStore>>>Cart>({ … })` (the `<` of a type
+argument made an operator) is UNBOUND for `Cart`, and the pair is then no store's, so each write through the setter's
+draft is said as well — WRITE_TO_NON_SOURCE twice and REACTIVE_WRITE_IN_OWNED_SCOPE: four diagnostics, past the three
+an edit may cause, the same from both checkers. A name bound from an expression that already failed is not yet a
+stand-in (as an import's is, MO-6g).
+
+The two before it, fixed 2026-11-29 (spec/09 MO-6g, *Beneath a component that is not
 known*; `findings.json` M1, M2 hold their single-module shapes for both checkers, and fail on the checkers before):
 
 - **M1** a router imported from `""` by the module a host declaration derives its view from (09 MO-14,

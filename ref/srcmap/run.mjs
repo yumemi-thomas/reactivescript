@@ -10,7 +10,9 @@
 //            own components (`Show`, `For`, `Errored`, …: the lowering of `if`, `for`, `errored`, not a `.rx` application).
 //            Lanes: `rxc lower` (maps: true, as ref/crate.ts --lower asks) over every scenario's tables, accepted
 //            programs, examples/ and bench/tasks/*/src, and `rxc app` over examples/ and bench/tasks/*/src; each for the
-//            universal, dom and ssr targets, as a production and as a development build (14 DEV-1).
+//            universal, dom and ssr targets, as a production and as a development build (14 DEV-1). The tasks are read
+//            with their packages declared as the benchmark declares them (bench/declared.mjs: its install, and the
+//            draft of each package, below a task's rx-types/); with no bench/.out/ws the run is UNMEASURED and fails.
 //   project  the TSX projection (`rxc project`, compiler/src/project.rs) under the same rule: each identifier of a
 //            projected file that names a declaration is inside a mapping whose `.rx` text is that name, or inside a
 //            range whose `.rx` text holds it (`ranged`); `rxc project --store` (mapper.rs) the same, over its segments.
@@ -99,9 +101,22 @@ for (const f of readdirSync(sdir).filter(f => f.endsWith(".md") && f !== "TEMPLA
   if (!sc.tables.length && sc.program) add(`${sc.name} Program`, sc.entry, read(sc.program), [], true);
   sc.accepted.forEach((a, i) => add(`${sc.name} accept #${i}`, sc.entry, read(a.program), [], true));
 }
-const appModules = [...walk(join(repo, "examples")), ...walk(join(repo, "bench/tasks")).filter(p => /\/src\//.test(p))].sort()
-  .map(p => relative(repo, p)).filter(p => !filter || p.includes(filter));
-for (const p of appModules) add(p, join(repo, p), disk, [], false);
+// The benchmark's tasks are read in a copy with the benchmark's install above it and the draft of each package they
+// import (bench/declared.mjs), as bench/run.mjs and rx-tsc read them: a task's `rx-types/<spec>.d.rx` is read over the
+// declaration below it (09 MO-8y), and in the repository's own folder nothing is below — an `extend` row is refused
+// there and every export the file does not name is undeclared. A unit keeps the module's path in the repository.
+const tree = join(tmp, "tree"), skipDir = n => n === "node_modules" || n.startsWith(".") || n === "dist" || n === "build";
+cpSync(join(repo, "bench/tasks"), join(tree, "bench/tasks"), { recursive: true, filter: s => s === join(repo, "bench/tasks") || !skipDir(s.split("/").pop()) });
+cpSync(join(repo, "bench/package.json"), join(tree, "bench/package.json"));
+const at = p => join(p.startsWith("bench/") ? tree : repo, p), rel = abs => relative(abs.startsWith(tree + "/") ? tree : repo, abs), rootOf = p => p.startsWith("bench/") ? tree : repo;
+const { declared: stageTasks, summary } = await import(pathToFileURL(join(repo, "bench/declared.mjs")).href);
+const needsTasks = only.some(l => l !== "runtime");   // (the runtime lane's cases are its own)
+const staged = needsTasks ? await stageTasks(join(tree, "bench"), { jobs: JOBS }) : null;
+if (staged) console.log(`bench/tasks, with the benchmark's install and drafts (bench/declared.mjs): ${summary(staged)}`);
+if (staged?.unmeasured) process.exit(1);
+const appModules = [...walk(join(repo, "examples")), ...walk(join(tree, "bench/tasks")).filter(p => /\/src\//.test(p))]
+  .map(rel).sort().filter(p => !filter || p.includes(filter));
+for (const p of appModules) add(p, at(p), disk, [], false);
 
 // ---- what a module declares: every name the .rx binds, with the kind of its first declaration
 function declared(text) {
@@ -290,14 +305,14 @@ if (only.includes("maps")) {
 if (only.includes("app")) {
   lanesRun.add("app");
   const jobs = appModules.flatMap(p => TARGETS.flatMap(target => [false, true].map(dev => ({ p, target, dev }))));
-  const answers = await pool(jobs, async j => ({ ...j, r: await run(rxc, ["app", j.p, "--target", j.target, ...(j.dev ? ["--dev", "--root", repo] : [])]) }));
+  const answers = await pool(jobs, async j => ({ ...j, r: await run(rxc, ["app", at(j.p), "--target", j.target, ...(j.dev ? ["--dev", "--root", rootOf(j.p)] : [])]) }));
   for (const { p, target, dev, r } of answers) {
     const build = `${target}${dev ? "+dev" : ""}`;
     if (r.code !== 0 || r.killed) { account("app", `app ${p}`, { error: `${build}: rxc app ${r.killed ?? `exit ${r.code}`}: ${r.stderr.slice(0, 300)}` }); continue; }
     let o; try { o = JSON.parse(r.stdout); } catch { account("app", `app ${p}`, { error: `${build}: rxc app's answer is not JSON` }); continue; }
     if (!o.modules) continue;   // refused (a module the checker refuses alone, a route file): nothing to map
     for (const [path, m] of Object.entries(o.modules)) {
-      const unit = `app ${p} ${relative(repo, path)}`;
+      const unit = `app ${p} ${rel(path)}`;
       if (!m.map) { account("app", unit, { error: `${build}: no source map` }); continue; }
       account("app", unit, checkModule(m.code, m.map), build);
     }
@@ -362,7 +377,7 @@ if (only.includes("project")) {
     for (const f of a.files ?? []) {
       if (!f.rx) continue;   // the prelude, or a file of no module
       if (f.rx.endsWith(".d.rx")) { T("project").signatures = (T("project").signatures ?? 0) + 1; continue; }   // a signature's projection: not a program (not measured here)
-      const unit = `project ${a.id} ${relative(repo, f.path)}`;
+      const unit = `project ${a.id} ${rel(f.path)}`;
       own.unverified += f.unverified ?? 0; own.misplaced += f.misplaced?.length ?? 0; own.mappings += f.mappings.length;
       const res = checkProjection(f.code, q.files[f.rx] ?? "", f.mappings, f.ranges ?? [], unit, f.generated ?? []);
       if (f.unverified || f.misplaced?.length) res.examples.unshift(`the crate's own check: ${f.unverified} unverified, ${f.misplaced?.length ?? 0} misplaced`);
@@ -376,12 +391,12 @@ if (only.includes("project")) {
 // ---- lane store: `rxc project --store` (the content mapper's store: segments in UTF-8 bytes), over examples/ and bench/
 if (only.includes("store")) {
   lanesRun.add("store");
-  const answers = await pool(appModules, async p => ({ p, r: await run(rxc, ["project", "--store", join(repo, p)]) }));
+  const answers = await pool(appModules, async p => ({ p, r: await run(rxc, ["project", "--store", at(p)]) }));
   for (const { p, r } of answers) {
     if (r.code !== 0 || r.killed) { account("store", `store ${p}`, { error: `rxc project --store ${r.killed ?? `exit ${r.code}`}: ${r.stderr.slice(0, 300)}` }); continue; }
     let o; try { o = JSON.parse(r.stdout); } catch { account("store", `store ${p}`, { error: "rxc project --store's answer is not JSON" }); continue; }
     for (const [path, f] of Object.entries(o.files ?? {})) {
-      if (relative(repo, path) !== p) continue;   // each module once: as its own entry
+      if (rel(path) !== p) continue;   // each module once: as its own entry
       // a segment: [virtual start, virtual length, original start, original length, kind] in UTF-8 bytes; kind 0 a
       // mapping (the same text on both sides), 1 a range (mapper.rs)
       const segs = f.mappings ?? [];

@@ -1,1 +1,13 @@
-{}
+{
+ "binary-op-a2a774fd5d86": {
+  "source": "bench/tasks/store-updater/src/main.rx",
+  "op": "binary-op",
+  "line": 10,
+  "from": "<",
+  "to": ">>>",
+  "cause": "M3: a store's pair made by an expression that is no longer the call (createStore>>>Cart>(…): the type argument an operand, UNBOUND) is no store's — each write through its setter's draft is then said too (WRITE_TO_NON_SOURCE twice, REACTIVE_WRITE_IN_OWNED_SCOPE): 4 diagnostics for one edit, both checkers alike. The module is a source since the tasks are read with the benchmark's install (solid-js declared): it was refused as it stood before",
+  "lanes": [
+   "cascade: cascade"
+  ]
+ }
+}

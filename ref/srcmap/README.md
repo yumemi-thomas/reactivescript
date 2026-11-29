@@ -65,6 +65,17 @@ counted as that.
 | `store` | `rxc project --store`: the content mapper's segments (`mapper.rs`, flattened) | the 218 modules | module |
 | `runtime` | `cases/`: each program is built by `rxc app --dev`, written with its map, run in Node with `--enable-source-maps` (`drive.mjs` on the server runtime, `drive-web.mjs` on the browser runtime over ref/'s string renderer), and the first `.rx` frame of the stack of what it throws or reports must be the line `case.json` names | 9 cases | case |
 
+The modules of `bench/tasks/*/src` are read in a copy with the benchmark's install linked above it and the draft of
+each package they import (`bench/declared.mjs`), as `bench/run.mjs` and rx-tsc read them: a task's
+`rx-types/<spec>.d.rx` holds words over that draft (09 MO-8y), and in the repository's own folder nothing is below it.
+A unit keeps the module's path in the repository. Without `bench/.out/ws` (or the WebAssembly builds rx-declare reads
+with) the run is UNMEASURED and fails. Since 2026-11-29: 940 programs, 224 modules, 183 units listed — the two `app`
+units of `query-forward` and `query-mutation` are back as they were listed before their declarations became words
+(they were off the list by not being compiled), and `store-helper` and `store-updater`, which import `solid-js`
+(declared by the install's shared declaration), are compiled for the first time, with nothing wrong or missing;
+`app #columns` is 46,845 for those four modules (561 of the query tasks' identifiers and 264 of the store tasks' are
+on their line and off their column).
+
 In `project` and `store` a name is ok inside a mapping whose `.rx` text is that name, or inside a range whose `.rx` text
 holds it (`ranged`; a namespace's member, `Select$Root`, inside a range onto `Select.Root` as written or onto the
 `Select` its `import * as Select` binds). The crate's own checks of each mapping (`project.rs` `unverified`: the same text on both sides;

@@ -41,7 +41,7 @@ if (!existsSync(rxc)) { console.error(`mutants: no rxc at ${rxc} (cargo build --
 const t0 = Date.now();
 
 // ---- the tree the mutants are written into: examples/ and bench/tasks/, copied (each mutant beside its module, under a
-// name of its own, so that what it imports is what the module imports)
+// name of its own, so that what it imports is what the module imports), the benchmark's install above the tasks
 // (outside the repository: a module's loader looks for the package.json above it, and what is above ref/mutants is ref/'s)
 const outDir = join(here, ".out"), tree = realpathSync(mkdtempSync(join(tmpdir(), "rx-mutants-")));
 rmSync(outDir, { recursive: true, force: true }); mkdirSync(outDir, { recursive: true });
@@ -51,6 +51,12 @@ for (const d of ["examples", "bench/tasks"]) cpSync(join(repo, d), join(tree, d)
 cpSync(join(repo, "bench/package.json"), join(tree, "bench/package.json"));
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".rx") && !e.name.endsWith(".d.rx") ? [join(d, e.name)] : []);
 const modules = walk(tree).map(p => relative(tree, p)).sort();
+// …and the tasks' packages declared as the benchmark declares them (bench/declared.mjs): its install linked above the
+// tasks, and the draft of each package they import, which a task's `rx-types/<spec>.d.rx` is read over (09 MO-8y) — with
+// nothing below it an `extend` row is refused, and every export the file does not name is undeclared
+const { declared, summary } = await import(pathToFileURL(join(repo, "bench/declared.mjs")).href);
+const staged = await declared(join(tree, "bench"), { jobs: JOBS });
+if (staged.unmeasured) { console.error(`mutants: ${staged.unmeasured} — UNMEASURED`); process.exit(1); }
 
 // ---- the lanes
 const rssOf = (pid) => { try { return Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)]).toString().trim()) / 1024; } catch { return 0; } };
@@ -170,7 +176,7 @@ for (const m of all) {
   if (pathBound.has(m.rel) && projectOf(m.rel)) {
     const at = join(copies, m.id), proj = projectOf(m.rel);
     cpSync(join(tree, proj), join(at, proj), { recursive: true });
-    if (proj.startsWith("bench/")) cpSync(join(tree, "bench/package.json"), join(at, "bench/package.json"));
+    if (proj.startsWith("bench/")) { cpSync(join(tree, "bench/package.json"), join(at, "bench/package.json")); symlinkSync(join(tree, "bench/node_modules"), join(at, "bench/node_modules"), "dir"); }
     m.path = join(at, m.rel);
   } else m.path = sib(m.rel, m.id);
   writeFileSync(m.path, m.text);
@@ -267,7 +273,7 @@ const tRun = Date.now();
 // where its module, copied the same way, is clean. rx-tsc must answer: clean, or TypeScript's errors — not a crash, a hang,
 // or an analysis that fails (which it prints and exits 0 on).
 const tscRes = new Map(), tscBase = new Map();
-const tscBin = join(repo, "tooling/rx-language-server/bin/tsc.js"), wsModules = join(repo, "bench/.out/ws/node_modules");
+const tscBin = join(repo, "tooling/rx-language-server/bin/tsc.js"), wsModules = join(tree, "bench/node_modules");   // (the install as staged above: the tasks' drafts are in it)
 let tscNote = "";
 if (TSC > 0 && !existsSync(wsModules)) tscNote = `UNMEASURED: no ${relative(repo, wsModules)} (scripts/ci's bench-install)`;
 else if (TSC > 0) {
@@ -278,7 +284,7 @@ else if (TSC > 0) {
     : /failed: \w*Error|^\s+at .+:\d+:\d+\)?$/m.test(r.out + r.err) ? { kind: "error", msg: `crash: exit ${r.code}: ${(r.out + r.err).split("\n").filter(l => /Error|failed/.test(l)).slice(0, 2).join(" | ").slice(0, 400)}` }
     : r.code === 0 ? { kind: "clean" } : /error TS\d+|Found \d+ ReactiveScript error/.test(r.out) ? { kind: "typeErrors", codes: [...new Set(r.out.match(/TS\d+|^[A-Z][A-Z_]+(?=:)/gm) ?? [])].slice(0, 6) } : { kind: "error", msg: `crash: exit ${r.code}: ${(r.out + r.err).slice(-400)}` };
   const check = async (id, entry) => {
-    const files = Object.keys(ref.get(id).files).filter(p => p.startsWith("/") && existsSync(p));
+    const files = Object.keys(ref.get(id).files).filter(p => p.startsWith("/") && existsSync(p) && !p.includes("/node_modules/"));   // (a package's files are the install's)
     const dirs = [...new Set(files.map(dirname))]; let top = dirs[0]; for (const d of dirs) while (!(d + "/").startsWith(top + "/")) top = dirname(top);
     const at = join(tscRoot, id.replace(/[:/]/g, "_"));
     for (const d of dirs) for (const f of readdirSync(d, { withFileTypes: true })) if (f.isFile() && !/\.(rx)$/.test(f.name) || files.includes(join(d, f.name))) { mkdirSync(join(at, relative(top, d)), { recursive: true }); cpSync(join(d, f.name), join(at, relative(top, d), f.name)); }
@@ -364,6 +370,7 @@ const count = (xs, k) => Object.entries(xs.reduce((o, x) => (o[k(x)] = (o[k(x)] 
 const outcome = (m) => { const c = crate.get(m.id), r = ref.get(m.id)?.check; return c?.kind === "accepted" && r?.kind === "accepted" ? "accepted" : c?.kind === "refused" && r?.kind === "refused" ? "refused" : "split"; };
 const failing = results.filter(r => r.bad.length);
 const generated = all.filter(m => !m.listed);
+console.log(`bench/tasks, with the benchmark's install and drafts (bench/declared.mjs): ${summary(staged)}`);
 console.log(`mutants (seed ${SEED}, --per ${PER}${filter ? `, filter ${filter}` : ""}): ${sources.length} of ${modules.length} modules of examples/ and bench/tasks/ accepted by both as they are, the sources; ${generated.length} mutants drawn${all.length > generated.length ? `, and ${all.length - generated.length} listed ones from cases/` : ""}`);
 console.log(`  ${pathBound.size} of the sources are not the same program under another name (${[...pathBound].map(projectOf).filter((x, i, a) => a.indexOf(x) === i).join(", ")}): their mutants are written at the module's own path, in a copy of its project each`);
 console.log(`  per operator: ${OPS_RUN.map(op => `${op} ${all.filter(m => m.op === op).length}`).join(", ")}`);
