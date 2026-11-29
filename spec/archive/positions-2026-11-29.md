@@ -279,12 +279,130 @@ first crate.ts run itself was one: 4 programs differed (the stale node above), f
 
 ### Left
 
-- **A run finding on the write or read it is about** (STALE_OWN_READ, STALE_NEXT_READ, STALE_WRITE_BACK, STALE_CAPTURE,
+- ~~**A run finding on the write or read it is about**~~ (done, *Stage 2's leftovers* below; STALE_OWN_READ, STALE_NEXT_READ, STALE_WRITE_BACK, STALE_CAPTURE,
   HELD_WRITE, ACTION_ANSWER_HELD): `infer`'s findings carry a name, and the run's line is theirs; the anchor is the run.
   Giving each finding its statement in both `infer`s, and letting such a diagnostic's line be the statement's, would move
   lines the harnesses list — a decision for its own commit, with the lists re-recorded.
-- **Judgments from signatures** (a component given to JS, a host's view: MO-11u, MO-14) have lines and no spans: a
+- ~~**Judgments from signatures**~~ (done below; a component given to JS, a host's view: MO-11u, MO-14) have lines and no spans: a
   signature records lines (`Hosted::line`). PROBE_BESIDE_HELD_READ is said of a computation after the walk with its line.
-- **UNGUARDED_SNAPSHOT is the crate's alone** (ref/ has no such check); anchored on the handler, unheld by parity.
+- ~~**UNGUARDED_SNAPSHOT is the crate's alone**~~ (ported, below; ref/ had no such check); anchored on the handler, unheld by parity.
 - An anchor that covers several lines (a closure, a `{for}`) is shown so by the editor; a narrower one (the closure's
   first line, the `for`'s list) is a choice for each code.
+
+## Stage 2's leftovers: every diagnostic on what it is about (2026-11-29, later still)
+
+The three things *Stage 2* left: the run findings placed on their run, the judgments from signatures placed on a line
+alone, and UNGUARDED_SNAPSHOT checked by the crate alone. Done on 39791a5b, rebased onto 72a6a28a (the other agent's
+oxc-tree projection, pushed meanwhile; the projection was not touched here).
+
+### Decisions
+
+**A diagnostic about a node a record carries is said on that node's line.** *Stage 2* kept the line and refused an anchor
+that starts on another line, so as not to change what the harnesses compare. That stays for the node the walk is at. For
+a diagnostic said after the walk about a node a record carries — a run finding's read or write, a component value where
+it is given, a plain read beside a probe — the line is now the node's (`on_node` in the crate, `onNode` in ref/: the
+node's line and the node as the anchor; a node a pass made, with no span, keeps the record's line). Why the line moves
+and is not only refined: a run finding is about one statement of a body of many lines (S-infer-6's write back is three
+lines below the action's name); a host's view is about one component of a tree written over several lines. With the line
+kept, the anchor would have had to be dropped there, which is what *Stage 2* did. What compares lines was checked
+first: `ref/mutants`, `ref/broken` and `ref/test262` list no diagnostic of these codes (their expected-failure lists name
+none), a scenario names the rule it refuses and not a line, and the benchmark's three STALE_OWN_READ probes are one-line
+edits whose read is on the line the probe wrote; the full CI and the benchmark below confirm it.
+
+**Which node, for each run finding.** Both `infer`s give a finding its node (`Finding::span` in the crate, `sp` in ref/):
+
+| code | node | was |
+| --- | --- | --- |
+| STALE_OWN_READ | the read after the write (its member chain: `form.name`) | the run (a closure, or the action's name) |
+| HELD_WRITE | the first held write of the name, by source order (a merge keeps the first branch's: `held` is a map now) | the run |
+| STALE_WRITE_BACK, STALE_CAPTURE | the write | the action's name |
+| STALE_NEXT_READ | the write, or the call of the action whose writes join the run (`mint()`) | the run |
+| ACTION_ANSWER_HELD | the statement of the word — the `await`'s, `refresh`, `affects`, the guess — or the call of the local closure that has it | its line, no anchor |
+| PROBE_BESIDE_HELD_READ | the first plain read of the value that can be held | the computation's line, no anchor |
+
+Rejected: the `await` expression for ACTION_ANSWER_HELD (the word is a statement for `refresh`, `affects` and a guess,
+and one rule for the four is simpler to read); the whole run as the anchor (the editor underlined a closure of five
+lines for one write).
+
+**Signatures carry an anchor, in memory, not in their text.** A component given to a fn declared `renders(H)` (MO-11u)
+is judged at the program, from each module's signature (`Hosted`), after every module is checked. `Hosted` now carries the
+call's anchor (`at` in the crate, `col`/`end` in ref/), resolved by the checker of the module it was found in: ref/'s
+spans are UTF-16 units and the crate's bytes, so a span would not mean the same on both sides, and a resolved position
+does. Not printed: a printed signature is the contract a module's importers read (MO-9b), a place in another module's
+text is not part of it, and printing it would change every printed signature at any edit above a call. A signature read
+back from its text (a compiled package's `.d.rx`) has no anchor, and its diagnostic stays on the call's line.
+
+**A component value: on its name where it is given, or on the tag where it is applied.** The rest of what *Stage 2*
+placed on its line is a component applied by no markup of its own — the checker makes an element for it (`applied`,
+`VTree`) that had a line and no span:
+
+- given to a JS fn that says nothing of where it renders it (MO-11s), or to a JS component's prop (MO-11c): its name in
+  the call or the attribute, on that name's line (`valueAt`; `apply_tree` with no application);
+- given to a factory (MO-11f): the tag of the factory's component where it is applied (`<Router />`), on that line.
+  Not the value's name in the factory's call: each application is a place, with its own regions above it (S-module-6's
+  `<Router />`), and two applications on two lines would have been one diagnostic on the factory's line;
+- in a host declaration's view (MO-14c): its name in the tree. The host's view is applied by no text — the declaration
+  is lowered to `JsHostView = jsHostFactory(<tree>)` with `<JsHostView />` as the app — so there is no application to
+  point at. The lowered program keeps the declaration's lines and its tree's text, but not the row's: an anchor on the
+  row's lines before the tree is none, one on the tree's first line is moved by the column the tree starts at in each
+  text (S-module-37's one-line rows, and rx-tsc's `export default component = [{ component: Page }]`), and below it the
+  crate moves the byte offsets line by line (`HostView::lines`, `tree`), so `rxc serve`'s ranges are the declaration's
+  (a file that is no program had no `range` in serve's answer at all; it is now its anchor's, which rx-tsc and the
+  editor show);
+- NESTED_NOT_RENDERED: on the component whose record nests the others, placed by the rule above. ref/ recorded a nesting
+  in every walk of a factory's tree (the content and shape walks too) and the crate only in the markup walk; with the
+  markup walk's line now the name's, the content walk's entry (the application's line) was a second diagnostic, and
+  ref/ records it in the markup walk only, as the crate does.
+
+Left on their line: COMPONENT_AS_VALUE of a component in a list and VIEW_FN_MISPLACED of a destructuring of the props
+(3 diagnostics of the scenarios): the walk is at the list or the destructuring's statement, which starts on another
+line, and no record carries the element.
+
+**UNGUARDED_SNAPSHOT is live, and ref/'s too.** R-8 came from the AI eval's timing fuzzer (every labels app's `add label`
+threw before the first answer) and the r17 board apps; the crate's own tests give it (four tests, the lines they
+expect). No scenario's program gives it: a scenario's accepted program is accepted by the crate, so its handlers are
+covered (S-await-3 says so), and no rejected variant could name a rule ref/ did not check. So it is not dead — it was
+held by the crate's unit tests alone. ref/'s `snapshotGuards` ports the crate's `snapshot_guards` and
+`prop_snapshot_guards` with what they read (`anyAbsent` — R-8's absence, every branch, `peek` the snapshot's own read —
+`dependsIn`, `dependsMember`, `sureParts`/`constEval`, `childShows`, `componentCovered` over `resolveTree`'s routes, and
+callback props given to components, `compHandlers`). `ref/anchors/cases.json` holds a program of S-guard-1's shape (spec/04
+R-8), which neither checker had a fixture for. A scenario for it is left (below).
+
+**One fixture for each way, not only each code.** cases.json took, for each code, the first scenario program that gives
+it anchored. The signature paths are several ways to one code, so five entries are added by scenario and variant
+(`run.ts`'s second list): a component given to a JS fn (S-module-16), a factory's application (S-module-6), a JS
+component's prop (S-module-5), a host's view (S-module-37), a `renders(H)` call (S-module-22). 86 entries, every one
+anchored; positions.rs holds the crate to all of them.
+
+### Measured
+
+Tree: 74d2b5a5 (these two commits on 72a6a28a), Solid `solid-js 2.0.4 (next @ caba92a)` (ref/SOLID_NEXT), rustc 1.99.1,
+Node 26.13.0, release builds; each result written to a file and read whole.
+
+| run | result |
+| --- | --- |
+| diagnostics over the scenarios (ref/, against 39791a5b) | 833, the same codes and order; **29 lines moved**: STALE_WRITE_BACK 3, STALE_CAPTURE 3, STALE_OWN_READ 3, STALE_NEXT_READ 3, HELD_WRITE 2 (each from the run's line to its write or read: S-infer-6's `log := before + x` 3 → 6, S-infer-5's `seq` read 4 → 8), and in host views UNHANDLED_FAILURE 5, NESTED_NOT_RENDERED 5, CONTEXT_NOT_FOUND 4, ASYNC_OUTSIDE_LOADING_BOUNDARY 1 (from the row's line to the component in the tree: S-module-37's `Person` 5 → 7, S-module-41's `App` 5 → 6); anchored 830 (784 before), on their line 3 |
+| crate.ts, 9 modes (scripts/ci `ref-crate`) | 1,759/1,759, 1,759/1,759, 1,759/1,759, 858/858, 886/886, 12,313/12,313, 3,432/3,432, 3,556/3,556, 858/858 |
+| R-8 parity probe (the crate's four R-8 tests' programs, S-guard-1's shape, conformance and app each) | 24/24 programs alike (codes, lines, columns, ends, messages); UNGUARDED_SNAPSHOT 20 times, on the lines the crate's tests expect |
+| ref/anchors (ref/) and positions.rs (crate) | 86/86 each, every one anchored (was 80, 77 anchored) |
+| harness lists re-recorded | the host declaration unit test, in compiler/src/modules.rs and ref/units.ts: 18 expectations each, one line down to the component (a split row: 6 → 9); rx-tsc's host test 2:1 → 2:42. Not moved (checked, and their runs pass): ref/mutants, ref/broken (56/56), ref/test262 and ref/srcmap (185 listed, 0 differences) list no diagnostic of these codes; scenarios name rules, not lines; the bench's probes |
+| `cargo test --release` | exit 0 (lib 66, positions 6, and the rest) |
+| scripts/ci --jobs 8 (nothing cached) | on 46b1f1cb: 58 of 61 — cargo-test and ref-run (the host unit test's lines, above) and editor-ls (rx-tsc printed `host.d.rx:2:1`: `rxc serve` gave a file that is no program no `range`, and rx-tsc shows `range`; fixed in the second commit). On 74d2b5a5: **61 of 61**, none skipped, 500 s |
+| `RX_NO_CACHE=1 node bench/run.mjs --check --strict` on 74d2b5a5 | exit 0, "as bench/scorecard.json, or better": good accepted 45/45, types kept 193/193, runtime ok 289/289, bad caught 252/252, unrepresentable 14/14, 444 hand-written words, 56 `any` inherited, 0 introduced — the scorecard's columns unchanged, not rewritten |
+
+**Controls.** (1) The crate's HELD_WRITE planted one byte late (`held` given `s.span.start + 1`): positions.rs fails 1
+of 86 (`HELD_WRITE … want (4, Some((5, 4, 23)), Some("status := \"saving\"")), have (4, Some((6, 4, 23)),
+Some("tatus := \"saving\""))`), crate.ts 2 of 1,759 (`S-infer-2 reject(HELD_WRITE) #0: /diags/0/col: ref 5 ≠ crate 6`).
+(2) ref/'s HELD_WRITE a column late: ref/anchors 85/86, the same entry. Each plant removed, both pass again. (3) The
+first runs were controls of their own: a nesting recorded twice in host views (ref/'s content walk), the host view's
+byte offsets the lowered program's (positions.rs: `"nt:"` for `"App"`), the host unit tests and rx-tsc above.
+
+### Left
+
+- COMPONENT_AS_VALUE in a list and VIEW_FN_MISPLACED of a destructuring: on their line (above).
+- A scenario for UNGUARDED_SNAPSHOT (spec/04's S-guard-1 as a rejected variant, with the two fixes as accepted ones):
+  the check is held by cases.json and the crate's tests, and the frames of S-await-3; a scenario would give it to
+  `npm test` and every crate.ts mode.
+- hostExports (CP-4d: a component a JS host renders, `?rx-lib`) says a `use` it needs on line 1 of the hosted module,
+  and a failure on its reader's line with no anchor (the reader's place is the summary's text, `at: file:line`); no
+  scenario gives one with `whole`. Placing them on the component's declaration needs the export's span in `CompSig`.
