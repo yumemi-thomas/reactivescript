@@ -53,6 +53,36 @@ the rest; where a decision is the user's, it is written up here with what was fo
   with the command; making the dev server write the file on a deletion is a tooling change not made here.
 - **27, 28 — `rx-verify`'s output, `rxc --help`.** Not changed.
 
+## The user's calls, carried out (2026-11-29)
+
+The four entries written up above were decided, and each was built, run on the port (dd8e8837's app, copied, on this
+tree) and kept in a test that fails without it.
+
+- **8 — the router's hooks.** A rule of `compiler/words`, general and from the code: a context read that answers nothing
+  where there is no owner (a `try` around `useContext` whose `catch` answers `undefined`) passes `||` and `??` on to what
+  follows, so a hook that falls back to a context read that throws is `instantiates` (DESIGN.md, 09 MO-8v). The word is
+  `instantiates`, not `pure`: Solid's context read throws with no owner, so a hook called in a handler fails, which
+  `pure` would accept. `useParams` was the router's one hook left io (`useLocation`, `useNavigate` were proven already);
+  `rx-verify` runs all three with no owner and Solid throws (held). The port type-checks with the router's draft as
+  `rx-declare` writes it, and with the generated one (`node_modules/.rx-types`, draft format 18): before, 3
+  `IO_IN_REACTIVE`. Its hand-written words: 11 → 5 (`queries.d.rx`'s 3 `pure` and `import pure` are the data layer's
+  and go with entry 22; the render-prop `children` type stays). Given up with them: a router hook above the router is no
+  longer `CONTEXT_NOT_FOUND` without a hand-written `uses(router)` and `provides(router)`; the benchmark keeps its own.
+- **22 — `query(server fn …)`.** Run: two compiler bugs stood in the way, both fixed in both implementations (an
+  exported wrapped server fn was called as an accessor by its importer, with no arguments, S-sf-3; the wire check read
+  a type that holds itself without end, TS2615 on the port's comment tree, S-types-1). With `api.rx` holding
+  `export getStories = query(server fn (kind: StoryTypes, page: number) { … }, "stories")` and no TypeScript data
+  layer: `rx-tsc` 0 errors, `vite build`, and Back from a user to a story asks nothing, in production and under the dev
+  server (the plain server fns asked `getStory` twice). The guide teaches it; `ENTRY_NAMED_IMPORT` points to it.
+- **26 — the dev server and a deleted route.** The front end's `hotUpdate` writes the host declaration again when an
+  `.rx` file is deleted (or renamed). In the port: About still in `host.d.rx` 16 s after its file was deleted before,
+  gone after.
+- **23 — `?pick=route`.** A route-only module of an `.rx` page (11 CP-4d). The port's client entry chunk, same tree:
+  18.85 kB with the whole page (gzip 6.77), 13.63 kB with the record alone (5.29), 12.55 kB with no record (5.03).
+
+UNMEASURED: the port's 18-step comparison against the original (`compare.mjs`) was not run again on this tree; what was
+run is the build, the served home page (30 stories), a story, a user and Back, in production and under the dev server.
+
 ## Not measured
 
 The editor (the language server) was not started, as in the port: it analyses a page alone and so shows nothing of
