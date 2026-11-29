@@ -76,6 +76,8 @@ jobs:
         run: SOLID_NEXT="${{ github.workspace }}/../solid-next" node test.mjs
       - name: "a name is its binding's: every function of the language under every kind of binding (MO-1d)"
         run: node --experimental-strip-types compiler/test/names.mjs
+      - name: "spellings: one mistake through many forms of JavaScript, refused by both checkers (02 W-1a, C-3)"
+        run: node --experimental-strip-types ref/spellings.ts
       - name: "spec: every rule and diagnostic that is named is in it"
         run: node scripts/spec-refs.mjs
       - name: "the crate's structure: compiler/src's layering and file sizes, a ratchet (11 CP-9), and its planted defects"

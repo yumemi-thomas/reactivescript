@@ -45,6 +45,7 @@
     "modules.rs": 3357,
     "names.rs": 122,
     "node.rs": 17,
+    "origins.rs": 1788,
     "overlay.rs": 589,
     "oxc.rs": 547,
     "parse.rs": 6211,

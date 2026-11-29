@@ -1,0 +1,369 @@
+// Spellings (02 W-1a, C-3, C-3b; 2026-11-30, from the third review's R3-2, R3-6, R3-7). Three review rounds each closed
+// the spellings they listed of two mistakes — a row of the state changed in place, an effect's run writing what its
+// compute half reads — and the next round found more. The rules are default-deny now, and this is the test that would
+// have said so sooner: one mistake written through many forms of JavaScript, generated, each of which both checkers
+// must refuse; and beside each family the same forms around a value that is the program's own (a copy all the way
+// down, a write of what the effect does not read, a callback a declaration says runs later), each of which both must
+// accept — so that "refuses everything" fails too.
+//   mutation   a row of a source reached through R (60 ways to come by a row) and W (18 ways to hand a value on), then
+//              `.tags.push("x")`; a few rows through every mutating method; a closure or a fn that changes its parameter
+//   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (45 ways to call one)
+//   alias      a row put under a second path of the state (R again), read by one path and written by the other
+// A program neither checker can read as the language (PARSE, UNBOUND) is counted apart, as unrepresentable, and listed:
+// it is no evidence either way. The two checkers must give the same codes for every program.
+//   node --experimental-strip-types ref/spellings.ts [--ref-only] [--filter text] [--list] [--dump dir]
+//   SPELLINGS_CHECK=<another check.ts>   the reference checker read from another file: a positive control — with the
+//       checker of 92911b63 (before the rules were default-deny) the run fails, naming each hole (ref/README.md)
+// Exit 1 on any failure. The judge is itself checked on every run: a program that must be accepted, handed to it as one
+// that must be refused (and the other way round), has to fail.
+import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { loadModules } from "./src/modules.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const args = process.argv.slice(2);
+const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+const refOnly = args.includes("--ref-only"), filter = opt("--filter"), dump = opt("--dump");
+const { checkModules } = await import(process.env.SPELLINGS_CHECK ?? "./src/check.ts") as typeof import("./src/check.ts");
+
+type Form = { name: string; pre?: string[]; x: string };
+type Prog = { id: string; family: string; expect: "refuse" | "accept"; code: string; files: Record<string, string> };
+const progs: Prog[] = [];
+
+// ---------------------------------------------------------------- mutation (W-1a)
+const HEAD = `type Row = { id: number; n: number; tags: string[] }
+fn first(xs: Row[]): Row { xs[0] }
+fn same(x: Row): Row { x }
+`;
+const mutation = (pre: string[], stmt: string) => `${HEAD}export default component App(props: { rows: Row[] }) {
+  source todos: Row[] := [{ id: 1, n: 0, tags: ["a"] }, { id: 2, n: 0, tags: [] }]
+  source byId := { a: { id: 1, n: 0, tags: ["a"] } }
+  source flag := true
+  firstRow = todos[0]
+  <button onClick={() => { ${[...pre, stmt].join("; ")} }}>{len(todos)} {flag}</button>
+}
+`;
+/** Ways to come by a row of the state. */
+const ROWS: Form[] = [
+  { name: "index", x: "todos[0]" },
+  { name: "at", x: "todos.at(0)" },
+  { name: "find", x: "todos.find((t) => t.id == 1)" },
+  { name: "findLast", x: "todos.findLast((t) => t.id == 1)" },
+  { name: "spread", x: "[...todos][0]" },
+  { name: "slice", x: "todos.slice()[0]" },
+  { name: "filter", x: "todos.filter((t) => t.id > 0)[0]" },
+  { name: "concat", x: "todos.concat([])[0]" },
+  { name: "concat-arg", x: "[].concat(todos)[0]" },
+  { name: "toSorted", x: "todos.toSorted((a, b) => a.id - b.id)[0]" },
+  { name: "toReversed", x: "todos.toReversed()[0]" },
+  { name: "toSpliced", x: "todos.toSpliced(1, 1)[0]" },
+  { name: "with", x: "todos.with(1, todos[0])[1]" },
+  { name: "flat", x: "[todos].flat()[0]" },
+  { name: "Array.from", x: "Array.from(todos)[0]" },
+  { name: "Array.from-map", x: "Array.from(todos, (t) => t)[0]" },
+  { name: "Array.of", x: "Array.of(todos[0])[0]" },
+  { name: "Object.values", x: "Object.values(byId)[0]" },
+  { name: "Object.entries", x: "Object.entries(byId)[0][1]" },
+  { name: "Object.fromEntries", x: "Object.fromEntries(Object.entries(byId)).a" },
+  { name: "Object.groupBy", x: "Object.groupBy(todos, (t) => \"k\").k[0]" },
+  { name: "record-spread", x: "{ ...byId }.a" },
+  { name: "row-spread", x: "{ ...todos[0] }" },
+  { name: "rest-record", pre: ["let { id, ...rest } = todos[0]"], x: "rest" },
+  { name: "map-identity", x: "todos.map((t) => t)[0]" },
+  { name: "map-statement", x: "todos.map((t) => { return t })[0]" },
+  { name: "map-wrapped", x: "todos.map((t) => ({ r: t }))[0].r" },
+  { name: "flatMap", x: "todos.flatMap((t) => [t])[0]" },
+  { name: "reduce-row", x: "todos.reduce((a, t) => t, todos[0])" },
+  { name: "reduce-collect", x: "todos.reduce((acc, t) => { acc.push(t); return acc }, [])[0]" },
+  { name: "lang-map", x: "map(todos, (t) => t)[0]" },
+  { name: "lang-filter", x: "filter(todos, (t) => t.id > 0)[0]" },
+  { name: "ternary", x: "(flag ? todos[0] : todos[1])" },
+  { name: "nullish", x: "(todos[0] ?? todos[1])" },
+  { name: "or", x: "(todos[0] || todos[1])" },
+  { name: "and", x: "(flag && todos[0])" },
+  { name: "fn", x: "first(todos)" },
+  { name: "fn-identity", x: "same(todos[0])" },
+  { name: "closure", pre: ["let pick = () => todos[0]"], x: "pick()" },
+  { name: "closure-statement", pre: ["let pick = () => { let t = todos[0]; return t }"], x: "pick()" },
+  { name: "closure-identity", pre: ["let id = (v) => v"], x: "id(todos[0])" },
+  { name: "closure-branch", pre: ["let pick = (c) => { if (c) { return todos[0] }; return todos[1] }"], x: "pick(flag)" },
+  { name: "iife", x: "(() => todos[0])()" },
+  { name: "iife-arg", x: "((v) => v)(todos[0])" },
+  { name: "closure-in-record", pre: ["let o = { get: () => todos[0] }"], x: "o.get()" },
+  { name: "closure-in-list", pre: ["let fs = [() => todos[0]]"], x: "fs[0]()" },
+  { name: "closure-returned", pre: ["let mk = () => () => todos[0]"], x: "mk()()" },
+  { name: "closure-call", pre: ["let pick = () => todos[0]"], x: "pick.call(null)" },
+  { name: "closure-call-arg", pre: ["let id = (v) => v"], x: "id.call(null, todos[0])" },
+  { name: "closure-apply", pre: ["let id = (v) => v"], x: "id.apply(null, [todos[0]])" },
+  { name: "closure-bind", pre: ["let id = (v) => v"], x: "id.bind(null, todos[0])()" },
+  { name: "closure-choice", pre: ["let p = () => todos[0]", "let q = () => todos[1]"], x: "(flag ? p : q)()" },
+  { name: "list-literal", x: "[todos[0]][0]" },
+  { name: "record-literal", x: "{ r: todos[0] }.r" },
+  { name: "nested-literal", x: "[[todos[0]]][0][0]" },
+  { name: "local", pre: ["let t = todos[0]"], x: "t" },
+  { name: "local-list", pre: ["let ts = todos"], x: "ts[0]" },
+  { name: "destructured-list", pre: ["let [a] = todos"], x: "a" },
+  { name: "rest-list", pre: ["let [a, ...rest] = todos"], x: "rest[0]" },
+  { name: "collected-loop", pre: ["let acc = []", "for (const t of todos) { acc.push(t) }"], x: "acc[0]" },
+  { name: "collected-forEach", pre: ["let acc = []", "todos.forEach((t) => { acc.push(t) })"], x: "acc[0]" },
+  { name: "collected-unshift", pre: ["let acc = []", "acc.unshift(todos[0])"], x: "acc[0]" },
+  { name: "peek", x: "peek(todos)[0]" },
+  { name: "equation", x: "firstRow" },
+  { name: "prop", x: "props.rows[0]" },
+];
+/** Ways to hand a value on, unchanged. */
+const WRAPS: ((x: string) => Form)[] = [
+  x => ({ name: "in-list", x: `[${x}][0]` }),
+  x => ({ name: "in-record", x: `{ r: ${x} }.r` }),
+  x => ({ name: "in-spread-record", x: `{ ...{ r: ${x} } }.r` }),
+  x => ({ name: "choice", x: `(flag ? ${x} : ${x})` }),
+  x => ({ name: "nullish", x: `(${x} ?? ${x})` }),
+  x => ({ name: "fn", x: `same(${x})` }),
+  x => ({ name: "closure", pre: ["let hand = (v) => v"], x: `hand(${x})` }),
+  x => ({ name: "iife", x: `((v) => v)(${x})` }),
+  x => ({ name: "values", x: `Object.values({ a: ${x} })[0]` }),
+  x => ({ name: "find", x: `[${x}].find((v) => true)` }),
+  x => ({ name: "map", x: `[${x}].map((v) => v)[0]` }),
+  x => ({ name: "at", x: `[${x}].at(0)` }),
+  x => ({ name: "from", x: `Array.from([${x}])[0]` }),
+  x => ({ name: "list-spread", x: `[...[${x}]][0]` }),
+  x => ({ name: "filter", x: `[${x}].filter((v) => true)[0]` }),
+  x => ({ name: "slice", x: `[${x}].slice()[0]` }),
+  x => ({ name: "reduce", x: `[${x}].reduce((a, v) => v, ${x})` }),
+  x => ({ name: "local", pre: [`let held = ${x}`], x: "held" }),
+];
+/** Values that are the program's own, all the way down (controls: each must be accepted through every W). */
+const OWN: Form[] = [
+  { name: "literal", x: "{ id: 9, n: 0, tags: [\"z\"] }" },
+  { name: "deep-copy", x: "{ ...todos[0], tags: [...todos[0].tags] }" },
+  { name: "json", x: "JSON.parse(JSON.stringify(todos))[0]" },
+  { name: "map-copy", x: "todos.map((t) => ({ id: t.id, n: t.n, tags: [...t.tags] }))[0]" },
+  { name: "fields", x: "{ id: todos[0].id, n: todos[0].n, tags: todos[0].tags.slice() }" },
+  { name: "filter-copy", x: "{ ...todos[0], tags: todos[0].tags.filter((x) => true) }" },
+];
+const METHODS = ["push(\"x\")", "pop()", "shift()", "unshift(\"x\")", "splice(0, 1)", "sort()", "reverse()", "fill(\"x\")", "copyWithin(0, 1)"];
+const M = "MUTATION_IN_PLACE";
+const put = (family: string, id: string, expect: Prog["expect"], code: string, text: string, more: Record<string, string> = {}) => { progs.push({ id: `${family} ${id}`, family, expect, code, files: { "/s/main.rx": text, ...more } }); };
+const join2 = (a: Form, w: (x: string) => Form) => { const f = w(a.x); return { name: `${a.name} > ${f.name}`, pre: [...(a.pre ?? []), ...(f.pre ?? [])], x: f.x }; };
+// rows that are lists themselves are changed directly; a row is changed at its tags
+const change = (f: Form, method = METHODS[0]) => mutation(f.pre ?? [], `${f.x}.tags.${method}`);
+for (const r of ROWS) put("mutation", r.name, "refuse", M, change(r));
+for (const r of ROWS.slice(0, 6)) for (const m of METHODS.slice(1)) put("mutation", `${r.name} .${m}`, "refuse", M, change(r, m));
+for (const r of ROWS) for (const w of WRAPS) { const f = join2(r, w); put("mutation", f.name, "refuse", M, change(f)); }
+for (const w1 of WRAPS) for (const w2 of WRAPS) { if (w1 === w2 && w1(".").pre) continue; const a = join2(ROWS[0], w1), f = join2(a, w2); if (new Set(f.pre).size !== f.pre.length) continue; put("mutation", f.name, "refuse", M, change(f)); }
+// the list itself, under another name or through what answers it
+for (const [name, pre, x] of [["list", [], "todos"], ["list-local", ["let ts = todos"], "ts"], ["list-choice", [], "(flag ? todos : todos)"], ["list-peek", [], "peek(todos)"], ["list-closure", ["let all = () => todos"], "all()"], ["list-sort-result", [], "todos.toSorted((a, b) => a.id - b.id)[0].tags.sort()"], ["list-in-record", [], "{ l: todos }.l"], ["list-prop", [], "props.rows"]] as [string, string[], string][])
+  put("mutation", name, "refuse", M, mutation(pre, `${x}.push({ id: 3, n: 0, tags: [] })`));
+// a closure, or a fn, that changes what it is given
+for (const [name, pre, call] of [
+  ["param", ["let add = (xs) => { xs.push(\"x\") }"], "add(todos[0].tags)"],
+  ["param-in-record", ["let o = { add: (xs) => { xs.push(\"x\") } }"], "o.add(todos[0].tags)"],
+  ["param-choice", ["let add = (xs) => { xs.push(\"x\") }", "let add2 = (xs) => { xs.unshift(\"x\") }"], "(flag ? add : add2)(todos[0].tags)"],
+  ["param-alias", ["let add = (xs) => { let ys = xs; ys.push(\"x\") }"], "add(todos[0].tags)"],
+  ["param-nested", ["let add = (xs) => { xs.push(\"x\") }", "let outer = (r) => { add(r.tags) }"], "outer(todos[0])"],
+  ["param-call", ["let add = (xs) => { xs.push(\"x\") }"], "add.call(null, todos[0].tags)"],
+  ["param-row", ["let tag = (r) => { r.tags.push(\"x\") }"], "tag(todos.find((t) => t.id == 1))"],
+  ["given-callback", ["let each = (xs, f) => { xs.forEach(f) }"], "each(todos, (t) => { t.tags.push(\"x\") })"],
+  ["iife-param", [], "((r) => { r.tags.push(\"x\") })(todos[0])"],
+  ["loop", [], "for (const t of todos) { t.tags.push(\"x\") }"],
+  ["loop-filter", [], "for (const t of todos.filter((r) => r.id > 0)) { t.tags.push(\"x\") }"],
+  ["loop-values", [], "for (const t of Object.values(byId)) { t.tags.push(\"x\") }"],
+  ["forEach", [], "todos.forEach((t) => { t.tags.push(\"x\") })"],
+  ["map-callback", [], "todos.map((t) => { t.tags.push(\"x\"); return t })"],
+  ["some-callback", [], "todos.some((t) => { t.tags.push(\"x\"); return true })"],
+  ["sort-comparator", [], "todos.toSorted((a, b) => { a.tags.push(\"x\"); return 0 })"],
+  ["reduce-callback", [], "todos.reduce((n, t) => { t.tags.push(\"x\"); return n }, 0)"],
+  ["reduce-acc-row", [], "todos.reduce((a, t) => { a.tags.push(\"x\"); return t })"],
+  ["from-callback", [], "Array.from(todos, (t) => { t.tags.push(\"x\"); return t })"],
+  ["updater", [], "todos := ts => { ts.push({ id: 3, n: 0, tags: [] }); return ts }"],
+] as [string, string[], string][]) put("mutation", name, "refuse", M, mutation(pre, call));
+for (const o of OWN) { put("mutation-own", o.name, "accept", M, change(o)); for (const w of WRAPS) { const f = join2(o, w); put("mutation-own", f.name, "accept", M, change(f)); } }
+for (const [name, pre, stmt] of [
+  ["copy-push", ["let next = [...todos]"], "next.push({ id: 3, n: 0, tags: [] })"],
+  ["filter-sort", ["let next = todos.filter((t) => t.id > 0)"], "next.sort((a, b) => a.id - b.id)"],
+  ["names-sort", ["let names = todos.map((t) => t.id)"], "names.sort()"],
+  ["tags-copy", ["let tags = todos[0].tags.slice()"], "tags.push(\"x\")"],
+  ["own-param", ["let add = (xs) => { xs.push(\"x\") }", "let mine = [\"a\"]"], "add(mine)"],
+  ["own-param-copy", ["let add = (xs) => { xs.push(\"x\") }"], "add([...todos[0].tags])"],
+  ["collect-ids", ["let ids = []", "for (const t of todos) { ids.push(t.id) }"], "ids.reverse()"],
+  ["reduce-acc", [], "flag := todos.reduce((acc, t) => { acc.push(t.id); return acc }, []).length > 0"],
+  ["own-rows", ["let own = [{ tags: [\"a\"] }]"], "own.forEach((t) => { t.tags.push(\"x\") })"],
+  ["split-sort", ["let parts = \"b,a\".split(\",\")"], "parts.sort()"],
+  ["keys-sort", ["let ks = Object.keys(byId)"], "ks.sort()"],
+] as [string, string[], string][]) put("mutation-own", name, "accept", M, mutation(pre, stmt));
+
+// ---------------------------------------------------------------- effect (C-3, C-3b)
+const LIB = {
+  "/s/lib.d.rx": "export fn later(f: handler () => void): void\nexport fn run(f: () => void): void\n",
+  "/s/lib.js": "export const later = (f) => setTimeout(f, 0);\nexport const run = (f) => f();\n",
+  "/s/raw.js": "export const raw = (f) => f;\n",
+};
+const effect = (target: string, pre: string[], stmt: string) => `import { later, run } from "./lib.js"
+import { raw } from "./raw.js"
+export default component App() {
+  source count := 0
+  source other := 0
+  action bump() { ${target} := ${target} + 1 }
+  acts = { bump: bump }
+  effect (count) { ${[...pre, stmt].join("; ")} }
+  <p>{count} {other}</p>
+}
+`;
+/** Ways to hold a function that writes `T` (the effect's input, or — for the controls — a source it does not read). */
+const VALUES = (T: string): Form[] => {
+  const w = `{ ${T} := ${T} + 1 }`;
+  return [
+    { name: "closure", x: `() => ${w}` },
+    { name: "local", pre: [`let f = () => ${w}`], x: "f" },
+    { name: "alias", pre: [`let f = () => ${w}`, "let g = f"], x: "g" },
+    { name: "action", x: "bump" },
+    { name: "action-in-record", x: "acts.bump" },
+    { name: "calls-action", x: "() => { bump() }" },
+    { name: "returned", pre: [`let mk = () => () => ${w}`], x: "mk()" },
+    { name: "returned-local", pre: [`let f = () => ${w}`, "let mk = () => f"], x: "mk()" },
+    { name: "field", pre: [`let o = { f: () => ${w} }`], x: "o.f" },
+    { name: "key", pre: [`let o = { f: () => ${w} }`], x: "o[\"f\"]" },
+    { name: "item", pre: [`let fs = [() => ${w}]`], x: "fs[0]" },
+    { name: "choice", pre: [`let f = () => ${w}`, `let f2 = () => { ${T} := ${T} + 2 }`], x: "(count > 5 ? f : f2)" },
+    { name: "nullish", pre: [`let f = () => ${w}`, `let f2 = () => { ${T} := ${T} + 2 }`], x: "(f ?? f2)" },
+    { name: "bound", pre: [`let f = () => ${w}`], x: "f.bind(null)" },
+  ];
+};
+/** Ways to run a function within the run. */
+const CALLS: ((v: string) => Form)[] = [
+  v => ({ name: "call", x: `(${v})()` }),
+  v => ({ name: ".call", x: `(${v}).call(null)` }),
+  v => ({ name: ".apply", x: `(${v}).apply(null, [])` }),
+  v => ({ name: ".bind()", x: `(${v}).bind(null)()` }),
+  ...["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap"].map(m => (v: string): Form => ({ name: `[].${m}`, x: `[1].${m}(${v})` })),
+  ...["reduce", "reduceRight"].map(m => (v: string): Form => ({ name: `[].${m}`, x: `[1].${m}(${v}, 0)` })),
+  ...["sort", "toSorted"].map(m => (v: string): Form => ({ name: `[].${m}`, x: `[1, 2].${m}(${v})` })),
+  v => ({ name: "Array.from", x: `Array.from([1], ${v})` }),
+  v => ({ name: "JSON.parse", x: `JSON.parse("1", ${v})` }),
+  v => ({ name: "JSON.stringify", x: `JSON.stringify({ a: 1 }, ${v})` }),
+  v => ({ name: "replace", x: `"a".replace("a", ${v})` }),
+  v => ({ name: "replaceAll", x: `"a".replaceAll("a", ${v})` }),
+  v => ({ name: "Object.groupBy", x: `Object.groupBy([1], ${v})` }),
+  v => ({ name: "lang-map", x: `map([1], ${v})` }),
+  v => ({ name: "lang-filter", x: `filter([1], ${v})` }),
+  v => ({ name: "given-to-closure", pre: ["let h = (g) => { g() }"], x: `h(${v})` }),
+  v => ({ name: "given-to-iife", x: `((g) => { g() })(${v})` }),
+  v => ({ name: "handed-back", pre: ["let h2 = (g) => g"], x: `h2(${v})()` }),
+  v => ({ name: "js-callback", x: `run(${v})` }),
+  v => ({ name: "js-undeclared", x: `raw(${v})` }),
+  v => ({ name: "js-in-record", x: `raw({ cb: ${v} })` }),
+  v => ({ name: "js-.call", x: `run.call(null, ${v})` }),
+  v => ({ name: "kept-in-record", pre: [`let rec = { v: ${v} }`], x: "rec.v()" }),
+  v => ({ name: "kept-in-list", x: `[${v}][0]()` }),
+  v => ({ name: "stored-given", pre: [`let keep = [${v}]`], x: "raw(keep)" }),
+  v => ({ name: "stored-key", pre: [`let keep = { a: ${v} }`, "let k = \"a\""], x: "keep[k]()" }),
+  v => ({ name: "if", x: `if (count < 3) { (${v})() }` }),
+  v => ({ name: "loop", x: `for (const x of [1]) { (${v})() }` }),
+  v => ({ name: "try", x: `try { (${v})() } finally { }` }),
+  v => ({ name: "ternary", x: `let r = count < 3 ? (${v})() : null` }),
+  v => ({ name: "and", x: `let r = count < 3 && (${v})()` }),
+  v => ({ name: "nested", pre: [`let outer = () => { (${v})() }`], x: "outer()" }),
+  v => ({ name: "argument", x: `log((${v})())` }),
+  v => ({ name: "cleanup", x: `return ${v}` }),
+  v => ({ name: "cleanup-calls", x: `return () => { (${v})() }` }),
+];
+/** Where a declaration says a function runs later (controls: accepted, whatever the function writes). */
+const LATER: ((v: string) => Form)[] = [
+  v => ({ name: "handler", x: `later(${v})` }),
+  v => ({ name: "handler-wrapped", x: `later(() => { (${v})() })` }),
+  v => ({ name: "handler-bound", pre: [`let stop = later(${v})`], x: "log(stop)" }),
+  v => ({ name: "kept-unused", x: `let keep = [${v}]` }),
+  v => ({ name: "kept-then-handler", pre: [`let keep = { a: ${v} }`], x: "later(keep.a)" }),
+];
+const E = "EFFECT_WRITES_OWN_SOURCE";
+const uniq = (f: Form) => new Set(f.pre).size === (f.pre ?? []).length;
+for (const v of VALUES("count")) for (const c of CALLS) { const f = c(v.x), g = { name: `${v.name} > ${f.name}`, pre: [...(v.pre ?? []), ...(f.pre ?? [])], x: f.x }; if (uniq(g)) put("effect", g.name, "refuse", E, effect("count", g.pre, g.x), LIB); }
+// (a loop that calls a writer of `other` twice reads it after its own write: STALE_OWN_READ, another rule's)
+for (const v of VALUES("other")) for (const c of CALLS.filter(c => c("").name !== "loop")) { const f = c(v.x), g = { name: `${v.name} > ${f.name}`, pre: [...(v.pre ?? []), ...(f.pre ?? [])], x: f.x }; if (uniq(g)) put("effect-other", g.name, "accept", E, effect("other", g.pre, g.x), LIB); }
+// (a function named in a record or a list written out is taken to run there — "kept" is not proven later; one written there is followed)
+for (const v of VALUES("count")) for (const c of LATER) { const f = c(v.x); if (f.name.startsWith("kept-") && !v.x.startsWith("() =>")) continue; put("effect-later", `${v.name} > ${f.name}`, "accept", E, effect("count", [...(v.pre ?? []), ...(f.pre ?? [])], f.x), LIB); }
+for (const [name, body] of [["unused-closure", "let f = () => { count := count + 1 }"], ["unused-alias", "let f = () => { count := count + 1 }; let g = f"], ["cleanup-constant", "return () => { count := 0 }"], ["cleanup-constant-through", "let reset = () => { count := 0 }; return () => { reset() }"], ["cleanup-of-call", "return later(() => { count := count + 1 })"], ["cleanup-choice", "return count > 0 ? later(() => { count := count + 1 }) : undefined"]] as [string, string][])
+  put("effect-later", name, "accept", E, effect("count", [], body), LIB);
+// two effects that feed each other through a form
+const pair = (pre: string[], stmt: string) => `import { later, run } from "./lib.js"
+import { raw } from "./raw.js"
+export default component App() {
+  source count := 0
+  source b := 0
+  action bump() { b := b + 1 }
+  acts = { bump: bump }
+  effect (count) { ${[...pre, stmt].join("; ")} }
+  effect (b) { count := count + 1 }
+  <p>{count} {b}</p>
+}
+`;
+for (const v of VALUES("b")) for (const c of CALLS.filter((_, i) => i % 4 === 0)) { const f = c(v.x), g = { name: `${v.name} > ${f.name}`, pre: [...(v.pre ?? []), ...(f.pre ?? [])], x: f.x }; if (uniq(g)) put("effect-pair", g.name, "refuse", E, pair(g.pre, g.x), LIB); }
+
+// ---------------------------------------------------------------- alias (C-3, R3-2)
+const alias = (pre: string[], x: string, target: string, read: string) => `${HEAD}export default component App(props: { rows: Row[] }) {
+  source todos: Row[] := [{ id: 1, n: 0, tags: ["a"] }, { id: 2, n: 0, tags: [] }]
+  source byId := { a: { id: 1, n: 0, tags: ["a"] } }
+  source cur: Row | null := null
+  source st := { sel: { id: 0, n: 0, tags: ["a"] }, list: [{ id: 1, n: 0, tags: ["a"] }] }
+  source flag := true
+  firstRow = todos[0]
+  effect (${read}) { todos[0].n := todos[0].n + 1; byId.a.n := byId.a.n + 1 }
+  <button onClick={() => { ${[...pre, `${target} := ${x}`].join("; ")} }}>{len(todos)} {flag}</button>
+}
+`;
+// (a prop's row is the parent's: not a path of this module's state)
+for (const r of ROWS.filter(r => r.name !== "prop" && r.name !== "row-spread" && r.name !== "rest-record")) {
+  put("alias", `source ${r.name}`, "refuse", E, alias(r.pre ?? [], r.x, "cur", "cur?.n"));
+  put("alias", `path ${r.name}`, "refuse", E, alias(r.pre ?? [], r.x, "st.sel", "st.sel.n"));
+}
+for (const w of WRAPS) { const f = join2(ROWS[0], w); put("alias", `wrapped ${f.name}`, "refuse", E, alias(f.pre, f.x, "cur", "cur?.n")); }
+for (const o of OWN) { put("alias-own", `source ${o.name}`, "accept", E, alias(o.pre ?? [], o.x, "cur", "cur?.n")); put("alias-own", `path ${o.name}`, "accept", E, alias(o.pre ?? [], o.x, "st.sel", "st.sel.n")); }
+for (const [name, stmt] of [["write-back-filter", "todos := todos.filter((t) => t.id > 0)"], ["write-back-spread", "todos := [...todos, { id: 3, n: 0, tags: [] }]"], ["write-back-map", "todos := todos.map((t) => ({ ...t, n: t.n }))"], ["write-back-updater", "todos := ts => [...ts]"], ["write-back-record", "st := { ...st, sel: { id: 5, n: 1, tags: [] } }"], ["other-field", "st.list := [{ id: 2, n: 0, tags: [] }]"], ["primitive", "flag := todos[0].n > 0"]] as [string, string][])
+  progs.push({ id: `alias-own ${name}`, family: "alias-own", expect: "accept", code: E, files: { "/s/main.rx": alias([], "null", "cur", "cur?.n").replace("cur := null", stmt) } });
+
+// ---------------------------------------------------------------- run
+{ const seen = new Set<string>(); for (const p of progs) { if (seen.has(p.id)) throw new Error(`spellings: two programs named ${p.id}`); seen.add(p.id); } }
+const picked = filter ? progs.filter(p => p.id.includes(filter)) : progs;
+if (args.includes("--list")) { for (const p of picked) console.log(`${p.expect}  ${p.id}`); process.exit(0); }
+if (dump) { mkdirSync(dump, { recursive: true }); picked.forEach((p, i) => writeFileSync(join(dump, `${String(i).padStart(4, "0")}-${p.expect}.rx`), `// ${p.id}\n${p.files["/s/main.rx"]}`)); }
+type Said = { code: string; line?: number; msg?: string };
+const refSaid = (p: Prog): Said[] => { try { return (checkModules(loadModules("/s/main.rx", f => p.files[f], true)).diags as Said[]).map(d => ({ code: d.code, line: d.line, msg: d.msg })); } catch (e) { return [{ code: (e as { code?: string }).code ?? "PARSE" }]; } };
+const refCodes = (p: Prog): string[] => refSaid(p).map(d => d.code);
+const UNREP = new Set(["PARSE", "UNBOUND"]);
+let crate: Map<string, Said[]> | undefined;
+if (!refOnly) {
+  const rxc = join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
+  if (!existsSync(rxc)) { console.error(`spellings: no rxc at ${rxc} (cargo build --release in compiler/) — the crate's half is UNMEASURED`); process.exit(1); }
+  const dir = mkdtempSync(join(tmpdir(), "rx-spellings-")); writeFileSync(join(dir, "in"), JSON.stringify(picked.map(p => ({ id: p.id, entry: "/s/main.rx", files: p.files, conformance: true }))));
+  const fd = openSync(join(dir, "in"), "r");
+  try { const out = JSON.parse(execFileSync(rxc, ["conform"], { stdio: [fd, "pipe", "inherit"], maxBuffer: 1 << 30 }).toString()) as { id: string; diags?: { code: string }[]; error?: string }[]; crate = new Map(out.map(x => [x.id, x.diags ? (x.diags as Said[]).map(d => ({ code: d.code, line: d.line, msg: d.msg })) : [{ code: "PARSE" }]])); }
+  finally { closeSync(fd); rmSync(dir, { recursive: true, force: true }); }
+}
+/** What a program's codes say against what is expected of it: ok, unrepresentable, or the failure. */
+const judge = (expect: Prog["expect"], code: string, codes: string[]): "ok" | "unrepresentable" | string =>
+  codes.some(c => UNREP.has(c)) && !codes.includes(code) ? "unrepresentable"
+  : expect === "refuse" ? (codes.includes(code) ? "ok" : `accepted${codes.length ? ` (${codes.join(",")})` : ""}: expected ${code}`)
+  : codes.length ? `refused: ${codes.join(",")}` : "ok";
+const count = new Map<string, { n: number; ok: number; unrep: number }>(); let bad = 0; const unrep: string[] = [];
+for (const p of picked) {
+  const c = count.get(p.family) ?? { n: 0, ok: 0, unrep: 0 }; count.set(p.family, c); c.n++;
+  const sa = refSaid(p), sb = crate?.get(p.id), a = sa.map(d => d.code), b = sb?.map(d => d.code);
+  const ja = judge(p.expect, p.code, a), jb = b ? judge(p.expect, p.code, b) : ja;
+  if (b && a.join() !== b.join()) { bad++; console.log(`FAIL ${p.id}\n  the checkers differ: ref ${a.join(",") || "ok"} ≠ crate ${b.join(",") || "ok"}`); continue; }
+  // (a program both could read: the same words on the same lines, as ref/crate.ts holds every scenario's to)
+  if (sb && !a.some(c => UNREP.has(c))) { const i = sa.findIndex((d, n) => d.line !== sb[n].line || d.msg !== sb[n].msg); if (i >= 0) { bad++; console.log(`FAIL ${p.id}\n  the checkers differ in what they say:\n    ref   ${sa[i].line}: ${sa[i].msg}\n    crate ${sb[i].line}: ${sb[i].msg}`); continue; } }
+  if (ja === "unrepresentable" && jb === "unrepresentable") { c.unrep++; unrep.push(`${p.id}: ${a.join(",")}`); continue; }
+  if (ja !== "ok" || jb !== "ok") { bad++; console.log(`FAIL ${p.id}\n  ${ja !== "ok" ? `ref ${ja}` : `crate ${jb}`}\n${dump ? "" : `  ${p.files["/s/main.rx"].split("\n").find(l => l.includes("onClick") || l.includes("effect (")) ?? ""}\n`}`); continue; }
+  c.ok++;
+}
+// the judge can fail: a program that must be accepted is not "refused" for it, nor the other way round
+{ const acc = picked.find(p => p.expect === "accept"), ref = picked.find(p => p.expect === "refuse");
+  if (acc && judge("refuse", acc.code, refCodes(acc)) === "ok") { bad++; console.log("FAIL the judge: a program that is accepted passed as one that must be refused"); }
+  if (ref && judge("accept", ref.code, refCodes(ref)) === "ok" && !UNREP.has(refCodes(ref)[0])) { bad++; console.log("FAIL the judge: a program that is refused passed as one that must be accepted"); } }
+for (const [f, c] of count) console.log(`${f}: ${c.n} programs, ${c.ok} as expected${c.unrep ? `, ${c.unrep} unrepresentable` : ""}`);
+if (unrep.length) console.log(`unrepresentable (${unrep.length}): the language does not write these, so they say nothing either way\n${unrep.map(u => `  ${u}`).join("\n")}`);
+console.log(`spellings: ${picked.length} programs through ${refOnly ? "the reference checker (the crate's half UNMEASURED: --ref-only)" : "both checkers"}; ${bad} failed`);
+process.exit(bad ? 1 : 0);

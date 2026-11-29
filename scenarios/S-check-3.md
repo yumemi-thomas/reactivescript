@@ -156,7 +156,7 @@ component Link(props: { router: { push: (to: string) => string } }) {
 }
 export default component App() {
   router = { push: (to: string) => to }
-  source held: any := { reverse: () => 1 }
+  source held: { reverse: () => any } := { reverse: () => 1 }
   <p>{router.push("ok")}</p>
   <Link router={router} />
   <button onClick={() => { held := h => h.reverse() }}>x</button>

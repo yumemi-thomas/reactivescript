@@ -213,6 +213,8 @@ for t in vite-hosts vite-watch; do SOLID_VITE_PLUGIN=<checkout> node compiler/te
 (cd tooling/tree-sitter-rx && pnpm install && pnpm run generate && pnpm test && pnpm run parse:repo)   # a new form in .rx or .d.rx needs its grammar
 (cd runtime && node test.mjs)
 node --experimental-strip-types compiler/test/names.mjs   # every function of the language under every kind of binding: a name is its binding's (09 MO-1d)
+node --experimental-strip-types ref/spellings.ts          # 02 W-1a, C-3: one mistake through many forms of JavaScript, generated — each refused by both checkers with the same words, the same forms around what is the program's own accepted (ref/README.md; SPELLINGS_CHECK=<the checker before>: its positive control)
+node --experimental-strip-types ref/census.ts --write a.json   # what the reference checker says of every program (scenarios, examples; --bench <workspace>: the benchmark's); --diff a.json b.json: a correct program newly refused fails
 (cd tooling/rx-language-server && npm test)   # its suites at once, RX_JOBS at a time (scripts/parallel.mjs); ref's `npm run types` asks its checker too: npm ci there first
 node scripts/spec-refs.mjs       # every rule and diagnostic that is named is in spec/
 node scripts/structure.mjs       # compiler/src's layering and file sizes against scripts/structure.json, a ratchet (spec/11 CP-9); --tighten lowers the record, never raises it

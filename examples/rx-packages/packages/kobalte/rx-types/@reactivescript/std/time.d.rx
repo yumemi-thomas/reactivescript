@@ -1,0 +1,7 @@
+// @reactivescript/std's own rows (std/src/time.d.rx), for where the package is read without its install: its callbacks are
+// events (`handler`), which 02 C-3 needs said — a closure given to JavaScript runs within the run unless its declaration says so
+export fn after(ms: number, f: handler () => void): () => void
+export fn every(ms: number, f: handler () => void): () => void
+export fn soon(f: handler () => void): void
+export fn now(): number
+export fn elapsed(): number

@@ -395,6 +395,12 @@ or reversed view of a list, `toSorted`, `toReversed` and `toSpliced` give a copy
 says the value is a list: a type (`items: string[]`), a list written out, a call that answers one. An object's own `push`
 (`router.push("/a")`) is its method. A list the code made itself (`let xs = [...rows]`) is its own to change.
 
+The check is default-deny: whatever a value was made from the state by — an index, `find`, a spread of a row, an
+`Object.entries` pair, a conditional, what a fn or a closure of the module answers, a list the rows were pushed into —
+it is the state's unless it is proven the program's own: a list or a record written out, a copy as deep as what is
+changed, a JSON round trip, a primitive. What JavaScript answers is JavaScript's (a helper that changes what it was
+lent is stopped in a development build).
+
 Its rows are not. What JavaScript hands out of a list is still the row the source holds: the parameter of a
 `forEach` or `map` callback, what `find` and `at` answer, an item of a filtered or spread copy. So "copy, change,
 write back" works only with a copy of what is changed: `[...todos]` is a new list of the same rows, and a push to
@@ -853,6 +859,15 @@ the callback of `forEach`), a store's setter — and `refresh x` in an effect on
 written is a path: `effect (form.q) { form.page := 1 }` reads one field and writes another, and is accepted. Two effects
 that feed each other are one loop (C-3b), unless a step settles: a constant that is the only thing effects write there
 changes its place once (`effect (text) { open := true }` beside `effect (open) { text := "" }`).
+
+The run is read default-deny: a function the block mentions — a closure, an action, by any name, given to anything —
+runs within the run unless a declaration says it runs later. A timer's or a listener's callback is later where the JS
+fn's row marks the parameter `handler` (`export fn every(ms: number, f: handler () => void): () => void`); given to a
+fn with no declaration, or to a parameter that is not a handler, it counts as called now — declare the parameter
+`handler` if that is what the library does. The cleanup (`return () => { … }`) runs before the next run: a constant it
+writes rests, a value it computes from the effect's input is the loop. And two paths can name one object: after
+`st.cur := st.rows[0]`, a write of `st.rows[0].n` is a change of `st.cur.n` — put a copy there (`{ ...row }`), or keep
+the row's key.
 
 ```rx before
 export default component App() {

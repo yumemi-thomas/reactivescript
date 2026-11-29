@@ -71,6 +71,23 @@ compares each diagnostic's line, column and end (`col`, `end`) on both sides;
 (`--write` records it again from the scenarios), and `compiler/tests/positions.rs`
 holds the crate to the same file.
 
+Spellings (02 W-1a, C-3, C-3b): `node --experimental-strip-types ref/spellings.ts`
+writes one mistake through many forms of JavaScript — a row of a source changed
+in place (65 ways to come by a row × 18 ways to hand a value on), an effect's
+run writing what its compute half reads (14 ways to hold a function × 46 ways to
+run one), a row put under a second path of the state — and has both checkers
+refuse each program with the same words on the same line; beside each family the
+same forms around what is the program's own (a copy all the way down, a write of
+what the effect does not read, a callback a declaration says runs later), which
+both must accept. A program neither can read as the language is counted apart.
+Its positive control is the checker before the rules were default-deny:
+`SPELLINGS_CHECK=<that check.ts> … ref/spellings.ts --ref-only` fails, naming
+each hole (at 92911b63: 1741 of 3413). The measure of the other side — no
+correct program newly refused — is `ref/census.ts`: what the reference checker
+says of every program of the scenarios and the examples (`--bench <workspace>`:
+and of the benchmark's), written as a record that two trees are compared by
+(`--write before.json`, then `--diff before.json after.json`).
+
 Phases:
 1. core: sources, equations, `pre`, `peek`, effects, instants (02-core §4)
 2. regions: if/for as scoped sub-programs with disposal (03)

@@ -74,6 +74,7 @@ const steps = [
   // the peer range against npm's newest Solid (runtime/npm.mjs): the same test, on a release
   { id: "runtime-npm", dir: "runtime", run: "node npm.mjs", after: ["runtime-test"], uses: ["binding-read"] },
   { id: "names", dir: ".", run: `${strip} compiler/test/names.mjs`, after: ["crate", "cargo-test"], quick: true },
+  { id: "spellings", dir: ".", run: `${strip} ref/spellings.ts`, after: ["crate", "cargo-test"], quick: true },   // 02 W-1a, C-3: one mistake through many forms of JavaScript, generated; each refused by both checkers, and the same forms around what is the program's own accepted
   { id: "aliases", dir: ".", run: `${strip} compiler/test/aliases.mjs`, after: ["crate", "cargo-test"], quick: true },   // 09 MO-8x
   { id: "dev", dir: ".", run: "node compiler/test/dev.mjs", after: ["crate", "node-build"], uses: ["binding-read"], quick: true },   // 14 DEV-1, DEV-2
   { id: "spec-refs", dir: ".", run: "node scripts/spec-refs.mjs", quick: true },

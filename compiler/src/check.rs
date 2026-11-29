@@ -17,9 +17,14 @@ use crate::parse::{closes, js_trim, split_top, type_words, JsDecl, Part, Shape a
 use crate::signature::{Catch, CompSig, ExportSig, HostSite, Hosted, ModSig, Own, PropSig, SigParam, ViewSig, HOLD};
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
+
+/// W-1a, C-3 (2026-11-30): where a value may hold the program's state — the default-deny reading both rules stand on.
+#[path = "origins.rs"]
+mod origins;
+use origins::{BusyKey, Link, OvAdd, OvEntry};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Diagnostic {
@@ -442,6 +447,14 @@ struct Sym<'a> {
     srcs: Vec<(&'a Expr, EId)>,
     /// MO-10k: a closure literal's parameter: that closure 
     of_fn: Option<NodeId>,
+    /// W-1a (2026-11-30): a `let` of imperative scope — what the rest of its block puts into it (`xs.push(row)`): it holds that too
+    adds: Vec<OvAdd<'a>>,
+    /// W-1a (2026-11-30): the first parameter of a closure given to `reduce` — what the call starts from (or, with nothing
+    /// given, a row of what it runs over), what it runs over, the scope, and the closure
+    acc_of: Option<(Option<&'a Expr>, &'a Expr, EId, &'a Expr)>,
+    /// W-1a (2026-11-30): a parameter of a closure written among the arguments of a call the module's own code answers (a
+    /// fn, a closure, a method of its data): it may be handed whatever the call holds (`srcs`)
+    given_rx: bool,
     /// MO-10k: what an `.rx` fn or an action of this module may give back: the names its result mentions, in its scope
     ret_flows: Option<(IndexSet<String>, EId)>,
     /// MO-11j: an exported factory's component — the wrapper whose summary an importer sees
@@ -547,6 +560,9 @@ impl<'a> Sym<'a> {
             val: None,
             srcs: vec![],
             of_fn: None,
+            adds: vec![],
+            acc_of: None,
+            given_rx: false,
             ret_flows: None,
             exported_as: None,
             wraps: None,
@@ -1207,10 +1223,37 @@ struct EffWrite<'a> {
     path: Vec<String>,
     konst: Option<String>,
     refresh: bool,
+    /// made by the apply's cleanup: what it answers, run before the next run
+    cleanup: bool,
 }
-/// C-3: what a local of an apply's run holds, where what is written says (a closure, a record, a list, an action's name).
-type RwHeld<'a> = Option<(&'a Expr, EId)>;
-type RwLocals<'a> = HashMap<String, RwHeld<'a>>;
+/// C-3: what a local of an apply's run holds that is not run by being bound: a closure written there (it runs where the
+/// local is named), a record or a list written out (the closures written in it run where they are reached — `o.f()`,
+/// `fs[0]()` — or where the whole of it goes anywhere). None in the map: any other local — the functions its value holds
+/// ran where it was bound. `locals`: the block's names, as they stand when the closure runs.
+#[derive(Clone)]
+struct RwHeld<'a> {
+    f: Option<&'a Expr>,
+    lit: Option<&'a Expr>,
+    scope: EId,
+    locals: RwLocals<'a>,
+}
+type RwLocals<'a> = std::rc::Rc<RefCell<HashMap<String, Option<RwHeld<'a>>>>>;
+/// …where a write is placed (the apply's statement), how the run got there, whether it is the cleanup's, and `lazy`:
+/// what is being read is handed to what runs it later — a function it is, or answers, is not run.
+#[derive(Clone)]
+struct RwAt<'a> {
+    st: &'a Stmt,
+    how: String,
+    cleanup: bool,
+    lazy: bool,
+}
+/// …and when a call runs what it is given at one position: now, later (its declaration says `handler`), or later for
+/// the named fields of an options record.
+enum RwWhen {
+    Now,
+    Later,
+    Fields(Vec<String>),
+}
 /// Two paths meet when one is the other, holds it or is inside it.
 fn paths_meet(a: &[String], b: &[String]) -> bool {
     a.iter().zip(b.iter()).all(|(x, y)| x == y)
@@ -2927,13 +2970,10 @@ struct EffectRec<'a> {
     /// …and those too
     all: Vec<EffWrite<'a>>,
 }
-/// C-3: `run_writes`'s walk — the writes found, and the actions and closures already read (closures by address, an action
-/// by `usize::MAX - its symbol`)
+/// C-3: `run_writes`'s walk — the writes found, and the actions, closures and named values already read
 struct RunWrites<'a> {
     out: Vec<EffWrite<'a>>,
-    followed: HashSet<usize>,
-    /// closures being read, one inside another (one given a closure is read again)
-    deep: usize,
+    followed: HashSet<BusyKey>,
 }
 struct ActionRec<'a> {
     name: String,
@@ -3227,7 +3267,20 @@ pub struct Checker<'a> {
     closure_calls: IdMap<IndexSet<String>>,
     closure_stack: IdSet,
     /// R-io-3f: every write of a source (its path, the value, the scope), and each action's parameters
-    src_writes: HashMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId)>>,
+    src_writes: IndexMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId, i64)>>,
+    /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
+    /// are handed the draft, the call's arguments): what `alias_links` reads for one object put under two paths
+    store_calls: Vec<(SId, Vec<(usize, Vec<usize>)>, &'a [Expr], EId, i64)>,
+    links_memo: RefCell<Option<std::rc::Rc<Vec<Link>>>>,
+    /// W-1a (2026-11-30): the names of bodies read where they are called (`origins.rs`), and what is being read
+    ovs: RefCell<Vec<IndexMap<String, OvEntry<'a>>>>,
+    origin_busy: RefCell<HashMap<BusyKey, u32>>,
+    /// W-1a (2026-11-30): a closure given to `reduce` — what its first parameter starts from, what the call runs over; and
+    /// the closures written among the arguments of a call the module's own code answers (`call_marks`)
+    acc_fns: IdMap<(Option<&'a Expr>, &'a Expr, EId)>,
+    rx_given: HashSet<NodeId>,
+    /// a call that is the whole of an equation (`form = createForm(…)`): bound where the block is made, as an instantiation is
+    bound_calls: HashSet<NodeId>,
     action_args: HashMap<(SId, usize), Vec<(&'a Expr, EId)>>,
     opaque_seen: std::cell::RefCell<Vec<SId>>,
     called_memo: HashMap<(SId, usize), IndexSet<String>>,
@@ -3796,7 +3849,14 @@ impl<'a> Checker<'a> {
             caller_memo: HashMap::new(),
             closure_calls: Default::default(),
             closure_stack: Default::default(),
-            src_writes: HashMap::new(),
+            src_writes: IndexMap::new(),
+            store_calls: vec![],
+            links_memo: RefCell::new(None),
+            ovs: RefCell::new(vec![]),
+            origin_busy: RefCell::new(HashMap::new()),
+            acc_fns: Default::default(),
+            rx_given: HashSet::new(),
+            bound_calls: HashSet::new(),
             action_args: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
@@ -5841,6 +5901,9 @@ impl<'a> Checker<'a> {
                     self.row_check(name, ty.as_deref(), env);
                     return;
                 }
+                if matches!(e.k, ExprKind::Call { .. }) {
+                    self.bound_calls.insert(e.id());
+                }
                 self.comp(kind, env, Some(name.clone()), None, |c| c.expr(e, env, reactive, None));
                 self.keep(e, env);
                 self.row_check(name, ty.as_deref(), env);
@@ -6072,6 +6135,10 @@ impl<'a> Checker<'a> {
         for (k, w) in writes.iter().enumerate() {
             let Some(r) = read.get(&w.t) else { continue };
             let Some(hit) = eff_feeds(w, r) else { continue };
+            // a cleanup's constant: its second write is equal, and tells no reader (W-3) — it rests
+            if w.cleanup && w.konst.is_some() {
+                continue;
+            }
             own.insert(w.t);
             refused.insert(k);
             let line0 = self.line;
@@ -6247,21 +6314,23 @@ impl<'a> Checker<'a> {
         }
         let ty = &drafts[0];
         let hits: Vec<&(String, String)> = parts.iter().filter(|p| !pd.iter().any(|(k, _)| k == &p.0) && &p.1 == ty).collect();
-        (hits.len() == 1).then(|| hits[0].0.clone())
+        // (2026-11-30, R3-2) …and only where the module writes the state out: a store JavaScript made may hold a getter
+        // (`get total() { return this.qty * this.price }`), a field that is every field it reads, under no path the module sees
+        (hits.len() == 1 && self.store_lit(root).is_some()).then(|| hits[0].0.clone())
     }
     /// The paths of a store's state that paths `ps` of `s` — the store's result, or a part of it — read.
     fn store_paths(&self, s: SId, root: SId, ps: Vec<Vec<String>>) -> Vec<Vec<String>> {
         let Some(k) = self.state_part(root) else { return vec![vec![]] };
         if s == root {
             // another part may be computed from the state: the whole of it
-            return ps.into_iter().map(|p| if p.first() == Some(&k) { p[1..].to_vec() } else { vec![] }).collect();
+            return ps.into_iter().map(|p| if p.first() == Some(&k) { self.store_cut(root, p[1..].to_vec()) } else { vec![] }).collect();
         }
         let key = self.syms[s].expr.and_then(|(x, _)| match &x.k {
             ExprKind::Member { p, .. } => Some(p.clone()),
             ExprKind::Index { i, .. } => lit_key(i),
             _ => None,
         });
-        if key.as_ref() == Some(&k) { ps } else { vec![vec![]] }
+        if key.as_ref() == Some(&k) { ps.into_iter().map(|p| self.store_cut(root, p)).collect() } else { vec![vec![]] }
     }
     /// C-3 (2026-11-29): the writes an apply block's run makes, each placed on the apply's own statement that makes it — its
     /// statements' writes, and what those statements run now: an action of this module they call (and what it calls), a
@@ -6274,173 +6343,272 @@ impl<'a> Checker<'a> {
     /// callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
     /// primitive constant says which (`konst`): C-3b reads it.
     fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<EffWrite<'a>> {
-        let mut w = RunWrites { out: vec![], followed: HashSet::new(), deep: 0 };
-        self.rw_stmts(&mut w, body, env, &HashMap::new(), None, "");
+        let mut w = RunWrites { out: vec![], followed: HashSet::new() };
+        self.rw_stmts(&mut w, body, env, &Default::default(), None, true);
         w.out
     }
     fn rw_via(how: &str, call: &str) -> String {
         if how.is_empty() { format!(" through {call}") } else { format!("{how} → {call}") }
     }
-    /// What a name holds, where what is written says: a closure, a record, a list, an action's name.
-    fn rw_resolve(&self, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, depth: usize) -> RwHeld<'a> {
-        if depth > 32 {
-            return None;
-        }
-        match &e.k {
-            ExprKind::Fn { .. } | ExprKind::Rec(_) | ExprKind::Arr(_) => Some((e, scope)),
-            ExprKind::Id(n) => {
-                if let Some(h) = locals.get(n) {
-                    return *h;
-                }
-                let sy = &self.syms[self.lookup(scope, n)?];
-                if sy.kind == SymKind::Action {
-                    return Some((e, scope));
-                }
-                if !matches!(sy.kind, SymKind::Eq | SymKind::Value) {
-                    return None;
-                }
-                let (v, venv) = sy.val?;
-                self.rw_resolve(v, venv, &HashMap::new(), depth + 1)
-            }
-            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => {
-                let (ox, oenv) = self.rw_resolve(o, scope, locals, depth + 1)?;
-                let k = match &e.k {
-                    ExprKind::Member { p, .. } => p.clone(),
-                    ExprKind::Index { i, .. } => lit_key(i)?,
-                    _ => return None,
-                };
-                let v = match &ox.k {
-                    ExprKind::Rec(fields) => rec_field(fields, &k)?,
-                    ExprKind::Arr(items) if !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) => {
-                        let n: usize = k.parse().ok()?;
-                        if items.iter().take(n + 1).any(|x| matches!(x.k, ExprKind::Spread(_))) {
-                            return None;
-                        }
-                        items.get(n)?
-                    }
-                    _ => return None,
-                };
-                self.rw_resolve(v, oenv, locals, depth + 1)
-            }
-            _ => None,
-        }
+    fn rw_push(w: &mut RunWrites<'a>, t: SId, path: Vec<String>, konst: Option<String>, refresh: bool, at: &RwAt<'a>, how: Option<String>) {
+        w.out.push(EffWrite { t, st: at.st, how: how.unwrap_or_else(|| at.how.clone()), path, konst, refresh, cleanup: at.cleanup });
     }
-    fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &RwLocals<'a>, top: Option<&'a Stmt>, how: &str) {
-        let mut locals = locals0.clone();
+    fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &RwLocals<'a>, top: Option<&RwAt<'a>>, apply: bool) {
+        let locals: RwLocals<'a> = std::rc::Rc::new(RefCell::new(locals0.borrow().clone()));
+        let block = |l: &RwLocals<'a>, n: Option<&String>| -> RwLocals<'a> {
+            let mut m = l.borrow().clone();
+            if let Some(n) = n {
+                m.insert(n.clone(), None);
+            }
+            std::rc::Rc::new(RefCell::new(m))
+        };
         for st in ss {
-            let at = top.unwrap_or(st);
+            let at: RwAt<'a> = match top {
+                Some(t) => RwAt { lazy: false, ..t.clone() },
+                None => RwAt { st, how: String::new(), cleanup: false, lazy: false },
+            };
             match &st.k {
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     for p in &target.path {
                         if let PathSeg::Expr(x) = p {
-                            self.rw_calls(w, x, scope, &locals, at, how);
+                            self.rw_val(w, x, scope, &locals, &at);
                         }
                     }
-                    self.rw_calls(w, e, scope, &locals, at, how);
-                    if !target.is_ctx() && !locals.contains_key(&target.name) {
+                    self.rw_val(w, e, scope, &locals, &at);
+                    if !target.is_ctx() && !locals.borrow().contains_key(&target.name) {
                         if let Some(t) = self.lookup(scope, &target.name) {
                             let (path, whole) = static_path(&target.path);
                             let konst = if whole && matches!(st.k, StmtKind::Write { .. }) { konst_of(e) } else { None };
-                            w.out.push(EffWrite { t, st: at, how: how.to_string(), path, konst, refresh: false });
+                            Self::rw_push(w, t, path, konst, false, &at, None);
                         }
                     }
                 }
                 StmtKind::Refresh(name) => {
-                    if !locals.contains_key(name) {
+                    if !locals.borrow().contains_key(name) {
                         if let Some(t) = self.lookup(scope, name) {
-                            w.out.push(EffWrite { t, st: at, how: how.to_string(), path: vec![], konst: None, refresh: true });
+                            Self::rw_push(w, t, vec![], None, true, &at, None);
                         }
                     }
                 }
                 StmtKind::Let { name, e, .. } => {
-                    self.rw_calls(w, e, scope, &locals, at, how);
-                    let h = self.rw_resolve(e, scope, &locals, 0);
-                    locals.insert(name.clone(), h);
+                    // a closure, a record or a list written out is not run by being bound
+                    let h: Option<RwHeld<'a>> = match &e.k {
+                        ExprKind::Fn { .. } => Some(RwHeld { f: Some(e), lit: None, scope, locals: locals.clone() }),
+                        ExprKind::Rec(_) | ExprKind::Arr(_) => {
+                            self.rw_made(w, e, scope, &locals, &at);
+                            Some(RwHeld { f: None, lit: Some(e), scope, locals: locals.clone() })
+                        }
+                        ExprKind::Id(n) => locals.borrow().get(n).cloned().flatten(),
+                        _ => None,
+                    };
+                    if h.is_none() {
+                        self.rw_val(w, e, scope, &locals, &at);
+                    }
+                    locals.borrow_mut().insert(name.clone(), h);
                 }
-                StmtKind::Expr(e) | StmtKind::Throw(e) => self.rw_calls(w, e, scope, &locals, at, how),
+                StmtKind::Expr(e) | StmtKind::Throw(e) => self.rw_val(w, e, scope, &locals, &at),
                 StmtKind::Return(e) => {
-                    if let Some(e) = e {
-                        self.rw_calls(w, e, scope, &locals, at, how);
+                    let Some(e) = e else { continue };
+                    // what the apply answers is its cleanup: run before the next run, for the same change — a part of every run but the first
+                    if apply {
+                        self.rw_answered(w, e, scope, &locals, &at);
+                    } else {
+                        self.rw_val(w, e, scope, &locals, &RwAt { lazy: top.is_some_and(|t| t.lazy), ..at.clone() });
                     }
                 }
                 StmtKind::Sif { c, t, f } => {
-                    self.rw_calls(w, c, scope, &locals, at, how);
-                    self.rw_stmts(w, t, scope, &locals, top, how);
-                    self.rw_stmts(w, f, scope, &locals, top, how);
+                    self.rw_val(w, c, scope, &locals, &at);
+                    self.rw_stmts(w, t, scope, &locals, top, apply);
+                    self.rw_stmts(w, f, scope, &locals, top, apply);
                 }
                 StmtKind::For { name, e, body } => {
-                    self.rw_calls(w, e, scope, &locals, at, how);
-                    let mut l = locals.clone();
-                    l.insert(name.clone(), None);
-                    self.rw_stmts(w, body, scope, &l, top, how);
+                    self.rw_val(w, e, scope, &locals, &at);
+                    self.rw_stmts(w, body, scope, &block(&locals, Some(name)), top, apply);
                 }
                 StmtKind::Try { body, catch_name, handler, fin, .. } => {
-                    self.rw_stmts(w, body, scope, &locals, top, how);
+                    self.rw_stmts(w, body, scope, &locals, top, apply);
                     if let Some(h) = handler {
-                        let mut l = locals.clone();
-                        if let Some(c) = catch_name {
-                            l.insert(c.clone(), None);
+                        match catch_name {
+                            Some(c) => self.rw_stmts(w, h, scope, &block(&locals, Some(c)), top, apply),
+                            None => self.rw_stmts(w, h, scope, &locals, top, apply),
                         }
-                        self.rw_stmts(w, h, scope, &l, top, how);
                     }
                     if let Some(f) = fin {
-                        self.rw_stmts(w, f, scope, &locals, top, how);
+                        self.rw_stmts(w, f, scope, &locals, top, apply);
                     }
                 }
-                StmtKind::Action(body) => self.rw_stmts(w, body, scope, &locals, top, how),
+                StmtKind::Action(body) => self.rw_stmts(w, body, scope, &locals, top, apply),
                 StmtKind::Affects(_) => {}
             }
         }
     }
-    /// A closure the run calls: its body, among the names of the block that calls it, its parameters what it was given.
-    #[allow(clippy::too_many_arguments)]
-    fn rw_run(&self, w: &mut RunWrites<'a>, fx: &'a Expr, fenv: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, call: &str, args: &[RwHeld<'a>]) {
-        let ExprKind::Fn { params, body, stmts, .. } = &fx.k else { return };
-        let key = fx as *const Expr as usize;
-        // (given a closure, it is read again: it calls that one)
-        if if args.iter().any(|a| a.is_some()) { w.deep > 8 } else { w.followed.contains(&key) } {
-            return;
+    fn rw_parts(l: &'a Expr) -> Vec<&'a Expr> {
+        match &l.k {
+            ExprKind::Rec(fields) => fields
+                .iter()
+                .map(|f| match f {
+                    Field::Kv { v, .. } => v,
+                    Field::Spread(s) => s,
+                })
+                .collect(),
+            ExprKind::Arr(items) => items.iter().collect(),
+            _ => vec![],
         }
-        w.followed.insert(key);
-        let mut l = locals.clone();
-        for (i, p) in params.iter().enumerate() {
-            l.insert(p.clone(), args.get(i).copied().flatten());
-        }
-        let h = Self::rw_via(how, call);
-        w.deep += 1;
-        match stmts {
-            Some(ss) => self.rw_stmts(w, ss, fenv, &l, Some(at), &h),
-            None => self.rw_calls(w, body, fenv, &l, at, &h),
-        }
-        w.deep -= 1;
     }
-    fn rw_action(&self, w: &mut RunWrites<'a>, name: &str, sc: EId, at: &'a Stmt, how: &str) {
-        let Some(s) = self.lookup(sc, name).filter(|&s| self.syms[s].kind == SymKind::Action) else { return };
-        if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (self.syms[s].action_decl, self.syms[s].decl_env) {
-            if w.followed.insert(usize::MAX - s) {
-                let l: RwLocals<'a> = params.iter().map(|p| (p.clone(), None)).collect();
-                self.rw_stmts(w, body, denv, &l, Some(at), &Self::rw_via(how, &format!("{name}(…)")));
+    /// A record or a list written out and bound to a local: what is not a closure in it is computed now.
+    fn rw_made(&self, w: &mut RunWrites<'a>, l: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
+        for x in Self::rw_parts(l) {
+            match &x.k {
+                ExprKind::Fn { .. } => {}
+                ExprKind::Rec(_) | ExprKind::Arr(_) => self.rw_made(w, x, scope, locals, at),
+                _ => self.rw_val(w, x, scope, locals, at),
             }
         }
     }
-    /// What a call that runs its argument now runs: a closure, or an action by its name.
-    #[allow(clippy::too_many_arguments)]
-    fn rw_given(&self, w: &mut RunWrites<'a>, a: Option<&'a Expr>, scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, what: &str) {
-        let Some((x, xenv)) = a.and_then(|a| self.rw_resolve(a, scope, locals, 0)) else { return };
-        match &x.k {
-            ExprKind::Fn { .. } => self.rw_run(w, x, xenv, locals, at, how, what, &[]),
-            ExprKind::Id(n) => self.rw_action(w, n, xenv, at, how),
-            _ => {}
+    /// …and where the whole of it goes somewhere, every closure written in it runs.
+    fn rw_whole(&self, w: &mut RunWrites<'a>, l: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
+        if !w.followed.insert(BusyKey::Lit(l.id())) {
+            return;
+        }
+        for x in Self::rw_parts(l) {
+            match &x.k {
+                ExprKind::Fn { .. } => self.rw_run(w, x, scope, locals, at, "a closure it keeps there"),
+                ExprKind::Rec(_) | ExprKind::Arr(_) => self.rw_whole(w, x, scope, locals, at),
+                _ => {}
+            }
         }
     }
-    /// MO-10i: a store's setter writes the store, at the paths its callback writes of the draft, and calls it now.
-    #[allow(clippy::too_many_arguments)]
-    fn rw_setter(&self, w: &mut RunWrites<'a>, r: SId, drafts: &[(usize, Vec<usize>)], args: &'a [Expr], scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, call: &str) {
-        for (path, konst) in self.draft_writes(args, drafts, r, scope, locals) {
-            w.out.push(EffWrite { t: r, st: at, how: Self::rw_via(how, call), path, konst, refresh: false });
+    /// What a path of fields and items written with names and literal keys reaches in a local's record or list: what is
+    /// written there (None: a key that is not written out), and the local.
+    fn rw_reached(&self, e: &'a Expr, locals: &RwLocals<'a>) -> Option<(Option<&'a Expr>, RwHeld<'a>)> {
+        match &e.k {
+            ExprKind::Id(n) => {
+                let h = locals.borrow().get(n).cloned().flatten()?;
+                let l = h.lit?;
+                Some((Some(l), h))
+            }
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => {
+                let (x, h) = self.rw_reached(o, locals)?;
+                let k = match &e.k {
+                    ExprKind::Member { p, .. } => Some(p.clone()),
+                    ExprKind::Index { i, .. } => lit_key(i),
+                    _ => None,
+                };
+                let found = match (x.map(|x| &x.k), k) {
+                    (Some(ExprKind::Rec(fields)), Some(k)) => rec_field(fields, &k),
+                    (Some(ExprKind::Arr(items)), Some(k)) if !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) => k.parse::<usize>().ok().filter(|n| !items.iter().take(n + 1).any(|y| matches!(y.k, ExprKind::Spread(_)))).and_then(|n| items.get(n)),
+                    _ => None,
+                };
+                Some((found, h))
+            }
+            _ => None,
         }
-        for (i, _) in drafts {
-            self.rw_given(w, args.get(*i), scope, locals, at, how, &format!("the callback {call} is given"));
+    }
+    /// The apply's answer: a closure written there, or named, is the cleanup (the arms of a choice too); anything else is
+    /// computed now — a call's result is what the callee made (`return every(ms, () => { … })`).
+    fn rw_answered(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
+        match &e.k {
+            ExprKind::Fn { .. } => self.rw_run(w, e, scope, locals, &RwAt { cleanup: true, lazy: false, ..at.clone() }, "its cleanup"),
+            ExprKind::Id(n) => self.rw_named(w, n, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, "its cleanup"), cleanup: true, lazy: false }, false),
+            ExprKind::If { c, t, f } => {
+                self.rw_val(w, c, scope, locals, at);
+                self.rw_answered(w, t, scope, locals, at);
+                self.rw_answered(w, f, scope, locals, at);
+            }
+            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "??" | "||" | "&&") => {
+                if op == "&&" {
+                    self.rw_val(w, l, scope, locals, at);
+                } else {
+                    self.rw_answered(w, l, scope, locals, at);
+                }
+                self.rw_answered(w, r, scope, locals, at);
+            }
+            _ => self.rw_val(w, e, scope, locals, at),
+        }
+    }
+    /// A closure runs: its statements, or what it answers (a function it answers runs too — nothing says it is kept —
+    /// unless the answer is what is handed on, `lazy`).
+    fn rw_run(&self, w: &mut RunWrites<'a>, fx: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>, call: &str) {
+        let ExprKind::Fn { params, body, stmts, .. } = &fx.k else { return };
+        if !w.followed.insert(BusyKey::Fn(fx.id())) {
+            return;
+        }
+        let mut m = locals.borrow().clone();
+        for p in params {
+            m.insert(p.clone(), None);
+        }
+        let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(m));
+        let inner = RwAt { st: at.st, how: Self::rw_via(&at.how, call), cleanup: at.cleanup, lazy: at.lazy };
+        match stmts {
+            Some(ss) => self.rw_stmts(w, ss, scope, &l, Some(&inner), false),
+            None => self.rw_val(w, body, scope, &l, &inner),
+        }
+    }
+    /// What a name runs, named anywhere that is not proven later: a local's closure, an action of the module (its body),
+    /// a name of the block bound to a closure or to what holds one (its expression, read once).
+    fn rw_named(&self, w: &mut RunWrites<'a>, name: &str, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>, callee: bool) {
+        let local = locals.borrow().get(name).cloned();
+        if let Some(h) = local {
+            if let Some(h) = h {
+                if let Some(f) = h.f {
+                    self.rw_run(w, f, h.scope, &h.locals, at, &format!("{name}()"));
+                } else if let Some(l) = h.lit {
+                    self.rw_whole(w, l, h.scope, &h.locals, at);
+                }
+            }
+            return;
+        }
+        let Some(s) = self.lookup(scope, name) else { return };
+        if w.followed.contains(&BusyKey::Sym(s)) {
+            return;
+        }
+        let sy = &self.syms[s];
+        if sy.kind == SymKind::Action {
+            if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (sy.action_decl, sy.decl_env) {
+                w.followed.insert(BusyKey::Sym(s));
+                let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(params.iter().map(|p| (p.clone(), None)).collect()));
+                self.rw_stmts(w, body, denv, &l, Some(&RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("{name}(…)")), cleanup: at.cleanup, lazy: false }), false);
+                return;
+            }
+        }
+        if matches!(sy.kind, SymKind::Eq | SymKind::Value) && sy.foreign.is_none() && !sy.js_draft {
+            if let Some((v, venv)) = sy.val {
+                w.followed.insert(BusyKey::Sym(s));
+                let how = Self::rw_via(&at.how, &if callee { format!("{name}()") } else { name.to_string() });
+                self.rw_val(w, v, venv, &Default::default(), &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false });
+            }
+        }
+    }
+    /// The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of an
+    /// options record that is one (MO-10g), and what the language's `onSettled` and `onFlush` are given.
+    fn rw_later(&self, f: &'a Expr, scope: EId, locals: &RwLocals<'a>, i: usize) -> RwWhen {
+        let ExprKind::Id(n) = &f.k else { return RwWhen::Now };
+        if locals.borrow().contains_key(n) {
+            return RwWhen::Now;
+        }
+        let Some(s) = self.lookup(scope, n) else { return if matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)) { RwWhen::Later } else { RwWhen::Now } };
+        match self.syms[s].cbs.get(i).and_then(|c| c.as_ref()) {
+            None => RwWhen::Now,
+            Some((true, _)) => RwWhen::Later,
+            Some((false, fields)) => RwWhen::Fields(fields.clone()),
+        }
+    }
+    /// MO-10i: a store's setter writes the store, at the paths its callback writes of the draft.
+    #[allow(clippy::too_many_arguments)]
+    fn rw_setter(&self, w: &mut RunWrites<'a>, r: SId, drafts: &[(usize, Vec<usize>)], args: &'a [Expr], scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>, how: &str, call: &str) {
+        let resolve = |a: &'a Expr| -> Option<&'a Expr> {
+            match &a.k {
+                ExprKind::Fn { .. } => Some(a),
+                ExprKind::Id(n) => match locals.borrow().get(n) {
+                    Some(h) => h.as_ref().and_then(|h| h.f),
+                    None => self.lookup(scope, n).and_then(|s| self.syms[s].val).map(|v| v.0).filter(|v| matches!(v.k, ExprKind::Fn { .. })),
+                },
+                _ => None,
+            }
+        };
+        let may = |n: &str| !locals.borrow().contains_key(n) && self.may_change(self.lookup(scope, n));
+        for (path, konst) in self.draft_writes(args, drafts, r, &resolve, &may) {
+            Self::rw_push(w, r, path, konst, false, at, Some(Self::rw_via(how, call)));
         }
     }
     /// MO-10i, C-3: a JS fn that may change what it is given — io, or declared with a `draft` parameter; a fn or a closure
@@ -6451,82 +6619,181 @@ impl<'a> Checker<'a> {
     /// C-3 (2026-11-29, N1): what a call of a store's setter writes of the store's state — the paths its callback writes of
     /// the draft it is handed (`draft_writes_of`). The whole of it where the declaration does not say which part the draft
     /// is (`state_part`), or the callback is not one the checker can read.
-    fn draft_writes(&self, args: &'a [Expr], drafts: &[(usize, Vec<usize>)], root: SId, scope: EId, locals: &RwLocals<'a>) -> Vec<(Vec<String>, Option<String>)> {
+    fn draft_writes(&self, args: &'a [Expr], drafts: &[(usize, Vec<usize>)], root: SId, resolve: &dyn Fn(&'a Expr) -> Option<&'a Expr>, may_change: &dyn Fn(&str) -> bool) -> Vec<(Vec<String>, Option<String>)> {
         let whole = || vec![(vec![], None)];
         if self.state_part(root).is_none() {
             return whole();
         }
-        let mut out = vec![];
+        let mut out: Vec<(Vec<String>, Option<String>)> = vec![];
         for (ai, pps) in drafts {
             let Some(a) = args.get(*ai) else { continue };
-            let Some((f, _)) = self.rw_resolve(a, scope, locals, 0) else { return whole() };
+            let Some(f) = resolve(a) else { return whole() };
             let ExprKind::Fn { params, .. } = &f.k else { return whole() };
             for pp in pps {
                 let Some(d) = params.get(*pp) else { continue };
-                match draft_writes_of(f, d, &|n: &str| !locals.contains_key(n) && self.may_change(self.lookup(scope, n))) {
+                match draft_writes_of(f, d, may_change) {
                     Some(ws) => out.extend(ws),
                     None => return whole(),
                 }
             }
         }
-        out
+        // (2026-11-30, R3-2) a path as far as the state is written out where the store is made
+        out.into_iter()
+            .map(|(path, konst)| {
+                let n = path.len();
+                let p = self.store_cut(root, path);
+                if p.len() == n { (p, konst) } else { (p, None) }
+            })
+            .collect()
     }
-    fn rw_calls(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str) {
-        // made here, run later (or by its library)
-        if matches!(e.k, ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Draft { .. }) {
-            return;
-        }
-        if let ExprKind::Call { f, args, .. } = &e.k {
-            let s = match &f.k {
-                ExprKind::Id(n) if !locals.contains_key(n) => self.lookup(scope, n),
-                _ => None,
-            };
-            let named_setter = s.is_some_and(|s| !self.syms[s].drafts.is_empty());
-            let h = if named_setter { None } else { self.rw_resolve(f, scope, locals, 0) };
-            match h.map(|(x, xenv)| (&x.k, x, xenv)) {
-                Some((ExprKind::Fn { .. }, x, xenv)) => {
-                    let call = if matches!(f.k, ExprKind::Fn { .. }) { "the closure it calls".to_string() } else { format!("{}()", show(f)) };
-                    let held: Vec<RwHeld<'a>> = args.iter().map(|a| if matches!(a.k, ExprKind::Spread(_)) { None } else { self.rw_resolve(a, scope, locals, 0) }).collect();
-                    self.rw_run(w, x, xenv, locals, at, how, &call, &held);
+    /// An expression's value is made: every function it mentions runs now, unless it is where a declaration says it runs
+    /// later (`at.lazy`: this value itself is handed there — a function it is, is not run; what computing it calls is).
+    fn rw_val(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
+        let now = RwAt { lazy: false, ..at.clone() };
+        let kids = |w: &mut RunWrites<'a>| {
+            for c in children(Node::E(e), false) {
+                if let Node::E(x) = c {
+                    self.rw_val(w, x, scope, locals, &now);
                 }
-                Some((ExprKind::Id(n), _, xenv)) => self.rw_action(w, n, xenv, at, how),
-                _ => {
-                    if named_setter {
-                        let s = s.unwrap();
-                        if let Some(r) = self.store_root(Some(s)) {
-                            let drafts = self.syms[s].drafts.clone();
-                            self.rw_setter(w, r, &drafts, args, scope, locals, at, how, &format!("{}(…)", self.syms[s].name));
+            }
+        };
+        match &e.k {
+            ExprKind::ServerFn { .. } | ExprKind::Draft { .. } | ExprKind::Lit(_) | ExprKind::StyleMap { .. } => {}
+            ExprKind::Fn { .. } => {
+                if !at.lazy {
+                    self.rw_run(w, e, scope, locals, at, "a closure it makes there");
+                }
+            }
+            ExprKind::Id(n) => {
+                if !at.lazy {
+                    self.rw_named(w, n, scope, locals, at, false);
+                }
+            }
+            ExprKind::If { c, t, f } => {
+                self.rw_val(w, c, scope, locals, &now);
+                self.rw_val(w, t, scope, locals, at);
+                self.rw_val(w, f, scope, locals, at);
+            }
+            ExprKind::Bin { op, l, r } => {
+                if matches!(op.as_str(), "??" | "||" | "&&") {
+                    self.rw_val(w, l, scope, locals, if op == "&&" { &now } else { at });
+                    self.rw_val(w, r, scope, locals, at);
+                } else {
+                    self.rw_val(w, l, scope, locals, &now);
+                    self.rw_val(w, r, scope, locals, &now);
+                }
+            }
+            ExprKind::Member { .. } | ExprKind::Index { .. } => {
+                if let Some((x, h)) = self.rw_reached(e, locals) {
+                    if let ExprKind::Index { i, .. } = &e.k {
+                        self.rw_val(w, i, scope, locals, &now);
+                    }
+                    match x {
+                        // a key that is not written out: any of them
+                        None => {
+                            if let Some(l) = h.lit {
+                                self.rw_whole(w, l, h.scope, &h.locals, &now);
+                            }
                         }
-                    } else if let ExprKind::Member { o, p, .. } = &f.k {
-                        if let ExprKind::Id(on) = &o.k {
-                            if !locals.contains_key(on) {
-                                if let Some(r) = self.store_root(self.lookup(scope, on)) {
-                                    if let Some((_, drafts)) = self.syms[r].part_drafts.iter().find(|(k, _)| k == p) {
-                                        let drafts = drafts.clone();
-                                        self.rw_setter(w, r, &drafts, args, scope, locals, at, how, &format!("{on}.{p}(…)"));
-                                    }
+                        Some(x) if matches!(x.k, ExprKind::Fn { .. }) => {
+                            if !at.lazy {
+                                self.rw_run(w, x, h.scope, &h.locals, at, &format!("{}()", show(e)));
+                            }
+                        }
+                        Some(x) if matches!(x.k, ExprKind::Rec(_) | ExprKind::Arr(_)) => {
+                            if !at.lazy {
+                                self.rw_whole(w, x, h.scope, &h.locals, at);
+                            }
+                        }
+                        Some(_) => {}
+                    }
+                    return;
+                }
+                // a path read and handed on: nothing is called
+                if at.lazy && origins::static_root(e).is_some() {
+                    let mut x = e;
+                    loop {
+                        x = match &x.k {
+                            ExprKind::Index { o, i, .. } => {
+                                self.rw_val(w, i, scope, locals, &now);
+                                o
+                            }
+                            ExprKind::Member { o, .. } => o,
+                            _ => break,
+                        };
+                    }
+                    return;
+                }
+                kids(w);
+            }
+            ExprKind::Call { f, args, .. } => {
+                // `f.bind(…)` handed on is `f` handed on
+                if at.lazy {
+                    if let ExprKind::Member { o, p, .. } = &f.k {
+                        if p == "bind" {
+                            self.rw_val(w, o, scope, locals, at);
+                            for a in args {
+                                self.rw_val(w, origins::unspread(a), scope, locals, &now);
+                            }
+                            return;
+                        }
+                    }
+                }
+                let s = match &f.k {
+                    ExprKind::Id(n) if !locals.borrow().contains_key(n) => self.lookup(scope, n),
+                    _ => None,
+                };
+                if let Some(s) = s.filter(|&s| !self.syms[s].drafts.is_empty()) {
+                    if let Some(r) = self.store_root(Some(s)) {
+                        let drafts = self.syms[s].drafts.clone();
+                        self.rw_setter(w, r, &drafts, args, scope, locals, &now, &at.how, &format!("{}(…)", self.syms[s].name));
+                    }
+                } else if let ExprKind::Member { o, p, .. } = &f.k {
+                    if let ExprKind::Id(on) = &o.k {
+                        if !locals.borrow().contains_key(on) {
+                            if let Some(r) = self.store_root(self.lookup(scope, on)) {
+                                if let Some((_, drafts)) = self.syms[r].part_drafts.iter().find(|(k, _)| k == p) {
+                                    let drafts = drafts.clone();
+                                    self.rw_setter(w, r, &drafts, args, scope, locals, &now, &at.how, &format!("{on}.{p}(…)"));
                                 }
                             }
                         }
                     }
                 }
-            }
-            // N4: an Array's own methods call what they are given while they run (a JS value's method is its declaration's, CN-3b)
-            if let ExprKind::Member { o, p, .. } = &f.k {
-                if DRAFT_CALLBACKS.contains(&p.as_str()) {
-                    let t = path_root(o).filter(|n| !locals.contains_key(*n)).and_then(|n| self.lookup(scope, n));
-                    if !t.is_some_and(|t| matches!(self.syms[t].kind, SymKind::Import | SymKind::ErrClass) || self.syms[t].foreign.is_some()) {
-                        for a in args {
-                            self.rw_given(w, Some(a), scope, locals, at, how, &format!("the callback {p}(…) calls"));
+                // what is called runs: a closure written there, a name, and whatever the callee's expression mentions; what
+                // it answers is run too, unless this call's value is what is handed on
+                match &f.k {
+                    ExprKind::Fn { .. } => self.rw_run(w, f, scope, locals, at, "the closure it calls"),
+                    ExprKind::Id(n) => {
+                        let h = locals.borrow().get(n).cloned().flatten();
+                        match h.as_ref().and_then(|h| h.f.map(|f| (f, h))) {
+                            Some((hf, h)) => self.rw_run(w, hf, h.scope, &h.locals, at, &format!("{n}()")),
+                            None => self.rw_named(w, n, scope, locals, &now, true),
+                        }
+                    }
+                    _ => self.rw_val(w, f, scope, locals, &now),
+                }
+                for (i, a) in args.iter().enumerate() {
+                    let x = origins::unspread(a);
+                    match self.rw_later(f, scope, locals, i) {
+                        RwWhen::Later => self.rw_val(w, x, scope, locals, &RwAt { lazy: true, ..now.clone() }),
+                        RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
+                            let ExprKind::Rec(fs) = &x.k else { unreachable!() };
+                            for fl in fs {
+                                match fl {
+                                    Field::Spread(sp) => self.rw_val(w, sp, scope, locals, &now),
+                                    Field::Kv { key, v } => self.rw_val(w, v, scope, locals, &RwAt { lazy: fields.contains(key), ..now.clone() }),
+                                }
+                            }
+                        }
+                        _ => {
+                            let how = if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) { Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))) } else { at.how.clone() };
+                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false });
                         }
                     }
                 }
             }
-        }
-        for c in crate::ast::children(crate::ast::Node::E(e), false) {
-            if let crate::ast::Node::E(x) = c {
-                self.rw_calls(w, x, scope, locals, at, how);
-            }
+            _ => kids(w),
         }
     }
     /// C-3b (2026-11-29): effects that feed each other — one's apply writes what another's compute reads, and so on back to
@@ -6538,22 +6805,31 @@ impl<'a> Checker<'a> {
     /// no step of a cycle — `effect (text) { open := true }` beside `effect (open) { text := "" }` settles in two runs. Two
     /// constants written to one place by turns (`if ($0) { on := false } else { on := true }`) do not settle, and count.
     fn effect_cycles(&mut self) {
-        let g = std::mem::take(&mut self.effect_graph);
-        let settles = |w: &EffWrite<'a>| w.konst.is_some() && g.iter().all(|f| f.all.iter().all(|v| v.t != w.t || !paths_meet(&v.path, &w.path) || (v.konst == w.konst && v.path.len() == w.path.len())));
-        let next = |i: usize| -> Vec<(usize, usize)> {
-            let mut out = vec![];
-            for (j, f) in g.iter().enumerate() {
-                if j == i {
+        let mut g = std::mem::take(&mut self.effect_graph);
+        // C-3 (2026-11-30, R3-2): an apply's write that feeds its own compute half through a second name for the place
+        for fi in 0..g.len() {
+            let mut k = 0;
+            while k < g[fi].writes.len() {
+                let w = g[fi].writes[k].clone();
+                let Some((r, hit, Some(l))) = self.feeds(&w, &g[fi].read).filter(|_| !(w.cleanup && w.konst.is_some())) else {
+                    k += 1;
                     continue;
-                }
-                for (k, w) in g[i].writes.iter().enumerate() {
-                    if f.read.get(&w.t).is_some_and(|r| eff_feeds(w, r).is_some()) && !settles(w) {
-                        out.push((j, k));
-                    }
-                }
+                };
+                g[fi].writes.remove(k);
+                self.set_line(if w.st.span.is_none() { g[fi].line } else { self.lines.of(w.st.span) as i64 });
+                let name = if self.syms[w.t].kind == SymKind::Source { self.syms[w.t].name.clone() } else { r.via.clone() };
+                let (la, lb) = self.link_text(&l);
+                let msg = format!(
+                    "the apply block writes {name}{}{}, which its compute half reads ({}{}): {la} may hold the very object {lb} holds (it is given it on line {}) — one object under two paths, and a write through either is a change of both: a loop across instants — give the second place a copy (`{{ ...row }}`) or the row's key, derive it as an equation, or write it from the event that changes the inputs",
+                    path_text(&w.path),
+                    w.how,
+                    r.via,
+                    path_text(&hit),
+                    l.line
+                );
+                self.err_on(w.st.span, "EFFECT_WRITES_OWN_SOURCE", "C-3", msg);
             }
-            out
-        };
+        }
         let mut done: HashSet<usize> = HashSet::new();
         for i in (0..g.len()).rev() {
             if done.contains(&i) {
@@ -6564,7 +6840,7 @@ impl<'a> Checker<'a> {
             let mut back: Option<(usize, usize)> = None;
             let mut queue = std::collections::VecDeque::from([i]);
             while let Some(k) = queue.pop_front() {
-                for (j, wi) in next(k) {
+                for (j, wi) in self.effect_next(&g, k) {
                     if j == i {
                         back = Some((k, wi));
                         break;
@@ -6597,14 +6873,20 @@ impl<'a> Checker<'a> {
             steps.rotate_left(k);
             let say = |&(from, to, wi): &(usize, usize, usize)| {
                 let w = &g[from].writes[wi];
-                let Some(r) = g[to].read.get(&w.t) else { return String::new() };
-                let hit = eff_feeds(w, r).unwrap_or_default();
+                let Some((r, hit, link)) = self.feeds(w, &g[to].read) else { return String::new() };
                 let tn = &self.syms[w.t].name;
                 if w.refresh {
                     format!("the effect on line {} asks {tn} again{}, which the effect on line {} reads ({})", g[from].line, w.how, g[to].line, r.via)
                 } else {
                     let n = if self.syms[w.t].kind == SymKind::Source { tn.clone() } else { r.via.clone() };
-                    format!("the effect on line {} writes {n}{}{}, which the effect on line {} reads ({}{})", g[from].line, path_text(&w.path), w.how, g[to].line, r.via, path_text(&hit))
+                    let alias = match &link {
+                        Some(l) => {
+                            let (la, lb) = self.link_text(l);
+                            format!(", which may be the very object {la} and {lb} hold, line {}", l.line)
+                        }
+                        None => String::new(),
+                    };
+                    format!("the effect on line {} writes {n}{}{}, which the effect on line {} reads ({}{}{alias})", g[from].line, path_text(&w.path), w.how, g[to].line, r.via, path_text(&hit))
                 }
             };
             let msg = format!(
@@ -6620,6 +6902,22 @@ impl<'a> Checker<'a> {
             self.err_on(st.span, "EFFECT_WRITES_OWN_SOURCE", "C-3b", msg);
         }
         self.effect_graph = g;
+    }
+    /// C-3b: the effects an effect's writes feed (each with the write's index), but for a write that settles.
+    fn effect_next(&self, g: &[EffectRec<'a>], i: usize) -> Vec<(usize, usize)> {
+        let settles = |w: &EffWrite<'a>| w.konst.is_some() && g.iter().all(|f| f.all.iter().all(|v| v.t != w.t || !paths_meet(&v.path, &w.path) || (v.konst == w.konst && v.path.len() == w.path.len())));
+        let mut out = vec![];
+        for (j, f) in g.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            for (k, w) in g[i].writes.iter().enumerate() {
+                if self.feeds(w, &f.read).is_some() && !settles(w) {
+                    out.push((j, k));
+                }
+            }
+        }
+        out
     }
 
     /// C-3a (2026-11-22): state derived through an effect. An apply block's own write of a source declared beside the
@@ -8235,6 +8533,32 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        // W-1a (2026-11-30): …`reduce`'s first parameter is what the call starts from and what the closure answers; the
+        // function `Array.from` and `Object.groupBy` are given is handed each row; and a closure written among the
+        // arguments of any other call the module's own code answers may be handed whatever the call holds (`given_rx`)
+        if let ExprKind::Member { o, p, .. } = &f.k {
+            if (p == "reduce" || p == "reduceRight") && !self.draft_chain(o, env) {
+                if let Some(a0) = args.first().filter(|a| matches!(a.k, ExprKind::Fn { .. })) {
+                    self.acc_fns.insert(a0.id(), (args.get(1), o, env));
+                }
+            }
+            if let ExprKind::Id(on) = &o.k {
+                if ((on == "Array" && p == "from") || (on == "Object" && p == "groupBy")) && builtin(on, self.lookup(env, on).is_some()).is_some() {
+                    if let (Some(a0), Some(a1)) = (args.first(), args.get(1)) {
+                        if matches!(a1.k, ExprKind::Fn { .. }) {
+                            self.row_fns.insert(a1.id(), (&[0], a0, env));
+                        }
+                    }
+                }
+            }
+        }
+        if !self.outside(f, env, None) && !matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_none()) {
+            for a in args {
+                if matches!(a.k, ExprKind::Fn { .. }) && !self.row_fns.contains_key(&a.id()) && !self.draft_fns.contains_key(&a.id()) {
+                    self.rx_given.insert(a.id());
+                }
+            }
+        }
         // W2 (2026-11-26): a closure given to one of the language's methods that call now is handed an item of what the
         // method runs over (the second parameter of `reduce`'s): its parameter holds what an item holds
         let method: Option<&str> = match &f.k {
@@ -8473,6 +8797,9 @@ impl<'a> Checker<'a> {
             // N3: a field of a record written out (`ev.at`, of `source ev := { at: new Date(0) }`)
             ExprKind::Member { .. } | ExprKind::Index { .. } => self.made_part(e, env, 0).and_then(|(x, en)| self.builtin_of(x, en, depth + 1)),
             ExprKind::Peek(x) | ExprKind::Latest(x) => self.builtin_of(x, env, depth + 1),
+            // (2026-11-30) an arm of a choice
+            ExprKind::If { t, f, .. } => self.builtin_of(t, env, depth + 1).or_else(|| self.builtin_of(f, env, depth + 1)),
+            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "??" | "||" | "&&") => self.builtin_of(r, env, depth + 1).or_else(|| if op == "&&" { None } else { self.builtin_of(l, env, depth + 1) }),
             ExprKind::Id(n) => {
                 let sy = &self.syms[self.lookup(env, n)?];
                 if let Some((x, en, ty)) = sy.made {
@@ -8581,157 +8908,6 @@ impl<'a> Checker<'a> {
         }
         let ExprKind::Id(ln) = &l.k else { return None };
         (self.lookup(lenv, ln).map(|t| self.syms[t].kind) == Some(SymKind::Source)).then(|| (n.to_string(), show(list)))
-    }
-    /// *Rows handed out (2026-11-29, the second review's N5).* `steps`: the path read below `e` (a name, or None where the
-    /// key is computed or a list's). What JavaScript's own row-preserving operations answer is rows of what they were
-    /// given: `find`, `findLast`, `at` answer the row itself; `filter`, `slice`, `concat`, `flat`, `toSorted`, `toReversed`,
-    /// `toSpliced`, `with`, a spread (`[...xs]`, `{ ...o }`), `Array.from(xs)`, `Object.values(o)` and `Object.entries(o)`
-    /// answer a new list or record — the program's own to change — whose items are the state's: one step below the copy is
-    /// a path of it. A list or a record written out is its items' and its fields'.
-    fn reactive_place(&self, e: &Expr, env: EId, depth: usize) -> Option<String> {
-        self.reactive_place_at(e, env, depth, &[])
-    }
-    fn reactive_place_at(&self, e: &Expr, env: EId, depth: usize, steps: &[Option<String>]) -> Option<String> {
-        if depth > 32 {
-            return None;
-        }
-        let row = |w: Option<String>| w.map(|w| format!("a row of {}", w.trim_start_matches("a row of ")));
-        let go = |x: &Expr, ss: &[Option<String>]| self.reactive_place_at(x, env, depth + 1, ss);
-        let with = |head: Option<String>| -> Vec<Option<String>> { std::iter::once(head).chain(steps.iter().cloned()).collect() };
-        match &e.k {
-            ExprKind::Id(n) => {
-                let t = self.lookup(env, n)?;
-                let sy = &self.syms[t];
-                if sy.foreign.is_some() || sy.ret_ty.is_some() || sy.js_draft {
-                    return None;
-                }
-                match sy.kind {
-                    SymKind::Source => Some(format!("the source {n}")),
-                    SymKind::Props => Some(format!("a prop of {n}")),
-                    SymKind::Eq | SymKind::Value => {
-                        // a row of a view's `for`, a turn of a loop (W-1a, 2026-11-29), a row an Array's method hands its
-                        // callback (N5): the row itself
-                        if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
-                            return row(self.reactive_place_at(list, lenv, depth + 1, &with(None)));
-                        }
-                        if sy.of_fn.is_some_and(|f| self.write_fns.contains_key(&f)) {
-                            return Some(format!("the value the write is given ({n})"));
-                        }
-                        if sy.handed {
-                            return Some(format!("what the component hands its view ({n})"));
-                        }
-                        let (v, venv) = sy.val?;
-                        match (&v.k, sy.kind) {
-                            (ExprKind::Fn { .. }, _) => None,
-                            // a local that names a path of reactive state is that state; one bound to a row `find`
-                            // answered, or to a copy of a list, as that is
-                            (_, SymKind::Value) => self.reactive_place_at(v, venv, depth + 1, steps),
-                            _ => Some(format!("the equation {n}")),
-                        }
-                    }
-                    _ => None,
-                }
-            }
-            ExprKind::Member { o, p, .. } => go(o, &with(Some(p.clone()))),
-            ExprKind::Index { o, i, .. } => go(o, &with(lit_key(i))),
-            ExprKind::Use(n) => Some(format!("the provision {n}")),
-            ExprKind::Peek(x) | ExprKind::Latest(x) => go(x, steps),
-            ExprKind::If { t, f, .. } => go(t, steps).or_else(|| go(f, steps)),
-            ExprKind::Bin { op, l, r } => match op.as_str() {
-                "??" | "||" => go(l, steps).or_else(|| go(r, steps)),
-                "&&" => go(r, steps),
-                _ => None,
-            },
-            ExprKind::Arr(items) => {
-                // (the list itself is new)
-                if steps.is_empty() {
-                    return None;
-                }
-                items.iter().find_map(|x| match &x.k {
-                    ExprKind::Spread(s) => row(go(s, steps)),
-                    _ => go(x, &steps[1..]),
-                })
-            }
-            ExprKind::Rec(fields) => {
-                if steps.is_empty() {
-                    return None;
-                }
-                let k = steps[0].as_deref();
-                let last_spread = fields.iter().rposition(|f| matches!(f, Field::Spread(_)));
-                let own = k.and_then(|k| fields.iter().rposition(|f| matches!(f, Field::Kv { key, .. } if key == k)));
-                if let Some(oi) = own {
-                    if last_spread.is_none_or(|ls| oi > ls) {
-                        if let Field::Kv { v, .. } = &fields[oi] {
-                            return go(v, &steps[1..]);
-                        }
-                    }
-                }
-                fields.iter().enumerate().find_map(|(i, f)| match f {
-                    Field::Spread(s) => go(s, steps),
-                    Field::Kv { v, .. } if k.is_none() || Some(i) == own => go(v, &steps[1..]),
-                    _ => None,
-                })
-            }
-            ExprKind::Call { f, args, .. } => {
-                let ExprKind::Member { o, p: m, .. } = &f.k else { return None };
-                // SV-7a: a built-in's static that hands the rows out
-                if let ExprKind::Id(on) = &o.k {
-                    if crate::names::builtin(on, self.lookup(env, on).is_some()).is_some() {
-                        let a = args.first()?;
-                        if matches!(a.k, ExprKind::Spread(_)) || steps.is_empty() {
-                            return None;
-                        }
-                        if (on == "Array" && m == "from" && args.len() == 1) || (on == "Object" && m == "values") {
-                            return row(go(a, steps));
-                        }
-                        if on == "Object" && m == "entries" {
-                            return if steps.len() > 1 { row(go(a, &steps[1..])) } else { None };
-                        }
-                        return None;
-                    }
-                }
-                if ROW_PICKS.contains(&m.as_str()) {
-                    return row(go(o, &with(None)));
-                }
-                if ROW_COPIES.contains(&m.as_str()) {
-                    if steps.is_empty() {
-                        return None;
-                    }
-                    let more: &[Expr] = if m == "concat" { args } else { &[] };
-                    return std::iter::once(&**o).chain(more.iter()).find_map(|x| {
-                        row(go(
-                            match &x.k {
-                                ExprKind::Spread(s) => s,
-                                _ => x,
-                            },
-                            steps,
-                        ))
-                    });
-                }
-                // `xs.map((t) => t)`, `xs.map((t) => t.tags)`, `xs.map((t) => ({ ...t }))`: an item of what `map` answers, where
-                // its callback answers a path of the row it is handed, or a record spread from it
-                if m == "map" && !steps.is_empty() {
-                    if let Some(ExprKind::Fn { params, body, stmts: None, .. }) = args.first().map(|a| &a.k) {
-                        if let Some(p0) = params.first() {
-                            if let Some((cn, cp)) = static_chain(body) {
-                                if cn == p0 {
-                                    let ss: Vec<Option<String>> = std::iter::once(None).chain(cp.into_iter().map(Some)).chain(steps[1..].iter().cloned()).collect();
-                                    return row(go(o, &ss));
-                                }
-                            }
-                            if let ExprKind::Rec(fields) = &body.k {
-                                if steps.len() > 1 && fields.iter().any(|x| matches!(x, Field::Spread(s) if matches!(&s.k, ExprKind::Id(n) if n == p0))) && !fields.iter().any(|x| matches!(x, Field::Kv { key, .. } if Some(key) == steps[1].as_ref())) {
-                                    let ss: Vec<Option<String>> = std::iter::once(None).chain(steps[1..].iter().cloned()).collect();
-                                    return row(go(o, &ss));
-                                }
-                            }
-                        }
-                    }
-                }
-                None
-            }
-            _ => None,
-        }
     }
     /// W-1a (2026-11-29, N5): nothing says what `e` is, and it is a path of a source — its type is not written, or is
     /// `any` or `unknown` there, and its first value is not written out there (what a JS call answered: `JSON.parse(…)`,
@@ -9370,7 +9546,7 @@ impl<'a> Checker<'a> {
                         self.opaque_seen.borrow_mut().push(s);
                         let r = self.opaque(m, me, depth + 1)
                             || self.src_writes.get(&s).is_some_and(|ws| {
-                                ws.iter().any(|&(_, w, we)| match &w.k {
+                                ws.iter().any(|&(_, w, we, _)| match &w.k {
                                     ExprKind::Fn { body, stmts: None, .. } => self.opaque(body, we, depth + 1),
                                     _ => self.opaque(w, we, depth + 1),
                                 })
@@ -9611,7 +9787,7 @@ impl<'a> Checker<'a> {
         let writes = self.src_writes.get(&s).cloned().unwrap_or_default();
         for round in 0..3 {
             let before = out.len();
-            for &(path, e, env) in &writes {
+            for &(path, e, env, _) in &writes {
                 let keys: Vec<Option<String>> = path.iter().map(|k| match k {
                     PathSeg::Name(k) => Some(k.clone()),
                     PathSeg::Expr(x) => lit_key(x),
@@ -9669,76 +9845,6 @@ impl<'a> Checker<'a> {
                 some(&mut out, &all);
             }
         }
-        out
-    }
-    /// AC-4: whether an equation's own expression asks — an `await`, a context, a server fn, or a call the module's text
-    /// does not show the inside of (a fn, JavaScript's, a prop's).
-    /// W-1a (2026-11-27): the parameters a fn of the module changes in place, each with the call that does
-    /// (`mutatedParams` in `ref/src/check.ts`)
-    fn mutated_params(&self, t: SId, seen: &mut Vec<SId>) -> Vec<(usize, String)> {
-        let (Some(Decl::Fn { params, decls, tail, .. }), Some(env)) = (self.syms[t].fn_decl, self.syms[t].decl_env) else { return vec![] };
-        if seen.contains(&t) {
-            return vec![];
-        }
-        seen.push(t);
-        let mut alias: IndexMap<String, usize> = params.iter().enumerate().map(|(i, p)| (p.name.clone(), i)).collect();
-        loop {
-            let mut more = false;
-            for d in decls {
-                if let Decl::Eq { name, e, .. } = d {
-                    if alias.contains_key(name) || !matches!(e.k, ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. }) {
-                        continue;
-                    }
-                    if let Some(i) = root_of(e).and_then(|r| alias.get(r)).copied() {
-                        alias.insert(name.clone(), i);
-                        more = true;
-                    }
-                }
-            }
-            if !more {
-                break;
-            }
-        }
-        fn chain_root(x: &Expr) -> Option<&str> {
-            match &x.k {
-                ExprKind::Id(n) => Some(n),
-                ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => chain_root(o),
-                _ => None,
-            }
-        }
-        let mut out: Vec<(usize, String)> = vec![];
-        let mut stack: Vec<Node> = decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(Node::E(e)) } else { None }).chain(std::iter::once(Node::E(tail))).collect();
-        stack.reverse();
-        while let Some(n) = stack.pop() {
-            if let Node::E(o) = n {
-                if let ExprKind::Call { f, args, .. } = &o.k {
-                    if let ExprKind::Member { o: m, p, .. } = &f.k {
-                        if ARRAY_MUTATORS.contains(&p.as_str()) {
-                            if let Some(i) = chain_root(m).and_then(|r| alias.get(r)).copied() {
-                                if !out.iter().any(|(j, _)| *j == i) {
-                                    out.push((i, format!("{}(…)", show(f))));
-                                }
-                            }
-                        }
-                    }
-                    if let ExprKind::Id(g) = &f.k {
-                        if let Some(gt) = self.lookup(env, g).filter(|&g| self.syms[g].kind == SymKind::Fn && self.syms[g].fn_decl.is_some() && self.syms[g].decl_env.is_some()) {
-                            for (j, how) in self.mutated_params(gt, seen) {
-                                if let Some(i) = args.get(j).and_then(chain_root).and_then(|r| alias.get(r)).copied() {
-                                    if !out.iter().any(|(k, _)| *k == i) {
-                                        out.push((i, how));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            let mut cs = children(n, true);
-            cs.reverse();
-            stack.extend(cs);
-        }
-        seen.retain(|&x| x != t);
         out
     }
     fn asks_itself(&self, n: Node, env: EId) -> bool {
@@ -10392,6 +10498,24 @@ impl<'a> Checker<'a> {
                 }
                 self.ref_called(f, env);
                 self.call_marks(f, args, env);
+                // C-3: a store's setter called — read for aliases once every write is known
+                {
+                    let named = match &f.k {
+                        ExprKind::Id(n) => self.lookup(env, n).filter(|&t| !self.syms[t].drafts.is_empty()),
+                        _ => None,
+                    };
+                    let found: Option<(SId, Vec<(usize, Vec<usize>)>)> = match (named, &f.k) {
+                        (Some(t), _) => self.store_root(Some(t)).map(|r| (r, self.syms[t].drafts.clone())),
+                        (None, ExprKind::Member { o, p, .. }) => match &o.k {
+                            ExprKind::Id(on) => self.store_root(self.lookup(env, on)).and_then(|r| self.syms[r].part_drafts.iter().find(|(k, _)| k == p).map(|(_, d)| (r, d.clone()))),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some((r, ds)) = found {
+                        self.store_calls.push((r, ds, args, env, self.line));
+                    }
+                }
                 // MO-8j (2026-11-26): an action or an io value given by name to what calls it while the call runs is called
                 // here, as its closure `(x) => name(x)` is: the language's own methods and functions that call what they are
                 // given, and a fn of the module whose body calls that parameter. What may keep it is as it was.
@@ -10402,8 +10526,9 @@ impl<'a> Checker<'a> {
                 // `rows.push(x)` changes the array every reader holds and tells none of them
                 if let ExprKind::Member { o, p, .. } = &f.k {
                     if ARRAY_MUTATORS.contains(&p.as_str()) && !self.draft_chain(o, env) {
-                        let list = self.is_list(o, env, &[], 0);
-                        let what = if list || self.unsaid(o, env, &[], 0) { self.reactive_place(o, env, 0) } else { None };
+                        let place = self.in_place(o, &[], env);
+                        let list = place.as_ref().is_some_and(|p| !p.1);
+                        let what = place.map(|p| p.0);
                         let upd = match p.as_str() {
                             "push" => "[...v, x]",
                             "unshift" => "[x, ...v]",
@@ -10438,7 +10563,7 @@ impl<'a> Checker<'a> {
                 // arrays, not them (`isWrappable`). A draft's path has no type the checker reads (a library's draft is its T)
                 if let ExprKind::Member { o, p, .. } = &f.k {
                     if let Some(b) = self.builtin_of(o, env, 0).or_else(|| (builtin_mutators("Date").contains(&p.as_str()) && self.unsaid(o, env, &[], 0)).then_some("Date")).filter(|b| builtin_mutators(b).contains(&p.as_str())) {
-                        if let Some(what) = self.reactive_place(o, env, 0) {
+                        if let Some(what) = self.reactive_place(o, env) {
                             self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: a {b} is changed by its methods, which tell no reader — Solid tracks a store's records and arrays, not what is inside a {b} — write a new value (`x := copied(x, …)`, from a JS fn that answers a new {b}), or hold it as a list or a record", show(f)));
                         }
                     }
@@ -10448,13 +10573,29 @@ impl<'a> Checker<'a> {
                 // equation or a prop, that is the change in place a write would have told
                 if let ExprKind::Id(fname) = &f.k {
                     if let Some(t) = self.lookup(env, fname).filter(|&t| self.syms[t].kind == SymKind::Fn && self.syms[t].fn_decl.is_some() && self.syms[t].decl_env.is_some()) {
-                        for (i, how) in self.mutated_params(t, &mut vec![]) {
+                        for (i, how, below) in self.mutated_params(t, &mut vec![]) {
                             let Some(a) = args.get(i) else { continue };
-                            if self.draft_chain(a, env) || !self.is_list(a, env, &[], 0) {
+                            if matches!(a.k, ExprKind::Spread(_)) || self.draft_chain(a, env) {
                                 continue;
                             }
-                            if let Some(what) = self.reactive_place(a, env, 0) {
+                            if let Some((what, _)) = self.in_place(a, &below, env) {
                                 self.err("MUTATION_IN_PLACE", "W-1a", format!("{fname}(…) changes {what} in place: its body calls `{how}` on what it is given — the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers; a change in place tells none, and changes what every other reader holds: take a copy in the fn (`toSorted`, `toReversed`, `toSpliced`, `[...xs]`)"));
+                            }
+                        }
+                    }
+                }
+                // W-1a (2026-11-30): …and a closure of the module, under whatever names it (a local, a field of a record written
+                // out, an arm of a choice): `let add = (xs) => { xs.push(1) }; add(todos)` was accepted, and the push lost
+                if !matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|t| self.syms[t].kind == SymKind::Fn)) {
+                    for c in self.callees_of(f, env, None, 0).unwrap_or_default() {
+                        let Some(cf) = c.fn_.filter(|_| c.ov.is_none()) else { continue };
+                        for (i, how, below) in self.closure_mutates(cf, c.env, &mut vec![]) {
+                            let Some(a) = args.get(i + c.skip.max(0) as usize) else { continue };
+                            if matches!(a.k, ExprKind::Spread(_)) || c.skip == -1 || self.draft_chain(a, env) {
+                                continue;
+                            }
+                            if let Some((what, _)) = self.in_place(a, &below, env) {
+                                self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: the closure it calls does `{how}` on what it is given — the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers; a change in place tells none, and changes what every other reader holds: give it a copy (`[...xs]`) and write what it made, or take a copy in the closure (`toSorted`, `toReversed`, `toSpliced`, `[...xs]`)", show(f)));
                             }
                         }
                     }
@@ -10469,7 +10610,7 @@ impl<'a> Checker<'a> {
                         if self.draft_chain(a, env) {
                             continue;
                         }
-                        if let Some(what) = self.reactive_place(a, env, 0).or_else(|| self.store_of_drafts(a, env)) {
+                        if let Some(what) = self.reactive_place(a, env).or_else(|| self.store_of_drafts(a, env)) {
                             self.err("MUTATION_IN_PLACE", "W-1a", format!("{fname}(…) changes {what} in place (its declaration marks that parameter `draft`): a store is changed inside its setter, on the draft the library hands it — `set((d) => {{ {fname}(d.…) }})` — and the value of a source, an equation or a prop by a write (`:=`), which tells its readers; a change in place tells none"));
                         }
                     }
@@ -10647,6 +10788,14 @@ impl<'a> Checker<'a> {
                     // MO-10k: what the parameter may be given
                     self.syms[s].srcs = srcs.clone();
                     self.syms[s].of_fn = Some(e.id());
+                    // W-1a (2026-11-30): `reduce`'s first; a closure given to the module's own code
+                    if !self.draft_fns.contains_key(&e.id()) {
+                        match self.acc_fns.get(&e.id()).copied().filter(|_| j == 0) {
+                            Some((init, recv, aenv)) => self.syms[s].acc_of = Some((init, recv, aenv, e)),
+                            None if !rows.is_some_and(|r| r.0.contains(&j)) && self.rx_given.contains(&e.id()) => self.syms[s].given_rx = true,
+                            None => {}
+                        }
+                    }
                     if drafts.contains(&j) {
                         // MO-10i
                         self.syms[s].js_draft = true;
@@ -10732,7 +10881,7 @@ impl<'a> Checker<'a> {
     /// AC-1h, AC-1d: what a run of `env` asks of its names — the actions that outlast a call, what one that settles writes,
     /// and what an equation is computed from (`runScope` in `ref/src/check.ts`)
     #[allow(clippy::type_complexity)]
-    fn run_scope(&self, env: EId) -> (impl Fn(&str) -> bool + '_, impl Fn(&str) -> Option<Vec<String>> + '_, impl Fn(&str) -> Option<Vec<(String, Vec<String>)>> + '_) {
+    fn run_scope(&self, env: EId) -> (impl Fn(&str) -> bool + use<'_, 'a>, impl Fn(&str) -> Option<Vec<String>> + use<'_, 'a>, impl Fn(&str) -> Option<Vec<(String, Vec<String>)>> + use<'_, 'a>) {
         let is_action = move |n: &str| self.lookup(env, n).map_or(false, |t| self.syms[t].kind == SymKind::Action && self.syms[t].outlasts != Some(false));
         let stale_of = move |n: &str| self.lookup(env, n).filter(|t| self.syms[*t].kind == SymKind::Action && self.syms[*t].outlasts == Some(false)).map(|t| self.syms[t].stale_writes.clone()).filter(|w| !w.is_empty());
         let eq_deps = move |n: &str| self.lookup(env, n).filter(|t| self.syms[*t].kind == SymKind::Eq).map(|t| self.eq_deps_of(t, &mut HashSet::new()));
@@ -10929,6 +11078,16 @@ impl<'a> Checker<'a> {
                         None => self.scalar_init(e, env),
                     };
                     sym.let_of = Some((self.fn_stack.last().copied().unwrap_or(0), scalar));
+                    // W-1a: what the rest of the block puts into it
+                    if !matches!(e.k, ExprKind::Lit(_) | ExprKind::Fn { .. } | ExprKind::Tpl(_)) {
+                        let mark = self.ovs.borrow().len();
+                        let mut adds: IndexMap<String, Vec<OvAdd<'a>>> = IndexMap::new();
+                        self.collect_adds(&ss[at + 1..], env, None, &mut adds, &mut |_, _| {});
+                        match adds.swap_remove(name) {
+                            Some(a) => sym.adds = a,
+                            None => self.ovs.borrow_mut().truncate(mark),
+                        }
+                    }
                     let id = self.new_sym(sym);
                     self.envs[env].vars.insert(name.clone(), id);
                 }
@@ -11022,7 +11181,7 @@ impl<'a> Checker<'a> {
                         }
                         // R-io-3f
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {
-                            self.src_writes.entry(t).or_default().push((&target.path[..], e, env));
+                            self.src_writes.entry(t).or_default().push((&target.path[..], e, env, self.line));
                         }
                         // R-11: an action holds its writes until its body returns
                         if ctx.in_action && op == "write" {

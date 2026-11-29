@@ -20,6 +20,11 @@ export pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | voi
 // a store whose declaration does not say which part its draft is
 export pure fn createBox<T>(init: T): { get: () => T; set: (update: (draft s: T) => T | void) => void }
 export fn later(f: handler () => void): void
+// a callback with no word: JavaScript may call it while the call runs
+export fn run(f: () => void): void
+// a store JavaScript made: its record may hold a getter
+export type Cart = { qty: number; price: number; total: number }
+export fn makeCart(): [Cart, (update: (draft state: Cart) => void) => void] instantiates
 ```
 
 ## Program
@@ -340,3 +345,155 @@ export default component App() {
 
 One settled step ends a cycle: `open` is written `true` and nothing else, so it changes once, the second effect runs
 once, and the first writes `true` over `true`.
+
+*Default-deny (2026-11-30, the third review's R3-2, R3-6).*
+
+The run was read by what it was seen to call, and each review found another way to call: the mapping function of
+`Array.from`, a reviver, a replacer, a closure a closure answers, `.call`, a choice between two closures. The rule is
+now the other way round (02 C-3, *Default-deny*): a function the apply mentions runs within the run unless it is where
+a declaration says it runs later. Each variant below was accepted, and looped on every runner.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { let xs = Array.from([1], () => { count := count + 1 }) }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { JSON.parse("1", () => { count := count + 1 }) }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { "a".replace("a", () => { count := count + 1 }) }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { let mk = () => () => { count := count + 1 }; mk()() }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { let f = () => { count := count + 1 }; f.call(null) }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { let f = () => { count := count + 1 }; let g = () => { count := count + 2 }; (count > 5 ? f : g)() }
+  <p>{count}</p>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+import { run } from "./store"
+export default component App() {
+  source count := 0
+  effect (count) { run(() => { count := count + 1 }) }
+  <p>{count}</p>
+}
+```
+
+A callback given to JavaScript where its declaration does not say `handler`: nothing says it runs later.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { return () => { count := count + 1 } }
+  <p>{count}</p>
+}
+```
+
+The cleanup runs before the next run, for the same change: a value it computes from the effect's input is the loop.
+(A constant it writes there rests: S-check-2's program.)
+
+One object under two paths (R3-2). The path rule compares what is read and what is written by their paths, and two
+paths can name one place:
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source st := { cur: { n: 0 }, rows: [{ n: 0 }] }
+  effect (st.cur.n) { st.rows[0].n := $0 + 1 }
+  <button onClick={() => { st.cur := st.rows[0] }}>{st.rows[0].n}</button>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source rows := [{ id: 1, n: 0 }]
+  source sel: { id: number; n: number } | null := null
+  effect (sel?.n) { rows[0].n := rows[0].n + 1 }
+  <button onClick={() => { sel := rows.find((r) => r.id == 1) }}>{rows[0].n}</button>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+import { createStore } from "./store"
+export default component App() {
+  [s, setS] = createStore({ cur: { n: 0 }, rows: [{ n: 0 }] })
+  effect (s.cur.n) { setS((d) => { d.rows[0].n := d.rows[0].n + 1 }) }
+  <button onClick={() => { setS((d) => { d.cur := d.rows[0] }) }}>{s.rows[0].n}</button>
+}
+```
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+import { makeCart } from "./store"
+export default component App() {
+  [cart, setCart] = makeCart()
+  effect (cart.total) { setCart((d) => { d.qty := d.qty + 1 }) }
+  <p>{cart.qty} {cart.total}</p>
+}
+```
+
+A store JavaScript made may hold a getter, a field that is every field it reads: its paths are compared only where the
+module writes the state out (`createStore({ … })`).
+
+```rx
+-- accept
+import { later, createStore } from "./store"
+export default component App() {
+  source count := 0
+  source st := { cur: { n: 0 }, rows: [{ n: 0 }], open: false }
+  [s, setS] = createStore({ query: "", page: 1 })
+  effect (count) { later(() => { count := count + 1 }); let stop = later(() => { count := count + 1 }); let unused = () => { count := count + 1 } }
+  effect (st.open) { return () => { st.open := false } }
+  effect (st.cur.n) { st.rows[0].n := $0 + 1 }
+  effect (s.query) { setS((d) => { d.page := 1 }) }
+  <button onClick={() => { st.cur := { ...st.rows[0] } }}>{st.rows[0].n}</button>
+  <button onClick={() => { st.rows := st.rows.filter((r) => r.n >= 0) }}>keep</button>
+  <button onClick={() => { st := { ...st, open: true } }}>open</button>
+}
+```
+
+What settles stays: a callback its declaration calls a `handler`, a closure that is bound and never named, a cleanup
+that writes a constant, a copy of a row under the second path, a list written back with its own rows, a store whose
+state the module writes out read and written at two of its paths.
+

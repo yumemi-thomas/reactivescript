@@ -197,3 +197,96 @@ export default component App() {
 
 What the program made is its own to change: a copy of a list (not its rows), a deep copy, a list written out. A JS
 object's `push` is its own method where an equation names it, and where a source's type says what it holds.
+
+*Default-deny (2026-11-30, the third review's R3-7).*
+
+The second review's eight spellings were closed one by one, and the third found five more: a row spread, an `entries`
+pair, a conditional, a fn of the module, a closure. The rule no longer lists what hands a row out: every expression
+says what its value may hold of the state, and what no rule proves the program's own is the state's (02 W-1a,
+*Default-deny*; `ref/spellings.ts` writes one mistake through some 1,600 forms). Each variant below was accepted.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let last = { ...todos[0] }; last.tags.push("x") }}>{todos[0].tags.length}</button>
+}
+```
+
+A row spread: the record is new, its `tags` is the row's.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source byId := { a: { tags: ["a"] } }
+  <button onClick={() => { let pairs = Object.entries(byId); pairs[0][1].tags.push("x") }}>{byId.a.tags.length}</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let t = todos.length > 0 ? todos[0] : null; if (t) { t.tags.push("x") } }}>{todos[0].tags.length}</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+fn first(xs: { tags: string[] }[]): { tags: string[] } { xs[0] }
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { first(todos).tags.push("x") }}>{todos[0].tags.length}</button>
+}
+```
+
+A fn of the module answers what its body does, read with what the call gives it.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let pick = () => todos[0]; pick().tags.push("x") }}>{todos[0].tags.length}</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let add = (xs) => { xs.push("x") }; add(todos[0].tags) }}>{todos[0].tags.length}</button>
+}
+```
+
+A closure that changes what it is given, given the state.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let acc = []; for (const t of todos) { acc.push(t) }; acc[0].tags.push("x") }}>{todos[0].tags.length}</button>
+}
+```
+
+A list of the program's own that the rows were put into holds the rows.
+
+```rx
+-- accept
+export default component App() {
+  source todos := [{ id: 1, n: 0, tags: ["a"] }]
+  source out: number[] := []
+  <button onClick={() => {
+    let last = { ...todos[0], tags: [...todos[0].tags] }; last.tags.push("x")
+    let pick = () => ({ id: 2, n: 0, tags: ["b"] }); pick().tags.push("y")
+    let add = (xs: string[]) => { xs.push("z") }; add([...todos[0].tags])
+    let ids: number[] = []; for (const t of todos) { ids.push(t.id) }; ids.reverse()
+    out := todos.reduce((acc: number[], t) => { acc.push(t.id); return acc }, [])
+    let parts = "b,a".split(","); parts.sort()
+    todos := [...todos, last]
+  }}>{todos.length}{out.length}</button>
+}
+```
+
+What a rule proves the program's own stays its own through the same forms: a copy all the way down, what a closure
+made, a list of primitives, `reduce`'s own accumulator.
+

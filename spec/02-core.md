@@ -565,6 +565,84 @@ Function application `f(e…)` covers both language functions and FFI imports;
   as before: a prop or an equation typed `any`, and a fn of another
   module. `scenarios/S-mutation-rows.md` (the program is the written
   forms, on every runner; each rejected variant was accepted before).
+  *Default-deny (2026-11-30, from the third review's R3-7) — decided.*
+  Three reviews each closed the spellings they listed of one mistake — a
+  row of the state reaches a mutating method — and the next found more:
+  the turn of a loop; then `forEach`, `find`, `filter`, `at`, a copy
+  written back; then a row spread (`{ ...todos[0] }.tags.push(x)`), an
+  `Object.entries` pair, a conditional, a fn of the module, a closure —
+  five accepted, five writes lost on all four runners. A rule that lists
+  what hands a row out is a list of the spellings someone thought of. So
+  the question is asked the other way round. Every expression says **what
+  its value may hold of the state, and where** — the object reached from
+  it by some steps may be the object a source (a prop, an equation, a
+  provision) holds at some path — and an expression no rule names says
+  "whatever anything it was made from holds, anywhere in it". What is the
+  program's own to change is what a rule *proves*:
+  - a list or a record written out is new; its items and fields are what
+    is written there (a field written after a spread is the field);
+  - a copy one level deep is a new container of what the copied one held
+    — a spread, an object rest, `slice`, `filter`, `concat`, `flat`,
+    `toSorted`, `toReversed`, `toSpliced`, `with`, `Array.from`,
+    `Object.values`, `Object.entries`, `Object.fromEntries`,
+    `Object.groupBy`, and `map` (a new list of what its callback answers
+    for each row); `sort`, `reverse`, `fill`, `copyWithin` answer what
+    they were called on; `find`, `findLast`, `at`, `pop`, `shift` an item
+    of it; `reduce` what it starts from and what its callback answers;
+  - a function the module's text holds — a fn, an action that answers at
+    the call, a closure under whatever names it (a local, a field or an
+    item of what is written out, an arm of a choice, what such a function
+    answers, `.call`, `.apply`, `.bind`) — answers what its body does,
+    read with what the call gives it; its parameters are what the call
+    gave, a callback's are the rows the method hands it, and a closure
+    written among the arguments of any other call of the module's own
+    code may be handed whatever that call holds;
+  - a local is what it was bound to *and what the rest of its block puts
+    into it* (`acc.push(row)`: `acc` holds the row);
+  - a primitive is nothing (an operator's result, a template, what
+    `JSON.parse` answers is new all the way down, and the methods of plain
+    data that answer a primitive or a list of primitives — `join`,
+    `split`, `indexOf`, `includes`, …: R-io-3d's closed list);
+  - what JavaScript answers is JavaScript's — an import, a declared
+    result, a method of one: its declaration's to say (MO-10b), and what
+    it was *lent* of the state is behind the development build's guard
+    (`__rt.lendState`, MO-10i: a change to it throws, naming the fn). That
+    is where the static rule ends and the run-time one begins; a fn
+    imported from another `.rx` module has no such guard, and what it
+    answers holds whatever it was given.
+  Anything else — a method no list names, a built-in the list does not
+  have, a callee that is not the module's text, a body too deep to read —
+  holds what it was made from. Then the rule: a mutating method called on
+  what may be the state's is `MUTATION_IN_PLACE` — for what a **source**
+  holds unless something says it is no list (its type, or what it was
+  first given, written out: a source holds data, and data has no other
+  method of these names; this is the N5 decision, no longer only for a
+  path written out), for what a prop or an equation holds where something
+  says it is one (`router.push("/a")` stays a JS object's own method). A
+  fn or a closure of the module that changes its parameter in place is
+  refused where it is called with the state's, at the path it changes
+  (`(r) => { r.tags.push(x) }` given a row).
+  *What it costs, measured.* Every program of the scenarios and the
+  examples through the reference checker before and after
+  (`ref/census.ts`: 1838 programs, 900 with no error before): none newly
+  refused by this rule but one, by the N5 ruling it already stood under —
+  S-check-3's accepted `source held: any := { reverse: … }` with `held :=
+  h => h.reverse()`: a source typed `any` is refused the mutating methods
+  (N5), and the updater's parameter was a spelling that ruling had missed;
+  the variant now types the source (`{ reverse: () => any }`), which is what lets it be. The third
+  review's 19 correct copy-change-write-back programs stay accepted, and
+  `ref/spellings.ts` holds both sides: 1,633 generated programs that reach
+  a row through 65 ways to come by one and 18 ways to hand a value on,
+  each refused by both checkers with the same words — 1,075 of them were
+  accepted at 92911b63 — and 125 programs that do the same to what is the
+  program's own (a copy all the way down, a literal, a JSON round trip),
+  each accepted. *Not covered, and said:* a closure given to another
+  `.rx` component as a prop and called there with that component's state
+  (its parameter is whatever its caller gives; the caller is another
+  module); a JS fn given a *local* that names the state, not the state's
+  own path (the emitter lends `todos` and `props.x`, not `let t =
+  todos[0]`); a Map's and a Set's method names on what nothing says is
+  one, as ruled above. `scenarios/S-mutation-rows.md`.
 - **W-2 (No writes in reactive scope).** Reactive scope has no statement
   position; a bare `x := e` there (without `source`) is a parse error, not a
   semantic one.
@@ -750,6 +828,105 @@ Function application `f(e…)` covers both language functions and FFI imports;
   stops the loop with "Potential Infinite Loop Detected" — and an action
   imported from another `.rx` module, whose signature says what it is and
   not what it writes. (S-effect-paths.)
+  *Default-deny (2026-11-30, from the third review's R3-6) — decided.*
+  The run was read by what the checker saw it call, and each review found
+  another way to call: an action, a closure, a store's setter (F1); a
+  second local, a record, a list, an Array's method (N4); then the
+  mapping function of `Array.from`, a reviver, a replacer, a closure a
+  closure answers, `.call`, a choice between two closures (R3-6) — six
+  accepted, six loops on every runner. The reading is turned round, as
+  W-1a's is. **A function the apply mentions runs within the run, unless
+  it is where a declaration says it runs later.** Mentioned: a closure
+  written there, a local bound to one, an action of the module, a name of
+  the block bound to a closure or to what holds one — called, given as an
+  argument, kept in what is passed on, an arm of a choice, the receiver of
+  `.call`. What it answers runs too (a function a called function answers:
+  nothing says it is kept). Proven later, and so no part of the run:
+  - an argument where the callee's declaration marks the parameter
+    `handler`, or the field of an options record that is one (09 MO-10g:
+    "called when its event happens" — the word a timer's, a listener's and
+    a subscription's callback already carries: `export fn every(ms:
+    number, f: handler () => void): () => void`), and what the language's
+    `onSettled` and `onFlush` are given;
+  - a closure that is only bound (`let f = () => { … }`) and a record or a
+    list written out that is only bound (`let o = { f: () => { … } }`):
+    they run where they are named or reached (`f()`, `o.f()`, `later(f)`
+    is the handler's case), and a container whose whole value goes
+    anywhere runs what it holds;
+  - nothing else. A callback given to JavaScript with no declaration, or
+    at a parameter its declaration types a function and does not call a
+    handler, counts as called: whether `run(f)` calls `f` now is the
+    library's to say, and "no declaration says it" (the 2026-11-29 text)
+    was the hole — `Array.from`, `JSON.parse`, `replace` are JavaScript's
+    own, and every one of them calls now.
+  *The cleanup.* What the apply answers is run before the next run, for
+  the same change: a part of every run but the first. A write it makes of
+  a value computed from the effect's input (`return () => { n := n + 1
+  }`) is the loop, and refused; a primitive constant it writes there
+  (`return () => { n := 0 }`, S-check-2's program) is equal the second
+  time and rests (W-3) — the ruling of 2026-10-23 said "its cleanup stays
+  legal" of both, and the first loops. A call the apply answers
+  (`return every(ms, () => { … })`) is computed now; its callback is where
+  the declaration puts it.
+  *What it costs, measured.* `ref/census.ts`, 1838 programs, 900 with no
+  error before: three modules of the examples were newly refused, and each
+  is the rule working as written, not a spelling: a timer's or a
+  listener's callback that writes what its effect reads, given to a JS fn
+  whose declaration was not there to say `handler` — `examples/rx-std`'s
+  `presence` (`frame`, typed by a `.d.ts` alone: it has a `.d.rx` row
+  now) and `timer`, and `examples/rx-packages`' Kobalte tooltip (`every`,
+  `after`, `onDocument` of `@reactivescript/std`, which says `handler` of
+  each, read here without its install: each of the three packages now
+  carries the package's own rows in `rx-types/`). With the word they are
+  accepted as before; an undeclared helper (`import { every } from
+  "./util.ts"`, the second review's control e19) is refused until its
+  parameter is declared `handler`, and the message says so. The
+  generative test: 644 programs that hold a function writing the effect's
+  input in 14 ways and run it in 46, each refused by both checkers (410
+  were accepted at 92911b63), 168 more through a second effect (C-3b), and
+  beside them 630 that write a source the effect does not read and 52
+  where a declaration says later, each accepted.
+  *One object under two paths (2026-11-30, from the third review's
+  R3-2).* "A place is a path" compared what is read and what is written by
+  their paths, and two paths can name one place (06 ST-2: a shared object
+  notifies readers through either name): `st.cur := st.rows[0]` in a
+  handler, and `effect (st.cur.n) { st.rows[0].n := $0 + 1 }` then loops
+  — refused by the whole-value rule, accepted by the path rule, and the
+  same in a JS store (`setS((d) => { d.cur := d.rows[0] })`) and across
+  two sources (`sel := rows[0]`). So every value the module gives the
+  state is read for what it holds of the state (W-1a's reading, above): a
+  source's first value, each write, what an updater answers, each write of
+  a store's draft. A place given what another place holds — or may hold:
+  the reading is default-deny — is *linked* to it, unless it is that very
+  place: a copy written back keeps each thing where it was (`rows :=
+  rows.filter(…)`, `rows := [...rows, x]`, `form := { ...form, q }`,
+  `rows[i] := { ...rows[i], done }`), and two copies of one list in one
+  container do not (`[...xs, ...xs]`). Two places given one thing that is
+  not the state's (a prop, a list written out and named) are linked to
+  each other. A primitive is no object: a path its type, or what is
+  written there, says holds one links nothing (`sel := rows[0].id`). A
+  write then feeds a read when their paths meet (as before) **or** when
+  the read's place reaches the write's through the links, a path below a
+  linked place being the same path below the other. The message names the
+  two places and the line that put the one under the other. What stays
+  accepted, measured: the second review's N1 programs (e09, e10, e23, the
+  store reading one field and writing another), two rows by their literal
+  index (x45), and in the generative test 142 programs that put a row
+  under a second path refused beside 19 that put a copy there, or write a
+  list back, accepted.
+  *A store JavaScript made.* A store's paths are compared only where the
+  module writes the state out — `createStore({ query: "", page: 1 })`,
+  the list or the record written as the call's first argument, and as far
+  down as it is written: below a field JavaScript made, the place is that
+  field. A store that a JS module made (`makeCart()`) may hold a getter
+  (`get total() { return this.qty * this.price }`: Solid's documented
+  derived field), a field that is every field it reads under no path the
+  module sees; it is compared whole, as before N1. *Not covered, and
+  listed* (`spec/archive/known-limits-2026-11-29.md`, R4): an accessor
+  property inside plain data JavaScript handed a **source** (`source cart
+  = await loadCart()`): comparing every source that was given a JS value
+  whole would refuse N1's programs for all fetched data.
+  (S-effect-paths, S-check-2.)
 - **C-3b (Effects that feed each other) — 2026-11-29.** Effects whose runs
   feed each other's compute halves — the apply of one writes (as C-3 counts
   writes) what the compute half of the next reads, directly or through the
