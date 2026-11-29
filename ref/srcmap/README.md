@@ -25,8 +25,9 @@ positions (line ends, a byte-order mark) and one mapping of a write's target. Th
 An identifier of the output **names a `.rx` declaration** when it is a `.rx` name as the crate renames it (`v$x`, `V$X`,
 `w$x`, `c$`, `g$`, `p$`, `r$`, `a$`, `i$`, `n$`, `sf$`, `up$` + a name the module declares), an import's own name
 (`createStore` in `import { createStore as w$createStore }`), a member of a component's props named in its props type
-(`v$props.title`), or a key of the object a component is applied to (`V$Row({ go })`, `_$createComponent(V$Row, { go })`;
-not `children`, which is made from the element's content). What a module declares is read from ref/'s parser: components,
+(`v$props.title`), or a key of the object a component the module names is applied to (`V$Row({ go })`,
+`_$createComponent(V$Row, { go })`; not `children`, which is made from the element's content, and not a key of Solid's own
+`Show`, `For`, `Errored`, …, which are the lowering of `if`, `for`, `errored`, no `.rx` application). What a module declares is read from ref/'s parser: components,
 sources, equations, fns, actions, `let`s, a loop's name, imports, parameters, a component's props. A plain identifier is
 Solid's or the runtime's (`({ e, t, a }, _p$)`) and is not counted.
 
@@ -36,8 +37,17 @@ Each such identifier is looked up in the module's map (the last segment at or be
 - **wrong** when that line does not;
 - **missing** when its output line has no segment before it.
 
-The crate's maps carry lines, not columns (`emit.rs` `lower_view`: each token is put at its line's indentation), so the
-rule holds a line; `exact` counts the identifiers that also land on the name's own column.
+A namespace's member (`V$Select$Root`) is held on a line that writes `Select.Root`, or on the `import * as Select` that
+binds it. The crate's maps carry lines and columns (2026-11-29, rsvelte P4: `emit.rs` `lower_view` puts each token at the
+line and UTF-16 column of the `.rx` offset it was lowered from), so beside the line the rule counts `exact`, the
+identifiers that also land on the name's own column; each lane's count of the others (on their line, off their column) is
+held like a unit's (`maps #columns`, `app #columns` in the list): a map that loses its columns fails as one that loses
+its lines.
+
+**Not counted, by design** (each lane's summary says how many): in maps and app, the names Solid's SSR props hoisting
+declares again inside a getter it moves (`const v$x = this[_m$]`: Solid writes them at no position, `ssr/props.rs`, so no
+map of ours can place them); in project and store, the prelude's names imported once in a projection's first line
+(`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module.
 
 ## The lanes
 
@@ -60,29 +70,33 @@ that now passes fails the run: `--record` after a change that moves a count, and
 
 ## On this tree
 
-913 programs, 218 modules of `examples/` and `bench/`; 2,234 units fail, all listed.
+917 programs, 218 modules of `examples/` and `bench/` (tree `40a4eac5` and the positions work on it, 2026-11-29); 374
+units fail, all listed (2,239 before).
 
-| lane | checked | identifiers | ok | of them on the column | wrong | missing |
-| --- | --- | --- | --- | --- | --- | --- |
-| maps | 4,986 module × target × build | 158,626 | 98,514 (62.1%) | 7,020 | 11,018 | 49,094 |
-| app | 1,494 | 114,086 | 70,796 (62.1%) | 6,156 | 9,632 | 33,658 |
-| project | 1,252 projected files (325 `.d.rx` projections not measured) | 47,733 | 44,479 (93.2%; 286 in a range) | — | 0 | 3,254 |
-| store | 215 modules (3 not measured: ref/'s parser refuses them) | 24,142 | 22,965 (95.1%; 156 in a range) | — | 0 | 1,177 |
-| runtime | 9 cases | 9 frames | 4 | — | 5 | 0 |
+| lane | checked | identifiers | ok | of them on the column | wrong | missing | by design |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| maps | 5,010 module × target × build | 151,730 | 150,708 (99.3%) | 60,691 | 514 | 508 | 3,866 |
+| app | 1,494 | 110,645 | 110,212 (99.6%) | 64,616 | 256 | 177 | 2,339 |
+| project | 1,258 projected files (327 `.d.rx` projections not measured) | 47,577 | 47,161 (99.1%; 287 in a range) | — | 0 | 416 | 209 |
+| store | 215 modules (3 not measured: ref/'s parser refuses them) | 24,106 | 24,054 (99.8%; 156 in a range) | — | 0 | 52 | 30 |
+| runtime | 9 cases | 9 frames | 9 | — | 0 | 0 | — |
 
-The crate's own projection checks: 65,217 mappings, 0 unverified, 0 misplaced.
+Before the positions work (`03457f88`, the same rule but for what is by design, which counted as missing): maps 100,059
+ok of 159,196 (62.9%; on the column 7,062), 10,797 wrong, 48,340 missing; app 71,063 of 114,197 (62.2%; 6,156), 9,581,
+33,553; project 44,507 of 47,764 (93.2%), 3,257 missing; store 22,965 of 24,142 (95.1%), 1,177 missing; runtime 4 of 9.
 
-By kind (maps lane, ok / wrong / missing; `run.mjs` prints every lane's): source 41,154 (21,014 / 2,842 / 17,298), param
-20,254 (13,094 / 2,610 / 4,550), eq 18,998 (12,554 / 682 / 5,762), component 18,488 (14,646 / 494 / 3,348), import 15,670
-(9,790 / 1,632 / 4,248), props 12,044 (6,396 / 196 / 5,452), attr 6,622 (6,028 / 544 / 50), prop 6,318 (1,656 / 38 /
-4,624), context 4,932 (3,912 / 40 / 980), action 4,640 (3,842 / 56 / 742), fn 2,770 (1,850 / 226 / 694), error 1,858,
-mfor 1,774 (1,308 / 0 / 466), let 1,698 (236 / 1,240 / 222), catch 914 (358 / 296 / 260), server 336, refresh 90, for 42
-(0 / 42 / 0), provide 24 (24 / 0 / 0).
+The crate's own projection checks: 67,884 mappings, 0 unverified, 0 misplaced.
+
+By kind (maps lane, ok / wrong / missing; `run.mjs` prints every lane's): source 40,058 (40,058 / 0 / 0), param 20,217
+(20,193 / 24 / 0), eq 18,266 (18,254 / 6 / 6), component 18,202 (17,974 / 85 / 143), import 14,940 (14,572 / 202 / 166),
+props 11,570 (11,330 / 150 / 90), prop 6,318 (6,228 / 0 / 90), context 4,884, action 4,636, attr 2,817 (2,773 / 37 / 7),
+fn 2,718, mfor 2,087, error 1,856 (1,850 / 6 / 0), let 1,719, catch 926, server 360, refresh 90, for 42, provide 24 (all
+ok but where a count is given).
 
 ## Findings
 
-Not fixed here. Each is in `expected-failures.json` under its code. The causes of F1–F3 are read from the code
-(`compiler/src/oxc.rs`, `emit.rs`); a cause marked *guess* is not shown.
+Found on `b64daee1` and fixed on 2026-11-29 (the positions work, `spec/archive/positions-2026-11-29.md`) but for what each
+says is left; the counts in each title are the ones found. Each left is in `expected-failures.json` under its code.
 
 A program that shows F1, F2 and F3 at once (`rxc app f.rx --target dom`; `→` the `.rx` line each output line maps to):
 
@@ -131,6 +145,16 @@ A program that shows F1, F2 and F3 at once (`rxc app f.rx --target dom`; `→` t
   line; `V$Badge` (`.rx` line 28) maps to `<CartProvider>` (27). The same as F2, for markup.
 - **F5 — other wrong lines (280 in maps, 2 in app):** what F2 and F4 do not classify (a declaration whose first line
   does not end in an opener).
+- **Fixed (2026-11-29).** Every node of the program handed to Solid's compiler that is lowered from the tree records the
+  `.rx` offset it was lowered from (`oxc::Build::places`): each statement of a body its own (F2), each expression
+  (`E::At`, and the name that leads it, since a generator maps a call where its arguments open: F1), an element's tag and
+  attribute, a parameter, a caught error's name, the imports and an import's stand-ins (F3), a fn's tail, a block's view,
+  a dependency's exports, a provision, the conformance table; `lower_view` writes each token at that offset's line and
+  column (F0). Left: F1 508 / 177 (a generated test of a view prop, `typeof v$props.children === "function"`; a component
+  application's object Solid writes on its own line), F2 243 / 67 (a typed catch's rethrow and the prologue of a
+  component's function, `function V$X(v$props)`, whose props are named on later lines), F4 267 / 185 (Solid's SSR class
+  of a component's children, `new _P$3(__rt, V$Badge, V$Shelf)`, one line for children written on several), F3 4 / 4,
+  F5 4 / 4.
 - **F0 — no columns.** By design of `lower_view` (CP-1c): of 98,514 identifiers on the right line, 7,020 are at the
   name's column (those first on their line). A debugger steps by line; a stack trace's column is the line's indentation.
 
@@ -148,18 +172,22 @@ misplaced); what they leave out:
 - **P1 — a component's closing tag (75 / 4):** `</Root>` is unmapped where `<Root>` is mapped.
 - **P6 — an error type (45 / 6):** `export type NotFound = NotFound$;`.
 - **P0 — other (125 / 13):** `<Select$Listbox />`-style parts, `const shown = __.eq(props.children, true)`.
+- **Fixed (2026-11-29):** P3 (the alias names the source's declared name again, `Code::again`), P2 (the mount's tag is the
+  default component's declared name, MO-1c's view spanned where the component is), P5's re-exports (`export { … } from`),
+  P1 after named render props; P5's prelude names are by design (above). Left: P4 155 / 33, P0 126 / 13, P5 52 (the
+  re-export of a name a plain import binds too, and a JS module's import with no declaration), P6 45 / 6, P1 38.
 
-The runtime cases (`cases/`, each with its `case.json`):
+The runtime cases (`cases/`, each with its `case.json`; `got` on 2026-11-29, after the positions work):
 
 | case | runtime | what | want | got |
 | --- | --- | --- | --- | --- |
-| `lend-refused` | server | MO-10i: `reverseIt(d.items)`, a JS fn whose parameter is not `draft`, changes its copy (DEV) | `main.rx:8` | `main.rx:6` (F2) |
-| `lend-refused-web` | browser | the same | `main.rx:8` | `main.rx:6` (F2) |
+| `lend-refused` | server | MO-10i: `reverseIt(d.items)`, a JS fn whose parameter is not `draft`, changes its copy (DEV) | `main.rx:8` | ok (was `main.rx:6`, F2) |
+| `lend-refused-web` | browser | the same | `main.rx:8` | ok (was `main.rx:6`, F2) |
 | `helper-in-equation` | server | a one-line equation's helper throws | `main.rx:5` | ok |
-| `helper-in-multiline-equation` | server | the throw on the third line of an equation | `main.rx:7` | `main.rx:5` (F2) |
-| `helper-in-action` | browser | the throw in an action's second statement (an action does not run on the server, SV-2) | `main.rx:8` | `main.rx:6` (F2) |
+| `helper-in-multiline-equation` | server | the throw on the third line of an equation | `main.rx:7` | ok (was `main.rx:5`, F2) |
+| `helper-in-action` | browser | the throw in an action's second statement (an action does not run on the server, SV-2) | `main.rx:8` | ok (was `main.rx:6`, F2) |
 | `duplicate-key-init` | browser | ST-4d: DUPLICATE_KEY reported where a keyed source is created | `main.rx:7` | ok |
-| `duplicate-key-write` | browser | ST-4d: reported for a handler's second statement's write | `main.rx:11` | `main.rx:9` (F2) |
+| `duplicate-key-write` | browser | ST-4d: reported for a handler's second statement's write | `main.rx:11` | ok (was `main.rx:9`, F2) |
 | `hot-failed` | browser | 14 DEV-3f: the replacement (`next.rx`) fails as it runs; the error reported names its line | `next.rx:7` | ok |
 | `no-api` | server | MO-8c: a call of `./api` with no api given, reported in a development build | `main.rx:6` | ok |
 
@@ -184,3 +212,13 @@ over every lane, on the tree the list was recorded on:
   70,796 → 20,098), and 9 of 9 runtime cases (4 NEW FAILURE, 5 CHANGED frames).
 
 The same copy with no plant: 0 differences.
+
+Again on 2026-11-29, for the maps that carry columns (a copy of `compiler/` at the positions work, `emit.rs` with two
+plants behind `PLANT`, the list recorded on the same tree; the copy removed after):
+
+- `PLANT=column` (every expression placed one byte after its start): 2 differences, `maps #columns` 89,981 → 135,631 and
+  `app #columns` 45,596 → 94,168 (lines unchanged: what the list held before the columns were held, and what a check of
+  lines alone cannot see); `compiler/tests/positions.rs` fails at a call's column (6:24 for 6:23).
+- `PLANT=stmt` (each statement placed where it ends): 17 differences (15 units, both column counts; maps wrong 514 →
+  572); positions.rs fails at an action's first write (5:16 for 5:2).
+- No plant: 0 differences, and positions.rs passes.

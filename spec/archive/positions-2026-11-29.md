@@ -1,0 +1,195 @@
+# One position type, and source maps that are right (2026-11-29)
+
+rsvelte's P4 — a position is a UTF-8 byte span, everywhere; a line and a column are computed only when something is
+printed — taken for the crate (item 6 of `spec/archive/rsvelte-architecture-2026-11-28.md`, stages 1 and 3), and the
+lowered module's source map built from the spans (the findings of `ref/srcmap/README.md`). Item 6's stage 1 had stalled on
+project.rs's ~50 line reads and on nodes that had a line and no span; both are done here, by threading the module's line
+index to every reader rather than storing a line per node. Stage 2 (a diagnostic placed on the expression it is about) is
+not done: diagnostics are byte-identical, as asked.
+
+## What changed
+
+| commit | what |
+|---|---|
+| stage 1 | `ast::LineIndex` (the line ends 11 CP-8h counts, built once by the parser) is `Program::lines`; no node of the typed tree stores a line. Readers compute it: json.rs (the JSON tree still writes `line`), the checker (`Checker::lines`, per module), the emitter, the projection, the loader, infer.rs, serve.rs |
+| stage 1 | a `.d.rx` row (`JsDecl`, 8 kinds) holds its `Span`, not its line; an import's `(usize, usize)` and a host's `(usize, usize, usize)` offsets are the one `Span` too (the host's tree a second, `tree`) |
+| stage 3 | the lowered module's source map from spans, with columns (below) |
+| projection | the projection maps what it writes again (P1, P2, P3, P5); ref/srcmap holds columns and knows what is unmapped by design |
+| records | `scripts/structure.json`, the srcmap list after the rebase onto 40a4eac5 |
+| one parse | an editor's load parses a module once where the strict parse accepts it |
+| containers | a JSX expression container is positioned before what it holds (a quadratic scan in Solid, found by timing) |
+
+**Line fields removed: 24.** The 12 `Decl` variants' `line: usize`, `Stmt::line`, `Markup::line`, `ExprKind::StyleMap`'s
+`line`, the parser's `Pat::Name::line`, and the 8 `JsDecl` kinds' `line` (with `Decl::line()` now `line(&LineIndex)`).
+Kept as computed values, and why: `Diagnostic::line` (an output; stage 2 would make it a span), the checker's `self.line`
+and the plan, symbol and fact structs' `i64` lines (what a diagnostic is placed on, CN-1a line-precise; they are
+computed from spans where they are taken), `signature.rs`'s `Hosted::line` (a number written in a printed signature's
+text, not a position), the JSON tree's and `--json`'s `line` (a contract with `ref/` and editors, computed when written).
+
+## Decisions
+
+**Where the line index lives.** On the program (`Program::lines`, an `Arc<LineIndex>`), handed to what reads a line — a
+`Checker` takes it in `run`, the emitter in `begin_module`, the projection in `Proj`, a free function as a parameter.
+Rejected: rustc's global offsets (one `BytePos` space for every file, so a span alone finds its file and line) — every
+consumer of a span here (the projection's mappings, the content mapper, serve's ranges, Solid's spans) is a file-relative
+offset, and each would need a conversion; and a side table of lines by `NodeId`, which is the stored line again by
+another name. A pass that copies a node across modules would read the wrong file's lines; none does (the loader's rewrites
+and the emitter's copies stay in their module), and every comparison below would show it.
+
+**Markup that has no line.** The reference's AST gives text no line; markup a pass makes (the loader's render-prop
+`view`) has none either. So `Markup::line(&lines)` is `None` for text and for `Span::NONE`. The one node that had a line and
+no span — the element a module's default component is shown as (MO-1c), which the parser makes — now has the component's
+span: its line is the component's, as it was, and the projection maps its tag to the component's name (P2).
+
+**A binding's identity.** `scope_facts` keyed a binding `name@line` (MO-10i's draft callbacks, MO-11c's mentions); it is
+`name@offset` now — where the declaration or `let` starts. Two bindings of one name on one line were one key before (a
+sibling component's local on the same line); they are two now. No program in the corpus has that (every comparison below
+holds), and the offset is what the comment says the key is: a binding, not a spelling.
+
+**Two lines that disagreed with a span, decided in both parsers.** (1) A declaration starts at its `export`: with `export`
+and the declaration on two lines (`crate.ts --text` inserts such line breaks), the crate's and ref's stored line was the
+inner word's while the span starts at `export` — the base's own CP-8 span check reported each (8 programs of 12,299). The
+line is now the span's; `ref/src/parse.ts` takes the line before `export` (and `export default`). (2) A destructuring
+`let`'s names: ref gave every name the statement's first line ("a destructuring's statements share its line") while the
+crate's statement span is the name's (and the projection's ranges map the name: giving the statement the `let`'s span
+moved 1 range in 672 file calls, `sequential-awaits`). Each name is now on its own line in both, as a destructuring
+*declaration*'s equations already were; the same for single-line patterns, which is every pattern in the corpus.
+
+**Source maps: keep the layout, record places.** The program handed to Solid's compiler keeps its counter layout — Solid's
+SSR props hoisting reads source order as meaning (`ssr/props.rs`), so a node's span must be its print position, not its
+`.rx` offset. Each position now records the `.rx` *offset* it was lowered from (`oxc::Build::places`), and `lower_view`
+writes each token at that offset's line and UTF-16 column (what a browser counts). Columns: **yes** (srcmap F0) — rsvelte
+and oxc emit them, a stack trace's column is then the expression's, and the only cost is the map's size.
+
+**What gets a place.** `E::At(offset, e)` and `S::At(offset, s)` carry it; `expr()` puts every expression lowered from
+the tree at its span's start, `stmts()` every statement at its own (F2), the module's JS imports and an import's
+stand-ins (`__rt.api`, `jsError`, an error class's `g$`) at their declaration (F3). Rejected: a position field on each `E`
+variant — the emitter builds `E` in ~80 places, and the wrapper is seen through only where the emitter inspects what it
+built (`E::bare`, `strip_return_null`). oxc's generator maps a call where its arguments open and an arrow where its body
+starts, so a name that leads a placed expression (`v$x()`, `v$props.title`, `v$a() + 1`) is given the same place
+(`Build::lead`), and a parameter the place of what it is a parameter of. An element's tag is at its offset + 1 (the
+parser's elements start at `<`, spans.rs holds the tag after it); an attribute is where its value is.
+
+**A quadratic scan, found by timing.** Solid reads the layout between an expression container's start and its
+expression's for a static marker (`marker_between`); with expressions positioned and containers not, each attribute and
+child read the layout from 0 — u600's compile went 507 → 796 ms. Containers are positioned just before what they hold.
+
+**What the check counts.** The srcmap rule is unchanged but for: each lane's identifiers on their line and off their
+column are held (`maps #columns`, `app #columns`), so a map that loses its columns fails as one that loses its lines (the
+`column` plant below would pass the check otherwise); by design and not counted — Solid's SSR props hoisting declares
+each captured name again in the getter it moves (`const v$x = this[_m$]`, at no position: no map of ours can place it),
+and the prelude's names imported in a projection's first line; the keys of Solid's own `Show`, `For`, `Errored` are no
+application of a `.rx` component (they are the lowering of `if`, `for`, `errored`); a namespace member `Select$Root` is
+held on a line that writes `Select.Root` or imports `Select`.
+
+**The projection.** `type __w_x = typeof x` maps `x` onto the declared name again (`Code::again`: placed by the leaf, so
+names_misplaced, which refuses one name found twice in one node, holds); the entry's mount `<App />` maps its tag onto the
+default component's name; a re-export's names are mapped as its import's; a closing tag after named render props is.
+
+**One parse.** `load_modules_recovering` (what `rxc check` and `rxc serve` read) parsed each module recovering (two
+passes) and `check_past_broken` parsed it again strictly: three parses for a module that parses. The loader parses
+strictly first and keeps that tree — the editor's parse of an accepted module is the same tree, which `rxc conform`
+holds on every program crate.ts runs — and parses recovering only where the strict parse refuses, keeping the refusal
+(`ModuleSet::strict_errors`) for `check_past_broken`.
+
+## Measured
+
+Trees: the work was done on 03457f88 and rebased onto 40a4eac5 (the other agent's MO-6g, mutants and W-1a fixes); the
+final comparisons and timings are against 40a4eac5's rxc, the earlier ones against 03457f88's. Solid `solid-js 2.0.4 (next
+@ caba92a)` (ref/SOLID_NEXT), rustc 1.99.1, Node 26.13.0, Apple M4 Pro, release builds. Each result written to a file and
+read whole.
+
+**Output identity.** A comparing rxc (installed as `compiler/target/cmp/rxc`, so `ref/crate.ts` with `RX_PROFILE=cmp
+RX_BUILT=1` sends every request to the base and the new binary and keeps the new answer; stdout, stderr and status byte
+for byte; from stage 3 on, the maps and the projection's `mappings`, `ranges`, `of` and `names` left out of both):
+
+| set | calls | differences |
+|---|---|---|
+| the 9 crate.ts modes (1,757, 1,757, 1,757, 857, 885, 12,299, 3,428, 3,552, 857 programs; each agrees with ref/) | 9 | 1: `--text`'s conform, 8 of 12,299 programs, each an `export` a line above its declaration (decided above) |
+| 96 files (33 eval apps, 27 examples, 32 bench task entries, u6, u60, u600, x1) × check --json, model, project, app dom, app ssr, app --lib --dev, compile --out | 672 | 0 |
+| the same 96 with a line garbled (82 refused by check) | 672 | 0 |
+| 40 of them with `peekUse = peek(1)` above (refused by the strict parse alone, CP-8f) | 280 | 0 |
+| `rxc serve`: analyze of every tracked `.rx`, boundary, rows and declaration of every `.d.rx` | 2,720 | 0 |
+
+Stage 1 alone, before the maps changed: the same sets with nothing left out, 0 differences but `--text`'s (5 programs on
+03457f88). The projection's code is unchanged: crate.ts --project 885/885 and --text --project 3,552/3,552 agree with ref/,
+mappings 50,998 → 53,129, all holding.
+
+**Source maps** (`node ref/srcmap/run.mjs`; identifiers ok / wrong / missing, on the name's column):
+
+| lane | 03457f88 | now |
+|---|---|---|
+| maps (5,010 module × target × build) | 100,059 / 10,797 / 48,340 of 159,196 (62.9%); column 7,062 | 150,711 / 514 / 505 of 151,730 (99.3%); column 60,691; 3,866 by design |
+| app (1,494) | 71,063 / 9,581 / 33,553 of 114,197 (62.2%); column 6,156 | 110,212 / 256 / 177 of 110,645 (99.6%); column 64,616; 2,339 by design |
+| project (1,258 files) | 44,507 / 0 / 3,257 of 47,764 (93.2%) | 47,161 / 0 / 416 of 47,577 (99.1%); 209 by design |
+| store (215 modules) | 22,965 / 0 / 1,177 of 24,142 (95.1%) | 24,054 / 0 / 52 of 24,106 (99.8%); 30 by design |
+| runtime (9 cases) | 4 ok, 5 wrong (all F2) | 9 ok |
+
+By cause, maps then app: F1 46,608 / 26,547 → 501 / 173; F2 9,282 / 8,345 → 243 / 67; F3 1,732 / 7,006 → 4 / 4; F4
+1,235 / 1,234 → 267 / 185; F5 280 / 2 → 4 / 4. Project then store: P3 1,784 / 985 → 0, P2 793 / 97 → 0, P5 279 / 39 →
+52 / 0, P1 75 / 4 → 38 / 0, P4 155 / 33, P6 45 / 6, P0 126 / 13 (unchanged). Units listed 2,239 → 371. The 5 runtime
+cases that pointed at the wrong line (MO-10i's lent copy refused, server and browser; a helper throwing on an equation's
+third line; in an action's second statement; DUPLICATE_KEY for a handler's second write) now name `main.rx:8`, `:8`, `:7`,
+`:8`, `:11`.
+
+**Controls.** In a throwaway copy of `compiler/` (removed after), plants behind `PLANT`, run as `RXC=<copy>` over every
+srcmap lane and with `cargo test --test positions`:
+
+| plant | srcmap | positions.rs |
+|---|---|---|
+| none | 0 differences | passes |
+| `column`: every expression placed one byte late | 2 differences (`maps #columns` 89,981 → 135,631, `app #columns` 45,596 → 94,168; no line moves, so the list without the column counts passed it) | fails: a call at 6:24 for 6:23 |
+| `stmt`: a statement placed at its end | 17 (15 units, both column counts) | fails: an action's first write at 5:16 for 5:2 |
+| `strict`: the loader does not keep the strict refusal (one parse) | — | — (the 40 `peek` copies: 73 of 280 calls differ; the garbled ones: 0, both parsers refuse them alike) |
+
+spans.rs's test plants a statement spanned a line late (caught by its text, `the written name count is not in its text`).
+The comparing rxc itself found the 5 (then 8) `--text` programs and the destructuring range above, and Plant B of the
+2026-11-28 review is now impossible by construction (a statement's line is its span's).
+
+**Timings.** `node scripts/heavy.mjs positions --exclusive` (no other lease held), base (40a4eac5) and final (this
+tree's rxc) interleaved, a new process per run (cold process; warm: UNMEASURED), medians of 5, wall ms, CPU from
+`/usr/bin/time -l` (10 ms resolution: UNMEASURED below about 50 ms), max RSS MB. **The machine was not quiet**: other
+agents' builds and Spotlight ran beside it without the lock (load average 37–44 during the run), so the absolute times
+are high and only the interleaved comparison is offered; a quiet run is UNMEASURED.
+
+| unit | command | wall ms, base → final | CPU ms | max RSS MB |
+|---|---|---|---|---|
+| u6 (444 lines) | check / compile | 12.6 → 12.1 / 14.7 → 15.5 | UNMEASURED | 10.6 → 10.1 / 12.9 → 13.5 |
+| u60 (4,386 lines) | check / compile | 59.4 → 39.9 (−32.8%) / 62.0 → 63.3 (+2.0%) | 40 → 30 / 50 → 50 | 31.7 → 26.9 / 43.5 → 46.7 |
+| u200 (14,606 lines) | check / compile | 178.6 → 114.2 (−36.1%) / 180.8 → 183.8 (+1.7%) | 160 → 90 / 170 → 170 | 86.7 → 70.4 / 120.0 → 130.8 |
+| u600 (43,806 lines) | check / compile | 485.1 → 308.0 (−36.5%) / 509.4 → 530.2 (+4.1%) | 460 → 290 / 490 → 520 | 235.3 → 186.3 / 248.8 → 273.7 |
+| bench, 32 task entries (sum of medians; 29 check clean) | check | 233.9 → 227.3 (−2.8%; per task −9.7…+3.5%) | UNMEASURED | ≤9.5 → ≤9.4 |
+| bench, 32 task entries (13 compile, 19 stop before) | compile | 237.5 → 237.1 (−0.2%; per task −14.2…+14.2%) | UNMEASURED | ≤10.8 → ≤10.9 |
+
+What moved, and why: `check` is a third faster from u60 up (one parse of a module that parses, where it was three, and
+less memory: one tree, not two); `compile` costs 2–4% more wall and up to 25 MB more at u600 for the source map's
+positions (every expression a node with a span: u600's map has 200,410 segments for 103,210, its mappings 1.10 MB for 0.59). Before the containers were positioned
+(the quadratic scan), u600's compile was 796 ms in an earlier run under the same load (base 507).
+
+## Structure
+
+`scripts/structure.json` raised by hand: ast.rs 900 → 930 (`LineIndex`), spans.rs 496 → 520 (the default component's view
+held where it is), emit.rs 3,075 → 3,224 (places), oxc.rs 462 → 547 (places, the leading name, tags, attributes,
+parameters, the caught name, containers), js.rs 194 → 216 (`E::At`, `E::bare`, `S::Try::param_at`), project.rs 1,892 →
+1,983 (the mappings written again, the mount, re-exports; MO-6g's stand-ins from the rebase). No new edge.
+
+## Left
+
+- **Diagnostics on the expression (stage 2).** The checker is line-precise (CN-1a): a diagnostic holds a line and its
+  range is every node that starts there. Placing it on the expression it is about would make `Diagnostic` hold a span and
+  `ref/` give expressions positions (it has none); the checker's ~300 line builds and reads would follow.
+- **`Span::NONE` is `0..0`**, which a real empty span at offset 0 would also be (rsvelte keeps "no position" a different
+  type). Nothing makes an empty span at 0 today.
+- **Source maps:** F4 (Solid's SSR class of a component's children, `new _P$3(__rt, V$Badge, …)`, one output line for
+  children on several), F2's typed catch rethrow and component function prologue, F1's generated view tests; a tag's place
+  is its element's offset + 1, and an attribute's its value's (Attr has the name's span; `Jsx` carries none per attribute).
+  Projection P4 (render-prop and `errored` parameters), P6 (error types), P0.
+- **Timings on a quiet machine**: the run above shared the machine with work that holds no lease.
+
+**For the projection as an oxc tree** (the next step): every node a projection writes can now take its `.rx` span
+directly — declarations, statements, expressions and markup all have one, `.d.rx` rows too, and the line table `W.lines`
+is computed from spans (`Proj::dline`, `mline`), so a tree's nodes need carry nothing else. What the emitter learned
+applies: keep oxc spans as print positions where a consumer reads order from them, record the `.rx` offset beside each
+position (`Build::places`), and give a name that leads an expression its own position (generators map a call at its
+arguments). A container's span must not be left at 0 where Solid (or tsrs) reads text between spans. The projection's
+names found by text (`Proj::find`, `Of::found`) are what a tree would replace: every leaf is in `Program::names`.

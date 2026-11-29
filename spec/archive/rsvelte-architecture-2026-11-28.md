@@ -553,6 +553,13 @@ BOM and lone-`\r` fixes (#1, #2, #3), which are bugs a user meets today and whic
 agree on them. **Decide apart**: stage 2, the placement on the expression (#4), which is what the review saw in
 multi-line records and the only user-visible gain of the refactor.
 
+**Done, 2026-11-29** (`positions-2026-11-29.md`): stage 0 had landed (d70e40eb, a754331c); stage 1 — no node of the
+crate's typed tree, and no `.d.rx` row, stores a line (24 fields), each reader computing it from the span through the
+program's `LineIndex`, the JSON tree and every diagnostic byte-identical — and stage 3 — the lowered module's map from
+spans, with columns: ref/srcmap's maps lane 62.9% → 99.3% of identifiers on their line, the 9 runtime cases all on their
+line. Stage 2 (the diagnostic on the expression) is not done. Two lines were decided in both parsers on the way: a
+declaration starts at its `export`, and a destructuring `let`'s names are each on their own line.
+
 ---
 
 ## What item 6 will need

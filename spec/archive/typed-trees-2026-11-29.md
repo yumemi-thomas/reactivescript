@@ -182,6 +182,7 @@ an object a line).
 - `rows`, `boundary`, `declaration` (serve.rs) build a `Value` to print once; the requests and `package.json` are read
   as `Value` (input is JSON).
 - `rxc check` parses each module twice (recovering, then strict, to tell a broken module): half of u600's check now.
+  Done 2026-11-29 (`positions-2026-11-29.md`): a module the strict parse accepts is parsed once.
 - The ids are not dense (one counter across trees), so tables hash them; a per-set numbering would allow `Vec`-indexed
   tables, at the price of a numbering walk after every rewrite.
 - `ref/`'s own walkers (`free_names` and the others above) keep their rules; they could be visits with a different
