@@ -592,9 +592,9 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   2026-11-28 review's plant B — and was caught only where `ref/` disagreed.)
 - **CP-8c (the projection).** The crate projects a checked program as
   `ref/types/project.ts` does — the same program, not the same text
-  (2026-11-29): the crate builds the projection as an `oxc_ast` tree and
-  prints it with oxc's codegen (`compiler/src/tsx.rs`), so its spacing,
-  quoting and parentheses are the printer's, and `ref/crate.ts --project`
+  (2026-11-29): the crate builds the projection as a tree of its own and
+  prints it with a printer of its own (`compiler/src/tsx.rs`), so its
+  spacing, quoting and parentheses are the printer's, and `ref/crate.ts --project`
   holds the two to one TypeScript syntax tree, as oxc's parser reads each,
   with positions, quoting, the parentheses a printer adds and JSX layout set
   aside (it held them text for text until then; a `.d.rx`'s declaration and
@@ -602,11 +602,14 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   of the projection that is a piece of the `.rx`,
   the same text on both sides — every name, member, literal, written type,
   tag and attribute the projection copies. Each node of the tree carries
-  what it is of the `.rx` (a mapping, a range, or nothing); where a node's
-  text starts is read from the printer's source map, where it ends and the
-  parentheses the printer put around it from oxc's parse of the print,
-  walked beside the tree built (a node the two do not agree on is
-  `drift`, and `ref/crate.ts --project` refuses any). Helper text the
+  what it is of the `.rx` (a mapping, a range, or nothing); the printer
+  records where each such node's text starts and ends, and the parentheses
+  it put around it, as it writes them (rsvelte's emitter; until
+  2026-11-29 the projection was an `oxc_ast` tree printed by oxc's codegen
+  and its ends read from oxc's parse of the print). Nothing in rxc reads
+  the print back: `ref/crate.ts --project` and `compiler/tests/positions.rs`
+  hold every range and helper extent to a node oxc's parser reads in the
+  projection, or the parentheses around one. Helper text the
   projection writes by design with no place in the `.rx` — the prelude's
   imports, the entry's mount (MO-1c), a slot bound again after an `await`
   (TY-2a), what the loader made (no span, CP-8a) — is listed as
@@ -782,7 +785,7 @@ direction. Lowest first:
 | 8 | `check` | 08 (fills `model`) |
 | 9 | `devkeys` | DEV-2 |
 | 10 | `js` | CP-1a |
-| 11 | `oxc`, `tsx`, `dts` | CP-1c; CP-8c (the projection's oxc tree, printed, its positions read back); TY-4b, TY-6 (a `.d.rx` as TypeScript) |
+| 11 | `oxc`, `tsx`, `dts` | CP-1c; CP-8c (the projection's tree and its printer, which records its positions as it writes); TY-4b, TY-6 (a `.d.rx` as TypeScript) |
 | 12 | `emit`, `project` | CP-1, TY-1 (the two back ends) |
 | 13 | `app` | CP-4b |
 | 14 | `serve` | CP-8e |

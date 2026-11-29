@@ -1,33 +1,22 @@
-//! TY-1, CP-8c: the TSX projection as an `oxc_ast::Program`, printed by `oxc_codegen`, and what each printed piece is of the
-//! `.rx` read back from the print (spec/archive/projection-tree-2026-11-29.md says why this way and not another).
+//! TY-1, CP-8c: the TSX projection as a tree of its own, and the printer that writes it and records, as it writes, what each
+//! printed piece is of the `.rx` (spec/archive/projection-printer-2026-11-29.md says why this way and not another; it
+//! replaced an `oxc_ast` tree printed by oxc's codegen and parsed back, spec/archive/projection-tree-2026-11-29.md).
 //!
-//! **Spans are keys.** Every node the projection builds takes a span of its own, `3k..3k+2` for the `k`-th node built, and
-//! `Place` `k` says what that node is of the `.rx`: text that is the same on both sides (a name, a literal, a written type:
-//! `copy`, a CP-8c mapping), text written for a node of the `.rx` (`atom`, a range), or the projection's own (neither: a
-//! helper, a keyword). The program's `source_text` is that many blanks, so the printer's source map gives, for each node it
-//! maps, where its text starts in the print: a token's original column is its key's span start (`3k`; `3k+1` is the
-//! printer's end of a node, `3k+2` the end after a postfix operand, neither read).
+//! **Keys.** Every node the projection builds that may be something of the `.rx` has a key, `k`, the order it was built in;
+//! `Place` says what it is: text that is the same on both sides (a name, a literal, a written type: `copy`, a CP-8c
+//! mapping), text written for a node of the `.rx` (`atom`, a range), or helper text written on purpose with no place
+//! (`design`). Most nodes are the projection's own and keep nothing but their key (`slot_of[k]` is `NONE`).
 //!
-//! **Extents from the print.** oxc's printer maps where a node starts and not where it ends, and it puts parentheses where
-//! precedence needs them (TypeScript reports an error on `(a + b)` at its parenthesis). So the printed text is parsed once
-//! (`oxc_parser`, parentheses kept) and walked beside the tree that was built, node for node in the visitor's order: each
-//! built node's printed extent is its twin's span, and a parenthesis the printer added is the extent of a range around it.
-//! Nothing is read from that parse but positions; a node the two walks do not agree on is counted (`Printed::drift`) and
-//! the extents fall back to the source map's starts.
+//! **The printer records as it writes** (rsvelte's `Emitter`): a placed node's printed extent is where its first token
+//! starts and its last ends, and the parentheses it is printed in, when the printer adds them, are a second range from the
+//! parenthesis (TypeScript reports an error on `(a + b)` there). Its layout is the one oxc's codegen gave this tree (two
+//! spaces, the same parentheses, `<T,>` in TSX, an object of two fields a field a line), so the projection's text did not
+//! move when the printer did; nothing is read back from the text.
 //!
 //! **Raw text.** A written type, a type parameter list, a literal as the projection writes it, are text in the `.rx` tree
-//! (07 §2) and are printed as they are: an identifier whose name is the text (`raw`, `raw_type`), which the printer writes
-//! verbatim and the parse reads as whatever it is; the walk takes the whole twin as the raw node's extent.
+//! (07 §2) and are printed as they are: a name whose text is the text (`raw`, `raw_type`).
 
 use crate::ast::Span as RxSpan;
-use oxc_allocator::{Allocator, ArenaBox, ArenaVec};
-use oxc_ast::ast::*;
-use oxc_ast::builder::AstBuilder;
-use oxc_ast::{AstKind, AstType};
-use oxc_ast_visit::Visit;
-use oxc_span::{GetSpan, SourceType, Span};
-use rustc_hash::FxHashMap;
-use std::cell::{Cell, RefCell};
 
 /// One mapping: `len` bytes at `gen` in the projection are the same text as `len` bytes at `src` in the `.rx`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,16 +61,14 @@ pub struct Place {
     pub copy: Option<Copy>,
     /// a range: the node's printed text was written for this span of the `.rx`
     pub atom: Option<RxSpan>,
-    /// the node's printed text is raw (`raw`, `raw_type`): its twin in the parse is whatever the text is
-    pub raw: bool,
     /// helper text the projection writes on purpose with no place in the `.rx` (the prelude's imports, the entry's mount, a
     /// slot bound again after an `await`): listed as such (`Printed::generated`), so a check of the names in a projection
     /// tells it from a name left unmapped
     pub design: bool,
 }
 impl Place {
-    pub const GEN: Place = Place { copy: None, atom: None, raw: false, design: false };
-    pub const DESIGN: Place = Place { copy: None, atom: None, raw: false, design: true };
+    pub const GEN: Place = Place { copy: None, atom: None, design: false };
+    pub const DESIGN: Place = Place { copy: None, atom: None, design: true };
     pub fn atom(sp: RxSpan) -> Place {
         Place { atom: (!sp.is_none()).then_some(sp), ..Place::GEN }
     }
@@ -91,7 +78,7 @@ impl Place {
     }
     /// Nothing of the `.rx`: a helper (kept for no node).
     fn is_gen(&self) -> bool {
-        self.copy.is_none() && self.atom.is_none() && !self.raw && !self.design
+        self.copy.is_none() && self.atom.is_none() && !self.design
     }
     pub fn with_atom(mut self, sp: RxSpan) -> Place {
         if !sp.is_none() {
@@ -101,228 +88,432 @@ impl Place {
     }
 }
 
-/// The builder: oxc's, and the places of the nodes built so far — of those that are something of the `.rx` (most nodes
-/// are helpers, and keep nothing but their key).
-pub struct Tsx<'a> {
-    pub b: AstBuilder<'a>,
-    alloc: &'a Allocator,
-    next: Cell<u32>,
-    places: RefCell<FxHashMap<u32, Place>>,
-    /// copies inside one raw node's text (a props type written in pieces): `(key, offset in its text, copy)`
-    pieces: RefCell<Vec<(u32, u32, Copy)>>,
-    /// a node's ranges after its first (`latest x` is `x`'s node, written for both)
-    atoms: RefCell<Vec<(u32, RxSpan)>>,
+/// A node's key: the order it was built in.
+pub type K = u32;
+const NONE: u32 = u32::MAX;
+
+// ---- the tree ----
+
+/// A name, a raw text, a string literal's value: a leaf with a key.
+pub struct Name {
+    pub k: K,
+    pub text: Box<str>,
 }
 
-impl<'a> Tsx<'a> {
-    pub fn new(alloc: &'a Allocator) -> Self {
-        Tsx { b: AstBuilder::new(alloc), alloc, next: Cell::new(0), places: RefCell::new(FxHashMap::default()), pieces: RefCell::new(vec![]), atoms: RefCell::new(vec![]) }
-    }
-    /// A span of its own for a node that is `p`.
-    pub fn key(&self, p: Place) -> Span {
-        let k = self.next.get();
-        self.next.set(k + 1);
-        if !p.is_gen() {
-            self.places.borrow_mut().insert(k, p);
+/// A type the projection writes: a written type as text (`T`), or `typeof x`.
+pub enum Ty {
+    Raw(Name),
+    Query(Name),
+}
+pub struct Param {
+    pub name: Name,
+    pub optional: bool,
+    pub ty: Option<Ty>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Un {
+    Not,
+    Neg,
+    Plus,
+    Typeof,
+    BitNot,
+    Void,
+    Delete,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Op {
+    And,
+    Or,
+    Coalesce,
+    Bin(&'static str),
+}
+pub enum Ex {
+    /// a name read, or raw text (a literal, a name that is not one word)
+    Id(Name),
+    Null(K),
+    Bool(K, bool),
+    Member(K, Box<Ex>, Name, bool),
+    Computed(K, Box<Ex>, Box<Ex>, bool),
+    Call(K, Box<Ex>, Option<Vec<Ty>>, Vec<Arg>),
+    Arrow(K, Box<Arrow>),
+    Array(K, Vec<Arg>),
+    Object(K, Vec<Prop>),
+    Unary(K, Un, Box<Ex>),
+    Bin(K, Op, Box<Ex>, Box<Ex>),
+    Cond(K, Box<Ex>, Box<Ex>, Box<Ex>),
+    Seq(K, Vec<Ex>),
+    Await(K, Box<Ex>),
+    As(K, Box<Ex>, Ty),
+    NonNull(K, Box<Ex>),
+    /// an optional chain: its links one chain (as a parser reads `a?.b.c`)
+    Chain(K, Box<Ex>),
+    Tpl(K, Vec<Box<str>>, Vec<Ex>),
+    El(Box<El>),
+    Frag(K, Vec<Child>),
+}
+pub enum Arg {
+    Ex(Ex),
+    Spread(K, Ex),
+}
+pub enum Prop {
+    /// `"key": v` (a string, so it is never shortened to `key`)
+    Kv(Name, Ex),
+    Spread(Ex),
+}
+pub struct Arrow {
+    pub is_async: bool,
+    pub params: Vec<Param>,
+    pub ret: Option<Ty>,
+    pub body: Body,
+}
+pub enum Body {
+    Ex(Ex),
+    Block(Vec<St>),
+}
+pub struct El {
+    pub k: K,
+    pub tag: Tag,
+    pub attrs: Vec<Attr>,
+    /// the children and the closing tag (none: `<tag />`)
+    pub kids: Option<(Vec<Child>, Tag)>,
+}
+pub enum Tag {
+    /// lowercase or hyphenated: an intrinsic element's name
+    Ident(Name),
+    Ref(Name),
+    /// `Kit.Part.Sub`
+    Member(Name, Vec<Name>),
+}
+pub enum AttrName {
+    Id(Name),
+    Ns(Name, Name),
+}
+pub enum Attr {
+    Attr(AttrName, Option<Ex>),
+    Spread(Ex),
+}
+pub enum Child {
+    Text(K, Box<str>),
+    /// `{x}`
+    Ex(K, Ex),
+    El(Box<El>),
+    Frag(K, Vec<Child>),
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum VarKind {
+    Const,
+    Let,
+}
+pub struct VarDecl {
+    pub k: K,
+    pub kind: VarKind,
+    pub declare: bool,
+    pub name: Name,
+    pub ty: Option<Ty>,
+    pub init: Option<Ex>,
+}
+pub struct Func {
+    pub k: K,
+    pub is_async: bool,
+    pub name: Name,
+    /// `<T,>`: a type parameter list written as text, between the printer's brackets
+    pub tparams: Option<Name>,
+    pub params: Vec<Param>,
+    pub ret: Option<Ty>,
+    pub body: Vec<St>,
+}
+pub enum Decl {
+    Var(VarDecl),
+    Fn(Box<Func>),
+    Type(K, Name, Ty),
+}
+pub enum Spec {
+    Default(Name),
+    Ns(Name),
+    /// the imported name and the local one
+    Named(Name, Name),
+}
+pub enum St {
+    Expr(K, Ex),
+    Decl(Decl),
+    Ret(K, Option<Ex>),
+    Throw(K, Ex),
+    If(Ex, Vec<St>, Vec<St>),
+    ForOf(Name, Ex, Vec<St>),
+    /// `try`, its `catch (name)`, its `finally`
+    Try(Vec<St>, Option<(Name, Vec<St>)>, Option<Vec<St>>),
+    Block(Vec<St>),
+    Import(K, bool, Vec<Spec>, Name),
+    /// `export { local as exported } from "…"`
+    ExportFrom(Vec<(Name, Name)>, Name),
+    ExportDefault(Ex),
+    Export(K, Decl),
+    /// a statement written as text, the printer's `;` after it
+    Raw(Name),
+}
+
+impl Ex {
+    pub fn key(&self) -> K {
+        match self {
+            Ex::Id(n) => n.k,
+            Ex::El(e) => e.k,
+            Ex::Null(k)
+            | Ex::Bool(k, _)
+            | Ex::Member(k, ..)
+            | Ex::Computed(k, ..)
+            | Ex::Call(k, ..)
+            | Ex::Arrow(k, _)
+            | Ex::Array(k, _)
+            | Ex::Object(k, _)
+            | Ex::Unary(k, ..)
+            | Ex::Bin(k, ..)
+            | Ex::Cond(k, ..)
+            | Ex::Seq(k, _)
+            | Ex::Await(k, _)
+            | Ex::As(k, ..)
+            | Ex::NonNull(k, _)
+            | Ex::Chain(k, _)
+            | Ex::Tpl(k, ..)
+            | Ex::Frag(k, _) => *k,
         }
-        Span::new(3 * k, 3 * k + 2)
     }
-    /// The projection's own node: a key, empty, so the printer's map has no token for it (most nodes are helpers; a range
-    /// added to one later, `set_atom`, is read from the walk, which reads every node).
-    pub fn gen(&self) -> Span {
-        let s = self.key(Place::GEN);
-        Span::new(s.start, s.start)
+}
+impl Child {
+    pub fn key(&self) -> K {
+        match self {
+            Child::Text(k, _) | Child::Ex(k, _) | Child::Frag(k, _) => *k,
+            Child::El(e) => e.k,
+        }
+    }
+}
+
+/// A placed node: what it is of the `.rx`, and (once printed) its extent and the parentheses the printer put around it.
+struct Slot {
+    place: Place,
+    start: u32,
+    end: u32,
+    wrap: Option<(u32, u32)>,
+    printed: bool,
+}
+
+/// The builder: the keys handed out so far, and the places of those that are something of the `.rx` (most nodes are
+/// helpers, and keep nothing but their key).
+#[derive(Default)]
+pub struct Tsx {
+    slot_of: std::cell::RefCell<Vec<u32>>,
+    slots: std::cell::RefCell<Vec<Slot>>,
+    /// copies inside one raw node's text (a props type written in pieces): `(key, offset in its text, copy)`
+    pieces: std::cell::RefCell<Vec<(K, u32, Copy)>>,
+    /// a node's ranges after its first (`latest x` is `x`'s node, written for both)
+    atoms: std::cell::RefCell<Vec<(K, RxSpan)>>,
+}
+
+impl Tsx {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// A key of its own for a node that is `p`.
+    pub fn key(&self, p: Place) -> K {
+        let mut so = self.slot_of.borrow_mut();
+        let k = so.len() as K;
+        if p.is_gen() {
+            so.push(NONE);
+        } else {
+            let mut ss = self.slots.borrow_mut();
+            so.push(ss.len() as u32);
+            ss.push(Slot { place: p, start: 0, end: 0, wrap: None, printed: false });
+        }
+        k
+    }
+    /// The projection's own node (a range or a mark added to one later, `set_atom`, `set_design`, gives it a place).
+    pub fn gen(&self) -> K {
+        self.key(Place::GEN)
+    }
+    /// The place of node `k`, made when it has none.
+    fn place_mut<R>(&self, k: K, f: impl FnOnce(&mut Place) -> R) -> R {
+        let mut so = self.slot_of.borrow_mut();
+        let mut ss = self.slots.borrow_mut();
+        let i = so[k as usize];
+        let i = if i == NONE {
+            so[k as usize] = ss.len() as u32;
+            ss.push(Slot { place: Place::GEN, start: 0, end: 0, wrap: None, printed: false });
+            ss.len() - 1
+        } else {
+            i as usize
+        };
+        f(&mut ss[i].place)
+    }
+    fn atom_of(&self, k: K) -> Option<RxSpan> {
+        let i = self.slot_of.borrow()[k as usize];
+        (i != NONE).then(|| self.slots.borrow()[i as usize].place.atom).flatten()
     }
     /// Adds a range onto `sp` to a node already built (what an expression is written as; a node written for two, both).
-    pub fn set_atom(&self, node: Span, sp: RxSpan) {
-        if sp.is_none() || node.start % 3 != 0 {
+    pub fn set_atom(&self, node: K, sp: RxSpan) {
+        if sp.is_none() {
             return;
         }
-        let k = node.start / 3;
-        {
-            let mut ps = self.places.borrow_mut();
-            let p = ps.entry(k).or_insert(Place::GEN);
-            match p.atom {
-                None => p.atom = Some(sp),
-                Some(a) if a != sp => self.atoms.borrow_mut().push((k, sp)),
-                Some(_) => {}
-            }
-        }
+        self.place_mut(node, |p| match p.atom {
+            None => p.atom = Some(sp),
+            Some(a) if a != sp => self.atoms.borrow_mut().push((node, sp)),
+            Some(_) => {}
+        });
     }
     /// Marks a node already built as written by design with no place in the `.rx` (`Place::design`).
-    pub fn set_design(&self, node: Span) {
-        if node.start % 3 == 0 {
-            self.places.borrow_mut().entry(node.start / 3).or_insert(Place::GEN).design = true;
-        }
-    }
-    pub fn s(&self, x: &str) -> &'a str {
-        self.alloc.alloc_str(x)
-    }
-    pub fn vec<T>(&self, it: impl IntoIterator<Item = T>) -> ArenaVec<'a, T> {
-        ArenaVec::from_iter_in(it, &self.b)
-    }
-    pub fn boxed<T>(&self, x: T) -> ArenaBox<'a, T> {
-        ArenaBox::new_in(x, &self.b)
+    pub fn set_design(&self, node: K) {
+        self.place_mut(node, |p| p.design = true);
     }
 
     // ---- leaves ----
+    pub fn name(&self, text: &str, p: Place) -> Name {
+        Name { k: self.key(p), text: text.into() }
+    }
     /// A name read (`x`), `p` what it is of the `.rx`.
-    pub fn id(&self, name: &str, p: Place) -> Expression<'a> {
-        Expression::Identifier(self.boxed(self.id_ref(name, p)))
+    pub fn id(&self, name: &str, p: Place) -> Ex {
+        Ex::Id(self.name(name, p))
     }
-    /// (a name that is not one word — a method named `toast.success`, MO-8t — is its text, raw)
-    pub fn id_ref(&self, name: &str, p: Place) -> IdentifierReference<'a> {
-        IdentifierReference::new(self.key(Place { raw: p.raw || !is_word(name), ..p }), self.s(name), &self.b)
+    pub fn id_ref(&self, name: &str, p: Place) -> Name {
+        self.name(name, p)
     }
-    pub fn bind(&self, name: &str, p: Place) -> BindingIdentifier<'a> {
-        BindingIdentifier::new(self.key(p), self.s(name), &self.b)
-    }
-    pub fn name(&self, name: &str, p: Place) -> IdentifierName<'a> {
-        IdentifierName::new(self.key(p), self.s(name), &self.b)
+    pub fn bind(&self, name: &str, p: Place) -> Name {
+        self.name(name, p)
     }
     /// Text printed as it is, as an expression.
-    pub fn raw(&self, text: &str, p: Place) -> Expression<'a> {
-        self.id(text, Place { raw: true, ..p })
+    pub fn raw(&self, text: &str, p: Place) -> Ex {
+        self.id(text, p)
     }
     /// Text printed as it is, as a type; `pieces`: the copies inside it, by offset in `text`.
-    pub fn raw_type(&self, text: &str, p: Place, pieces: &[(u32, Copy)]) -> TSType<'a> {
-        let span = self.key(Place { raw: true, ..p });
-        let k = span.start / 3;
-        self.pieces.borrow_mut().extend(pieces.iter().map(|&(o, c)| (k, o, c)));
-        let name = IdentifierReference::new(span, self.s(text), &self.b);
-        TSType::new_ts_type_reference(self.gen(), TSTypeName::IdentifierReference(self.boxed(name)), None, &self.b)
+    pub fn raw_type(&self, text: &str, p: Place, pieces: &[(u32, Copy)]) -> Ty {
+        let n = self.name(text, p);
+        if !pieces.is_empty() {
+            // (placed: the copies inside it are read from where it is printed)
+            self.place_mut(n.k, |_| {});
+            self.pieces.borrow_mut().extend(pieces.iter().map(|&(o, c)| (n.k, o, c)));
+        }
+        Ty::Raw(n)
     }
-    pub fn ann(&self, t: TSType<'a>) -> ArenaBox<'a, TSTypeAnnotation<'a>> {
-        self.boxed(TSTypeAnnotation::new(self.gen(), t, &self.b))
-    }
-    /// `<text>` (the brackets the printer's), a type parameter list written as text.
-    pub fn raw_tparams(&self, inner: &str, p: Place) -> ArenaBox<'a, TSTypeParameterDeclaration<'a>> {
-        let name = BindingIdentifier::new(self.key(Place { raw: true, ..p }), self.s(inner), &self.b);
-        let tp = TSTypeParameter::new(self.gen(), name, None, None, false, false, false, &self.b);
-        self.boxed(TSTypeParameterDeclaration::new(self.gen(), self.vec([tp]), &self.b))
+    /// `<text,>` (the brackets the printer's), a type parameter list written as text.
+    pub fn raw_tparams(&self, inner: &str, p: Place) -> Name {
+        self.name(inner, p)
     }
     /// `<text>` as type arguments.
-    pub fn raw_targs(&self, inner: &str, p: Place) -> ArenaBox<'a, TSTypeParameterInstantiation<'a>> {
-        let t = self.raw_type(inner, p, &[]);
-        self.boxed(TSTypeParameterInstantiation::new(self.gen(), self.vec([t]), &self.b))
+    pub fn raw_targs(&self, inner: &str, p: Place) -> Vec<Ty> {
+        vec![self.raw_type(inner, p, &[])]
     }
-    pub fn targs(&self, ts: Vec<TSType<'a>>) -> ArenaBox<'a, TSTypeParameterInstantiation<'a>> {
-        self.boxed(TSTypeParameterInstantiation::new(self.gen(), self.vec(ts), &self.b))
+    pub fn targs(&self, ts: Vec<Ty>) -> Vec<Ty> {
+        ts
     }
     /// A type written by the projection: `typeof x`.
-    pub fn type_of(&self, name: IdentifierReference<'a>) -> TSType<'a> {
-        TSType::new_ts_type_query(self.gen(), TSTypeQueryExprName::IdentifierReference(self.boxed(name)), None, &self.b)
+    pub fn type_of(&self, name: Name) -> Ty {
+        Ty::Query(name)
     }
-    pub fn string(&self, value: &str, p: Place) -> StringLiteral<'a> {
-        StringLiteral::new(self.key(p), self.s(value), None, &self.b)
+    pub fn string(&self, value: &str, p: Place) -> Name {
+        self.name(value, p)
     }
-    pub fn null(&self) -> Expression<'a> {
-        Expression::new_null_literal(self.gen(), &self.b)
+    pub fn null(&self) -> Ex {
+        Ex::Null(self.gen())
     }
-    pub fn bool_(&self, v: bool) -> Expression<'a> {
-        Expression::new_boolean_literal(self.gen(), v, &self.b)
+    pub fn bool_(&self, v: bool) -> Ex {
+        Ex::Bool(self.gen(), v)
     }
 
     // ---- expressions ----
     /// `__.name`: the prelude's helper.
-    pub fn helper(&self, name: &str) -> Expression<'a> {
-        let span = self.gen();
+    pub fn helper(&self, name: &str) -> Ex {
+        let k = self.gen();
         let o = self.id("__", Place::GEN);
-        Expression::new_static_member_expression(span, o, self.name(name, Place::GEN), false, &self.b)
+        Ex::Member(k, Box::new(o), self.name(name, Place::GEN), false)
     }
-    pub fn member(&self, span: Span, o: Expression<'a>, p: IdentifierName<'a>, optional: bool) -> Expression<'a> {
-        Expression::new_static_member_expression(span, o, p, optional, &self.b)
+    pub fn member(&self, k: K, o: Ex, p: Name, optional: bool) -> Ex {
+        Ex::Member(k, Box::new(o), p, optional)
     }
-    pub fn call(&self, span: Span, f: Expression<'a>, targs: Option<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>, args: Vec<Argument<'a>>) -> Expression<'a> {
-        Expression::new_call_expression(span, f, targs, self.vec(args), false, &self.b)
+    pub fn computed(&self, k: K, o: Ex, i: Ex, optional: bool) -> Ex {
+        Ex::Computed(k, Box::new(o), Box::new(i), optional)
+    }
+    pub fn call(&self, k: K, f: Ex, targs: Option<Vec<Ty>>, args: Vec<Arg>) -> Ex {
+        Ex::Call(k, Box::new(f), targs, args)
     }
     /// A call of a helper: `__.name<targs>(args)`.
-    pub fn call_helper(&self, name: &str, targs: Option<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>, args: Vec<Expression<'a>>) -> Expression<'a> {
-        let span = self.gen();
+    pub fn call_helper(&self, name: &str, targs: Option<Vec<Ty>>, args: Vec<Ex>) -> Ex {
+        let k = self.gen();
         let f = self.helper(name);
-        let a = args.into_iter().map(Argument::from).collect();
-        self.call(span, f, targs, a)
+        self.call(k, f, targs, args.into_iter().map(Arg::Ex).collect())
     }
-    pub fn spread(&self, x: Expression<'a>) -> Argument<'a> {
-        Argument::new_spread_element(self.gen(), x, &self.b)
-    }
-    pub fn params(&self, ps: Vec<FormalParameter<'a>>) -> ArenaBox<'a, FormalParameters<'a>> {
-        self.boxed(FormalParameters::new(self.gen(), FormalParameterKind::ArrowFormalParameters, self.vec(ps), None, &self.b))
-    }
-    pub fn fn_params(&self, ps: Vec<FormalParameter<'a>>) -> ArenaBox<'a, FormalParameters<'a>> {
-        self.boxed(FormalParameters::new(self.gen(), FormalParameterKind::FormalParameter, self.vec(ps), None, &self.b))
+    pub fn spread(&self, k: K, x: Ex) -> Arg {
+        Arg::Spread(k, x)
     }
     /// A parameter: its name, whether it may be left out, its type.
-    pub fn param(&self, name: BindingIdentifier<'a>, optional: bool, ty: Option<TSType<'a>>) -> FormalParameter<'a> {
-        let pat = BindingPattern::BindingIdentifier(self.boxed(name));
-        FormalParameter::new(self.gen(), self.vec([]), pat, ty.map(|t| self.ann(t)), None, optional, None, false, false, &self.b)
-    }
-    pub fn body(&self, ss: Vec<Statement<'a>>) -> ArenaBox<'a, FunctionBody<'a>> {
-        self.boxed(FunctionBody::new(self.gen(), self.vec([]), self.vec(ss), &self.b))
+    pub fn param(&self, name: Name, optional: bool, ty: Option<Ty>) -> Param {
+        Param { name, optional, ty }
     }
     /// `(params) => x` (or `async`).
-    pub fn arrow(&self, span: Span, is_async: bool, ps: Vec<FormalParameter<'a>>, x: Expression<'a>) -> Expression<'a> {
-        Expression::new_arrow_function_expression(span, is_async, None, self.params(ps), None, ArrowFunctionBody::from(x), &self.b)
+    pub fn arrow(&self, k: K, is_async: bool, ps: Vec<Param>, x: Ex) -> Ex {
+        Ex::Arrow(k, Box::new(Arrow { is_async, params: ps, ret: None, body: Body::Ex(x) }))
     }
     /// `(params) => { ss }` (or `async`).
-    pub fn arrow_block(&self, span: Span, is_async: bool, ps: Vec<FormalParameter<'a>>, ret: Option<TSType<'a>>, ss: Vec<Statement<'a>>) -> Expression<'a> {
-        let body = ArrowFunctionBody::FunctionBody(self.body(ss));
-        Expression::new_arrow_function_expression(span, is_async, None, self.params(ps), ret.map(|t| self.ann(t)), body, &self.b)
+    pub fn arrow_block(&self, k: K, is_async: bool, ps: Vec<Param>, ret: Option<Ty>, ss: Vec<St>) -> Ex {
+        Ex::Arrow(k, Box::new(Arrow { is_async, params: ps, ret, body: Body::Block(ss) }))
     }
-    pub fn array(&self, span: Span, xs: Vec<ArrayExpressionElement<'a>>) -> Expression<'a> {
-        Expression::new_array_expression(span, self.vec(xs), &self.b)
+    /// `(params): T => x`
+    pub fn arrow_ret(&self, k: K, ps: Vec<Param>, ret: Ty, x: Ex) -> Ex {
+        Ex::Arrow(k, Box::new(Arrow { is_async: false, params: ps, ret: Some(ret), body: Body::Ex(x) }))
     }
-    pub fn object(&self, span: Span, ps: Vec<ObjectPropertyKind<'a>>) -> Expression<'a> {
-        Expression::new_object_expression(span, self.vec(ps), &self.b)
+    pub fn array(&self, k: K, xs: Vec<Arg>) -> Ex {
+        Ex::Array(k, xs)
+    }
+    pub fn object(&self, k: K, ps: Vec<Prop>) -> Ex {
+        Ex::Object(k, ps)
     }
     /// `"key": v` (a string, so the printer never shortens it to `key`).
-    pub fn prop(&self, key_text: &str, key: Place, v: Expression<'a>) -> ObjectPropertyKind<'a> {
-        let k = PropertyKey::StringLiteral(self.boxed(self.string(key_text, key)));
-        ObjectPropertyKind::ObjectProperty(self.boxed(ObjectProperty::new(self.gen(), PropertyKind::Init, k, v, false, false, false, &self.b)))
+    pub fn prop(&self, key_text: &str, key: Place, v: Ex) -> Prop {
+        Prop::Kv(self.string(key_text, key), v)
     }
-    pub fn spread_prop(&self, x: Expression<'a>) -> ObjectPropertyKind<'a> {
-        ObjectPropertyKind::SpreadProperty(self.boxed(SpreadElement::new(self.gen(), x, &self.b)))
+    pub fn spread_prop(&self, x: Ex) -> Prop {
+        Prop::Spread(x)
     }
-    pub fn await_(&self, span: Span, x: Expression<'a>) -> Expression<'a> {
-        Expression::new_await_expression(span, x, &self.b)
+    pub fn unary(&self, k: K, op: Un, x: Ex) -> Ex {
+        Ex::Unary(k, op, Box::new(x))
     }
-    pub fn as_(&self, span: Span, x: Expression<'a>, t: TSType<'a>) -> Expression<'a> {
-        Expression::new_ts_as_expression(span, x, t, &self.b)
+    pub fn bin(&self, k: K, op: Op, l: Ex, r: Ex) -> Ex {
+        Ex::Bin(k, op, Box::new(l), Box::new(r))
     }
-
-
+    pub fn cond(&self, k: K, c: Ex, a: Ex, b: Ex) -> Ex {
+        Ex::Cond(k, Box::new(c), Box::new(a), Box::new(b))
+    }
+    pub fn seq(&self, k: K, xs: Vec<Ex>) -> Ex {
+        Ex::Seq(k, xs)
+    }
+    pub fn await_(&self, k: K, x: Ex) -> Ex {
+        Ex::Await(k, Box::new(x))
+    }
+    pub fn as_(&self, k: K, x: Ex, t: Ty) -> Ex {
+        Ex::As(k, Box::new(x), t)
+    }
+    pub fn non_null(&self, k: K, x: Ex) -> Ex {
+        Ex::NonNull(k, Box::new(x))
+    }
     /// A statement printed as it is (`text`; the printer's `;` after it), with a copy inside it at an offset.
-    pub fn raw_stmt(&self, text: &str, p: Place, piece: Option<(u32, Copy)>) -> Statement<'a> {
-        let span = self.key(Place { raw: true, ..p });
+    pub fn raw_stmt(&self, text: &str, p: Place, piece: Option<(u32, Copy)>) -> St {
+        let n = self.name(text, p);
         if let Some((o, c)) = piece {
-            self.pieces.borrow_mut().push((span.start / 3, o, c));
+            self.place_mut(n.k, |_| {});
+            self.pieces.borrow_mut().push((n.k, o, c));
         }
-        let x = Expression::Identifier(self.boxed(IdentifierReference::new(span, self.s(text), &self.b)));
-        Statement::new_expression_statement(self.gen(), x, &self.b)
+        St::Raw(n)
     }
-    /// `f(o)`, where `o` may be an optional chain (`a?.b`): the link joins its spine, which stays one chain (as oxc's parser
+    /// `f(o)`, where `o` may be an optional chain (`a?.b`): the link joins its spine, which stays one chain (as a parser
     /// reads `a?.b.c`); `optional`: the link itself is one (`?.`).
-    pub fn chain(&self, o: Expression<'a>, f: impl FnOnce(Expression<'a>) -> Expression<'a>, optional: bool) -> Expression<'a> {
+    pub fn chain(&self, o: Ex, f: impl FnOnce(Ex) -> Ex, optional: bool) -> Ex {
         let (inner, was) = match o {
-            Expression::ChainExpression(c) => {
-                let c = c.unbox();
-                let x = match c.expression {
-                    ChainElement::CallExpression(x) => Expression::CallExpression(x),
-                    ChainElement::TSNonNullExpression(x) => Expression::TSNonNullExpression(x),
-                    ChainElement::ComputedMemberExpression(x) => Expression::ComputedMemberExpression(x),
-                    ChainElement::StaticMemberExpression(x) => Expression::StaticMemberExpression(x),
-                    ChainElement::PrivateFieldExpression(x) => Expression::PrivateFieldExpression(x),
-                };
+            Ex::Chain(ck, x) => {
                 // the chain's range is the link's it held
-                let (from, to) = (c.span.start / 3, x.span().start / 3);
-                let mut ps = self.places.borrow_mut();
-                if let Some(a) = ps.get(&from).and_then(|p| p.atom) {
-                    let p = ps.entry(to).or_insert(Place::GEN);
-                    if p.atom.is_none() {
-                        p.atom = Some(a);
-                    }
+                if let Some(a) = self.atom_of(ck) {
+                    self.place_mut(x.key(), |p| {
+                        if p.atom.is_none() {
+                            p.atom = Some(a);
+                        }
+                    });
                 }
-                (x, true)
+                (*x, true)
             }
             o => (o, false),
         };
@@ -330,157 +521,111 @@ impl<'a> Tsx<'a> {
         if !(was || optional) {
             return x;
         }
-        let el = match x {
-            Expression::CallExpression(x) => ChainElement::CallExpression(x),
-            Expression::TSNonNullExpression(x) => ChainElement::TSNonNullExpression(x),
-            Expression::ComputedMemberExpression(x) => ChainElement::ComputedMemberExpression(x),
-            Expression::StaticMemberExpression(x) => ChainElement::StaticMemberExpression(x),
-            Expression::PrivateFieldExpression(x) => ChainElement::PrivateFieldExpression(x),
-            x => return x,
-        };
-        Expression::new_chain_expression(self.gen(), el, &self.b)
+        match x {
+            Ex::Call(..) | Ex::NonNull(..) | Ex::Computed(..) | Ex::Member(..) => Ex::Chain(self.gen(), Box::new(x)),
+            x => x,
+        }
     }
     /// A template literal: its texts (as written between the backticks) and the expressions between them.
-    pub fn template(&self, quasis: Vec<String>, xs: Vec<Expression<'a>>) -> Expression<'a> {
-        let n = quasis.len();
-        let qs = quasis.into_iter().enumerate().map(|(i, q)| {
-            let raw = self.s(&q);
-            TemplateElement::new(self.gen(), TemplateElementValue { raw: raw.into(), cooked: Some(raw.into()) }, i + 1 == n, &self.b)
-        });
-        let qs: Vec<_> = qs.collect();
-        Expression::new_template_literal(self.gen(), self.vec(qs), self.vec(xs), &self.b)
+    pub fn template(&self, quasis: Vec<String>, xs: Vec<Ex>) -> Ex {
+        Ex::Tpl(self.gen(), quasis.into_iter().map(String::into_boxed_str).collect(), xs)
     }
     /// `<>kids</>`
-    pub fn fragment(&self, kids: Vec<JSXChild<'a>>) -> Expression<'a> {
-        Expression::new_jsx_fragment(self.gen(), JSXOpeningFragment::new(self.gen(), &self.b), self.vec(kids), JSXClosingFragment::new(self.gen(), &self.b), &self.b)
-    }
-    /// `(params): T => x`
-    pub fn arrow_ret(&self, span: Span, ps: Vec<FormalParameter<'a>>, ret: TSType<'a>, x: Expression<'a>) -> Expression<'a> {
-        Expression::new_arrow_function_expression(span, false, None, self.params(ps), Some(self.ann(ret)), ArrowFunctionBody::from(x), &self.b)
+    pub fn fragment(&self, kids: Vec<Child>) -> Ex {
+        Ex::Frag(self.gen(), kids)
     }
 
     // ---- statements ----
-    pub fn expr_stmt(&self, span: Span, x: Expression<'a>) -> Statement<'a> {
-        Statement::new_expression_statement(span, x, &self.b)
+    pub fn expr_stmt(&self, k: K, x: Ex) -> St {
+        St::Expr(k, x)
     }
     /// `const|let name: T = init;` (`declare`: no init).
-    pub fn var(&self, span: Span, kind: VariableDeclarationKind, name: BindingIdentifier<'a>, ty: Option<TSType<'a>>, init: Option<Expression<'a>>, declare: bool) -> Statement<'a> {
-        Statement::VariableDeclaration(self.boxed(self.var_decl(span, kind, name, ty, init, declare)))
+    pub fn var(&self, k: K, kind: VarKind, name: Name, ty: Option<Ty>, init: Option<Ex>, declare: bool) -> St {
+        St::Decl(Decl::Var(self.var_decl(k, kind, name, ty, init, declare)))
     }
-    pub fn var_decl(&self, span: Span, kind: VariableDeclarationKind, name: BindingIdentifier<'a>, ty: Option<TSType<'a>>, init: Option<Expression<'a>>, declare: bool) -> VariableDeclaration<'a> {
-        let pat = BindingPattern::BindingIdentifier(self.boxed(name));
-        let d = VariableDeclarator::new(self.gen(), pat, ty.map(|t| self.ann(t)), init, false, &self.b);
-        VariableDeclaration::new(span, kind, self.vec([d]), declare, &self.b)
+    pub fn var_decl(&self, k: K, kind: VarKind, name: Name, ty: Option<Ty>, init: Option<Ex>, declare: bool) -> VarDecl {
+        VarDecl { k, kind, declare, name, ty, init }
     }
-    pub fn block(&self, ss: Vec<Statement<'a>>) -> Statement<'a> {
-        Statement::new_block_statement(self.gen(), self.vec(ss), &self.b)
+    pub fn block(&self, ss: Vec<St>) -> St {
+        St::Block(ss)
     }
-    pub fn block_box(&self, ss: Vec<Statement<'a>>) -> ArenaBox<'a, BlockStatement<'a>> {
-        self.boxed(BlockStatement::new(self.gen(), self.vec(ss), &self.b))
-    }
-    pub fn ret(&self, span: Span, x: Option<Expression<'a>>) -> Statement<'a> {
-        Statement::new_return_statement(span, x, &self.b)
+    pub fn ret(&self, k: K, x: Option<Ex>) -> St {
+        St::Ret(k, x)
     }
     /// A function declaration.
     #[allow(clippy::too_many_arguments)]
-    pub fn function(&self, span: Span, is_async: bool, name: BindingIdentifier<'a>, tparams: Option<ArenaBox<'a, TSTypeParameterDeclaration<'a>>>, ps: Vec<FormalParameter<'a>>, ret: Option<TSType<'a>>, ss: Vec<Statement<'a>>) -> Function<'a> {
-        Function::new(span, FunctionType::FunctionDeclaration, Some(name), false, is_async, false, tparams, None::<ArenaBox<'a, TSThisParameter<'a>>>, self.fn_params(ps), ret.map(|t| self.ann(t)), Some(self.body(ss)), &self.b)
+    pub fn function(&self, k: K, is_async: bool, name: Name, tparams: Option<Name>, ps: Vec<Param>, ret: Option<Ty>, ss: Vec<St>) -> Func {
+        Func { k, is_async, name, tparams, params: ps, ret, body: ss }
     }
     /// `export` before a declaration, when `export`.
-    pub fn exported(&self, export: bool, span: Span, d: Declaration<'a>) -> Statement<'a> {
+    pub fn exported(&self, export: bool, k: K, d: Decl) -> St {
         if export {
-            Statement::ExportDeclaration(self.boxed(ExportDeclaration::new(span, d, &self.b)))
+            St::Export(k, d)
         } else {
-            Statement::from(d)
+            St::Decl(d)
         }
     }
     /// `type name = t;`
-    pub fn type_alias(&self, span: Span, name: BindingIdentifier<'a>, t: TSType<'a>) -> Declaration<'a> {
-        Declaration::new_ts_type_alias_declaration(span, name, None, t, false, &self.b)
+    pub fn type_alias(&self, k: K, name: Name, t: Ty) -> Decl {
+        Decl::Type(k, name, t)
     }
 
     // ---- printing ----
-    /// The program of `body`, printed, with its mappings and ranges.
-    pub fn print(&self, body: Vec<Statement<'a>>) -> Printed {
-        let n = self.next.get();
-        let source_text = self.s(&" ".repeat(3 * n as usize + 3));
-        let program = Program::new(Span::new(0, 3 * n + 2), SourceType::tsx(), source_text, self.vec([]), None, self.vec([]), self.vec(body), &self.b);
-        let options = oxc_codegen::CodegenOptions {
-            indent_char: oxc_codegen::IndentChar::Space,
-            indent_width: 2,
-            comments: oxc_codegen::CommentOptions::disabled(),
-            source_map_path: Some("rx".into()),
-            ..Default::default()
+    /// The program of `body`, printed, with its mappings and ranges; `size`: the `.rx`'s length (the buffers' first size).
+    pub fn print(&self, body: &[St], size: usize) -> Printed {
+        let slot_of = self.slot_of.borrow();
+        let mut slots = self.slots.borrow_mut();
+        let mut p = Printer {
+            out: String::with_capacity(size * 2 + 1024),
+            indent: 0,
+            start_of_stmt: usize::MAX,
+            start_of_arrow: usize::MAX,
+            prev_op: None,
+            prev_op_end: usize::MAX,
+            slot_of: &slot_of,
+            slots: &mut slots,
         };
-        let printed = oxc_codegen::Codegen::new().with_options(options).build(&program);
-        let code = printed.code;
-        let places = self.places.borrow();
-        let mut keys: Vec<u32> = places.keys().copied().collect();
-        keys.sort_unstable();
-        // where each node's text starts, from the printer's map
-        let mut starts: FxHashMap<u32, u32> = FxHashMap::default();
-        if let Some(map) = &printed.map {
-            let mut at = Cursor::new(&code);
-            for t in map.get_tokens() {
-                let col = t.get_src_col();
-                if t.get_src_line() != 0 || col % 3 != 0 {
-                    continue;
-                }
-                let Some(g) = at.seek(t.get_dst_line(), t.get_dst_col()) else { continue };
-                let k = col / 3;
-                if places.contains_key(&k) {
-                    starts.entry(k).or_insert(g);
-                }
-            }
+        for s in body {
+            p.stmt(s);
         }
-        // each node's printed extent, from a parse of the print walked beside the tree built
-        let (ext, wrap, drift) = extents(&program, &code, &places);
-        let mut out = Printed { code: String::new(), mappings: vec![], of: vec![], ranges: vec![], drift, starts_off: 0, generated: vec![] };
-        let start_of = |k: u32| -> Option<u32> { starts.get(&k).copied().or_else(|| ext.get(&k).map(|e| e.start)) };
-        for &k in &keys {
-            let p = &places[&k];
-            if let Some(c) = p.copy {
-                if let Some(s) = start_of(k) {
-                    out.mappings.push(Mapping { gen: s.saturating_sub(c.lead), src: c.src, len: c.len });
-                    out.of.push(c.of);
+        let code = p.out;
+        let n = slots.len();
+        let mut out = Printed { code, mappings: Vec::with_capacity(n), of: Vec::with_capacity(n), ranges: Vec::with_capacity(n), generated: vec![] };
+        let ext = |s: &Slot| s.printed.then_some((s.start, s.end));
+        let range = |out: &mut Printed, s: &Slot, a: RxSpan| {
+            if let Some((g, e)) = ext(s).filter(|(g, e)| e > g) {
+                out.ranges.push(Range { gen: g, glen: e - g, src: a.start, len: a.end - a.start });
+                if let Some((ws, we)) = s.wrap {
+                    out.ranges.push(Range { gen: ws, glen: we - ws, src: a.start, len: a.end - a.start });
                 }
             }
-            if let (Some(e), Some(s)) = (ext.get(&k), starts.get(&k)) {
-                // the printer's map and the parse agree on where a node starts (a parenthesis aside)
-                if e.start != *s {
-                    out.starts_off += 1;
-                }
+        };
+        // in the order the nodes were built
+        for &i in slot_of.iter().filter(|&&i| i != NONE) {
+            let s = &slots[i as usize];
+            if let (Some(c), Some((g, _))) = (s.place.copy, ext(s)) {
+                out.mappings.push(Mapping { gen: g.saturating_sub(c.lead), src: c.src, len: c.len });
+                out.of.push(c.of);
             }
-            if let (true, Some(e)) = (p.design, ext.get(&k)) {
-                out.generated.push((e.start, e.end - e.start));
+            if let (true, Some((g, e))) = (s.place.design, ext(s)) {
+                out.generated.push((g, e - g));
             }
-            if let Some(a) = p.atom {
-                let e = ext.get(&k).copied().or_else(|| start_of(k).map(|s| Span::new(s, s)));
-                if let Some(e) = e.filter(|e| e.end > e.start) {
-                    out.ranges.push(Range { gen: e.start, glen: e.end - e.start, src: a.start, len: a.end - a.start });
-                    if let Some(w) = wrap.get(&k) {
-                        out.ranges.push(Range { gen: w.start, glen: w.end - w.start, src: a.start, len: a.end - a.start });
-                    }
-                }
+            if let Some(a) = s.place.atom {
+                range(&mut out, s, a);
             }
         }
         for &(k, a) in self.atoms.borrow().iter() {
-            if let Some(e) = ext.get(&k).filter(|e| e.end > e.start) {
-                out.ranges.push(Range { gen: e.start, glen: e.end - e.start, src: a.start, len: a.end - a.start });
-                if let Some(w) = wrap.get(&k) {
-                    out.ranges.push(Range { gen: w.start, glen: w.end - w.start, src: a.start, len: a.end - a.start });
-                }
-            }
+            range(&mut out, &slots[slot_of[k as usize] as usize], a);
         }
         for &(k, o, c) in self.pieces.borrow().iter() {
-            if let Some(s) = start_of(k) {
-                out.mappings.push(Mapping { gen: s + o, src: c.src, len: c.len });
+            let i = slot_of[k as usize];
+            if let Some((g, _)) = (i != NONE).then(|| ext(&slots[i as usize])).flatten() {
+                out.mappings.push(Mapping { gen: g + o, src: c.src, len: c.len });
                 out.of.push(c.of);
             }
         }
         // innermost first: of two ranges one of which holds the other, the shorter
         out.ranges.sort_by_key(|r| (r.glen, r.gen));
-        out.code = code;
         out
     }
 }
@@ -491,236 +636,984 @@ pub struct Printed {
     pub mappings: Vec<Mapping>,
     pub of: Vec<Of>,
     pub ranges: Vec<Range>,
-    /// nodes of the tree built whose twin the parse of the print did not have (0, when the printer keeps its promise)
-    pub drift: usize,
-    /// nodes whose start the printer's map and the parse disagree on
-    pub starts_off: usize,
     /// `(start, length)` of the helper text written by design with no place in the `.rx` (`Place::design`)
     pub generated: Vec<(u32, u32)>,
 }
 
-/// The nodes of a program in the visitor's order: their type and span, `raw` ones whole.
-struct Walk<'p> {
-    out: Vec<(AstType, Span, bool)>,
-    raw: Option<&'p dyn Fn(Span) -> bool>,
-    skip: usize,
+/// How tightly an expression binds where it is printed (oxc_syntax's `Precedence`, which decides the same parentheses).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Prec {
+    Lowest,
+    Comma,
+    Yield,
+    Assign,
+    Conditional,
+    Coalesce,
+    Or,
+    And,
+    BitOr,
+    BitXor,
+    BitAnd,
+    Equals,
+    Compare,
+    Shift,
+    Add,
+    Multiply,
+    Exponent,
+    Prefix,
+    Postfix,
+    New,
 }
-impl<'a> Visit<'a> for Walk<'_> {
-    fn enter_node(&mut self, kind: AstKind<'a>) {
-        if self.skip > 0 {
-            self.skip += 1;
-            return;
-        }
-        let span = kind.span();
-        let raw = self.raw.is_some_and(|r| r(span));
-        self.out.push((kind.ty(), span, raw));
-        if raw {
-            self.skip = 1;
+impl Op {
+    fn prec(self) -> Prec {
+        match self {
+            Op::And => Prec::And,
+            Op::Or => Prec::Or,
+            Op::Coalesce => Prec::Coalesce,
+            Op::Bin(o) => match o {
+                "|" => Prec::BitOr,
+                "^" => Prec::BitXor,
+                "&" => Prec::BitAnd,
+                "==" | "!=" | "===" | "!==" => Prec::Equals,
+                "<" | "<=" | ">" | ">=" | "instanceof" | "in" => Prec::Compare,
+                "<<" | ">>" | ">>>" => Prec::Shift,
+                "+" | "-" => Prec::Add,
+                "*" | "/" | "%" => Prec::Multiply,
+                "**" => Prec::Exponent,
+                o => unreachable!("binary {o}"),
+            },
         }
     }
-    fn leave_node(&mut self, _kind: AstKind<'a>) {
-        if self.skip > 0 {
-            self.skip -= 1;
+    /// The precedence one below this operator's.
+    fn lower(self) -> Prec {
+        match self.prec() {
+            Prec::Or => Prec::Coalesce,
+            Prec::And => Prec::Or,
+            Prec::Coalesce => Prec::Conditional,
+            Prec::BitOr => Prec::And,
+            Prec::BitXor => Prec::BitOr,
+            Prec::BitAnd => Prec::BitXor,
+            Prec::Equals => Prec::BitAnd,
+            Prec::Compare => Prec::Equals,
+            Prec::Shift => Prec::Compare,
+            Prec::Add => Prec::Shift,
+            Prec::Multiply => Prec::Add,
+            Prec::Exponent => Prec::Multiply,
+            p => p,
         }
     }
+    fn text(self) -> &'static str {
+        match self {
+            Op::And => "&&",
+            Op::Or => "||",
+            Op::Coalesce => "??",
+            Op::Bin(o) => o,
+        }
+    }
+}
+impl Un {
+    fn text(self) -> &'static str {
+        match self {
+            Un::Not => "!",
+            Un::Neg => "-",
+            Un::Plus => "+",
+            Un::Typeof => "typeof",
+            Un::BitNot => "~",
+            Un::Void => "void",
+            Un::Delete => "delete",
+        }
+    }
+    fn is_keyword(self) -> bool {
+        matches!(self, Un::Typeof | Un::Void | Un::Delete)
+    }
+}
+/// The last operator written, so that `- -x` keeps its space (oxc's `print_space_before_operator`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LastOp {
+    Add,
+    Sub,
+    Plus,
+    Neg,
+    Not,
+    Other,
 }
 
-/// For each node built (by key): its printed extent, and the parentheses the printer put around it; and how many nodes
-/// the two walks did not agree on.
-type Spans = FxHashMap<u32, Span>;
-fn extents<'a>(built: &Program<'a>, code: &str, places: &FxHashMap<u32, Place>) -> (Spans, Spans, usize) {
-    let mut ext = Spans::default();
-    let mut wrap = Spans::default();
-    // (an arena of its own, dropped with the parse once its positions are read)
-    let alloc = Allocator::default();
-    let parsed = oxc_parser::Parser::new(&alloc, code, SourceType::tsx()).with_options(oxc_parser::ParseOptions { preserve_parens: true, ..Default::default() }).parse();
-    // (a print the parser recovers from is walked: TypeScript reads it so too, `await` in a function that is not async)
-    if parsed.panicked || !parsed.diagnostics.is_empty() && std::env::var_os("RX_DEBUG_PROJ").is_some() {
-        if std::env::var_os("RX_DEBUG_PROJ").is_some() {
-            for d in &parsed.diagnostics {
-                let at = d.labels.first().map(|l| l.offset() as usize).unwrap_or(0);
-                eprintln!("DRIFT parse: {d} at {at}: {:?}", code.get(at.saturating_sub(40)..(at + 40).min(code.len())));
-            }
-        }
-        if parsed.panicked {
-            return (ext, wrap, places.len());
-        }
-    }
-    // a raw node: a type reference or a type parameter whose name is raw, or a raw identifier
-    let raw_keys: std::collections::HashMap<u32, u32> = {
-        let mut w = RawNames { places, keys: Default::default() };
-        w.visit_program(built);
-        w.keys
-    };
-    let is_raw = |s: Span| raw_keys.contains_key(&s.start);
-    let mut b = Walk { out: vec![], raw: Some(&is_raw), skip: 0 };
-    b.visit_program(built);
-    let mut z = Zip { bs: &b.out, i: 0, paren: None, raw_in: None, drift: false, places, raw_keys: &raw_keys, ext: &mut ext, wrap: &mut wrap, code };
-    z.visit_program(&parsed.program);
-    let drift = if z.drift || z.i < b.out.len() { b.out.len() - z.i } else { 0 };
-    (ext, wrap, drift)
+/// Writes the tree, and the extent of each placed node as it is written.
+struct Printer<'p> {
+    out: String,
+    indent: u32,
+    start_of_stmt: usize,
+    start_of_arrow: usize,
+    prev_op: Option<LastOp>,
+    prev_op_end: usize,
+    slot_of: &'p [u32],
+    slots: &'p mut [Slot],
 }
 
-/// The parse of the print, walked node for node beside the tree built (`bs`, in the same visitor's order): each built node's
-/// twin gives its extent, a parenthesis the printer added gives the range around the node after it, a raw node's twin is
-/// taken whole, and the printer's `;` after a statement written as text (an interface, a class) is no node of the tree.
-struct Zip<'z> {
-    bs: &'z [(AstType, Span, bool)],
-    i: usize,
-    paren: Option<Span>,
-    /// the twin of a raw node, whose nodes are skipped
-    raw_in: Option<Span>,
-    drift: bool,
-    places: &'z FxHashMap<u32, Place>,
-    raw_keys: &'z std::collections::HashMap<u32, u32>,
-    ext: &'z mut Spans,
-    wrap: &'z mut Spans,
-    code: &'z str,
-}
-impl<'a> Visit<'a> for Zip<'_> {
-    fn enter_node(&mut self, kind: AstKind<'a>) {
-        if self.drift {
-            return;
+impl Printer<'_> {
+    fn s(&mut self, s: &str) {
+        self.out.push_str(s);
+    }
+    fn b(&mut self, b: u8) {
+        self.out.push(b as char);
+    }
+    fn len(&self) -> usize {
+        self.out.len()
+    }
+    fn print_indent(&mut self) {
+        for _ in 0..self.indent {
+            self.out.push_str("  ");
         }
-        let (ty, span) = (kind.ty(), kind.span());
-        if let Some(r) = self.raw_in {
-            if span.start >= r.start && span.end <= r.end {
-                return;
+    }
+    /// A space when the text before is a name's last character (oxc's `print_space_before_identifier`).
+    fn space_before_ident(&mut self) {
+        if let Some(c) = self.out.chars().next_back() {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '$' || (!c.is_ascii() && oxc_syntax::identifier::is_identifier_part(c)) {
+                self.b(b' ');
             }
-            self.raw_in = None;
         }
-        let Some(&(bty, key, raw)) = self.bs.get(self.i) else {
-            self.drift = true;
+    }
+    /// The extent of node `k` written from `entry` to here (white space around it, a layout's, is not its own).
+    fn close(&mut self, k: K, entry: usize) {
+        let i = self.slot_of[k as usize];
+        if i == NONE {
             return;
+        }
+        let bytes = self.out.as_bytes();
+        let mut start = entry;
+        let mut end = bytes.len();
+        while start < end && matches!(bytes[start], b' ' | b'\n') {
+            start += 1;
+        }
+        while end > start && matches!(bytes[end - 1], b' ' | b'\n') {
+            end -= 1;
+        }
+        let s = &mut self.slots[i as usize];
+        s.start = start as u32;
+        s.end = end as u32;
+        s.printed = true;
+    }
+    /// The parentheses the printer put around node `k`.
+    fn wrapped(&mut self, k: K, open: usize) {
+        let i = self.slot_of[k as usize];
+        if i != NONE {
+            self.slots[i as usize].wrap = Some((open as u32, self.out.len() as u32));
+        }
+    }
+    fn leaf(&mut self, n: &Name) {
+        self.space_before_ident();
+        let entry = self.len();
+        self.s(&n.text);
+        self.close(n.k, entry);
+    }
+    /// A JSX name: no space before it.
+    fn jsx_leaf(&mut self, n: &Name) {
+        let entry = self.len();
+        self.s(&n.text);
+        self.close(n.k, entry);
+    }
+    fn string(&mut self, n: &Name) {
+        let entry = self.len();
+        self.b(b'"');
+        quote_into(&mut self.out, &n.text);
+        self.b(b'"');
+        self.close(n.k, entry);
+    }
+
+    // ---- statements ----
+    fn stmt(&mut self, s: &St) {
+        match s {
+            St::Expr(k, x) => {
+                let entry = self.len();
+                self.print_indent();
+                self.start_of_stmt = self.len();
+                self.ex(x, Prec::Lowest);
+                self.s(";\n");
+                self.close(*k, entry);
+            }
+            St::Decl(d) => {
+                self.print_indent();
+                self.decl(d);
+                self.after_decl(d);
+            }
+            St::Ret(k, x) => {
+                self.print_indent();
+                let entry = self.len();
+                self.space_before_ident();
+                self.s("return");
+                if let Some(x) = x {
+                    self.b(b' ');
+                    self.ex(x, Prec::Lowest);
+                }
+                self.s(";\n");
+                self.close(*k, entry);
+            }
+            St::Throw(k, x) => {
+                self.print_indent();
+                let entry = self.len();
+                self.space_before_ident();
+                self.s("throw ");
+                self.ex(x, Prec::Lowest);
+                self.s(";\n");
+                self.close(*k, entry);
+            }
+            St::If(c, a, b) => {
+                self.print_indent();
+                self.space_before_ident();
+                self.s("if (");
+                self.ex(c, Prec::Lowest);
+                self.s(") ");
+                self.block(a);
+                self.s(" else ");
+                self.block(b);
+                self.b(b'\n');
+            }
+            St::ForOf(n, x, body) => {
+                self.print_indent();
+                self.space_before_ident();
+                self.s("for (const ");
+                self.leaf(n);
+                self.s(" of ");
+                self.ex(x, Prec::Comma);
+                self.s(") ");
+                self.block(body);
+                self.b(b'\n');
+            }
+            St::Try(body, h, f) => {
+                self.print_indent();
+                self.space_before_ident();
+                self.s("try ");
+                self.block(body);
+                if let Some((n, h)) = h {
+                    self.s(" catch (");
+                    self.leaf(n);
+                    self.s(") ");
+                    self.block(h);
+                }
+                if let Some(f) = f {
+                    self.s(" finally ");
+                    self.block(f);
+                }
+                self.b(b'\n');
+            }
+            St::Block(ss) => {
+                self.print_indent();
+                self.block(ss);
+                self.b(b'\n');
+            }
+            St::Import(k, is_type, specs, from) => self.import(*k, *is_type, specs, from),
+            St::ExportFrom(specs, from) => {
+                self.print_indent();
+                self.s("export {");
+                if !specs.is_empty() {
+                    self.b(b' ');
+                    for (i, (l, e)) in specs.iter().enumerate() {
+                        if i > 0 {
+                            self.s(", ");
+                        }
+                        self.leaf(l);
+                        if l.text != e.text {
+                            self.b(b' ');
+                            self.space_before_ident();
+                            self.s("as ");
+                            self.leaf(e);
+                        }
+                    }
+                    self.b(b' ');
+                }
+                self.s("} from ");
+                self.string(from);
+                self.s(";\n");
+            }
+            St::ExportDefault(x) => {
+                self.print_indent();
+                self.s("export default ");
+                self.ex(x, Prec::Comma);
+                self.s(";\n");
+            }
+            St::Export(k, d) => {
+                self.print_indent();
+                let entry = self.len();
+                self.s("export ");
+                self.decl(d);
+                self.after_decl(d);
+                self.close(*k, entry);
+            }
+            St::Raw(n) => {
+                self.print_indent();
+                self.start_of_stmt = self.len();
+                self.leaf(n);
+                self.s(";\n");
+            }
+        }
+    }
+    /// What ends a declaration as a statement of its own.
+    fn after_decl(&mut self, d: &Decl) {
+        match d {
+            Decl::Var(v) => {
+                let entry = self.len();
+                self.s(";\n");
+                self.extend(v.k, entry);
+            }
+            Decl::Type(k, ..) => {
+                let entry = self.len();
+                self.s(";\n");
+                self.extend(*k, entry);
+            }
+            Decl::Fn(_) => self.b(b'\n'),
+        }
+    }
+    /// Node `k` ends past the `;` written after it.
+    fn extend(&mut self, k: K, _entry: usize) {
+        let i = self.slot_of[k as usize];
+        if i != NONE && self.slots[i as usize].printed {
+            self.slots[i as usize].end = (self.len() - 1) as u32;
+        }
+    }
+    fn decl(&mut self, d: &Decl) {
+        match d {
+            Decl::Var(v) => {
+                let entry = self.len();
+                self.space_before_ident();
+                if v.declare {
+                    self.s("declare ");
+                }
+                self.s(if v.kind == VarKind::Const { "const " } else { "let " });
+                self.leaf(&v.name);
+                if let Some(t) = &v.ty {
+                    self.s(": ");
+                    self.ty(t);
+                }
+                if let Some(x) = &v.init {
+                    self.s(" = ");
+                    self.ex(x, Prec::Comma);
+                }
+                self.close(v.k, entry);
+            }
+            Decl::Fn(f) => self.func(f),
+            Decl::Type(k, n, t) => {
+                let entry = self.len();
+                self.s("type");
+                self.space_before_ident();
+                self.leaf(n);
+                self.s(" = ");
+                self.ty(t);
+                self.close(*k, entry);
+            }
+        }
+    }
+    fn func(&mut self, f: &Func) {
+        let entry = self.len();
+        self.space_before_ident();
+        if f.is_async {
+            self.s("async ");
+        }
+        self.s("function");
+        self.space_before_ident();
+        self.leaf(&f.name);
+        if let Some(t) = &f.tparams {
+            self.tparams(t);
+        }
+        self.b(b'(');
+        self.params(&f.params);
+        self.b(b')');
+        if let Some(t) = &f.ret {
+            self.s(": ");
+            self.ty(t);
+        }
+        self.b(b' ');
+        self.block(&f.body);
+        self.close(f.k, entry);
+    }
+    fn block(&mut self, ss: &[St]) {
+        if ss.is_empty() {
+            self.s("{}");
+            return;
+        }
+        self.s("{\n");
+        self.indent += 1;
+        for s in ss {
+            self.stmt(s);
+        }
+        self.indent -= 1;
+        self.print_indent();
+        self.b(b'}');
+    }
+    fn import(&mut self, k: K, is_type: bool, specs: &[Spec], from: &Name) {
+        self.print_indent();
+        let entry = self.len();
+        self.space_before_ident();
+        self.s("import");
+        if is_type {
+            self.s(" type");
+        }
+        if specs.is_empty() {
+            self.s(" {} from ");
+            let at = self.len();
+            self.b(b'"');
+            self.s(&from.text);
+            self.b(b'"');
+            self.close(from.k, at);
+            self.s(";\n");
+            self.close(k, entry);
+            return;
+        }
+        let mut in_block = false;
+        for (i, sp) in specs.iter().enumerate() {
+            match sp {
+                Spec::Default(l) => {
+                    if in_block {
+                        self.s(" },");
+                        in_block = false;
+                    } else if i == 0 {
+                        self.b(b' ');
+                    } else {
+                        self.s(", ");
+                    }
+                    self.leaf(l);
+                    if i == specs.len() - 1 {
+                        self.b(b' ');
+                    }
+                }
+                Spec::Ns(l) => {
+                    if in_block {
+                        self.s(" },");
+                        in_block = false;
+                    } else if i == 0 {
+                        self.b(b' ');
+                    } else {
+                        self.s(", ");
+                    }
+                    self.s("* as ");
+                    self.leaf(l);
+                    self.b(b' ');
+                }
+                Spec::Named(imported, local) => {
+                    if in_block {
+                        self.s(", ");
+                    } else {
+                        if i != 0 {
+                            self.b(b',');
+                        }
+                        in_block = true;
+                        self.s(" { ");
+                    }
+                    self.leaf(imported);
+                    if imported.text != local.text {
+                        self.b(b' ');
+                        self.space_before_ident();
+                        self.s("as ");
+                        self.leaf(local);
+                    }
+                }
+            }
+        }
+        if in_block {
+            self.s(" } ");
+        }
+        self.s("from ");
+        self.string(from);
+        self.s(";\n");
+        self.close(k, entry);
+    }
+    fn params(&mut self, ps: &[Param]) {
+        for (i, p) in ps.iter().enumerate() {
+            if i > 0 {
+                self.s(", ");
+            }
+            self.leaf(&p.name);
+            if p.optional {
+                self.b(b'?');
+            }
+            if let Some(t) = &p.ty {
+                self.s(": ");
+                self.ty(t);
+            }
+        }
+    }
+    fn ty(&mut self, t: &Ty) {
+        match t {
+            Ty::Raw(n) => self.leaf(n),
+            Ty::Query(n) => {
+                self.s("typeof ");
+                self.leaf(n);
+            }
+        }
+    }
+    /// `<T,>`: one type parameter in TSX keeps its comma (else it is an element).
+    fn tparams(&mut self, n: &Name) {
+        self.b(b'<');
+        self.leaf(n);
+        self.s(",>");
+    }
+    fn targs(&mut self, ts: &[Ty]) {
+        self.b(b'<');
+        for (i, t) in ts.iter().enumerate() {
+            if i > 0 {
+                self.s(", ");
+            }
+            self.ty(t);
+        }
+        self.b(b'>');
+    }
+
+    // ---- expressions ----
+    /// `x` where it binds with `prec`, in the parentheses that takes.
+    fn ex(&mut self, x: &Ex, prec: Prec) {
+        let wrap = match x {
+            Ex::Call(..) => prec >= Prec::New,
+            Ex::Arrow(..) => prec >= Prec::Assign,
+            Ex::Object(..) => self.start_of_stmt == self.len() || self.start_of_arrow == self.len(),
+            Ex::Unary(..) | Ex::Await(..) => prec >= Prec::Prefix,
+            Ex::Cond(..) => prec >= Prec::Conditional,
+            Ex::Seq(..) => prec >= Prec::Comma,
+            Ex::As(..) => prec >= Prec::Compare,
+            Ex::Chain(..) => prec >= Prec::Postfix,
+            Ex::Bin(_, op, ..) => Self::bin_wraps(*op, prec, *op),
+            _ => false,
         };
-        if ty == AstType::EmptyStatement && bty != AstType::EmptyStatement {
-            return;
+        let open = self.len();
+        let is_statement = self.start_of_stmt == open;
+        if wrap {
+            self.b(b'(');
         }
-        if !raw && matches!(ty, AstType::ParenthesizedExpression | AstType::TSParenthesizedType) {
-            self.paren.get_or_insert(span);
-            return;
-        }
-        if !raw && ty != bty {
-            if std::env::var_os("RX_DEBUG_PROJ").is_some() {
-                eprintln!("DRIFT at built #{} {:?} vs parsed {:?} at {:?}: {:?}", self.i, bty, ty, span, self.code.get(span.start as usize..(span.end as usize).min(span.start as usize + 60)));
-            }
-            self.drift = true;
-            return;
-        }
-        let k = key.start / 3;
-        if key.start % 3 == 0 && (key.end == key.start + 2 || key.end == key.start) {
-            if self.places.contains_key(&k) {
-                self.ext.insert(k, span);
-                if let Some(p) = self.paren {
-                    self.wrap.insert(k, p);
-                }
-            }
-            // the raw name inside a raw type: the type's extent
-            if let Some(&inner) = self.raw_keys.get(&key.start) {
-                self.ext.insert(inner / 3, span);
-            }
-        }
-        self.paren = None;
-        self.i += 1;
-        if raw {
-            self.raw_in = Some(span);
-        }
-    }
-}
-
-/// The nodes whose text is raw, by span start, each with the key of the raw name in it: a raw identifier (itself), and
-/// the type reference or type parameter list around a raw name (its twin in the parse is the type the text is).
-struct RawNames<'r> {
-    places: &'r FxHashMap<u32, Place>,
-    keys: std::collections::HashMap<u32, u32>,
-}
-impl RawNames<'_> {
-    fn is(&self, s: Span) -> bool {
-        s.start % 3 == 0 && self.places.get(&(s.start / 3)).is_some_and(|p| p.raw)
-    }
-}
-impl<'a> Visit<'a> for RawNames<'_> {
-    fn visit_ts_type_reference(&mut self, it: &TSTypeReference<'a>) {
-        if let TSTypeName::IdentifierReference(id) = &it.type_name {
-            if self.is(id.span) {
-                self.keys.insert(it.span.start, id.span.start);
+        let entry = self.len();
+        let inner = if wrap { Prec::Lowest } else { prec };
+        match x {
+            Ex::Id(n) => {
+                self.leaf(n);
                 return;
             }
-        }
-        oxc_ast_visit::walk::walk_ts_type_reference(self, it);
-    }
-    fn visit_ts_type_parameter_declaration(&mut self, it: &TSTypeParameterDeclaration<'a>) {
-        if let Some(p) = it.params.iter().find(|p| self.is(p.name.span)) {
-            self.keys.insert(it.span.start, p.name.span.start);
-            return;
-        }
-        oxc_ast_visit::walk::walk_ts_type_parameter_declaration(self, it);
-    }
-    fn visit_expression_statement(&mut self, it: &ExpressionStatement<'a>) {
-        if let Expression::Identifier(id) = &it.expression {
-            if self.is(id.span) {
-                self.keys.insert(it.span.start, id.span.start);
-                return;
+            Ex::Null(_) => {
+                self.space_before_ident();
+                self.s("null");
             }
-        }
-        oxc_ast_visit::walk::walk_expression_statement(self, it);
-    }
-    fn visit_identifier_reference(&mut self, it: &IdentifierReference<'a>) {
-        if self.is(it.span) {
-            self.keys.insert(it.span.start, it.span.start);
-        }
-    }
-    fn visit_identifier_name(&mut self, it: &IdentifierName<'a>) {
-        if self.is(it.span) {
-            self.keys.insert(it.span.start, it.span.start);
-        }
-    }
-}
-
-/// The byte offsets of 0-based (line, UTF-16 column) positions met in increasing order, as the printer emits them: one
-/// pass over the text (rsvelte's `print.rs` `Cursor`).
-struct Cursor<'t> {
-    text: &'t str,
-    byte: usize,
-    line: u32,
-    column: u32,
-}
-impl<'t> Cursor<'t> {
-    fn new(text: &'t str) -> Self {
-        Cursor { text, byte: 0, line: 0, column: 0 }
-    }
-    fn seek(&mut self, line: u32, column: u32) -> Option<u32> {
-        let bytes = self.text.as_bytes();
-        // the printer's line breaks: `\n`, `\r`, `\r\n`, LS and PS
-        while self.line < line {
-            let rest = &bytes[self.byte..];
-            let i = rest.iter().position(|&b| b == b'\n' || b == b'\r' || b == 0xE2)?;
-            let at = self.byte + i;
-            match bytes[at] {
-                b'\r' if bytes.get(at + 1) == Some(&b'\n') => self.byte = at + 2,
-                b'\n' | b'\r' => self.byte = at + 1,
-                _ if bytes.get(at + 1) == Some(&0x80) && matches!(bytes.get(at + 2), Some(0xA8 | 0xA9)) => self.byte = at + 3,
-                _ => {
-                    self.byte = at + 1;
-                    continue;
+            Ex::Bool(_, v) => {
+                self.space_before_ident();
+                self.s(if *v { "true" } else { "false" });
+            }
+            Ex::Member(_, o, p, opt) => {
+                self.ex(o, Prec::Postfix);
+                self.s(if *opt { "?." } else { "." });
+                self.leaf(p);
+            }
+            Ex::Computed(_, o, i, opt) => {
+                let let_ = matches!(&**o, Ex::Id(n) if &*n.text == "let");
+                if let_ {
+                    self.b(b'(');
+                }
+                self.ex(o, Prec::Postfix);
+                if let_ {
+                    self.b(b')');
+                }
+                if *opt {
+                    self.s("?.");
+                }
+                self.b(b'[');
+                self.ex(i, Prec::Lowest);
+                self.b(b']');
+            }
+            Ex::Call(_, f, ta, args) => {
+                if is_statement {
+                    self.start_of_stmt = self.len();
+                }
+                self.ex(f, Prec::Postfix);
+                if let Some(ta) = ta {
+                    self.targs(ta);
+                }
+                self.b(b'(');
+                self.args(args);
+                self.b(b')');
+            }
+            Ex::Arrow(_, a) => {
+                if a.is_async {
+                    self.space_before_ident();
+                    self.s("async ");
+                }
+                self.b(b'(');
+                self.params(&a.params);
+                self.b(b')');
+                if let Some(t) = &a.ret {
+                    self.s(": ");
+                    self.ty(t);
+                }
+                self.s(" => ");
+                match &a.body {
+                    Body::Block(ss) => self.block(ss),
+                    Body::Ex(x) => {
+                        self.start_of_arrow = self.len();
+                        self.ex(x, Prec::Comma);
+                    }
                 }
             }
-            self.line += 1;
-            self.column = 0;
+            Ex::Array(_, xs) => {
+                let multi = xs.len() > 2;
+                self.b(b'[');
+                if multi {
+                    self.indent += 1;
+                }
+                for (i, x) in xs.iter().enumerate() {
+                    if i != 0 {
+                        self.b(b',');
+                    }
+                    if multi {
+                        self.b(b'\n');
+                        self.print_indent();
+                    } else if i != 0 {
+                        self.b(b' ');
+                    }
+                    self.arg(x);
+                }
+                if multi {
+                    self.b(b'\n');
+                    self.indent -= 1;
+                    self.print_indent();
+                }
+                self.b(b']');
+            }
+            Ex::Object(_, ps) => {
+                let multi = ps.len() > 1;
+                self.b(b'{');
+                if multi {
+                    self.indent += 1;
+                }
+                for (i, p) in ps.iter().enumerate() {
+                    if i != 0 {
+                        self.b(b',');
+                    }
+                    if multi {
+                        self.b(b'\n');
+                        self.print_indent();
+                    } else {
+                        self.b(b' ');
+                    }
+                    match p {
+                        Prop::Kv(key, v) => {
+                            self.string(key);
+                            self.s(": ");
+                            self.ex(v, Prec::Comma);
+                        }
+                        Prop::Spread(v) => {
+                            self.s("...");
+                            self.ex(v, Prec::Comma);
+                        }
+                    }
+                }
+                if multi {
+                    self.b(b'\n');
+                    self.indent -= 1;
+                    self.print_indent();
+                } else if !ps.is_empty() {
+                    self.b(b' ');
+                }
+                self.b(b'}');
+            }
+            Ex::Unary(_, op, a) => {
+                if op.is_keyword() {
+                    self.space_before_ident();
+                    self.s(op.text());
+                    self.b(b' ');
+                } else {
+                    let next = match op {
+                        Un::Plus => LastOp::Plus,
+                        Un::Neg => LastOp::Neg,
+                        Un::Not => LastOp::Not,
+                        _ => LastOp::Other,
+                    };
+                    self.space_before_operator(next);
+                    self.s(op.text());
+                    self.prev_op = Some(next);
+                    self.prev_op_end = self.len();
+                }
+                self.ex(a, Prec::Exponent);
+            }
+            Ex::Bin(_, op, l, r) => self.bin(*op, l, r),
+            Ex::Cond(_, c, a, b) => {
+                let test = if matches!(&**c, Ex::As(..)) { Prec::Compare } else { Prec::Conditional };
+                self.ex(c, test);
+                self.s(" ? ");
+                self.ex(a, Prec::Yield);
+                self.s(" : ");
+                self.ex(b, Prec::Yield);
+            }
+            Ex::Seq(_, xs) => {
+                for (i, x) in xs.iter().enumerate() {
+                    if i > 0 {
+                        self.s(", ");
+                    }
+                    self.ex(x, Prec::Lowest);
+                }
+            }
+            Ex::Await(_, a) => {
+                self.space_before_ident();
+                self.s("await ");
+                self.ex(a, Prec::Exponent);
+            }
+            Ex::As(_, a, t) => {
+                self.ex(a, Prec::Exponent);
+                self.b(b' ');
+                self.space_before_ident();
+                self.s("as ");
+                self.ty(t);
+            }
+            Ex::NonNull(_, a) => {
+                self.ex(a, Prec::Postfix);
+                self.b(b'!');
+                self.prev_op = Some(LastOp::Not);
+                self.prev_op_end = self.len();
+            }
+            Ex::Chain(_, a) => self.ex(a, inner),
+            Ex::Tpl(_, qs, xs) => {
+                self.b(b'`');
+                script_close_escaped(&mut self.out, &qs[0]);
+                for (x, q) in xs.iter().zip(&qs[1..]) {
+                    self.s("${");
+                    self.ex(x, Prec::Lowest);
+                    self.b(b'}');
+                    script_close_escaped(&mut self.out, q);
+                }
+                self.b(b'`');
+            }
+            Ex::El(e) => {
+                self.element(e);
+                return;
+            }
+            Ex::Frag(_, kids) => self.fragment(kids),
         }
-        if self.line > line || self.column > column {
-            return None;
+        let k = x.key();
+        self.close(k, entry);
+        if wrap {
+            self.b(b')');
+            self.wrapped(k, open);
         }
-        while self.column < column {
-            let c = self.text[self.byte..].chars().next()?;
-            self.byte += c.len_utf8();
-            self.column += c.len_utf16() as u32;
+    }
+    /// oxc's `- -x` rule: an operator written right after another that would read as one with it.
+    fn space_before_operator(&mut self, next: LastOp) {
+        if self.prev_op_end != self.len() {
+            return;
         }
-        Some(self.byte as u32)
+        let Some(prev) = self.prev_op else { return };
+        let plus = matches!(prev, LastOp::Add | LastOp::Plus) && matches!(next, LastOp::Add | LastOp::Plus);
+        let minus = matches!(prev, LastOp::Sub | LastOp::Neg) && matches!(next, LastOp::Sub | LastOp::Neg);
+        if plus || minus {
+            self.b(b' ');
+        }
+    }
+    fn args(&mut self, args: &[Arg]) {
+        for (i, a) in args.iter().enumerate() {
+            if i > 0 {
+                self.s(", ");
+            }
+            self.arg(a);
+        }
+    }
+    fn arg(&mut self, a: &Arg) {
+        match a {
+            Arg::Ex(x) => self.ex(x, Prec::Comma),
+            Arg::Spread(k, x) => {
+                let entry = self.len();
+                self.s("...");
+                self.ex(x, Prec::Comma);
+                self.close(*k, entry);
+            }
+        }
+    }
+    /// Whether a binary or logical expression is wrapped where it is printed: `outer` is the operator whose operand it is
+    /// (its own, at the top of a chain of them and on a right-hand side).
+    fn bin_wraps(op: Op, prec: Prec, outer: Op) -> bool {
+        prec >= op.prec() && (matches!(outer, Op::Bin(_)) || prec != outer.prec())
+    }
+    /// `l op r` (its own parentheses written by `ex`, or by the operator it is the left side of).
+    fn bin(&mut self, op: Op, l: &Ex, r: &Ex) {
+        let mut lp = op.lower();
+        let mut rp = op.lower();
+        if op.prec() == Prec::Exponent {
+            lp = op.prec();
+        } else {
+            rp = op.prec();
+        }
+        let logical = |x: &Ex| matches!(x, Ex::Bin(_, Op::And | Op::Or, ..));
+        if op == Op::Coalesce {
+            if logical(l) {
+                lp = Prec::Prefix;
+            }
+            if logical(r) {
+                rp = Prec::Prefix;
+            }
+        }
+        if op == Op::Bin("**") && matches!(l, Ex::Unary(..) | Ex::Await(..)) {
+            lp = Prec::New;
+        }
+        // the left side: wrapped by this operator's rule
+        match l {
+            Ex::Bin(lk, lop, ll, lr) => {
+                let wrap = Self::bin_wraps(*lop, lp, op);
+                let open = self.len();
+                if wrap {
+                    self.b(b'(');
+                }
+                let entry = self.len();
+                self.bin(*lop, ll, lr);
+                self.close(*lk, entry);
+                if wrap {
+                    self.b(b')');
+                    self.wrapped(*lk, open);
+                }
+            }
+            l => self.ex(l, lp),
+        }
+        self.b(b' ');
+        match op {
+            Op::Bin(o) if o == "in" || o == "instanceof" => {
+                self.space_before_ident();
+                self.s(o);
+            }
+            Op::Bin(o) => {
+                let next = match o {
+                    "+" => LastOp::Add,
+                    "-" => LastOp::Sub,
+                    _ => LastOp::Other,
+                };
+                self.space_before_operator(next);
+                self.s(o);
+                self.prev_op = Some(next);
+                self.prev_op_end = self.len();
+            }
+            op => self.s(op.text()),
+        }
+        self.b(b' ');
+        self.ex(r, rp);
+    }
+
+    // ---- views ----
+    fn element(&mut self, e: &El) {
+        let entry = self.len();
+        self.b(b'<');
+        self.tag(&e.tag);
+        for a in &e.attrs {
+            self.b(b' ');
+            match a {
+                Attr::Attr(n, v) => {
+                    match n {
+                        AttrName::Id(n) => self.jsx_leaf(n),
+                        AttrName::Ns(a, b) => {
+                            self.jsx_leaf(a);
+                            self.b(b':');
+                            self.jsx_leaf(b);
+                        }
+                    }
+                    if let Some(v) = v {
+                        self.s("={");
+                        self.ex(v, Prec::Lowest);
+                        self.b(b'}');
+                    }
+                }
+                Attr::Spread(x) => {
+                    self.s("{...");
+                    self.ex(x, Prec::Comma);
+                    self.b(b'}');
+                }
+            }
+        }
+        match &e.kids {
+            None => self.s(" />"),
+            Some((kids, close)) => {
+                self.b(b'>');
+                for c in kids {
+                    self.child(c);
+                }
+                self.s("</");
+                self.tag(close);
+                self.b(b'>');
+            }
+        }
+        self.close(e.k, entry);
+    }
+    fn tag(&mut self, t: &Tag) {
+        match t {
+            Tag::Ident(n) => self.jsx_leaf(n),
+            Tag::Ref(n) => self.leaf(n),
+            Tag::Member(first, rest) => {
+                self.leaf(first);
+                for n in rest {
+                    self.b(b'.');
+                    self.jsx_leaf(n);
+                }
+            }
+        }
+    }
+    fn fragment(&mut self, kids: &[Child]) {
+        self.s("<>");
+        for c in kids {
+            self.child(c);
+        }
+        self.s("</>");
+    }
+    fn child(&mut self, c: &Child) {
+        match c {
+            Child::Text(k, t) => {
+                let entry = self.len();
+                self.s(t);
+                self.close(*k, entry);
+            }
+            Child::Ex(k, x) => {
+                let entry = self.len();
+                self.b(b'{');
+                self.ex(x, Prec::Lowest);
+                self.b(b'}');
+                self.close(*k, entry);
+            }
+            Child::El(e) => self.element(e),
+            Child::Frag(k, kids) => {
+                let entry = self.len();
+                self.fragment(kids);
+                self.close(*k, entry);
+            }
+        }
     }
 }
 
-/// A name the parse reads back as the same node: one word, not starting with a digit (anything else is printed raw).
-fn is_word(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$') && !s.starts_with(|c: char| c.is_ascii_digit())
+/// `</script` (any case) as `<\/script`.
+fn is_script_close(rest: &[u8]) -> bool {
+    rest.len() >= 8 && rest[..2] == *b"</" && rest[2..8].iter().map(|b| b | 32).eq(*b"script")
+}
+/// A template literal's text as written, `</script` escaped (oxc's `print_str_escaping_script_close_tag`).
+fn script_close_escaped(out: &mut String, s: &str) {
+    let b = s.as_bytes();
+    let mut from = 0;
+    for i in 0..b.len() {
+        if b[i] == b'<' && is_script_close(&b[i..]) {
+            out.push_str(&s[from..=i]);
+            out.push_str("\\/");
+            from = i + 2;
+        }
+    }
+    out.push_str(&s[from..]);
+}
+/// A string literal's body between double quotes, escaped as oxc's printer escapes it.
+fn quote_into(out: &mut String, s: &str) {
+    let b = s.as_bytes();
+    let mut it = s.char_indices().peekable();
+    while let Some((i, c)) = it.next() {
+        match c {
+            '\0' => out.push_str(if it.peek().is_some_and(|(_, n)| n.is_ascii_digit()) { "\\x00" } else { "\\0" }),
+            '\x07' => out.push_str("\\x07"),
+            '\x08' => out.push_str("\\b"),
+            '\x0B' => out.push_str("\\v"),
+            '\x0C' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\x1B' => out.push_str("\\x1B"),
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '<' if is_script_close(&b[i..]) => {
+                out.push_str("<\\/");
+                it.next();
+            }
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            '\u{A0}' => out.push_str("\\xA0"),
+            c => out.push(c),
+        }
+    }
 }

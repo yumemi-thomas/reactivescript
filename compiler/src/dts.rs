@@ -2,7 +2,7 @@
 //! declare (MO-8), the `any`s that stand for a module read by its signature (TY-4c), and the boundary check that holds the
 //! real module's exports to the rows. Text, with no mappings: a row is kept as text (07 §2), and what TypeScript says of a
 //! check is placed on its row by the check's line. Moved out of project.rs (2026-11-29), whose projection of a program is
-//! an oxc tree (tsx.rs) and this is not.
+//! a tree with mappings (tsx.rs) and this is not.
 
 use crate::ast::Span;
 use crate::parse::JsDecl;

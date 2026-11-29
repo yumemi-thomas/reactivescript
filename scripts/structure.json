@@ -47,12 +47,12 @@
     "node.rs": 17,
     "oxc.rs": 547,
     "parse.rs": 5913,
-    "project.rs": 1859,
+    "project.rs": 1849,
     "scope.rs": 543,
     "serve.rs": 538,
     "signature.rs": 945,
     "spans.rs": 520,
-    "tsx.rs": 726,
+    "tsx.rs": 1619,
     "wasm.rs": 54
   }
 }

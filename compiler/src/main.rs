@@ -206,7 +206,6 @@ fn projection_json(j: &mut Json, set: &reactivescript::modules::ModuleSet, prelu
         }
         j.end();
         j.f_int("unverified", bad);
-        j.f_int("drift", p.drift);
         j.key("generated");
         j.arr();
         for (g, n) in &p.generated {

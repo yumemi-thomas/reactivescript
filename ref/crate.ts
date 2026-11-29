@@ -259,8 +259,8 @@ function checkMap(code: string, map: string | undefined, prog: any, text: string
 async function project(): Promise<number> {
   const { projectModules, PRELUDE } = await import("./types/project.ts");
   const { parseSync } = await import("rolldown/utils");
-  // CP-5, CP-8c (2026-11-29): the crate prints a module's projection with oxc's codegen (compiler/src/tsx.rs), so its text
-  // is not types/project.ts's: what is held is that the two are one program — the syntax tree oxc's parser reads from
+  // CP-5, CP-8c (2026-11-29): the crate prints a module's projection with a printer of its own (compiler/src/tsx.rs), so its
+  // text is not types/project.ts's: what is held is that the two are one program — the syntax tree oxc's parser reads from
   // each, with positions, quoting, the parentheses a printer adds and JSX layout (white space with a line break) set aside,
   // and what the parser says of it — and that every mapping the crate makes holds (below). The other files it writes (a
   // `.d.rx`'s declaration, a signature's or a JS module's stub) are text, compared as text.
@@ -273,10 +273,34 @@ async function project(): Promise<number> {
     const r = parseSync("projection.tsx", code, { lang: "tsx", astType: "ts", preserveParens: false });
     return { program: strip(r.program), errors: r.errors.map((e: any) => e.message) };
   };
+  // CP-8c: the printer records each range and each piece of helper text as it writes it (nothing in rxc reads the print
+  // back); each must be a node oxc's parser reads in that text, or the parentheses the printer put around one. Offsets
+  // are the crate's (UTF-8), the parser's UTF-16.
+  const offNode = (f: any): string[] => {
+    if (!f.path.endsWith(".tsx") || !(f.ranges.length + f.generated.length)) return [];
+    const r = parseSync("projection.tsx", f.code, { lang: "tsx", astType: "ts", preserveParens: true });
+    const nodes = new Set<string>();
+    const walk = (x: any) => {
+      if (Array.isArray(x)) { x.forEach(walk); return; }
+      if (!x || typeof x !== "object") return;
+      if (typeof x.start === "number" && typeof x.type === "string") nodes.add(`${x.start},${x.end}`);
+      // (TS-ESTree's identifier holds its type annotation, `props: T`; oxc's own tree, the name alone)
+      if (x.type === "Identifier" && x.typeAnnotation) nodes.add(`${x.start},${x.start + x.name.length}`);
+      for (const [k, v] of Object.entries(x)) if (k !== "parent" && v && typeof v === "object") walk(v);
+    };
+    walk(r.program);
+    const u16: number[] = [];
+    let at = 0;
+    for (const ch of f.code) { const n = Buffer.byteLength(ch); for (let i = 0; i < n; i++) u16.push(at); at += ch.length; }
+    u16.push(at);
+    const off = (g: number, l: number) => !nodes.has(`${u16[g]},${u16[g + l]}`);
+    return [...f.ranges.filter(([g, l]: number[]) => off(g, l)).map(([g, l, s, n]: number[]) => `range ${JSON.stringify(f.code.slice(u16[g], u16[g + l]).slice(0, 40))} at ${g} (.rx ${s}+${n})`),
+      ...f.generated.filter(([g, l]: number[]) => off(g, l)).map(([g, l]: number[]) => `generated ${JSON.stringify(f.code.slice(u16[g], u16[g + l]).slice(0, 40))} at ${g}`)];
+  };
   const raw = rxc("project", JSON.stringify(reqs)), out = JSON.parse(raw);
   if (process.env.DUMP_PROJECT) writeFileSync(process.env.DUMP_PROJECT, raw);   // the crate's answer as it came, to compare two builds
   const got = new Map((out.programs as any[]).map(x => [x.id, x]));
-  let bad = 0, n = 0, maps = 0, files = 0, names = 0, ambiguous = 0, own = 0;
+  let bad = 0, n = 0, maps = 0, extents = 0, files = 0, names = 0, ambiguous = 0, own = 0;
   // CP-8: a mapping whose two sides are the same text may still be the wrong occurrence of a name; the crate checks each
   // against the syntax tree (project.rs, names_misplaced): the `.rx` text, a few bytes on each side, of each that is not
   const misplaced = (r: Req, f: any) => f.misplaced.slice(0, 3).map(([g, s, l]: number[]) => { const t = r.files[f.rx] ?? ""; return `${JSON.stringify(t.slice(Math.max(0, s - 12), s) + "⟦" + t.slice(s, s + l) + "⟧" + t.slice(s + l, s + l + 12))} at ${s} (projection ${g})`; }).join("; ") + (f.misplaced.length > 3 ? `; and ${f.misplaced.length - 3} more` : "");
@@ -290,15 +314,15 @@ async function project(): Promise<number> {
     const have = got.get(r.id);
     const d = have?.files ? diff(want, have.files.map((f: any) => ({ path: f.path, rx: f.rx, code: program(f.path, f.code) })))
       ?? (have.files.some((f: any) => f.unverified) ? `mappings that do not hold: ${have.files.filter((f: any) => f.unverified).map((f: any) => `${f.path} ${f.unverified}`).join(", ")}` : null)
-      ?? (have.files.some((f: any) => f.drift) ? `nodes whose printed extent was not read back: ${have.files.filter((f: any) => f.drift).map((f: any) => `${f.path} ${f.drift}`).join(", ")}` : null)
+      ?? (have.files.map((f: any) => [f.path, offNode(f)]).filter(([, o]: any) => o.length).map(([p, o]: any) => `${p}: ${o.length} extents that are no node of the parse: ${o.slice(0, 3).join("; ")}`).join(", ") || null)
       ?? (have.files.some((f: any) => f.misplaced?.length) ? `names mapped to another occurrence than the syntax tree's: ${have.files.filter((f: any) => f.misplaced?.length).map((f: any) => `${f.path} ${f.misplaced.length}: ${misplaced(r, f)}`).join(", ")}` : null)
       : `crate: ${JSON.stringify(have).slice(0, 300)}`;
     const same = d ? null : sameAs(r.id, have.files, fs => fs.map((f: any) => ({ path: f.path, code: f.code, lines: f.lines })));
     if (same) { bad++; console.log(`FAIL ${r.id}\n  ${same}`); continue; }
     if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); continue; }
-    for (const f of have.files) { files++; maps += f.mappings.length; names += f.names ?? 0; ambiguous += f.ambiguous ?? 0; own += f.own_ambiguous ?? 0; }
+    for (const f of have.files) { files++; maps += f.mappings.length; extents += f.ranges.length + f.generated.length; names += f.names ?? 0; ambiguous += f.ambiguous ?? 0; own += f.own_ambiguous ?? 0; }
     if (verbose) console.log(`ok   ${r.id}`);
   }
-  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's program (${files} files, ${maps} mappings onto .rx, all holding; ${names} of them names found in a node's text, ${ambiguous} where the node holds the word more than once — ${own} of them in its own text — each mapped to an occurrence in its node's own text)`);
+  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's program (${files} files, ${maps} mappings onto .rx, all holding; ${extents} ranges and helper extents, each a node of its parse; ${names} of them names found in a node's text, ${ambiguous} where the node holds the word more than once — ${own} of them in its own text — each mapped to an occurrence in its node's own text)`);
   return bad ? 1 : 0;
 }

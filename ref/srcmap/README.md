@@ -249,3 +249,10 @@ the list recorded on the same tree; the copy removed after):
   1,190 differences (project: wrong 0 → 1,536, missing 2 → 4,677; store: missing 1 → 3,186); the crate's own checks
   see it too (`ref/crate.ts --project` 56 of 886 programs, 7,682 mappings that do not hold, 52 misplaced in 40 files), and
   `compiler/tests/positions.rs` fails (171 nodes drift). No plant: 0 differences.
+
+For the projection's own printer (2026-11-29, `spec/archive/projection-printer-2026-11-29.md`: the tree is the crate's, the
+printer records each extent as it writes it, nothing is parsed back), on 924 programs: the project and store lanes line for
+line what `153740b7`'s rxc gave (project 46,961 ok of 46,963, 2 missing, 1,061 by design; store 24,161 of 24,162, 1
+missing, 142 by design; 3 units listed). In a copy of `compiler/` (removed after), every 13th placed node recorded a byte
+late (`PLANT=shift`): 1,195 differences (project wrong 0 → 127, missing 2 → 1,462; store missing 1 → 1,213). No plant: 0
+differences.

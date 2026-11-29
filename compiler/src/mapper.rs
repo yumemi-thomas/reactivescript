@@ -220,7 +220,6 @@ mod tests {
             mappings: vec![crate::project::Mapping { gen: 11, src: 5, len: 1 }, crate::project::Mapping { gen: 15, src: 9, len: 1 }, crate::project::Mapping { gen: 11, src: 5, len: 1 }],
             of: vec![],
             ranges: vec![crate::project::Range { gen: 10, glen: 7, src: 5, len: 5 }],
-            drift: 0,
             generated: vec![],
         };
         let (s, f) = segments(&p, src);
