@@ -235,7 +235,8 @@ pub enum StmtKind {
     /// 07 §5: `for (const x of e) { … }`, a loop of imperative scope
     For { name: String, e: Expr, body: Vec<Stmt> },
     Return(Option<Expr>),
-    Try { body: Vec<Stmt>, catch_name: Option<String>, catch_classes: Option<Vec<String>>, handler: Option<Vec<Stmt>>, fin: Option<Vec<Stmt>> },
+    /// `catch_at`: where the caught error's name is written (0: none)
+    Try { body: Vec<Stmt>, catch_name: Option<String>, catch_classes: Option<Vec<String>>, handler: Option<Vec<Stmt>>, fin: Option<Vec<Stmt>>, catch_at: u32 },
     Throw(Expr),
 }
 impl PartialEq for Stmt {

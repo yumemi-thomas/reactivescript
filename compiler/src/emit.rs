@@ -3,7 +3,7 @@
 //! target (`lower_views`, CP-1b). Lexical scopes become JS scopes: every region is a JS function, every declaration a
 //! `const`. Names are mangled (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The
 //! module is a tree (`js.rs`), never text (CP-3).
-use crate::ast::{IdMap, IdSet, NodeId};
+use crate::ast::{IdMap, IdSet, NodeId, Span};
 
 use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind, TplPart};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
@@ -322,13 +322,15 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
         } else {
             let exported: Vec<&str> = p.decls.iter().filter(|d| d.exported() && !matches!(d, Decl::TypeDecl { .. })).filter_map(|d| d.name()).collect();
             let is_comp = |n: &str| p.decls.iter().any(|d| matches!(d, Decl::Component { name, .. } if name == n)) || made_component(p, n, &set.declarations); // MO-11j
-            let mut props: Vec<Prop> = exported.iter().map(|n| Prop::Kv(Key::Str(n.to_string()), id(if is_comp(n) { cm(n) } else { mg(n) }))).collect();
+            // each where it is declared (the source map's place for the name a dependency exports)
+            let decl_at = |n: &str| p.decls.iter().find(|d| d.name() == Some(n) && !matches!(d, Decl::TypeDecl { .. })).map(|d| d.span().start);
+            let mut props: Vec<Prop> = exported.iter().map(|n| { let v = id(if is_comp(n) { cm(n) } else { mg(n) }); Prop::Kv(Key::Str(n.to_string()), match decl_at(n) { Some(a) => E::At(a, Box::new(v)), None => v }) }).collect();
             // MO-6e: what the module re-exports, handed on as it binds it (a package's entry is imported by its own name)
             for d in &p.decls {
                 if let Decl::Import { reexport: true, resolved: Some(r), names, .. } = d {
                     for n in names {
                         if !g.is_type(r, &n.name) {
-                            props.push(Prop::Kv(Key::Str(n.alias.clone()), id(g.import_bind(r, &n.name, &n.alias).js)));
+                            props.push(Prop::Kv(Key::Str(n.alias.clone()), E::At(d.span().start, Box::new(id(g.import_bind(r, &n.name, &n.alias).js)))));
                         }
                     }
                 }
@@ -572,14 +574,14 @@ impl<'p> Gen<'p> {
                 }
                 if names.is_empty() {
                     // 07 §1a: for its effect
-                    self.top.push(S::ImportBare(from.clone()));
+                    self.top.push(S::At(d.span().start, Box::new(S::ImportBare(from.clone()))));
                     continue;
                 }
                 // a type its declaration file declares binds nothing: the JS module exports no such name
                 let is_type = |n: &str| declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Type { name, .. } if name == n)));
                 let ns: Vec<(String, String)> = names.iter().filter(|n| !in_prelude(d, &n.name, self.set.conformance) && !is_type(&n.name) && !self.type_only.contains(&n.alias)).map(|n| (n.name.clone(), format!("w${}", n.alias))).collect();
                 if !ns.is_empty() {
-                    self.top.push(S::ImportNamed(ns, from.clone()));
+                    self.top.push(S::At(d.span().start, Box::new(S::ImportNamed(ns, from.clone()))));
                 }
             }
         }
@@ -594,7 +596,7 @@ impl<'p> Gen<'p> {
     }
     fn chain(&mut self, name: &str, x: &Expr) -> R<E> {
         match &x.k {
-            ExprKind::ServerFn { params, body, .. } => self.server_hoist(name, params, body, true),
+            ExprKind::ServerFn { params, body, .. } => self.server_hoist(name, params, body, true, x.span),
             ExprKind::Call { f, args, .. } if matches!(&f.k, ExprKind::Id(_)) => {
                 let ExprKind::Id(fname) = &f.k else { unreachable!() };
                 let found = self.mod_decls.iter().any(|d| matches!(d, Decl::Import { resolved: None, from, names, .. } if self.js_import(from) && names.iter().any(|n| &n.alias == fname)));
@@ -619,7 +621,8 @@ impl<'p> Gen<'p> {
     /// 12 SF-7a: a server fn as Solid's `"use server"` function at module level — it may name only its parameters, its locals
     /// and module-level bindings, which SF-3 makes always possible: every name a body may use is a module-level import, error
     /// class or server fn, bound here from the calling app.
-    fn server_hoist(&mut self, name: &str, params: &[String], body: &[Stmt], expression: bool) -> R<E> {
+    /// `at`: where it is written (its function and its call are put there, for the source map).
+    fn server_hoist(&mut self, name: &str, params: &[String], body: &[Stmt], expression: bool, at: Span) -> R<E> {
         let f = match self.server_names.get(name) {
             Some(f) if !expression && !self.top_fns.contains(f) => f.clone(),
             _ => {
@@ -648,18 +651,18 @@ impl<'p> Gen<'p> {
                                 if let Some((_, fs)) = declared_error_fields.as_ref().and_then(|xs| xs.iter().find(|(k, _)| k == &n.name)) {
                                     a.push(E::Arr(fs.iter().map(|f| str(f.clone())).collect()));
                                 }
-                                pre.push(S::Expr(rtc("jsClass", a)));
+                                pre.push(S::At(x.span().start, Box::new(S::Expr(rtc("jsClass", a)))));
                             }
                             continue;
                         }
                         self.set(env, &n.alias, val(mg(&n.alias)));
                         let v = if declared_errors.as_ref().is_some_and(|e| e.contains(&n.name)) { "jsError" } else { "api" };
-                        pre.push(konst(mg(&n.alias), rtc(v, vec![str(n.name.clone())])));
+                        pre.push(S::At(x.span().start, Box::new(konst(mg(&n.alias), rtc(v, vec![str(n.name.clone())])))));
                     }
                 }
                 Decl::Error { name, .. } => {
                     self.set(env, name, val(mg(name)));
-                    pre.push(konst(mg(name), call(id(format!("g${name}")), vec![id("__rt")])));
+                    pre.push(S::At(x.span().start, Box::new(konst(mg(name), call(id(format!("g${name}")), vec![id("__rt")])))));
                 }
                 Decl::Server { name, .. } => {
                     let js = self.server_names[name].clone();
@@ -682,7 +685,8 @@ impl<'p> Gen<'p> {
         for x in decls {
             if let Decl::Fn { name, .. } = x {
                 if self.frames[env].vars.get(name).and_then(|b| b.f.as_ref()).and_then(|f| f.decl) == Some(x.id()) {
-                    pre.push(self.fn_decl(x, env)?);
+                    let f = self.fn_decl(x, env)?;
+                    pre.push(S::At(x.span().start, Box::new(f)));
                 }
             }
         }
@@ -690,20 +694,20 @@ impl<'p> Gen<'p> {
         let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
         let mut fbody = vec![konst("__rt", dot(id("globalThis"), "__rx_app")), konst("__B", dot(id("__rt"), "B"))];
         fbody.extend(pre);
-        fbody.push(S::Return(Some(rtc(
+        fbody.push(at_s(at, S::Return(Some(rtc(
             "serverCall",
             vec![
                 str(name),
                 E::Func(Box::new(Func { name: None, params: params.iter().map(|p| P::Id(mg(p))).collect(), directives: vec![], body, is_async: false, generator: true })),
                 id("__a"),
             ],
-        ))));
+        )))));
         let func = Func { name: Some(f.clone()), params: vec![P::Rest("__a".into())], directives: vec!["use server".into()], body: fbody, is_async: true, generator: false };
         if expression {
-            return Ok(E::Func(Box::new(func)));
+            return Ok(at_e(at, E::Func(Box::new(func))));
         }
         self.top_fns.insert(f.clone());
-        self.top.push(S::Func(func));
+        self.top.push(at_s(at, S::Func(func)));
         Ok(id(f))
     }
 
@@ -1033,7 +1037,7 @@ impl<'p> Gen<'p> {
                 };
                 let js = if self.lookup(env, alias).is_some_and(|b| b.kind == Kind::Comp) { cm(alias) } else { mg(alias) };
                 out.push(konst(js.clone(), v));
-                out.extend(self.reg(alias, vec![("value", id(js))]));
+                out.extend(self.reg(alias, vec![("value", id(js))], d.span().start));
             }
             at(&mut out, n0, d.span().start);
         }
@@ -1085,7 +1089,7 @@ impl<'p> Gen<'p> {
             };
             // RG-7: the declaration is the context's identity
             out.push(konst(mg(name), rtc("context", vec![str(name.clone()), dv])));
-            out.extend(self.reg(name, vec![("value", id(mg(name)))]));
+            out.extend(self.reg(name, vec![("value", id(mg(name)))], d.span().start));
             at(&mut out, n0, d.span().start);
         }
         for d in decls {
@@ -1109,7 +1113,7 @@ impl<'p> Gen<'p> {
             let body = self.stmts(body, penv, &Ctx { imp: true, gen: !now, ..Ctx::default() }, false)?;
             let gen = E::Func(Box::new(Func { name: None, params: params.iter().map(|p| P::Id(mg(p))).collect(), directives: vec![], body, is_async: false, generator: !now }));
             out.push(konst(mg(name), rtc(if now { "now" } else { "action" }, vec![gen])));
-            out.extend(self.reg(name, vec![("value", id(mg(name)))]));
+            out.extend(self.reg(name, vec![("value", id(mg(name)))], d.span().start));
             at(&mut out, n0, d.span().start);
         }
         for d in decls {
@@ -1124,7 +1128,7 @@ impl<'p> Gen<'p> {
         for d in decls {
             let Decl::Server { name, params, body, .. } = d else { continue };
             // 12 SF-7a: the call site's (question or request); the function is module-level
-            let f = self.server_hoist(name, params, body, false)?;
+            let f = self.server_hoist(name, params, body, false, d.span())?;
             out.push(S::At(d.span().start, Box::new(konst(mg(name), rtc("serverRef", vec![str(name.clone()), f])))));
         }
         // values in dependency order (E-7: equations are unordered in the source; C-1 makes this a DAG)
@@ -1223,7 +1227,11 @@ impl<'p> Gen<'p> {
                     Some(l) => S::At(l, Box::new(konst(&a, e))),
                     None => konst(&a, e),
                 }));
-                out.push(S::Return(Some(m)));
+                // the view returned where it is written (its first item's place)
+                match view.iter().find_map(|v| self.at_of(v)) {
+                    Some(a) => out.push(S::At(a, Box::new(S::Return(Some(m))))),
+                    None => out.push(S::Return(Some(m))),
+                }
             }
         }
         Ok(out)
@@ -1290,16 +1298,18 @@ impl<'p> Gen<'p> {
 
     /// The scenario harness's table of names (CP-4c): a conformance build's, and an app's where an equation's accessor
     /// claims its hoisted awaits. An app has no such table, and one would keep every instance.
-    fn reg(&mut self, name: &str, entry: Vec<(&'static str, E)>) -> Option<S> {
+    /// `at`: where the name is declared (each entry is put there, for the source map).
+    fn reg(&mut self, name: &str, entry: Vec<(&'static str, E)>, at: u32) -> Option<S> {
         let claims = std::mem::take(&mut self.claims);
+        let entry = entry.into_iter().map(|(k, v)| (k, E::At(at, Box::new(v)))).collect();
         (self.set.conformance || claims).then(|| sexpr(rtc("reg", vec![str(name), obj(entry)])))
     }
-    fn reg_get(&mut self, name: &str, b: &Bind, writer: bool) -> Option<S> {
+    fn reg_get(&mut self, name: &str, b: &Bind, writer: bool, at: u32) -> Option<S> {
         let mut kv = vec![("get", id(b.js.clone()))];
         if writer {
             kv.push(("w", id(b.w.clone().unwrap())));
         }
-        self.reg(name, kv)
+        self.reg(name, kv, at)
     }
     /// MO-10f: what is handed whole to JavaScript, and the lists and records written there around it.
     fn to_js(&mut self, a: &Expr) {
@@ -1344,7 +1354,7 @@ impl<'p> Gen<'p> {
             let made = (|| -> R<(Vec<S>, E)> {
                 let hoisted = if src.is_some() { vec![] } else { self.hoist_all(&[e], env)? };
                 let entry = match src {
-                    Some(b) => obj(vec![("get", id(b.js.clone())), ("w", id(b.w.clone().unwrap()))]),
+                    Some(b) => obj(vec![("get", at_e(e.span, id(b.js.clone()))), ("w", at_e(e.span, id(b.w.clone().unwrap())))]),
                     None => {
                         let get = if self.given(e, env).is_some_and(|g| g.held()) { self.held(e, env)? } else { rtc("memo", vec![E::Null, thunk(self.expr(e, env, &reactive())?)]) };
                         obj(vec![("get", get)])
@@ -1519,7 +1529,7 @@ impl<'p> Gen<'p> {
                     args.push(str(k.clone())); // ST-4a: a new value written to it is reconciled by its key
                 }
                 let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("source", args)))];
-                out.extend(self.reg_get(name, b, true));
+                out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
             }
@@ -1532,7 +1542,7 @@ impl<'p> Gen<'p> {
                     args.push(str(k.clone()));
                 }
                 let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("question", args)))];
-                out.extend(self.reg_get(name, b, true));
+                out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
             }
@@ -1548,13 +1558,13 @@ impl<'p> Gen<'p> {
                     args.push(str(k.clone()));
                 }
                 let mut out = vec![S::Const(pair(), rtc("question", args))];
-                out.extend(self.reg_get(name, b, true));
+                out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
             }
             Decl::Eq { name, e, key, deferred, .. } => {
                 let fin = |mut out: Vec<S>, g: &mut Self| {
-                    out.extend(g.reg_get(name, b, false));
+                    out.extend(g.reg_get(name, b, false, d.span().start));
                     prev(&mut out);
                     Ok(out)
                 };
@@ -1585,7 +1595,7 @@ impl<'p> Gen<'p> {
                 }
                 if let Some(mut fx) = self.foreign(e, env, &b)? {
                     if b.kind == Kind::Comp {
-                        fx.extend(self.reg(name, vec![("value", id(b.js.clone()))]));
+                        fx.extend(self.reg(name, vec![("value", id(b.js.clone()))], d.span().start));
                         return Ok(fx);
                     }
                     return fin(fx, self);
@@ -1795,7 +1805,8 @@ impl<'p> Gen<'p> {
         strip_return_null(&mut body);
         let tb = if let ExprKind::Id(n) = &tail.k { self.lookup(inner, n) } else { None };
         let t = match tb {
-            Some(tb) if matches!(tb.kind, Kind::Acc | Kind::Src) => id(tb.js),
+            // the tail where it is written
+            Some(tb) if matches!(tb.kind, Kind::Acc | Kind::Src) => at_e(tail.span, id(tb.js)),
             _ => rtc("memo", vec![E::Null, thunk(self.expr(tail, inner, &reactive())?)]),
         };
         // MO-13i: called by JavaScript (`this`, the runtime's), its parts; by `.rx`, the accessor, with the parts beside it
@@ -1811,7 +1822,7 @@ impl<'p> Gen<'p> {
             }
             None => t,
         };
-        body.push(S::Return(Some(t)));
+        body.push(at_s(tail.span, S::Return(Some(t))));
         // RG-6a: what it provides is for what its call instantiates, not for the caller's region: an owner of the call's own
         if decls.iter().any(|x| matches!(x, Decl::Provide { .. })) {
             body = vec![S::Return(Some(rtc("inst", vec![arrow_block(vec![], body, false)])))];
@@ -1875,12 +1886,13 @@ impl<'p> Gen<'p> {
             Plan::Leaf(e, r) => {
                 let e = of(e);
                 if !r.is_reader() {
-                    return Ok(rtc("untrack", vec![thunk(self.expr(e, env, &reactive())?)]));
+                    return Ok(at_e(e.span, rtc("untrack", vec![thunk(self.expr(e, env, &reactive())?)])));
                 }
-                match if let ExprKind::Id(n) = &e.k { self.lookup(env, n) } else { None } {
+                // each part where it is written
+                at_e(e.span, match if let ExprKind::Id(n) = &e.k { self.lookup(env, n) } else { None } {
                     Some(b) if matches!(b.kind, Kind::Acc | Kind::Src) => id(b.js),
                     _ => rtc("memo", vec![E::Null, thunk(self.expr(e, env, &reactive())?)]),
-                }
+                })
             }
             Plan::Rec(fs) => E::Obj(fs.iter().map(|(k, p)| Ok(Prop::Kv(Key::Str(k.clone()), self.parts(p, at, env)?))).collect::<R<Vec<_>>>()?),
             Plan::Arr(xs) => E::Arr(xs.iter().map(|p| self.parts(p, at, env)).collect::<R<Vec<_>>>()?),
@@ -2079,6 +2091,15 @@ impl<'p> Gen<'p> {
     /// be kept: what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to
     /// the library, or consumed by an operator that makes a primitive of it (`raw`).
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
+        let x = self.expr1(e, env, ctx)?;
+        // the position it is written at, for the source map (a spread's is its operand's: it is no expression of its own)
+        Ok(match x {
+            _ if e.span.is_none() => x,
+            E::Spread(y) => E::Spread(Box::new(E::At(e.span.start, y))),
+            x => E::At(e.span.start, Box::new(x)),
+        })
+    }
+    fn expr1(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
         let mut x = self.expr0(e, env, ctx)?;
         if self.kept.contains(&(e.id())) {
             x = rtc("kept", vec![x]);
@@ -2461,7 +2482,15 @@ impl<'p> Gen<'p> {
         let env = self.new_env(Some(env0));
         let sub = Ctx { tail: false, ..ctx.clone() };
         let mut out = vec![];
+        // each statement's JavaScript at the place it is written (a source map steps through a body by its statements)
+        let mut placed: Option<(usize, u32)> = None;
         for (i, s) in ss.iter().enumerate() {
+            if let Some((n0, p)) = placed.take() {
+                at(&mut out, n0, p);
+            }
+            if !s.span.is_none() {
+                placed = Some((out.len(), s.span.start));
+            }
             // AC-1 / R-f-4: a statement-level `await … catch` is a try around the await
             let c = match &s.k {
                 StmtKind::Let { e: c @ Expr { k: ExprKind::Catch { e: inner, .. }, .. }, .. } | StmtKind::Expr(c @ Expr { k: ExprKind::Catch { e: inner, .. }, .. }) if matches!(&inner.k, ExprKind::Await { .. }) => Some(c),
@@ -2489,6 +2518,8 @@ impl<'p> Gen<'p> {
                     param: Some(ev.clone()),
                     handler: Some(vec![S::IfThen(not(rtc("isA", vec![id(ev.clone()), cls])), Box::new(S::Throw(id(ev)))), set(a)]),
                     fin: None,
+                    // the catch's name has no place of its own: the catch's (`await f() catch (e) => …`, one line as a rule)
+                    param_at: cn.as_ref().and(c).filter(|c| !c.span.is_none()).map(|c| c.span.start),
                 });
                 if let (Some(v), StmtKind::Let { name, .. }) = (&v, &s.k) {
                     self.set(env, name, val(v.clone()));
@@ -2618,7 +2649,7 @@ impl<'p> Gen<'p> {
                     // does not lengthen the loop
                     out.push(S::ForOf(mg(name), E::Arr(vec![E::Spread(Box::new(x))]), b));
                 }
-                StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                StmtKind::Try { body, catch_name, catch_classes, handler, fin, catch_at } => {
                     let block = self.stmts(body, env, ctx, false)?;
                     let (param, handler) = match handler {
                         Some(hs) => {
@@ -2631,7 +2662,9 @@ impl<'p> Gen<'p> {
                             if let Some(cc) = catch_classes {
                                 // R-f-6: a typed catch rethrows other classes
                                 let cls = self.classes(Some(cc), env)?;
-                                hb.push(S::IfThen(not(rtc("isA", vec![id(v.clone()), cls])), Box::new(S::Throw(id(v.clone())))));
+                                let rethrow = S::IfThen(not(rtc("isA", vec![id(v.clone()), cls])), Box::new(S::Throw(id(v.clone()))));
+                                // where the catch names the classes
+                                hb.push(if *catch_at > 0 { S::At(*catch_at, Box::new(rethrow)) } else { rethrow });
                             }
                             hb.append(&mut self.stmts(hs, h, ctx, false)?);
                             (Some(v), Some(hb))
@@ -2642,9 +2675,12 @@ impl<'p> Gen<'p> {
                         Some(f) => Some(self.stmts(f, env, ctx, false)?),
                         None => None,
                     };
-                    out.push(S::Try { block, param, handler, fin });
+                    out.push(S::Try { block, param, handler, fin, param_at: (*catch_at > 0).then_some(*catch_at) });
                 }
             }
+        }
+        if let Some((n0, p)) = placed {
+            at(&mut out, n0, p);
         }
         Ok(out)
     }
@@ -2793,7 +2829,11 @@ impl<'p> Gen<'p> {
                     _ if matches!(&e.k, ExprKind::Use(n) if self.lookup(env, n).is_some_and(|b| b.view_ctx)) => "opt",
                     _ => "show",
                 };
-                Child::Expr(rtc(f, vec![self.expr(e, env, &re)?]))
+                let shown = rtc(f, vec![self.expr(e, env, &re)?]);
+                Child::Expr(match line {
+                    Some(a) => E::At(a, Box::new(shown)),
+                    None => shown,
+                })
             }
             // `kids` takes a fragment's children in its place; alone, it is one
             MarkupKind::El { tag, children, .. } if tag.is_empty() => Child::Jsx(Jsx::Frag(self.kids(children, env)?, line)),
@@ -2813,7 +2853,11 @@ impl<'p> Gen<'p> {
                 if mixed {
                     args.push(E::Bool(true));
                 }
-                Child::Expr(rtc("view", args))
+                let shown = rtc("view", args);
+                Child::Expr(match line {
+                    Some(a) => E::At(a, Box::new(shown)),
+                    None => shown,
+                })
             }
             MarkupKind::El { tag, attrs, children } if tag.as_bytes()[0].is_ascii_uppercase() => {
                 // MO-11q: `<Dialog.Root>`, a member of a declared JS object
@@ -3046,8 +3090,20 @@ fn at(out: &mut [S], from: usize, at: u32) {
     }
 }
 
+/// `x`, lowered from what is written at `sp` (for the source map), when it was written.
+fn at_e(sp: Span, x: E) -> E {
+    if sp.is_none() { x } else { E::At(sp.start, Box::new(x)) }
+}
+/// `s`, lowered from what is written at `sp`, when it was written.
+fn at_s(sp: Span, s: S) -> S {
+    if sp.is_none() { s } else { S::At(sp.start, Box::new(s)) }
+}
+
 fn strip_return_null(ss: &mut Vec<S>) {
-    ss.retain(|s| !matches!(s, S::Return(Some(E::Null))));
+    fn bare(s: &S) -> &S {
+        if let S::At(_, inner) = s { bare(inner) } else { s }
+    }
+    ss.retain(|s| !matches!(bare(s), S::Return(Some(e)) if matches!(e.bare(), E::Null)));
     for s in ss.iter_mut() {
         let mut s = s;
         while let S::At(_, inner) = s {
@@ -3076,9 +3132,10 @@ pub struct Lowered {
 
 /// Each module's JSX → JavaScript for `target` (`ref/compile/jsx.ts`): dom and ssr with hydration; universal over the
 /// renderer `module_name`. With `rx` (the module's `.rx` path and text), the output carries a source map onto it. CP-1c:
-/// Solid's positions are the program's layout; each maps to the `.rx` place it was lowered from (`oxc::Build::places`),
-/// whose line `lines` (the module's, `Compiled::lines`) gives, at that line's first non-blank column. An error's
-/// `(line:column)` is reported as its `.rx` line.
+/// Solid's positions are the program's layout; each maps to the `.rx` place it was lowered from (`oxc::Build::places`): a
+/// statement's, an expression's, an element's and its tag's, an import's — its line and its column (UTF-16 code units, as
+/// a browser counts them) computed from the offset there (rsvelte P4). An error's `(line:column)` is reported as its `.rx`
+/// line (`rx_lines`, the module's, `Compiled::lines`).
 pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &str, rx: Option<(&str, &str)>, rx_lines: &crate::ast::LineIndex) -> Result<Lowered, String> {
     use solidjs_compiler::{compile_program, CompileOptions, Generate};
     let alloc = oxc_allocator::Allocator::default();
@@ -3111,19 +3168,20 @@ pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &st
     let map = match (rx, out.source_map) {
         (Some((path, text)), Some(json)) => {
             let layout = oxc_sourcemap::SourceMap::from_json_string(&json).map_err(|e| format!("source map: {e:?}"))?;
-            let indent: Vec<u32> = text.lines().map(|l| l.chars().take_while(|c| c.is_whitespace()).map(|c| c.len_utf16() as u32).sum()).collect();
+            let at_text = crate::spans::Lines::new(text);
             let mut b = oxc_sourcemap::SourceMapBuilder::default();
             b.set_file(filename);
             let id = b.add_source_and_content(path, text);
             let mut last = None;
             for t in layout.get_tokens() {
-                let Some(l) = t.get_source_id().and_then(|_| line_of(t.get_src_col())) else { continue };
-                let at = (t.get_dst_line(), t.get_dst_col(), l);
-                if last.is_some_and(|(dl, _, ll)| dl == at.0 && ll == l) {
-                    continue; // the same .rx line, further along the same output line
+                let Some(at) = t.get_source_id().and_then(|_| places.get(t.get_src_col() as usize).copied().flatten()) else { continue };
+                let (l, c) = at_text.line_col(at as usize);
+                let here = (t.get_dst_line(), l, c);
+                if last == Some(here) {
+                    continue; // the same .rx place, further along the same output line
                 }
-                last = Some(at);
-                b.add_token(at.0, at.1, l - 1, indent.get(l as usize - 1).copied().unwrap_or(0), Some(id), None);
+                last = Some(here);
+                b.add_token(t.get_dst_line(), t.get_dst_col(), l as u32 - 1, c as u32, Some(id), None);
             }
             Some(b.into_sourcemap().to_json_string())
         }

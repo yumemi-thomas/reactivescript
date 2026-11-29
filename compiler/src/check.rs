@@ -9474,7 +9474,7 @@ impl<'a> Checker<'a> {
                     self.stmts(t, env, ctx);
                     self.stmts(f, env, ctx);
                 }
-                StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                StmtKind::Try { body, catch_name, catch_classes, handler, fin, .. } => {
                     self.stmts(body, env, ctx);
                     if let Some(cs) = catch_classes {
                         for n in cs {
@@ -12635,7 +12635,7 @@ impl<'a> Checker<'a> {
                     let x = self.stmts_fails(body, lenv, bound);
                     out.add(x);
                 }
-                StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                StmtKind::Try { body, catch_name, catch_classes, handler, fin, .. } => {
                     let b = self.stmts_fails(body, env, bound);
                     if let Some(h) = handler {
                         let c = Catch::of(catch_classes);

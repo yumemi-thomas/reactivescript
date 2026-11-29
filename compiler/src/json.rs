@@ -490,7 +490,7 @@ fn stmt(j: &mut Json, s: &Stmt) {
             ss_(j, "body", body);
         }
         StmtKind::Return(e) => oe(j, "e", e.as_ref()),
-        StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+        StmtKind::Try { body, catch_name, catch_classes, handler, fin, .. } => {
             ss_(j, "body", body);
             j.f_ostr("catchName", catch_name.as_deref());
             if let Some(c) = catch_classes {

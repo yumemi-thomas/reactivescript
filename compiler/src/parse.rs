@@ -4241,10 +4241,12 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         let mut handler = None;
         let mut fin = None;
         let mut catch_classes = None;
+        let mut catch_at = 0;
         if c.keyword("catch") {
             c.ws(true);
             if c.eat("(") {
                 c.ws(true);
+                catch_at = c.i as u32;
                 catch_name = Some(c.bound("catch name")?);
                 c.ws(false);
                 if c.eat(":") {
@@ -4264,7 +4266,7 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         if handler.is_none() && fin.is_none() {
             return c.fail("catch or finally");
         }
-        return Ok(st(start, StmtKind::Try { body, catch_name, catch_classes, handler, fin }, c));
+        return Ok(st(start, StmtKind::Try { body, catch_name, catch_classes, handler, fin, catch_at }, c));
     }
     if c.form("throw") {
         c.ws(true);

@@ -34,6 +34,18 @@ pub enum E {
     /// `target op value`: `=` or `??=` on a name or a member
     Assign(&'static str, Box<E>, Box<E>),
     Jsx(Box<Jsx>),
+    /// `e`, lowered from what is written at `.rx` byte offset `at` (an expression's span's start): no JavaScript of its own,
+    /// only the position its node is given, so a source map places it there (CP-1c, rsvelte P4)
+    At(u32, Box<E>),
+}
+impl E {
+    /// What it is, under the positions it is given (`E::At`).
+    pub fn bare(&self) -> &E {
+        match self {
+            E::At(_, e) => e.bare(),
+            e => e,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -89,7 +101,8 @@ pub enum S {
     /// `for (const x of e) { … }`
     ForOf(String, E, Vec<S>),
     Block(Vec<S>),
-    Try { block: Vec<S>, param: Option<String>, handler: Option<Vec<S>>, fin: Option<Vec<S>> },
+    /// `param_at`: where the caught error's name is written in `.rx`, when it is
+    Try { block: Vec<S>, param: Option<String>, handler: Option<Vec<S>>, fin: Option<Vec<S>>, param_at: Option<u32> },
     Func(Func),
     /// `import local from "src"`
     ImportDefault(String, String),
