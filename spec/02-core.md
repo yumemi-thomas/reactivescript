@@ -638,6 +638,66 @@ Function application `f(e…)` covers both language functions and FFI imports;
   own selection through an action — the guarded write C-3 refuses written
   directly; it is written as two effects now, the correction reading the
   selection once (`peek`).
+  *A place is a path (2026-11-29, from the second review's N1).* The rule
+  above compared a source whole, and once it followed a store's setter it
+  refused `effect (s.query) { setS((d) => { d.page := 1 }) }` — "when the
+  query changes, go back to page 1", which had run clean in Chromium on
+  Solid's development build — and with it `effect (form.q) { reset() }`
+  where `reset` writes `form.page`. Neither loops: a structured value's
+  readers are told per path (06 ST-2). So what the compute half reads and
+  what the run writes are *places*: the source (or the JS store) and the
+  path written there, as far as it is written with names and literal keys
+  (`form.q`, `rows[0].done`). A write feeds a read when one path is the
+  other, holds it or is inside it. What is not written out is the wider
+  place: a computed key ends the path where it stands (`rows[i].n` is
+  `rows`), a method's receiver is read whole (`form.items.filter(…)`:
+  `form.items`), a `length` is its list's, a name read inside a closure
+  or through an equation that is not another name for a path is read
+  whole, and another name for a path (`q = form.q`, `{ q } = form`) is
+  that path. A store's setter writes the paths its callback writes of the
+  draft — a statement's (`d.a.b := e`), a turn's of a loop over a path or
+  a row's that an Array's calling method hands its callback (that path), a
+  method that changes a path in place (`d.items.push(x)`), a path given
+  to a fn that may change it — and the whole store where the callback
+  answers a value, or where the declaration's types do not say which part
+  of the result the draft is: it is the one part typed as the draft
+  (`[T, (update: (draft state: T) => …) => void]`: part 0), and with no
+  such part, or two, the comparison is the whole value's as before. The
+  message names both paths. What stays refused, on purpose: a guarded
+  write of the effect's own input (`action clamp() { if (page > max) {
+  page := max } }` beside `effect (page, max) { clamp() }`, the second
+  review's e22) — it converges, and it is the ruling above: the equation
+  `shown = page > max ? max : page` says it without the frame in between.
+  *More of the run (2026-11-29, from the second review's N4).* Four
+  spellings of a loop were still accepted, and three of them looped on
+  every runner ("Potential Infinite Loop Detected"): a closure called
+  through a second local (`let g = f; g()`), one kept in a record or a
+  list written there (`o.f()`, `fs[0]()`), a function given to an Array's
+  method that calls it while it runs (`[1].forEach(() => { … })`), and a
+  closure given to a closure the block calls. The run follows them: a
+  name is what it was bound to, a field of a record and an item of a list
+  written out are what is written there, a parameter of a closure the
+  block calls is what the call gave it, and the callbacks of an Array's
+  own calling methods (`forEach`, `map`, `flatMap`, `filter`, `find`,
+  `findIndex`, `findLast`, `findLastIndex`, `some`, `every`, `reduce`,
+  `reduceRight`, `sort`, `toSorted`) run now — that list is JavaScript's
+  own and closed, not a library's contract; a method of that name on a JS
+  value (an import, a declared result) is its declaration's (CN-3b) and is
+  not followed. The callback a store's setter is given runs now too.
+  `refresh x` in a run whose compute half reads `x` (or an equation `x`
+  is read through) is the same loop — every answer runs the block, which
+  asks again — and the one Solid has no run-time check for (each turn
+  waits for an answer): refused, with the message saying where to ask
+  again from (a handler, a timer the block sets). *Still not seen, and
+  listed as limits* (`spec/archive/known-limits-2026-11-29.md`, R2 and
+  R3): a child's effect that reads `props.value` and calls
+  `props.onChange(…)`, where the parent's handler writes the source the
+  prop reads — the checker does not trace a prop to the parent's source,
+  and the converging form (a controlled value corrected by its child) is
+  a correct program it could not tell apart; Solid's development build
+  stops the loop with "Potential Infinite Loop Detected" — and an action
+  imported from another `.rx` module, whose signature says what it is and
+  not what it writes. (S-effect-paths.)
 - **C-3b (Effects that feed each other) — 2026-11-29.** Effects whose runs
   feed each other's compute halves — the apply of one writes (as C-3 counts
   writes) what the compute half of the next reads, directly or through the
@@ -653,7 +713,27 @@ Function application `f(e…)` covers both language functions and FFI imports;
   declared last; C-3a's advice on a write of the cycle is not said beside
   it. A cycle that converges (a guarded write) is refused as C-3 refuses
   one: each has a direct spelling — one value an equation of the other, or
-  both written from the event that changes the first. Not seen: a cycle
+  both written from the event that changes the first.
+  *A write that settles is no step (2026-11-29, from the second review's
+  N1).* Read as first written, the rule refused `effect (text) { open :=
+  true }` beside `effect (open) { text := "" }`: two runs and it rests,
+  and the message said "a loop". A write of a primitive constant — a
+  literal, a negative number, a template with no hole — to a place that
+  every effect of the module writes that one constant to (and nothing
+  else, at that path or one that holds it or is inside it) changes its
+  place at most once for each change something else makes: the second
+  write is equal, and an equal write tells no reader (W-3). It carries no
+  loop, so it is no step of a cycle; a cycle with one such step is not
+  one. A step is a write whose value is computed, the target's own
+  (`n := n + 1`), `refresh`, a guess, or one of two constants written to
+  one place (`if ($0) { on := false } else { on := true }` beside an
+  effect on `on`: by turns they never rest). Steps are places (C-3's
+  paths): `effect (form.q) { form.page := 1 }` beside `effect (form.page)
+  { log($0) }` is a chain. C-3 itself is not relaxed by this: an effect
+  that writes a constant over its own input (`effect (open) { open :=
+  false }`) overwrites the very value it ran for, which is the ruling's
+  "settles after showing a wrong frame" — written from the event, or as an
+  equation. Not seen: a cycle
   through another module (an imported source is read-only, MO-2, so it
   passes through an action of that module, not followed above) or through
   a prop (a child's effect reads `props.x`, which the checker does not

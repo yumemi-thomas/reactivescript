@@ -41,6 +41,7 @@ const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex"
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
 /** W-1a (2026-11-29): the methods that change a Map, a Set or a Date in place (and a WeakMap's, a WeakSet's). */
 const BUILTIN_MUTATORS: Record<string, string[]> = { Map: ["set", "delete", "clear"], WeakMap: ["set", "delete"], Set: ["add", "delete", "clear"], WeakSet: ["add", "delete"], Date: ["setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setTime", "setUTCDate", "setUTCFullYear", "setUTCHours", "setUTCMilliseconds", "setUTCMinutes", "setUTCMonth", "setUTCSeconds", "setYear"] };
+const BUILTIN_MUTATOR_NAMES = new Set(Object.values(BUILTIN_MUTATORS).flat());
 /** The function of the language a name is, where it is mentioned (`names.ts`). */
 /** MO-6g: a stand-in, or a name whose value is made from one — what a stand-in answers (`Router = createRouter(…)`), or a
  *  field of it — is a stand-in too: what it is is not known (the crate's `made_of_standin`). */
@@ -440,6 +441,118 @@ export function freeNames(e: Expr, bound: Set<string>, out: Set<string>): void {
     case "throw": go(e.e); return;
     case "catch": go(e.e); freeNames(e.alt, e.name ? new Set([...bound, e.name]) : bound, out); return;
   }
+}
+/** C-3, C-3b (2026-11-29, the second review's N1): what an effect's compute half reads — how the place was reached, and
+ *  the paths read of it (`eq`: an equation, which only `refresh` of it feeds) — and what its apply's run writes: the
+ *  place, the apply's statement that makes the write, how it gets there, the path written, the primitive constant written
+ *  there (`konst`), or that it is `refresh`. */
+type EffRead = { via: string; paths: string[][]; eq?: boolean };
+type EffWrite = { t: Sym; st: Stmt; how: string; path: string[]; konst?: string; refresh?: boolean };
+/** Two paths meet when one is the other, holds it or is inside it. */
+function pathsMeet(a: string[], b: string[]): boolean { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return false; return true; }
+function pathText(p: string[]): string { return p.map(k => /^\d+$/.test(k) ? `[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? `.${k}` : `[${JSON.stringify(k)}]`).join(""); }
+/** The read path a write feeds: none when it feeds none of them. */
+function effFeeds(w: EffWrite, r: EffRead): string[] | undefined {
+  if (r.eq) return w.refresh ? [] : undefined;
+  return w.refresh ? [] : r.paths.find(p => pathsMeet(p, w.path));
+}
+/** A path written with names and literal keys: `form.q`, `rows[0].done`. */
+function staticChain(e: Expr): { name: string; path: string[] } | undefined {
+  if (e.k === "id") return { name: e.name, path: [] };
+  if (e.k === "member") { const c = staticChain(e.o); return c && { name: c.name, path: [...c.path, e.p] }; }
+  if (e.k === "index") { const k = litKey(e.i), c = k === undefined ? undefined : staticChain(e.o); return c && { name: c.name, path: [...c.path, k!] }; }
+  return undefined;
+}
+/** A write target's path as far as it is written with names and literal keys; `whole`: all of it is. */
+function staticPath(path: (string | Expr)[]): { path: string[]; whole: boolean } {
+  const out: string[] = [];
+  for (const p of path) { const k = typeof p === "string" ? p : litKey(p); if (k === undefined) return { path: out, whole: false }; out.push(k); }
+  return { path: out, whole: true };
+}
+/** A primitive constant, as written: a literal, a negative number, a template with no hole. */
+function konstOf(e: Expr): string | undefined {
+  if (e.k === "lit" && (e.v === null || e.v === undefined || typeof e.v === "string" || typeof e.v === "number" || typeof e.v === "boolean")) return `${e.v === null ? "null" : typeof e.v}:${String(e.v)}`;
+  if (e.k === "un" && e.op === "-" && e.e.k === "lit" && typeof e.e.v === "number") return `number:${String(-e.e.v)}`;
+  if (e.k === "tpl" && e.parts.every(p => typeof p === "string")) return `string:${e.parts.join("")}`;
+  return undefined;
+}
+/** C-3 (N1): the free names an expression reads, each with the paths it is read at — `form.q` reads `form` at `q`;
+ *  a method's receiver is read (`form.items.filter(…)`: `items`), a `length` is its list's, a computed key ends the
+ *  path, and a name read any other way (inside a closure, a draft block, a `catch`) is read whole. */
+export function pathReads(e: Expr, bound: Set<string>, out: Map<string, string[][]>): void {
+  const add = (n: string, p: string[]) => { const l = out.get(n); if (l) l.push(p); else out.set(n, [p]); };
+  const go = (x: Expr): void => {
+    if (x.k === "member" && x.p === "length") { go(x.o); return; }
+    if (x.k === "id" || x.k === "member" || x.k === "index") { const c = staticChain(x); if (c) { if (!bound.has(c.name)) add(c.name, c.path); return; } }
+    switch (x.k) {
+      case "lit": case "use": case "id": return;
+      case "pre": if (!bound.has(x.name)) add(x.name, []); return;
+      case "peek": case "latest": case "pending": case "un": case "spread": case "omit": case "throw": go(x.e); return;
+      case "await": go(x.e); if (x.init) go(x.init); return;
+      case "bin": go(x.l); go(x.r); return;
+      case "if": go(x.c); go(x.t); go(x.f); return;
+      case "tpl": for (const p of x.parts) if (typeof p !== "string") go(p); return;
+      case "member": go(x.o); return;
+      case "index": go(x.o); go(x.i); return;
+      case "call": go(x.f.k === "member" ? x.f.o : x.f); x.args.forEach(go); return;
+      case "arr": x.items.forEach(go); return;
+      case "rec": for (const f of x.fields) go("spread" in f ? f.spread : f.v); return;
+      default: { const names = new Set<string>(); freeNames(x, bound, names); for (const n of names) add(n.startsWith("pre:") ? n.slice(4) : n, []); }
+    }
+  };
+  go(e);
+}
+/** C-3 (N1): the paths of its draft `d` that a draft callback writes (MO-10i) — `(d) => { d.page := 1 }`: `page`, with the
+ *  constant written there. A write is a statement's (`d.a.b := e`, of a turn of a loop over a path, of a row an Array's
+ *  calling method hands its callback: that path), a method that changes a path in place (`d.items.push(x)`: `items`), or
+ *  a path given to a fn that may change it (`mayChange`). null: not read — the callback answers a value, which replaces
+ *  the draft's, or a name of the draft is bound again. */
+function draftWritesOf(f: Extract<Expr, { k: "fn" }>, d: string, mayChange: (n: string) => boolean): { path: string[]; konst?: string }[] | null {
+  type Ch = { path: string[]; open: boolean };                                             // open: every step so far is written
+  const out: { path: string[]; konst?: string }[] = []; let whole = false;
+  const roots = new Map<string, Ch>([[d, { path: [], open: true }]]); const handed = new Set<Expr>();
+  const chain = (x: Expr): Ch | undefined => {
+    if (x.k === "id") return roots.get(x.name);
+    if (x.k === "member") { const c = chain(x.o); return c && (c.open ? { path: [...c.path, x.p], open: true } : c); }
+    if (x.k === "index") { const c = chain(x.o); if (!c) return undefined; const k = litKey(x.i); return c.open && k !== undefined ? { path: [...c.path, k], open: true } : { path: c.path, open: false }; }
+    return undefined;
+  };
+  /** What a name bound to `e` may be a path of: `e` itself, the receiver of a method, an argument of a call. */
+  const from = (e: Expr): Ch | undefined => { if (e.k !== "call") return chain(e); const c = e.f.k === "member" ? chain(e.f.o) : undefined; if (c) return c; for (const a of e.args) { const x = chain(a.k === "spread" ? a.e : a); if (x) return x; } return undefined; };
+  const name = (n: string, c: Ch | undefined) => { if (roots.has(n)) whole = true; else if (c) roots.set(n, { path: c.path, open: false }); };
+  const ex = (x: Expr): void => {
+    if (x.k === "serverfn" || x.k === "draft") return;
+    if (x.k === "fn") { if (!handed.has(x) && x.params.some(p => roots.has(p))) { whole = true; return; } if (x.stmts) ss(x.stmts); else ex(x.body); return; }
+    if (x.k === "call") {
+      if (x.f.k === "member") {
+        const c = chain(x.f.o);
+        if (c && (ARRAY_MUTATORS.has(x.f.p) || BUILTIN_MUTATOR_NAMES.has(x.f.p))) out.push({ path: c.path });
+        if (c && DRAFT_CALLBACKS.has(x.f.p)) for (const a of x.args) if (a.k === "fn") { handed.add(a); for (const p of a.params) name(p, c); }
+      } else if (x.f.k === "id" && (roots.has(x.f.name) || mayChange(x.f.name))) for (const a of x.args) { const c = chain(a.k === "spread" ? a.e : a); if (c) out.push({ path: c.path }); }
+    }
+    for (const y of subExprs(x)) ex(y);
+  };
+  const ss = (list: Stmt[]): void => {
+    for (const st of list) switch (st.k) {
+      case "write": case "optimistic": {
+        for (const p of st.target.path) if (typeof p !== "string") ex(p);
+        ex(st.e);
+        const r = st.target.ctx ? undefined : roots.get(st.target.name); if (!r) break;
+        const p = staticPath(st.target.path), k = r.open && p.whole && st.k === "write" ? konstOf(st.e) : undefined;
+        out.push({ path: r.open ? [...r.path, ...p.path] : r.path, ...(k !== undefined ? { konst: k } : {}) });
+        break;
+      }
+      case "let": ex(st.e); name(st.name, from(st.e)); break;
+      case "for": ex(st.e); name(st.name, from(st.e)); ss(st.body); break;
+      case "expr": case "throw": ex(st.e); break;
+      case "return": if (st.e) whole = true; break;
+      case "sif": ex(st.c); ss(st.t); ss(st.f); break;
+      case "try": ss(st.body); if (st.handler) ss(st.handler); if (st.fin) ss(st.fin); break;
+      case "action": ss(st.body); break;
+    }
+  };
+  if (f.stmts) ss(f.stmts); else if (f.body.k === "call") ex(f.body); else whole = true;
+  return whole ? null : out;
 }
 /** C-3a: what a value written by an apply block is computed from — the names its expression reads, and the names it
  *  calls. Not what is under `peek(…)` (a reading said to be taken once), nor what a statement-bodied closure reads (it
@@ -2172,30 +2285,45 @@ class Checker {
    *  through the equations it reads — a loop across instants. Its run is its statements and what they run now (2026-11-29,
    *  `runWrites`): an action of this module, a closure it calls, a store's setter. Writes inside closures the apply creates
    *  and does not call (timers, listeners, its cleanup) are later events and stay legal; writes through a provision are not
-   *  visible here. What it reads and writes is kept for C-3b (`effectCycles`): two effects that feed each other. */
+   *  visible here. What it reads and writes is kept for C-3b (`effectCycles`): two effects that feed each other.
+   *  *Paths (2026-11-29, the second review's N1).* A read and a write are of a place: the source (or the JS store) and the
+   *  path written there, as far as it is written with names and literal keys (`form.q`, `rows[0].done`; a computed key ends
+   *  it). A write feeds a read when one path is, holds or is inside the other: `effect (form.q) { form.page := 1 }` does
+   *  not. `refresh x` asks `x` again, and feeds every read of it. */
   private ownSourceWrites(d: Extract<Decl, { k: "effect" }>, env: Env) {
-    const read = new Map<Sym, string>();                                                   // source (or JS store) → the path that reaches it
+    const read = new Map<Sym, EffRead>();                                                  // source, JS store or equation → how it is reached, and at which paths
     const seen = new Set<Sym>();
-    const visit = (e: Expr, scope: Env, via: string) => {
-      const names = new Set<string>(); freeNames(e, new Set(), names);
-      for (const n0 of names) {
-        const s = scope.lookup(n0.startsWith("pre:") ? n0.slice(4) : n0); if (!s || seen.has(s)) continue; seen.add(s);
-        if (s.kind === "source" && !read.has(s)) read.set(s, via ? `${via} → ${s.name}` : s.name);
-        if (this.storeRoot(s) === s && !read.has(s)) read.set(s, via || s.name);           // MO-10i: a JS store, by the name it was read through
-        if (s.expr && s.env) visit(s.expr, s.env, via ? `${via} → ${s.name}` : s.name);
-      }
+    const note = (s: Sym, via: string, paths: string[][], eq = false) => { const r = read.get(s); if (r) { r.paths.push(...paths); if (!eq) delete r.eq; } else read.set(s, { via, paths: [...paths], ...(eq ? { eq: true } : {}) }); };
+    const use = (n: string, ps: string[][], scope: Env, via: string, depth: number): void => {
+      const s = scope.lookup(n); if (!s || depth > 32) return;
+      const here = via ? `${via} → ${s.name}` : s.name;
+      const root = this.storeRoot(s);
+      if (root) { note(root, here, this.storePaths(s, root, ps)); return; }                // MO-10i: a JS store, by the name it was read through
+      if (s.kind === "source") note(s, here, ps);
+      else if (s.kind === "eq") note(s, here, [], true);                                   // (what `refresh` of an equation re-asks)
+      // another name for a path (`q = form.q`, `{ q } = form`): the paths read of it are paths of what it names
+      const alias = s.kind === "eq" && s.expr && s.env ? staticChain(s.expr) : undefined;
+      if (alias) { use(alias.name, ps.map(p => [...alias.path, ...p]), s.env!, here, depth + 1); return; }
+      if (seen.has(s)) return; seen.add(s);
+      if (s.expr && s.env) visit(s.expr, s.env, here, depth + 1);
+    };
+    const visit = (e: Expr, scope: Env, via: string, depth = 0) => {
+      const uses = new Map<string, string[][]>(); pathReads(e, new Set(), uses);
+      for (const [n, ps] of uses) use(n, ps, scope, via, depth);
     };
     for (const i of d.inputs) visit(i, env, "");
-    const writes = this.runWrites(d.body, env), own = new Set<Sym>();
+    const writes = this.runWrites(d.body, env), own = new Set<EffWrite>();
     for (const w of writes) {
-      if (!read.has(w.t)) continue;
-      own.add(w.t);
+      const r = read.get(w.t), hit = r && effFeeds(w, r); if (!r || hit === undefined) continue;
+      own.add(w);
       const line0 = this.line; if (w.st.line !== undefined) this.line = w.st.line;
-      this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${w.t.kind === "source" ? w.t.name : read.get(w.t)}${w.how}, which its compute half reads (${read.get(w.t)}): a loop across instants — ${w.t.kind === "source" ? `derive it as an equation, or as \`source ${w.t.name} = …\` (ST-5)` : "derive what it holds as an equation"}, or write it from the event that changes the inputs`);
+      const name = w.t.kind === "source" || w.refresh ? w.t.name : r.via;
+      if (w.refresh) this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block asks ${name} again${w.how} (\`refresh ${name}\`), which its compute half reads (${r.via}): each answer runs the block, which asks again — a loop across instants, and one no check at run time stops (each turn waits for an answer) — ask again from the event that calls for it: a handler, or a timer the block sets (\`setInterval(() => { refresh ${name} }, …)\`)`);
+      else this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${name}${pathText(w.path)}${w.how}, which its compute half reads (${r.via}${pathText(hit)}): a loop across instants — ${w.t.kind === "source" ? `derive it as an equation, or as \`source ${w.t.name} = …\` (ST-5)` : "derive what it holds as an equation"}, or write it from the event that changes the inputs`);
       this.line = line0;
     }
-    this.effectGraph.push({ line: d.line, read, writes: writes.filter(w => !own.has(w.t)) });
-    return own;
+    this.effectGraph.push({ line: d.line, read, writes: writes.filter(w => !own.has(w)), all: writes });
+    return new Set([...own].map(w => w.t));
   }
   /** MO-10i: the JS store a name is, or is a function part of — the result of a call whose declaration hands drafts
    *  (`[board, setBoard] = createStore(…)`: the result is the store, `setBoard` writes it, `board` reads it). */
@@ -2206,16 +2334,76 @@ class Checker {
     if (x && (x.k === "member" || x.k === "index") && x.o.k === "id") { const o = (s.env ?? s.declEnv)?.lookup(x.o.name); if (o && o !== s && o.kind !== "fn" && o.kind !== "import" && o.partDrafts && Object.keys(o.partDrafts).length) return o; }
     return undefined;
   }
+  /** C-3 (2026-11-29, N1): the part of a JS store's result that is its state, where the declaration's types say which —
+   *  the one part typed as the draft its setter hands out is (`[T, (update: (draft state: T) => …) => void]`: part 0).
+   *  A path of a draft is then a path of that part. No such part, or two: the store is compared whole. */
+  private statePartMemo = new Map<Sym, string | null>();
+  private statePart(root: Sym): string | undefined {
+    const memo = this.statePartMemo.get(root); if (memo !== undefined) return memo ?? undefined;
+    const found = ((): string | null => {
+      const pd = root.partDrafts; if (root.retTy === undefined || !pd) return null;
+      const t = tyClean(root.retTy);
+      const parts: [string, string][] | undefined = t.startsWith("[") && t.endsWith("]") ? splitTop(t.slice(1, -1), ",").map((x, i): [string, string] => [String(i), x.replace(/^[A-Za-z_$][\w$]*\??\s*:\s*/, "").trim()]) : tyFields(t)?.map(([k, v]): [string, string] => [k, v.trim()]);
+      if (!parts) return null;
+      const params = (fn: string): string[] | undefined => { const c = tyClean(fn); if (!c.startsWith("(")) return undefined; const end = closes(c, 0); return end === undefined ? undefined : splitTop(c.slice(1, end - 1), ",").map(p => p.slice(p.indexOf(":") + 1).trim()); };
+      const drafts = new Set<string>();
+      for (const [key, ds] of Object.entries(pd)) {
+        const fn = parts.find(p => p[0] === key)?.[1], ps = fn === undefined ? undefined : params(fn); if (!ps) return null;
+        for (const [ai, pps] of ds) { const cb = ps[ai] === undefined ? undefined : params(ps[ai]); if (!cb) return null; for (const pp of pps) { if (cb[pp] === undefined) return null; drafts.add(cb[pp]); } }
+      }
+      if (drafts.size !== 1) return null;
+      const ty = [...drafts][0], hits = parts.filter(p => !Object.hasOwn(pd, p[0]) && p[1] === ty);
+      return hits.length === 1 ? hits[0][0] : null;
+    })();
+    this.statePartMemo.set(root, found); return found ?? undefined;
+  }
+  /** The paths of a store's state that paths `ps` of `s` — the store's result, or a part of it — read. */
+  private storePaths(s: Sym, root: Sym, ps: string[][]): string[][] {
+    const k = this.statePart(root); if (k === undefined) return [[]];
+    if (s === root) return ps.map(p => p[0] === k ? p.slice(1) : []);                      // another part may be computed from the state: the whole of it
+    const x = s.expr!; const key = x.k === "member" ? x.p : x.k === "index" ? litKey(x.i) : undefined;
+    return key === k ? ps : [[]];
+  }
   /** C-3 (2026-11-29): the writes an apply block's run makes, each placed on the apply's own statement that makes it — its
    *  statements' writes, and what those statements run now: an action of this module they call (and what it calls), a
    *  closure they call (a local bound to one, or one called where it is written), and a function part of a JS store
    *  (MO-10i: a result whose declaration hands drafts — `setBoard(…)`, `thing.set(…)`), which writes the store. A closure
-   *  made and not called here (given to a timer, a listener, a library, kept) runs later, and its writes are not the run's. */
-  private runWrites(body: Stmt[], env: Env): { t: Sym; st: Stmt; how: string }[] {
-    const out: { t: Sym; st: Stmt; how: string }[] = [];
+   *  made and not called here (given to a timer, a listener, a library, kept) runs later, and its writes are not the run's.
+   *  *The second review's N4 (2026-11-29).* A closure is called under whatever names it: a second local (`let g = f;
+   *  g()`), a field of a record or an item of a list written there (`o.f()`, `[f][0]()`), a parameter of a closure the
+   *  block calls (`run(() => { … })`). A function given to one of an Array's own methods that call what they are given
+   *  while they run (`forEach`, `map`, `some`, … — JavaScript's closed list, not a library's contract) runs now; the
+   *  callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
+   *  primitive constant says which (`konst`): C-3b reads it. */
+  private runWrites(body: Stmt[], env: Env): EffWrite[] {
+    const out: EffWrite[] = [];
     const followed = new Set<object>();                                                    // actions and closures already read
-    type Locals = Map<string, Extract<Expr, { k: "fn" }> | null>;                          // a local, and the closure it is bound to
+    type Held = { e: Expr; scope: Env } | null;                                           // what a local holds, where what is written says: a closure, a record, a list, an action's name
+    type Locals = Map<string, Held>;
+    const none: Locals = new Map();
     const via = (how: string, call: string) => how ? `${how} → ${call}` : ` through ${call}`;
+    const resolve = (e: Expr, scope: Env, locals: Locals, depth = 0): Held => {
+      if (depth > 32) return null;
+      switch (e.k) {
+        case "fn": case "rec": case "arr": return { e, scope };
+        case "id": {
+          if (locals.has(e.name)) return locals.get(e.name)!;
+          const s = scope.lookup(e.name); if (!s) return null;
+          if (s.kind === "action") return { e, scope };
+          const v = s.kind === "eq" || s.kind === "value" ? s.val : undefined;
+          return v ? resolve(v.e, v.env, none, depth + 1) : null;
+        }
+        case "member": case "index": {
+          const o = resolve(e.o, scope, locals, depth + 1), k = e.k === "member" ? e.p : litKey(e.i); if (!o || k === undefined) return null;
+          let v: Expr | undefined;
+          if (o.e.k === "rec") v = recField(o.e.fields, k);
+          else if (o.e.k === "arr" && /^\d+$/.test(k)) { const n = Number(k); if (!o.e.items.slice(0, n + 1).some(x => x.k === "spread")) v = o.e.items[n]; }
+          return v ? resolve(v, o.scope, locals, depth + 1) : null;
+        }
+        default: return null;
+      }
+    };
+    let deep = 0;
     const stmts = (ss: Stmt[], scope: Env, locals0: Locals, top: Stmt | undefined, how: string) => {
       const locals: Locals = new Map(locals0);
       for (const st of ss) {
@@ -2225,9 +2413,10 @@ class Checker {
           case "write": case "optimistic":
             for (const p of st.target.path) if (typeof p !== "string") ex(p);
             ex(st.e);
-            if (!st.target.ctx && !locals.has(st.target.name)) { const t = scope.lookup(st.target.name); if (t) out.push({ t, st: at, how }); }
+            if (!st.target.ctx && !locals.has(st.target.name)) { const t = scope.lookup(st.target.name); if (t) { const p = staticPath(st.target.path), k = st.k === "write" && p.whole ? konstOf(st.e) : undefined; out.push({ t, st: at, how, path: p.path, ...(k !== undefined ? { konst: k } : {}) }); } }
             break;
-          case "let": ex(st.e); locals.set(st.name, st.e.k === "fn" ? st.e : null); break;
+          case "refresh": if (!locals.has(st.name)) { const t = scope.lookup(st.name); if (t) out.push({ t, st: at, how, path: [], refresh: true }); } break;
+          case "let": ex(st.e); locals.set(st.name, resolve(st.e, scope, locals)); break;
           case "expr": case "throw": ex(st.e); break;
           case "return": if (st.e) ex(st.e); break;
           case "sif": ex(st.c); stmts(st.t, scope, locals, top, how); stmts(st.f, scope, locals, top, how); break;
@@ -2240,21 +2429,38 @@ class Checker {
     const calls = (e: Expr, scope: Env, locals: Locals, at: Stmt, how: string): void => {
       if (e.k === "fn" || e.k === "serverfn" || e.k === "draft") return;                   // made here, run later (or by its library)
       if (e.k === "call") {
-        const run = (f: Extract<Expr, { k: "fn" }>, call: string) => {
-          if (followed.has(f)) return; followed.add(f);
-          const l: Locals = new Map(locals); for (const p of f.params) l.set(p, null);
-          if (f.stmts) stmts(f.stmts, scope, l, at, via(how, call)); else calls(f.body, scope, l, at, via(how, call));
+        const run = (h: NonNullable<Held>, call: string, args: Held[]) => {
+          const f = h.e as Extract<Expr, { k: "fn" }>;
+          if (args.some(a => a) ? deep > 8 : followed.has(f)) return; followed.add(f);     // (given a closure, it is read again: it calls that one)
+          const l: Locals = new Map(locals); f.params.forEach((p, i) => l.set(p, args[i] ?? null));   // (a closure's body reads the names of the block that calls it: the locals it was made among are those, or a block's around it)
+          deep++;
+          if (f.stmts) stmts(f.stmts, h.scope, l, at, via(how, call)); else calls(f.body, h.scope, l, at, via(how, call));
+          deep--;
         };
-        if (e.f.k === "fn") run(e.f, "the closure it calls");
-        else if (e.f.k === "id" && locals.has(e.f.name)) { const f = locals.get(e.f.name); if (f) run(f, `${e.f.name}()`); }
-        else if (e.f.k === "id") {
-          const s = scope.lookup(e.f.name);
-          if (s?.kind === "action" && s.actionDecl && s.declEnv) {
-            if (!followed.has(s)) { followed.add(s); stmts(s.actionDecl.body, s.declEnv, new Map(s.actionDecl.params.map(p => [p, null])), at, via(how, `${e.f.name}(…)`)); }
-          } else if (s?.drafts?.length) { const r = this.storeRoot(s); if (r) out.push({ t: r, st: at, how: via(how, `${e.f.name}(…)`) }); }
-        } else if (e.f.k === "member" && e.f.o.k === "id" && !locals.has(e.f.o.name)) {
+        const action = (name: string, sc: Env) => {
+          const s = sc.lookup(name);
+          if (s?.kind === "action" && s.actionDecl && s.declEnv && !followed.has(s)) { followed.add(s); stmts(s.actionDecl.body, s.declEnv, new Map(s.actionDecl.params.map(p => [p, null])), at, via(how, `${name}(…)`)); }
+        };
+        /** What a call that runs its argument now runs: a closure, or an action by its name. */
+        const given = (a: Expr | undefined, what: string) => { const h = a ? resolve(a, scope, locals) : null; if (h?.e.k === "fn") run(h, what, []); else if (h?.e.k === "id") action(h.e.name, h.scope); };
+        /** MO-10i: a store's setter writes the store, at the paths its callback writes of the draft, and calls it now. */
+        const setter = (r: Sym, drafts: [number, number[]][], call: string) => {
+          for (const w of this.draftWrites(e, drafts, r, a => resolve(a, scope, locals), n => !locals.has(n) && this.mayChange(scope.lookup(n)))) out.push({ t: r, st: at, how: via(how, call), ...w });
+          for (const [i] of drafts) given(e.args[i], `the callback ${call} is given`);
+        };
+        const s = e.f.k === "id" && !locals.has(e.f.name) ? scope.lookup(e.f.name) : undefined;
+        const h = s?.drafts?.length ? null : resolve(e.f, scope, locals);
+        if (h?.e.k === "fn") run(h, e.f.k === "fn" ? "the closure it calls" : `${show(e.f)}()`, e.args.map(a => a.k === "spread" ? null : resolve(a, scope, locals)));
+        else if (h?.e.k === "id") action(h.e.name, h.scope);
+        else if (s?.drafts?.length) { const r = this.storeRoot(s); if (r) setter(r, s.drafts, `${s.name}(…)`); }
+        else if (e.f.k === "member" && e.f.o.k === "id" && !locals.has(e.f.o.name)) {
           const o = scope.lookup(e.f.o.name), r = this.storeRoot(o);
-          if (r && Object.prototype.hasOwnProperty.call(r.partDrafts!, e.f.p)) out.push({ t: r, st: at, how: via(how, `${e.f.o.name}.${e.f.p}(…)`) });
+          if (r && Object.prototype.hasOwnProperty.call(r.partDrafts!, e.f.p)) setter(r, r.partDrafts![e.f.p], `${e.f.o.name}.${e.f.p}(…)`);
+        }
+        // N4: an Array's own methods call what they are given while they run (a JS value's method is its declaration's, CN-3b)
+        if (e.f.k === "member" && DRAFT_CALLBACKS.has(e.f.p)) {
+          const n = pathRoot(e.f.o), t = n === undefined || locals.has(n) ? undefined : scope.lookup(n);
+          if (!(t && (t.kind === "import" || t.kind === "errclass" || t.foreign !== undefined))) for (const a of e.args) given(a, `the callback ${e.f.p}(…) calls`);
         }
       }
       for (const x of subExprs(e)) calls(x, scope, locals, at, how);
@@ -2262,32 +2468,54 @@ class Checker {
     stmts(body, env, new Map(), undefined, "");
     return out;
   }
-  /** C-3b (2026-11-29): what each effect's compute half reads (sources, JS stores) and what its apply's run writes that it
-   *  does not read itself (C-3 has refused those), in the order the effects are declared. */
-  private effectGraph: { line: number; read: Map<Sym, string>; writes: { t: Sym; st: Stmt; how: string }[] }[] = [];
+  /** MO-10i, C-3: a JS fn that may change what it is given — io, or declared with a `draft` parameter; a fn or a closure
+   *  of the module. A `pure` import has no draft parameter, and the language's own functions change nothing. */
+  private mayChange(s: Sym | undefined): boolean { return !!s && (s.kind === "import" ? !!s.io || !!s.draftArgs?.length : true); }
+  /** C-3 (2026-11-29, N1): what a call of a store's setter writes of the store's state — the paths its callback writes of
+   *  the draft it is handed (`draftWritesOf`). The whole of it where the declaration does not say which part the draft
+   *  is (`statePart`), or the callback is not one the checker can read. */
+  private draftWrites(call: Extract<Expr, { k: "call" }>, drafts: [number, number[]][], root: Sym, resolve: (a: Expr) => { e: Expr } | null, mayChange: (n: string) => boolean): { path: string[]; konst?: string }[] {
+    if (this.statePart(root) === undefined) return [{ path: [] }];
+    const out: { path: string[]; konst?: string }[] = [];
+    for (const [ai, pps] of drafts) {
+      const a = call.args[ai]; if (!a) continue;
+      const f = resolve(a)?.e; if (!f || f.k !== "fn") return [{ path: [] }];
+      for (const pp of pps) { const d = f.params[pp]; if (d === undefined) continue; const ws = draftWritesOf(f, d, mayChange); if (!ws) return [{ path: [] }]; out.push(...ws); }
+    }
+    return out;
+  }
+  /** C-3b (2026-11-29): what each effect's compute half reads (sources, JS stores, equations) and what its apply's run writes
+   *  that it does not read itself (C-3 has refused those; `all`: those too), in the order the effects are declared. */
+  private effectGraph: { line: number; read: Map<Sym, EffRead>; writes: EffWrite[]; all: EffWrite[] }[] = [];
   /** C-3a's advice, by the write it is about: a write C-3b refuses is reported once, as C-3b's. */
   private relayAdvice: { st: Stmt; d: Diagnostic }[] = [];
   /** C-3b (2026-11-29): effects that feed each other — one's apply writes what another's compute reads, and so on back to
    *  the first — are one loop across instants, as an apply feeding its own compute is (C-3), and an error with the same
-   *  code. Each cycle is said once, on the write that closes it in the effect declared last, naming every step. */
+   *  code. Each cycle is said once, on the write that closes it in the effect declared last, naming every step.
+   *  *A write that settles (2026-11-29, N1).* A place every effect of the module writes one primitive constant to (and
+   *  nothing else, at that path or one that holds it or is inside it) changes at most once for each change something
+   *  else makes: the second write is equal, and an equal write tells no reader (W-3). Such a write carries no loop and is
+   *  no step of a cycle — `effect (text) { open := true }` beside `effect (open) { text := "" }` settles in two runs. Two
+   *  constants written to one place by turns (`if ($0) { on := false } else { on := true }`) do not settle, and count. */
   private effectCycles() {
     const g = this.effectGraph;
-    const next = (i: number) => g.flatMap((f, j) => j === i ? [] : g[i].writes.filter(w => f.read.has(w.t)).map(w => ({ j, w })));
+    const settles = (w: EffWrite) => w.konst !== undefined && g.every(f => f.all.every(v => v.t !== w.t || !pathsMeet(v.path, w.path) || (v.konst === w.konst && v.path.length === w.path.length)));
+    const next = (i: number) => g.flatMap((f, j) => j === i ? [] : g[i].writes.filter(w => { const r = f.read.get(w.t); return !!r && effFeeds(w, r) !== undefined && !settles(w); }).map(w => ({ j, w })));
     const done = new Set<number>();
     for (let i = g.length - 1; i >= 0; i--) {
       if (done.has(i)) continue;
       // the shortest way back to i, breadth first
-      const prev = new Map<number, { from: number; w: { t: Sym; st: Stmt; how: string } }>(); const queue = [i]; let found = false;
+      const prev = new Map<number, { from: number; w: EffWrite }>(); const queue = [i]; let found = false;
       while (queue.length && !found) {
         const k = queue.shift()!;
         for (const { j, w } of next(k)) { if (j === i) { prev.set(-1, { from: k, w }); found = true; break; } if (!prev.has(j) && !done.has(j)) { prev.set(j, { from: k, w }); queue.push(j); } }
       }
       if (!found) continue;
-      const steps: { from: number; to: number; w: { t: Sym; st: Stmt; how: string } }[] = [];
+      const steps: { from: number; to: number; w: EffWrite }[] = [];
       for (let to = i, p = prev.get(-1)!; ; ) { steps.unshift({ from: p.from, to, w: p.w }); if (p.from === i) break; to = p.from; p = prev.get(p.from)!; }
       for (const s of steps) done.add(s.from);
       { const k = steps.reduce((m, s, n) => g[s.from].line < g[steps[m].from].line ? n : m, 0); steps.push(...steps.splice(0, k)); }   // said from the effect declared first
-      const say = (s: typeof steps[number]) => `the effect on line ${g[s.from].line} writes ${s.w.t.kind === "source" ? s.w.t.name : g[s.to].read.get(s.w.t)}${s.w.how}, which the effect on line ${g[s.to].line} reads (${g[s.to].read.get(s.w.t)})`;
+      const say = (s: typeof steps[number]) => { const r = g[s.to].read.get(s.w.t)!, hit = effFeeds(s.w, r) ?? []; return s.w.refresh ? `the effect on line ${g[s.from].line} asks ${s.w.t.name} again${s.w.how}, which the effect on line ${g[s.to].line} reads (${r.via})` : `the effect on line ${g[s.from].line} writes ${s.w.t.kind === "source" ? s.w.t.name : r.via}${pathText(s.w.path)}${s.w.how}, which the effect on line ${g[s.to].line} reads (${r.via}${pathText(hit)})`; };
       const last = steps.find(s => s.from === i)!;
       const drop = new Set(steps.map(s => s.w.st));
       this.advice = this.advice.filter(a => !this.relayAdvice.some(r => r.d === a && drop.has(r.st)));

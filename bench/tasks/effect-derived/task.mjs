@@ -16,6 +16,9 @@ export default {
     // the same loop spelled through what the apply runs (02 C-3, 2026-11-29: the final review's F1), and across two effects (C-3b)
     { name: "the effect's own input written through an action it calls", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "action bump(n: number) { qty := n + 1 }\n  effect (qty) { bump($0) }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "the effect's own input written through a closure it calls", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { let up = () => { qty := qty + 1 }; up() }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    { name: "…through a closure under a second name (02 C-3, 2026-11-29: the second review's N4)", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { let up = () => { qty := qty + 1 }; let again = up; again() }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    { name: "…through a closure kept in a record", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { let o = { up: () => { qty := qty + 1 } }; o.up() }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    { name: "…through a function an Array's method calls while it runs", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { [1].forEach(() => { qty := qty + 1 }) }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "two effects that feed each other: the price kept from the quantity, the quantity from the price", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { price := $0 + 4 }\n  effect (price) { qty := $0 - 4 }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
   ],
   async run(h) {

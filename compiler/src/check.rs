@@ -1175,6 +1175,379 @@ fn provides_in<'a>(decls: &'a [Decl], view: &'a [Markup], provided: &mut HashMap
         }
     }
 }
+/// C-3, C-3b (2026-11-29, the second review's N1): what an effect's compute half reads — how the place was reached, and
+/// the paths read of it (`eq`: an equation, which only `refresh` of it feeds) — and what its apply's run writes: the
+/// place, the apply's statement that makes the write, how it gets there, the path written, the primitive constant written
+/// there (`konst`), or that it is `refresh`.
+#[derive(Clone)]
+struct EffRead {
+    via: String,
+    paths: Vec<Vec<String>>,
+    eq: bool,
+}
+#[derive(Clone)]
+struct EffWrite<'a> {
+    t: SId,
+    st: &'a Stmt,
+    how: String,
+    path: Vec<String>,
+    konst: Option<String>,
+    refresh: bool,
+}
+/// C-3: what a local of an apply's run holds, where what is written says (a closure, a record, a list, an action's name).
+type RwHeld<'a> = Option<(&'a Expr, EId)>;
+type RwLocals<'a> = HashMap<String, RwHeld<'a>>;
+/// Two paths meet when one is the other, holds it or is inside it.
+fn paths_meet(a: &[String], b: &[String]) -> bool {
+    a.iter().zip(b.iter()).all(|(x, y)| x == y)
+}
+fn path_text(p: &[String]) -> String {
+    let ident = |k: &str| {
+        let b = k.as_bytes();
+        let id0 = |c: u8| c.is_ascii_alphabetic() || c == b'_' || c == b'$';
+        b.first().is_some_and(|&c| id0(c)) && b.iter().all(|&c| id0(c) || c.is_ascii_digit())
+    };
+    p.iter()
+        .map(|k| {
+            if !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) {
+                format!("[{k}]")
+            } else if ident(k) {
+                format!(".{k}")
+            } else {
+                format!("[{}]", js_string(k))
+            }
+        })
+        .collect()
+}
+/// The read path a write feeds: none when it feeds none of them.
+fn eff_feeds(w: &EffWrite, r: &EffRead) -> Option<Vec<String>> {
+    if r.eq {
+        return w.refresh.then(Vec::new);
+    }
+    if w.refresh {
+        return Some(vec![]);
+    }
+    r.paths.iter().find(|p| paths_meet(p, &w.path)).cloned()
+}
+/// A path written with names and literal keys: `form.q`, `rows[0].done`.
+fn static_chain(e: &Expr) -> Option<(&str, Vec<String>)> {
+    match &e.k {
+        ExprKind::Id(n) => Some((n.as_str(), vec![])),
+        ExprKind::Member { o, p, .. } => static_chain(o).map(|(n, mut path)| {
+            path.push(p.clone());
+            (n, path)
+        }),
+        ExprKind::Index { o, i, .. } => {
+            let k = lit_key(i)?;
+            static_chain(o).map(|(n, mut path)| {
+                path.push(k);
+                (n, path)
+            })
+        }
+        _ => None,
+    }
+}
+/// A write target's path as far as it is written with names and literal keys; the flag: all of it is.
+fn static_path(path: &[PathSeg]) -> (Vec<String>, bool) {
+    let mut out = vec![];
+    for p in path {
+        match p {
+            PathSeg::Name(n) => out.push(n.clone()),
+            PathSeg::Expr(x) => match lit_key(x) {
+                Some(k) => out.push(k),
+                None => return (out, false),
+            },
+        }
+    }
+    (out, true)
+}
+/// A primitive constant, as written: a literal, a negative number, a template with no hole.
+fn konst_of(e: &Expr) -> Option<String> {
+    match &e.k {
+        ExprKind::Lit(Lit::Undefined) => Some("undefined:".to_string()),
+        ExprKind::Lit(Lit::Null) => Some("null:".to_string()),
+        ExprKind::Lit(Lit::Bool(b)) => Some(format!("boolean:{b}")),
+        ExprKind::Lit(Lit::Num(n)) => Some(format!("number:{n}")),
+        ExprKind::Lit(Lit::Str(s)) => Some(format!("string:{s}")),
+        ExprKind::Un { op, e } if op == "-" => match &e.k {
+            ExprKind::Lit(Lit::Num(n)) => Some(format!("number:{}", -n)),
+            _ => None,
+        },
+        ExprKind::Tpl(parts) => {
+            let mut s = String::from("string:");
+            for p in parts {
+                match p {
+                    crate::ast::TplPart::Str(t) => s.push_str(t),
+                    _ => return None,
+                }
+            }
+            Some(s)
+        }
+        _ => None,
+    }
+}
+/// C-3 (N1): the free names an expression reads, each with the paths it is read at — `form.q` reads `form` at `q`; a
+/// method's receiver is read (`form.items.filter(…)`: `items`), a `length` is its list's, a computed key ends the path,
+/// and a name read any other way (inside a closure, a draft block, a `catch`) is read whole.
+fn path_reads(x: &Expr, bound: &HashSet<String>, out: &mut IndexMap<String, Vec<Vec<String>>>) {
+    if let ExprKind::Member { o, p, .. } = &x.k {
+        if p == "length" {
+            return path_reads(o, bound, out);
+        }
+    }
+    if matches!(x.k, ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. }) {
+        if let Some((n, p)) = static_chain(x) {
+            if !bound.contains(n) {
+                out.entry(n.to_string()).or_default().push(p);
+            }
+            return;
+        }
+    }
+    match &x.k {
+        ExprKind::Lit(_) | ExprKind::Use(_) | ExprKind::Id(_) => {}
+        ExprKind::Pre { name, .. } => {
+            if !bound.contains(name) {
+                out.entry(name.clone()).or_default().push(vec![]);
+            }
+        }
+        ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Throw(e) => path_reads(e, bound, out),
+        ExprKind::Un { e, .. } | ExprKind::Omit { e, .. } => path_reads(e, bound, out),
+        ExprKind::Await { e, init, .. } => {
+            path_reads(e, bound, out);
+            if let Some(i) = init {
+                path_reads(i, bound, out);
+            }
+        }
+        ExprKind::Bin { l, r, .. } => {
+            path_reads(l, bound, out);
+            path_reads(r, bound, out);
+        }
+        ExprKind::If { c, t, f } => {
+            path_reads(c, bound, out);
+            path_reads(t, bound, out);
+            path_reads(f, bound, out);
+        }
+        ExprKind::Tpl(parts) => {
+            for p in parts {
+                if let crate::ast::TplPart::Expr(e) = p {
+                    path_reads(e, bound, out);
+                }
+            }
+        }
+        ExprKind::Member { o, .. } => path_reads(o, bound, out),
+        ExprKind::Index { o, i, .. } => {
+            path_reads(o, bound, out);
+            path_reads(i, bound, out);
+        }
+        ExprKind::Call { f, args, .. } => {
+            match &f.k {
+                ExprKind::Member { o, .. } => path_reads(o, bound, out),
+                _ => path_reads(f, bound, out),
+            }
+            for a in args {
+                path_reads(a, bound, out);
+            }
+        }
+        ExprKind::Arr(items) => {
+            for i in items {
+                path_reads(i, bound, out);
+            }
+        }
+        ExprKind::Rec(fields) => {
+            for f in fields {
+                match f {
+                    Field::Kv { v, .. } => path_reads(v, bound, out),
+                    Field::Spread(s) => path_reads(s, bound, out),
+                }
+            }
+        }
+        _ => {
+            let mut names = IndexSet::new();
+            free_names(x, bound, &mut names);
+            for n in names {
+                out.entry(strip_pre(&n).to_string()).or_default().push(vec![]);
+            }
+        }
+    }
+}
+/// W-1a: a method that changes a Map, a Set or a Date in place, whichever it is of.
+fn builtin_mutator_name(p: &str) -> bool {
+    ["Map", "WeakMap", "Set", "WeakSet", "Date"].iter().any(|k| builtin_mutators(k).contains(&p))
+}
+/// C-3 (N1): the paths of its draft `d` that a draft callback writes (MO-10i) — `(d) => { d.page := 1 }`: `page`, with the
+/// constant written there. A write is a statement's (`d.a.b := e`, of a turn of a loop over a path, of a row an Array's
+/// calling method hands its callback: that path), a method that changes a path in place (`d.items.push(x)`: `items`), or
+/// a path given to a fn that may change it (`may_change`). None: not read — the callback answers a value, which replaces
+/// the draft's, or a name of the draft is bound again.
+fn draft_writes_of(f: &Expr, d: &str, may_change: &dyn Fn(&str) -> bool) -> Option<Vec<(Vec<String>, Option<String>)>> {
+    let ExprKind::Fn { body, stmts, .. } = &f.k else { return None };
+    let mut w = DraftWalk { out: vec![], whole: false, roots: HashMap::from([(d.to_string(), (vec![], true))]), handed: HashSet::new(), may_change };
+    match stmts {
+        Some(ss) => w.ss(ss),
+        None if matches!(body.k, ExprKind::Call { .. }) => w.ex(body),
+        None => w.whole = true,
+    }
+    (!w.whole).then_some(w.out)
+}
+/// `draft_writes_of`'s walk. `roots`: the draft, and each name bound to a path of it — a path, and whether every step of
+/// it so far is written (a turn's, a row's is not).
+struct DraftWalk<'f> {
+    out: Vec<(Vec<String>, Option<String>)>,
+    whole: bool,
+    roots: HashMap<String, (Vec<String>, bool)>,
+    handed: HashSet<usize>,
+    may_change: &'f dyn Fn(&str) -> bool,
+}
+impl DraftWalk<'_> {
+    fn chain(&self, x: &Expr) -> Option<(Vec<String>, bool)> {
+        match &x.k {
+            ExprKind::Id(n) => self.roots.get(n).cloned(),
+            ExprKind::Member { o, p, .. } => self.chain(o).map(|(mut path, open)| {
+                if open {
+                    path.push(p.clone());
+                }
+                (path, open)
+            }),
+            ExprKind::Index { o, i, .. } => self.chain(o).map(|(mut path, open)| match lit_key(i) {
+                Some(k) if open => {
+                    path.push(k);
+                    (path, true)
+                }
+                _ => (path, false),
+            }),
+            _ => None,
+        }
+    }
+    /// What a name bound to `e` may be a path of: `e` itself, the receiver of a method, an argument of a call.
+    fn from(&self, e: &Expr) -> Option<(Vec<String>, bool)> {
+        let ExprKind::Call { f, args, .. } = &e.k else { return self.chain(e) };
+        if let ExprKind::Member { o, .. } = &f.k {
+            if let Some(c) = self.chain(o) {
+                return Some(c);
+            }
+        }
+        args.iter().find_map(|a| {
+            self.chain(match &a.k {
+                ExprKind::Spread(x) => x,
+                _ => a,
+            })
+        })
+    }
+    fn name(&mut self, n: &str, c: Option<(Vec<String>, bool)>) {
+        if self.roots.contains_key(n) {
+            self.whole = true;
+        } else if let Some((path, _)) = c {
+            self.roots.insert(n.to_string(), (path, false));
+        }
+    }
+    fn ex(&mut self, x: &Expr) {
+        match &x.k {
+            ExprKind::ServerFn { .. } | ExprKind::Draft { .. } => return,
+            ExprKind::Fn { params, body, stmts, .. } => {
+                if !self.handed.contains(&(x as *const Expr as usize)) && params.iter().any(|p| self.roots.contains_key(p)) {
+                    self.whole = true;
+                    return;
+                }
+                match stmts {
+                    Some(ss) => self.ss(ss),
+                    None => self.ex(body),
+                }
+                return;
+            }
+            ExprKind::Call { f, args, .. } => match &f.k {
+                ExprKind::Member { o, p, .. } => {
+                    if let Some((path, _)) = self.chain(o) {
+                        if ARRAY_MUTATORS.contains(&p.as_str()) || builtin_mutator_name(p) {
+                            self.out.push((path.clone(), None));
+                        }
+                        if DRAFT_CALLBACKS.contains(&p.as_str()) {
+                            for a in args {
+                                if let ExprKind::Fn { params, .. } = &a.k {
+                                    self.handed.insert(a as *const Expr as usize);
+                                    for q in params {
+                                        self.name(q, Some((path.clone(), false)));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                ExprKind::Id(n) if self.roots.contains_key(n) || (self.may_change)(n) => {
+                    for a in args {
+                        let c = self.chain(match &a.k {
+                            ExprKind::Spread(x) => x,
+                            _ => a,
+                        });
+                        if let Some((path, _)) = c {
+                            self.out.push((path, None));
+                        }
+                    }
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+        for c in crate::ast::children(crate::ast::Node::E(x), false) {
+            if let crate::ast::Node::E(y) = c {
+                self.ex(y);
+            }
+        }
+    }
+    fn ss(&mut self, list: &[Stmt]) {
+        for st in list {
+            match &st.k {
+                StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                    for p in &target.path {
+                        if let PathSeg::Expr(x) = p {
+                            self.ex(x);
+                        }
+                    }
+                    self.ex(e);
+                    if target.is_ctx() {
+                        continue;
+                    }
+                    let Some((rpath, open)) = self.roots.get(&target.name).cloned() else { continue };
+                    let (p, whole) = static_path(&target.path);
+                    let k = if open && whole && matches!(st.k, StmtKind::Write { .. }) { konst_of(e) } else { None };
+                    self.out.push((if open { [rpath, p].concat() } else { rpath }, k));
+                }
+                StmtKind::Let { name, e, .. } => {
+                    self.ex(e);
+                    let c = self.from(e);
+                    self.name(name, c);
+                }
+                StmtKind::For { name, e, body } => {
+                    self.ex(e);
+                    let c = self.from(e);
+                    self.name(name, c);
+                    self.ss(body);
+                }
+                StmtKind::Expr(e) | StmtKind::Throw(e) => self.ex(e),
+                StmtKind::Return(e) => {
+                    if e.is_some() {
+                        self.whole = true;
+                    }
+                }
+                StmtKind::Sif { c, t, f } => {
+                    self.ex(c);
+                    self.ss(t);
+                    self.ss(f);
+                }
+                StmtKind::Try { body, handler, fin, .. } => {
+                    self.ss(body);
+                    if let Some(h) = handler {
+                        self.ss(h);
+                    }
+                    if let Some(f) = fin {
+                        self.ss(f);
+                    }
+                }
+                StmtKind::Action(body) => self.ss(body),
+                StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
+            }
+        }
+    }
+}
 fn names_of(e: &Expr) -> IndexSet<String> {
     let mut out = IndexSet::new();
     free_names(e, &HashSet::new(), &mut out);
@@ -2534,14 +2907,19 @@ struct AppRec<'a> {
 /// (the target, the apply's statement that makes the write, how: "" or " through f(…)")
 struct EffectRec<'a> {
     line: i64,
-    read: IndexMap<SId, String>,
-    writes: Vec<(SId, &'a Stmt, String)>,
+    read: IndexMap<SId, EffRead>,
+    /// what its apply's run writes that it does not read itself (C-3 has refused those)
+    writes: Vec<EffWrite<'a>>,
+    /// …and those too
+    all: Vec<EffWrite<'a>>,
 }
 /// C-3: `run_writes`'s walk — the writes found, and the actions and closures already read (closures by address, an action
 /// by `usize::MAX - its symbol`)
 struct RunWrites<'a> {
-    out: Vec<(SId, &'a Stmt, String)>,
+    out: Vec<EffWrite<'a>>,
     followed: HashSet<usize>,
+    /// closures being read, one inside another (one given a closure is read again)
+    deep: usize,
 }
 struct ActionRec<'a> {
     name: String,
@@ -5644,53 +6022,106 @@ impl<'a> Checker<'a> {
     /// the equations it reads — a loop across instants. Its run is its statements and what they run now (2026-11-29,
     /// `run_writes`): an action of this module, a closure it calls, a store's setter. Writes inside closures the apply creates
     /// and does not call are later events. What it reads and writes is kept for C-3b (`effect_cycles`).
+    /// *Paths (2026-11-29, the second review's N1).* A read and a write are of a place: the source (or the JS store) and the
+    /// path written there, as far as it is written with names and literal keys (`form.q`, `rows[0].done`; a computed key
+    /// ends it). A write feeds a read when one path is, holds or is inside the other: `effect (form.q) { form.page := 1 }`
+    /// does not. `refresh x` asks `x` again, and feeds every read of it.
     fn own_source_writes(&mut self, inputs: &'a [Expr], body: &'a [Stmt], env: EId, line: i64) -> HashSet<SId> {
-        let mut read: IndexMap<SId, String> = IndexMap::new();
+        let mut read: IndexMap<SId, EffRead> = IndexMap::new();
         let mut seen: HashSet<SId> = HashSet::new();
         for i in inputs {
-            self.osw_visit(i, env, "", &mut read, &mut seen);
+            self.osw_visit(i, env, "", 0, &mut read, &mut seen);
         }
         let writes = self.run_writes(body, env);
         let mut own: HashSet<SId> = HashSet::new();
-        for (t, st, how) in &writes {
-            let Some(path) = read.get(t).cloned() else { continue };
-            own.insert(*t);
+        let mut refused: HashSet<usize> = HashSet::new();
+        for (k, w) in writes.iter().enumerate() {
+            let Some(r) = read.get(&w.t) else { continue };
+            let Some(hit) = eff_feeds(w, r) else { continue };
+            own.insert(w.t);
+            refused.insert(k);
             let line0 = self.line;
-            if !st.span.is_none() {
-                self.set_line(self.lines.of(st.span) as i64);
+            if !w.st.span.is_none() {
+                self.set_line(self.lines.of(w.st.span) as i64);
             }
-            let source = self.syms[*t].kind == SymKind::Source;
-            let n = if source { self.syms[*t].name.clone() } else { path.clone() };
-            let fix = if source { format!("derive it as an equation, or as `source {n} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
-            self.err_on(
-                st.span, // the apply's statement that makes the write
-                "EFFECT_WRITES_OWN_SOURCE",
-                "C-3",
-                format!("the apply block writes {n}{how}, which its compute half reads ({path}): a loop across instants — {fix}, or write it from the event that changes the inputs"),
-            );
+            let source = self.syms[w.t].kind == SymKind::Source;
+            let tn = self.syms[w.t].name.clone();
+            let n = if source || w.refresh { tn.clone() } else { r.via.clone() };
+            let msg = if w.refresh {
+                format!(
+                    "the apply block asks {n} again{} (`refresh {n}`), which its compute half reads ({}): each answer runs the block, which asks again — a loop across instants, and one no check at run time stops (each turn waits for an answer) — ask again from the event that calls for it: a handler, or a timer the block sets (`setInterval(() => {{ refresh {n} }}, …)`)",
+                    w.how, r.via
+                )
+            } else {
+                let fix = if source { format!("derive it as an equation, or as `source {tn} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
+                format!(
+                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs",
+                    path_text(&w.path),
+                    w.how,
+                    r.via,
+                    path_text(&hit)
+                )
+            };
+            // (on the apply's statement that makes the write)
+            self.err_on(w.st.span, "EFFECT_WRITES_OWN_SOURCE", "C-3", msg);
             self.set_line(line0);
         }
-        let writes = writes.into_iter().filter(|w| !own.contains(&w.0)).collect();
-        self.effect_graph.push(EffectRec { line, read, writes });
+        let rest: Vec<EffWrite<'a>> = writes.iter().enumerate().filter(|(k, _)| !refused.contains(k)).map(|(_, w)| w.clone()).collect();
+        self.effect_graph.push(EffectRec { line, read, writes: rest, all: writes });
         own
     }
-    fn osw_visit(&self, e: &Expr, scope: EId, via: &str, read: &mut IndexMap<SId, String>, seen: &mut HashSet<SId>) {
-        for n0 in names_of(e) {
-            let Some(s) = self.lookup(scope, strip_pre(&n0)) else { continue };
-            if !seen.insert(s) {
-                continue;
+    fn osw_note(read: &mut IndexMap<SId, EffRead>, s: SId, via: &str, paths: Vec<Vec<String>>, eq: bool) {
+        match read.get_mut(&s) {
+            Some(r) => {
+                r.paths.extend(paths);
+                if !eq {
+                    r.eq = false;
+                }
             }
-            let path = if via.is_empty() { self.syms[s].name.clone() } else { format!("{} → {}", via, self.syms[s].name) };
-            if self.syms[s].kind == SymKind::Source && !read.contains_key(&s) {
-                read.insert(s, path.clone());
+            None => {
+                read.insert(s, EffRead { via: via.to_string(), paths, eq });
             }
-            // MO-10i: a JS store, by the name it was read through
-            if self.store_root(Some(s)) == Some(s) && !read.contains_key(&s) {
-                read.insert(s, if via.is_empty() { self.syms[s].name.clone() } else { via.to_string() });
-            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn osw_use(&self, n: &str, ps: Vec<Vec<String>>, scope: EId, via: &str, depth: usize, read: &mut IndexMap<SId, EffRead>, seen: &mut HashSet<SId>) {
+        let Some(s) = self.lookup(scope, n) else { return };
+        if depth > 32 {
+            return;
+        }
+        let here = if via.is_empty() { self.syms[s].name.clone() } else { format!("{} → {}", via, self.syms[s].name) };
+        // MO-10i: a JS store, by the name it was read through
+        if let Some(root) = self.store_root(Some(s)) {
+            Self::osw_note(read, root, &here, self.store_paths(s, root, ps), false);
+            return;
+        }
+        match self.syms[s].kind {
+            SymKind::Source => Self::osw_note(read, s, &here, ps.clone(), false),
+            SymKind::Eq => Self::osw_note(read, s, &here, vec![], true), // (what `refresh` of an equation re-asks)
+            _ => {}
+        }
+        // another name for a path (`q = form.q`, `{ q } = form`): the paths read of it are paths of what it names
+        if self.syms[s].kind == SymKind::Eq {
             if let Some((x, xe)) = self.syms[s].expr {
-                self.osw_visit(x, xe, &path, read, seen);
+                if let Some((an, ap)) = static_chain(x) {
+                    let composed = ps.iter().map(|p| [ap.clone(), p.clone()].concat()).collect();
+                    self.osw_use(an, composed, xe, &here, depth + 1, read, seen);
+                    return;
+                }
             }
+        }
+        if !seen.insert(s) {
+            return;
+        }
+        if let Some((x, xe)) = self.syms[s].expr {
+            self.osw_visit(x, xe, &here, depth + 1, read, seen);
+        }
+    }
+    fn osw_visit(&self, e: &Expr, scope: EId, via: &str, depth: usize, read: &mut IndexMap<SId, EffRead>, seen: &mut HashSet<SId>) {
+        let mut uses: IndexMap<String, Vec<Vec<String>>> = IndexMap::new();
+        path_reads(e, &HashSet::new(), &mut uses);
+        for (n, ps) in uses {
+            self.osw_use(&n, ps, scope, via, depth, read, seen);
         }
     }
     /// MO-10i: the JS store a name is, or is a function part of — the result of a call whose declaration hands drafts
@@ -5713,19 +6144,154 @@ impl<'a> Checker<'a> {
         let o = self.lookup(xe, on)?;
         (o != s && !no(o) && !self.syms[o].part_drafts.is_empty()).then_some(o)
     }
+    /// C-3 (2026-11-29, N1): the part of a JS store's result that is its state, where the declaration's types say which —
+    /// the one part typed as the draft its setter hands out is (`[T, (update: (draft state: T) => …) => void]`: part 0).
+    /// A path of a draft is then a path of that part. No such part, or two: the store is compared whole.
+    fn state_part(&self, root: SId) -> Option<String> {
+        let sy = &self.syms[root];
+        let pd = &sy.part_drafts;
+        let rt = sy.ret_ty.as_deref()?;
+        if pd.is_empty() {
+            return None;
+        }
+        let t = ty_clean(rt);
+        // (a tuple item's label, `state: T`, where the item begins with one)
+        let unlabel = |x: &str| -> String {
+            let b = x.as_bytes();
+            let id0 = |c: u8| c.is_ascii_alphabetic() || c == b'_' || c == b'$';
+            if b.first().is_some_and(|&c| id0(c)) {
+                let mut i = 1;
+                while i < b.len() && (id0(b[i]) || b[i].is_ascii_digit()) {
+                    i += 1;
+                }
+                if i < b.len() && b[i] == b'?' {
+                    i += 1;
+                }
+                while i < b.len() && b[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                if i < b.len() && b[i] == b':' {
+                    return x[i + 1..].trim().to_string();
+                }
+            }
+            x.trim().to_string()
+        };
+        let parts: Vec<(String, String)> = if t.len() >= 2 && t.starts_with('[') && t.ends_with(']') {
+            split_top(&t[1..t.len() - 1], ",").iter().enumerate().map(|(i, x)| (i.to_string(), unlabel(x))).collect()
+        } else {
+            ty_fields(t)?.into_iter().map(|(k, v)| (k, v.trim().to_string())).collect()
+        };
+        let params = |f: &str| -> Option<Vec<String>> {
+            let c = ty_clean(f);
+            if !c.starts_with('(') {
+                return None;
+            }
+            let end = crate::parse::closes(c, 0)?;
+            Some(
+                split_top(&c[1..end - 1], ",")
+                    .iter()
+                    .map(|p| match p.find(':') {
+                        Some(i) => p[i + 1..].trim().to_string(),
+                        None => p.trim().to_string(),
+                    })
+                    .collect(),
+            )
+        };
+        let mut drafts: IndexSet<String> = IndexSet::new();
+        for (key, ds) in pd {
+            let f = &parts.iter().find(|p| &p.0 == key)?.1;
+            let ps = params(f)?;
+            for (ai, pps) in ds {
+                let cb = params(ps.get(*ai)?)?;
+                for pp in pps {
+                    drafts.insert(cb.get(*pp)?.clone());
+                }
+            }
+        }
+        if drafts.len() != 1 {
+            return None;
+        }
+        let ty = &drafts[0];
+        let hits: Vec<&(String, String)> = parts.iter().filter(|p| !pd.iter().any(|(k, _)| k == &p.0) && &p.1 == ty).collect();
+        (hits.len() == 1).then(|| hits[0].0.clone())
+    }
+    /// The paths of a store's state that paths `ps` of `s` — the store's result, or a part of it — read.
+    fn store_paths(&self, s: SId, root: SId, ps: Vec<Vec<String>>) -> Vec<Vec<String>> {
+        let Some(k) = self.state_part(root) else { return vec![vec![]] };
+        if s == root {
+            // another part may be computed from the state: the whole of it
+            return ps.into_iter().map(|p| if p.first() == Some(&k) { p[1..].to_vec() } else { vec![] }).collect();
+        }
+        let key = self.syms[s].expr.and_then(|(x, _)| match &x.k {
+            ExprKind::Member { p, .. } => Some(p.clone()),
+            ExprKind::Index { i, .. } => lit_key(i),
+            _ => None,
+        });
+        if key.as_ref() == Some(&k) { ps } else { vec![vec![]] }
+    }
     /// C-3 (2026-11-29): the writes an apply block's run makes, each placed on the apply's own statement that makes it — its
     /// statements' writes, and what those statements run now: an action of this module they call (and what it calls), a
     /// closure they call (a local bound to one, or one called where it is written), and a function part of a JS store
     /// (MO-10i), which writes the store. A closure made and not called here runs later, and its writes are not the run's.
-    fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<(SId, &'a Stmt, String)> {
-        let mut w = RunWrites { out: vec![], followed: HashSet::new() };
+    /// *The second review's N4 (2026-11-29).* A closure is called under whatever names it: a second local (`let g = f;
+    /// g()`), a field of a record or an item of a list written there (`o.f()`, `[f][0]()`), a parameter of a closure the
+    /// block calls (`run(() => { … })`). A function given to one of an Array's own methods that call what they are given
+    /// while they run (`forEach`, `map`, `some`, … — JavaScript's closed list, not a library's contract) runs now; the
+    /// callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
+    /// primitive constant says which (`konst`): C-3b reads it.
+    fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<EffWrite<'a>> {
+        let mut w = RunWrites { out: vec![], followed: HashSet::new(), deep: 0 };
         self.rw_stmts(&mut w, body, env, &HashMap::new(), None, "");
         w.out
     }
     fn rw_via(how: &str, call: &str) -> String {
         if how.is_empty() { format!(" through {call}") } else { format!("{how} → {call}") }
     }
-    fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &HashMap<String, Option<&'a Expr>>, top: Option<&'a Stmt>, how: &str) {
+    /// What a name holds, where what is written says: a closure, a record, a list, an action's name.
+    fn rw_resolve(&self, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, depth: usize) -> RwHeld<'a> {
+        if depth > 32 {
+            return None;
+        }
+        match &e.k {
+            ExprKind::Fn { .. } | ExprKind::Rec(_) | ExprKind::Arr(_) => Some((e, scope)),
+            ExprKind::Id(n) => {
+                if let Some(h) = locals.get(n) {
+                    return *h;
+                }
+                let sy = &self.syms[self.lookup(scope, n)?];
+                if sy.kind == SymKind::Action {
+                    return Some((e, scope));
+                }
+                if !matches!(sy.kind, SymKind::Eq | SymKind::Value) {
+                    return None;
+                }
+                let (v, venv) = sy.val?;
+                self.rw_resolve(v, venv, &HashMap::new(), depth + 1)
+            }
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => {
+                let (ox, oenv) = self.rw_resolve(o, scope, locals, depth + 1)?;
+                let k = match &e.k {
+                    ExprKind::Member { p, .. } => p.clone(),
+                    ExprKind::Index { i, .. } => lit_key(i)?,
+                    _ => return None,
+                };
+                let v = match &ox.k {
+                    ExprKind::Rec(fields) => rec_field(fields, &k)?,
+                    ExprKind::Arr(items) if !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) => {
+                        let n: usize = k.parse().ok()?;
+                        if items.iter().take(n + 1).any(|x| matches!(x.k, ExprKind::Spread(_))) {
+                            return None;
+                        }
+                        items.get(n)?
+                    }
+                    _ => return None,
+                };
+                self.rw_resolve(v, oenv, locals, depth + 1)
+            }
+            _ => None,
+        }
+    }
+    fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &RwLocals<'a>, top: Option<&'a Stmt>, how: &str) {
         let mut locals = locals0.clone();
         for st in ss {
             let at = top.unwrap_or(st);
@@ -5739,13 +6305,23 @@ impl<'a> Checker<'a> {
                     self.rw_calls(w, e, scope, &locals, at, how);
                     if !target.is_ctx() && !locals.contains_key(&target.name) {
                         if let Some(t) = self.lookup(scope, &target.name) {
-                            w.out.push((t, at, how.to_string()));
+                            let (path, whole) = static_path(&target.path);
+                            let konst = if whole && matches!(st.k, StmtKind::Write { .. }) { konst_of(e) } else { None };
+                            w.out.push(EffWrite { t, st: at, how: how.to_string(), path, konst, refresh: false });
+                        }
+                    }
+                }
+                StmtKind::Refresh(name) => {
+                    if !locals.contains_key(name) {
+                        if let Some(t) = self.lookup(scope, name) {
+                            w.out.push(EffWrite { t, st: at, how: how.to_string(), path: vec![], konst: None, refresh: true });
                         }
                     }
                 }
                 StmtKind::Let { name, e, .. } => {
                     self.rw_calls(w, e, scope, &locals, at, how);
-                    locals.insert(name.clone(), matches!(e.k, ExprKind::Fn { .. }).then_some(e));
+                    let h = self.rw_resolve(e, scope, &locals, 0);
+                    locals.insert(name.clone(), h);
                 }
                 StmtKind::Expr(e) | StmtKind::Throw(e) => self.rw_calls(w, e, scope, &locals, at, how),
                 StmtKind::Return(e) => {
@@ -5778,65 +6354,139 @@ impl<'a> Checker<'a> {
                     }
                 }
                 StmtKind::Action(body) => self.rw_stmts(w, body, scope, &locals, top, how),
-                StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
+                StmtKind::Affects(_) => {}
             }
         }
     }
-    fn rw_calls(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &HashMap<String, Option<&'a Expr>>, at: &'a Stmt, how: &str) {
+    /// A closure the run calls: its body, among the names of the block that calls it, its parameters what it was given.
+    #[allow(clippy::too_many_arguments)]
+    fn rw_run(&self, w: &mut RunWrites<'a>, fx: &'a Expr, fenv: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, call: &str, args: &[RwHeld<'a>]) {
+        let ExprKind::Fn { params, body, stmts, .. } = &fx.k else { return };
+        let key = fx as *const Expr as usize;
+        // (given a closure, it is read again: it calls that one)
+        if if args.iter().any(|a| a.is_some()) { w.deep > 8 } else { w.followed.contains(&key) } {
+            return;
+        }
+        w.followed.insert(key);
+        let mut l = locals.clone();
+        for (i, p) in params.iter().enumerate() {
+            l.insert(p.clone(), args.get(i).copied().flatten());
+        }
+        let h = Self::rw_via(how, call);
+        w.deep += 1;
+        match stmts {
+            Some(ss) => self.rw_stmts(w, ss, fenv, &l, Some(at), &h),
+            None => self.rw_calls(w, body, fenv, &l, at, &h),
+        }
+        w.deep -= 1;
+    }
+    fn rw_action(&self, w: &mut RunWrites<'a>, name: &str, sc: EId, at: &'a Stmt, how: &str) {
+        let Some(s) = self.lookup(sc, name).filter(|&s| self.syms[s].kind == SymKind::Action) else { return };
+        if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (self.syms[s].action_decl, self.syms[s].decl_env) {
+            if w.followed.insert(usize::MAX - s) {
+                let l: RwLocals<'a> = params.iter().map(|p| (p.clone(), None)).collect();
+                self.rw_stmts(w, body, denv, &l, Some(at), &Self::rw_via(how, &format!("{name}(…)")));
+            }
+        }
+    }
+    /// What a call that runs its argument now runs: a closure, or an action by its name.
+    #[allow(clippy::too_many_arguments)]
+    fn rw_given(&self, w: &mut RunWrites<'a>, a: Option<&'a Expr>, scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, what: &str) {
+        let Some((x, xenv)) = a.and_then(|a| self.rw_resolve(a, scope, locals, 0)) else { return };
+        match &x.k {
+            ExprKind::Fn { .. } => self.rw_run(w, x, xenv, locals, at, how, what, &[]),
+            ExprKind::Id(n) => self.rw_action(w, n, xenv, at, how),
+            _ => {}
+        }
+    }
+    /// MO-10i: a store's setter writes the store, at the paths its callback writes of the draft, and calls it now.
+    #[allow(clippy::too_many_arguments)]
+    fn rw_setter(&self, w: &mut RunWrites<'a>, r: SId, drafts: &[(usize, Vec<usize>)], args: &'a [Expr], scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str, call: &str) {
+        for (path, konst) in self.draft_writes(args, drafts, r, scope, locals) {
+            w.out.push(EffWrite { t: r, st: at, how: Self::rw_via(how, call), path, konst, refresh: false });
+        }
+        for (i, _) in drafts {
+            self.rw_given(w, args.get(*i), scope, locals, at, how, &format!("the callback {call} is given"));
+        }
+    }
+    /// MO-10i, C-3: a JS fn that may change what it is given — io, or declared with a `draft` parameter; a fn or a closure
+    /// of the module. A `pure` import has no draft parameter, and the language's own functions change nothing.
+    fn may_change(&self, s: Option<SId>) -> bool {
+        s.is_some_and(|s| if self.syms[s].kind == SymKind::Import { self.syms[s].io || !self.syms[s].draft_args.is_empty() } else { true })
+    }
+    /// C-3 (2026-11-29, N1): what a call of a store's setter writes of the store's state — the paths its callback writes of
+    /// the draft it is handed (`draft_writes_of`). The whole of it where the declaration does not say which part the draft
+    /// is (`state_part`), or the callback is not one the checker can read.
+    fn draft_writes(&self, args: &'a [Expr], drafts: &[(usize, Vec<usize>)], root: SId, scope: EId, locals: &RwLocals<'a>) -> Vec<(Vec<String>, Option<String>)> {
+        let whole = || vec![(vec![], None)];
+        if self.state_part(root).is_none() {
+            return whole();
+        }
+        let mut out = vec![];
+        for (ai, pps) in drafts {
+            let Some(a) = args.get(*ai) else { continue };
+            let Some((f, _)) = self.rw_resolve(a, scope, locals, 0) else { return whole() };
+            let ExprKind::Fn { params, .. } = &f.k else { return whole() };
+            for pp in pps {
+                let Some(d) = params.get(*pp) else { continue };
+                match draft_writes_of(f, d, &|n: &str| !locals.contains_key(n) && self.may_change(self.lookup(scope, n))) {
+                    Some(ws) => out.extend(ws),
+                    None => return whole(),
+                }
+            }
+        }
+        out
+    }
+    fn rw_calls(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &'a Stmt, how: &str) {
         // made here, run later (or by its library)
         if matches!(e.k, ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Draft { .. }) {
             return;
         }
-        if let ExprKind::Call { f, .. } = &e.k {
-            let run = |w: &mut RunWrites<'a>, fx: &'a Expr, call: &str| {
-                let ExprKind::Fn { params, body, stmts, .. } = &fx.k else { return };
-                if !w.followed.insert(fx as *const Expr as usize) {
-                    return;
-                }
-                let mut l = locals.clone();
-                for p in params {
-                    l.insert(p.clone(), None);
-                }
-                let h = Self::rw_via(how, call);
-                match stmts {
-                    Some(ss) => self.rw_stmts(w, ss, scope, &l, Some(at), &h),
-                    None => self.rw_calls(w, body, scope, &l, at, &h),
-                }
+        if let ExprKind::Call { f, args, .. } = &e.k {
+            let s = match &f.k {
+                ExprKind::Id(n) if !locals.contains_key(n) => self.lookup(scope, n),
+                _ => None,
             };
-            match &f.k {
-                ExprKind::Fn { .. } => run(w, f, "the closure it calls"),
-                ExprKind::Id(n) if locals.contains_key(n) => {
-                    if let Some(Some(fx)) = locals.get(n) {
-                        run(w, fx, &format!("{n}()"));
-                    }
+            let named_setter = s.is_some_and(|s| !self.syms[s].drafts.is_empty());
+            let h = if named_setter { None } else { self.rw_resolve(f, scope, locals, 0) };
+            match h.map(|(x, xenv)| (&x.k, x, xenv)) {
+                Some((ExprKind::Fn { .. }, x, xenv)) => {
+                    let call = if matches!(f.k, ExprKind::Fn { .. }) { "the closure it calls".to_string() } else { format!("{}()", show(f)) };
+                    let held: Vec<RwHeld<'a>> = args.iter().map(|a| if matches!(a.k, ExprKind::Spread(_)) { None } else { self.rw_resolve(a, scope, locals, 0) }).collect();
+                    self.rw_run(w, x, xenv, locals, at, how, &call, &held);
                 }
-                ExprKind::Id(n) => {
-                    let s = self.lookup(scope, n);
-                    if let Some(s) = s.filter(|&s| self.syms[s].kind == SymKind::Action) {
-                        if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (self.syms[s].action_decl, self.syms[s].decl_env) {
-                            if w.followed.insert(usize::MAX - s) {
-                                let l: HashMap<String, Option<&'a Expr>> = params.iter().map(|p| (p.clone(), None)).collect();
-                                self.rw_stmts(w, body, denv, &l, Some(at), &Self::rw_via(how, &format!("{n}(…)")));
-                            }
+                Some((ExprKind::Id(n), _, xenv)) => self.rw_action(w, n, xenv, at, how),
+                _ => {
+                    if named_setter {
+                        let s = s.unwrap();
+                        if let Some(r) = self.store_root(Some(s)) {
+                            let drafts = self.syms[s].drafts.clone();
+                            self.rw_setter(w, r, &drafts, args, scope, locals, at, how, &format!("{}(…)", self.syms[s].name));
                         }
-                    } else if s.is_some_and(|s| !self.syms[s].drafts.is_empty()) {
-                        if let Some(r) = self.store_root(s) {
-                            w.out.push((r, at, Self::rw_via(how, &format!("{n}(…)"))));
-                        }
-                    }
-                }
-                ExprKind::Member { o, p, .. } => {
-                    if let ExprKind::Id(on) = &o.k {
-                        if !locals.contains_key(on) {
-                            if let Some(r) = self.store_root(self.lookup(scope, on)) {
-                                if self.syms[r].part_drafts.iter().any(|(k, _)| k == p) {
-                                    w.out.push((r, at, Self::rw_via(how, &format!("{on}.{p}(…)"))));
+                    } else if let ExprKind::Member { o, p, .. } = &f.k {
+                        if let ExprKind::Id(on) = &o.k {
+                            if !locals.contains_key(on) {
+                                if let Some(r) = self.store_root(self.lookup(scope, on)) {
+                                    if let Some((_, drafts)) = self.syms[r].part_drafts.iter().find(|(k, _)| k == p) {
+                                        let drafts = drafts.clone();
+                                        self.rw_setter(w, r, &drafts, args, scope, locals, at, how, &format!("{on}.{p}(…)"));
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                _ => {}
+            }
+            // N4: an Array's own methods call what they are given while they run (a JS value's method is its declaration's, CN-3b)
+            if let ExprKind::Member { o, p, .. } = &f.k {
+                if DRAFT_CALLBACKS.contains(&p.as_str()) {
+                    let t = path_root(o).filter(|n| !locals.contains_key(*n)).and_then(|n| self.lookup(scope, n));
+                    if !t.is_some_and(|t| matches!(self.syms[t].kind, SymKind::Import | SymKind::ErrClass) || self.syms[t].foreign.is_some()) {
+                        for a in args {
+                            self.rw_given(w, Some(a), scope, locals, at, how, &format!("the callback {p}(…) calls"));
+                        }
+                    }
+                }
             }
         }
         for c in crate::ast::children(crate::ast::Node::E(e), false) {
@@ -5848,8 +6498,14 @@ impl<'a> Checker<'a> {
     /// C-3b (2026-11-29): effects that feed each other — one's apply writes what another's compute reads, and so on back to
     /// the first — are one loop across instants, as an apply feeding its own compute is (C-3), and an error with the same
     /// code. Each cycle is said once, on the write that closes it in the effect declared last, naming every step.
+    /// *A write that settles (2026-11-29, N1).* A place every effect of the module writes one primitive constant to (and
+    /// nothing else, at that path or one that holds it or is inside it) changes at most once for each change something
+    /// else makes: the second write is equal, and an equal write tells no reader (W-3). Such a write carries no loop and is
+    /// no step of a cycle — `effect (text) { open := true }` beside `effect (open) { text := "" }` settles in two runs. Two
+    /// constants written to one place by turns (`if ($0) { on := false } else { on := true }`) do not settle, and count.
     fn effect_cycles(&mut self) {
         let g = std::mem::take(&mut self.effect_graph);
+        let settles = |w: &EffWrite<'a>| w.konst.is_some() && g.iter().all(|f| f.all.iter().all(|v| v.t != w.t || !paths_meet(&v.path, &w.path) || (v.konst == w.konst && v.path.len() == w.path.len())));
         let next = |i: usize| -> Vec<(usize, usize)> {
             let mut out = vec![];
             for (j, f) in g.iter().enumerate() {
@@ -5857,7 +6513,7 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 for (k, w) in g[i].writes.iter().enumerate() {
-                    if f.read.contains_key(&w.0) {
+                    if f.read.get(&w.t).is_some_and(|r| eff_feeds(w, r).is_some()) && !settles(w) {
                         out.push((j, k));
                     }
                 }
@@ -5906,20 +6562,26 @@ impl<'a> Checker<'a> {
             let k = (0..steps.len()).fold(0, |m, n| if g[steps[n].0].line < g[steps[m].0].line { n } else { m });
             steps.rotate_left(k);
             let say = |&(from, to, wi): &(usize, usize, usize)| {
-                let (t, _, how) = &g[from].writes[wi];
-                let path = g[to].read.get(t).cloned().unwrap_or_default();
-                let n = if self.syms[*t].kind == SymKind::Source { self.syms[*t].name.clone() } else { path.clone() };
-                format!("the effect on line {} writes {n}{how}, which the effect on line {} reads ({path})", g[from].line, g[to].line)
+                let w = &g[from].writes[wi];
+                let Some(r) = g[to].read.get(&w.t) else { return String::new() };
+                let hit = eff_feeds(w, r).unwrap_or_default();
+                let tn = &self.syms[w.t].name;
+                if w.refresh {
+                    format!("the effect on line {} asks {tn} again{}, which the effect on line {} reads ({})", g[from].line, w.how, g[to].line, r.via)
+                } else {
+                    let n = if self.syms[w.t].kind == SymKind::Source { tn.clone() } else { r.via.clone() };
+                    format!("the effect on line {} writes {n}{}{}, which the effect on line {} reads ({}{})", g[from].line, path_text(&w.path), w.how, g[to].line, r.via, path_text(&hit))
+                }
             };
             let msg = format!(
                 "effects that feed each other: {} — a loop across instants, as an apply that writes its own input is (C-3): derive one of them as an equation of the other, or write both from the event that changes the first",
                 steps.iter().map(say).collect::<Vec<_>>().join("; ")
             );
-            let drop: Vec<&'a Stmt> = steps.iter().map(|&(from, _, wi)| g[from].writes[wi].1).collect();
+            let drop: Vec<&'a Stmt> = steps.iter().map(|&(from, _, wi)| g[from].writes[wi].st).collect();
             let gone: Vec<(i64, String)> = self.relay_advice.iter().filter(|r| drop.iter().any(|d| std::ptr::eq(*d, r.0))).map(|r| (r.1, r.2.clone())).collect();
             self.advice.retain(|a| !(a.code == "EFFECT_RELAY_TEAR" && gone.iter().any(|(l, m)| a.line == *l && a.msg == *m)));
             let last = steps.iter().find(|s| s.0 == i).unwrap();
-            let st = g[i].writes[last.2].1;
+            let st = g[i].writes[last.2].st;
             self.set_line(if st.span.is_none() { g[i].line } else { self.lines.of(st.span) as i64 });
             self.err_on(st.span, "EFFECT_WRITES_OWN_SOURCE", "C-3b", msg);
         }
