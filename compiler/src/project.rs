@@ -1690,17 +1690,17 @@ fn props_text(props: &[crate::parse::JsProp], props_type: &Option<String>, held:
 /// TY-6: the boundary check for a `.d.rx` — its rows as TypeScript types, and the real module's exports assigned to them.
 /// A `ref` parameter or result part is an accessor (`() => T`); a component is a function of its declared props; an error
 /// class a constructor of an `Error`. Rows TypeScript cannot see (`pure`, `uses`, `pending`, `fails`) are not checked here.
-/// Returns the code and, per check, (its line in the code, the declaration's line, the export's name).
-pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usize, String)>) {
+/// Returns the code and, per check, (its line in the code, the declaration's row, the export's name).
+pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, Span, String)>) {
     let (code, checks, _) = boundary_checks(decls, module);
     (code, checks)
 }
 /// MO-8o, TY-6f: a field of the record after a props' type, held against the library's type for that prop. `at`: the
-/// check's line in the code; `line`, `name`: the row; `has`: the line asks that the prop exists (else that the field's
+/// check's line in the code; `row`, `name`: the row (its text, whose line the answer computes); `has`: the line asks that the prop exists (else that the field's
 /// type fits it); `says`: the finding, to which TypeScript's reason is added for a type.
 pub struct OverlayCheck {
     pub at: usize,
-    pub line: usize,
+    pub row: Span,
     pub name: String,
     pub prop: String,
     pub has: bool,
@@ -1792,7 +1792,7 @@ fn tparams_held(tparams: Option<&str>) -> String {
         .collect()
 }
 /// TY-6 with, per check of a record's field against the library's props (MO-8o), what it asks.
-pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usize, String)>, Vec<OverlayCheck>) {
+pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, Span, String)>, Vec<OverlayCheck>) {
     let mut overlay: Vec<OverlayCheck> = vec![];
     let own: IndexSet<&str> = decls.iter().filter(|d| matches!(d, JsDecl::Type { .. })).map(|d| d.name()).collect();
     let mut out: Vec<String> = vec![format!("import * as __real from {};", serde_json::to_string(module).unwrap_or_default())];
@@ -1812,7 +1812,7 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, u
     let mut checks = vec![];
     for d in decls {
         let (name, line, ty) = match d {
-            JsDecl::Fn { name, line, params, ptypes, refs, ret, shape, tparams, opts, .. } => {
+            JsDecl::Fn { name, span: line, params, ptypes, refs, ret, shape, tparams, opts, .. } => {
                 let ps: Vec<String> = params
                     .iter()
                     .enumerate()
@@ -1824,9 +1824,9 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, u
                     .collect();
                 (name, *line, format!("{}({}) => {}", tparams.as_deref().unwrap_or(""), ps.join(", "), result(ret.as_ref(), shape)))
             }
-            JsDecl::Comp { name, line, props, tparams, props_type, .. } => (name, *line, format!("{}(props: {}) => any", tparams.as_deref().unwrap_or(""), props_text(props, props_type, true))),
-            JsDecl::Error { name, line, .. } => (name, *line, "abstract new (...args: any[]) => Error".into()),
-            JsDecl::Value { name, line, ty } => (name, *line, ty.clone().unwrap_or_else(|| "any".into())),
+            JsDecl::Comp { name, span: line, props, tparams, props_type, .. } => (name, *line, format!("{}(props: {}) => any", tparams.as_deref().unwrap_or(""), props_text(props, props_type, true))),
+            JsDecl::Error { name, span: line, .. } => (name, *line, "abstract new (...args: any[]) => Error".into()),
+            JsDecl::Value { name, span: line, ty } => (name, *line, ty.clone().unwrap_or_else(|| "any".into())),
             JsDecl::Type { .. } | JsDecl::Context { .. } | JsDecl::Import { .. } | JsDecl::Host { .. } => continue,
         };
         let key = name.replace('.', "$$"); // MO-11q: a member (`Dialog.Trigger`), read as a property of its object
@@ -1850,10 +1850,10 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, u
             for p in props {
                 let k = js_str(&p.name);
                 out.push(format!("{{ {}const __has: __rx_has<{}, {}> = true; }}", held, pt, k));
-                overlay.push(OverlayCheck { at: out.len(), line, name: name.clone(), prop: p.name.clone(), has: true, says: format!("`{}` is written in the record after the props' type, and {} has no prop of that name: a field of the record is a prop of the library's, written again for its words (MO-8o)", p.name, pt) });
+                overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: true, says: format!("`{}` is written in the record after the props' type, and {} has no prop of that name: a field of the record is a prop of the library's, written again for its words (MO-8o)", p.name, pt) });
                 if let Some(t) = &p.ty {
                     out.push(format!("{{ {}const __is: __rx_prop<{}, {}> | undefined = undefined as unknown as ({}); }}", held, pt, k, t));
-                    overlay.push(OverlayCheck { at: out.len(), line, name: name.clone(), prop: p.name.clone(), has: false, says: format!("`{}` is written `{}` in the record after the props' type, and the library's type for that prop does not take it: the record may narrow a prop of {}, not give it another type (MO-8o)", p.name, t, pt) });
+                    overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: false, says: format!("`{}` is written `{}` in the record after the props' type, and the library's type for that prop does not take it: the record may narrow a prop of {}, not give it another type (MO-8o)", p.name, t, pt) });
                 }
             }
         }

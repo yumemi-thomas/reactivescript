@@ -290,9 +290,10 @@ pub fn boundary(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value 
     match crate::parse::parse_declarations(&text) {
         Ok(decls) => {
             let (code, checks, overlay) = crate::project::boundary_checks(&decls, module);
-            let mut all: Vec<Value> = checks.iter().map(|(at, line, name)| json!({ "at": at, "line": line, "name": name })).collect();
+            let lines = crate::ast::LineIndex::new(&text);
+            let mut all: Vec<Value> = checks.iter().map(|(at, row, name)| json!({ "at": at, "line": lines.of(*row), "name": name })).collect();
             // MO-8o: a field of a props' record against the library's type for that prop; `says` is the finding
-            all.extend(overlay.iter().map(|o| json!({ "at": o.at, "line": o.line, "name": o.name, "prop": o.prop, "overlay": if o.has { "has" } else { "type" }, "says": o.says })));
+            all.extend(overlay.iter().map(|o| json!({ "at": o.at, "line": lines.of(o.row), "name": o.name, "prop": o.prop, "overlay": if o.has { "has" } else { "type" }, "says": o.says })));
             json!({ "code": code, "checks": all })
         }
         Err(e) => json!({ "error": e.0 }),
@@ -334,8 +335,8 @@ pub fn rows(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
                     };
                     let mut facts = facts(d);
                     facts["types"] = json!(type_places(d));
-                    if let JsDecl::Host { span, .. } = d {
-                        facts["tree"] = json!(text.get(span.1..span.2).unwrap_or_default().trim()); // MO-14b: the view, as written
+                    if let JsDecl::Host { tree, .. } = d {
+                        facts["tree"] = json!(text.get(tree.start as usize..tree.end as usize).unwrap_or_default().trim()); // MO-14b: the view, as written
                     }
                     json!({ "name": d.name(), "kind": kind, "line": line, "end": end, "obligations": crate::parse::obligations(d), "facts": facts })
                 })

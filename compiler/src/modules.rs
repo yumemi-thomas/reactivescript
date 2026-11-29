@@ -61,10 +61,10 @@ pub const HOST_DECLARATION: &str = "host.d.rx";
 /// module (`<file>.host.rx`), `.1` the declaration of the factory it calls (`<file>.host.d.rx`). `None` when the file
 /// states no view.
 pub fn host_program(src: &str, ds: &[JsDecl], name: &str) -> Option<(String, String)> {
-    let (provides, nests, span) = ds.iter().find_map(|d| if let JsDecl::Host { provides, nests, span, .. } = d { Some((provides, nests, *span)) } else { None })?;
+    let (provides, nests, span, tr) = ds.iter().find_map(|d| if let JsDecl::Host { provides, nests, span, tree } = d { Some((provides, nests, *span, *tree)) } else { None })?;
     // every line kept, blank; then each piece put back where the declaration has it
-    let mut pieces: Vec<(usize, usize, String)> = ds.iter().filter_map(|d| if let JsDecl::Import { span, .. } = d { Some((span.0, span.1, src[span.0..span.1].to_string())) } else { None }).collect();
-    let (row, tree, end) = span;
+    let mut pieces: Vec<(usize, usize, String)> = ds.iter().filter_map(|d| if let JsDecl::Import { span, .. } = d { Some((span.start as usize, span.end as usize, span.text(src).to_string())) } else { None }).collect();
+    let (row, tree, end) = (span.start as usize, tr.start as usize, tr.end as usize);
     // (the row's own line breaks kept after it, so the tree stays on its lines)
     pieces.push((row, tree, format!("import {{ jsHostFactory }} from \"./{name}.host.js\"; export default component JsHost() {{ <JsHostView /> }}; JsHostView = jsHostFactory({}", "\n".repeat(src[row..tree].matches('\n').count()))));
     pieces.push((tree, end, format!("{})", &src[tree..end])));
@@ -870,13 +870,15 @@ fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, confo
     let mut hosted = HashSet::new();
     let mut placed = HashSet::new();
     // placed: the imported components the tree names (one it imports and leaves out is still rendered where no one says)
-    let tree = ds.iter().find_map(|d| if let JsDecl::Host { span, .. } = d { Some(&src[span.1..span.2]) } else { None }).unwrap_or("");
+    let tree = ds.iter().find_map(|d| if let JsDecl::Host { tree, .. } = d { Some(tree.text(&src)) } else { None }).unwrap_or("");
     let named: HashSet<&str> = tree.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '$')).collect();
     // MO-14f: a component the declaration imports from a JS module is the host's own — one an `.rx` component applies, and
     // the host renders through: `through`, each by its declaration and its name there
     let mut through = HashSet::new();
+    let src_lines = crate::ast::LineIndex::new(&src);
     for d in &ds {
-        if let JsDecl::Import { names, from, line, .. } = d {
+        if let JsDecl::Import { names, from, span, .. } = d {
+            let line = &src_lines.of(*span);
             if !from.ends_with(".rx") {
                 let dts = hs.programs.get(&host_entry).and_then(|p| p.decls.iter().find_map(|x| match x { x @ Decl::Import { from: f, declared, .. } if f == from && x.line(&p.lines) == *line => declared.clone(), _ => None }));
                 for (n, _) in names {

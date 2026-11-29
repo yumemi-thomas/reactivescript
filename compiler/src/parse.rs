@@ -947,31 +947,32 @@ fn shape_of(t: &str) -> Shape {
     Shape::Part(part_of(t))
 }
 
-/// MO-8: a declaration file (`api.d.rx`) for a JS module.
+/// MO-8: a declaration file (`api.d.rx`) for a JS module. `span`: each row's text, from its first word to its end (its
+/// line is computed from it, rsvelte P4).
 #[derive(Debug, Clone)]
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String> },
+    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
-    Error { name: String, line: usize, fields: Vec<String> },
-    Type { name: String, line: usize, text: String },
+    Error { name: String, span: Span, fields: Vec<String> },
+    Type { name: String, span: Span, text: String },
     /// MO-11a: a Solid component
     /// `tparams`: MO-8d, a generic component's type parameters (`component Select<Option>(…)`), TypeScript's text
     /// `props_type`: MO-8o, the props are a type the library declares (`props: Kit.SelectProps<Option> & { … }`), and
     /// `props` the fields of the record after `&`, the ones that carry words
-    Comp { name: String, line: usize, props: Vec<JsProp>, fails: Vec<String>, content: Option<crate::content::Shape>, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, props_type: Option<String> },
+    Comp { name: String, span: Span, props: Vec<JsProp>, fails: Vec<String>, content: Option<crate::content::Shape>, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, props_type: Option<String> },
     /// MO-12a: a JS context (Solid's createContext), named by uses(…) and provides(…)
     /// `from`: MO-12e, the context is another module's (`export context router from "@tanstack/solid-router"`): this
     /// file's rows name the context that module's declaration declares; `resolved`, that declaration's file (the loader's)
-    Context { name: String, line: usize, from: Option<String>, resolved: Option<String> },
+    Context { name: String, span: Span, from: Option<String>, resolved: Option<String> },
     /// MO-8g: a value the module exports (`export const pageSearch: Schema`)
-    Value { name: String, line: usize, ty: Option<String> },
+    Value { name: String, span: Span, ty: Option<String> },
     /// MO-14a: a host declaration's import of the `.rx` components the host renders (`(name, alias)`); `span`: the row's text
-    Import { names: Vec<(String, String)>, from: String, line: usize, span: (usize, usize) },
+    Import { names: Vec<(String, String)>, from: String, span: Span },
     /// MO-14b: the view a JS host makes — `export default component provides(c) nests(children in component) = <tree>`;
-    /// `span`: the row's start, its tree's start and end
-    Host { line: usize, provides: Vec<String>, nests: Option<(String, String)>, span: (usize, usize, usize) },
+    /// `tree`: the tree's text
+    Host { span: Span, provides: Vec<String>, nests: Option<(String, String)>, tree: Span },
 }
 /// MO-11a: a declared JS component's prop — its TypeScript type, what the component discharges for it (`None` in the list:
 /// every class), and whether it takes a component value (MO-11c: its type is `Component`).
@@ -2080,7 +2081,7 @@ fn prop_fields(c: &mut Cursor, al: &Aliases, props: &mut Vec<JsProp>) -> R<()> {
     Ok(())
 }
 /// MO-11a: `component A(props: { href: string; children?: View }) fails(…) shape(…)`.
-fn parse_js_component(c: &mut Cursor, line: usize, al: &Aliases) -> R<JsDecl> {
+fn parse_js_component(c: &mut Cursor, row0: usize, al: &Aliases) -> R<JsDecl> {
     c.ws(true);
     let mut name = c.ident_or("component name")?;
     while c.peek() == '.' {
@@ -2159,7 +2160,7 @@ fn parse_js_component(c: &mut Cursor, line: usize, al: &Aliases) -> R<JsDecl> {
         }
         break;
     }
-    Ok(JsDecl::Comp { name, line, props, fails, content, uses, provides, tparams, props_type })
+    Ok(JsDecl::Comp { name, span: Span::new(row0, c.i), props, fails, content, uses, provides, tparams, props_type })
 }
 /// Whether the record that opens at `j` closes a component's props: its `}` is followed by the `)` of the parameter.
 fn closes_props(src: &str, j: usize) -> bool {
@@ -2624,13 +2625,13 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
                 if let Some(JsDecl::Import { names, from, span, .. }) = out.iter().find(|d| matches!(d, JsDecl::Import { .. })) {
                     let n = names.first().map(|(n, _)| n.as_str()).unwrap_or("T");
                     let f = serde_json::to_string(from).unwrap_or_default();
-                    c.i = span.0;
+                    c.i = span.start as usize;
                     return c.fail(&format!("import … from {f}: only a host declaration imports (its view's components, MO-14); here nothing reads the import and its names are no types — a type of another module is `export type {n} = import({f}).{n}`, or `import({f}).{n}` where it is used (09 MO-8x)"));
                 }
             }
             return Ok((out, starts));
         }
-        let line = c.line();
+        let (line, row0) = (c.line(), c.i);
         starts.push(line);
         // MO-14: a host declaration (`host.d.rx`) — the `.rx` components a JS host renders, imported as an `.rx` module
         // imports them, and the view it makes of them (`export default component … = <tree>`)
@@ -2673,7 +2674,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             if from.ends_with(".rx") && !(from.starts_with("./") || from.starts_with("../")) {
                 return c.fail(&format!("import … from {}: a host declaration imports the `.rx` modules whose components the host renders by a relative path (MO-14a)", serde_json::to_string(&from).unwrap_or_default()));
             }
-            out.push(JsDecl::Import { names, from, line, span: (start, c.i) });
+            out.push(JsDecl::Import { names, from, span: Span::new(start, c.i) });
             continue;
         }
         let row_start = c.i;
@@ -2727,7 +2728,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             }
             let tree_start = c.i;
             parse_primary(&mut c)?;
-            out.push(JsDecl::Host { line, provides, nests, span: (row_start, tree_start, c.i) });
+            out.push(JsDecl::Host { span: Span::new(row_start, c.i), provides, nests, tree: Span::new(tree_start, c.i) });
             continue;
         }
         if c.starts_with("type") || c.starts_with("interface") {
@@ -2744,7 +2745,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             } else if c.starts_with("{") {
                 c.i = closes(c.src, c.i).unwrap_or(c.src.len());
             }
-            out.push(JsDecl::Type { name, line, text: c.src[t0..c.i].to_string() });
+            out.push(JsDecl::Type { name, span: Span::new(row0, c.i), text: c.src[t0..c.i].to_string() });
             continue;
         }
         if c.keyword("error") {
@@ -2759,7 +2760,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
                 // SV-5a: an optional field keeps its `?` (`code?`): an instance may come without it
                 fields = split_top(&c.src[t0..shut.map_or(c.i, |e| e - 1)], ",").iter().map(|f| f.split(':').next().unwrap_or("").chars().filter(|ch| !js_ws(*ch)).collect::<String>()).filter(|f| !f.is_empty() && f != "?").collect();
             }
-            out.push(JsDecl::Error { name, line, fields });
+            out.push(JsDecl::Error { name, span: Span::new(row0, c.i), fields });
             continue;
         }
         if c.keyword("const") {
@@ -2775,7 +2776,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             } else {
                 None
             };
-            out.push(JsDecl::Value { name, line, ty });
+            out.push(JsDecl::Value { name, span: Span::new(row0, c.i), ty });
             continue;
         }
         if c.keyword("context") {
@@ -2795,11 +2796,11 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             } else {
                 c.i = save;
             }
-            out.push(JsDecl::Context { name, line, from, resolved: None });
+            out.push(JsDecl::Context { name, span: Span::new(row0, c.i), from, resolved: None });
             continue;
         }
         if c.keyword("component") {
-            out.push(parse_js_component(&mut c, line, &al)?);
+            out.push(parse_js_component(&mut c, row0, &al)?);
             continue;
         }
         let side = if c.keyword("server") {
@@ -3069,7 +3070,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_draft(&t)))).collect();
         let ret = ret.map(|t| strip_handler(&strip_draft(&t)));
         let makes = written || !uses.is_empty();
-        let row = JsDecl::Fn { name, pure, params, rejects, line, side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, opts, waits, drafts, part_drafts, draft_args, renders };
+        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, opts, waits, drafts, part_drafts, draft_args, renders };
         // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the
         // library's own types say the rest (13 TY-4b)
         if !fns.insert(row.name().to_string()) {
@@ -5621,19 +5622,20 @@ mod recovering {
         let held = "interface Option { readonly __rx_type_parameter: \"Option\"; } type G = never; type T = \"div\"; type K = any; type F = (a: Option) => void; type R = any; ";
         let p = "import(\"./kit.js\").PickerProps<Option, G, T>";
         let lines: Vec<&str> = check.lines().collect();
+        let ix = crate::ast::LineIndex::new(src);
         assert!(lines.contains(&format!("{{ {held}const __has: __rx_has<{p}, \"onPick\"> = true; }}").as_str()), "{check}");
         assert!(lines.contains(&format!("{{ {held}const __is: __rx_prop<{p}, \"onPick\"> | undefined = undefined as unknown as ((v: Option) => void); }}").as_str()), "{check}");
         assert!(lines.contains(&format!("{{ {held}const __is: __rx_prop<{p}, \"item\"> | undefined = undefined as unknown as (Component); }}").as_str()), "{check}");
         assert!(check.contains("type __rx_prop<P, K extends PropertyKey> = ") && check.contains("type __rx_has<P, K extends PropertyKey> = "), "{check}");
         // a check for each field's name, and for each field's type that is written; every one is the row's
-        assert_eq!(overlay.iter().map(|o| (o.prop.as_str(), o.has, o.line, o.name.as_str())).collect::<Vec<_>>(), [("onPick", true, 1, "Picker"), ("onPick", false, 1, "Picker"), ("item", true, 1, "Picker"), ("item", false, 1, "Picker"), ("slot", true, 1, "Picker"), ("slot", false, 1, "Picker")]);
+        assert_eq!(overlay.iter().map(|o| (o.prop.as_str(), o.has, ix.of(o.row), o.name.as_str())).collect::<Vec<_>>(), [("onPick", true, 1, "Picker"), ("onPick", false, 1, "Picker"), ("item", true, 1, "Picker"), ("item", false, 1, "Picker"), ("slot", true, 1, "Picker"), ("slot", false, 1, "Picker")]);
         for o in &overlay {
             assert!(lines[o.at - 1].starts_with("{ interface Option") && lines[o.at - 1].contains(&format!("\"{}\"", o.prop)), "{}", lines[o.at - 1]);
             assert!(o.says.contains(&format!("`{}`", o.prop)) && o.says.contains("MO-8o"), "{}", o.says);
         }
         assert!(overlay[1].says.contains("`(v: Option) => void`"), "{}", overlay[1].says);
         // the rows' own checks are as they were: props that are a type alone, or a record alone, have no such line
-        assert_eq!(checks.iter().map(|c| (c.1, c.2.as_str())).collect::<Vec<_>>(), [(1, "Picker"), (2, "Plain"), (3, "Rec")]);
+        assert_eq!(checks.iter().map(|c| (ix.of(c.1), c.2.as_str())).collect::<Vec<_>>(), [(1, "Picker"), (2, "Plain"), (3, "Rec")]);
         let (plain, _, none) = crate::project::boundary_checks(&parse_declarations("export component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n").expect("parses"), "./kit.js");
         assert!(none.is_empty() && !plain.contains("__rx_prop"), "{plain}");
     }
@@ -5649,13 +5651,15 @@ mod recovering {
             let e = parse_declarations(bad).expect_err(bad);
             assert!(e.0.contains("declared again: an export has one row"), "{}", e.0);
         }
-        let decls = parse_declarations("export fn on(a: number | string): void\nexport fn other(): void\n").expect("parses");
+        let two = "export fn on(a: number | string): void\nexport fn other(): void\n";
+        let decls = parse_declarations(two).expect("parses");
         assert_eq!(decls.iter().map(|d| d.name()).collect::<Vec<_>>(), ["on", "other"]);
         let dts = crate::project::declaration_file(&decls);
         assert_eq!(dts.matches("export declare function on(").count(), 1, "{dts}");
         let (check, checks) = crate::project::boundary_file(&decls, "./kit.js");
         assert!(check.contains("const __check_on: __decl_on = __real.on;"), "{check}");
-        assert_eq!(checks.iter().map(|c| c.1).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(checks.iter().map(|c| crate::ast::LineIndex::new(two).of(c.1)).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(checks.iter().map(|c| c.1.text(two)).collect::<Vec<_>>(), ["export fn on(a: number | string): void", "export fn other(): void"]);
     }
     /// MO-8i (pruned 2026-11-22): a word no longer in the vocabulary is refused by name, with what says it now — never
     /// read as type text.
