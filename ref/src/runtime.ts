@@ -697,8 +697,10 @@ export class Runtime {
       case "comp": if (i.portal) { this.portalOut.push(this.renderCommitted(i.inst)); return ""; } return this.renderCommitted(i.inst);
       case "read": { const val = i.node.value; if (val instanceof ViewValue) return this.renderCommitted(val); return i.shown ?? ""; }
       case "el": return i.children.map(c => this.renderItem(c)).join("");
-      case "mif": return i.committed ? this.renderCommitted(i.committed.inst) : "";
-      case "mfor": return i.committedRows.map(r => this.renderCommitted(r.inst)).join("");
+      // a control whose reader failed with nothing to catch it shows the failure as a read does (fmt): Solid throws it out of
+      // the render (ref/mutants F14: a `for` over a failed value showed no rows, as if it had none)
+      case "mif": return i.cond.value instanceof ErrVal ? "#error" : i.committed ? this.renderCommitted(i.committed.inst) : "";
+      case "mfor": return i.xs.value instanceof ErrVal ? "#error" : i.committedRows.map(r => this.renderCommitted(r.inst)).join("");
       case "loading": case "errored": return i.committedFallback ? this.renderCommitted(i.fallback) : this.renderCommitted(i.content);
     }
   }

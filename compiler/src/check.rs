@@ -4280,6 +4280,23 @@ impl<'a> Checker<'a> {
             self.err("NOT_EXPORTED", "MO-6", format!("{} does not export {}", from, missing.join(", "))); // MO-6g: once a declaration
         }
     }
+    /// MO-6g: a stand-in, or a name whose value is made from one — what a stand-in answers (`Router = createRouter(…)`), or a
+    /// field of it — is a stand-in too: what it is is not known.
+    fn made_of_standin(&self, s: SId, depth: usize) -> bool {
+        if self.syms[s].standin {
+            return true;
+        }
+        let Some((mut e, env)) = self.syms[s].expr else { return false };
+        loop {
+            match &e.k {
+                ExprKind::Call { f, .. } => e = f,
+                ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => e = o,
+                ExprKind::Await { e: x, .. } => e = x,
+                ExprKind::Id(n) => return depth < 8 && self.lookup(env, n).is_some_and(|t| t != s && self.made_of_standin(t, depth + 1)),
+                _ => return false,
+            }
+        }
+    }
     /// RG-7: the context a `provide`/`use` names — lexically, like any name.
     fn ctx_of(&mut self, name: &str, env: EId) -> Option<SId> {
         let Some(s) = self.lookup(env, name) else {
@@ -6229,7 +6246,7 @@ impl<'a> Checker<'a> {
         match self.syms[s].kind {
             SymKind::Props if self.syms[s].view_of.is_some() => one(true, None),
             SymKind::Props => one(false, Some(format!("prop|{}|*", self.regions[self.syms[s].region].key.clone().unwrap_or_default()))),
-            SymKind::Import => one(self.syms[s].reader, None),
+            SymKind::Import => one(self.syms[s].reader || self.syms[s].standin, None), // MO-6g: what a stand-in answers is not known: it may change
             SymKind::Source => {
                 if self.changed.contains(&s) {
                     one(true, None)
@@ -6888,8 +6905,8 @@ impl<'a> Checker<'a> {
     /// B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`.
     fn js_given(&mut self, f: &'a Expr, args: &'a [Expr], s: Option<SId>, env: EId) {
         let (Some(s), ExprKind::Id(name)) = (s, &f.k) else { return };
-        if !(self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) {
-            return;
+        if !(self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) || self.syms[s].standin {
+            return; // MO-6g: a stand-in takes a closure where a handler is taken
         }
         let cbs = self.syms[s].cbs.clone();
         for (i, a) in args.iter().enumerate() {
@@ -9871,7 +9888,7 @@ impl<'a> Checker<'a> {
                         let s = self.lookup(env, tag);
                         let is_comp = s.is_some_and(|s| self.syms[s].kind == SymKind::Comp);
                         // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
-                        let standin = self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|s| self.syms[s].standin);
+                        let standin = self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|s| self.made_of_standin(s, 0));
                         if !is_comp && !standin {
                             if let Some(s) = s.filter(|s| self.syms[*s].kind == SymKind::Import) {
                                 let msg = unknown_js_component(tag, self.syms[s].undeclared.as_deref());
@@ -12403,6 +12420,9 @@ impl<'a> Checker<'a> {
                 if let ExprKind::Id(rn) = &r.k {
                     if let Some(s) = self.lookup(env, rn) {
                         let k = self.syms[s].kind;
+                        if self.made_of_standin(s, 0) {
+                            return IndexSet::new(); // MO-6g: a stand-in fails nothing, nor does what is made of one
+                        }
                         if k == SymKind::Import {
                             return self.syms[s].rejects.clone().unwrap_or_else(error);
                         }

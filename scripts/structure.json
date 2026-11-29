@@ -26,7 +26,7 @@
     }
   },
   "sizes": {
-    "app.rs": 282,
+    "app.rs": 324,
     "ast.rs": 900,
     "awaits.rs": 252,
     "check.rs": 14297,
@@ -38,7 +38,7 @@
     "json.rs": 830,
     "lex.rs": 147,
     "lib.rs": 26,
-    "main.rs": 563,
+    "main.rs": 559,
     "mapper.rs": 250,
     "model.rs": 242,
     "modules.rs": 3145,

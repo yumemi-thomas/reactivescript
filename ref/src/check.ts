@@ -38,6 +38,17 @@ const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex"
 /** W-1a: an Array's methods that change it in place. */
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
 /** The function of the language a name is, where it is mentioned (`names.ts`). */
+/** MO-6g: a stand-in, or a name whose value is made from one — what a stand-in answers (`Router = createRouter(…)`), or a
+ *  field of it — is a stand-in too: what it is is not known (the crate's `made_of_standin`). */
+function madeOfStandin(s: Sym, depth = 0): boolean {
+  if (s.standin) return true;
+  let e = s.expr; const env = s.env; if (!e || !env) return false;
+  for (;;) {
+    if (e.k === "call") e = e.f; else if (e.k === "member" || e.k === "index") e = e.o; else if (e.k === "await") e = e.e;
+    else if (e.k === "id") { const t = env.lookup(e.name); return depth < 8 && !!t && t !== s && madeOfStandin(t, depth + 1); }
+    else return false;
+  }
+}
 /** RG-4e: what is said of a function shown as a child (the same words in the crate's check.rs). */
 const fnShown = (n: string) => `${n} is a function, shown as a child: Solid calls a function child as an accessor, with no argument — so \`{${n}}\` would show what \`${n}()\` answers, or fail — call it with what it takes, \`{${n}(…)}\``;
 const lang = (env: Env, name: string) => language(name, env.lookup(name), env.conformance);
@@ -2225,7 +2236,7 @@ class Checker {
     if (s.exportKey) return ch(false, `exp|${s.exportKey}`);                              // an .rx import: its module knows
     switch (s.kind) {
       case "props": return s.viewOf ? ch(true) : ch(false, `prop|${s.region.key ?? ""}|*`);
-      case "import": return ch(!!s.reader);
+      case "import": return ch(!!s.reader || !!s.standin);                                  // MO-6g: what a stand-in answers is not known: it may change
       case "source": return this.changed.has(s) ? ch(true) : s.question && s.expr && s.env ? this.chOf(s.expr, s.env, "out") : ch(false);
       case "eq": {
         if (s.param || s.reader || this.changed.has(s)) return ch(true);                  // a ref parameter: the caller's, reactive
@@ -3067,7 +3078,7 @@ class Checker {
   }
   /** B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`. */
   private jsGiven(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
-    if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined))) return;
+    if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;   // MO-6g: a stand-in takes a closure where a handler is taken
     const name = e.f.name;
     e.args.forEach((a, i) => { const c = s.cbs?.[i]; if (!c?.[0]) this.closureGiven(a, env, p => p !== "" && !!c?.[1].includes(p.split(".")[0]), `to ${name}(…), JavaScript that may call it while it computes`); });
   }
@@ -3639,7 +3650,7 @@ class Checker {
           for (const a of m.attrs) if (a.name === "ref") for (const x of a.e.k === "arr" ? a.e.items : [a.e]) this.refCalls.add(x);
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
-            const standin = !!env.lookup(m.tag.split(".")[0])?.standin;   // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
+            const head = env.lookup(m.tag.split(".")[0]); const standin = !!head && madeOfStandin(head);   // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
             if ((!s || s.kind !== "comp") && !standin) { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
             // MO-10f (2026-11-22): a result with held fields, or a record of them, is given whole to a prop whose type says
             // those fields hold or fail (at least as the result's do): the component reads them as such, each read checked
@@ -4273,6 +4284,7 @@ class Checker {
         if (e.f.k === "id" && lang(env, e.f.name) === "until") { const p = e.args[0]; return p?.k === "fn" && !p.stmts ? new Set(this.failsOf(p.body, env, false, new Map()).cls) : new Set(); }   // AC-6: until rejects with what its predicate fails with
         if (r.k === "id") {
           const s = env.lookup(r.name);
+          if (s && madeOfStandin(s)) return new Set();                                      // MO-6g: a stand-in fails nothing, nor does what is made of one
           if (s?.kind === "import") return new Set(s.rejects ?? ["Error"]);
           if (s?.kind === "server") return s.serverRejects?.() ?? new Set(["Error"]);       // SF-6b
           if (s?.kind === "fn" && s.fnTail && s.fnEnv && e.f.k === "id" && !seen.has(s)) { seen.add(s); return this.rejects(s.fnTail, s.fnEnv, seen); }

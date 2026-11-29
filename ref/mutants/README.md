@@ -48,8 +48,8 @@ mutant's id is its operator and a hash of its module's path and its text.
 
 **Parser-dependent.** What the lexer and the parser accept of number literals, operators and unary forms is being changed
 (2026-11-29): the verdicts of `number-form`, `insert-unary` and `binary-op` mutants may move with it, on either side. The run
-counts the failing mutants of these operators apart. Of this tree's listed failures, F7, F8 and F12 come from them (none
-from `number-form`); a change of the parser that moves a verdict shows as NEW FAILURE, CHANGED or NOW PASSES.
+counts the failing mutants of these operators apart. Of the listed failures before 2026-11-29's fixes, F7, F8 and F12 came
+from them (none from `number-form`); none of this tree's two does; a change of the parser that moves a verdict shows as NEW FAILURE, CHANGED or NOW PASSES.
 
 ## What is checked
 
@@ -81,15 +81,16 @@ from `number-form`); a change of the parser that moves a verdict shows as NEW FA
   every lane throws is the mutant's own error, counted, not a failure). rx-tsc type-checks a sample — the first `--tsc` by
   id of the mutants compiled — each in a folder of its own beside the benchmark's install (`bench/.out/ws/node_modules`),
   judged where its module, copied the same way, is clean: it must answer, clean or TypeScript's errors (TS2345, TS2322 on
-  this tree's sample), and not crash or hang. rx-tsc prints an analysis that fails and exits 0 (no `node_modules` above the
-  program: `mkdir '/node_modules/.reactivescript'`): that output is a crash here.
+  this tree's sample), and not crash or hang. An analysis that fails is a crash here (rx-tsc printed it and exited 0 until
+  2026-11-29 — no `node_modules` above the program: `mkdir '/node_modules/.reactivescript'`; it now names the module on
+  stderr, says why, and exits 2).
 
 Not checked: what an accepted mutant renders (only whether it throws), the frames of the scenario runners, the projection's
-mappings (`ref/crate.ts --project`). A type alias whose `|` became another operator (`type T = "a" ?? "b"`) is accepted by
-both checkers and compiled — types are TypeScript's (TY) — and rx-tsc refuses it with TypeScript's syntax errors (TS1005):
-it is counted as typed with errors, not as a failure.
+mappings (`ref/crate.ts --project`). A type alias whose `|` became another operator (`type T = "a" ?? "b"`) was accepted
+by both checkers and compiled, and refused by rx-tsc alone (TS1005); since 2026-11-29 both parsers refuse an operator of
+values in a type's text (07 §2), so it is a parse error on every surface.
 
-## Known failures
+## The list
 
 `expected-failures.json` holds every failure of this tree, by mutant: its module, operator, line, the edit, the lanes it
 fails in and its cause; `cases/<id>.rx` is the mutant itself, run on every run whatever `--per` says (its module must still
@@ -98,121 +99,49 @@ list only shrinks. When a fix makes mutants pass, take them off (`--record` rewr
 cause; a new entry is `UNCLASSIFIED`, which fails until it is given its cause). `tooling/tree-sitter-rx`'s `parse:repo`
 leaves `cases/` out: its programs are broken on purpose.
 
-The findings, each with a program that shows it (`rxc check --json f.rx`, and `ref/`'s checker as `bench/ref-check.ts` runs
-it; the modules as `rxc lower` and `ref/compile` give them) — causes not shown are marked as guesses:
+## Fixed (2026-11-29)
 
-- **F1** (96 mutants) an attribute written `name:=…` is accepted by both checkers, its name read as `name:`. The crate emits
-  a prop named `"name:"`; `ref/compile` emits JSX `class:={"x"}`, which Solid's transform refuses (*Unexpected token*);
-  `rxc app` compiles it. Neither parser should accept it (a guess: the attribute name's lexer takes `:` as a namespace's,
-  `on:` / `prop:`, with an empty local name).
-  ```rx
-  export default component App() {
-    <p class:="x">a</p>
-  }
-  ```
-- **F2** (34) markup after a component's closing brace: `ref/`'s parser reads it, its checker says TOP_LEVEL_MARKUP (and
-  UNBOUND, CONTEXT_NOT_FOUND, … for what the markup reads); the crate's strict parse refuses it, PARSE — and `rxc app`
-  says what `ref/` says (a guess: through the crate's recovering parse). Since 35a2cbfa `rxc check` reports a module the strict parse
-  refuses as broken, so `rxc check` and `rxc app` of the same crate disagree here.
-  ```rx
-  export default component App() {
-    source n := 0
-  }
-    <p>{n}</p>
-  ```
-  `rxc check`: PARSE@4. `ref/`: TOP_LEVEL_MARKUP@4, UNBOUND@4. `rxc app`: TOP_LEVEL_MARKUP, UNBOUND.
-- **F3** (4) a declaration cut at the end of its line: `ref/`'s parser (and `rxc app`) read its expression from a later
-  line; the crate's strict parse refuses it (07 §3: a line break ends a declaration).
-  ```rx
-  export error NotFound(id: number) =>
+The findings of the suite's first tree (162 listed mutants), what each was and what was done; each finding's program is in
+`findings.json` with what both checkers say of it now (`compiler/tests/mutants.rs` and `ref/units.ts`
+`the_findings_of_the_mutants` read it, so a regression fails both):
 
-  export source selected: number | null := null
-  export default component App() {
-    <p>{selected}</p>
-  }
-  ```
-  `rxc check`: PARSE@3. `ref/`: UNBOUND@1. `rxc app`: UNBOUND.
-- **F4** (4) DUPLICATE_WIRE_ID: `rxc check --json` gives the diagnostic no `line` (`ref/`'s loader error carries none
-  either; the suite reads it as line 0). Two `export error Gone(id: number) => …` in one module.
-- **F5** (8, cascade) an import whose specifier is `""` is refused nowhere; each use of what it imports is refused instead
-  (UNKNOWN_COMPONENT, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, SNAPSHOT_KEPT — 32 distinct diagnostics for
-  `examples/rx-std-ui/src/tabs.rx`). Both checkers agree.
-  ```rx
-  import { Thing } from ""
-  export default component App() {
-    <Thing />
-    <Thing />
-    <Thing />
-    <Thing />
-  }
-  ```
-  Both: UNKNOWN_COMPONENT@3, @4, @5, @6 — nothing on line 1.
-- **F6** (4, cascade) one mistake reported at each use instead of where it is: an import below a component's opening line
-  (inside its body) is not refused there, each use of its names is (UNBOUND, UNKNOWN_COMPONENT, UNHANDLED_FAILURE); an
-  import of a name the module does not export also refuses each use (NOT_EXPORTED, then UNKNOWN_COMPONENT and
-  CONTEXT_NOT_FOUND for each part of a dialog); a parameter list missing a comma parses, as fewer parameters:
-  ```rx
-  action setQty(id: number n: number) {
-    if (n < 0) return
-  }
-  export default component App() {
-    <button onClick={() => { setQty(1, 2) }}>a</button>
-    <button onClick={() => { setQty(1, 3) }}>b</button>
-  }
-  ```
-  Both: UNBOUND@2, ARGUMENT_COUNT@5, ARGUMENT_COUNT@6 — no PARSE at line 1.
-- **F7** (1) `ref/compile` drops the parentheses of `(a != b).m(…)`: `!__rt.eq(v$each, [])?.map(…)`, the negation of the
-  call; the crate emits `(!__rt.eq(v$each, []))?.map(…)`. A wrong value from `ref/`'s compiler.
-  ```rx
-  fn f(each: any): any[] => (each != []).map((v: any) => v)
-  export default component App() {
-    <p>{f([1]).length}</p>
-  }
-  ```
-- **F8** (1) `ref/compile` drops the parentheses of an arrow that is a member's receiver: `(f => f > 0).length` is emitted
-  so that Solid's transform refuses it (*Expected `,` or `)` but found `=>`*); the crate emits
-  `((v$f) => v$f > 0)?.length`. Likely F7's cause (a guess).
-  ```rx
-  fn g(fs: number[]): any => fs.filter + (f => f > 0).length
-  export default component App() {
-    <p>{g([1])}</p>
-  }
-  ```
-- **F9** (1) `export default component this()` is accepted by both checkers; `ref/compile` emits `const _self$ = this;` and
-  `function V$this`, the crate renders an element `<this>` (`_$createElement("this")`).
-- **F10** (2) `let x` declared twice in one action or effect body is accepted by both checkers; both emit two `let v$x` in
-  one block, which oxc refuses (*Identifier `v$x` has already been declared*).
-  ```rx
-  source n := 0
-  action bump() {
-    let x = n
-    let x = n + 1
-    n := x
-  }
-  export default component App() {
-    <button onClick={() => { bump() }}>{n}</button>
-  }
-  ```
-- **F11** (2) a write to a function of the language (`len := e.target.value` in a handler, `str := …` in an effect) is
-  accepted by `rxc check` and `ref/`'s checker; both compilers refuse it (*W-1: len is not a source*), and so does `rxc app`.
-  ```rx
-  export default component App() {
-    source t := ""
-    <input value={t} onInput={(e) => { len := e.target.value }} />
-  }
-  ```
-- **F12** (2) ssr throws a declared failure (`TooShort`) that universal, dom and the interpreter do not:
-  `examples/ai2/search/search.rx` with `query == ""` written `query / ""` or `query > ""`, so that its results are
-  `throw TooShort(query)` from the start. Cause not shown. `node ref/mutants/run.mjs --filter binary-op-b63b0eda3931`.
-- **F13** (1) a function of the language used as a value in markup (`<p>picked {sum}</p>`) is accepted; dom and ssr throw
-  (Solid calls it as an accessor, with no argument: `undefined.reduce`), universal does not.
-  `node ref/mutants/run.mjs --filter rename-word-16abdc79acd2`.
-- **F14** (1) a method called on a prop that is not there (`props.itemsQ.toSorted(…)`): the compiled modules give
-  `undefined` (a member access is lowered with `?.`), the interpreter throws (*call of non-function*).
-  `node ref/mutants/run.mjs --filter rename-fresh-736a2ff7160a`.
-- **H1** (2) not a defect of the compilers: the mutant calls a loader imported from a module that is not there
-  (`examples/ai2/search` imports `./api`, which no file is), and Solid's server stream waits for it for ever; universal and
-  dom do not wait. The harness gives that import no answer.
+- **F1** (96) `class:="x"` was read as an attribute `class:` (the crate emitted a prop `"class:"`, `ref/compile` JSX Solid
+  refuses): an attribute named up to its `:` is a parse error that says `=` gives a value.
+- **F2** (34) markup after a component's closing brace: `rxc check` said PARSE (the editor's parse noted it), `rxc app` and
+  `ref/` TOP_LEVEL_MARKUP and UNBOUND: TOP_LEVEL_MARKUP alone everywhere, its reads not asked.
+- **F3** (4) `export error E(id) =>` at the end of its line, a declaration on the next: both strict parses read `export` as
+  a name (UNBOUND), the editor's refused the next line: a parse error at the cut, in every parse.
+- **F4** (4) an error class declared twice in one module: DUPLICATE_WIRE_ID with no line — now DUPLICATE_DECLARATION at its
+  line (across modules DUPLICATE_WIRE_ID keeps its position).
+- **F5** (8) `from ""`: MODULE_NOT_FOUND at the import, its names stand-ins (spec/09 MO-6g) — seven of eight; M1 is left.
+- **F6** (4) an import inside a block: a parse error at it; a name not exported: NOT_EXPORTED once for the declaration and
+  stand-ins (MO-6g); a parameter list missing its comma: a parse error (`:` at a type's top level, 07 §2) — M2 is left.
+- **F7** (1) `ref/compile` negated the call in `(a != b).m()`: the comparison keeps its parentheses.
+- **F9** (1) `component this()`: a component's name begins with a capital (RG-4a; `component foo()` applied as `<foo />`
+  rendered an element in silence).
+- **F10** (2) `let x` twice in one block: DUPLICATE_DECLARATION.
+- **F11** (2) `len := …`: WRITE_TO_NON_SOURCE in both checkers, as the compilers said.
+- **F12** (2) a keyed list that failed from the start threw out of the server render: the server's `keyed` made its
+  projection at once and the failure escaped where the list is declared — it is kept and thrown where the list is read
+  (rt-server.ts, which the runtime is built from; `runtime/test.mjs` holds it).
+- **F13** (1) `{sum}`: FN_SHOWN (RG-4e) for a declared `fn` or a function of the language shown as a child.
+- **F14** (1) the README had it backwards: the compiled modules threw, and the interpreter's `for` over a failed value showed
+  no rows — it shows `#error` as a read does, and the worker reads `#error` in a frame as a throw.
+- **H1** (2) the server lane waited for ever on a flight the harness never answers: it is judged as the other lanes judge a
+  mount, by what it throws, once its stream has written nothing for 300 ms (`MUT_SETTLE`).
+
+## Known failures (this tree)
+
+Two mutants (`expected-failures.json`), both of the host view and the context resolution (`resolve_tree`), not changed
+with MO-6g:
+
+- **M1** a router imported from `""` by the module a host declaration derives its view from (09 MO-14,
+  `bench/tasks/router-code-routes`): the import is MODULE_NOT_FOUND and its names stand in, but the host view still places
+  the pages under the layout the stand-in router would have rendered: UNHANDLED_FAILURE, CONTEXT_NOT_FOUND,
+  NESTED_NOT_RENDERED there.
+- **M2** a component left unbound by an edit of its import (`import { fetch, … }` for `Dialog`): NOT_EXPORTED once and
+  UNKNOWN_COMPONENT at `<Dialog>` are the mistake, then each part under it is CONTEXT_NOT_FOUND (they use the context it
+  would provide). What an unknown component provides is not known; reporting nothing beneath it is the fix proposed.
 
 ## Positive controls
 
