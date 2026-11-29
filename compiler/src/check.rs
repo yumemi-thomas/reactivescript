@@ -55,6 +55,17 @@ const DRAFT_METHODS: &[&str] = &[
 const DRAFT_CALLBACKS: &[&str] = &["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"];
 /// W-1a: an Array's methods that change it in place.
 const ARRAY_MUTATORS: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
+/// W-1a (2026-11-29): the methods that change a Map, a Set or a Date in place (and a WeakMap's, a WeakSet's).
+fn builtin_mutators(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "Map" => &["set", "delete", "clear"],
+        "WeakMap" => &["set", "delete"],
+        "Set" => &["add", "delete", "clear"],
+        "WeakSet" => &["add", "delete"],
+        "Date" => &["setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setTime", "setUTCDate", "setUTCFullYear", "setUTCHours", "setUTCMilliseconds", "setUTCMinutes", "setUTCMonth", "setUTCSeconds", "setYear"],
+        _ => &[],
+    }
+}
 /// EF-5's cleanup shapes: a `return` of a closure anywhere in the body, a closure as its last expression, or an expression body that is one.
 fn returns_closure(f: &Expr) -> bool {
     fn in_stmts(ss: &[Stmt]) -> bool {
@@ -7187,6 +7198,26 @@ impl<'a> Checker<'a> {
             _ => false,
         }
     }
+    /// W-1a (2026-11-29): a Map, a Set or a Date (a WeakMap, a WeakSet) by the type written on it or on what it is made from.
+    fn builtin_of(&self, e: &Expr, env: EId, depth: usize) -> Option<&'static str> {
+        if depth > 32 {
+            return None;
+        }
+        if let Some(b) = self.decl_ty(e, env, 0).and_then(|t| ty_builtin(&t)) {
+            return Some(b);
+        }
+        match &e.k {
+            ExprKind::Peek(x) | ExprKind::Latest(x) => self.builtin_of(x, env, depth + 1),
+            ExprKind::Id(n) => {
+                let sy = &self.syms[self.lookup(env, n)?];
+                if let Some((x, en, ty)) = sy.made {
+                    return ty.and_then(ty_builtin).or_else(|| self.builtin_of(x, en, depth + 1));
+                }
+                sy.val.and_then(|(x, en)| self.builtin_of(x, en, depth + 1))
+            }
+            _ => None,
+        }
+    }
     fn reactive_place(&self, e: &Expr, env: EId, depth: usize) -> Option<String> {
         if depth > 32 {
             return None;
@@ -8718,6 +8749,16 @@ impl<'a> Checker<'a> {
                                 _ => "write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)".to_string(),
                             };
                             self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; {fix}", show(f)));
+                        }
+                    }
+                }
+                // W-1a (2026-11-29): a Map, a Set or a Date by its declared type (the language has no `new`: such a value comes
+                // from JavaScript, typed) is changed by its methods behind every reader — Solid's store wraps records and
+                // arrays, not them (`isWrappable`). A draft's path has no type the checker reads (a library's draft is its T)
+                if let ExprKind::Member { o, p, .. } = &f.k {
+                    if let Some(b) = self.builtin_of(o, env, 0).filter(|b| builtin_mutators(b).contains(&p.as_str())) {
+                        if let Some(what) = self.reactive_place(o, env, 0) {
+                            self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: a {b} is changed by its methods, which tell no reader — Solid tracks a store's records and arrays, not what is inside a {b} — write a new value (`x := copied(x, …)`, from a JS fn that answers a new {b}), or hold it as a list or a record", show(f)));
                         }
                     }
                 }
@@ -14090,6 +14131,12 @@ pub fn ty_step(t: &str, s: &TStep) -> Option<String> {
     }
 }
 /// Whether a type, as written, is an array's: `T[]`, `Array<T>`, a tuple.
+/// W-1a: `Map<…>`, `Set<…>`, `WeakMap<…>`, `WeakSet<…>` or `Date`, alone (with `null`/`undefined`): its name.
+fn ty_builtin(t: &str) -> Option<&'static str> {
+    let ms = ty_members(t, true);
+    let [t] = ms.as_slice() else { return None };
+    ["Map", "Set", "WeakMap", "WeakSet"].into_iter().find(|k| t.starts_with(&format!("{k}<"))).or((t == "Date").then_some("Date"))
+}
 fn ty_list(t: &str) -> bool {
     let ms = ty_members(t, true);
     let [t] = ms.as_slice() else { return false };

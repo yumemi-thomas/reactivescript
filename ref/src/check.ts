@@ -37,6 +37,8 @@ const plainMethod = (m: string) => DRAFT_METHODS.has(m) || DRAFT_CALLBACKS.has(m
 const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"]);
 /** W-1a: an Array's methods that change it in place. */
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
+/** W-1a (2026-11-29): the methods that change a Map, a Set or a Date in place (and a WeakMap's, a WeakSet's). */
+const BUILTIN_MUTATORS: Record<string, string[]> = { Map: ["set", "delete", "clear"], WeakMap: ["set", "delete"], Set: ["add", "delete", "clear"], WeakSet: ["add", "delete"], Date: ["setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setTime", "setUTCDate", "setUTCFullYear", "setUTCHours", "setUTCMilliseconds", "setUTCMinutes", "setUTCMonth", "setUTCSeconds", "setYear"] };
 /** The function of the language a name is, where it is mentioned (`names.ts`). */
 /** MO-6g: a stand-in, or a name whose value is made from one — what a stand-in answers (`Router = createRouter(…)`), or a
  *  field of it — is a stand-in too: what it is is not known (the crate's `made_of_standin`). */
@@ -2589,6 +2591,16 @@ class Checker {
       default: return false;
     }
   }
+  /** W-1a (2026-11-29): a Map, a Set or a Date (a WeakMap, a WeakSet) by the type written on it or on what it is made from. */
+  private builtinOf(e: Expr, env: Env, depth = 0): string | undefined {
+    if (depth > 32) return undefined;
+    const t = this.declTy(e, env); const b = t === undefined ? undefined : tyBuiltin(t); if (b) return b;
+    if (e.k === "peek" || e.k === "latest") return this.builtinOf(e.e, env, depth + 1);
+    if (e.k !== "id") return undefined;
+    const sy = env.lookup(e.name); if (!sy) return undefined;
+    if (sy.made) { const m = sy.made.ty === undefined ? undefined : tyBuiltin(sy.made.ty); return m ?? this.builtinOf(sy.made.e, sy.made.env, depth + 1); }
+    return sy.val ? this.builtinOf(sy.val.e, sy.val.env, depth + 1) : undefined;
+  }
   private reactivePlace(e: Expr, env: Env, depth = 0): string | undefined {
     if (depth > 32) return undefined;
     if (e.k === "member" || e.k === "index") return this.reactivePlace(e.o, env, depth + 1);
@@ -3213,6 +3225,13 @@ class Checker {
             this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) changes ${what} in place: the value of a source, an equation or a prop is changed by a write (\`:=\`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; ${fix}`);
           }
         }
+        // W-1a (2026-11-29): a Map, a Set or a Date by its declared type (the language has no `new`: such a value comes from
+        // JavaScript, typed) is changed by its methods behind every reader — Solid's store wraps records and arrays, not
+        // them (`isWrappable`). A draft's path has no type the checker reads (a library's draft is its generic T)
+        if (e.f.k === "member") { const b = this.builtinOf(e.f.o, env); if (b && BUILTIN_MUTATORS[b].includes(e.f.p)) {
+          const what = this.reactivePlace(e.f.o, env);
+          if (what !== undefined) this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) changes ${what} in place: a ${b} is changed by its methods, which tell no reader — Solid tracks a store's records and arrays, not what is inside a ${b} — write a new value (\`x := copied(x, …)\`, from a JS fn that answers a new ${b}), or hold it as a list or a record`);
+        } }
         // W-1a (2026-11-27, the apps hunt): a fn of the module whose body changes a parameter in place (`ys.sort(…)`, through a
         // name for it or another fn that does) changes what it is given: given the value of a source, an equation or a prop,
         // that is the change in place a write would have told (`sorted = sortedCopy(xs)` showed xs unsorted, and sorted too)
@@ -4557,6 +4576,8 @@ function tyItem(t: string, k: number): string | undefined {
   const it = splitTop(x.slice(1, -1), ",")[k]; return it === undefined || it.startsWith("...") ? undefined : it.replace(/^[A-Za-z_$][\w$]*\??\s*:\s*/, "").trim();
 }
 /** Whether a type, as written, is an array's: `T[]`, `Array<T>`, a tuple. */
+/** W-1a: `Map<…>`, `Set<…>`, `WeakMap<…>`, `WeakSet<…>` or `Date`, alone (with `null`/`undefined`): its name. */
+function tyBuiltin(t: string): string | undefined { const ms = tyMembers(t, true); if (ms.length !== 1) return undefined; const m = /^(Map|Set|WeakMap|WeakSet)</.exec(ms[0]); return m ? m[1] : ms[0] === "Date" ? "Date" : undefined; }
 function tyList(t: string): boolean { const ms = tyMembers(t, true); return ms.length === 1 && (ms[0].endsWith("[]") || /^(Readonly)?Array</.test(ms[0]) || (ms[0].startsWith("[") && ms[0].endsWith("]"))); }
 /** Whether a declared type is a primitive's — `string`, `number`, `boolean`, `bigint`, `null`, `undefined`, `void`, a
  *  literal, or a union of those: a value of it holds nothing. */

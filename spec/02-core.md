@@ -453,6 +453,26 @@ Function application `f(e…)` covers both language functions and FFI imports;
   to change (`let xs = [...rows]; xs.push(x)`), a library's draft is
   changed by its methods (09 MO-10i), and a JS instance's methods are its
   declaration's.
+
+  *A Map, a Set, a Date (2026-11-29).* The same holds for the methods
+  that change one of these in place — a Map's `set`, `delete`, `clear`, a
+  Set's `add`, `delete`, `clear` (a WeakMap's and a WeakSet's too), a
+  Date's `set…` — on the value of a source, an equation, a prop, a
+  provision or a path of one: `MUTATION_IN_PLACE`. Solid's store wraps
+  records and arrays and nothing else (`isWrappable`), so a change inside
+  a Map tells no reader even where an array's would have been a dev
+  warning. The language has no `new`: such a value comes from JavaScript,
+  and the checker knows one by the type written on it — on the source, the
+  prop, or the row of the fn that answers it (`export pure fn tags():
+  Set<string>`); a value no type says is one is let be, as an array is.
+  The way through is a new value written (`tags := withTag(tags, x)`, a JS
+  fn that answers a new Set) or a list or a record held instead. *Not
+  covered:* a store's draft (a library's draft is typed by its generic `T`,
+  which the checker does not instantiate, and a lambda parameter's type is
+  TypeScript's), and a record's own fields written through a JS method —
+  the language has no `=`, so a field of `.rx` data is changed only by `:=`
+  (W-1). `scenarios/S-mutation-builtin.md` (each rejected variant is
+  accepted by the checkers before it).
 - **W-2 (No writes in reactive scope).** Reactive scope has no statement
   position; a bare `x := e` there (without `source`) is a parse error, not a
   semantic one.

@@ -358,6 +358,34 @@ export default component App() {
 }
 ```
 
+A Map, a Set or a Date that a type says is one (`Set<string>`, on the source or on the row of the fn that answers it) is
+the same: its `set`, `add`, `delete`, `clear`, a Date's `set…`, change it where nobody hears — Solid's store does not
+look inside one at all. Write a new value, from a JS fn that answers a copy, or hold a list instead.
+
+```rx before
+-- module: ./tags.d.rx
+export pure fn noTags(): Set<string>
+export pure fn withTag(tags: Set<string>, tag: string): Set<string>
+-- main
+import { noTags } from "./tags.js"
+export default component App() {
+  source tags := noTags()
+  <button onClick={() => { tags.add("new") }}>{tags.size}</button>
+}
+```
+
+```rx after
+-- module: ./tags.d.rx
+export pure fn noTags(): Set<string>
+export pure fn withTag(tags: Set<string>, tag: string): Set<string>
+-- main
+import { noTags, withTag } from "./tags.js"
+export default component App() {
+  source tags := noTags()
+  <button onClick={() => { tags := withTag(tags, "new") }}>{tags.size}</button>
+}
+```
+
 ```rx after
 component Sorted(props: { items: number[] }) {
   sorted = props.items.toSorted()
