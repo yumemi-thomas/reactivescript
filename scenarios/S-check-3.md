@@ -99,6 +99,51 @@ export default component App() {
 }
 ```
 
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { for (const t of todos) { t.tags.push("x") } }}>{len(todos)}</button>
+}
+```
+
+A turn of a loop over a source is a row of it, not a copy (2026-11-29, the
+final review's F4: all four runners lost the push): the message says the
+place to write, `let i = todos.findIndex(…); todos[i].tags := v => [...v,
+x]`.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+type Group = { items: string[] }
+export default component App() {
+  source groups: { name: string; gs: Group[] }[] := []
+  <button onClick={() => { for (const g of groups) { for (const h of g.gs) { h.items.reverse() } } }}>{len(groups)}</button>
+}
+```
+
+A turn of a loop over a turn's path, and a step through a type alias.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source marks: Map<string, number>[] := []
+  <button onClick={() => { for (const m of marks) { m.set("a", 1) } }}>{len(marks)}</button>
+}
+```
+
+A Map that is a row of a source, by the type written on the source.
+
+```rx
+-- reject: WRITE_TO_NON_SOURCE
+export default component App() {
+  source todos := [{ id: 1, done: false }]
+  <button onClick={() => { for (const t of todos) { t.done := true } }}>{len(todos)}</button>
+}
+```
+
+A turn's field is not written either: the row is the source's, written at
+its place (`todos[i].done := true`).
+
 A mutating method's name is not enough (revised 2026-11-24): the value must
 be an array by what the program writes — a type, a list, a call that answers
 one. A record's own `push` is its own method, and what a component hands its
@@ -135,6 +180,16 @@ export default component App() {
   <button onClick={() => { let xs = [...rows]; xs.push(4); xs.sort(); rows := xs }}>{len(rows)}</button>
 }
 ```
+
+```rx
+-- accept
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let out = []; for (const t of todos) { let c = [...t.tags]; c.push("x"); out.push(c) }; for (const r of [[1]]) { r.push(2) } }}>{len(todos)}</button>
+}
+```
+
+A copy taken in a loop's turn, and a turn of a list the code made.
 
 A handler is passed, not called (SC-4): the action would run while the
 view computes, and the click would be handed what it answered.

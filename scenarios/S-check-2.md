@@ -1,10 +1,24 @@
 # S-check-2 — an effect writing its own source (C-3)
 
-Rules: C-3, EF-5, ST-5.
+Rules: C-3, C-3b, EF-5, ST-5, MO-10i.
 
-A write in the apply block itself to a source the compute half reads is a
-loop across instants and is refused. A write in a closure the apply creates
-— here its cleanup — is a later event and is legal.
+A write in the apply block's run to a source the compute half reads is a
+loop across instants and is refused: its own statements, and what they run
+now — an action of the module, a closure they call, a store's setter
+(2026-11-29). Two effects that feed each other are the same loop (C-3b). A
+write in a closure the apply creates and does not call — here its cleanup —
+is a later event and is legal.
+
+## Modules
+
+```rx
+-- module: ./store.d.rx
+// as Solid 2's createStore is declared: its setter takes a callback whose parameter is the store's draft
+export pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]
+// a store whose setter is a field of what it answers
+export pure fn createThing<T>(init: T): { state: T; set: (update: (draft s: T) => T | void) => void }
+export fn later(f: handler () => void): void
+```
 
 ## Program
 
@@ -71,6 +85,112 @@ export default component App() {
 ```
 
 Nested statements are still the apply's own.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  action bump() { count := count + 1 }
+  effect (count) { bump() }
+
+  <p>{count}</p>
+}
+```
+
+Through an action of the module: the call runs the action's body now, as
+part of the apply's run (and an action it calls in turn).
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source count := 0
+  effect (count) { let f = () => { count := count + 1 }; f() }
+
+  <p>{count}</p>
+}
+```
+
+Through a closure the apply makes and calls: called now, it is not a later
+event.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+import { createStore } from "./store"
+export default component App() {
+  [s, setS] = createStore({ n: 0 })
+  effect (s.n) { setS((d) => { d.n := $0 + 1 }) }
+
+  <p>{s.n}</p>
+}
+```
+
+Through a store's setter: the declaration hands its callback the store's
+draft (MO-10i), so a call of it writes the store, which `s.n` reads.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+import { createThing } from "./store"
+export default component App() {
+  thing = createThing({ n: 0 })
+  effect (thing.state.n) { thing.set((d) => { d.n := $0 + 1 }) }
+
+  <p>{thing.state.n}</p>
+}
+```
+
+The same where the setter is a field of what the library answers.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source a := 0
+  source b := 0
+  effect (a) { b := $0 + 1 }
+  effect (b) { a := $0 + 1 }
+
+  <p>{a} {b}</p>
+}
+```
+
+C-3b: two effects that feed each other — each writes what the other reads —
+are one loop across instants. The error names each step, and is said once,
+on the write that closes the cycle.
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source a := 0
+  source b := 0
+  source c := 0
+  action setA(v: number) { a := v }
+  effect (a) { b := $0 + 1 }
+  effect (b) { c := $0 + 1 }
+  effect (c) { if ($0 < 100) { setA($0) } }
+
+  <p>{a} {b} {c}</p>
+}
+```
+
+Through three effects, and an action: what each run writes is read as in
+C-3.
+
+```rx
+-- accept
+import { later } from "./store"
+export default component App() {
+  source count := 0
+  source log := []
+  action bump() { count := count + 1 }
+  action note(v) { log := xs => [...xs, v] }
+  effect (count) { later(() => { bump() }); note($0); let reset = () => { count := 0 }; return () => { reset() } }
+
+  <p>{count} {len(log)}</p>
+}
+```
+
+What the run does not run stays legal: a closure given to a library that
+calls it later, a cleanup that calls a closure (run before the next run,
+not by it), and an action that writes what the compute half does not read.
 
 ```rx
 -- accept: advice EFFECT_RELAY_TEAR

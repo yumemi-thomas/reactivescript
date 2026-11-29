@@ -476,6 +476,24 @@ Function application `f(e…)` covers both language functions and FFI imports;
   the language has no `=`, so a field of `.rx` data is changed only by `:=`
   (W-1). `scenarios/S-mutation-builtin.md` (each rejected variant is
   accepted by the checkers before it).
+
+  *A loop's turn (2026-11-29, the final review's F4).* The rule said "a
+  row of one (a `for`'s, a loop's)", and the checkers read only a view's
+  `for`: `for (const t of todos) { t.tags.push("x") }` in a handler was
+  accepted, and the push was lost on all four runners. A turn of an
+  imperative loop over the value of a source, an equation, a prop or a
+  path of one is now the row itself for this rule, as a view's row is —
+  its paths, a local naming one, a fn given one, a turn of a loop over a
+  turn's path, and a Map or a Set that is an item of a list by the type
+  written on the source (stepped through type aliases: `gs: Group[]`, and
+  the same alias step now reaches a path written with indices,
+  `groups[0].gs[0].items.reverse()`, which was let be). The message says
+  where to write it: `let i = todos.findIndex(…); todos[i].tags := v =>
+  [...v, x]` (W-6: an updater of a path) in the block that declares the
+  source; and a write of a turn's field (`t.done := true`, refused by W-1
+  already) names the same place. A turn of a draft's path is MO-10i's (a
+  place of that draft, written as it is). `scenarios/S-mutation-loop.md`
+  (the program is the written form, on every runner), S-check-3.
 - **W-2 (No writes in reactive scope).** Reactive scope has no statement
   position; a bare `x := e` there (without `source`) is a parse error, not a
   semantic one.
@@ -574,6 +592,53 @@ Function application `f(e…)` covers both language functions and FFI imports;
   creates — a timer, a listener, its cleanup — are later events and stay
   legal (a clock, a poller); writes through a provision are not visible to
   the checker and are the runtime's. (S-check-2.)
+  *The apply's run (2026-11-29, from the final review's F1).* "Its own
+  statements" are what the block runs when it runs, not only what is
+  written in it: a call there runs its callee now, and a loop spelled
+  through one never settles either. So the writes counted are the
+  statements' own and those of what the statements call: an action of the
+  module (its body, and the actions and closures that body calls in turn —
+  the checker already knows an action's writes for AC-1); a closure the
+  block calls, bound to a local (`let f = () => { … }; f()`) or called
+  where it is written; and a function part of a JS store — a part of a
+  result whose declaration hands a callback a draft (MO-10i: `[s, setS] =
+  createStore(…)`, `thing.set(…)`), which writes that store, so the store
+  read by the compute half (`effect (s.n) { setS(d => { d.n := $0 + 1 }) }`)
+  is a loop. The message names the call (`writes count through
+  bump(…)`) and is placed on the apply's statement that makes it. What
+  stays out: a closure the block makes and does not call (given to a
+  library, a timer, returned as the cleanup — the cleanup runs before the
+  next run, not as part of it), an action of another module (its body is
+  not in the module: its signature says what it is, not what it writes), a
+  JS fn's own writes (CN-3b: the edge into JS is not followed), and a
+  callback given to a JS fn that calls it at once (`xs.forEach(…)`): which
+  ones do is the library's to say, and no declaration says it. Each was
+  measured against every program of the scenarios and examples before it
+  was taken (1763 programs, 836 correct): one correct program was newly
+  refused, `examples/rx-packages`' Kobalte tabs, whose effect corrected its
+  own selection through an action — the guarded write C-3 refuses written
+  directly; it is written as two effects now, the correction reading the
+  selection once (`peek`).
+- **C-3b (Effects that feed each other) — 2026-11-29.** Effects whose runs
+  feed each other's compute halves — the apply of one writes (as C-3 counts
+  writes) what the compute half of the next reads, directly or through the
+  equations it reads, and so on back to the first — are one loop across
+  instants, as an apply that writes its own input is, and the same error
+  (`EFFECT_WRITES_OWN_SOURCE`, bin S): `effect (a) { b := $0 + 1 }` beside
+  `effect (b) { a := $0 + 1 }`. Solid finds it only at run time ("Potential
+  Infinite Loop Detected"), and it used to show here as two pieces of C-3a
+  advice that never said "loop". Read over the module's effects (CN-3a: a
+  static graph of what is written and read); the message names every step
+  (`the effect on line 4 writes b, which the effect on line 5 reads (b); …`)
+  and is said once per cycle, on the write that closes it in the effect
+  declared last; C-3a's advice on a write of the cycle is not said beside
+  it. A cycle that converges (a guarded write) is refused as C-3 refuses
+  one: each has a direct spelling — one value an equation of the other, or
+  both written from the event that changes the first. Not seen: a cycle
+  through another module (an imported source is read-only, MO-2, so it
+  passes through an action of that module, not followed above) or through
+  a prop (a child's effect reads `props.x`, which the checker does not
+  trace to the parent's source). (S-check-2.)
 - **C-3a (State is not derived through an apply) — 2026-11-22.** An apply
   block's own statement that writes a source declared in the effect's own
   block, with a value or a path computed from reactive values, is advice
@@ -617,8 +682,9 @@ Function application `f(e…)` covers both language functions and FFI imports;
   or reports to, state its module or its parent declares: that source has
   other writers, and no equation written beside the effect could stand
   for it — an apply is how a value is sent somewhere else, async.md §6).
-  A write C-3 already refuses is reported once, as C-3's. Writes through
-  an action or a provision are not seen, as in C-3. Solid reports the
+  A write C-3 or C-3b already refuses is reported once, as theirs. Writes
+  through an action or a provision are not seen here (C-3 follows an
+  action; this advice reads the apply's own statements). Solid reports the
   same at run time, graph-proven, as a warning (`EFFECT_RELAY_TEAR`: "it
   is derived state kept one flush late … make it a memo").
   (S-check-2; `bench/tasks/effect-derived`, `projection-selection`.)

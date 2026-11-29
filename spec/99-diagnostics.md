@@ -47,7 +47,7 @@ Bins:
 | `INVALID_AFFECTS_TARGET`          | S   | same                                                               |
 | `LOADING_ON_OUTSIDE_HOLD`         | S/R | H: a reader of the `on` data outside the boundary; S within a component (08 CN-3e), R through a prop |
 | `ASYNC_OUTSIDE_LOADING_BOUNDARY`  | S/R | H: a pending reader with no armed boundary on its path; S only in a client-only build, for a first load (08 CN-3d) |
-| `EFFECT_WRITES_OWN_SOURCE`        | S   | C-3: an error (ruled 2026-10-23); closures the apply creates are exempt |
+| `EFFECT_WRITES_OWN_SOURCE`        | S   | C-3: an error (ruled 2026-10-23), over the apply's run — its statements, an action of the module, a closure it calls, a store's setter (2026-11-29); closures the apply creates and does not call are exempt. C-3b (2026-11-29): effects that feed each other, the cycle named |
 | `EFFECT_RELAY_TEAR`               | –   | advisory (below): C-3a, an apply's own write of a source declared beside the effect, computed from reactive values |
 | `ASYNC_WATERFALL`                 | S   | R-pending: `await` whose inputs depend on another `await`          |
 | `SILENT_HOLD` (structural form)   | S/R | H-9: a write whose cone contains no probe; timing form stays R     |

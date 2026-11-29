@@ -332,6 +332,8 @@ struct Sym<'a> {
     server_rejects: Option<ServerRejects<'a>>,
     fn_decl: Option<&'a Decl>,
     decl_env: Option<EId>,
+    /// C-3 (2026-11-29): an action of this module — its body, read in `decl_env`, is what an apply's call of it writes
+    action_decl: Option<&'a Decl>,
     /// MO-10: a declared JS primitive (a fn) or an instance of one, or a part of it (an equation): what its result is
     foreign: Option<FShape>,
     /// RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
@@ -342,6 +344,8 @@ struct Sym<'a> {
     standin: bool,
     /// E-5a: a `for` row's binding — the list it is a row of
     row_of: Option<(&'a Expr, EId)>,
+    /// W-1a (2026-11-29): a turn of an imperative loop, `for (const t of e)` — the row itself, as `e` holds it
+    turn_of: Option<(&'a Expr, EId)>,
     /// MO-10l: a JS fn's result parts — `ref` items of its tuple, `ref` fields of its record — that wait or fail where
     /// they are read (part, holds, classes); on a binding of its result too. MO-10f: the same of a prop's fields, by the
     /// component's props type
@@ -482,10 +486,12 @@ impl<'a> Sym<'a> {
             server_rejects: None,
             fn_decl: None,
             decl_env: None,
+            action_decl: None,
             foreign: None,
             via_field: false,
             standin: false,
             row_of: None,
+            turn_of: None,
             held: vec![],
             waits: None,
             cbs: vec![],
@@ -2520,6 +2526,19 @@ struct AppRec<'a> {
     /// every attribute, handlers too (O-3)
     passed: Vec<(String, &'a Expr, EId)>,
 }
+/// C-3b: an effect — its line, what its compute half reads (by the path that reaches it), and what its apply's run writes
+/// (the target, the apply's statement that makes the write, how: "" or " through f(…)")
+struct EffectRec<'a> {
+    line: i64,
+    read: IndexMap<SId, String>,
+    writes: Vec<(SId, &'a Stmt, String)>,
+}
+/// C-3: `run_writes`'s walk — the writes found, and the actions and closures already read (closures by address, an action
+/// by `usize::MAX - its symbol`)
+struct RunWrites<'a> {
+    out: Vec<(SId, &'a Stmt, String)>,
+    followed: HashSet<usize>,
+}
 struct ActionRec<'a> {
     name: String,
     body: &'a [Stmt],
@@ -2923,6 +2942,11 @@ pub struct Checker<'a> {
     comp_handlers: Vec<HandlerRec<'a>>,
     apps: Vec<AppRec<'a>>,
     actions: Vec<ActionRec<'a>>,
+    /// C-3b (2026-11-29): what each effect's compute half reads (sources, JS stores) and what its apply's run writes that it
+    /// does not read itself (C-3 has refused those), in the order the effects are declared
+    effect_graph: Vec<EffectRec<'a>>,
+    /// C-3a's advice, by the write it is about (its line and text): a write C-3b refuses is reported once, as C-3b's
+    relay_advice: Vec<(&'a Stmt, i64, String)>,
     provisions: Vec<Provision<'a>>,
     /// MO-1d: the symbols import declarations bound, which no declaration in a nested block may shadow.
     import_syms: HashSet<SId>,
@@ -3429,6 +3453,8 @@ impl<'a> Checker<'a> {
             comp_handlers: vec![],
             apps: vec![],
             actions: vec![],
+            effect_graph: vec![],
+            relay_advice: vec![],
             scalar_aliases: HashSet::new(),
             provisions: vec![],
             import_syms: HashSet::new(),
@@ -3720,6 +3746,7 @@ impl<'a> Checker<'a> {
         self.guess_while_loading();
         self.kept_peek_check();
         self.named_lit_check();
+        self.effect_cycles();
         // 07 CSS-2a
         for (line, msg, at) in style_scope(&p.decls, &p.lines) {
             self.set_line(line);
@@ -4152,6 +4179,8 @@ impl<'a> Checker<'a> {
                     sym.row_key = key.clone(); // ST-4d: what its rows are keyed by
                 }
                 Decl::Action { params, required, ret, body, .. } => {
+                    sym.action_decl = Some(d); // C-3: what a call of it from an apply block writes
+                    sym.decl_env = Some(env);
                     sym.io = true; // R-io-2: an action is io
                     sym.arity = Some(params.len()); // AC-1f: its parameters
                     sym.arity_min = *required; // …at least, where its last ones may be left out (`by?`)
@@ -5474,7 +5503,7 @@ impl<'a> Checker<'a> {
                     });
                     c.run_checks(body, env, false, &[], false);
                 });
-                let own = self.own_source_writes(inputs, body, env);
+                let own = self.own_source_writes(inputs, body, env, self.lines.of(d.span()) as i64);
                 self.relay_writes(inputs, body, env, &own);
             }
             Decl::Action { name, params, ptypes, ret, body, .. } => {
@@ -5602,15 +5631,39 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// C-3 (ruled 2026-10-23): an apply block's own statements may not write a source its compute half reads.
-    fn own_source_writes(&mut self, inputs: &'a [Expr], body: &'a [Stmt], env: EId) -> HashSet<SId> {
+    /// C-3 (ruled 2026-10-23): an apply block's own run may not write a source its compute half reads, directly or through
+    /// the equations it reads — a loop across instants. Its run is its statements and what they run now (2026-11-29,
+    /// `run_writes`): an action of this module, a closure it calls, a store's setter. Writes inside closures the apply creates
+    /// and does not call are later events. What it reads and writes is kept for C-3b (`effect_cycles`).
+    fn own_source_writes(&mut self, inputs: &'a [Expr], body: &'a [Stmt], env: EId, line: i64) -> HashSet<SId> {
         let mut read: IndexMap<SId, String> = IndexMap::new();
         let mut seen: HashSet<SId> = HashSet::new();
         for i in inputs {
             self.osw_visit(i, env, "", &mut read, &mut seen);
         }
-        self.osw_direct(body, env, &read);
-        read.keys().copied().collect()
+        let writes = self.run_writes(body, env);
+        let mut own: HashSet<SId> = HashSet::new();
+        for (t, st, how) in &writes {
+            let Some(path) = read.get(t).cloned() else { continue };
+            own.insert(*t);
+            let line0 = self.line;
+            if !st.span.is_none() {
+                self.set_line(self.lines.of(st.span) as i64);
+            }
+            let source = self.syms[*t].kind == SymKind::Source;
+            let n = if source { self.syms[*t].name.clone() } else { path.clone() };
+            let fix = if source { format!("derive it as an equation, or as `source {n} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
+            self.err_on(
+                st.span, // the apply's statement that makes the write
+                "EFFECT_WRITES_OWN_SOURCE",
+                "C-3",
+                format!("the apply block writes {n}{how}, which its compute half reads ({path}): a loop across instants — {fix}, or write it from the event that changes the inputs"),
+            );
+            self.set_line(line0);
+        }
+        let writes = writes.into_iter().filter(|w| !own.contains(&w.0)).collect();
+        self.effect_graph.push(EffectRec { line, read, writes });
+        own
     }
     fn osw_visit(&self, e: &Expr, scope: EId, via: &str, read: &mut IndexMap<SId, String>, seen: &mut HashSet<SId>) {
         for n0 in names_of(e) {
@@ -5622,48 +5675,246 @@ impl<'a> Checker<'a> {
             if self.syms[s].kind == SymKind::Source && !read.contains_key(&s) {
                 read.insert(s, path.clone());
             }
+            // MO-10i: a JS store, by the name it was read through
+            if self.store_root(Some(s)) == Some(s) && !read.contains_key(&s) {
+                read.insert(s, if via.is_empty() { self.syms[s].name.clone() } else { via.to_string() });
+            }
             if let Some((x, xe)) = self.syms[s].expr {
                 self.osw_visit(x, xe, &path, read, seen);
             }
         }
     }
-    fn osw_direct(&mut self, ss: &'a [Stmt], env: EId, read: &IndexMap<SId, String>) {
+    /// MO-10i: the JS store a name is, or is a function part of — the result of a call whose declaration hands drafts
+    /// (`[board, setBoard] = createStore(…)`: the result is the store, `setBoard` writes it, `board` reads it).
+    fn store_root(&self, s: Option<SId>) -> Option<SId> {
+        let s = s?;
+        let no = |t: SId| matches!(self.syms[t].kind, SymKind::Fn | SymKind::Import);
+        if no(s) {
+            return None;
+        }
+        if !self.syms[s].part_drafts.is_empty() {
+            return Some(s);
+        }
+        let (x, xe) = self.syms[s].expr?;
+        let o = match &x.k {
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => o,
+            _ => return None,
+        };
+        let ExprKind::Id(on) = &o.k else { return None };
+        let o = self.lookup(xe, on)?;
+        (o != s && !no(o) && !self.syms[o].part_drafts.is_empty()).then_some(o)
+    }
+    /// C-3 (2026-11-29): the writes an apply block's run makes, each placed on the apply's own statement that makes it — its
+    /// statements' writes, and what those statements run now: an action of this module they call (and what it calls), a
+    /// closure they call (a local bound to one, or one called where it is written), and a function part of a JS store
+    /// (MO-10i), which writes the store. A closure made and not called here runs later, and its writes are not the run's.
+    fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<(SId, &'a Stmt, String)> {
+        let mut w = RunWrites { out: vec![], followed: HashSet::new() };
+        self.rw_stmts(&mut w, body, env, &HashMap::new(), None, "");
+        w.out
+    }
+    fn rw_via(how: &str, call: &str) -> String {
+        if how.is_empty() { format!(" through {call}") } else { format!("{how} → {call}") }
+    }
+    fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &HashMap<String, Option<&'a Expr>>, top: Option<&'a Stmt>, how: &str) {
+        let mut locals = locals0.clone();
         for st in ss {
+            let at = top.unwrap_or(st);
             match &st.k {
-                StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. } if !target.is_ctx() => {
-                    if let Some(t) = self.lookup(env, &target.name) {
-                        if let Some(path) = read.get(&t) {
-                            let n = self.syms[t].name.clone();
-                            self.err_on(
-                                st.span, // the write
-                                "EFFECT_WRITES_OWN_SOURCE",
-                                "C-3",
-                                format!(
-                                    "the apply block writes {}, which its compute half reads ({}): a loop across instants — derive it as an equation, or as `source {} = …` (ST-5), or write it from the event that changes the inputs",
-                                    n, path, n
-                                ),
-                            );
+                StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                    for p in &target.path {
+                        if let PathSeg::Expr(x) = p {
+                            self.rw_calls(w, x, scope, &locals, at, how);
+                        }
+                    }
+                    self.rw_calls(w, e, scope, &locals, at, how);
+                    if !target.is_ctx() && !locals.contains_key(&target.name) {
+                        if let Some(t) = self.lookup(scope, &target.name) {
+                            w.out.push((t, at, how.to_string()));
                         }
                     }
                 }
-                StmtKind::Sif { t, f, .. } => {
-                    self.osw_direct(t, env, read);
-                    self.osw_direct(f, env, read);
+                StmtKind::Let { name, e, .. } => {
+                    self.rw_calls(w, e, scope, &locals, at, how);
+                    locals.insert(name.clone(), matches!(e.k, ExprKind::Fn { .. }).then_some(e));
                 }
-                StmtKind::For { body, .. } => self.osw_direct(body, env, read),
-                StmtKind::Try { body, handler, fin, .. } => {
-                    self.osw_direct(body, env, read);
+                StmtKind::Expr(e) | StmtKind::Throw(e) => self.rw_calls(w, e, scope, &locals, at, how),
+                StmtKind::Return(e) => {
+                    if let Some(e) = e {
+                        self.rw_calls(w, e, scope, &locals, at, how);
+                    }
+                }
+                StmtKind::Sif { c, t, f } => {
+                    self.rw_calls(w, c, scope, &locals, at, how);
+                    self.rw_stmts(w, t, scope, &locals, top, how);
+                    self.rw_stmts(w, f, scope, &locals, top, how);
+                }
+                StmtKind::For { name, e, body } => {
+                    self.rw_calls(w, e, scope, &locals, at, how);
+                    let mut l = locals.clone();
+                    l.insert(name.clone(), None);
+                    self.rw_stmts(w, body, scope, &l, top, how);
+                }
+                StmtKind::Try { body, catch_name, handler, fin, .. } => {
+                    self.rw_stmts(w, body, scope, &locals, top, how);
                     if let Some(h) = handler {
-                        self.osw_direct(h, env, read);
+                        let mut l = locals.clone();
+                        if let Some(c) = catch_name {
+                            l.insert(c.clone(), None);
+                        }
+                        self.rw_stmts(w, h, scope, &l, top, how);
                     }
                     if let Some(f) = fin {
-                        self.osw_direct(f, env, read);
+                        self.rw_stmts(w, f, scope, &locals, top, how);
                     }
                 }
-                StmtKind::Action(body) => self.osw_direct(body, env, read),
+                StmtKind::Action(body) => self.rw_stmts(w, body, scope, &locals, top, how),
+                StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
+            }
+        }
+    }
+    fn rw_calls(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &HashMap<String, Option<&'a Expr>>, at: &'a Stmt, how: &str) {
+        // made here, run later (or by its library)
+        if matches!(e.k, ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Draft { .. }) {
+            return;
+        }
+        if let ExprKind::Call { f, .. } = &e.k {
+            let run = |w: &mut RunWrites<'a>, fx: &'a Expr, call: &str| {
+                let ExprKind::Fn { params, body, stmts, .. } = &fx.k else { return };
+                if !w.followed.insert(fx as *const Expr as usize) {
+                    return;
+                }
+                let mut l = locals.clone();
+                for p in params {
+                    l.insert(p.clone(), None);
+                }
+                let h = Self::rw_via(how, call);
+                match stmts {
+                    Some(ss) => self.rw_stmts(w, ss, scope, &l, Some(at), &h),
+                    None => self.rw_calls(w, body, scope, &l, at, &h),
+                }
+            };
+            match &f.k {
+                ExprKind::Fn { .. } => run(w, f, "the closure it calls"),
+                ExprKind::Id(n) if locals.contains_key(n) => {
+                    if let Some(Some(fx)) = locals.get(n) {
+                        run(w, fx, &format!("{n}()"));
+                    }
+                }
+                ExprKind::Id(n) => {
+                    let s = self.lookup(scope, n);
+                    if let Some(s) = s.filter(|&s| self.syms[s].kind == SymKind::Action) {
+                        if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (self.syms[s].action_decl, self.syms[s].decl_env) {
+                            if w.followed.insert(usize::MAX - s) {
+                                let l: HashMap<String, Option<&'a Expr>> = params.iter().map(|p| (p.clone(), None)).collect();
+                                self.rw_stmts(w, body, denv, &l, Some(at), &Self::rw_via(how, &format!("{n}(…)")));
+                            }
+                        }
+                    } else if s.is_some_and(|s| !self.syms[s].drafts.is_empty()) {
+                        if let Some(r) = self.store_root(s) {
+                            w.out.push((r, at, Self::rw_via(how, &format!("{n}(…)"))));
+                        }
+                    }
+                }
+                ExprKind::Member { o, p, .. } => {
+                    if let ExprKind::Id(on) = &o.k {
+                        if !locals.contains_key(on) {
+                            if let Some(r) = self.store_root(self.lookup(scope, on)) {
+                                if self.syms[r].part_drafts.iter().any(|(k, _)| k == p) {
+                                    w.out.push((r, at, Self::rw_via(how, &format!("{on}.{p}(…)"))));
+                                }
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }
+        for c in crate::ast::children(crate::ast::Node::E(e), false) {
+            if let crate::ast::Node::E(x) = c {
+                self.rw_calls(w, x, scope, locals, at, how);
+            }
+        }
+    }
+    /// C-3b (2026-11-29): effects that feed each other — one's apply writes what another's compute reads, and so on back to
+    /// the first — are one loop across instants, as an apply feeding its own compute is (C-3), and an error with the same
+    /// code. Each cycle is said once, on the write that closes it in the effect declared last, naming every step.
+    fn effect_cycles(&mut self) {
+        let g = std::mem::take(&mut self.effect_graph);
+        let next = |i: usize| -> Vec<(usize, usize)> {
+            let mut out = vec![];
+            for (j, f) in g.iter().enumerate() {
+                if j == i {
+                    continue;
+                }
+                for (k, w) in g[i].writes.iter().enumerate() {
+                    if f.read.contains_key(&w.0) {
+                        out.push((j, k));
+                    }
+                }
+            }
+            out
+        };
+        let mut done: HashSet<usize> = HashSet::new();
+        for i in (0..g.len()).rev() {
+            if done.contains(&i) {
+                continue;
+            }
+            // the shortest way back to i, breadth first: (from, the write's index in from's writes), by the effect reached
+            let mut prev: HashMap<usize, (usize, usize)> = HashMap::new();
+            let mut back: Option<(usize, usize)> = None;
+            let mut queue = std::collections::VecDeque::from([i]);
+            while let Some(k) = queue.pop_front() {
+                for (j, wi) in next(k) {
+                    if j == i {
+                        back = Some((k, wi));
+                        break;
+                    }
+                    if !prev.contains_key(&j) && !done.contains(&j) {
+                        prev.insert(j, (k, wi));
+                        queue.push_back(j);
+                    }
+                }
+                if back.is_some() {
+                    break;
+                }
+            }
+            let Some(mut p) = back else { continue };
+            let mut steps: Vec<(usize, usize, usize)> = vec![]; // (from, to, write index)
+            let mut to = i;
+            loop {
+                steps.insert(0, (p.0, to, p.1));
+                if p.0 == i {
+                    break;
+                }
+                to = p.0;
+                p = prev[&p.0];
+            }
+            for s in &steps {
+                done.insert(s.0);
+            }
+            // said from the effect declared first
+            let k = (0..steps.len()).fold(0, |m, n| if g[steps[n].0].line < g[steps[m].0].line { n } else { m });
+            steps.rotate_left(k);
+            let say = |&(from, to, wi): &(usize, usize, usize)| {
+                let (t, _, how) = &g[from].writes[wi];
+                let path = g[to].read.get(t).cloned().unwrap_or_default();
+                let n = if self.syms[*t].kind == SymKind::Source { self.syms[*t].name.clone() } else { path.clone() };
+                format!("the effect on line {} writes {n}{how}, which the effect on line {} reads ({path})", g[from].line, g[to].line)
+            };
+            let msg = format!(
+                "effects that feed each other: {} — a loop across instants, as an apply that writes its own input is (C-3): derive one of them as an equation of the other, or write both from the event that changes the first",
+                steps.iter().map(say).collect::<Vec<_>>().join("; ")
+            );
+            let drop: Vec<&'a Stmt> = steps.iter().map(|&(from, _, wi)| g[from].writes[wi].1).collect();
+            let gone: Vec<(i64, String)> = self.relay_advice.iter().filter(|r| drop.iter().any(|d| std::ptr::eq(*d, r.0))).map(|r| (r.1, r.2.clone())).collect();
+            self.advice.retain(|a| !(a.code == "EFFECT_RELAY_TEAR" && gone.iter().any(|(l, m)| a.line == *l && a.msg == *m)));
+            let last = steps.iter().find(|s| s.0 == i).unwrap();
+            let st = g[i].writes[last.2].1;
+            self.set_line(if st.span.is_none() { g[i].line } else { self.lines.of(st.span) as i64 });
+            self.err_on(st.span, "EFFECT_WRITES_OWN_SOURCE", "C-3b", msg);
+        }
+        self.effect_graph = g;
     }
 
     /// C-3a (2026-11-22): state derived through an effect. An apply block's own write of a source declared beside the
@@ -5808,7 +6059,11 @@ impl<'a> Checker<'a> {
                             names.iter().cloned().collect::<Vec<_>>().join(", ")
                         ),
                     };
+                    let n0 = self.advice.len();
                     self.advise("EFFECT_RELAY_TEAR", "C-3a", msg);
+                    if self.advice.len() > n0 {
+                        self.relay_advice.push((st, self.advice[n0].line, self.advice[n0].msg.clone()));
+                    }
                 }
                 StmtKind::Expr(e) | StmtKind::Throw(e) => self.relay_snapshot(e, inputs, ins, env, &locals, advised),
                 StmtKind::Return(e) => {
@@ -7364,7 +7619,9 @@ impl<'a> Checker<'a> {
         if depth > 32 {
             return false;
         }
-        let typed = |t: Option<String>| steps.iter().fold(t, |t, s| ty_step(&t?, s)).is_some_and(|t| ty_list(&t));
+        // a step through a type alias (2026-11-29): `gs: G[]`, `type G = { items: string[] }`
+        let al = |t: String| self.opts.types.get(t.trim()).cloned().unwrap_or(t);
+        let typed = |t: Option<String>| steps.iter().fold(t, |t, s| ty_step(&al(t?), s)).is_some_and(|t| ty_list(&al(t)));
         let named = |n: &str, en: EId| self.is_list(&Expr::made(ExprKind::Id(n.to_string())), en, steps, depth + 1);
         let go = |x: &Expr| self.is_list(x, env, steps, depth + 1);
         let down = |x: &Expr, en: EId, s: TStep| self.is_list(x, en, &[&[s][..], steps].concat(), depth + 1);
@@ -7412,7 +7669,7 @@ impl<'a> Checker<'a> {
             ExprKind::Id(n) => {
                 let Some(s) = self.lookup(env, n) else { return false };
                 let sy = &self.syms[s];
-                if let Some((list, lenv)) = sy.row_of {
+                if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
                     return down(list, lenv, TStep::Elem);
                 }
                 if let Some((n, en)) = sy.of_fn.and_then(|f| self.write_fns.get(&f)) {
@@ -7441,10 +7698,68 @@ impl<'a> Checker<'a> {
                 if let Some((x, en, ty)) = sy.made {
                     return ty.and_then(ty_builtin).or_else(|| self.builtin_of(x, en, depth + 1));
                 }
+                // a turn of a loop over a list of them
+                if let Some((x, en)) = sy.turn_of {
+                    let al = |t: String| self.opts.types.get(t.trim()).cloned().unwrap_or(t);
+                    return self.written_ty(x, en, 0).and_then(|t| ty_step(&al(t), &TStep::Elem)).and_then(|t| ty_builtin(&al(t)));
+                }
                 sy.val.and_then(|(x, en)| self.builtin_of(x, en, depth + 1))
             }
             _ => None,
         }
+    }
+    /// W-1a: the type written for what `e` reads — a declared JS value's (`decl_ty`), or the type written on a source or an
+    /// equation of the program, stepped down `e`'s path (through type aliases); a turn's row is an item of its list's.
+    fn written_ty(&self, e: &Expr, env: EId, depth: usize) -> Option<String> {
+        if depth > 32 {
+            return None;
+        }
+        if let Some(d) = self.decl_ty(e, env, 0) {
+            return Some(d);
+        }
+        let step = |t: Option<String>, s: TStep| t.and_then(|t| ty_step(&self.opts.types.get(t.trim()).cloned().unwrap_or(t), &s));
+        match &e.k {
+            ExprKind::Member { o, p, .. } => step(self.written_ty(o, env, depth + 1), TStep::Field(p.clone())),
+            ExprKind::Index { o, .. } => step(self.written_ty(o, env, depth + 1), TStep::Elem),
+            ExprKind::Id(n) => {
+                let sy = &self.syms[self.lookup(env, n)?];
+                if let Some(t) = sy.made.and_then(|m| m.2) {
+                    return Some(t.to_string());
+                }
+                let (x, en) = sy.row_of.or(sy.turn_of)?;
+                step(self.written_ty(x, en, depth + 1), TStep::Elem)
+            }
+            _ => None,
+        }
+    }
+    /// W-1a (2026-11-29): `e` is a path of a turn of a loop over a path of a source (`for (const t of todos) { t.tags… }`):
+    /// the turn's name, the list as written, and the path below the row (`.tags`) — the place a write of it names.
+    fn turn_place(&self, e: &Expr, env: EId) -> Option<(String, String, String)> {
+        let (mut r, mut rest) = (e, String::new());
+        loop {
+            match &r.k {
+                ExprKind::Member { o, p, .. } => {
+                    rest = format!(".{p}{rest}");
+                    r = o;
+                }
+                ExprKind::Index { o, i, .. } => {
+                    rest = format!("[{}]{rest}", show(i));
+                    r = o;
+                }
+                _ => break,
+            }
+        }
+        let ExprKind::Id(n) = &r.k else { return None };
+        self.turn_place_of(n, env).map(|(name, list)| (name, list, rest))
+    }
+    fn turn_place_of(&self, n: &str, env: EId) -> Option<(String, String)> {
+        let (list, lenv) = self.syms[self.lookup(env, n)?].turn_of?;
+        let mut l = list;
+        while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &l.k {
+            l = o;
+        }
+        let ExprKind::Id(ln) = &l.k else { return None };
+        (self.lookup(lenv, ln).map(|t| self.syms[t].kind) == Some(SymKind::Source)).then(|| (n.to_string(), show(list)))
     }
     fn reactive_place(&self, e: &Expr, env: EId, depth: usize) -> Option<String> {
         if depth > 32 {
@@ -7461,7 +7776,8 @@ impl<'a> Checker<'a> {
                     SymKind::Source => Some(format!("the source {n}")),
                     SymKind::Props => Some(format!("a prop of {n}")),
                     SymKind::Eq | SymKind::Value => {
-                        if let Some((list, lenv)) = sy.row_of {
+                        // a row of a view's `for`, or a turn of a loop (W-1a, 2026-11-29): the row itself
+                        if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
                             return self.reactive_place(list, lenv, depth + 1).map(|w| format!("a row of {}", w.trim_start_matches("a row of ")));
                         }
                         if sy.of_fn.is_some_and(|f| self.write_fns.contains_key(&f)) {
@@ -8970,7 +9286,22 @@ impl<'a> Checker<'a> {
                 if let ExprKind::Member { o, p, .. } = &f.k {
                     if ARRAY_MUTATORS.contains(&p.as_str()) && !self.draft_chain(o, env) {
                         if let Some(what) = self.is_list(o, env, &[], 0).then(|| self.reactive_place(o, env, 0)).flatten() {
+                            let turn = self.turn_place(o, env);
                             let fix = match p.as_str() {
+                                _ if turn.is_some() => {
+                                    let (name, list, rest) = turn.unwrap();
+                                    let upd = match p.as_str() {
+                                        "push" => "[...v, x]",
+                                        "unshift" => "[x, ...v]",
+                                        "pop" => "v.slice(0, -1)",
+                                        "shift" => "v.slice(1)",
+                                        "sort" => "v.toSorted(…)",
+                                        "reverse" => "v.toReversed()",
+                                        "splice" => "v.toSpliced(…)",
+                                        _ => "…",
+                                    };
+                                    format!("{name} is a turn of a loop over {list}: the row itself, not a copy — write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{rest} := v => {upd}`, in the block that declares the source (or through an action it exports)")
+                                }
                                 "sort" => format!("`{}.toSorted(…)` gives a sorted copy", show(o)),
                                 "reverse" => format!("`{}.toReversed()` gives a reversed copy", show(o)),
                                 "splice" => format!("`{}.toSpliced(…)` gives a changed copy", show(o)),
@@ -9477,6 +9808,8 @@ impl<'a> Checker<'a> {
                     if let Some(d) = self.draft_place(e, env) {
                         v.js_draft = true;
                         v.draft_fn = self.syms[d].draft_fn;
+                    } else {
+                        v.turn_of = Some((e, env)); // W-1a: a turn is a row of what it loops over, not a copy
                     }
                     let v = self.new_sym(v);
                     self.envs[lenv].vars.insert(name.clone(), v);
@@ -9589,6 +9922,12 @@ impl<'a> Checker<'a> {
                                 } else if let Some((v, _)) = self.syms[t].val.filter(|&(v, venv)| k == SymKind::Value && self.draft_chain(v, venv)) {
                                     // MO-10i: a draft's read that has a name of its own is a copy (a row found in it)
                                     format!(" — {} is a copy of what `{}` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — `let i = ….findIndex(…); ….[i].field := …` — or the row in a loop, `for (const row of …) {{ if (…) {{ row.field := … }} }}`", target.name, show(v))
+                                } else if let Some((name, list)) = (k == SymKind::Value && !target.path.is_empty()).then(|| self.turn_place_of(&target.name, env)).flatten() {
+                                    let path: String = target.path.iter().map(|p| match p {
+                                        PathSeg::Expr(x) => format!("[{}]", show(x)),
+                                        PathSeg::Name(f) => format!(".{f}"),
+                                    }).collect();
+                                    format!(" — {name} is a turn of a loop over {list}, the row as the loop reads it: write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{path} := …`, in the block that declares the source (or through an action it exports)")
                                 } else if k == SymKind::Value && !target.path.is_empty() {
                                     " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i)".to_string()
                                 } else if k == SymKind::Props || k == SymKind::Value || self.syms[t].param {

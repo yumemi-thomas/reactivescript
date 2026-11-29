@@ -34,6 +34,8 @@ const ANSWERS_PLAIN = new Set(["push", "unshift", "includes", "indexOf", "lastIn
   "toFixed", "toPrecision", "toString", "toLocaleString", "hasOwnProperty"]);
 /** A method of plain data, by name (MO-10i's lists): what a value of a shape that is not known is called with. */
 const plainMethod = (m: string) => DRAFT_METHODS.has(m) || DRAFT_CALLBACKS.has(m);
+/** W-1a: what a mutating method's change is, written as an updater of the array (`v => …`). */
+const UPDATED: Record<string, string> = { push: "[...v, x]", unshift: "[x, ...v]", pop: "v.slice(0, -1)", shift: "v.slice(1)", sort: "v.toSorted(…)", reverse: "v.toReversed()", splice: "v.toSpliced(…)" };
 const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"]);
 /** W-1a: an Array's methods that change it in place. */
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
@@ -355,6 +357,7 @@ type Sym = {
   serverRejects?: () => Set<string>;   // SF-6b: what a call's promise rejects with — its body's failures, and Error (transit)
   foreign?: Shape;                     // MO-10: a declared JS primitive (a fn) or an instance of one (an equation): what its result is
   rowOf?: { e: Expr; env: Env };       // E-5a: a `for` row's binding — the list it is a row of
+  turnOf?: { e: Expr; env: Env };      // W-1a (2026-11-29): a turn of an imperative loop, `for (const t of e)` — the row itself, as `e` holds it
   viaField?: boolean;                  // RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
   reader?: boolean;                    // MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
   cbs?: ([boolean, string[]] | null)[];   // MO-10g: where a declared JS fn takes callbacks
@@ -398,6 +401,7 @@ type Sym = {
   through?: boolean;                   // MO-14f: a JS component the host renders through — applied in a component's view, it renders that component's children there
   viewOf?: { comp: Sym; view: string };   // RG-4c: the parameter of a view (the field it is given for) of `comp`, an .rx component: its props
   noProps?: string;                    // RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
+  actionDecl?: Extract<Decl, { k: "action" }>;   // C-3 (2026-11-29): an action of this module — its body, read in declEnv, is what an apply's call of it writes
   fnDecl?: Extract<Decl, { k: "fn" }>; declEnv?: Env; /** MO-9b, W2: an imported fn's row, `calls(…)`: the paths of each parameter it calls while it runs */ calls?: string[][];   // a fn's declaration and the scope it names from (SF-3: what it reaches)   // a context (RG-7): its identity, whether it carries a source, and its declared rows (null: inferred from its provisions)
 };
 const reactiveKinds = new Set<SymKind>(["source", "eq", "props"]);
@@ -1125,6 +1129,7 @@ class Checker {
     this.guessWhileLoading();
     this.keptPeekCheck();
     this.litCheck();
+    this.effectCycles();
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
 
@@ -1629,6 +1634,7 @@ class Checker {
       if (d.k === "server") sym.params = d.params.map(name => ({ name, ref: false }));
       if (d.k === "source") sym.question = !!d.question;
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
+      if (d.k === "action") { sym.actionDecl = d; sym.declEnv = env; }   // C-3: what a call of it from an apply block writes
       if (d.k === "action") { sym.io = true; sym.arity = d.params.length; if (d.required !== undefined) sym.arityMin = d.required; sym.outlasts = d.ret === undefined && actionWaits(d.body); }                 // R-io-2: an action is io; AC-1f: its parameters
       if (d.k === "fn") { sym.params = d.params; sym.instantiating = instantiates(d); sym.fnDecl = d; sym.declEnv = env; }
       if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
@@ -2159,35 +2165,132 @@ class Checker {
     }
   }
 
-  /** C-3 (ruled 2026-10-23): an apply block's own statements may not write a source its compute half reads, directly or
-   *  through the equations it reads — a loop across instants. Writes inside closures the apply creates (timers,
-   *  listeners, its cleanup) are later events and stay legal; writes through a provision are not visible here. */
+  /** C-3 (ruled 2026-10-23): an apply block's own run may not write a source its compute half reads, directly or
+   *  through the equations it reads — a loop across instants. Its run is its statements and what they run now (2026-11-29,
+   *  `runWrites`): an action of this module, a closure it calls, a store's setter. Writes inside closures the apply creates
+   *  and does not call (timers, listeners, its cleanup) are later events and stay legal; writes through a provision are not
+   *  visible here. What it reads and writes is kept for C-3b (`effectCycles`): two effects that feed each other. */
   private ownSourceWrites(d: Extract<Decl, { k: "effect" }>, env: Env) {
-    const read = new Map<Sym, string>();                                                   // source → the path that reaches it
+    const read = new Map<Sym, string>();                                                   // source (or JS store) → the path that reaches it
     const seen = new Set<Sym>();
     const visit = (e: Expr, scope: Env, via: string) => {
       const names = new Set<string>(); freeNames(e, new Set(), names);
       for (const n0 of names) {
         const s = scope.lookup(n0.startsWith("pre:") ? n0.slice(4) : n0); if (!s || seen.has(s)) continue; seen.add(s);
         if (s.kind === "source" && !read.has(s)) read.set(s, via ? `${via} → ${s.name}` : s.name);
+        if (this.storeRoot(s) === s && !read.has(s)) read.set(s, via || s.name);           // MO-10i: a JS store, by the name it was read through
         if (s.expr && s.env) visit(s.expr, s.env, via ? `${via} → ${s.name}` : s.name);
       }
     };
     for (const i of d.inputs) visit(i, env, "");
-    const direct = (ss: Stmt[]): void => {
+    const writes = this.runWrites(d.body, env), own = new Set<Sym>();
+    for (const w of writes) {
+      if (!read.has(w.t)) continue;
+      own.add(w.t);
+      const line0 = this.line; if (w.st.line !== undefined) this.line = w.st.line;
+      this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${w.t.kind === "source" ? w.t.name : read.get(w.t)}${w.how}, which its compute half reads (${read.get(w.t)}): a loop across instants — ${w.t.kind === "source" ? `derive it as an equation, or as \`source ${w.t.name} = …\` (ST-5)` : "derive what it holds as an equation"}, or write it from the event that changes the inputs`);
+      this.line = line0;
+    }
+    this.effectGraph.push({ line: d.line, read, writes: writes.filter(w => !own.has(w.t)) });
+    return own;
+  }
+  /** MO-10i: the JS store a name is, or is a function part of — the result of a call whose declaration hands drafts
+   *  (`[board, setBoard] = createStore(…)`: the result is the store, `setBoard` writes it, `board` reads it). */
+  private storeRoot(s: Sym | undefined): Sym | undefined {
+    if (!s || s.kind === "fn" || s.kind === "import") return undefined;
+    if (s.partDrafts && Object.keys(s.partDrafts).length) return s;
+    const x = s.expr;
+    if (x && (x.k === "member" || x.k === "index") && x.o.k === "id") { const o = (s.env ?? s.declEnv)?.lookup(x.o.name); if (o && o !== s && o.kind !== "fn" && o.kind !== "import" && o.partDrafts && Object.keys(o.partDrafts).length) return o; }
+    return undefined;
+  }
+  /** C-3 (2026-11-29): the writes an apply block's run makes, each placed on the apply's own statement that makes it — its
+   *  statements' writes, and what those statements run now: an action of this module they call (and what it calls), a
+   *  closure they call (a local bound to one, or one called where it is written), and a function part of a JS store
+   *  (MO-10i: a result whose declaration hands drafts — `setBoard(…)`, `thing.set(…)`), which writes the store. A closure
+   *  made and not called here (given to a timer, a listener, a library, kept) runs later, and its writes are not the run's. */
+  private runWrites(body: Stmt[], env: Env): { t: Sym; st: Stmt; how: string }[] {
+    const out: { t: Sym; st: Stmt; how: string }[] = [];
+    const followed = new Set<object>();                                                    // actions and closures already read
+    type Locals = Map<string, Extract<Expr, { k: "fn" }> | null>;                          // a local, and the closure it is bound to
+    const via = (how: string, call: string) => how ? `${how} → ${call}` : ` through ${call}`;
+    const stmts = (ss: Stmt[], scope: Env, locals0: Locals, top: Stmt | undefined, how: string) => {
+      const locals: Locals = new Map(locals0);
       for (const st of ss) {
-        if ((st.k === "write" || st.k === "optimistic") && !st.target.ctx) {
-          const t = env.lookup(st.target.name);
-          if (t && read.has(t)) this.errOn(st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${t.name}, which its compute half reads (${read.get(t)}): a loop across instants — derive it as an equation, or as \`source ${t.name} = …\` (ST-5), or write it from the event that changes the inputs`);
+        const at = top ?? st;
+        const ex = (e: Expr) => calls(e, scope, locals, at, how);
+        switch (st.k) {
+          case "write": case "optimistic":
+            for (const p of st.target.path) if (typeof p !== "string") ex(p);
+            ex(st.e);
+            if (!st.target.ctx && !locals.has(st.target.name)) { const t = scope.lookup(st.target.name); if (t) out.push({ t, st: at, how }); }
+            break;
+          case "let": ex(st.e); locals.set(st.name, st.e.k === "fn" ? st.e : null); break;
+          case "expr": case "throw": ex(st.e); break;
+          case "return": if (st.e) ex(st.e); break;
+          case "sif": ex(st.c); stmts(st.t, scope, locals, top, how); stmts(st.f, scope, locals, top, how); break;
+          case "for": ex(st.e); stmts(st.body, scope, new Map(locals).set(st.name, null), top, how); break;
+          case "try": stmts(st.body, scope, locals, top, how); if (st.handler) stmts(st.handler, scope, st.catchName ? new Map(locals).set(st.catchName, null) : locals, top, how); if (st.fin) stmts(st.fin, scope, locals, top, how); break;
+          case "action": stmts(st.body, scope, locals, top, how); break;
         }
-        if (st.k === "sif") { direct(st.t); direct(st.f); }
-        if (st.k === "for") direct(st.body);
-        if (st.k === "try") { direct(st.body); if (st.handler) direct(st.handler); if (st.fin) direct(st.fin); }
-        if (st.k === "action") direct(st.body);
       }
     };
-    direct(d.body);
-    return new Set(read.keys());
+    const calls = (e: Expr, scope: Env, locals: Locals, at: Stmt, how: string): void => {
+      if (e.k === "fn" || e.k === "serverfn" || e.k === "draft") return;                   // made here, run later (or by its library)
+      if (e.k === "call") {
+        const run = (f: Extract<Expr, { k: "fn" }>, call: string) => {
+          if (followed.has(f)) return; followed.add(f);
+          const l: Locals = new Map(locals); for (const p of f.params) l.set(p, null);
+          if (f.stmts) stmts(f.stmts, scope, l, at, via(how, call)); else calls(f.body, scope, l, at, via(how, call));
+        };
+        if (e.f.k === "fn") run(e.f, "the closure it calls");
+        else if (e.f.k === "id" && locals.has(e.f.name)) { const f = locals.get(e.f.name); if (f) run(f, `${e.f.name}()`); }
+        else if (e.f.k === "id") {
+          const s = scope.lookup(e.f.name);
+          if (s?.kind === "action" && s.actionDecl && s.declEnv) {
+            if (!followed.has(s)) { followed.add(s); stmts(s.actionDecl.body, s.declEnv, new Map(s.actionDecl.params.map(p => [p, null])), at, via(how, `${e.f.name}(…)`)); }
+          } else if (s?.drafts?.length) { const r = this.storeRoot(s); if (r) out.push({ t: r, st: at, how: via(how, `${e.f.name}(…)`) }); }
+        } else if (e.f.k === "member" && e.f.o.k === "id" && !locals.has(e.f.o.name)) {
+          const o = scope.lookup(e.f.o.name), r = this.storeRoot(o);
+          if (r && Object.prototype.hasOwnProperty.call(r.partDrafts!, e.f.p)) out.push({ t: r, st: at, how: via(how, `${e.f.o.name}.${e.f.p}(…)`) });
+        }
+      }
+      for (const x of subExprs(e)) calls(x, scope, locals, at, how);
+    };
+    stmts(body, env, new Map(), undefined, "");
+    return out;
+  }
+  /** C-3b (2026-11-29): what each effect's compute half reads (sources, JS stores) and what its apply's run writes that it
+   *  does not read itself (C-3 has refused those), in the order the effects are declared. */
+  private effectGraph: { line: number; read: Map<Sym, string>; writes: { t: Sym; st: Stmt; how: string }[] }[] = [];
+  /** C-3a's advice, by the write it is about: a write C-3b refuses is reported once, as C-3b's. */
+  private relayAdvice: { st: Stmt; d: Diagnostic }[] = [];
+  /** C-3b (2026-11-29): effects that feed each other — one's apply writes what another's compute reads, and so on back to
+   *  the first — are one loop across instants, as an apply feeding its own compute is (C-3), and an error with the same
+   *  code. Each cycle is said once, on the write that closes it in the effect declared last, naming every step. */
+  private effectCycles() {
+    const g = this.effectGraph;
+    const next = (i: number) => g.flatMap((f, j) => j === i ? [] : g[i].writes.filter(w => f.read.has(w.t)).map(w => ({ j, w })));
+    const done = new Set<number>();
+    for (let i = g.length - 1; i >= 0; i--) {
+      if (done.has(i)) continue;
+      // the shortest way back to i, breadth first
+      const prev = new Map<number, { from: number; w: { t: Sym; st: Stmt; how: string } }>(); const queue = [i]; let found = false;
+      while (queue.length && !found) {
+        const k = queue.shift()!;
+        for (const { j, w } of next(k)) { if (j === i) { prev.set(-1, { from: k, w }); found = true; break; } if (!prev.has(j) && !done.has(j)) { prev.set(j, { from: k, w }); queue.push(j); } }
+      }
+      if (!found) continue;
+      const steps: { from: number; to: number; w: { t: Sym; st: Stmt; how: string } }[] = [];
+      for (let to = i, p = prev.get(-1)!; ; ) { steps.unshift({ from: p.from, to, w: p.w }); if (p.from === i) break; to = p.from; p = prev.get(p.from)!; }
+      for (const s of steps) done.add(s.from);
+      { const k = steps.reduce((m, s, n) => g[s.from].line < g[steps[m].from].line ? n : m, 0); steps.push(...steps.splice(0, k)); }   // said from the effect declared first
+      const say = (s: typeof steps[number]) => `the effect on line ${g[s.from].line} writes ${s.w.t.kind === "source" ? s.w.t.name : g[s.to].read.get(s.w.t)}${s.w.how}, which the effect on line ${g[s.to].line} reads (${g[s.to].read.get(s.w.t)})`;
+      const last = steps.find(s => s.from === i)!;
+      const drop = new Set(steps.map(s => s.w.st));
+      this.advice = this.advice.filter(a => !this.relayAdvice.some(r => r.d === a && drop.has(r.st)));
+      this.line = last.w.st.line ?? g[i].line;
+      this.errOn(last.w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3b", `effects that feed each other: ${steps.map(say).join("; ")} — a loop across instants, as an apply that writes its own input is (C-3): derive one of them as an equation of the other, or write both from the event that changes the first`);
+    }
   }
 
   /** E-10: a reactive argument for a value parameter of an instantiating fn is snapshotted. */
@@ -2238,9 +2341,11 @@ class Checker {
             if (!names.length) break;
             const stale = names.find(n => !/^\$\d+$/.test(n) && !locals.has(n) && !inputs.has(n));
             const fix = `write the equation, \`${t.name} = …\` (or \`source ${t.name} = …\`, ST-5, if it is also written by hand; \`pre ${t.name}\` for a value built on its last one), or write ${t.name} from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: \`peek(…)\``;
+            const n0 = this.advice.length;
             this.advise("EFFECT_RELAY_TEAR", "C-3a", stale !== undefined
               ? `the apply block writes ${t.name} from ${stale}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, so ${t.name} is computed from ${stale} as it was then and never follows it — ${fix}`
               : `the apply block writes ${t.name} from what the effect fired for (${names.join(", ")}): state derived through an effect is one instant late — the frame in between shows the new value beside the old ${t.name}, and the server, which runs no apply block, never computes it — ${fix}`);
+            if (this.advice.length > n0) this.relayAdvice.push({ st, d: this.advice[n0] });
             break;
           }
           case "expr": case "throw": snapshot(st.e); break;
@@ -2870,7 +2975,8 @@ class Checker {
   private isList(e: Expr, env: Env, steps: TStep[] = [], depth = 0): boolean {
     if (depth > 32) return false;
     const go = (x: Expr, en = env, ss = steps) => this.isList(x, en, ss, depth + 1);
-    const typed = (t: string | undefined) => { for (const s of steps) t = t === undefined ? undefined : tyStep(t, s); return t !== undefined && tyList(t); };
+    const al = (t: string) => this.types.get(t.trim()) ?? t;   // a step through a type alias (2026-11-29): `gs: G[]`, `type G = { items: string[] }`
+    const typed = (t: string | undefined) => { for (const s of steps) t = t === undefined ? undefined : tyStep(al(t), s); return t !== undefined && tyList(al(t)); };
     if (typed(this.declTy(e, env))) return true;
     switch (e.k) {
       case "arr": return !steps.length || (steps[0] === "elem" && e.items.length > 0 && e.items.every(x => x.k === "spread" ? go(x.e) : go(x, env, steps.slice(1))));
@@ -2887,7 +2993,7 @@ class Checker {
         return e.f.p === "map" || e.f.p === "flatMap" ? !steps.length && go(e.f.o, env, []) : go(e.f.o);
       case "id": {
         const sy = env.lookup(e.name); if (!sy) return false;
-        if (sy.rowOf) return go(sy.rowOf.e, sy.rowOf.env, ["elem", ...steps]);
+        { const row = sy.rowOf ?? sy.turnOf; if (row) return go(row.e, row.env, ["elem", ...steps]); }
         const w = sy.ofFn && this.writeFns.get(sy.ofFn); if (w) return go({ k: "id", name: w.name }, w.env);
         if (sy.made) return typed(sy.made.ty) || go(sy.made.e, sy.made.env);
         return !!sy.val && go(sy.val.e, sy.val.env);
@@ -2903,7 +3009,33 @@ class Checker {
     if (e.k !== "id") return undefined;
     const sy = env.lookup(e.name); if (!sy) return undefined;
     if (sy.made) { const m = sy.made.ty === undefined ? undefined : tyBuiltin(sy.made.ty); return m ?? this.builtinOf(sy.made.e, sy.made.env, depth + 1); }
+    if (sy.turnOf) { const lt = this.writtenTy(sy.turnOf.e, sy.turnOf.env); const et = lt === undefined ? undefined : tyStep(this.types.get(lt.trim()) ?? lt, "elem"); return et === undefined ? undefined : tyBuiltin(this.types.get(et.trim()) ?? et); }   // a turn of a loop over a list of them
     return sy.val ? this.builtinOf(sy.val.e, sy.val.env, depth + 1) : undefined;
+  }
+  /** W-1a (2026-11-29): `e` is a path of a turn of a loop over a path of a source (`for (const t of todos) { t.tags… }`):
+   *  the turn's name, the list as written, and the path below the row (`.tags`) — the place a write of it names. */
+  private turnPlace(e: Expr, env: Env): { name: string; list: string; rest: string } | undefined {
+    let r = e, rest = "";
+    while (r.k === "member" || r.k === "index") { rest = (r.k === "member" ? `.${r.p}` : `[${show(r.i)}]`) + rest; r = r.o; }
+    if (r.k !== "id") return undefined;
+    const sy = env.lookup(r.name); if (!sy?.turnOf) return undefined;
+    let l = sy.turnOf.e; while (l.k === "member" || l.k === "index") l = l.o;
+    if (l.k !== "id" || sy.turnOf.env.lookup(l.name)?.kind !== "source") return undefined;
+    return { name: r.name, list: show(sy.turnOf.e), rest };
+  }
+  /** W-1a: the type written for what `e` reads — a declared JS value's (`declTy`), or the type written on a source or an
+   *  equation of the program, stepped down `e`'s path (through type aliases); a turn's row is an item of its list's. */
+  private writtenTy(e: Expr, env: Env, depth = 0): string | undefined {
+    if (depth > 32) return undefined;
+    const d = this.declTy(e, env); if (d !== undefined) return d;
+    const step = (t: string | undefined, s: TStep) => t === undefined ? undefined : tyStep(this.types.get(t.trim()) ?? t, s);
+    if (e.k === "member") return step(this.writtenTy(e.o, env, depth + 1), { field: e.p });
+    if (e.k === "index") return step(this.writtenTy(e.o, env, depth + 1), "elem");
+    if (e.k !== "id") return undefined;
+    const sy = env.lookup(e.name); if (!sy) return undefined;
+    if (sy.made?.ty !== undefined) return sy.made.ty;
+    const row = sy.rowOf ?? sy.turnOf; if (row) return step(this.writtenTy(row.e, row.env, depth + 1), "elem");
+    return undefined;
   }
   private reactivePlace(e: Expr, env: Env, depth = 0): string | undefined {
     if (depth > 32) return undefined;
@@ -2914,7 +3046,8 @@ class Checker {
     if (sy.kind === "source") return `the source ${e.name}`;
     if (sy.kind === "props") return `a prop of ${e.name}`;
     if (sy.kind !== "eq" && sy.kind !== "value") return undefined;
-    if (sy.rowOf) { const w = this.reactivePlace(sy.rowOf.e, sy.rowOf.env, depth + 1); return w === undefined ? undefined : `a row of ${w.replace(/^(a row of )+/, "")}`; }
+    const row = sy.rowOf ?? sy.turnOf;   // a row of a view's `for`, or a turn of a loop (W-1a, 2026-11-29): the row itself
+    if (row) { const w = this.reactivePlace(row.e, row.env, depth + 1); return w === undefined ? undefined : `a row of ${w.replace(/^(a row of )+/, "")}`; }
     if (sy.ofFn && this.writeFns.has(sy.ofFn)) return `the value the write is given (${e.name})`;
     if (sy.handed) return `what the component hands its view (${e.name})`;
     const v = sy.val; if (!v) return undefined;
@@ -3539,7 +3672,9 @@ class Checker {
           const what = this.isList(e.f.o, env) ? this.reactivePlace(e.f.o, env) : undefined;
           if (what !== undefined) {
             const o = show(e.f.o);
-            const fix = e.f.p === "sort" ? `\`${o}.toSorted(…)\` gives a sorted copy` : e.f.p === "reverse" ? `\`${o}.toReversed()\` gives a reversed copy` : e.f.p === "splice" ? `\`${o}.toSpliced(…)\` gives a changed copy` : "write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)";
+            const turn = this.turnPlace(e.f.o, env);
+            const fix = turn ? `${turn.name} is a turn of a loop over ${turn.list}: the row itself, not a copy — write it at the row's place, \`let i = ${turn.list}.findIndex(…); ${turn.list}[i]${turn.rest} := v => ${UPDATED[e.f.p] ?? "…"}\`, in the block that declares the source (or through an action it exports)`
+              : e.f.p === "sort" ? `\`${o}.toSorted(…)\` gives a sorted copy` : e.f.p === "reverse" ? `\`${o}.toReversed()\` gives a reversed copy` : e.f.p === "splice" ? `\`${o}.toSpliced(…)\` gives a changed copy` : "write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)";
             this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) changes ${what} in place: the value of a source, an equation or a prop is changed by a write (\`:=\`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; ${fix}`);
           }
         }
@@ -3755,7 +3890,7 @@ class Checker {
         case "for": {                                                                        // 07 §5: a loop over what `e` holds now; its variable is a constant of each turn
           this.expr(s.e, env, ctx);
           const lenv = new Env(env, env.region); const d = this.draftPlace(s.e, env);       // MO-10i: a turn of a loop over a path of a draft is a place of that draft
-          lenv.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: this.line, srcs: [{ e: s.e, env }], ...(d ? { jsDraft: true, draftFn: d.draftFn } : {}) });   // MO-10k
+          lenv.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: this.line, srcs: [{ e: s.e, env }], ...(d ? { jsDraft: true, draftFn: d.draftFn } : { turnOf: { e: s.e, env } }) });   // MO-10k; W-1a: a turn is a row of what it loops over, not a copy
           this.stmts(s.body, lenv, ctx);
           break;
         }
@@ -3793,7 +3928,7 @@ class Checker {
             const guessable = s.k === "optimistic" && target?.kind === "eq" && !!target.eqDecl && !target.param && !target.imported;   // AC-3: a guess may sit over an equation (Solid's createOptimistic(fn)); it is not a write of the truth
             if (guessable && target!.eqDecl!.deferred) this.err("GUESS_ON_DEFERRED", "AC-3", `${s.target.name} is deferred: its value is a lagging copy (V-16), so nothing would confirm a guess on it — guess the equation it lags`);
             else if (guessable) {}
-            else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && target.val && this.draftChain(target.val.e, target.val.env) ? ` — ${s.target.name} is a copy of what \`${show(target.val.e)}\` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — \`let i = ….findIndex(…); ….[i].field := …\` — or the row in a loop, \`for (const row of …) { if (…) { row.field := … } }\`` : target.kind === "value" && s.target.path.length ? " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i)" : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
+            else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && target.val && this.draftChain(target.val.e, target.val.env) ? ` — ${s.target.name} is a copy of what \`${show(target.val.e)}\` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — \`let i = ….findIndex(…); ….[i].field := …\` — or the row in a loop, \`for (const row of …) { if (…) { row.field := … } }\`` : target.kind === "value" && s.target.path.length && this.turnPlace({ k: "id", name: s.target.name }, env) ? ((tp) => ` — ${s.target.name} is a turn of a loop over ${tp.list}, the row as the loop reads it: write it at the row's place, \`let i = ${tp.list}.findIndex(…); ${tp.list}[i]${s.target.path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join("")} := …\`, in the block that declares the source (or through an action it exports)`)(this.turnPlace({ k: "id", name: s.target.name }, env)!) : target.kind === "value" && s.target.path.length ? " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i)" : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
             else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
           }
           if (s.k === "optimistic") {
