@@ -60,6 +60,23 @@ rule the checker can state precisely.
   wrapper: `export stories = query(server fn (kind: string) { … },
   "stories")`, `query` from `@solidjs/router`, answers Back and a preloaded
   page from its cache (run in the HackerNews port, `compiler/test/server-fns.mjs`).
+  *The wrapper's function is itself (2026-11-29).* What the equation holds
+  is the function the wrapper answered, with its members and its call:
+  `stories.key`, `stories.keyFor("top")` (what `revalidate` takes) and
+  `GET`'s `id` and `url` are there in the importing module as in the
+  declaring one, which is what TypeScript says of the import, and a call
+  is the wrapper's — its cache, and what that cache reads while it is
+  asked (the router's version of the key, which `revalidate` bumps), so a
+  question over it is asked again when the wrapper says its answer is
+  stale, every time. The runtime stands in front of it only to say which
+  app a body run in place belongs to (`serverWrap`, 11 CP-4a). Until then
+  it was a server fn of the runtime's own (`serverRef`, SF-2b's flight per
+  arguments): the members were not there (`keyFor` threw, `key` was
+  `undefined` and `revalidate(q.key)` revalidated every key), and the
+  first answer was kept while it was asked, so a revalidation refetched
+  the first time in a session (when hydration had registered no flight)
+  and never after (newcomer test 2, entries 1 and 2;
+  `bench/tasks/router-revalidate`).
   The wire check reads a type that holds itself (a comment's replies) eight
   levels deep, and the run-time check stands past that (S-types-1).
 

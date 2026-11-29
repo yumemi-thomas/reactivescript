@@ -1123,7 +1123,7 @@ impl<'p> Gen<'p> {
             }
             // 12 SF-1d: a wrapped server fn, at module level
             let f = self.server_wrapped(name, e)?;
-            out.push(S::At(d.span().start, Box::new(konst(mg(name), rtc("serverRef", vec![str(name.clone()), id(f)])))));
+            out.push(S::At(d.span().start, Box::new(konst(mg(name), rtc("serverWrap", vec![str(name.clone()), id(f)])))));
         }
         for d in decls {
             let Decl::Server { name, params, body, .. } = d else { continue };

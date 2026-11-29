@@ -1,0 +1,10 @@
+//@ for @solidjs/router ^2.0.1
+// @solidjs/router 2.0 in rows, from rx-declare's draft: the router's context, the hook that reads the matched params, and the data layer.
+export type Params = import("@solidjs/router").Params
+export context router
+export fn useParams<T extends Params>(): T uses(router)
+// the data layer: `query` wraps a server fn where it is declared (12 SF-1d: the wrapper is `pure`, called once), and
+// what it answers keeps its own members — `key`, `keyFor(…)` — which `revalidate` takes
+export type CachedFunction<T extends (...args: any) => any> = import("@solidjs/router").CachedFunction<T>
+export pure fn query<T extends (...args: any) => any>(fn_: T, name: string): CachedFunction<T>
+export fn revalidate(key?: string | string[], force?: boolean): void

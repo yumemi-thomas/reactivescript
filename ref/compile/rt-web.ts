@@ -498,6 +498,14 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
         return question ? asked(key, fl) : fl;
       };
     },
+    /** 12 SF-1d (2026-11-29): a wrapped server fn is the function its wrapper answered, as JavaScript sees it — its own
+     *  members (a router cache's \`key\` and \`keyFor\`, \`GET\`'s \`id\` and \`url\`) and its own call: the wrapper's cache
+     *  and what that cache reads (its version, which \`revalidate\` bumps) are the wrapper's, so no flight of the runtime's
+     *  stands in front of it (serverRef's keeps the first answer while it is asked, and the wrapper was never called again:
+     *  a revalidation refetched once, then nothing). The call only says which app a body run in place belongs to. */
+    serverWrap(_name: string, fn: (...a: unknown[]) => unknown) {
+      return new Proxy(fn, { apply: (t, self, args) => { const g0 = globalThis as { __rx_app?: unknown }; const was = g0.__rx_app; g0.__rx_app = app; try { return Reflect.apply(t, self, args); } finally { g0.__rx_app = was; } } });
+    },
     /** SF-6: a server fn's body (a generator, as an action's), driven by promises — not by an action: it is no change of
      *  the client's — behind a wire that copies arguments and result and lets only declared failures through. */
     serverCall(name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {

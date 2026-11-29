@@ -1,0 +1,4 @@
+// / — nothing of its own: the layout's list.
+export default component Home() {
+  <h1>Home</h1>
+}
