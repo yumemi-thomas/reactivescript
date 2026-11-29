@@ -2496,7 +2496,7 @@ fn needs_parens(x: &str, before: &str, after: &str) -> bool {
         return false;
     }
     let (p, n) = (token_before(before), token_after(after));
-    let open = matches!(p, "" | ":" | "," | "(" | "<" | "[" | "{" | ";" | "=" | "=>" | "handler" | "io" | "ref" | "pending");
+    let open = matches!(p, "" | ":" | "," | "(" | "<" | "[" | "{" | ";" | "=" | "=>" | "handler" | "pure" | "io" | "ref" | "pending");
     let close = matches!(n, "" | "," | ";" | ")" | ">" | "]" | "}" | "=");
     if open && close {
         return false;

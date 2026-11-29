@@ -335,7 +335,7 @@ function binds(t0: string): "fn" | "cond" | "union" | "inter" | "prefix" | "atom
   const first = tokenAfter(t);
   return arrow || first === "new" || first === "abstract" ? "fn" : cond ? "cond" : union ? "union" : inter ? "inter" : ["keyof", "typeof", "unique", "readonly", "infer", "asserts"].includes(first) ? "prefix" : "atom";
 }
-const OPEN = new Set(["", ":", ",", "(", "<", "[", "{", ";", "=", "=>", "handler", "io", "ref", "pending"]);
+const OPEN = new Set(["", ":", ",", "(", "<", "[", "{", ";", "=", "=>", "handler", "pure", "io", "ref", "pending"]);
 const CLOSE = new Set(["", ",", ";", ")", ">", "]", "}", "="]);
 /** Whether `x`, put where a reference stood between `before` and `after`, is written in parentheses: only where it would
  *  otherwise bind to what is around it. */

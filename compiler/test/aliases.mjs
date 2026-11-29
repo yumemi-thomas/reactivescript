@@ -48,20 +48,21 @@ const CASES = [
       "export type Change = (open: boolean) => void",
     ],
     named: [
-      "export component Dialog(props: { render?: DialogRender; onOpenChange?: handler Change; onPick?: Change; children?: View })",
+      "export component Dialog(props: { render?: DialogRender; onOpenChange?: handler Change; onPick?: Change; onMeasure?: pure Change; children?: View })",
       "export component Picker(props: { children: RenderProp<{ value: string; }>; label?: RenderProp })",
       "export fn later(f: handler Change): void",
       "export fn now(f: Change): void",
     ],
     out: [
-      "export component Dialog(props: { render?: (props: Record<string, any>, state: { open: boolean }) => View; onOpenChange?: handler (open: boolean) => void; onPick?: (open: boolean) => void; children?: View })",
+      "export component Dialog(props: { render?: (props: Record<string, any>, state: { open: boolean }) => View; onOpenChange?: handler (open: boolean) => void; onPick?: (open: boolean) => void; onMeasure?: pure (open: boolean) => void; children?: View })",
       "export component Picker(props: { children: (props: Record<string, any>, state: { value: string; }) => View; label?: (props: Record<string, any>, state: {}) => View })",
       "export fn later(f: handler (open: boolean) => void): void",
       "export fn now(f: (open: boolean) => void): void",
     ],
     programs: [
       { src: `import { Dialog } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <Dialog onOpenChange={(o) => { n := 1 }}>{view render (p, s) { <p>{s.open}</p> }}</Dialog>\n}`, codes: [] },
-      { src: `import { Dialog } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <Dialog onPick={(o) => { n := 2 }} />\n}`, codes: ["REACTIVE_WRITE_IN_OWNED_SCOPE"] },
+      { src: `import { Dialog } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <Dialog onPick={(o) => { n := 2 }} />\n}`, codes: [] },   // MO-10g (2026-11-29): a component's prop typed to answer nothing is a handler with no word
+      { src: `import { Dialog } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <Dialog onMeasure={(o) => { n := 2 }} />\n}`, codes: ["REACTIVE_WRITE_IN_OWNED_SCOPE"] },   // …and `pure` through an alias says the library calls it while it computes
       { src: `import { later } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <button onClick={() => { later((o) => { n := 3 }) }}>x</button>\n}`, codes: [] },
       { src: `import { now } from "./lib.js"\nsource n := 0\nexport default component App() {\n  <button onClick={() => { now((o) => { n := 3 }) }}>x</button>\n}`, codes: null },
       { src: `import { Picker } from "./lib.js"\nexport default component App() {\n  <Picker><p>static</p></Picker>\n}`, codes: ["VIEW_FN_EXPECTED"] },
