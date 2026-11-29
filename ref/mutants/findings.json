@@ -194,6 +194,28 @@
      "MODULE_NOT_FOUND"
     ]
    ]
+  },
+  {
+   "id": "M1",
+   "what": "a component given to a stand-in, and a layout that renders through one: where they render is not known, so nothing beneath them is said to escape (MO-6g)",
+   "src": "import { createRoute, Outlet } from \"\"\ncontext accent: string\nexport component Home() {\n  <h1 class={use accent}>a</h1>\n}\nexport component Root() {\n  <main><Outlet /></main>\n}\nr = createRoute({ component: Home })\nexport default component App() {\n  provide accent = \"x\"\n  <Root><Home /></Root>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
+  },
+  {
+   "id": "M2",
+   "what": "the parts of a component that is not known: what it provides and catches is not known (MO-6g)",
+   "src": "context accent: string\nerror Gone() => \"gone\"\nfn load(): number => throw Gone()\ncomponent Part() {\n  n = load()\n  <p class={use accent}>{n}</p>\n}\nexport default component App() {\n  <Frame><Part /></Frame>\n}\n",
+   "want": [
+    [
+     9,
+     "UNKNOWN_COMPONENT"
+    ]
+   ]
   }
  ]
 }

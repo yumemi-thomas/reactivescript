@@ -253,6 +253,7 @@ type Region = {
   sig?: CompSig;                       // an imported component's root: its signature stands in for its body (MO-3)
   key?: string;                        // E-5a: a component root's identity across modules (`file#name`), for what its props are given
   hostKey?: string;                    // MO-11u: a declared JS component some fn of its declaration `renders(…)` beneath: `declaration#Name`
+  opaque?: boolean;                    // MO-6g: the children of a component that is not known (unbound, or a stand-in): nothing beneath it escapes it
 };
 // ---------------------------------------------------------------- failures (R-f)
 /** What a catch or a boundary discharges: named classes, or every failure. `Error` is the top: only "all" discharges it. */
@@ -3704,7 +3705,7 @@ class Checker {
               }
               this.markup([...m.children.filter(x => !apart.has(x)), ...this.throughChildren(m, s, env), ...values.values()], new Env(env, kids));
               if (s.factory && !this.expanding.markup.has(s)) { this.expanding.markup.add(s); this.markup(this.factoryTree(s, m.line), new Env(s.factory.env, kids)); this.expanding.markup.delete(s); }   // MO-11f: named where the factory was called
-            } else this.markup(m.children, env);
+            } else { const at = this.region(env.region, "children", { name: m.tag }); at.opaque = true; if (env.region.component) this.opaqueKids.push({ kids: at, comp: env.region.component }); this.markup(m.children, new Env(env, at)); }   // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known either: the mistake is said once, at the tag or the import
             break;
           }
           { const c = this.shows(m.tag, env); if (c) { this.showView(m, c.comp, c.view, env); break; } }
@@ -3883,7 +3884,7 @@ class Checker {
     // component is checked there, in the host's view, and not side by side with the others here
     if (h && this.opts.under?.has(h.key) && this.opts.placed) { const placed = this.opts.placed; const keyOf = (n: string) => env.lookup(n)?.compRegion?.key; for (let i = out.length - 1; i >= 0; i--) { const k = keyOf(out[i]); if (k !== undefined && placed.has(k)) out.splice(i, 1); } }
     if (!out.length) return;
-    if (!h) { this.markup(this.applied(out, this.line), new Env(env, this.rootOf())); return; }
+    if (!h) { const r = this.rootOf(); if (f && madeOfStandin(f)) r.opaque = true; this.markup(this.applied(out, this.line), new Env(env, r)); return; }   // MO-6g (ref/mutants M1): where a stand-in renders what it is given is not known: nothing escapes that root
     // MO-11u: `renders(H)` — the components are rendered later, beneath an application of H. They are applied under a root
     // that stands for H's children; what they let out of it is judged at every application of H in the program
     const root = this.region(null, "root", { component: true, name: h.name });
@@ -3905,7 +3906,8 @@ class Checker {
   }
   /** MO-11f, MO-11i: what a factory was given, as the markup the checks walk: each component applied with no arguments; with
    *  `nests(kids in inside)`, a record's `kids` entries are applied among its `inside` component's children. */
-  private nested = new Map<string, { name: string; env: Env; line: number; kids: string; at: Expr[] }>();   // MO-11i: the components a factory's records nest others in
+  private nested = new Map<string, { name: string; env: Env; line: number; kids: string; at: Expr[] }>();
+  private opaqueKids: { kids: Region; comp: Region }[] = [];   // MO-6g: the children's region of a component that is not known, and the component whose view applies it (ref/mutants M1): it may render that component's children, inside it, where nothing escapes   // MO-11i: the components a factory's records nest others in
   private factoryTree(s: Sym, line?: number): Markup[] {
     const f = s.factory!; this.factoryValues(s); const n = f.nests;
     const isValue = (e: Expr): e is Extract<Expr, { k: "id" }> => e.k === "id" && this.valueIds.has(e);
@@ -4372,7 +4374,7 @@ class Checker {
       if (rMemo.has(R)) return rMemo.get(R)!; if (rBusy.has(R)) return []; rBusy.add(R);
       const local: Step[] = []; let out: Step[][] = [];
       for (let r: Region | null = R; r; r = r.parent) {
-        if (r.catches || r.provides.size) local.push({ f: r.catches, p: r.provides.size ? r.provides : undefined });
+        if (r.opaque) local.push({ f: "all", p: "all" }); else if (r.catches || r.provides.size) local.push({ f: r.catches, p: r.provides.size ? r.provides : undefined });
         if (r.kids) { for (const p of PF(r.kids.comp, r.kids.view ?? "children")) if (p.term === null) for (const q of routes(r.kids.site)) out.push([...local, ...p.chain, ...q]); break; }
         if (r.isComponentRoot || !r.parent) { out = [local]; break; }
       }
@@ -4383,6 +4385,7 @@ class Checker {
     // of them goes where that component's field of the same name goes — its children are Root's children)
     const occ: { comp: Region; field: string; pre: Step[]; via: (want?: string) => PFEntry[]; into?: Region }[] = [];
     for (const r of readerF) for (const pr of r.f.props) occ.push({ comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => routes(r.region).flatMap(q => pr.from ? routes(pr.from).map(q2 => ({ chain: [...q, ...q2], term: null })) : [{ chain: q, term: null }]) });   // RG-4c: a view shown through a context: up from where it is shown to that component's root, then from the block that provides it (which is above every such place)
+    for (const x of this.opaqueKids) occ.push({ comp: x.comp, field: "children", pre: [], via: () => routes(x.kids).map(q => ({ chain: q, term: null })) });   // MO-6g (ref/mutants M1): a component that is not known may render the children of the one that applies it
     for (const x of this.shownAt) occ.push({ comp: x.comp, field: x.view, pre: [], via: () => routes(x.region).flatMap(q => x.from ? routes(x.from).map(q2 => ({ chain: [...q, ...q2], term: null })) : [{ chain: q, term: null }]) });   // RG-4c
     for (const a of argF) for (const pr of a.f.props) occ.push({ comp: pr.comp, field: pr.field, pre: pre(pr.pre), ...(pr.field === "*" && a.field === "*" ? { into: a.app.comp } : {}), via: want => PF(a.app.comp, pr.field === "*" && a.field === "*" && want !== undefined ? want : a.field).flatMap(p => p.term ? [p] : routes(a.app.site).map(q => ({ chain: [...p.chain, ...q], term: null }))) });
     for (const a of actF) for (const pr of a.f.props) occ.push({ comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => [{ chain: [], term: { line: a.line, name: a.name } }] });

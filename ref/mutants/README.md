@@ -113,9 +113,9 @@ The findings of the suite's first tree (162 listed mutants), what each was and w
   a name (UNBOUND), the editor's refused the next line: a parse error at the cut, in every parse.
 - **F4** (4) an error class declared twice in one module: DUPLICATE_WIRE_ID with no line — now DUPLICATE_DECLARATION at its
   line (across modules DUPLICATE_WIRE_ID keeps its position).
-- **F5** (8) `from ""`: MODULE_NOT_FOUND at the import, its names stand-ins (spec/09 MO-6g) — seven of eight; M1 is left.
+- **F5** (8) `from ""`: MODULE_NOT_FOUND at the import, its names stand-ins (spec/09 MO-6g) — seven of eight; the eighth is M1, below.
 - **F6** (4) an import inside a block: a parse error at it; a name not exported: NOT_EXPORTED once for the declaration and
-  stand-ins (MO-6g); a parameter list missing its comma: a parse error (`:` at a type's top level, 07 §2) — M2 is left.
+  stand-ins (MO-6g); a parameter list missing its comma: a parse error (`:` at a type's top level, 07 §2) — the cascade left is M2, below.
 - **F7** (1) `ref/compile` negated the call in `(a != b).m()`: the comparison keeps its parentheses.
 - **F9** (1) `component this()`: a component's name begins with a capital (RG-4a; `component foo()` applied as `<foo />`
   rendered an element in silence).
@@ -132,16 +132,18 @@ The findings of the suite's first tree (162 listed mutants), what each was and w
 
 ## Known failures (this tree)
 
-Two mutants (`expected-failures.json`), both of the host view and the context resolution (`resolve_tree`), not changed
-with MO-6g:
+None (`expected-failures.json` is `{}`). The last two, fixed 2026-11-29 (spec/09 MO-6g, *Beneath a component that is not
+known*; `findings.json` M1, M2 hold their single-module shapes for both checkers, and fail on the checkers before):
 
 - **M1** a router imported from `""` by the module a host declaration derives its view from (09 MO-14,
-  `bench/tasks/router-code-routes`): the import is MODULE_NOT_FOUND and its names stand in, but the host view still places
-  the pages under the layout the stand-in router would have rendered: UNHANDLED_FAILURE, CONTEXT_NOT_FOUND,
-  NESTED_NOT_RENDERED there.
+  `bench/tasks/router-code-routes`): the import was MODULE_NOT_FOUND and its names stood in, but the pages given to the
+  stand-in `createRoute` were checked under MO-11s's cautious root (UNHANDLED_FAILURE, CONTEXT_NOT_FOUND at each), and the
+  layout, whose `<Outlet />` was a stand-in, was NESTED_NOT_RENDERED in the host view. A component given to a stand-in is
+  checked under a root that discharges and provides everything, and a component that applies one that is not known may
+  render its children through it: MODULE_NOT_FOUND alone.
 - **M2** a component left unbound by an edit of its import (`import { fetch, … }` for `Dialog`): NOT_EXPORTED once and
-  UNKNOWN_COMPONENT at `<Dialog>` are the mistake, then each part under it is CONTEXT_NOT_FOUND (they use the context it
-  would provide). What an unknown component provides is not known; reporting nothing beneath it is the fix proposed.
+  UNKNOWN_COMPONENT at `<Dialog>`, then each part under it was CONTEXT_NOT_FOUND. The children of a component that is not
+  known are checked in a region that discharges and provides everything: the two diagnostics of the mistake alone.
 
 ## Positive controls
 

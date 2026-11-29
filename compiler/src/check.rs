@@ -191,6 +191,9 @@ struct Region {
     host_key: Option<String>,
     /// RG-6a: the region of a fn's calls
     fn_sym: Option<SId>,
+    /// MO-6g: the children of a component that is not known (unbound, or a stand-in): what it provides and catches is
+    /// not known, so nothing beneath it is said to escape it
+    opaque: bool,
 }
 
 /// RG-4c: what is given to a context that holds a view, around a place: a view of the walked component (`own`), markup
@@ -2812,6 +2815,9 @@ pub struct Checker<'a> {
     asked: HashMap<RId, String>,
     /// MO-11i: the components a factory's records nest others in — by name and line: its region, and the record's field
     nested: IndexMap<(String, i64), (RId, String, usize)>,
+    /// MO-6g: the children's region of a component that is not known, and the component whose view applies it (ref/mutants
+    /// M1): it may render that component's children, inside it, where nothing escapes
+    opaque_kids: Vec<(RId, RId)>,
     nesting_word: Option<String>,
     /// MO-11t: a JS component's props that take a view (typed `View`, not `children`)
     view_props: HashMap<RId, HashSet<String>>,
@@ -3321,6 +3327,7 @@ impl<'a> Checker<'a> {
             shown_use: None,
             asked: HashMap::new(),
             nested: IndexMap::new(),
+            opaque_kids: vec![],
             nesting_word: None,
             view_props: HashMap::new(),
             scope: ScopeFacts::default(),
@@ -3417,7 +3424,7 @@ impl<'a> Checker<'a> {
         let r = self.regions.len();
         let depth = parent.map(|p| self.regions[p].depth + 1).unwrap_or(0);
         let comp = if component { Some(r) } else { parent.and_then(|p| self.regions[p].component) };
-        self.regions.push(Region { id, depth, parent, component: comp, is_component_root: component, provides: IndexSet::new(), catches: None, kids: None, kids_view: None, js: false, sig: None, key: None, host_key: None, fn_sym: None });
+        self.regions.push(Region { id, depth, parent, component: comp, is_component_root: component, provides: IndexSet::new(), catches: None, kids: None, kids_view: None, js: false, sig: None, key: None, host_key: None, fn_sym: None, opaque: false });
         self.model.region(id, kind, parent.map(|p| self.regions[p].id), name);
         r
     }
@@ -10068,7 +10075,16 @@ impl<'a> Checker<'a> {
                             }
                             self.apply_factory(s.unwrap(), kids, m.line);
                         } else {
-                            self.markup(children, env, false);
+                            // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known
+                            // either — its children are checked in a region that discharges every failure and provides
+                            // every context, so the mistake is said once, at the tag or the import
+                            let at = self.region(Some(region), "children", false, Some(tag.clone()));
+                            self.regions[at].opaque = true;
+                            if let Some(c) = self.regions[region].component {
+                                self.opaque_kids.push((at, c));
+                            }
+                            let aenv = self.env(Some(env), at);
+                            self.markup(children, aenv, false);
                         }
                         continue;
                     }
@@ -10496,6 +10512,8 @@ impl<'a> Checker<'a> {
         let line = self.line as usize;
         let Some((key, name, credit)) = f.and_then(|f| self.syms[f].renders_in.clone()) else {
             let r = self.region(None, "root", false, None);
+            // MO-6g (ref/mutants M1): where a stand-in renders what it is given is not known — nothing escapes that root
+            self.regions[r].opaque = f.is_some_and(|f| self.made_of_standin(f, 0));
             let at = self.env(Some(env), r);
             for n in out {
                 self.apply_tree(&VTree { tag: n, at: 0, kids: vec![] }, Some(line), at);
@@ -12671,6 +12689,10 @@ impl<'a> Checker<'a> {
         for (kids, comp) in &self.through_reads {
             occ.push(Occ { comp: *comp, field: "children".into(), pre: vec![], via: Via::Reader(*kids) });
         }
+        // MO-6g (ref/mutants M1): a component that is not known may render the children of the one that applies it
+        for (kids, comp) in &self.opaque_kids {
+            occ.push(Occ { comp: *comp, field: "children".into(), pre: vec![], via: Via::Reader(*kids) });
+        }
         // RG-4c: a view, where it is shown
         for (at, comp, f, from) in &self.shown_at {
             occ.push(Occ { comp: *comp, field: f.clone(), pre: vec![], via: match from { Some(b) => Via::ReaderFrom(*at, *b), None => Via::Reader(*at) } });
@@ -12860,11 +12882,13 @@ impl<'a> Checker<'a> {
         let mut out: Vec<Vec<Step>> = vec![];
         let mut r = Some(r0);
         while let Some(ri) = r {
-            let (catches, provides, kids, root) = {
+            let (catches, provides, kids, root, opaque) = {
                 let reg = &self.regions[ri];
-                (reg.catches.clone(), reg.provides.clone(), reg.kids.map(|k| (k, reg.kids_view.clone().unwrap_or_else(|| "children".into()))), reg.is_component_root || reg.parent.is_none())
+                (reg.catches.clone(), reg.provides.clone(), reg.kids.map(|k| (k, reg.kids_view.clone().unwrap_or_else(|| "children".into()))), reg.is_component_root || reg.parent.is_none(), reg.opaque)
             };
-            if catches.is_some() || !provides.is_empty() {
+            if opaque {
+                local.push(Step { f: Some(Catch::All), p: Some(Catch::All) });
+            } else if catches.is_some() || !provides.is_empty() {
                 local.push(Step { f: catches, p: if provides.is_empty() { None } else { Some(Catch::Set(provides)) } });
             }
             if let Some(((comp, site), view)) = kids {

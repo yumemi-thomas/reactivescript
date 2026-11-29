@@ -247,7 +247,25 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   `check_past_broken`, which `rxc check` calls too) and `ref/`
   (`loadModulesPastBroken`, which `bench/ref-check.ts` calls where the
   module that does not parse is not the entry): a sibling's own error was not
-  reported with the first. *Not covered:* a stand-in's type is `any` to the
+  reported with the first.
+
+  *Beneath a component that is not known (2026-11-29, ref/mutants M1, M2).*
+  What a stand-in component — or a tag that names no component, which is
+  `UNKNOWN_COMPONENT` once — provides, catches and renders is not known, so
+  nothing beneath it is said to escape it: its children are checked in a
+  region that discharges every failure and provides every context (they
+  were `CONTEXT_NOT_FOUND` at each part of a `<Dialog>` whose import an edit
+  had broken, M2); a component given to a stand-in fn (`createRoute({
+  component: Home })` with `createRoute` from `""`) is checked under a root
+  of that kind, not MO-11s's cautious one (M1: `UNHANDLED_FAILURE`,
+  `CONTEXT_NOT_FOUND` at each page); and a component whose view applies one
+  that is not known may render its own children through it (`<Outlet />`
+  from `""`), so the host view's nesting is not `NESTED_NOT_RENDERED` (M1).
+  The children are still checked — a read, a write, an `UNBOUND` beneath it
+  is reported as anywhere — only what the unknown component would have
+  supplied is not asked. `ref/mutants/findings.json` M1, M2 (both checkers;
+  each fails on the checkers before this paragraph); `ref/mutants`'s list
+  of failures is empty. *Not covered:* a stand-in's type is `any` to the
   checker as to TypeScript, so what the importer does with it is checked
   again only once the module gives the name. `ref/broken/` holds it on every
   surface (eight cases × seven: `rxc check`, `--json`, `rxc app`, the Vite
