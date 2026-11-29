@@ -287,7 +287,7 @@ const cycQuiet = cycRun();
 check("...and two that import each other with nothing else wrong fail per module too (MODULE_CYCLE on each, at its import)", cycQuiet.status !== 0 && /a\.rx:1:1 - error MODULE_CYCLE/.test(cycQuiet.out) && /b\.rx:1:1 - error MODULE_CYCLE/.test(cycQuiet.out), cycQuiet);
 fs.writeFileSync(path.join(cyc, "a.rx"), 'import { B } from "./b.rx"\nexport component A() {\n  source n := 0\n  shown = [1].map(k => { n := k; k })\n  <p>{shown}</p> <B />\n}\n');
 const cycWhole = cycRun("--rx-whole-program");
-check("...and --rx-whole-program checks them too, from a cycle's root (no entry is imported by none)", cycWhole.status !== 0 && /a\.rx:4:3 - error REACTIVE_WRITE_IN_OWNED_SCOPE/.test(cycWhole.out) && /error MODULE_CYCLE/.test(cycWhole.out), cycWhole);
+check("...and --rx-whole-program checks them too, from a cycle's root (no entry is imported by none), on the closure that writes (spec/99)", cycWhole.status !== 0 && /a\.rx:4:19 - error REACTIVE_WRITE_IN_OWNED_SCOPE/.test(cycWhole.out) && /error MODULE_CYCLE/.test(cycWhole.out), cycWhole);
 fs.rmSync(cyc, { recursive: true });
 
 // MO-8f, MO-8j, TY-6 follow the declarations the compiler consumed, wherever they are, and only those: an entry that
