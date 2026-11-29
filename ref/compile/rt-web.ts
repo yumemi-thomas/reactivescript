@@ -225,9 +225,11 @@ function copyOf(v: any, seen: Map<object, unknown>): unknown {
 }
 /** MO-10i (2026-11-22): what a JS fn is lent of a draft: a copy — and in a development build (Solid's `DEV`) one that
  *  refuses to be changed, saying why. A change made to it would be made to the copy, and lost without a word. */
-function lent(v: unknown, to: string): unknown {
+function lent(v: unknown, to: string, state = false): unknown {
   if (!DEV || v === null || typeof v !== "object") return v;
-  const refuse = (): never => { throw new Error(`${to}(…) changed what it was given: a copy of a draft, so the change would be lost. If ${to} is meant to change the draft in place, declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`), and it is given the draft itself; if it needs a value of its own to change, pass one (\`${to}([...d.items])\`). (MO-10i)`); };
+  const refuse = (): never => { throw new Error(state
+    ? `${to}(…) changed what it was given: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`), or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater (MO-10i)`
+    : `${to}(…) changed what it was given: a copy of a draft, so the change would be lost. If ${to} is meant to change the draft in place, declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`), and it is given the draft itself; if it needs a value of its own to change, pass one (\`${to}([...d.items])\`). (MO-10i)`); };
   const seen = new WeakMap<object, unknown>();
   const wrap = (x: any): any => {
     if (x === null || typeof x !== "object") return x;
@@ -434,6 +436,10 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
      *  library's own object, which it may take back when its callback returns (`copyOf`). */
     copy: (v: unknown): unknown => copyOf(v, new Map()),
     lend: (v: unknown, to: string): unknown => lent(copyOf(v, new Map()), to),
+    /** MO-10i (2026-11-29): a source's value (or a prop's) given to a JS fn whose parameter is not `draft`: itself — it is
+     *  read, not copied — and in a development build behind the same guard, which refuses a change, naming the fn: the
+     *  store's own object reached the helper, and Solid dropped its change in place (newcomer test 2, entry 8). */
+    lendState: (v: unknown, to: string): unknown => lent(v, to, true),
     deferred: (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc,
     /** `x key k = e` (ST-4): a keyed projection. */
     keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => { const rows = unkeyed(fn()); oneKeyEach(name, key, rows); return rows; }) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; },   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key

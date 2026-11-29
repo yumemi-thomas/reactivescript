@@ -651,6 +651,13 @@ class Gen {
     let r = f.o; while (r.k === "member" || r.k === "index") r = r.o;
     if (r.k !== "id") return false; const b = env.lookup(r.name); return !!b && (!!b.jsFn || !!b.inst);
   }
+  /** MO-10i (2026-11-29): a read of the program's state as a whole value — a source by its name or a path below it, or a
+   *  path of the props — which only a write changes. The crate's `state_read`. */
+  private stateRead(e: Expr, env: Env): boolean {
+    if (e.k === "id") return env.lookup(e.name)?.kind === "src";
+    if (e.k !== "member" && e.k !== "index") return false;
+    return (e.o.k === "id" && e.o.name === "props") || this.stateRead(e.o, env);
+  }
   /** MO-10i: a place of a draft: its name, or a path below it (no call). */
   private draftPlace(e: Expr, env: Env): boolean {
     if (e.k === "id") return !!env.lookup(e.name)?.draft;
@@ -670,6 +677,10 @@ class Gen {
    *  or consumed by an operator that makes a primitive of it (`raw`). */
   expr(e: Expr, env: Env, ctx: Ctx): string {
     const x0 = this.expr0(e, env, ctx), x = this.kept.has(e) ? `__rt.kept(${x0})` : x0;
+    // MO-10i (2026-11-29): a source's value, or a prop's, given to a JS fn whose parameter is not `draft` is lent as it is,
+    // behind the development build's guard (`__rt.lendState`): the store's own object reached the helper, and Solid
+    // dropped what it changed in place
+    if (!this.raw.has(e) && this.lent.has(e) && this.stateRead(e, env)) return `__rt.lendState(${x}, ${JSON.stringify(this.lent.get(e))})`;
     if (this.raw.has(e) || !this.draftChain(e, env)) return x;
     // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be changed: a
     // change to it would be lost, MO-10i); its `draft` parameters are given the draft itself (`raw`)

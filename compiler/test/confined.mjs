@@ -109,6 +109,19 @@ refused("a closure in a forEach callback that names the row later", "DRAFT_ESCAP
   }
 }
 
+{ // MO-10i (2026-11-29): a JS fn whose parameter is not `draft`, given a source's value: the store's own object reached the
+  // helper, and Solid dropped what it changed in place, in silence but for its own warning (newcomer test 2, entry 8). It
+  // is lent behind the same guard: in a development build the change is an error that names the fn and the fix
+  const h = accepted("a JS fn whose parameter is not `draft`, given a source's list in a handler", `export default component App() {\n  source xs := [{ n: 0 }, { n: 1 }]\n  <button class="b" onClick={() => { reverseIt(xs) }}>{xs.map(x => x.n).join(",")}</button>\n}\n`);
+  if (h) {
+    const base = await h.serve(); const page = await h.open(base);
+    await page.click(".b"); await new Promise(r => setTimeout(r, 200));
+    check("…changing a source's value in place is an error in a development build, naming the fn and the write to make", h.problems.some(p => /reverseIt\(…\) changed what it was given: the value of a source/.test(p) && /changes only by a write, `:=`/.test(p)), h.problems);
+    check("…and the list is as it was", (await h.text(page, ".b")) === "0,1", await h.text(page, ".b"));
+    await h.close();
+  }
+}
+
 // ---------------------------------------------------------------- RFC 14, RFC 34: what is read once
 const clock = body => `export default component App() {\n  source n := 0\n  clock = makeClock()\n${body}\n  <button class="b" onClick={() => { n := n + 1 }}>add</button>\n}\n`;
 refused("a closure kept in a record, read under a kept peek", "SNAPSHOT_KEPT", clock("  box = { read: () => n }\n  result = peek box.read()\n  <p>{result}</p>"));

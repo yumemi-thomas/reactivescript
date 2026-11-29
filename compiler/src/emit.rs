@@ -2068,6 +2068,15 @@ impl<'p> Gen<'p> {
             _ => false,
         }
     }
+    /// MO-10i (2026-11-29): a read of the program's state as a whole value — a source by its name or a path below it, or a
+    /// path of the props — which only a write changes. `ref/compile/emit.ts` `stateRead`.
+    fn state_read(&self, e: &Expr, env: Env) -> bool {
+        match &e.k {
+            ExprKind::Id(n) => self.lookup(env, n).is_some_and(|b| b.kind == Kind::Src),
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => matches!(&o.k, ExprKind::Id(n) if n == "props") || self.state_read(o, env),
+            _ => false,
+        }
+    }
     /// MO-10i: a place of a draft: its name, or a path below it (no call).
     fn draft_place(&self, e: &Expr, env: Env) -> bool {
         match &e.k {
@@ -2103,6 +2112,14 @@ impl<'p> Gen<'p> {
         let mut x = self.expr0(e, env, ctx)?;
         if self.kept.contains(&(e.id())) {
             x = rtc("kept", vec![x]);
+        }
+        // MO-10i (2026-11-29): a source's value, or a prop's, given to a JS fn whose parameter is not `draft` is lent as it
+        // is, behind the development build's guard (`__rt.lendState`): the store's own object reached the helper, and Solid
+        // dropped what it changed in place
+        if !self.raw.contains(&(e.id())) && self.state_read(e, env) {
+            if let Some(to) = self.lent.get(&(e.id())) {
+                return Ok(rtc("lendState", vec![x, str(to.clone())]));
+            }
         }
         if !self.raw.contains(&(e.id())) && self.draft_chain(e, env) {
             // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be
