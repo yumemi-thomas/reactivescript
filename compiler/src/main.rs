@@ -292,16 +292,16 @@ fn lower_one(r: &Value) -> String {
 /// A parse error as `rxc check` prints a diagnostic: `file:line:column: error CODE [rule] message`, the message without the
 /// `file: line n:` it carries.
 fn parse_error_text(f: &str, e: &reactivescript::parse::ParseError) -> String {
-    let v = parse_error_json(f, e);
+    let d = parse_error_json(f, e);
     let msg = serve::parse_message(e);
-    let at = match (v["range"]["start"]["line"].as_i64(), v["range"]["start"]["column"].as_i64()) {
-        (Some(l), Some(c)) => format!("{}:{}", l, c + 1),
-        _ => "1".into(),
+    let at = match &d.range {
+        Some(r) => format!("{}:{}", r.start.0, r.start.1 + 1),
+        None => "1".into(),
     };
-    format!("{}:{}: error {} [{}] {}", v["file"].as_str().unwrap_or(f), at, e.3, v["rule"].as_str().unwrap_or("07"), msg)
+    format!("{}:{}: error {} [{}] {}", d.file, at, e.3, d.rule, msg)
 }
 /// A parse error as `serve::Diagnostics` writes a diagnostic: from where the parser stopped to the end of that line.
-fn parse_error_json(f: &str, e: &reactivescript::parse::ParseError) -> Value {
+fn parse_error_json(f: &str, e: &reactivescript::parse::ParseError) -> serve::Diag {
     let file = e.2.clone().unwrap_or_else(|| abs(f));
     let src = read_disk(&file);
     serve::parse_error_in(&file, e, src.as_deref())
@@ -378,9 +378,9 @@ fn main() {
                 let Ok(line) = line else { break };
                 let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
                 let method = req["method"].as_str().unwrap_or_default();
-                let result = std::panic::catch_unwind(|| serve::request(method, &req["params"], &read_disk)).unwrap_or_else(|_| json!({ "error": "panic" }));
+                let result = std::panic::catch_unwind(|| serve::request(method, &req["params"], &read_disk)).unwrap_or_else(|_| "{\"error\":\"panic\"}".into());
                 let mut o = stdout.lock();
-                let _ = writeln!(o, "{}", json!({ "id": req["id"], "result": result }));
+                let _ = writeln!(o, "{{\"id\":{},\"result\":{result}}}", req["id"]);
                 let _ = o.flush();
             }
         }
@@ -462,15 +462,15 @@ fn main() {
         "check" | "model" => {
             let mut bad = 0;
             let as_json = cmd == "check" && args.iter().any(|a| a == "--json");
-            let mut found: Vec<Value> = vec![];
-            let mut advice: Vec<Value> = vec![];
+            let mut found: Vec<serve::Diag> = vec![];
+            let mut advice: Vec<serve::Diag> = vec![];
             for f in args[1..].iter().enumerate().filter(|(i, a)| !a.starts_with("--") && args[*i] != "--host").map(|(_, a)| a) {
                 // a file that is not there is an error, not an empty program that checks
                 if read_disk(&abs(f)).is_none() {
                     bad += 1;
                     let msg = format!("no module {f}: the file does not exist or cannot be read");
                     if as_json {
-                        found.push(json!({ "file": abs(f), "line": 0, "code": "MODULE_NOT_FOUND", "rule": "MO-6", "msg": msg }));
+                        found.push(serve::Diag::not_found(abs(f), "MODULE_NOT_FOUND", "MO-6", msg));
                     } else {
                         eprintln!("{f}: error MODULE_NOT_FOUND [MO-6] {msg}");
                     }
@@ -548,7 +548,16 @@ fn main() {
                 }
             }
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&json!({ "diagnostics": found, "advice": advice })).unwrap());
+                let mut j = Json::pretty();
+                j.obj();
+                for (k, ds) in [("diagnostics", &found), ("advice", &advice)] {
+                    j.key(k);
+                    j.arr();
+                    ds.iter().for_each(|d| d.write(&mut j));
+                    j.end();
+                }
+                j.end();
+                println!("{}", j.finish());
             }
             std::process::exit(if bad > 0 { 1 } else { 0 });
         }

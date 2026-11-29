@@ -1,19 +1,81 @@
 //! `rxc serve`'s requests (spec/11 CP-8e), for a language server: the native binary answers them a line at a time, the
 //! WebAssembly build (`wasm.rs`) a call at a time, the same way. `disk` reads a file the editor does not have open.
+use crate::json::Json;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-/// One request: `analyze` (`{file, overlays, prelude}`) or `prelude`.
-pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
+/// One request: `analyze` (`{file, overlays, prelude}`) or `prelude`; its answer's JSON text.
+pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String {
     match method {
         "analyze" => analyze(params, disk),
-        "prelude" => json!(crate::project::PRELUDE),
-        "boundary" => boundary(params, disk),
-        "declaration" => declaration(params, disk),
+        "prelude" => crate::json::quote(crate::project::PRELUDE),
+        "boundary" => boundary(params, disk).to_string(),
+        "declaration" => declaration(params, disk).to_string(),
         // MO-8k: where a package import's declaration is found from `file` (null: none of the four places has one)
-        "rows" => rows(params, disk),
-        "lookup" => json!(crate::modules::declaration_for(params["file"].as_str().unwrap_or(""), params["spec"].as_str().unwrap_or(""), disk)),
-        _ => json!({ "error": "unknown method" }),
+        "rows" => rows(params, disk).to_string(),
+        "lookup" => crate::modules::declaration_for(params["file"].as_str().unwrap_or(""), params["spec"].as_str().unwrap_or(""), disk).map_or("null".into(), |f| crate::json::quote(&f)),
+        _ => "{\"error\":\"unknown method\"}".into(),
+    }
+}
+
+/// A diagnostic as an editor is given one: `{file, line, code, rule, message, range}` (a parse error's `line` after its
+/// `message`); `msg`, a message under that name as well, last.
+pub struct Diag {
+    pub file: String,
+    pub line: Option<i64>,
+    pub code: String,
+    pub rule: String,
+    pub message: Option<String>,
+    pub range: Option<Range>,
+    pub msg: Option<String>,
+    line_after: bool,
+}
+/// Where a diagnostic is: 1-based lines, 0-based columns in UTF-16 code units, and byte offsets.
+pub struct Range {
+    pub start: (usize, usize),
+    pub end: (usize, usize),
+    pub offsets: (usize, usize),
+}
+impl Diag {
+    /// `rxc check --json`'s for a file that is not there.
+    pub fn not_found(file: String, code: &str, rule: &str, msg: String) -> Self {
+        Diag { file, line: Some(0), code: code.into(), rule: rule.into(), message: None, range: None, msg: Some(msg), line_after: false }
+    }
+    pub fn write(&self, j: &mut Json) {
+        j.obj();
+        j.f_str("file", &self.file);
+        if !self.line_after {
+            if let Some(l) = self.line {
+                j.f_int("line", l);
+            }
+        }
+        j.f_str("code", &self.code);
+        j.f_str("rule", &self.rule);
+        j.f_ostr("message", self.message.as_deref());
+        if self.line_after {
+            if let Some(l) = self.line {
+                j.f_int("line", l);
+            }
+        }
+        if let Some(r) = &self.range {
+            j.key("range");
+            j.obj();
+            for (k, (l, c)) in [("start", r.start), ("end", r.end)] {
+                j.key(k);
+                j.obj();
+                j.f_int("line", l);
+                j.f_int("column", c);
+                j.end();
+            }
+            j.key("offsets");
+            j.arr();
+            j.int(r.offsets.0);
+            j.int(r.offsets.1);
+            j.end();
+            j.end();
+        }
+        j.f_ostr("msg", self.msg.as_deref());
+        j.end();
     }
 }
 
@@ -27,22 +89,21 @@ impl<'a> Diagnostics<'a> {
     pub fn new(set: &'a crate::modules::ModuleSet) -> Self {
         Diagnostics { set, ranges: HashMap::new() }
     }
-    pub fn json(&mut self, d: &crate::check::Diagnostic) -> Value {
+    pub fn json(&mut self, d: &crate::check::Diagnostic) -> Diag {
         let set = self.set;
         let file = d.file.clone().unwrap_or_else(|| set.entry.clone());
-        let mut v = json!({ "file": file, "line": d.line, "code": d.code, "rule": d.rule, "message": d.msg });
+        let mut range = None;
         if let (Some(src), Some(p)) = (set.sources.get(&file), set.programs.get(&file)) {
-            let ranges = self.ranges.entry(file).or_insert_with(|| crate::spans::Ranges::new(src, p));
+            let ranges = self.ranges.entry(file.clone()).or_insert_with(|| crate::spans::Ranges::new(src, p));
             if let Some(r) = ranges.of(d.line.max(1) as usize) {
-                v["range"] = range_json(&ranges.lines, r.start as usize, r.end as usize);
+                range = Some(range_of(&ranges.lines, r.start as usize, r.end as usize));
             }
         }
-        v
+        Diag { file, line: Some(d.line), code: d.code.clone(), rule: d.rule.clone(), message: Some(d.msg.clone()), range, msg: None, line_after: false }
     }
 }
-fn range_json(lines: &crate::spans::Lines, start: usize, end: usize) -> Value {
-    let ((l0, c0), (l1, c1)) = (lines.line_col(start), lines.line_col(end));
-    json!({ "start": { "line": l0, "column": c0 }, "end": { "line": l1, "column": c1 }, "offsets": [start, end] })
+fn range_of(lines: &crate::spans::Lines, start: usize, end: usize) -> Range {
+    Range { start: lines.line_col(start), end: lines.line_col(end), offsets: (start, end) }
 }
 
 /// A parse error's message without the `file: line n:` it carries (the diagnostic's own fields say where).
@@ -50,19 +111,19 @@ pub fn parse_message(e: &crate::parse::ParseError) -> &str {
     e.0.split_once("line ").filter(|(pre, _)| pre.is_empty() || pre.ends_with(": ")).and_then(|(_, r)| r.split_once(": ")).map(|(_, m)| m).unwrap_or(&e.0)
 }
 
-pub fn parse_error_in(file: &str, e: &crate::parse::ParseError, src: Option<&str>) -> Value {
+pub fn parse_error_in(file: &str, e: &crate::parse::ParseError, src: Option<&str>) -> Diag {
     parse_error_at(file, e, src.map(crate::spans::Lines::new).as_ref())
 }
-fn parse_error_at(file: &str, e: &crate::parse::ParseError, lines: Option<&crate::spans::Lines>) -> Value {
+fn parse_error_at(file: &str, e: &crate::parse::ParseError, lines: Option<&crate::spans::Lines>) -> Diag {
     static RULE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b([A-Z]+-\d+[a-z]?)\b").unwrap());
     let rule = RULE.captures(&e.0).map(|c| c[1].to_string()).unwrap_or_else(|| "07".into());
-    let mut v = json!({ "file": file, "code": e.3, "rule": rule, "message": parse_message(e) });
+    let mut d = Diag { file: file.into(), line: None, code: e.3.to_string(), rule, message: Some(parse_message(e).to_string()), range: None, msg: None, line_after: true };
     if let (Some(at), Some(lines)) = (e.1, lines) {
         let (at, end) = lines.rest(at);
-        v["line"] = json!(lines.line(at));
-        v["range"] = range_json(lines, at, end);
+        d.line = Some(lines.line(at) as i64);
+        d.range = Some(range_of(lines, at, end));
     }
-    v
+    d
 }
 
 /// UTF-16 offsets of a text's byte offsets (what JavaScript strings, Volar and LSP index by).
@@ -82,26 +143,56 @@ pub fn utf16_index(s: &str) -> Vec<u32> {
 /// `rxc serve`, one request: `{file, overlays: {path: text}, prelude}` — the file loaded (and its imports) as an editor
 /// has them, recovering (CP-8e); its projection with mappings in UTF-16 offsets, and its diagnostics: the parse's, else
 /// the checker's.
-pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
+pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String {
     let file = params["file"].as_str().unwrap_or_default().to_string();
     let overlays: HashMap<String, String> = params["overlays"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
     let read = |p: &str| overlays.get(p).cloned().or_else(|| disk(p));
+    let mut j = Json::new();
+    j.obj();
     let set = match crate::modules::load_modules_recovering(&file, &read) {
         Ok(s) => s,
         Err(e) => {
             let src = e.2.as_deref().and_then(|f| read(f));
-            return json!({ "diagnostics": [parse_error_in(e.2.as_deref().unwrap_or(&file), &e, src.as_deref())] });
+            j.key("diagnostics");
+            j.arr();
+            parse_error_in(e.2.as_deref().unwrap_or(&file), &e, src.as_deref()).write(&mut j);
+            j.end();
+            j.end();
+            return j.finish();
         }
     };
     let src = set.sources.get(&file).cloned().unwrap_or_default();
     let prelude = params["prelude"].as_str();
-    let mut out = json!({ "code": null, "mappings": [] });
-    if let Some(p) = crate::project::project_modules_with(&set, prelude).into_iter().find(|p| p.rx == file) {
-        let (gi, si) = (utf16_index(&p.code), utf16_index(&src));
-        let maps: Vec<[u32; 3]> = p.mappings.iter().map(|m| [gi[m.gen as usize], si[m.src as usize], si[(m.src + m.len) as usize] - si[m.src as usize]]).collect();
-        let u = |i: &[u32], a: u32, n: u32| [i[a as usize], i[(a + n) as usize] - i[a as usize]];
-        let ranges: Vec<[u32; 4]> = p.ranges.iter().map(|r| { let (g, s) = (u(&gi, r.gen, r.glen), u(&si, r.src, r.len)); [g[0], g[1], s[0], s[1]] }).collect();
-        out = json!({ "code": p.code, "mappings": maps, "ranges": ranges });
+    match crate::project::project_modules_with(&set, prelude).into_iter().find(|p| p.rx == file) {
+        Some(p) => {
+            let (gi, si) = (utf16_index(&p.code), utf16_index(&src));
+            let u = |i: &[u32], a: u32, n: u32| [i[a as usize], i[(a + n) as usize] - i[a as usize]];
+            j.f_str("code", &p.code);
+            j.key("mappings");
+            j.arr();
+            for m in &p.mappings {
+                j.arr();
+                [gi[m.gen as usize], si[m.src as usize], si[(m.src + m.len) as usize] - si[m.src as usize]].iter().for_each(|n| j.int(n));
+                j.end();
+            }
+            j.end();
+            j.key("ranges");
+            j.arr();
+            for r in &p.ranges {
+                let (g, s) = (u(&gi, r.gen, r.glen), u(&si, r.src, r.len));
+                j.arr();
+                [g[0], g[1], s[0], s[1]].iter().for_each(|n| j.int(n));
+                j.end();
+            }
+            j.end();
+        }
+        None => {
+            j.key("code");
+            j.null();
+            j.key("mappings");
+            j.arr();
+            j.end();
+        }
     }
     // `whole` (E-5a): the loaded modules checked as the whole program, `hosts` the modules a JS host imports with ?rx-lib
     // (as a build is checked, `app.rs`); `all`: every loaded module's diagnostics, not only the file's (`rx-tsc
@@ -110,7 +201,7 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     let hosts: Vec<String> = params["hosts"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(|h| h.replace('\\', "/"))).collect()).unwrap_or_default();
     let hosts = crate::modules::hosts_as_keys(&set, &hosts);
     let mut ranges = Diagnostics::new(&set);
-    let own: Vec<Value> = if set.parse_errors.iter().any(|e| all || e.2.as_deref() == Some(file.as_str())) {
+    let mut own: Vec<Diag> = if set.parse_errors.iter().any(|e| all || e.2.as_deref() == Some(file.as_str())) {
         let mut lines: HashMap<&str, crate::spans::Lines> = HashMap::new();
         set.parse_errors
             .iter()
@@ -122,13 +213,12 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
             })
             .collect()
     } else {
-        crate::check::check_modules_hosts(&set, params["spa"].as_bool().unwrap_or(false), params["whole"].as_bool().unwrap_or(false), &hosts).diags.iter().map(|d| ranges.json(d)).filter(|d| all || d["file"] == json!(file)).collect()
+        crate::check::check_modules_hosts(&set, params["spa"].as_bool().unwrap_or(false), params["whole"].as_bool().unwrap_or(false), &hosts).diags.iter().map(|d| ranges.json(d)).filter(|d| all || d.file == file).collect()
     };
     // MO-5, per module: a cycle is found where it closes, so its diagnostic sits on the import that closes it — in another
     // module than the one an editor (or per-module rx-tsc) analyses, which then passed in silence. Each module on the
     // cycle has it, at its own import that goes on around it.
-    let mut own = own;
-    if !all && !own.iter().any(|d| d["code"] == json!("MODULE_CYCLE")) {
+    if !all && !own.iter().any(|d| d.code == "MODULE_CYCLE") {
         for d in set.diags.iter().filter(|d| d.code == "MODULE_CYCLE" && d.file.as_deref() != Some(file.as_str())) {
             let chain: Vec<&str> = d.msg.split(": modules may not").next().unwrap_or_default().split(" → ").collect();
             let Some(i) = chain.iter().position(|m| *m == file) else { continue };
@@ -143,24 +233,37 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
             break;
         }
     }
-    out["diagnostics"] = json!(own);
-    out["modules"] = json!(set.order);
+    j.key("diagnostics");
+    j.arr();
+    own.iter().for_each(|d| d.write(&mut j));
+    j.end();
+    j.f_strs("modules", &set.order);
     // MO-8f, MO-8j, TY-6: the declarations this load consumed, each with its importer and the import's text
-    let mut uses: Vec<Value> = set.declaration_uses.iter().map(|u| json!({ "file": u.declaration, "importer": u.importer, "spec": u.spec })).collect();
+    let mut uses: Vec<(&str, &str, &str)> = set.declaration_uses.iter().map(|u| (u.declaration.as_str(), u.importer.as_str(), u.spec.as_str())).collect();
     // MO-14e: the host declaration this program is under is a declaration it is checked by — and what that declaration
     // imports from JavaScript (MO-14f) is consumed through it, by the declaration's own place
-    if let Some(h) = &set.host {
-        out["host"] = json!(h.file);
-        let own = format!("{}.host.d.rx", h.file);
-        for u in h.set.declaration_uses.iter().filter(|u| u.importer == h.entry && u.declaration != own) {
-            let v = json!({ "file": u.declaration, "importer": h.file, "spec": u.spec });
+    let own_decl = set.host.as_ref().map(|h| format!("{}.host.d.rx", h.file));
+    if let (Some(h), Some(own)) = (&set.host, &own_decl) {
+        j.f_str("host", &h.file);
+        for u in h.set.declaration_uses.iter().filter(|u| u.importer == h.entry && u.declaration != *own) {
+            let v = (u.declaration.as_str(), h.file.as_str(), u.spec.as_str());
             if !uses.contains(&v) {
                 uses.push(v);
             }
         }
     }
-    out["declarations"] = json!(uses);
-    out
+    j.key("declarations");
+    j.arr();
+    for (file, importer, spec) in uses {
+        j.obj();
+        j.f_str("file", file);
+        j.f_str("importer", importer);
+        j.f_str("spec", spec);
+        j.end();
+    }
+    j.end();
+    j.end();
+    j.finish()
 }
 
 

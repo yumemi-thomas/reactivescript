@@ -48,7 +48,7 @@
     "parse.rs": 5702,
     "project.rs": 1892,
     "scope.rs": 543,
-    "serve.rs": 412,
+    "serve.rs": 515,
     "signature.rs": 945,
     "spans.rs": 496,
     "wasm.rs": 54

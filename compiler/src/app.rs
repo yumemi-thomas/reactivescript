@@ -161,10 +161,10 @@ pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, libra
                 // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
                 let file = e.2.clone().unwrap_or_else(|| entry.to_string());
                 let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
-                d["msg"] = serde_json::json!(crate::serve::parse_message(&e));
+                d.msg = Some(crate::serve::parse_message(&e).to_string());
                 j.key("diagnostics");
                 j.arr();
-                j.raw(&d.to_string());
+                d.write(&mut j);
                 return j.end();
             }
         };
