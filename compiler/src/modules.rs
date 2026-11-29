@@ -2964,7 +2964,7 @@ mod tests {
         // the loader names each mention by its row: the callee is the name `toaster.show`; a method with no row stays a member
         {
             let set = load(&app("  <button onClick={() => { toaster.show(Toaster); toaster.dismiss(1) }}>x</button>\n"));
-            let text = set.programs["/app/main.rx"].to_json().to_string();
+            let text = crate::json::program(&set.programs["/app/main.rx"]);
             assert_eq!([text.contains("{\"k\":\"id\",\"name\":\"toaster.show\"}"), text.contains("\"p\":\"dismiss\""), text.contains("\"p\":\"show\"")], [true, true, false]);
         }
         // the rows: one step from a `const` or a `fn` the same file declares

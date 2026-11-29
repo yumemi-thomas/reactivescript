@@ -5651,7 +5651,7 @@ mod recovering {
         // R4 (RFC 11): `}` inside a string, in a template literal type or as a type argument, is not a closer
         for (src, targs) in [("x = f<`k${\"}\"}` | T>(1)\n", "`k${\"}\"}` | T"), ("x = f<\"}\", T>(1)\n", "\"}\", T"), ("x = f<{ a: `${'}'}`; b: T }>(1)\n", "{ a: `${'}'}`; b: T }")] {
             let p = parse_program(src).expect("parses");
-            let json = serde_json::to_string(&p.to_json()).unwrap();
+            let json = crate::json::program(&p);
             assert!(json.contains(&format!("\"targs\":{}", serde_json::to_string(targs).unwrap())), "{src}: {json}");
         }
     }
@@ -5705,11 +5705,11 @@ mod recovering {
             assert!(parse_program(&format!("{src}\nexport default component App() {{\n  <p>x</p>\n}}\n")).is_ok(), "{src}");
         }
         for (src, targs) in [("x = f<T /* > */>(1)\n", "T /* > */"), ("x = f<T /* don't */>(1)\n", "T /* don't */"), ("x = f<T // >\n>(1)\n", "T // >")] {
-            let json = serde_json::to_string(&parse_program(src).expect(src).to_json()).unwrap();
+            let json = crate::json::program(&parse_program(src).expect(src));
             assert!(json.contains(&format!("\"targs\":{}", serde_json::to_string(targs).unwrap())), "{src}: {json}");
         }
         // every name is a value's: compared, whatever a comment says
-        assert!(!serde_json::to_string(&parse_program("source a := 1\nsource b := 2\nsource c := 3\nx = a<b /* see Foo */>(c)\ny = a < b && /* it's */ c > (a)\n").expect("parses").to_json()).unwrap().contains("targs"));
+        assert!(!crate::json::program(&parse_program("source a := 1\nsource b := 2\nsource c := 3\nx = a<b /* see Foo */>(c)\ny = a < b && /* it's */ c > (a)\n").expect("parses")).contains("targs"));
     }
     /// Text that nothing closes is read once, and no deeper than the stack: 20,000 lines of each (a second each, were it
     /// quadratic, in an optimized build; the limit is for a slow machine).

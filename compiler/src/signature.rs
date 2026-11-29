@@ -174,12 +174,28 @@ impl Res {
         })
     }
     /// What `rx-lib` writes the module's JavaScript and its types from: `"io"`, `"ref"`, `"value"`, a record or a list of such.
-    pub fn json(&self) -> serde_json::Value {
+    pub fn write(&self, j: &mut crate::json::Json) {
         match self {
-            Res::Io => "io".into(),
-            Res::Leaf { reader, .. } => if *reader { "ref" } else { "value" }.into(),
-            Res::Rec(fs) => serde_json::Value::Object(fs.iter().map(|(k, r)| (k.clone(), r.json())).collect()),
-            Res::Arr(xs) => serde_json::Value::Array(xs.iter().map(Res::json).collect()),
+            Res::Io => j.str("io"),
+            Res::Leaf { reader, .. } => j.str(if *reader { "ref" } else { "value" }),
+            Res::Rec(fs) => {
+                // as a map collected from its fields: a key given twice keeps its first place and its last value
+                let mut m: IndexMap<&str, &Res> = IndexMap::new();
+                for (k, r) in fs {
+                    m.insert(k, r);
+                }
+                j.obj();
+                for (k, r) in m {
+                    j.key(k);
+                    r.write(j);
+                }
+                j.end();
+            }
+            Res::Arr(xs) => {
+                j.arr();
+                xs.iter().for_each(|x| x.write(j));
+                j.end();
+            }
         }
     }
 }

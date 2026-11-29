@@ -47,7 +47,8 @@ use reactivescript::project::{names_misplaced, project_modules, unverified, PREL
 use reactivescript::modules::{load_conformance, load_modules};
 use reactivescript::serve;
 use reactivescript::signature::print_signature;
-use serde_json::{json, Map, Value};
+use reactivescript::json::Json;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
@@ -63,120 +64,215 @@ fn load_request(r: &Value, entry: &str, read: &dyn Fn(&str) -> Option<String>) -
     if r["conformance"] == json!(true) { load_conformance(entry, read) } else { load_modules(entry, read) }
 }
 
-fn conform_one(r: &Value, entry: &str, files: &HashMap<String, String>, spa: bool, whole: bool, hosts: &[String]) -> Value {
+fn conform_one(r: &Value, entry: &str, files: &HashMap<String, String>, spa: bool, whole: bool, hosts: &[String]) -> String {
     let read = |p: &str| files.get(p).cloned();
     let set = match load_request(r, entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return error_json("error", &e.0),
     };
-    let mut asts = Map::new();
-    for p in &set.order {
-        asts.insert(p.clone(), set.programs[p].to_json());
-    }
+    let asts: Vec<String> = set.order.iter().map(|p| reactivescript::json::program(&set.programs[p])).collect();
     let checked = check_modules_hosts(&set, spa, whole, hosts); // 08 CN-3d: a client-only build where the request says so; E-5a: the whole program
-    let mut sigs = Map::new();
-    for p in &set.order {
-        sigs.insert(p.clone(), json!(print_signature(&checked.sigs[p])));
-    }
-    let mut models = Map::new();
-    for (p, m) in &checked.models {
-        models.insert(p.clone(), m.to_json());
-    }
-    let mut spans = Map::new();
+    let mut j = Json::new();
+    j.obj();
+    j.key("spans");
+    j.obj();
     for p in &set.order {
         let mut bad = reactivescript::spans::check_spans(&set.sources[p], &set.programs[p]);
         // CP-8e: on a program that parses, the editor's parse is the same parse, with nothing to recover from
         let (rp, errs) = reactivescript::parse::parse_program_recovering(&set.sources[p]);
         if !errs.is_empty() {
             bad.push(format!("the editor's parse recovered from {} error(s) in a program that parses: {}", errs.len(), errs[0].0));
-        } else if Some(rp.to_json()) != reactivescript::parse::parse_program(&set.sources[p]).ok().map(|x| x.to_json()) {
+        } else if reactivescript::parse::parse_program(&set.sources[p]).ok().is_none_or(|x| reactivescript::json::program(&x) != reactivescript::json::program(&rp)) {
             bad.push("the editor's parse gives another tree".into());
         }
         if !bad.is_empty() {
-            spans.insert(p.clone(), json!(bad));
+            j.f_strs(p, &bad);
         }
     }
-    json!({
-        "spans": spans,
-        "order": set.order,
-        "asts": asts,
-        "diags": checked.diags.iter().map(|d| d.to_json()).collect::<Vec<_>>(),
-        "advice": checked.advice.iter().map(|d| d.to_json()).collect::<Vec<_>>(),
-        "sigs": sigs,
-        "models": models,
-    })
+    j.end();
+    j.f_strs("order", &set.order);
+    j.key("asts");
+    j.obj();
+    for (p, ast) in set.order.iter().zip(&asts) {
+        j.key(p);
+        j.raw(ast);
+    }
+    j.end();
+    j.key("diags");
+    j.arr();
+    checked.diags.iter().for_each(|d| d.write(&mut j, None));
+    j.end();
+    j.key("advice");
+    j.arr();
+    checked.advice.iter().for_each(|d| d.write(&mut j, None));
+    j.end();
+    j.key("sigs");
+    j.obj();
+    for p in &set.order {
+        j.f_str(p, &print_signature(&checked.sigs[p]));
+    }
+    j.end();
+    j.key("models");
+    j.obj();
+    for (p, m) in &checked.models {
+        j.key(p);
+        m.write(&mut j, None);
+    }
+    j.end();
+    j.end();
+    j.finish()
+}
+/// `{ "<key>": "<msg>" }`.
+fn error_json(key: &str, msg: &str) -> String {
+    let mut j = Json::new();
+    j.obj();
+    j.f_str(key, msg);
+    j.end();
+    j.finish()
+}
+/// A request's answer (an object's text) with the request's `id` after what it holds, as `v["id"] = r["id"]` put it.
+fn with_id(answer: &str, r: &Value) -> String {
+    let id = serde_json::to_string(&r["id"]).expect("an id is JSON");
+    let body = answer.strip_suffix('}').expect("an answer is an object");
+    if body == "{" { format!("{{\"id\":{id}}}") } else { format!("{body},\"id\":{id}}}") }
+}
+fn panic_text(e: &(dyn std::any::Any + Send)) -> String {
+    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
 
 /// TY-1c: each module's projection with its mappings onto the `.rx` (CP-8), and how many of them fail to hold (none).
-fn project_one(r: &Value, entry: &str, files: &HashMap<String, String>) -> Value {
+fn project_one(r: &Value, entry: &str, files: &HashMap<String, String>) -> String {
     let read = |p: &str| files.get(p).cloned();
     let set = match load_request(r, entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return error_json("error", &e.0),
     };
-    projection_json(&set)
+    let mut j = Json::new();
+    projection_json(&mut j, &set, false);
+    j.finish()
 }
-fn projection_json(set: &reactivescript::modules::ModuleSet) -> Value {
-    let files: Vec<Value> = project_modules(set)
-        .iter()
-        .map(|p| {
-            let bad = set.sources.get(&p.rx).map(|src| unverified(p, src).len()).unwrap_or(0);
-            // CP-8: each name the occurrence the syntax tree says it is
-            let names = match (set.sources.get(&p.rx), set.programs.get(&p.rx)) {
-                (Some(src), Some(prog)) => Some(names_misplaced(p, prog, src)),
-                _ => None,
-            };
-            let (n, amb, own, mis) = names.map(|c| (c.names, c.ambiguous, c.own_ambiguous, c.misplaced.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>())).unwrap_or_default();
-            json!({ "path": p.path, "rx": p.rx, "code": p.code, "lines": p.lines, "mappings": p.mappings.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>(), "ranges": p.ranges.iter().map(|r| [r.gen, r.glen, r.src, r.len]).collect::<Vec<_>>(), "unverified": bad, "names": n, "ambiguous": amb, "own_ambiguous": own, "misplaced": mis })
-        })
-        .collect();
-    json!({ "files": files })
+/// `prelude`: the prelude's text after the files.
+fn projection_json(j: &mut Json, set: &reactivescript::modules::ModuleSet, prelude: bool) {
+    let triples = |j: &mut Json, k: &str, xs: &mut dyn Iterator<Item = [u32; 3]>| {
+        j.key(k);
+        j.arr();
+        for x in xs {
+            j.arr();
+            x.iter().for_each(|n| j.int(n));
+            j.end();
+        }
+        j.end();
+    };
+    j.obj();
+    j.key("files");
+    j.arr();
+    for p in project_modules(set).iter() {
+        let bad = set.sources.get(&p.rx).map(|src| unverified(p, src).len()).unwrap_or(0);
+        // CP-8: each name the occurrence the syntax tree says it is
+        let names = match (set.sources.get(&p.rx), set.programs.get(&p.rx)) {
+            (Some(src), Some(prog)) => Some(names_misplaced(p, prog, src)),
+            _ => None,
+        };
+        let (n, amb, own, mis) = names.map(|c| (c.names, c.ambiguous, c.own_ambiguous, c.misplaced.iter().map(|m| [m.gen, m.src, m.len]).collect::<Vec<_>>())).unwrap_or_default();
+        j.obj();
+        j.f_str("path", &p.path);
+        j.f_str("rx", &p.rx);
+        j.f_str("code", &p.code);
+        j.key("lines");
+        j.arr();
+        p.lines.iter().for_each(|l| j.int(l));
+        j.end();
+        triples(j, "mappings", &mut p.mappings.iter().map(|m| [m.gen, m.src, m.len]));
+        j.key("ranges");
+        j.arr();
+        for r in &p.ranges {
+            j.arr();
+            [r.gen, r.glen, r.src, r.len].iter().for_each(|n| j.int(n));
+            j.end();
+        }
+        j.end();
+        j.f_int("unverified", bad);
+        j.f_int("names", n);
+        j.f_int("ambiguous", amb);
+        j.f_int("own_ambiguous", own);
+        triples(j, "misplaced", &mut mis.into_iter());
+        j.end();
+    }
+    j.end();
+    if prelude {
+        j.f_str("prelude", PRELUDE);
+    }
+    j.end();
 }
 
-fn lower_one(r: &Value) -> Value {
+fn lower_one(r: &Value) -> String {
     let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
     let entry = r["entry"].as_str().unwrap();
     let read = |p: &str| files.get(p).cloned();
     let set = match load_request(r, entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return error_json("error", &e.0),
     };
     if !check_modules(&set, false).diags.is_empty() {
-        return json!({ "refused": true });
+        return "{\"refused\":true}".into();
     }
     // a handler row that does not parse runs nothing (ref/compile/run.ts)
     let extra: Vec<_> = r["extra"].as_array().map(|xs| xs.iter().map(|x| parse_stmts(x.as_str().unwrap()).unwrap_or_default()).collect()).unwrap_or_default();
     // 14 DEV-1a: `dev`, a development build's project root ("": module paths as they are)
     let out = match reactivescript::emit::compile_dev(&set, &extra, false, false, &Default::default(), r["dev"].as_str()) {
         Ok(o) => o,
-        Err(e) => return json!({ "compileError": e.0 }),
+        Err(e) => return error_json("compileError", &e.0),
     };
     let renderer = r["renderer"].as_str().unwrap_or("@solidjs/web");
     let with_maps = r["maps"].as_bool().unwrap_or(false);
-    let (mut mods, mut maps) = (Map::new(), Map::new());
+    let mut maps: Vec<(&String, Vec<(&str, String)>)> = vec![];
+    let mut j = Json::new();
+    j.obj();
+    j.f_str("entry", &out.entry);
+    j.f_str("css", &out.css);
+    j.key("files");
+    j.obj();
     for (name, module) in &out.files {
         let path = &out.paths[name];
         let rx = with_maps.then(|| (path.as_str(), files.get(path).map(|s| s.as_str()).unwrap_or("")));
-        let (mut t, mut m) = (Map::new(), Map::new());
+        let mut m = vec![];
+        j.key(name);
+        j.obj();
         for (k, target, module_name) in [("universal", Target::Universal, renderer), ("dom", Target::Dom, "@solidjs/web"), ("ssr", Target::Ssr, "@solidjs/web")] {
-            t.insert(k.into(), match lower_view(module, name, target, module_name, rx) {
+            j.key(k);
+            match lower_view(module, name, target, module_name, rx) {
                 Ok(l) => {
                     if let Some(map) = l.map {
-                        m.insert(k.into(), json!(map));
+                        m.push((k, map));
                     }
-                    json!(l.code)
+                    j.str(&l.code);
                 }
-                Err(e) => json!({ "error": e }),
-            });
+                Err(e) => {
+                    j.obj();
+                    j.f_str("error", &e);
+                    j.end();
+                }
+            }
         }
-        mods.insert(name.clone(), Value::Object(t));
-        maps.insert(name.clone(), Value::Object(m));
+        j.end();
+        maps.push((name, m));
     }
-    let mut v = json!({ "entry": out.entry, "css": out.css, "files": mods });
+    j.end();
     if with_maps {
-        v["maps"] = Value::Object(maps);
+        j.key("maps");
+        j.obj();
+        for (name, m) in maps {
+            j.key(name);
+            j.obj();
+            for (k, map) in m {
+                j.f_str(k, &map);
+            }
+            j.end();
+        }
+        j.end();
     }
-    v
+    j.end();
+    j.finish()
 }
 
 /// A parse error as `rxc check` prints a diagnostic: `file:line:column: error CODE [rule] message`, the message without the
@@ -220,7 +316,7 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files}]");
-            let out: Vec<Value> = req
+            let out: Vec<String> = req
                 .iter()
                 .map(|r| {
                     let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
@@ -228,15 +324,11 @@ fn main() {
                     let spa = r["spa"].as_bool().unwrap_or(false);
                     let whole = r["whole"].as_bool().unwrap_or(false);
                     let hosts: Vec<String> = r["hosts"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                    let mut v = std::panic::catch_unwind(|| conform_one(r, entry, &files, spa, whole, &hosts)).unwrap_or_else(|e| {
-                        let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
-                        json!({ "panic": msg })
-                    });
-                    v["id"] = r["id"].clone();
-                    v
+                    let v = std::panic::catch_unwind(|| conform_one(r, entry, &files, spa, whole, &hosts)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e)));
+                    with_id(&v, r)
                 })
                 .collect();
-            println!("{}", serde_json::to_string(&out).unwrap());
+            println!("[{}]", out.join(","));
         }
         // CP-8g: the content mapper's store, and the mapper itself (mapper.rs)
         "project" if args.get(1).map(String::as_str) == Some("--store") => {
@@ -252,16 +344,15 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files}]");
-            let out: Vec<Value> = req
+            let out: Vec<String> = req
                 .iter()
                 .map(|r| {
                     let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
-                    let mut v = std::panic::catch_unwind(|| project_one(r, r["entry"].as_str().unwrap(), &files)).unwrap_or_else(|_| json!({ "panic": true }));
-                    v["id"] = r["id"].clone();
-                    v
+                    let v = std::panic::catch_unwind(|| project_one(r, r["entry"].as_str().unwrap(), &files)).unwrap_or_else(|_| "{\"panic\":true}".into());
+                    with_id(&v, r)
                 })
                 .collect();
-            println!("{}", serde_json::to_string(&json!({ "prelude": PRELUDE, "programs": out })).unwrap());
+            println!("{{\"prelude\":{},\"programs\":[{}]}}", reactivescript::json::quote(PRELUDE), out.join(","));
         }
         "project" => {
             let set = match load_modules(&abs(&args[1]), &read_disk) {
@@ -271,9 +362,9 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let mut v = projection_json(&set);
-            v["prelude"] = json!(PRELUDE);
-            println!("{}", serde_json::to_string_pretty(&v).unwrap());
+            let mut j = Json::pretty();
+            projection_json(&mut j, &set, true);
+            println!("{}", j.finish());
         }
         "serve" => {
             // one JSON request a line on stdin, `{id, method, params}`; one response a line, `{id, result}`
@@ -293,18 +384,14 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files, extra, renderer}]");
-            let out: Vec<Value> = req
+            let out: Vec<String> = req
                 .iter()
                 .map(|r| {
-                    let mut v = std::panic::catch_unwind(|| lower_one(r)).unwrap_or_else(|e| {
-                        let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
-                        json!({ "panic": msg })
-                    });
-                    v["id"] = r["id"].clone();
-                    v
+                    let v = std::panic::catch_unwind(|| lower_one(r)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e)));
+                    with_id(&v, r)
                 })
                 .collect();
-            println!("{}", serde_json::to_string(&out).unwrap());
+            println!("[{}]", out.join(","));
         }
         "compile" => {
             let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
@@ -373,7 +460,7 @@ fn main() {
             let unchecked = args.iter().any(|a| a == "--unchecked");   // MO-14g: for the tool that asks a router's module for its routes
             // CP-4d: a route-only module of the entry, its records named (`--pick route`)
             let pick: Vec<String> = opt("--pick").map(|p| p.split(',').map(String::from).collect()).unwrap_or_default();
-            println!("{}", serde_json::to_string(&app::app_full(&abs(file), target, &module_name, spa, library || !pick.is_empty(), false, &[], unchecked, dev_root(&args).as_deref(), &pick)).unwrap());
+            println!("{}", app::app_full(&abs(file), target, &module_name, spa, library || !pick.is_empty(), false, &[], unchecked, dev_root(&args).as_deref(), &pick));
         }
         "check" | "model" => {
             let mut bad = 0;
@@ -452,16 +539,13 @@ fn main() {
                 }
                 if cmd == "model" {
                     let cwd = std::env::current_dir().map(|p| p.to_string_lossy().into_owned() + "/").unwrap_or_default();
-                    let ms: Vec<Value> = set
-                        .order
-                        .iter()
-                        .map(|p| {
-                            let mut m = checked.models[p].to_json();
-                            m["file"] = json!(p.replacen(&cwd, "", 1));
-                            m
-                        })
-                        .collect();
-                    println!("{}", serde_json::to_string_pretty(&ms).unwrap());
+                    let mut j = Json::pretty();
+                    j.arr();
+                    for p in &set.order {
+                        checked.models[p].write(&mut j, Some(&p.replacen(&cwd, "", 1)));
+                    }
+                    j.end();
+                    println!("{}", j.finish());
                 } else if checked.diags.is_empty() && broken.is_empty() && !as_json {
                     println!("{}: ok", f);
                 }

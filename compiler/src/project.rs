@@ -185,10 +185,12 @@ fn j(l: &Lit) -> String {
         Lit::Num(n) if !n.is_finite() => return "(1 / 0)".into(),
         _ => {}
     }
-    match crate::ast::lit_json(l) {
-        None => "undefined".into(),
-        Some(v) => serde_json::to_string(&v).unwrap(),
+    if matches!(l, Lit::Undefined) {
+        return "undefined".into();
     }
+    let mut j = crate::json::Json::new();
+    crate::json::lit(&mut j, l);
+    j.finish()
 }
 fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap()

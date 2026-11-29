@@ -2,7 +2,6 @@
 //! declaration's shape (a hash of its AST), what the browser's runtime carries a source's value by across a hot replacement
 //! (DEV-3); each element of a component, its site (DEV-8a), what an instance is placed by. `ref/compile/devkeys.ts` is the same walk; `ref/crate.ts --lower --dev` holds the two to the same pairs.
 use crate::ast::{Decl, IdMap, Markup, MarkupKind, Program};
-use serde_json::Value;
 use std::collections::HashMap;
 
 /// DEV-2a: the module's part of a key — its path relative to `root` (POSIX), or the path as it is when `root` is empty or
@@ -55,7 +54,7 @@ impl Walk<'_> {
             match d {
                 Decl::Source { name, .. } => {
                     let key = self.numbered(scope, name, false);
-                    self.out.keys.insert(d.id(), (key, shape(&d.to_json())));
+                    self.out.keys.insert(d.id(), (key, shape(&crate::json::canonical_decl(d))));
                 }
                 Decl::Component { name, decls, view, .. } => {
                     self.decls(decls, name);
@@ -71,8 +70,7 @@ impl Walk<'_> {
             match &m.kind {
                 MarkupKind::El { tag, attrs, children } => {
                     if tag.as_bytes().first().is_some_and(u8::is_ascii_uppercase) {
-                        let attrs = Value::Array(attrs.iter().map(|a| serde_json::json!({ "name": a.name, "e": a.e.to_json() })).collect());
-                        let site = self.numbered(scope, &format!("{tag}:{}", shape(&attrs)), true);
+                        let site = self.numbered(scope, &format!("{tag}:{}", shape(&crate::json::canonical_attrs(attrs))), true);
                         let n = self.out.sites.len();
                         self.out.sites.insert(m.id(), (site, n));
                     }
@@ -99,46 +97,15 @@ impl Walk<'_> {
     }
 }
 
-/// DEV-2b: eight hex digits of FNV-1a (32 bits) over the declaration's AST as canonical JSON: every `line` dropped, object
-/// keys sorted, as `JSON.stringify` writes the rest.
-pub fn shape(v: &Value) -> String {
-    let mut s = String::new();
-    canonical(v, &mut s);
+/// DEV-2b: eight hex digits of FNV-1a (32 bits) over the declaration's AST as canonical JSON (`json::canonical_decl`:
+/// every `line` dropped, object keys sorted, as `JSON.stringify` writes the rest).
+pub fn shape(canonical: &str) -> String {
     let mut h: u32 = 0x811c_9dc5;
-    for b in s.as_bytes() {
+    for b in canonical.as_bytes() {
         h ^= *b as u32;
         h = h.wrapping_mul(0x0100_0193);
     }
     format!("{h:08x}")
-}
-fn canonical(v: &Value, out: &mut String) {
-    match v {
-        Value::Object(o) => {
-            let mut keys: Vec<&String> = o.keys().filter(|k| k.as_str() != "line").collect();
-            keys.sort();
-            out.push('{');
-            for (i, k) in keys.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push_str(&serde_json::to_string(k).unwrap());
-                out.push(':');
-                canonical(&o[k.as_str()], out);
-            }
-            out.push('}');
-        }
-        Value::Array(xs) => {
-            out.push('[');
-            for (i, x) in xs.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                canonical(x, out);
-            }
-            out.push(']');
-        }
-        _ => out.push_str(&serde_json::to_string(v).unwrap()),
-    }
 }
 
 #[cfg(test)]
@@ -171,7 +138,7 @@ mod tests {
             v.sort();
             v.into_iter().map(|x| x.1).collect::<Vec<_>>()
         };
-        let none = shape(&Value::Array(vec![]));
+        let none = shape("[]");
         let a = sites("component C(props: { l: string }) {\n  <i />\n}\nexport default component App() {\n  source xs := [1]\n  <main><C l=\"a\" /><b><C l=\"b\" /></b>{for x in xs {\n    <C l=\"b\" />\n  }}</main>\n}\n");
         // in source order; `#n` among the elements of one tag and attributes in a scope; the module's view is scope ""
         assert_eq!(a[3], format!("m.rx||App:{none}"));

@@ -30,16 +30,15 @@ pub struct Diagnostic {
     pub file: Option<String>,
 }
 impl Diagnostic {
-    pub fn to_json(&self) -> serde_json::Value {
-        let mut m = serde_json::Map::new();
-        m.insert("code".into(), self.code.clone().into());
-        m.insert("rule".into(), self.rule.clone().into());
-        m.insert("line".into(), self.line.into());
-        m.insert("msg".into(), self.msg.clone().into());
-        if let Some(f) = &self.file {
-            m.insert("file".into(), f.clone().into());
-        }
-        serde_json::Value::Object(m)
+    /// As `ref/` prints one; `file`: the file named where the diagnostic names none.
+    pub fn write(&self, j: &mut crate::json::Json, file: Option<&str>) {
+        j.obj();
+        j.f_str("code", &self.code);
+        j.f_str("rule", &self.rule);
+        j.f_int("line", self.line);
+        j.f_str("msg", &self.msg);
+        j.f_ostr("file", self.file.as_deref().or(file));
+        j.end();
     }
 }
 
@@ -13178,7 +13177,7 @@ mod tests {
         let p = crate::parse::parse_program("import * as Select from \"./select.rx\"\nimport * as M from \"./menu.rx\"\nfn label(o: Select.Opt, xs: Array<Select.Opt | M.Entry>): string => o.label\nexport default component App() {\n  o: Select.Opt = { value: \"Select.Item\" }\n  <Select.Root><Select.Item value={o.value}>Select.Label <M.Item.Sub /></Select.Item></Select.Root>\n}\n").unwrap();
         let imports: Vec<(String, String)> = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(ns), names, .. } = d { Some((ns.clone(), names.iter().map(|n| format!("{} as {}", n.name, n.alias)).collect::<Vec<_>>().join(", "))) } else { None }).collect();
         assert_eq!(imports, [("Select".to_string(), "Item as Select$Item, Opt as Select$Opt, Root as Select$Root".to_string()), ("M".to_string(), "Entry as M$Entry, Item as M$Item".to_string())]);
-        let text = serde_json::to_string(&p.to_json()).unwrap();
+        let text = crate::json::program(&p);
         for t in ["Array<Select$Opt | M$Entry>", r#""tag":"Select$Root""#, r#""tag":"Select$Item""#, r#""tag":"M$Item.Sub""#, "Select.Item", "Select.Label "] {
             assert!(text.contains(t), "{t}");
         }

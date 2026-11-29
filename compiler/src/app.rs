@@ -4,7 +4,7 @@
 use crate::check::check_modules;
 use crate::emit::{lower_view, Target};
 use crate::modules::load_modules;
-use serde_json::{json, Map, Value};
+use crate::json::Json;
 use std::path::Path;
 
 /// MO-13g: the modules that hold nothing between two calls of their exports: no source, equation, effect, provision or error class
@@ -46,28 +46,28 @@ pub fn target(name: &str) -> Target {
 /// `components`: its exported components' names), or `{diagnostics: [...]}` / `{error}`; each with `asked`, the files the
 /// program was read from or looked for. `entry` is an absolute path.
 /// `spa`: a client-only build, checked under 08 CN-3d.
-pub fn app(entry: &str, target: Target, module_name: &str, spa: bool) -> Value {
+pub fn app(entry: &str, target: Target, module_name: &str, spa: bool) -> String {
     app_as(entry, target, module_name, spa, false)
 }
 /// CP-4d: `library`, the entry's exports for a JS host (`compile_linked_as`).
-pub fn app_as(entry: &str, target: Target, module_name: &str, spa: bool, library: bool) -> Value {
+pub fn app_as(entry: &str, target: Target, module_name: &str, spa: bool, library: bool) -> String {
     app_whole(entry, target, module_name, spa, library, false, &[])
 }
 /// E-5a: `whole`, the program's modules checked as the whole program, with `hosts` the modules a JS host imports with
 /// `?rx-lib` (their exported components are applied by JS).
-pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String]) -> Value {
+pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String]) -> String {
     app_with(entry, target, module_name, spa, library, whole, hosts, false)
 }
 /// MO-14g: `unchecked`, the program compiled whatever the checkers say of it (a parse error still refuses) — for the
 /// tool that runs a router's module to ask it for its routes (`rx-declare --host --routes <module.rx>`): the
 /// declaration it writes is what the program is checked by, so it cannot wait for the check. Never a build's.
 #[allow(clippy::too_many_arguments)]
-pub fn app_with(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool) -> Value {
+pub fn app_with(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool) -> String {
     app_dev(entry, target, module_name, spa, library, whole, hosts, unchecked, None)
 }
 /// 14 DEV-1a: `app_with`, as a development build when `dev` is the project root the keys' modules are relative to.
 #[allow(clippy::too_many_arguments)]
-pub fn app_dev(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>) -> Value {
+pub fn app_dev(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>) -> String {
     app_full(entry, target, module_name, spa, library, whole, hosts, unchecked, dev, &[])
 }
 
@@ -138,7 +138,7 @@ fn pick_records(set: &mut crate::modules::ModuleSet, pick: &[String]) -> Result<
 
 /// `app_dev`, with `pick`: a route-only module of the entry (`pick_records`).
 #[allow(clippy::too_many_arguments)]
-pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>, pick: &[String]) -> Value {
+pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>, pick: &[String]) -> String {
     // module keys are POSIX paths (`modules::join_path`); Windows takes `D:/a/b.rx` as it takes `D:\a\b.rx`
     let entry = &entry.replace('\\', "/");
     // every file the program was read from or looked for (its modules, each declaration and package.json, and where a
@@ -148,36 +148,70 @@ pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, libra
         asked.borrow_mut().insert(p.to_string());
         read_disk(p)
     };
-    let mut result = (|| {
+    let mut j = Json::new();
+    j.obj();
+    let error = |j: &mut Json, msg: String| j.f_str("error", &msg);
+    (|| {
         if read_disk(entry).is_none() {
-            return Err(json!({ "error": format!("{entry}: no such file") }));
+            return error(&mut j, format!("{entry}: no such file"));
         }
-        let mut set = load_modules(entry, &read_noting).map_err(|e| {
-            // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
-            let file = e.2.clone().unwrap_or_else(|| entry.to_string());
-            let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
-            d["msg"] = json!(crate::serve::parse_message(&e));
-            json!({ "diagnostics": [d] })
-        })?;
+        let mut set = match load_modules(entry, &read_noting) {
+            Ok(s) => s,
+            Err(e) => {
+                // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
+                let file = e.2.clone().unwrap_or_else(|| entry.to_string());
+                let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
+                d["msg"] = serde_json::json!(crate::serve::parse_message(&e));
+                j.key("diagnostics");
+                j.arr();
+                j.raw(&d.to_string());
+                return j.end();
+            }
+        };
         if !pick.is_empty() {
-            pick_records(&mut set, pick).map_err(|e| json!({ "error": format!("{entry}: {e}") }))?;
+            if let Err(e) = pick_records(&mut set, pick) {
+                return error(&mut j, format!("{entry}: {e}"));
+            }
         }
         let set = set;
         let hosts: Vec<String> = hosts.iter().map(|h| h.replace('\\', "/")).collect();
         let hosts = crate::modules::hosts_as_keys(&set, &hosts); // E-5a: a host is the module whose real path is its own
         let checked = if whole { crate::check::check_modules_hosts(&set, spa, true, &hosts) } else { check_modules(&set, spa) };
         if !checked.diags.is_empty() && !unchecked {
-            return Err(json!({ "diagnostics": checked.diags.iter().map(|d| { let mut j = d.to_json(); if j["file"].is_null() { j["file"] = json!(set.entry); } j }).collect::<Vec<_>>() }));
+            j.key("diagnostics");
+            j.arr();
+            checked.diags.iter().for_each(|d| d.write(&mut j, Some(&set.entry)));
+            return j.end();
         }
-        let out = crate::emit::compile_dev(&set, &[], true, library, &checked.plans, dev).map_err(|e| json!({ "error": format!("{entry}: not compiled: {}", e.0) }))?;
-        let mut modules = Map::new();
+        let out = match crate::emit::compile_dev(&set, &[], true, library, &checked.plans, dev) {
+            Ok(o) => o,
+            Err(e) => return error(&mut j, format!("{entry}: not compiled: {}", e.0)),
+        };
+        let mut modules = Json::new();
+        modules.obj();
         for (name, module) in &out.files {
             let path = &out.paths[name];
             let text = read_disk(path).unwrap_or_default();
-            let l = lower_view(module, path, target, module_name, Some((path, &text))).map_err(|e| json!({ "error": e }))?;
-            modules.insert(path.clone(), json!({ "code": l.code, "map": l.map, "css": out.module_css[name] }));
+            let l = match lower_view(module, path, target, module_name, Some((path, &text))) {
+                Ok(l) => l,
+                Err(e) => return error(&mut j, e),
+            };
+            modules.key(path);
+            modules.obj();
+            modules.f_str("code", &l.code);
+            modules.key("map");
+            match &l.map {
+                Some(m) => modules.str(m),
+                None => modules.null(),
+            }
+            modules.f_str("css", &out.module_css[name]);
+            modules.end();
         }
-        let mut result = json!({ "entry": set.entry, "css": out.css, "modules": modules });
+        modules.end();
+        j.f_str("entry", &set.entry);
+        j.f_str("css", &out.css);
+        j.key("modules");
+        j.raw(&modules.finish());
         if library {
             // CP-4d: the components a JS host may import by name (`import { PersonCard } from "./pages.rx?rx-lib"`)
             let names: Vec<&str> = set.programs[&set.entry]
@@ -188,43 +222,61 @@ pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, libra
                     _ => None,
                 })
                 .collect();
-            result["components"] = json!(names);
+            j.f_strs("components", &names);
             // CP-4d: the module's default component, which a file-based router takes as a route file's page
             // (`import Page from "./routes/people.rx?rx-page"`)
             if let Some(page) = set.programs[&set.entry].decls.iter().find_map(|d| match d {
                 crate::ast::Decl::Component { name, is_default: true, .. } => Some(name.as_str()),
                 _ => None,
             }) {
-                result["page"] = json!(page);
+                j.f_str("page", page);
             }
             // CP-4d (2026-11-25): the entry's exported records of functions — `export route = { loader: …, validateSearch:
             // … }` — each with its keys: what a JS host is handed as a plain record (a file-based router's route options)
-            let mut records = Map::new();
+            let mut records: indexmap::IndexMap<&str, Vec<&str>> = indexmap::IndexMap::new();
             for d in &set.programs[&set.entry].decls {
                 if let crate::ast::Decl::Eq { name, e, exported: true, .. } = d {
                     if let crate::ast::ExprKind::Rec(fields) = &e.k {
                         let keys: Option<Vec<&str>> = fields.iter().map(|f| match f { crate::ast::Field::Kv { key, v } if matches!(v.k, crate::ast::ExprKind::Fn { .. }) => Some(key.as_str()), _ => None }).collect();
                         if let Some(keys) = keys.filter(|k| !k.is_empty()) {
-                            records.insert(name.clone(), json!(keys));
+                            records.insert(name, keys);
                         }
                     }
                 }
             }
-            result["records"] = Value::Object(records);
+            j.key("records");
+            j.obj();
+            for (n, keys) in records {
+                j.f_strs(n, &keys);
+            }
+            j.end();
             // MO-13e: every module's signature as the compiler prints it (`//@ signature …`): what a package ships as its
             // `.d.rx`, beside the module's compiled JavaScript
-            let mut sigs = Map::new();
+            j.key("signatures");
+            j.obj();
             for p in &set.order {
-                sigs.insert(p.clone(), json!(crate::signature::print_signature(&checked.sigs[p])));
+                j.f_str(p, &crate::signature::print_signature(&checked.sigs[p]));
             }
-            result["signatures"] = Value::Object(sigs);
+            j.end();
             // MO-13i: the fns whose result is handed to JavaScript in parts; and the modules that hold no state (MO-13g)
-            result["results"] = json!(set.order.iter().map(|p| (p.clone(), json!(checked.sigs[p].exports.iter().filter_map(|(n, x)| match x { crate::signature::ExportSig::Fn { result: Some(r), instantiating: true, .. } => Some((n.clone(), r.json())), _ => None }).collect::<Map<_, _>>()))).collect::<Map<_, _>>());
-            result["stateless"] = json!(stateless(&set));
+            j.key("results");
+            j.obj();
+            for p in &set.order {
+                j.key(p);
+                j.obj();
+                for (n, x) in &checked.sigs[p].exports {
+                    if let crate::signature::ExportSig::Fn { result: Some(r), instantiating: true, .. } = x {
+                        j.key(n);
+                        r.write(&mut j);
+                    }
+                }
+                j.end();
+            }
+            j.end();
+            j.f_strs("stateless", &stateless(&set));
         }
-        Ok(result)
-    })()
-    .unwrap_or_else(|e| e);
-    result["asked"] = json!(asked.into_inner().into_iter().collect::<Vec<_>>());
-    result
+    })();
+    j.f_strs("asked", &asked.into_inner().into_iter().collect::<Vec<_>>());
+    j.end();
+    j.finish()
 }

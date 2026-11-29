@@ -21,10 +21,10 @@ fn line_ends_and_a_byte_order_mark() {
     assert_eq!([0, 3, 4, 6].map(|i| l.line_col(i)), [(1, 0), (1, 0), (1, 1), (2, 0)]);
 
     let src = "// a module\nsource count := 0\ndoubled = count * 2\naction inc() {\n  count := count + 1\n}\nexport default component App() {\n  <p onClick={inc}>{doubled}</p>\n}\n";
-    let want = parse_program(src).unwrap().to_json();
+    let want = reactivescript::json::program(&parse_program(src).unwrap());
     for (name, text) in [("a byte-order mark", format!("\u{feff}{src}")), ("CRLF", src.replace('\n', "\r\n")), ("a mark and CRLF", format!("\u{feff}{}", src.replace('\n', "\r\n"))), ("lone \\r", src.replace('\n', "\r"))] {
         let p = parse_program(&text).unwrap_or_else(|e| panic!("{name}: {}", e.0));
-        assert_eq!(p.to_json(), want, "{name}");
+        assert_eq!(reactivescript::json::program(&p), want, "{name}");
         assert_eq!(check_spans(&line_ends(&text), &p), Vec::<String>::new(), "{name}");
         let Decl::Source { span, .. } = &p.decls[0] else { panic!() };
         assert_eq!(span.text(&text).trim_end(), "source count := 0", "{name}: a span is an offset into the text as given"); // (in CRLF it ends past the `\r`, as it always did)
