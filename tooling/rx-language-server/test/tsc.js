@@ -447,5 +447,31 @@ check("...whose types hold: a wrong argument is TypeScript's error on the .rx", 
   fs.rmSync(ei, { recursive: true });
 }
 
+// R3-3 (2026-11-30): the editor's analysis is kept while what it read is as it was. It was kept by the open module's
+// own text: a module it imports, or a declaration, changed on disk showed only once that text changed
+{
+  const { analysis } = require("../src/index.js");
+  const dir = path.join(ws, "stale"); fs.mkdirSync(dir, { recursive: true });
+  const main = path.join(dir, "main.rx"), child = path.join(dir, "child.rx");
+  const text = 'import { label } from "./child.rx"\nexport default component App() {\n  <p>{label}</p>\n}\n';
+  fs.writeFileSync(main, text); fs.writeFileSync(child, 'export label = "a"\n');
+  const codes = (t = text) => (analysis(main, t).diagnostics ?? []).map(d => d.code).join();
+  const first = codes();
+  fs.writeFileSync(child, 'export label2 = "a"\n');
+  const second = codes();
+  fs.writeFileSync(child, 'export label = "a"\n');
+  const third = codes();
+  // …and a declaration that was not there when the module was read
+  fs.writeFileSync(path.join(dir, "kit.js"), "export const twice = n => n * 2;\n");
+  const t2 = 'import { twice } from "./kit.js"\nexport default component App() {\n  n = twice(2)\n  <p>{n}</p>\n}\n';
+  fs.writeFileSync(main, t2);
+  const before = codes(t2);
+  fs.writeFileSync(path.join(dir, "kit.d.rx"), "export pure fn twice(n: number): number\n");
+  const after = codes(t2);
+  check("the editor's analysis of a module is made again when a module it imports, or a declaration it would read, has changed on disk — its own text the same (R3-3)",
+    first === "" && second === "NOT_EXPORTED" && third === "" && before === "IO_IN_REACTIVE" && after === "", { first, second, third, before, after });
+  fs.rmSync(dir, { recursive: true });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

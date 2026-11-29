@@ -4,7 +4,7 @@
 const { createConnection, createServer, createTypeScriptProject, loadTsdkByPath } = require("@volar/language-server/node");
 const { create: createTypeScriptServices } = require("volar-service-typescript");
 const { URI } = require("vscode-uri");
-const { rxLanguagePlugin, rxDiagnostics } = require("../src/index.js");
+const { rxLanguagePlugin, rxDiagnostics, analysis } = require("../src/index.js");
 const { typeErrors, withTypeErrors } = require("../src/editor.js");
 const { lookIn } = require("../src/checker.js");
 
@@ -30,5 +30,15 @@ connection.onInitialize(params => {
   );
 });
 
-connection.onInitialized(server.initialized);
+connection.onInitialized(() => {
+  server.initialized();
+  // R3-3 (2026-11-30): a declaration (`.d.rx`, a project's `rx-types/`), an imported module or a package changed on
+  // disk is a change of every module that reads it. The client is asked to watch them (where it registers watchers),
+  // what was read is dropped, and the open documents' diagnostics are asked for again
+  try { Promise.resolve(server.fileWatcher.watchFiles(["**/*.rx", "**/*.d.rx", "**/package.json"])).catch(() => {}); } catch { /* a client with no watchers: an analysis is also keyed by what it read (src/index.js) */ }
+  server.fileWatcher.onDidChangeWatchedFiles(() => {
+    analysis.forget();
+    try { Promise.resolve(connection.languages.diagnostics.refresh()).catch(() => {}); } catch { /* a client that pulls no diagnostics is pushed them by Volar */ }
+  });
+});
 connection.onShutdown(() => { errors.close(); return server.shutdown(); });

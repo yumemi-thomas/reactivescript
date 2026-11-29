@@ -1,6 +1,8 @@
 // The .rx language plugin for Volar (spec/11 CP-8). A `.rx` file's virtual code is its TSX projection (spec/13 TY-1c),
 // made by the crate with mappings onto the `.rx`: TypeScript's hover, definition, references, rename, completion and
 // type errors come back through them. The crate's own diagnostics (rule IDs, spec/99) are a service of their own.
+const fs = require("node:fs");
+const path = require("node:path");
 const { analyze, preludeFor, character } = require("./rxc");
 
 /** The page that explains a diagnostic code and its fix (the compiler's guide/diagnostics.md, one section a code). */
@@ -27,25 +29,50 @@ function draft(file, text) {
   try { require("./generate.js").ensureDeclarations(file, { text }); } catch (e) { console.error(`rx: drafting declarations for ${file} failed: ${e?.stack ?? e}`); }
 }
 
-/** The last analysis of each file, by its text: the virtual code and the diagnostics share one `rxc` run. */
+/** A file on disk as it stands: when it was written and how long it is ("-": not there). */
+const stampOf = f => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.ctimeMs}:${s.size}`; } catch { return "-"; } };
+/** What an analysis of `file` read besides its own text (2026-11-30, the third review's R3-3): the modules it loaded,
+ *  the declarations it consumed, and — for each import — where a declaration of it would be (a project's
+ *  `rx-types/<spec>.d.rx`, a generated draft, the `.d.rx` beside a JS module), so that one written since is seen. An
+ *  analysis is kept while each of them is as it was: a word added to a declaration, an export taken off an imported
+ *  module, shows in every module that reads it, whether or not that module's own text changed. */
+function readBy(file, text, result) {
+  const out = new Set();
+  for (const m of result.modules ?? []) if (m !== file) out.add(m);
+  for (const d of result.declarations ?? []) if (d.file) out.add(d.file);
+  const dirs = []; for (let d = path.dirname(file); ; d = path.dirname(d)) { dirs.push(d); if (fs.existsSync(path.join(d, "node_modules")) || path.dirname(d) === d) break; }
+  for (const m of text.matchAll(/^\s*(?:import|export)\b[^"'`;]*?\bfrom\s*["']([^"']+)["']/gm)) {
+    const spec = m[1];
+    if (spec.startsWith(".")) { const at = path.resolve(path.dirname(file), spec); out.add(at.replace(/\.(m|c)?(j|t)sx?$/, "") + ".d.rx"); out.add(at); continue; }
+    for (const d of dirs) out.add(path.join(d, "rx-types", `${spec}.d.rx`));
+    out.add(path.join(dirs[dirs.length - 1], "node_modules", ".rx-types", `${spec}.d.rx`));
+  }
+  return [...out].map(f => [f, stampOf(f)]);
+}
+/** Raised when the disk is known to have changed (`analysis.forget`): nothing read before it is kept. */
+let generation = 0;
+
+/** The last analysis of each file, by its text and by what it read: the virtual code and the diagnostics share one
+ *  `rxc` run. */
 const cache = new Map();
 function analysis(file, text) {
   const hit = cache.get(file);
-  if (hit && hit.text === text) return hit.result;
+  if (hit && hit.text === text && hit.generation === generation && hit.read.every(([f, s]) => stampOf(f) === s)) return hit.result;
+  if (hit && hit.text === text) drafted.delete(file);   // (what it read has changed: a package's declarations may be drafted again)
   let result;
   draft(file, text);
   try { result = analyze(file, text, preludeFor(file)); } catch (e) {
     console.error(`rx: analyzing ${file} failed: ${e?.stack ?? e}`); // the server's log, else the failure is silent
     result = { code: null, mappings: [], ranges: [], diagnostics: [], error: String(e) };
   }
-  cache.set(file, { text, result });
+  cache.set(file, { text, result, generation, read: readBy(file, text, result) });
   return result;
 }
 
 /** The last analysis of `file`, with the text it is of. */
 analysis.last = file => cache.get(file);
 /** What was read is not kept past a change of the disk (a module's projection is read with the modules it imports). */
-analysis.forget = () => cache.clear();
+analysis.forget = () => { cache.clear(); drafted.clear(); generation++; };
 
 /** The projection's mappings onto the `.rx`. */
 const mappingsOf = a => [
