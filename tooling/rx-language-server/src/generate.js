@@ -28,7 +28,9 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // 15: a field typed `Accessor` is `ref` whatever its name; no question, which is for the draft a person keeps. 16: what
 // ECMAScript's own constructors run, by one table: a proxy made and handed back is `pure`. 17: no `draft` and no `rejects(E)`; the functions a `pure` fn answers; a row TypeScript does not hold is left out.
 // 18: `instantiates` through a context read that answers nothing where there is no owner, `optional(C) || required()`)
-const FORMAT = 18;
+// 19: of signatures that differ only where one takes an accessor of the other's value, the accessor's row (MO-8v); no
+// question of a component's function prop (MO-10g, 2026-11-29)
+const FORMAT = 19;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];

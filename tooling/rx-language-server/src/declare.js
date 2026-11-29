@@ -605,6 +605,22 @@ function named(ts, checker, t0) {
 }
 const shaped = (ts, checker, t, at) => { if (CTX.shaped && !named(ts, checker, t)) CTX.shaped.add(at); return true; };
 /** An accessor: one call signature, no parameters (Solid's `Accessor<T>`). Returns what it reads, or undefined. */
+/** MO-8v (2026-11-29): whether signature `b` is `a` with an accessor where `a` takes a value — the same parameters but
+ *  at least one, where `b`'s is an accessor (`Accessor<T | false>`) of a type whose union holds `a`'s (`T`), and `a`'s
+ *  is none. */
+function accessorTwin(ts, checker, a, b, at) {
+  const pa = a.getParameters(), pb = b.getParameters(); if (pa.length !== pb.length || !pa.length) return false;
+  let differs = false;
+  for (let i = 0; i < pa.length; i++) {
+    const ta = checker.getTypeOfSymbolAtLocation(pa[i], at), tb = checker.getTypeOfSymbolAtLocation(pb[i], at);
+    const sa = checker.typeToString(ta), sb = checker.typeToString(tb); if (sa === sb) continue;
+    const rb = accessorOf(ts, checker, tb); if (!rb || accessorOf(ts, checker, ta)) return false;
+    const members = new Set((checker.getNonNullableType(rb).flags & ts.TypeFlags.Union ? checker.getNonNullableType(rb).types : [checker.getNonNullableType(rb)]).map(x => checker.typeToString(x)));
+    if (!members.has(checker.typeToString(checker.getNonNullableType(ta)))) return false;
+    differs = true;
+  }
+  return differs;
+}
 function accessorOf(ts, checker, t) {
   t = checker.getNonNullableType(t);
   // `MaybeAccessor<T>` (`T | Accessor<T>`): it takes an accessor, so `.rx` passes one (a live value, MO-10a)
@@ -1204,7 +1220,13 @@ function draft(T, spec, from, how) {
     // an export has one row (MO-8b): of several signatures the shortest, the common form — the checker reads the row's
     // words, which are the fn's, and TypeScript types a call from the library's own overloads (13 TY-4b)
     let todos = [];
-    let fnRows = [rowOf(shortest, todos)];
+    // MO-8v (2026-11-29): of signatures that differ only where one takes an accessor of what the other takes as a value
+    // (`createElementSize(target: Element)`, `createElementSize(target: Accessor<Element | false | undefined | null>)`: a
+    // MaybeAccessor written as overloads), the row is the accessor's — its own type proves the `ref` (an accessor), a `ref`
+    // parameter takes a constant as well as a live value (the library reads either through the accessor), and a value
+    // parameter would refuse the reactive argument the library's other signature takes (E-10, SNAPSHOT_ARGUMENT)
+    const twin = sigs.length > 1 ? sigs.find(g => g !== shortest && accessorTwin(ts, checker, shortest, g, imp)) : undefined;
+    let fnRows = [rowOf(twin ?? shortest, todos)];
     // a note, not a question: said among the questions only where the signatures differ in what the checker reads (a
     // parameter that is a callback or an accessor in one and not in another, a result that is a reader in one); where
     // they agree, the row says all the checker reads of every one of them, and the note is --explain's
@@ -1212,12 +1234,12 @@ function draft(T, spec, from, how) {
       const note = `${sigs.length} signatures in the library's types: this row is one of them (an export has one row, MO-8b); a call is typed by the library's own`;
       const shapes = new Set(sigs.map(g => { try { return shapeOf(rowOf(g, []).replace(MARK, "")); } catch { return "?"; } }));
       CTX.scope = new Set();
-      if (shapes.size > 1) todos.push({ ask: "overloads", n: sigs.length }); else if (how.notes) how.notes.push(`${name}: ${note}`);
+      if (shapes.size > 1 && !twin) todos.push({ ask: "overloads", n: sigs.length }); else if (how.notes) how.notes.push(`${name}: ${twin ? `${sigs.length} signatures in the library's types, one of which takes an accessor where another takes its value: this row is the accessor's (MO-8v)` : note}`);
     }
     // MO-8q: where the signatures' rows would hold an `any` of the draft's (a bound with no name, so nothing to range
     // over), the fn is the one signature that can be said without: the shortest alone, else its last signature, each
     // part by its place — the signature `Parameters<typeof f>` is TypeScript's reading of
-    if (mode.decl && sigs.length > 1 && (mode.whole || introduced(fnRows.join("\n")))) {
+    if (mode.decl && sigs.length > 1 && !twin && (mode.whole || introduced(fnRows.join("\n")))) {
       const t1 = [], t2 = [];
       const alone = rowOf(shortest, t1), lastRow = mode.paths ? rowOf(sigs[sigs.length - 1], t2, true) : undefined;
       if (!introduced(alone) && !mode.whole) { fnRows = [alone]; todos = t1; }

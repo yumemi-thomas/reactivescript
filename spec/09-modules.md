@@ -651,6 +651,21 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   Another name of the object is the object (2026-11-24): `t = toast`,
   `{ success } = t` and a field of a record written here call the same
   method, by its row. An alias another module exports is not followed.
+  *Overloads (2026-11-29).* An export still has one row (MO-8b), and a call
+  is typed by the library's own signatures (13 TY-4b). Of several
+  signatures, the draft writes the shortest — but where two differ only
+  in that one takes an accessor of what the other takes as a value
+  (`createElementSize(target: Element)` and `createElementSize(target:
+  Accessor<Element | false | undefined | null>)`: a MaybeAccessor written as
+  overloads), it writes the accessor's, its parameter `ref` by the types'
+  own `Accessor`. A `ref` parameter takes a constant as well as a live
+  value, which the library reads through the accessor either way; the value
+  signature's row would refuse the reactive argument (`SNAPSHOT_ARGUMENT`,
+  E-10) the library's other signature takes, and the program had to copy
+  the row and write `ref` by hand (the final review, F7). Where signatures
+  differ otherwise, the draft keeps the shortest and asks which one the app
+  calls (57 such questions over the coverage suite before this; the count
+  is the scorecard's).
 
 ## MO-9 — A signature read in place of its module
 

@@ -69,7 +69,8 @@ check("a component's JSX children are a View", has("export component Card(props:
 check("a function-typed children prop is a render prop (MO-11k)", has("export component List(props: { items: string[]; children: (item: string, index: number) => View })"), draft);
 check("a callback parameter is a function type; an optional one keeps its `?` (MO-8e)", has("export fn onIdle(run: () => void, delay?: number): void"), draft);
 check("a callback of an io fn is not asked about: a closure there may write already (MO-10g)", !/TODO (watch|onIdle)/.test(draft) && !/handler \(/.test(draft.split("\n").filter(l => !l.startsWith("//")).join("\n")), draft);
-check("a component's callback that answers nothing is asked about; one that gives a view is not", /\/\/ TODO Toggle: onToggle: a closure there may not write a source\. `handler/.test(draft) && !/TODO List/.test(draft) && has("export component Toggle(props: { on: boolean; onToggle: (v: boolean) => void })"), draft);
+// MO-10g (2026-11-29): a component's callback that answers nothing is a handler with no word, so nothing is asked of it
+check("a component's callback is asked nothing: one that answers nothing is a handler with no word, one that gives a view is a view", !/TODO Toggle/.test(draft) && !/TODO List/.test(draft) && has("export component Toggle(props: { on: boolean; onToggle: (v: boolean) => void })"), draft);
 
 // what a result is, a step at a time (EF-5a, MO-10b, MO-10k): a disposer through the library's own name for it, a small
 // object by its fields, a class instance by the methods that answer nothing or a promise, the module's own types by name
@@ -219,12 +220,15 @@ check("the draft that names the library's types passes rx-tsc against them (TY-6
     "export declare function on(target: Window, cb: (e: Event) => void): () => void;",
     "export declare function on(target: Document, cb: (e: Event) => void, capture?: boolean): () => void;",
     "export declare function loosely(x: any, y: unknown): Record<string, any>;",
+    "export declare function sized(target: Element): number;",
+    "export declare function sized(target: import(\"solid-js\").Accessor<Element | false | undefined>): number;",
     "export declare function Picker<O>(props: PickerOwn<O>): import(\"@solidjs/web\").JSX.Element;",
     "export type { Row$1 as Row, PickerOwn as PickerProps };", ""].join("\n"));
   const rw = spawnSync(process.execPath, [path.join(__dirname, "../bin/declare.js"), "wide", "--explain", "--causes", path.join(app, "causes.json")], { cwd: app, encoding: "utf8" });
   const wide = rw.stdout.split("\n"); if (process.env.VERBOSE) console.log(rw.stdout, rw.stderr);
   check("a type the entry does not export is named by the subpath that does, under its name there; a bundle's `$1` names are not the row's (MO-8o)", wide.includes("export fn insert<TItem extends Row>(store: import(\"wide/internals\").BaseStore<TItem>, item: TItem): void"), rw.stdout + rw.stderr);
   check("a fn with several signatures has one row, the shortest; how many the library has is a note, said with --explain and not among the questions (MO-8b)", wide.includes("export fn on(target: Window, cb: (e: Event) => void): () => void") && !wide.includes("export fn on(target: Document") && /rx-declare: on: 2 signatures in the library's types/.test(rw.stderr) && !/TODO on: 2 signatures/.test(rw.stdout), rw.stdout + rw.stderr);
+  check("of two signatures that differ only where one takes an accessor of the other's value, the row is the accessor's, `ref` (MO-8v, 2026-11-29: the final review's F7)", wide.some(l => /^export fn sized\(ref target: [^)]*\bElement\b[^)]*\): number$/.test(l)) && !/TODO sized: target/.test(rw.stdout), rw.stdout);
   check("a component's props are the type the library declares them with, and after it the fields the checker reads (MO-8o)", wide.includes("export component Picker<O>(props: PickerProps<O> & { onPick?: (v: O) => void; render?: Component })"), rw.stdout);
   const causes = JSON.parse(fs.readFileSync(path.join(app, "causes.json"), "utf8")).causes;
   check("the library's own `any` is written as it is, and counted as the library's; its `unknown` stays `unknown` (MO-8q)", wide.includes("export fn loosely(x: any, y: unknown): Record<string, any>") && causes.length === 2 && causes.every(c => c.cause === "vendor-any" && c.name === "loosely") && /2 `any` drafted \(2 the library's own, 0 the draft's\)/.test(rw.stderr), rw.stdout + rw.stderr);
