@@ -458,7 +458,9 @@ pub fn namespaces(p: &mut Program) {
     if nss.is_empty() {
         return;
     }
-    let res: Vec<(String, regex::Regex)> = nss.iter().map(|n| (n.clone(), regex::Regex::new(&format!(r"(^|[^\w$.]){}\.([A-Za-z_$][\w$]*)", regex::escape(n))).unwrap())).collect();
+    // (`\w` is ASCII in ref's JavaScript pattern and every letter in Rust's: written out, so a combining mark after a
+    // member's first letter ends its name on both sides — found by ref/crate.ts --text, `Select.e\u{301}Opt`)
+    let res: Vec<(String, regex::Regex)> = nss.iter().map(|n| (n.clone(), regex::Regex::new(&format!(r"(^|[^A-Za-z0-9_$.]){}\.([A-Za-z_$][A-Za-z0-9_$]*)", regex::escape(n))).unwrap())).collect();
     let found = std::cell::RefCell::new(std::collections::BTreeSet::<(String, String)>::new());
     let ty = |t: &mut String| {
         for (ns, re) in &res {
