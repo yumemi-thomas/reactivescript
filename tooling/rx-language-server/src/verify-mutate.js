@@ -7,7 +7,8 @@
 //   ignored    a `handler` is never called: what the library is given there does nothing.
 //   tracked    a `handler` is called inside a computation, at the moments the library calls it.
 //   rejects    what it rejects with is of no class the row names.
-//   fields     each `ref` part of the result is its value, not an accessor (and a `pending` one never waits, MO-10l).
+//   fields     each `ref` part of the result is its value, not an accessor (and a `pending` one never waits, MO-10l);
+//              a plain field that is `pending` (MO-10m) is a value that never waits.
 //   failing    a part that fails answers (undefined) instead.
 //   draft      the fn changes nothing of what it is given; a draft callback's setter does nothing.
 //   placement  what it is given is rendered from a root of its own, under nothing.
@@ -51,8 +52,9 @@ function mutant(mod, rows, kind, s) {
       set(props => { const o = {}; for (const k of Object.keys(props)) { if (names.includes(k)) o[k] = cb(props[k]); else Object.defineProperty(o, k, { get: () => props[k], enumerable: true, configurable: true }); } return v(o); });
     }
     if (kind === "rejects" && row.kind === "fn") set(async (...a) => { try { return await call(...a); } catch { throw "no Error at all"; } });
-    if (kind === "fields" && x.parts?.length) set((...a) => x.parts.filter(p => p.ref).reduce((r, p) => part(r, p.path, () => undefined), call(...a)));
-    if (kind === "failing" && x.parts?.some(p => p.fails.length)) set((...a) => x.parts.filter(p => p.fails.length).reduce((r, p) => part(r, p.path, () => () => undefined), call(...a)));
+    // (a plain field the row says waits, MO-10m, is its settled value instead: it never waits)
+    if (kind === "fields" && x.parts?.length) set((...a) => x.parts.filter(p => p.ref || p.pending).reduce((r, p) => part(r, p.path, () => undefined), call(...a)));
+    if (kind === "failing" && x.parts?.some(p => p.fails.length)) set((...a) => x.parts.filter(p => p.fails.length).reduce((r, p) => part(r, p.path, () => p.ref ? () => undefined : undefined), call(...a)));
     if (kind === "draft" && row.kind === "fn" && (x.params.some(p => p.draft) || x.parts?.some(p => p.draft))) set(x.params.some(p => p.draft) ? () => undefined : (...a) => x.parts.filter(p => p.draft).reduce((r, p) => part(r, p.path, () => () => undefined), call(...a)));
     if (kind === "placement" && row.kind === "fn") set((...a) => call(...a.map((y, i) => x.params[i]?.ref && typeof y === "function" ? () => away(y()) : away(y))));
     if (kind === "placement" && row.kind === "component" && x.props.some(p => p.component || p.components)) {

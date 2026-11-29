@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+**The final review's soundness findings: effect loops, library data, a loop's turn** (spec/02 C-3, C-3b, W-1a; 09 MO-10m)
+
+- **Changed: C-3 reads an apply's run**, not only its statements: an action of the module it calls, a closure it calls,
+  a JS store's setter (`setS(…)`, `thing.set(…)`). `effect (count) { bump() }` with `action bump() { count := count + 1 }`
+  is `EFFECT_WRITES_OWN_SOURCE`, as the direct form was.
+- **Added: C-3b**, effects that feed each other (`effect (a) { b := … }` beside `effect (b) { a := … }`, transitively):
+  `EFFECT_WRITES_OWN_SOURCE`, the cycle named step by step. It was two pieces of advice that never said "loop".
+- **Changed: W-1a reads a loop's turn as the row itself**: `for (const t of todos) { t.tags.push("x") }` is
+  `MUTATION_IN_PLACE`, with the place to write instead (`todos[i].tags := v => [...v, x]`); a type step reads through an
+  alias now.
+- **Restored: `pending` / `fails(…)` before a field of a declared result's record (MO-10m)** — withdrawn on 2026-11-23
+  as one library's, back as Solid 2's: an async store's field holds and throws where it is read. TanStack Query's own
+  `useQuery`, declared so, gets `UNHANDLED_FAILURE`, the loading check and `CONTEXT_NOT_FOUND`; `bench/tasks/query-forward`
+  needs no JS module of its own.
+- **Added: a note from rx-tsc and rx-declare** naming each generated draft that says no context and nothing that waits
+  or fails: what is not checked is said in the run. Known limit R1 (a router hook above the router) recorded.
+
 **Ecosystem pins: Kobalte 2.0.0 from npm; Solid stays at caba92afb** (DECISION.md, 2026-11-29)
 
 - **Changed: `@kobalte/core` is npm's 2.0.0** in bench/ and examples/rx-packages (was its `solid2` branch at 9c237a06,

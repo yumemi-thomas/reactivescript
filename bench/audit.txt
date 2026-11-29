@@ -38,8 +38,8 @@ The tasks' declarations, every behaviour word (pure, handler, draft, rejects, us
   primitives-listeners/rx-types/@solid-primitives/focus.d.rx: makeFocusListener: handler(callback) — it listens, and the package's code may send what it listens to while a call runs: .focus() [@solid-primitives/focus/dist/autofocus.js:23]
   primitives-sensors/rx-types/@solid-primitives/keyboard.d.rx: createShortcut: handler(callback) — it listens, and the package's code may send what it listens to while a call runs: .bind() of a function that is not known [@solid-primitives/rootless/dist/index.js:25]
   primitives-state/rx-types/@solid-primitives/static-store.d.rx: createStaticStore: pure — it calls Object.defineProperty [@solid-primitives/static-store/dist/index.js:40]
-  query-forward/query.d.rx: useQuery: uses(queryClient) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
   query-forward/rx-types/@tanstack/solid-query.d.rx: QueryClientProvider: provides(queryClient) — what it answers is no provider of a value that is shown to be one, whose children are read [@tanstack/solid-query/build/index.js:1]
+  query-forward/rx-types/@tanstack/solid-query.d.rx: useQuery: uses(queryClient) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
   query-mutation/api.d.rx: fetchTodo: pure — it reads globalThis: the environment [api.js:6]
   query-mutation/api.d.rx: dehydrated: pure — it reads document: the environment [api.js:24]
   query-mutation/query.d.rx: useQuery: uses(queryClient) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
