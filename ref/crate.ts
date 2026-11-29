@@ -258,6 +258,21 @@ function checkMap(code: string, map: string | undefined, prog: any, text: string
 /** --project: types/project.ts's projection against the crate's, and the crate's mappings onto the `.rx`. */
 async function project(): Promise<number> {
   const { projectModules, PRELUDE } = await import("./types/project.ts");
+  const { parseSync } = await import("rolldown/utils");
+  // CP-5, CP-8c (2026-11-29): the crate prints a module's projection with oxc's codegen (compiler/src/tsx.rs), so its text
+  // is not types/project.ts's: what is held is that the two are one program — the syntax tree oxc's parser reads from
+  // each, with positions, quoting, the parentheses a printer adds and JSX layout (white space with a line break) set aside,
+  // and what the parser says of it — and that every mapping the crate makes holds (below). The other files it writes (a
+  // `.d.rx`'s declaration, a signature's or a JS module's stub) are text, compared as text.
+  const SKIP = new Set(["start", "end", "range", "loc", "raw"]);
+  const strip = (x: any): any => Array.isArray(x)
+    ? x.filter(n => !(n?.type === "EmptyStatement" || n?.type === "JSXText" && /^\s*$/.test(n.value) && n.value.includes("\n"))).map(strip)
+    : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).filter(([k]) => !SKIP.has(k)).map(([k, v]) => [k, strip(v)])) : x;
+  const program = (path: string, code: string) => {
+    if (!path.endsWith(".tsx")) return code;
+    const r = parseSync("projection.tsx", code, { lang: "tsx", astType: "ts", preserveParens: false });
+    return { program: strip(r.program), errors: r.errors.map((e: any) => e.message) };
+  };
   const raw = rxc("project", JSON.stringify(reqs)), out = JSON.parse(raw);
   if (process.env.DUMP_PROJECT) writeFileSync(process.env.DUMP_PROJECT, raw);   // the crate's answer as it came, to compare two builds
   const got = new Map((out.programs as any[]).map(x => [x.id, x]));
@@ -271,10 +286,11 @@ async function project(): Promise<number> {
     let set; try { set = loadModules(r.entry, read, r.conformance); } catch { continue; }
     if (checkModules(set).diags.length) continue;                     // the checker refused it: nothing is projected (types/run.ts)
     n++;
-    const want = projectModules(set).map(p => ({ path: p.path, rx: p.rx, code: p.code, lines: p.lines }));
+    const want = projectModules(set).map(p => ({ path: p.path, rx: p.rx, code: program(p.path, p.code) }));
     const have = got.get(r.id);
-    const d = have?.files ? diff(want, have.files.map((f: any) => ({ path: f.path, rx: f.rx, code: f.code, lines: f.lines })))
+    const d = have?.files ? diff(want, have.files.map((f: any) => ({ path: f.path, rx: f.rx, code: program(f.path, f.code) })))
       ?? (have.files.some((f: any) => f.unverified) ? `mappings that do not hold: ${have.files.filter((f: any) => f.unverified).map((f: any) => `${f.path} ${f.unverified}`).join(", ")}` : null)
+      ?? (have.files.some((f: any) => f.drift) ? `nodes whose printed extent was not read back: ${have.files.filter((f: any) => f.drift).map((f: any) => `${f.path} ${f.drift}`).join(", ")}` : null)
       ?? (have.files.some((f: any) => f.misplaced?.length) ? `names mapped to another occurrence than the syntax tree's: ${have.files.filter((f: any) => f.misplaced?.length).map((f: any) => `${f.path} ${f.misplaced.length}: ${misplaced(r, f)}`).join(", ")}` : null)
       : `crate: ${JSON.stringify(have).slice(0, 300)}`;
     const same = d ? null : sameAs(r.id, have.files, fs => fs.map((f: any) => ({ path: f.path, code: f.code, lines: f.lines })));
@@ -283,6 +299,6 @@ async function project(): Promise<number> {
     for (const f of have.files) { files++; maps += f.mappings.length; names += f.names ?? 0; ambiguous += f.ambiguous ?? 0; own += f.own_ambiguous ?? 0; }
     if (verbose) console.log(`ok   ${r.id}`);
   }
-  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's (${files} files, ${maps} mappings onto .rx, all holding; ${names} of them names found in a node's text, ${ambiguous} where the node holds the word more than once — ${own} of them in its own text — each mapped to an occurrence in its node's own text)`);
+  console.log(`${n - bad}/${n} accepted programs: the crate's projection is types/project.ts's program (${files} files, ${maps} mappings onto .rx, all holding; ${names} of them names found in a node's text, ${ambiguous} where the node holds the word more than once — ${own} of them in its own text — each mapped to an occurrence in its node's own text)`);
   return bad ? 1 : 0;
 }

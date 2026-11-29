@@ -217,6 +217,7 @@ mod tests {
             mappings: vec![crate::project::Mapping { gen: 11, src: 5, len: 1 }, crate::project::Mapping { gen: 15, src: 9, len: 1 }, crate::project::Mapping { gen: 11, src: 5, len: 1 }],
             of: vec![],
             ranges: vec![crate::project::Range { gen: 10, glen: 7, src: 5, len: 5 }],
+            drift: 0,
         };
         let (s, f) = segments(&p, src);
         assert_eq!(s, vec![[10, 1, 5, 5, 1], [11, 1, 5, 1, 0], [12, 3, 5, 5, 1], [15, 1, 9, 1, 0], [16, 1, 5, 5, 1]]);

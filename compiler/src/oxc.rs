@@ -528,7 +528,7 @@ impl<'a> Build<'a> {
     }
 }
 
-fn binary(op: &str) -> BinaryOperator {
+pub(crate) fn binary(op: &str) -> BinaryOperator {
     match op {
         "+" => BinaryOperator::Addition,
         "-" => BinaryOperator::Subtraction,
