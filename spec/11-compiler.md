@@ -778,7 +778,7 @@ direction. Lowest first:
 | 1 | `names`, `content`, `lex`, `scope`, `json` | CP-4, SV-7d, 07 §3b (the literals read as JavaScript reads them), `ref/src/scope.ts` (the scoped visitor), the JSON the crate writes (rsvelte P5) |
 | 2 | `parse` | 07 |
 | 3 | `spans` | CP-8 (what parse's spans promise) |
-| 4 | `signature` | MO-3, MO-9 |
+| 4 | `signature`, `overlay` | MO-3, MO-9; MO-8y (a project's declaration read over the one below it) |
 | 5 | `modules` | 09 |
 | 6 | `model` | CP-6 (data only) |
 | 7 | `awaits`, `infer` | R-1, AC-1b…e (analyses the checker runs) |

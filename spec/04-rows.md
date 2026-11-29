@@ -222,6 +222,15 @@ and where they may not go.
     is inside the regions it is applied in, at every place the module
     applies it. (Found by the desk9 reference's fuzz seed 11, eval/results/desk9-reference-2026-11-13:
     `add-label` sat in a region of its own reading only `pending? shown`.)
+  **Over a declared JS result** (2026-11-29). A field of a JS result its
+  declaration says waits or fails where it is read (09 MO-10m), and a `ref`
+  part that does (MO-10l), is held to the same in a handler: `todos.data`
+  read as a snapshot is handled (a `try` or `catch` for the failure) or
+  covered — the element's `disabled` reads the field, or the element sits
+  in a `loading` / `errored` region whose content reads it, in the
+  component or above every place the component is applied. A field the
+  declaration does not mark is a value. (The second review's N8: accepted
+  by both checkers until then. `ref/overlay.cases.json`.)
   **R-8a** *What such a read does (ruled 2026-11-27; X15).* The check
   above is static (`UNGUARDED_SNAPSHOT`, both checkers since 2026-11-29; the
   crate's alone until then), and a scenario's handler row runs whatever is

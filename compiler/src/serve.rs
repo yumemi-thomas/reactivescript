@@ -13,6 +13,7 @@ pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<Strin
         "declaration" => declaration(params, disk).to_string(),
         // MO-8k: where a package import's declaration is found from `file` (null: none of the four places has one)
         "rows" => rows(params, disk).to_string(),
+        "lookup" if params["below"].as_bool() == Some(true) => crate::modules::declaration_below(params["file"].as_str().unwrap_or(""), params["spec"].as_str().unwrap_or(""), disk).map_or("null".into(), |f| crate::json::quote(&f)),
         "lookup" => crate::modules::declaration_for(params["file"].as_str().unwrap_or(""), params["spec"].as_str().unwrap_or(""), disk).map_or("null".into(), |f| crate::json::quote(&f)),
         _ => "{\"error\":\"unknown method\"}".into(),
     }
@@ -303,7 +304,15 @@ pub fn boundary(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value 
     if crate::modules::is_printed_signature(&text) {
         return json!({ "signature": true, "code": "export {};\n", "checks": [] });
     }
-    match crate::parse::parse_declarations(&text) {
+    // MO-8y: a project's declaration is held by its own `export` rows; the rows it leaves to the declaration below, and
+    // the types of the rows it extends, are held where that file is
+    let held = crate::modules::read_over(file, &text, disk).map(|mut d| {
+        d.rows.truncate(d.own);
+        // (an `extend` row's types are the row's below, held where that declaration is: here it states none)
+        d.rows.retain(|r| !text.get(row_span(r).start as usize..).is_some_and(|t| t.starts_with("extend")));
+        d.rows
+    });
+    match held {
         Ok(decls) => {
             let (code, checks, overlay) = crate::dts::boundary_checks(&decls, module);
             let lines = crate::ast::LineIndex::new(&text);
@@ -330,8 +339,24 @@ pub fn rows(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     if crate::modules::is_printed_signature(&text) {
         return json!({ "signature": true, "rows": [] });
     }
-    match crate::parse::parse_declaration_rows(&text) {
-        Ok((decls, starts)) => {
+    // MO-8y: a project's declaration over the one below it — its own rows (an `extend` row as the row it makes, `extend`:
+    // true), each on its lines; the rows it leaves to the declaration below are that file's
+    let over = match crate::modules::read_over(file, &text, disk) {
+        Ok(d) if d.below.is_some() => Some(d),
+        Ok(_) => None,
+        Err(e) => return json!({ "error": e.0 }),
+    };
+    let parsed = match over {
+        Some(mut d) => {
+            d.rows.truncate(d.own);
+            let lines = crate::ast::LineIndex::new(&text);
+            let starts: Vec<usize> = d.rows.iter().map(|r| lines.of(row_span(r))).collect();
+            Ok((d.rows, starts, d.below.map(|b| b.0)))
+        }
+        None => crate::parse::parse_declaration_rows(&text).map(|(d, s)| (d, s, None)),
+    };
+    match parsed {
+        Ok((decls, starts, below)) => {
             let last = text.lines().count().max(1);
             let rows: Vec<Value> = decls
                 .iter()
@@ -354,12 +379,27 @@ pub fn rows(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
                     if let JsDecl::Host { tree, .. } = d {
                         facts["tree"] = json!(text.get(tree.start as usize..tree.end as usize).unwrap_or_default().trim()); // MO-14b: the view, as written
                     }
-                    json!({ "name": d.name(), "kind": kind, "line": line, "end": end, "obligations": crate::parse::obligations(d), "facts": facts })
+                    let extend = text.get(row_span(d).start as usize..).is_some_and(|t| t.starts_with("extend"));
+                    let mut row = json!({ "name": d.name(), "kind": kind, "line": line, "end": end, "obligations": crate::parse::obligations(d), "facts": facts });
+                    if extend {
+                        row["extend"] = json!(true);
+                    }
+                    row
                 })
                 .collect();
-            json!({ "rows": rows })
+            match below {
+                Some(b) => json!({ "rows": rows, "below": b }),
+                None => json!({ "rows": rows }),
+            }
         }
         Err(e) => json!({ "error": e.0 }),
+    }
+}
+
+fn row_span(d: &crate::parse::JsDecl) -> crate::ast::Span {
+    use crate::parse::JsDecl;
+    match d {
+        JsDecl::Fn { span, .. } | JsDecl::Error { span, .. } | JsDecl::Type { span, .. } | JsDecl::Comp { span, .. } | JsDecl::Context { span, .. } | JsDecl::Value { span, .. } | JsDecl::Import { span, .. } | JsDecl::Host { span, .. } => *span,
     }
 }
 
@@ -458,7 +498,7 @@ fn type_places(d: &crate::parse::JsDecl) -> Vec<(String, String)> {
 fn facts(d: &crate::parse::JsDecl) -> Value {
     use crate::parse::{JsDecl, Part, Shape};
     match d {
-        JsDecl::Fn { pure, params, rejects, side, ptypes, ret, refs, shape, instantiates, uses, provides, nests, held, opts, waits, part_drafts, draft_args, renders, cbs, .. } => {
+        JsDecl::Fn { pure, params, rejects, side, ptypes, ret, refs, shape, instantiates, uses, provides, nests, held, opts, waits, part_drafts, draft_args, renders, cbs, io_parts, .. } => {
             let ps: Vec<Value> = params
                 .iter()
                 .enumerate()
@@ -496,7 +536,12 @@ fn facts(d: &crate::parse::JsDecl) -> Value {
                     "ref"
                 }
                 Shape::Part(Part::Fn) => "fn",
-                Shape::Part(Part::Value) => "value",
+                Shape::Part(Part::Value) => {
+                    // MO-8y: a result whose type is named, with the fields an `extend` row says wait or fail
+                    parts.extend(held.iter().filter(|h| !h.0.contains('.')).map(|h| part(vec![h.0.clone()], Part::Value, (h.1, h.2.clone()))));
+                    parts.extend(io_parts.iter().map(|f| part(vec![f.clone()], Part::Fn, Default::default())));
+                    "value"
+                }
                 Shape::Items(items) => {
                     parts.extend(items.iter().enumerate().map(|(i, k)| part(vec![i.to_string()], *k, rows(&i.to_string()))));
                     "items"
@@ -534,7 +579,7 @@ pub fn declaration(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Val
     if crate::modules::is_printed_signature(&text) {
         return json!({ "signature": true });
     }
-    match crate::parse::parse_declarations(&text) {
+    match crate::modules::read_over(file, &text, disk).map(|d| d.rows) {
         Ok(decls) => json!({ "code": crate::dts::declaration_file(&decls) }),
         Err(e) => json!({ "error": e.0 }),
     }

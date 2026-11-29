@@ -1002,7 +1002,7 @@ impl<'s> Proj<'s> {
             } else {
                 return all();
             }
-        } else if let Some(ds) = declared.as_ref().filter(|dp| !crate::parse::is_generated(dp)).and_then(|dp| self.set.declarations.get(dp)) {
+        } else if let Some(ds) = declared.as_ref().filter(|dp| !crate::parse::is_generated(dp) && !self.set.drafted.contains_key(*dp)).and_then(|dp| self.set.declarations.get(dp)) {
             // (MO-8l: a name a generated draft has no row for is an undeclared import, `any` already — not a missing one)
             names.iter().filter(|n| ds.iter().any(|y| y.name() == n.name || y.name().starts_with(&format!("{}.", n.name)))).map(|n| n.name.clone()).collect()
         } else {

@@ -24,7 +24,7 @@ export const LAYERS = [
   ["names", "content", "lex", "scope", "json"], // 1  leaves: the language's names (CP-4), HTML nesting (SV-7d), the literals read as JavaScript reads them (07 §3b), the scoped visitor (ref/src/scope.ts), JSON written at the edge
   ["parse"],                            // 2  text → ast (07)
   ["spans"],                            // 3  what parse's spans promise (CP-8)
-  ["signature"],                        // 4  a module's signature and .d.rx text (MO-3, MO-9)
+  ["signature", "overlay"],             // 4  a module's signature and .d.rx text (MO-3, MO-9); a project's declaration read over the one below it (MO-8y)
   ["modules"],                          // 5  load, resolve, order (09)
   ["model"],                            // 6  the resolved model, data only (CP-6)
   ["awaits", "infer"],                  // 7  analyses the checker runs (R-1, AC-1b…e)

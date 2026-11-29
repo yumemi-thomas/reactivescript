@@ -487,6 +487,33 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   with `break`, `return` or `throw`, and a case that would run on into the
   next is `PARSE` (in JavaScript it runs on, silently); `break` is a case's
   last statement, and no other jump. S-handler-locals.
+- **No `break` or `continue` in a loop** (2026-11-29; the second review's
+  N9). `for (const x of xs) { … }` runs each of its turns: a `break` or a
+  `continue` standing as a statement is `PARSE`, with what to write — the
+  rest of the turns under a condition (`let done = false`, `if (!done) { …
+  done := true }`), or the list asked for what the loop looks for
+  (`xs.find(…)`, `xs.some(…)`, `xs.findIndex(…)`). They were read as names
+  and refused as `UNBOUND break is not declared here`. *Not taken, and why
+  it is not a ruling against them:* the model allows both — the run's
+  checks read a loop as a body that may not run, run once, or run again
+  (above), and a turn cut short is inside that reading, as a conditional
+  `return` in a body already is. What they need is a statement in each of
+  the six places a loop is read (both parsers, both checkers' run
+  analyses, the interpreter, the oracle's lowering and both emitters, the
+  projection), with W-1a's turns and AC-1's hold-safety re-read for a turn
+  that ends early, and the scenarios that hold all of it; that was not done
+  in the round that found the message. Until it is, the message says what
+  to write.
+- **Four more habits said where they fail** (2026-11-29; N9): a `switch` as
+  a fn's body (`fn reduce(n, a) { switch (a.type) { … } }`: a fn's body is
+  an expression), TypeScript's non-null `x!.f`, a closure's parameter
+  written as a pattern (`([k, v]) => …`), and a loop's variable written as
+  one (`for (const { tags } of todos)`) each end a `PARSE` message with the
+  form .rx writes; `new Set<number>()` and `new Intl.NumberFormat(…)` say
+  what is wrong with them (a type argument at `new`; a member of a
+  namespace) in place of "`new Set` is written with its arguments"; and
+  `encodeURIComponent` and its three kin are named as the JavaScript
+  globals they are.
 - **`as`** (2026-11-29). `e as T` is written in imperative code — a
   handler, an action, an effect's apply block, a server function — where
   a DOM event's target is typed by it (`(e.target as

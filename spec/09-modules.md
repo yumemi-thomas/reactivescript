@@ -338,7 +338,8 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   (SV-5a); its identity is its declaration. A file that begins `//@
   signature` is not a JS module's declaration (MO-13a).
 - **MO-8b (The file is the row).** With a declaration, an import that names an
-  undeclared export is `NOT_EXPORTED` (not of a draft, MO-8l); `pure` on the import must agree
+  undeclared export is `NOT_EXPORTED` (not of a draft, MO-8l; a project's
+  declaration of a package is read with the one below it, MO-8y); `pure` on the import must agree
   (`IMPORT_ROW_MISMATCH` for an io export); `fails` on the import is refused.
   Without one, a JS import is what R-io-4 and R-f-8 say: io unless `pure`,
   `fails(Error)` unless narrowed at the import. An export has **one row**: a
@@ -378,6 +379,7 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   | a value read | before its type | `ref` (an accessor), with `pending` and `fails(E)` before it where the accessor waits or fails (MO-10l); `catches(E)` on a prop; `handler` on a function type, and `pure` on a component prop's (MO-10g) |
   | what calling it, or rendering it, does | after the signature | `rejects(E)`, `instantiates`, `uses(c)`, `provides(c)`, `nests(children in component)`, `renders(H)` (MO-11u), `shape(…)`, a component's `fails(E)` |
   | a pin | a comment line | `//@ for <package> <range>` |
+  | words added to the row below (MO-8y) | a row that begins `extend`, in a project's declaration of a package | every word above but a side, `shape(…)`, and a word of a tuple's item, of a whole result or of a result's function part |
 
   `rejects(E)` is what a returned promise rejects with, `fails(E)` what a
   render throws. A word is one only where it stands before a type or in the
@@ -426,7 +428,8 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     run again over the module changed so that the claim is false, and must not
     hold there.
 - **MO-8k (Where a package's declaration is found).** The first of these that
-  exists:
+  exists — and, where it is the project's, read over the next that does
+  (MO-8y):
   1. the project's, `rx-types/<spec>.d.rx` in the importer's directory or one
      above it, up to the project's folder (a subpath is a folder): the nearest
      one whose `package.json` has a name, as SV-5a finds it (revised
@@ -466,6 +469,9 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   - a `draft` parameter stands (MO-10i), and so do a type's row, which is no
     value, and a component's, which is applied.
 
+  A draft is written below a project's declaration of the same package
+  too, which is read over it (MO-8y): the rows that file leaves out are the
+  draft's.
   The benchmark holds it (bench/generated.mjs). Under
   strict declarations no generated row is verified. `RX_GENERATE=0`, or
   `rx({ generate: false })`, turns it off. A draft is per installed copy.
@@ -565,7 +571,8 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     name, as before. A `.d.rx` is read alone — the declaration of one module,
     found and pinned on its own (MO-8f, MO-8k) — and a row that changed
     meaning when another file changed, or with which copy of a package npm
-    hoisted, would not be. An `.rx` program may still import an exported
+    hoisted, would not be. (An `extend` row of a project's declaration is
+    the one row that is about another file's, and says so: MO-8y.) An `.rx` program may still import an exported
     alias as a type: TypeScript's, which reads it as it reads any type.
     `interface` is no alias, and is read as a name.
   - *TypeScript* (13 TY-6) holds the rows as the checker reads them —
@@ -589,6 +596,114 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     rows' facts and the type at each place) and TypeScript holds it as it
     held the other; otherwise the draft is written out. `--no-aliases`
     writes it out.
+- **MO-8y (A project's declaration is read over the one below it) (2026-11-29).**
+  A project's declaration of a package (`rx-types/<spec>.d.rx`, MO-8k's first
+  place) is read **over** the declaration below it — the package's own, a
+  shared one, a generated draft, the first of MO-8k's places 2 to 4 found
+  from the folder that holds `rx-types/` — row by row:
+
+  ```rx
+  //@ for @tanstack/solid-query ^6.0.0-rc.6
+  export context queryClient
+  extend component QueryClientProvider provides(queryClient)
+  extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+  extend fn useQueryClient uses(queryClient)
+  ```
+
+  - *An `export` row is the export's row, whole*, as it always was: it
+    replaces the row below, types and words.
+  - *An `extend` row adds words to the row below and restates nothing of it.*
+    It names the export and what it says of it: `pure` before `fn`; a
+    parameter by its name with its word (`ref options`, `draft list`,
+    `done: handler`) or with the fields of its record that take `handler`
+    (`options: { onSuccess: handler }`); the fields of the result's record
+    that wait or fail where they are read (`: { data: pending fails(Error) }`,
+    MO-10m) and its functions that do something (`: { mutate: io }`, MO-10b);
+    and a row's tail words (`rejects(E)`, `instantiates`, `uses(c)`,
+    `provides(c)`, `nests(children in component)`, `renders(H)`). Of a
+    component: its props' words (`(props: { onChange: handler; format: pure;
+    children: catches(E) })`) and `uses(c)`, `provides(c)`, `fails(E)`. No
+    type is written in one: the row's types stay the row's below, so nothing
+    is copied, nothing goes stale when the package is upgraded, and
+    TypeScript holds what it held (13 TY-6 holds the file's `export` rows; an
+    `extend` row states no type). The words are put on the row as the parser
+    read it; a word the row below already has is kept.
+  - *Every export the file does not name keeps the row below.* A name
+    neither file has a row for is `NOT_EXPORTED` (MO-8b), or — below a
+    generated draft — an undeclared import, as with the draft alone (MO-8l).
+  - *What is the draft's stays a draft's.* MO-8l's reading (what the import
+    says of it stands: `import pure`, `fails …`, a side) applies to each row
+    the project's file leaves to a draft, and to no row the file writes or
+    extends: those are a person's, and `pure` on the import cannot lower one
+    (`IMPORT_ROW_MISMATCH`).
+  - *One declaration.* The rows of both files are one declaration under the
+    project's file: a context either declares is named by the rows of both
+    (`extend fn useThing uses(c)` where the draft's own rows declare `c`),
+    and its key is that file's (MO-12a). An alias (MO-8x) is still its own
+    file's: an `export` row of the project's file names the types that file
+    declares, or the library's (`import("lib").T`).
+  - *A result whose type is named.* An `extend` row marks fields of a result
+    the row below names by its type (`UseQueryResult<T>`) and does not write
+    out. Such a result is read as MO-10f reads one — the marked fields
+    checked where they are read, the result a field at a time — with every
+    other field the type's own: read as the value it is. A member every
+    object has (`valueOf`, `toJSON`, `toString`, `constructor`, …) is still
+    `RESULT_AS_VALUE`. And a **function of such a result** — one with
+    marked fields, whose type the row names — called in reactive scope is
+    `IO_IN_REACTIVE` (`IO_IN_FN` in a fn): the row does not say what it does,
+    and JavaScript nothing vouches for is io (R-io-4), as is a function an
+    `extend` row marks `io` (`: { mutate: io }`), whatever else the row
+    says. A row that writes the function out (`refetch: () => void`, a
+    function that only computes as `() => T`) says it, as before. *Not
+    wider:* a function of any result a person's row names by its type was
+    tried (2026-11-29) and refused a correct program of the benchmark — a
+    route tree built in a component, `rootRoute.addChildren([…])`, a pure
+    builder — so a result no row marks is read as it was: its functions
+    are the library's to type.
+  - *Refused, at the row:* an `extend` row with no declaration below the
+    file, or in any file that is no project's declaration of a package; of an
+    export the declaration below has no row for (the row is written whole,
+    `export fn …`); of a fn's row as a component, or a component's as a fn;
+    beside an `export` row of the same name, or a second `extend` row of it;
+    naming a parameter the row below has not, or a field a record written
+    out below has not; with a type, or with no word.
+  - *Not said by an `extend` row* (the row is written whole): a word of a
+    tuple's item or of a whole result that is an accessor (`ref`, MO-10b,
+    MO-10l), `io` or `draft` in a result's part, a side (`server`, `client`),
+    `shape(…)`. A field a named type has not is not seen where the type is
+    not written out: the word then marks nothing, which `rx-verify` reports
+    (the field is never seen to wait).
+  - *The tools.* The draft is written beside the project's file all the same
+    (MO-8l), and read with it by both checkers, the language server and
+    rx-tsc. `rx-verify`, strict declarations, the audit and the benchmark's
+    counts read the project's file as its own rows — an `extend` row as the
+    row it makes, on its line — and the draft as the draft it is. A pin
+    (`//@ for`, MO-8f) of either file is held. An `extend` row is read where
+    the draft is, in an install: a program's sources read in place, with no
+    `node_modules` (`rxc check` before any tool has drafted, a suite over a
+    repository's files), have nothing below the file, and the row is refused
+    there rather than read as no row.
+
+  *Why.* Until 2026-11-29 a project's file was the package's declaration
+  entire. A word no use-site form says — `handler` on a hook's option,
+  `pending` and `fails(…)` on a result's field, `uses(c)` and `provides(c)`
+  — therefore cost a copy of the package's whole draft (37.7 kB for
+  `@tanstack/solid-query`, 16.7 kB for `@kobalte/core/select`), pinned and
+  re-synced at each upgrade: a file with the two rows an app wanted checked
+  gave `NOT_EXPORTED` for every other export, and a row that marked `data`
+  had to restate the result's shape or every other field was
+  `RESULT_AS_VALUE` (the second review's N2; its lib/q4, q5). The
+  benchmark's TanStack Query declaration was 1,132 bytes of restated rows
+  for its words, and is three rows now. *Against MO-8x's "a `.d.rx` is read
+  alone":* an `export` row still is; an `extend` row is by its own word a
+  statement about another file's row, read where that row is, and the two
+  are found from one place (the folder that holds `rx-types/`), not by what
+  an importer resolves. *Decided otherwise:* a partial row with `...` for
+  what is left out was considered and not taken — it reads as a row, and a
+  row that silently takes its types from another file is what MO-8x
+  forbids; the word `extend` says it. `ref/overlay.cases.json` (26 cases
+  with their controls, run by `ref/units.ts` and the crate's `modules.rs`);
+  `bench/tasks/query-forward`, `query-mutation`.
 - **MO-8q (`any` is the library's, or it is not written).** A declaration of a
   module with types of its own may contain `any` only where the library's own
   declared type has `any` **at that position** (the parameter, the part of
@@ -931,7 +1046,9 @@ export component Search(props: { start: boolean, q: string }) {
   field into an accessor (`data: () => q.data`), which MO-10l can mark —
   that module is gone (`bench/tasks/query-forward`).
   *Who writes it.* A person, in a declaration of the project (`rx-types/`)
-  or a shared one: `rx-declare` does not prove it. A proof would read the
+  or a shared one — as an `extend` row over the draft, which restates
+  nothing (`extend fn useQuery: { data: pending fails(Error) }`, MO-8y) —:
+  `rx-declare` does not prove it. A proof would read the
   getter the field is (the words crate reads no getter, `compiler/words`
   DESIGN.md *Not read*), follow it to the Solid node it reads, and show that
   node's computation answers a promise or throws on some path; each step is
@@ -939,9 +1056,30 @@ export component Search(props: { start: boolean, q: string }) {
   program (MO-8v). `rx-verify` runs the row and holds the words it sees —
   a first read that is not ready, a failure where the field is read — and
   reports the ones it does not (`fields`, `fails`). rx-tsc and rx-declare
-  say, as a note, which generated drafts a program imports say no context
-  and nothing that waits or fails, so that what is not checked is said where
-  it is run, not only in the draft's head comment.
+  say, as a note, of which packages a program imports through generated
+  drafts something is left unsaid, so that what is not checked is said where
+  it is run, not only in the draft's head comment. *The note is selective
+  (2026-11-29; the second review's N7):* it is printed for a package whose
+  drafting saw what it could not write — exports whose code reads a context
+  no row names (`//@ unsaid uses: …` in the draft, from the reading that
+  writes `uses(c)` where a provider is shown), or code that makes Solid's
+  async state (`createProjection`, `createAsync`, `createResource`,
+  `createOptimisticStore`: `//@ unsaid waits: …`) — and only while no row
+  says it, the draft's or those of a project's declaration read over it
+  (MO-8y). It names the exports, is printed once a package whatever its
+  subpaths, and lists its importers sorted: two runs print the same line.
+  A draft with nothing of the kind (`@solid-primitives/resize-observer`)
+  says nothing. (It was one 700-character note for every drafted module,
+  five for a five-part Kobalte import, in an order that changed from run to
+  run.) The markers are for the note alone: they are no row and no word.
+  *A handler's snapshot of such a field (2026-11-29; N8)* is R-8's, as a
+  snapshot of an awaited equation is: `onClick={() => { log(todos.data.length)
+  }}` with no `loading` and `errored` region whose content reads
+  `todos.data` around the element (in the component, or above every place
+  it is applied), no `disabled` that reads it and, for the failure, no
+  `try` — `UNGUARDED_SNAPSHOT`. So is a snapshot of a `ref` part that waits
+  or fails (MO-10l). It was accepted, where the in-language form was
+  refused.
   *Not:* a tuple's plain item, a field deeper than the result's record, or
   the whole result (a call that itself waits is a question, `await`; one
   that answers an accessor is MO-10l's).
@@ -963,7 +1101,7 @@ export component Search(props: { start: boolean, q: string }) {
   | the prop's type | what a closure, an action or a handler given there is |
   | --- | --- |
   | `handler (…) => …` | a handler's: imperative scope |
-  | `(…) => void` (or `undefined`, `Promise<void>`, `any`, `unknown`), no word | a handler's: imperative scope |
+  | `(…) => void` (or `undefined`, `never`, `any`, `unknown`; a promise of one, `Promise<void>`; a union of those, `Promise<unknown> \| unknown`; a union with `void`, `boolean \| void`), no word | a handler's: imperative scope |
   | `(…) => T`, a value, no word | pure: a function the component calls for what it answers (SC-4b, as an `.rx` component's) |
   | `pure (…) => …` | pure: the library calls it while it computes (a render, a memo), whatever it answers |
 
@@ -988,6 +1126,50 @@ export component Search(props: { start: boolean, q: string }) {
   proves that a library calls a prop while it computes) and asks no question
   of a component's function prop. `pure` before a function type anywhere else
   (a fn's parameter, deeper in a prop's type) is `PARSE`.
+  *What a function type answers is all that follows its `=>`* (2026-11-29):
+  `(v) => string | number` answers a value, `(v) => string | undefined` a
+  value that may be absent (a validator's message), and of a union of
+  function types (`((v) => void) | undefined`) what each answers. (A union
+  after `=>` was read as answering nothing, so a closure that writes was
+  accepted in a prop the library computes with: found with the second
+  review's N6, its k28.)
+  *A hook's options (2026-11-29).* The fields of an options record a declared
+  fn takes — written as the parameter's type, or after it (`options:
+  MutationOptions<T> & { onSuccess?: (…) => unknown }`) — are read by the
+  same table: a field typed as a function that answers nothing is a handler
+  with no word, one that answers a value (`queryFn`, `mutationFn`, a
+  comparator, `select`) is pure, and `handler` says it outright. It is the
+  component's rule for the same reason: an option's callback is the
+  library's to call, an edge outside the static graph, with Solid's run-time
+  checks behind it (08 CN-3b) — and no rule the tools run proves when
+  `useMutation` calls `onSuccess` (`rx-declare --why`: "the record it is in
+  goes where it is not followed"). A parameter that is itself a function
+  keeps the pure default, for the reason above. *And an action is judged as
+  a closure is:* given where a declared fn's callback is pure — a function
+  parameter with no word, an option's field that answers a value — an action
+  or what holds one is `REACTIVE_WRITE_IN_OWNED_SCOPE`, as it is at a JS
+  component's prop; where a handler is taken, both are accepted. (A closure
+  given to `useMutation`'s `onSuccess` was refused and the same callback
+  written as an action accepted: one mistake with two answers, N6.) A
+  position the row does not type as a function — `options: object`, a
+  field of a type it names — says nothing of an action, and takes it: a
+  record of handlers handed on to the JavaScript it wraps
+  (`create(primitive, options)` in examples/rx-ui-sdk) was refused by the
+  first cut of this, and is as it was. An import with no declaration is as
+  it was too: nothing types its parameters.
+  *What `rx-declare` writes for it:* what a callback answers where
+  TypeScript resolves it to nothing — through the library's aliases
+  (`MaybePromise<unknown>`), a union of function types, a conditional, an
+  overload — as that (`=> void`, `=> unknown`), in place of the result's
+  place (`ReturnType<…>`) or the library's name for it, which the checker
+  read as a value: Kobalte's Select and Combobox `onChange` and Formisch's
+  `<Form onSubmit>` were refused on drafts for it. And for a parameter whose
+  options type the row names, the fields of that type that are functions
+  answering nothing, in a record after the type (`& { onSuccess?: (...args:
+  Parameters<…>) => unknown }`, its parameters by their place). These are types,
+  as TypeScript resolves them, not words: no `handler` is written, and a
+  field that answers a value is left to the type. `ref/overlay.cases.json`;
+  the second review's k-probes (30 programs, both checkers).
   The name's reading (SC-4, `on…`) is kept for a prop the declaration does not
   type as a function or does not name, for `.rx` components and for elements.
   `ref` is a handler on an element (07 §4), whatever it is passed; on a
@@ -1700,8 +1882,8 @@ maintainer's veto: MO-1d, MO-9, MO-10, MO-11 and DV-24, MO-12, MO-13, MO-14.
 Ruled since: MO-8q and MO-8r (2026-11-22; the settlement of the one-library
 words, 2026-11-23), MO-10k (2026-11-22), MO-10l and MO-11t (2026-11-23),
 MO-11u (2026-11-24), MO-8t and MO-8u (2026-11-25), MO-8x (2026-11-28), MO-10m
-(2026-11-29).
+and MO-8y (2026-11-29).
 
-Executable: S-module-1 to S-module-43, S-app-shop, S-check-3; `compiler/test/aliases.mjs` (MO-8x); the units named
+Executable: S-module-1 to S-module-43, S-app-shop, S-check-3; `compiler/test/aliases.mjs` (MO-8x); `ref/overlay.cases.json` (MO-8y, MO-10g's options, R-8 over a declared result: run by both implementations); the units named
 for each rule in `ref/units.ts` and `compiler/src/`; `bench/tasks` and
 `bench/coverage`.

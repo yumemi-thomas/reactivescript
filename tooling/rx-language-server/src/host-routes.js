@@ -52,8 +52,15 @@ function readRoutes(source) {
 
 /** What a declaration beside a JS module says of an export: `{ component, provides }`. */
 function rowOf(declFile, name) {
-  let text; try { text = fs.readFileSync(declFile, "utf8"); } catch { return undefined; }
-  for (const l of code(text)) { const m = new RegExp(`^\\s*export\\s+component\\s+${name.replace(/\$/g, "\\$")}\\b(.*)$`).exec(l); if (m) return { component: true, provides: [...m[1].matchAll(/\bprovides\(([^)]*)\)/g)].flatMap(x => x[1].split(",").map(y => y.trim()).filter(Boolean)) }; }
+  // the row as the crate reads it — an `extend` row of a project's declaration as the row it makes, and a component that
+  // file leaves to the declaration below it, there (09 MO-8y); the row's text alone was read
+  for (let file = declFile, n = 0; file && n < 4; n++) {
+    let r; try { r = require("./rxc").rows(file); } catch { return undefined; }
+    if (!r || r.error) return undefined;
+    const row = r.rows.find(x => x.kind === "component" && x.name === name);
+    if (row) return { component: true, provides: row.facts?.provides ?? [] };
+    file = r.below;
+  }
   return undefined;
 }
 const declBeside = at => [`${at}.d.rx`, stripExt(at) + ".d.rx"].find(f => fs.existsSync(f));

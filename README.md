@@ -22,6 +22,36 @@ them things the compiler refuses, the way Rust refuses a borrow, so the
 program that runs is one where those mistakes cannot happen
 ([spec/08](spec/08-constraints.md), [spec/99](spec/99-diagnostics.md)).
 
+That is a claim about what is written in `.rx`. At a JavaScript library the
+checker reads the library's declaration, and what is checked there is what
+the declaration says:
+
+- **Out of the box**, a library is declared by a draft generated from its
+  TypeScript types, with the words its code proves and no other. That is
+  enough to use it as its documentation shows and to catch what types and
+  code show: a prop or an option typed as a function that answers nothing
+  takes a handler that writes (a controlled Tabs, Select or Dialog, a
+  mutation's `onSuccess`), one that answers a value takes a pure function,
+  a primitive made in a handler is refused, and every type is the library's
+  own.
+- **Not checked on a draft:** what no type shows — which context a hook
+  reads, and which field of a result waits or fails where it is read. A
+  router's hook outside its router and a query's `data` read with no
+  `loading` or `errored` boundary are accepted, as in TypeScript, and
+  `rx-tsc` says so in a note that names the hooks.
+- **With the words:** those checks cost the words that ask for them, written
+  in the project's `rx-types/<package>.d.rx`, which is read over the draft
+  and restates nothing of it ([spec/09](spec/09-modules.md) MO-8y):
+
+  ```rx
+  export context queryClient
+  extend component QueryClientProvider provides(queryClient)
+  extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+  ```
+
+  With these three rows a query read with no `errored` boundary, or used
+  beside its provider, does not compile.
+
 The checks are static, and no static check is replaced by a run-time one
 ([spec/08](spec/08-constraints.md) CN-3b). Where only a run can know, a
 development build adds two of its own beside Solid's: a keyed list given two
@@ -115,7 +145,9 @@ export default component Profile() {
 }
 ```
 
-Leave out the `errored` boundary and it does not compile:
+Leave out the `errored` boundary and it does not compile (this is `.rx`'s own
+`await`; a library's data is held to the same once its declaration says
+which field fails, as above):
 
 ```
 profile.rx:10: error UNHANDLED_FAILURE [R-f-5] a reader of user.name (in <Profile>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)

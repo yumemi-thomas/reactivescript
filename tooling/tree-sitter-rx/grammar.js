@@ -181,8 +181,47 @@ module.exports = grammar(tsx, {
     _module_item: $ => choice(
       $.import_statement,
       $.export_statement,
+      $.extend_statement,
       $._view_item,
     ),
+
+    // 09 MO-8y, in a project's declaration of a package (`rx-types/<spec>.d.rx`): a row that adds words to the row the
+    // declaration below has for the export and restates nothing of it — `extend pure fn useQueryClient`, `extend fn
+    // useQuery(options: { onSuccess: handler }): { data: pending fails(Error); refetch: io } uses(queryClient)`, `extend
+    // component Select(props: { onChange: handler }) provides(select)`. No type is written in one
+    extend_statement: $ => seq(
+      'extend',
+      choice(
+        seq(
+          optional($.pure),
+          'fn',
+          field('name', choice($.identifier, $.method_name)),
+          optional(field('parameters', $.extend_parameters)),
+          optional(seq(':', field('result', $.extend_fields))),
+          repeat($._signature_row),
+        ),
+        seq(
+          'component',
+          field('name', choice($.identifier, $.member_component_name)),
+          optional(field('parameters', $.extend_parameters)),
+          repeat(choice($.uses_clause, $.provides_clause, $.fails_row)),
+        ),
+      ),
+      $._semicolon,
+    ),
+    extend_parameters: $ => seq('(', optional(seq(commaSep1($.extend_parameter), optional(','))), ')'),
+    extend_parameter: $ => choice(
+      seq(field('word', choice('ref', 'draft')), field('name', $.identifier)),
+      seq(field('name', $.identifier), optional('?'), ':', choice(field('word', 'handler'), field('fields', $.extend_fields))),
+    ),
+    extend_fields: $ => seq('{', repeat(seq($.extend_field, optional(choice(';', ',')))), '}'),
+    extend_field: $ => seq(
+      field('name', alias($.identifier, $.property_identifier)),
+      optional('?'),
+      ':',
+      repeat1(field('word', choice('handler', 'pure', 'io', 'pending', $.fails_row, $.extend_catches))),
+    ),
+    extend_catches: $ => seq('catches', '(', choice('*', $._error_classes), ')'),
 
     // `import pure { a } from "./x"`, `import server { … }`, `… fails A | B`. `server`/`client` is a side before
     // `pure` or `{` (parse.rs's IMPORT_SIDE); in `import server from "./x"` it is the default import's name

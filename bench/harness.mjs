@@ -204,6 +204,8 @@ function asks(log, viaRxc, overlays = new Map()) {
 }
 /** 09 MO-8l: the declaration generated for a package as a module imports it (src/generate.js), written where the compiler
  *  finds it; what a suite asks for with `node_modules/.rx-types` empty. */
+/** Every package import of the program at `entry`, with the module that imports it (src/generate.js). */
+export const packageImportSites = entry => require_("../tooling/rx-language-server/src/generate.js").packageImportSites(entry);
 export function generate(spec, from) {
   const { rootOf, ensureDeclarations } = require_("../tooling/rx-language-server/src/generate.js");
   const root = rootOf(spec.split("/").slice(0, spec[0] === "@" ? 2 : 1).join("/"), path.dirname(from)); if (!root) return;
@@ -634,7 +636,7 @@ export function anysWritten(dir) {
 // ---- the declarations a task's checker reasons with (its `.d.rx` files) ----
 const tokens = line => line.match(/[A-Za-z_$][\w$]*|\d+|[^\s\w]/g) ?? [];
 const isWord = t => /^[\w$]/.test(t);
-const exported = line => /^export\s+default\s+component\b/.test(line.trim()) ? "default" : /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/.exec(line.trim())?.[1];   // default: a host declaration's view (09 MO-14)
+const exported = line => /^export\s+default\s+component\b/.test(line.trim()) ? "default" : /^(?:export|extend)\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/.exec(line.trim())?.[1];   // default: a host declaration's view (09 MO-14)
 /** 09 MO-14: whether a `.d.rx` is a host declaration (it states the view a JS host makes), and its rows a line each: the
  *  view may be written over several lines, and is measured as one row. */
 export const isHost = text => /^\s*export\s+default\s+component\b/m.test(text);
@@ -783,7 +785,10 @@ export function declarations(dir, flagsFor = {}) {
       places += tokens(line).filter(t => PLACE.has(t)).length;
       if (whole.has(line)) continue;
       const was = allByName.get(exported(line));
-      const cost = was ? Math.min(...was.map(w => written(line, w))) : tokens(line).filter(isWord).length;
+      // 09 MO-8y: an `extend` row restates nothing of the draft's row — what a person wrote is what follows the export's
+      // name: the words, and the parameters, fields and contexts they name
+      const extend = /^extend\s+(?:pure\s+)?(?:fn|component)\s+[\w$.]+/.exec(line);
+      const cost = extend ? tokens(line.slice(extend[0].length)).filter(isWord).length + (/^extend\s+pure\b/.test(line) ? 1 : 0) : was ? Math.min(...was.map(w => written(line, w))) : tokens(line).filter(isWord).length;
       // BENCH_WORDS=1: each row written by hand, with the draft's row of the same export (what a person added to it)
       if (process.env.BENCH_WORDS && cost) console.error(`[words] ${path.relative(dir, p)} +${cost}\n   written: ${line.slice(0, 400)}\n   drafted: ${was ? was[0].slice(0, 400) : "(no row)"}`);
       words += cost;
@@ -792,6 +797,7 @@ export function declarations(dir, flagsFor = {}) {
     let any = 0, inherited = 0; const rows = [];
     let mine = []; try { mine = rowsOf(p); } catch (e) { problems.push(`the declaration is not read (${String(e.message ?? e).slice(0, 200)})`); }
     for (const row of mine) {
+      if (row.extend) continue;   // 09 MO-8y: its types are the draft's row's, not written here
       const best = (draft.vendorAt?.get(row.name) ?? [new Map()]).map(v => anysAgainst(row, v)).sort((a, b) => a.introduced - b.introduced)[0];
       any += best.inherited + best.introduced; inherited += best.inherited;
       if (best.introduced) rows.push({ name: row.name, introduced: best.introduced });

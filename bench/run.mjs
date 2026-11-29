@@ -28,7 +28,7 @@ import path from "node:path";
 import { runCoverage } from "./coverage.mjs";
 import * as cache from "../scripts/lib/cache.mjs";
 import { heavy } from "../scripts/lib/lock.mjs";
-import { here, ws, given, workspace, stage, loadRef, shareKeys, reaches, driven, both, rxTsc, edit, Runner, anysWritten, declarations, claimKinds, claimsSaid, compact, draftOf, onEdit, pool, alone, end, longestFirst, prepared, needWords } from "./harness.mjs";
+import { here, ws, given, workspace, stage, loadRef, generate, packageImportSites, shareKeys, reaches, driven, both, rxTsc, edit, Runner, anysWritten, declarations, claimKinds, claimsSaid, compact, draftOf, onEdit, pool, alone, end, longestFirst, prepared, needWords } from "./harness.mjs";
 
 /** The codes of a program that cannot be written: the grammar has no position for it (99, bin U as the parser reports
  *  it, and the habits it names), or a name resolves to nothing. */
@@ -53,6 +53,11 @@ async function runTask(id, entry) {
   const mark = (c, name, ok, why) => { c.total++; if (ok) c.pass++; else c.fails.push(`${name}${why ? ` — ${String(why).replace(/\s+/g, " ").slice(0, 420)}` : ""}`); };
   const show = x => x.diagnostics.map(d => `${d.code}@${d.line}: ${String(d.message ?? "").slice(0, 160)}`).join(" | ") || "accepted";
   const entries = task.entries ?? [task.entry ?? "main.rx"];
+
+  // 09 MO-8l, MO-8y: a package the program imports is declared by a draft, alone or below the project's own declaration
+  // of it (which is read over it), and the tools write the drafts before a program is read (rx-tsc, the Vite plugin, the
+  // editor). Here too, before a checker is asked: with none, an import is undeclared and an `extend` row has nothing below
+  for (const e of entries) for (const [spec, from] of packageImportSites(path.join(dir, e))) generate(spec, from);
 
   // (a) GOOD: accepted by both checkers, which agree
   let accepted = true;

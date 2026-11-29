@@ -107,18 +107,20 @@ Where the file goes:
 - **Your own JS module:** `./media.js` with `./media.d.rx` beside it.
 - **A package that ships one:** nothing to do. The compiler resolves the import the way a bundler does (`exports`,
   `module`, `main`) and reads the `.d.rx` beside that file (`dist/index.jsx` → `dist/index.d.rx`).
-- **A package that doesn't:** put it in `rx-types/`, named by the import: `rx-types/@solid-primitives/media.d.rx` for
-  `import { createMediaQuery } from "@solid-primitives/media"` (a subpath is a folder:
-  `rx-types/@ui-sdk/solid/dialog.d.rx`). `npx rx-declare @solid-primitives/media --out rx-types/@solid-primitives/media.d.rx`
-  drafts it. Your import stays as written; nothing re-exports it.
+- **A package that doesn't:** what you have to say of it goes in `rx-types/`, named by the import:
+  `rx-types/@solid-primitives/media.d.rx` for `import { createMediaQuery } from "@solid-primitives/media"` (a subpath is
+  a folder: `rx-types/@ui-sdk/solid/dialog.d.rx`). The file is read **over** the draft (below): write only the rows you
+  change, as `extend` rows that add words, or whole `export` rows. Your import stays as written; nothing re-exports it.
 - **A shared declaration:** an `@rx-types/<scope>__<name>` package (like `@types`), with `index.d.rx` (and
   `<subpath>.d.rx`).
 - **Nothing written:** the Vite plugin and the editor draft one from the package's types into
   `node_modules/.rx-types/` (see [Generated declarations](#generated-declarations)).
 
 The first of these that exists is the declaration, in this order: `rx-types/`, the package's own, `@rx-types`,
-generated. So a project file replaces a shipped one that is wrong; pin it (`//@ for <package> <range>`) so it can't go
-stale silently. rx-tsc checks a `rx-types/` file against the package's own types (`DECLARATION_MISMATCH`), and types a
+generated — and a `rx-types/` file is read over the next one that exists, row by row (MO-8y): an `export` row replaces
+that export's row, an `extend` row adds words to it, and every export the file does not name keeps the row below. So a
+project file corrects a shipped row that is wrong without copying the rest; pin it (`//@ for <package> <range>`) so it
+can't go stale silently. rx-tsc checks a `rx-types/` file against the package's own types (`DECLARATION_MISMATCH`), and types a
 package that has none from it.
 
 ### Generated declarations
@@ -140,9 +142,28 @@ A draft says only what types show:
 - a function is io unless its code proves it `pure`, or you say so at the import or in `rx-types/`;
 - an export it could not write a row for (a class) is imported as if undeclared.
 
-To say those, write `rx-types/<package>.d.rx` (it wins over the draft): `npx rx-declare <package> --out
-rx-types/<package>.d.rx` starts from the same draft, with a `// TODO` for each question the code did not answer
-(`pure`, `handler`, a context); `npx rx-verify rx-types/<package>.d.rx` runs your rows against the package (`--record` keeps the result for `rx-tsc --rx-strict`).
+To say those, write the words in `rx-types/<package>.d.rx`. It is read over the draft, so it holds only what you add —
+no type, no row you leave as it is:
+
+```rx
+// rx-types/@tanstack/solid-query.d.rx
+//@ for @tanstack/solid-query ^6.0.0-rc.6
+export context queryClient
+extend component QueryClientProvider provides(queryClient)              // the provider
+extend fn useQuery: { data: pending fails(Error) } uses(queryClient)    // a field that waits and fails where it is read; the hook's context
+extend fn useQueryClient: { invalidateQueries: io } uses(queryClient)   // a function of the result that does something
+extend pure fn keepPreviousData                                         // one word: `import pure { … }` says the same at the import
+```
+
+An `extend` row names the export and the words: `pure` before `fn`; a parameter with its word (`ref options`, `done:
+handler`, `options: { onSuccess: handler }`); the result's fields (`data: pending fails(Error)`, `refetch: io`); then
+`rejects(E)`, `instantiates`, `uses(c)`, `provides(c)`, `nests(…)`, `renders(H)`. For a component: `extend component
+Select(props: { onChange: handler; format: pure })`, `uses(c)`, `provides(c)`, `fails(E)`. Anything an `extend` row
+cannot say (a word inside a tuple, a whole row you want to retype) is an `export` row, written whole — `npx rx-declare
+<package>` prints the draft's rows to start from, with a `// TODO` for each question the code did not answer. `npx
+rx-verify rx-types/<package>.d.rx` runs your rows against the package (`--record` keeps the result for `rx-tsc
+--rx-strict`). rx-tsc prints a note for a package whose draft read a context, or makes Solid's async state, that no row
+names yet: it lists the hooks, once per package.
 A part of a result that takes nothing and answers a value is drafted `ref` where the library's type is Solid's
 `Accessor`, or its code shows a reader; any other is the function it is (`size: () => number`), and you write `ref` where
 you know it is read.

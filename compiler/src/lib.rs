@@ -20,6 +20,7 @@ pub mod modules;
 pub mod names;
 #[cfg(feature = "node")]
 pub mod node;
+pub mod overlay;
 pub mod oxc;
 pub mod parse;
 pub mod project;

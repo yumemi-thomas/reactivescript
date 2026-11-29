@@ -28,8 +28,16 @@ is not held.
 ## Generated declarations (MO-8l)
 
 A package the
-program imports that has no declaration in the first three places of
-MO-8k gets one drafted from its TypeScript types, by the tooling, before
+program imports that has no declaration in the package or a shared one
+(MO-8k's places 2 and 3) gets one drafted from its TypeScript types — with
+a project's declaration of it or without: `rx-types/<spec>.d.rx` is read
+over the draft, row by row (MO-8y), so it holds the words a project adds
+(`extend fn useQuery: { data: pending fails(Error) } uses(queryClient)`) and
+the rows it writes whole, and the draft every other export. `lookup(file,
+spec, true)` (`src/rxc.js`) is the declaration below the project's;
+`rows(file)` answers a project's file as its own rows, an `extend` row as
+the row it makes (`extend: true`), with `below`, the file it is read over.
+The draft is made by the tooling, before
 the program is read: the Vite plugin before each build, the language
 server when a module's imports change, rx-tsc as it analyses. It is
 written to `node_modules/.rx-types/<spec>.d.rx` with a first line

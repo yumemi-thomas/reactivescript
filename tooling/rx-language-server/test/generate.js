@@ -142,7 +142,39 @@ fs.writeFileSync(typesAt, typesKept);
 fs.mkdirSync(path.join(ws, "rx-types"), { recursive: true });
 fs.writeFileSync(path.join(ws, "rx-types/kit-ui.d.rx"), "export component Badge(props: { label: string })\nexport pure fn useCount(): ref number\n");
 const own = ensureDeclarations(path.join(ws, "main.rx"));
-check("a project declaration (rx-types/) comes first: nothing is drafted", status(own, "kit-ui") === "declared" && /rx-types[\\/]kit-ui\.d\.rx$/.test(own.find(r => r.spec === "kit-ui").file), own);
+check("a project declaration (rx-types/) comes first, and the draft below it is written all the same (MO-8y)", own.some(r => r.spec === "kit-ui" && r.status === "declared" && /(^|[\\/])rx-types[\\/]kit-ui\.d\.rx$/.test(r.file)) && own.some(r => r.spec === "kit-ui" && (r.status === "written" || r.status === "current") && path.resolve(r.file) === gen) && fs.existsSync(gen), own);
+// MO-8y: a project's declaration is read over the draft — only the words. `formatDate` is io as drafted; one `extend` row
+// says it is pure, and every other export (Badge, useCount) keeps the draft's row
+{
+  const page = path.join(ws, "dates.rx"), words = path.join(ws, "rx-types/kit-ui.d.rx");
+  fs.writeFileSync(page, "import { Badge, useCount, formatDate } from \"kit-ui\"\nexport default component App() {\n  n = useCount()\n  <Badge label={formatDate(n)} />\n}\n");
+  const run = () => { const r = spawnSync(rxc, ["check", page], { encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
+  fs.writeFileSync(words, "extend pure fn formatDate\n");
+  ensureDeclarations(page);
+  const over = run();
+  check("an `extend` row adds its word to the draft's row, and the exports the file does not name keep the draft's (MO-8y)", over.status === 0, over);
+  fs.rmSync(words);
+  const alone = run();
+  check("...control: on the draft alone the call is refused", alone.status !== 0 && /IO_IN_REACTIVE/.test(alone.out), alone);
+  fs.writeFileSync(words, "extend pure fn formatDates\n");
+  const typo = run();
+  check("...and an `extend` row of an export the draft has no row for is refused, at the row", typo.status !== 0 && /has no row for formatDates/.test(typo.out), typo);
+  fs.rmSync(gen); fs.writeFileSync(words, "extend pure fn formatDate\n");
+  const none = run();
+  check("...as is one with no declaration below it", none.status !== 0 && /no declaration is below this file/.test(none.out), none);
+  fs.rmSync(page);
+}
+// N7 (2026-11-29): the note about a draft is for what its drafting saw and could not write, and only while no row says it
+{
+  const G = require("../src/generate.js");
+  const draft = "//@ generated lib@1.0.0 (MO-8l, draft 20)\n//@ unsaid uses: useThing, useOther\n//@ unsaid waits: createProjection\nexport fn useThing(): { status: \"pending\" | \"ok\"; pending: boolean }\nexport fn useOther(): number\n";
+  const plain = "//@ generated lib@1.0.0 (MO-8l, draft 20)\nexport fn size(): number\n";
+  const all = G.unsaid(draft), none = G.unsaid(plain), said = G.unsaid(draft, "export context c\nextend fn useThing: { data: pending fails(Error) } uses(c)\n"), half = G.unsaid(draft, "export context c\nextend fn useThing uses(c)\n");
+  check("a draft whose code reads a context and makes async state is noted for both, by name; one with neither is not noted", JSON.stringify(all) === JSON.stringify({ context: ["useThing", "useOther"], async: ["createProjection"] }) && Object.keys(none).length === 0, { all, none });
+  check("...and no longer once a project's rows say it (a field named `pending` and a \"pending\" literal are the library's)", Object.keys(said).length === 0 && JSON.stringify(half) === JSON.stringify({ async: ["createProjection"] }), { said, half });
+  const note = G.unsaidNote("lib", [{ spec: "lib/b", file: "b.d.rx", missing: all }, { spec: "lib/a", file: "a.d.rx", missing: { context: ["Part"] } }], ["z.rx", "a.rx", "z.rx"]);
+  check("one note a package: its subpaths together, the importers sorted and said once", /^lib is declared by 2 drafts/.test(note) && /Part, useOther, useThing read a context/.test(note) && /Imported by a\.rx, z\.rx\./.test(note) && /Solid's createProjection/.test(note), note);
+}
 
 // the Vite plugin (compiler/vite.mjs) drafts before it compiles, and the compiled module imports the package as written
 fs.rmSync(path.join(ws, "rx-types"), { recursive: true });

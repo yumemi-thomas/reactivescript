@@ -1,6 +1,7 @@
 // 09-modules: a program is a set of `.rx` modules. The loader resolves each `.rx` import to a path, parses every module once,
 // and orders them dependencies first (MO-1). A cycle is refused (MO-5): signatures are computed in that order.
 import { PRELUDE_FILES } from "./names.ts";
+import { declared } from "./overlay.ts";
 import { parseProgram, parseDeclarations, ParseError, fieldName, isViewType, splitTop, closes, type JsDecl } from "./parse.ts";
 import type { Decl, Expr, Markup, Stmt, Program } from "./ast.ts";
 import { astJson, instantiates, namesOnly, spanOf, spanned, specAt, positions } from "./ast.ts";
@@ -9,7 +10,7 @@ import type { ModSig } from "./check.ts";
 import { parseSignature, SignatureError } from "./signature.ts";
 import { scoped } from "./scope.ts";
 
-export type ModuleSet = { entry: string; /** CP-4c: loaded for the scenario runners, where `fetch` and `fail` are the scenario prelude's: the check and the build read the one mark */ conformance: boolean; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string>; printed?: Set<string>; host?: HostView; hosted?: Set<string>; placed?: Set<string>; through?: Set<string>; under?: Set<string> };   // under: MO-14h, in the program's set and the host's — the JS components the declaration says the host renders through, for a fn's `renders(H)`   // through: MO-14f, in the host's own set — the JS components the host renders through, `declaration#Name`   // MO-14: host, the JS host's view above this program (its declaration, and the program that stands for it); hosted: the modules it imports; placed: the components it places, `path#Name`
+export type ModuleSet = { entry: string; /** CP-4c: loaded for the scenario runners, where `fetch` and `fail` are the scenario prelude's: the check and the build read the one mark */ conformance: boolean; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; drafted?: Map<string, number>; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string>; printed?: Set<string>; host?: HostView; hosted?: Set<string>; placed?: Set<string>; through?: Set<string>; under?: Set<string> };   // under: MO-14h, in the program's set and the host's — the JS components the declaration says the host renders through, for a fn's `renders(H)`   // through: MO-14f, in the host's own set — the JS components the host renders through, `declaration#Name`   // MO-14: host, the JS host's view above this program (its declaration, and the program that stands for it); hosted: the modules it imports; placed: the components it places, `path#Name`
 /** MO-14: a host declaration found above a program — `file`, the `host.d.rx`; `entry`, the module that stands for the
  *  host's view in the checker (never written: the declaration lowered onto a factory's words); `set`, that program. */
 export type HostView = { file: string; entry: string; set: ModuleSet; /** spec/99 *Where a diagnostic is*: the lines from the row's first to the tree's first — the row's text, and what is before the tree on that line, is the factory call the declaration was lowered to, so an anchor there is not the declaration's — and the tree's first column in the lowered program and in the declaration (an anchor on that line is moved by their difference) */ rowLines: [number, number]; treeCols: [number, number] };   // printed: MO-13a, the signatures a JS import's marked `.d.rx` gave, by `.rx` path   // declarationIds: SV-5a, `packageRelative`   // declarations: MO-8, by `.d.rx` path; signatures: MO-9, by `.rx` path
@@ -88,14 +89,17 @@ export function projectTop(dirs: string[], lo: number, read: (path: string) => s
  *  3. a shared one, `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx`, as `@types` is for TypeScript;
  *  4. a generated one, `node_modules/.rx-types/<spec>.d.rx`, which the tooling drafts from the package's types (MO-8l).
  *  Undefined when none exists (the import is then what R-io-4 and R-f-8 say). */
-export function declarationFor(fromFile: string, spec: string, read: (path: string) => string | undefined): string | undefined {
+export function declarationFor(fromFile: string, spec: string, read: (path: string) => string | undefined, below = false): string | undefined {
   const seg = spec.split("/"); const n = spec.startsWith("@") ? 2 : 1; if (seg.length < n || seg.some(x => !x || x === "." || x === "..")) return undefined;
   const dirs = fromFile.split("/").slice(0, -1); const lo = fromFile.startsWith("/") ? 1 : 0;
   const up = (rel: string, top = lo): string | undefined => { for (let i = dirs.length; i >= top; i--) { const f = [...dirs.slice(0, i), rel].join("/"); if (read(f) !== undefined) return f; } return undefined; };
   const shared = seg.slice(0, n).join("/").replace(/^@/, "").replace("/", "__"); const sub = seg.slice(n).join("/") || "index";
   const shipped = packageDeclaration(fromFile, spec, read);
-  return up(`rx-types/${spec}.d.rx`, projectTop(dirs, lo, read)) ?? (shipped !== undefined && read(shipped) !== undefined ? shipped : undefined) ?? up(`node_modules/@rx-types/${shared}/${sub}.d.rx`) ?? up(`node_modules/.rx-types/${spec}.d.rx`);
+  return (below ? undefined : up(`rx-types/${spec}.d.rx`, projectTop(dirs, lo, read))) ?? (shipped !== undefined && read(shipped) !== undefined ? shipped : undefined) ?? up(`node_modules/@rx-types/${shared}/${sub}.d.rx`) ?? up(`node_modules/.rx-types/${spec}.d.rx`);
 }
+
+/** MO-8y: the declaration below the project's — places 2 to 4 — which a project's declaration is read over. */
+export const declarationBelow = (fromFile: string, spec: string, read: (path: string) => string | undefined): string | undefined => declarationFor(fromFile, spec, read, true);
 
 /** SV-5a (ruled 2026-11-22): what a declared error class is identified by. It is read from the declaration's own place and
  *  nothing else — not the entry, not the checkout — so a server and a client name it alike whatever each was built from,
@@ -213,7 +217,7 @@ export function loadModules(entry: string, read: (path: string) => string | unde
   return set;
 }
 function loadProgram(entry: string, read: (path: string) => string | undefined, conformance: boolean): ModuleSet {
-  const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const signatures = new Map<string, ModSig>(); const printed = new Set<string>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
+  const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const drafted = new Map<string, number>(); const below = new Map<string, string>();   /* MO-8y: a project's declaration read over a generated draft (from which of its rows on they are the draft's), and the declaration each is read over */ const signatures = new Map<string, ModSig>(); const printed = new Set<string>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
   const state = new Map<string, "busy" | "done">();
   /** MO-6e, a package (2026-11-26): a name a module known by its signature re-exports (`export { Root } from "./root.rx"`
    *  in its `.d.rx`) is the declaring module's — its signature beside, read in place, through any chain —, so an import of
@@ -269,7 +273,10 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
         if (!printed.has(rx) && !declarations.has(dts)) { const src = read(dts); if (src !== undefined && isPrintedSignature(src)) { try { signatures.set(rx, parseSignature(src, rx)); printed.add(rx); } catch (e) { if (e instanceof SignatureError) throw new ParseError(e.message); throw e; } } }
         if (printed.has(rx)) { delete d.prelude; d.resolved = rx; continue; }
         if (!declarations.has(dts)) { const src = read(dts); if (src !== undefined) { try {
-          const ds = parseDeclarations(src); contextSources(dts, ds, read);
+          // MO-8y: a project's declaration of a package is read over the one below it
+          const over = declared(dts, src, read); const ds = over.rows;
+          if (over.below) { below.set(dts, over.below.file); if (over.below.drafted) drafted.set(dts, over.own); }
+          contextSources(dts, ds, read);
           // SV-5a: the declaration's identity; two that would name an error class alike are not told apart
           const id = packageRelative(dts, read);
           if (d.from.startsWith(".")) for (const x of ds) {
@@ -279,7 +286,7 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
             wireIds.set(key, dts);
           }
           declarations.set(dts, ds); declarationIds.set(dts, id);
-        } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${dts}: ${e.message}`), { code: e.code }); throw e; } } }
+        } catch (e) { if (e instanceof ParseError && (e as { file?: string }).file === undefined) throw Object.assign(new ParseError(`${dts}: ${e.message}`), { code: e.code }); throw e; } } }
         const ds = declarations.get(dts);
         if (ds) { delete d.prelude; d.declared = dts; d.declaredErrors = ds.filter(x => x.kind === "error").map(x => x.name); const ef = ds.flatMap(x => x.kind === "error" && x.fields ? [[x.name, x.fields]] : []); if (ef.length) d.declaredErrorFields = Object.fromEntries(ef); d.declaredPure = ds.filter(x => x.kind === "fn" && x.pure).map(x => x.name); d.declaredSide = Object.fromEntries(ds.flatMap(x => x.kind === "fn" && x.side ? [[x.name, x.side]] : [])); }
         continue;
@@ -310,7 +317,7 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
     state.set(path, "done"); order.push(path);
   };
   visit(entry, []);
-  const set: ModuleSet = { entry, conformance, programs, order, diags, declarations, signatures, declarationIds, printed };
+  const set: ModuleSet = { entry, conformance, programs, order, diags, declarations, drafted, signatures, declarationIds, printed };
   givenOn(set);   // L2/B4
   return set;
 }
@@ -479,7 +486,7 @@ export function contextSources(dts: string, ds: JsDecl[], read: (path: string) =
       const target = spec.startsWith(".") || spec.startsWith("/") ? besideDeclaration(at, spec, read) : declarationFor(at, spec, read);
       if (target === undefined) break;
       const src = read(target); if (src === undefined || isPrintedSignature(src)) break;   // an .rx module's context is imported and used by its name (MO-7)
-      let theirs: JsDecl[]; try { theirs = parseDeclarations(src); } catch { break; }
+      let theirs: JsDecl[]; try { theirs = declared(target, src, read).rows; } catch { break; }
       const c = theirs.find(x => x.kind === "context" && x.name === d.name); if (!c || c.kind !== "context") break;
       if (c.from === undefined) { d.resolved = target; break; }
       at = target; spec = c.from;

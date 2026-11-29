@@ -29,8 +29,9 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // ECMAScript's own constructors run, by one table: a proxy made and handed back is `pure`. 17: no `draft` and no `rejects(E)`; the functions a `pure` fn answers; a row TypeScript does not hold is left out.
 // 18: `instantiates` through a context read that answers nothing where there is no owner, `optional(C) || required()`)
 // 19: of signatures that differ only where one takes an accessor of the other's value, the accessor's row (MO-8v); no
-// question of a component's function prop (MO-10g, 2026-11-29)
-const FORMAT = 19;
+// question of a component's function prop (MO-10g, 2026-11-29). 20: what a callback answers is said where it is nothing,
+// as TypeScript resolves it, and the callback fields of a named options type are written after it (MO-10g, 2026-11-29)
+const FORMAT = 20;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
@@ -116,6 +117,9 @@ function parsing(text, file) {
   } finally { fs.rmSync(trial, { force: true }); }
 }
 
+/** MO-8k's first place: a declaration under a project's `rx-types/` (not a package's own folder of that name). */
+const isProjects = file => { const segs = path.resolve(file).split(path.sep), at = segs.lastIndexOf("rx-types"); return at >= 0 && !segs.slice(0, at).includes("node_modules"); };
+
 /** Draft what `entry`'s program imports and nothing declares. Returns what it did, one entry per package specifier:
  *  `{ spec, file, status: "written" | "current" | "declared" | "failed", reason? }`. */
 function ensureDeclarations(entry, options = {}) {   // options.text: the entry's text as an editor has it
@@ -124,8 +128,12 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
   // one draft per installed copy and subpath, as each importer resolves the specifier: deduplicated after resolving
   const done = new Set();
   for (const [spec, from] of packageImportSites(entry, options.text)) {
-    const found = lookup(from, spec);
+    let found = lookup(from, spec);
     const pkg = pkgOf(spec);
+    // MO-8y: a project's declaration (`rx-types/`) is read over the declaration below it — the package's own, a shared
+    // one, a draft — so what is below is looked for, and drafted, all the same: the rows the project's file does not name
+    // are the draft's, and its `extend` rows add their words to the draft's rows
+    if (found && isProjects(found)) { const k = `declared\0${path.resolve(found)}`; if (!done.has(k)) { done.add(k); out.push({ spec, file: found, status: "declared" }); } found = lookup(from, spec, true); }
     if (found && !/[\\/]node_modules[\\/]\.rx-types[\\/]/.test(found)) { const k = `declared\0${path.resolve(found)}`; if (!done.has(k)) { done.add(k); out.push({ spec, file: found, status: "declared" }); } continue; }
     const dir = path.dirname(from);
     const root = rootOf(pkg, dir); if (!root) continue;   // not installed: the bundler reports it
@@ -160,8 +168,8 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
       `//@ generated ${pkg}@${version} (MO-8l, draft ${FORMAT}${stamp ? `, types ${stamp}` : ""}): drafted from ${spec}'s TypeScript types, the package not run. Its fns are io`,
       `// (no draft guesses \`pure\`: a word is written only where the package's code proves it, MO-8v; \`import pure\` says it);`,
       `// a component it is given is checked under a root of its own (MO-11s); a hook's context and`,
-      `// a field that waits or throws are not checked. To say them, write rx-types/${spec}.d.rx, which comes first (MO-8k):`,
-      `// npx rx-declare ${spec} --out rx-types/${spec}.d.rx.`,
+      `// a field that waits or throws are not checked. To say them, write the words in rx-types/${spec}.d.rx, which is read`,
+      `// over this draft (MO-8y): \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\`.`,
       text.trimEnd(),
       "",
     ].join("\n"));
@@ -171,24 +179,37 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
   return out;
 }
 
-/** The final review's F3 (2026-11-29): what a draft's rows leave unsaid that the checker's boundary and provider checks
- *  read — no context (`uses(c)`, `provides(c)`, an `export context`) and nothing that waits or fails (`pending`,
- *  `fails(…)`). A draft writes them only where the code proves them (MO-8v), so most say neither, and a program that reads
- *  the library's data with no `errored`, no `loading` and no provider is accepted with nothing said: these are what a
- *  note says, visibly, instead of the draft's head comment alone. Comment lines are not rows. */
-function unsaid(text) {
-  const rows = text.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
-  const out = [];
-  if (!/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) out.push("context");
-  if (!/\bpending\s|\bfails\(/.test(rows)) out.push("async");
+/** What a draft leaves unsaid that the checker's boundary and provider checks read (the final review's F3, 2026-11-29;
+ *  made selective by the second review's N7): a draft writes `uses(c)`, `provides(c)`, `pending`, `fails(…)` only where
+ *  the code proves them (MO-8v), so a program that reads a library's data with no `errored`, no `loading` and no provider
+ *  is accepted with nothing said. What is said, as a note, is what the drafting itself saw and could not write
+ *  (declare-infer.js: `//@ unsaid uses: <exports that read a context>`, `//@ unsaid waits: <Solid's async state the
+ *  module makes>`), and only while no row says it — the draft's own, or the rows of a project's declaration read over it
+ *  (`over`, MO-8y). A draft that read no context and makes no async state says nothing: there is nothing to say of it.
+ *  Comment lines are not rows. @returns {{ context?: string[], async?: string[] }} */
+function unsaid(text, over = "") {
+  const rows = (text + "\n" + over).split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
+  const marked = k => { const m = new RegExp(`^//@ unsaid ${k}: (.*)$`, "m").exec(text); return m ? m[1].split(",").map(x => x.trim()).filter(Boolean) : []; };
+  const out = {};
+  const reads = marked("uses"), made = marked("waits");
+  if (reads.length && !/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) out.context = reads;
+  if (made.length && !/:\s*pending\b|:\s*fails\(/.test(rows)) out.async = made;   // (the word, before a field's type: `status: "pending"` and a field named `pending` are the library's)
   return out;
 }
-/** The note for a draft that leaves them unsaid (rx-tsc, once per draft the program imports; rx-declare, as it writes one). */
-function unsaidNote(spec, file, missing, importers = []) {
-  const what = missing.map(m => m === "context" ? "no context its hooks read or its components provide (uses, provides)" : "nothing of its results that waits or fails where it is read (pending, fails)").join(", and ");
-  const unchecked = missing.map(m => m === "context" ? "a hook used outside its provider" : "its data read with no errored or loading boundary above it").join(" and ");
-  const by = importers.length ? ` — imported by ${[...new Set(importers)].join(", ")}` : "";
-  return `${spec} is declared by ${file ? `a draft generated from its types (${file})` : "this draft"}, which says ${what}: ${unchecked} is not checked here${by}. Where the library does, say it in rx-types/${spec}.d.rx (09 MO-8k: \`npx rx-declare ${spec} --out rx-types/${spec}.d.rx\`, then the words — MO-10l, MO-10m, MO-12)`;
+const some = (names, n = 4) => names.length <= n ? names.join(", ") : `${names.slice(0, n).join(", ")} and ${names.length - n} more`;
+/** The note for a package whose drafts leave them unsaid — one a package, whatever its subpaths and however many modules
+ *  import it (rx-tsc; rx-declare, as it writes one draft). `drafts`: `[{ spec, file?, missing }]`; `importers`: in a
+ *  fixed order (sorted), so two runs print the same line. */
+function unsaidNote(pkg, drafts, importers = []) {
+  const specs = [...new Set(drafts.map(d => d.spec))].sort();
+  const reads = [...new Set(drafts.flatMap(d => d.missing.context ?? []))].sort(), made = [...new Set(drafts.flatMap(d => d.missing.async ?? []))].sort();
+  const parts = [];
+  if (reads.length) parts.push(`${some(reads)} read${reads.length === 1 ? "s" : ""} a context no row names (uses, provides): a hook or a part used outside its provider is not checked`);
+  if (made.length) parts.push(`its code makes state whose reads can wait or fail (Solid's ${made.join(", ")}) and no row says which field does (pending, fails): data read with no errored or loading boundary above it is not checked`);
+  const by = importers.length ? ` Imported by ${[...new Set(importers)].sort().join(", ")}.` : "";
+  const files = drafts.map(d => d.file).filter(Boolean);
+  const at = specs.length === 1 ? `rx-types/${specs[0]}.d.rx` : `rx-types/<module>.d.rx (${some(specs)})`;
+  return `${pkg} is declared by ${files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: \`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
 }
 
-module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, GENERATED_ANY };
+module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, pkgOf, isProjects, GENERATED_ANY };

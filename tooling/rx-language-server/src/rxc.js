@@ -166,20 +166,22 @@ function preludeFor(file) {
 /** TY-6: the boundary check for a `.d.rx` against the JS module it declares (`module`, as an import from beside it);
  *  `text`: the declaration's text, where it is not the file's (a draft not yet written, MO-8m). */
 function boundary(file, module, text) {
+  file = path.resolve(file);   // MO-8y: a project's declaration is read over the one below it, found from where the file is
   return ask("boundary", text === undefined ? { file, module } : { file, module, text });
 }
 
 /** TY-4b: the `.d.ts` a `.d.rx` stands for, for a JS module with no TypeScript types of its own. */
 function declaration(file) {
-  return ask("declaration", { file });
+  return ask("declaration", { file: path.resolve(file) });
 }
 
 /** MO-8k: the declaration a package import from `file` finds (rx-types/, the package's, @rx-types, generated), or null. */
-function lookup(file, spec) {
-  return ask("lookup", { file, spec });
+function lookup(file, spec, below = false) {   // below (MO-8y): the declaration under the project's own — the package's, a shared one, a draft
+  return ask("lookup", below ? { file, spec, below: true } : { file, spec });
 }
 /** MO-8j, TY-7: a declaration file's rows as the parser reads them: `{ rows: [{ name, kind, line, end, obligations }] }`. */
 function rows(file, text) {
+  file = path.resolve(file);
   return ask("rows", text === undefined ? { file } : { file, text });
 }
 /** LSP's character for a column the crate or rx-tsc gives on a 1-based line (11 CP-8h): their columns do not count a leading

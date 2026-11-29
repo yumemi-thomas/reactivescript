@@ -661,3 +661,72 @@ component List<T extends { id: number }>(props: { items: T[]; children: Render<T
                   (identifier))))))
         (jsx_closing_element
           (identifier))))))
+
+==================
+An extend row adds words to the row below (MO-8y)
+==================
+
+export context queryClient
+extend component QueryClientProvider provides(queryClient)
+extend fn useQuery: { data: pending fails(Error); refetch: io } uses(queryClient)
+extend fn useMutation(ref options, done: handler, options: { onSuccess: handler; onError: handler }) rejects(Offline) instantiates
+extend pure fn useQueryClient
+extend component Select(props: { onChange: handler; format: pure; children: catches(Error) }) fails(Error)
+
+---
+
+(program
+  (export_statement
+    (context_declaration
+      (identifier)))
+  (extend_statement
+    (identifier)
+    (provides_clause
+      (identifier)))
+  (extend_statement
+    (identifier)
+    (extend_fields
+      (extend_field
+        (property_identifier)
+        (fails_row
+          (type_identifier)))
+      (extend_field
+        (property_identifier)))
+    (uses_clause
+      (identifier)))
+  (extend_statement
+    (identifier)
+    (extend_parameters
+      (extend_parameter
+        (identifier))
+      (extend_parameter
+        (identifier))
+      (extend_parameter
+        (identifier)
+        (extend_fields
+          (extend_field
+            (property_identifier))
+          (extend_field
+            (property_identifier)))))
+    (rejects_clause
+      (type_identifier))
+    (row_word))
+  (extend_statement
+    (pure)
+    (identifier))
+  (extend_statement
+    (identifier)
+    (extend_parameters
+      (extend_parameter
+        (identifier)
+        (extend_fields
+          (extend_field
+            (property_identifier))
+          (extend_field
+            (property_identifier))
+          (extend_field
+            (property_identifier)
+            (extend_catches
+              (type_identifier))))))
+    (fails_row
+      (type_identifier))))

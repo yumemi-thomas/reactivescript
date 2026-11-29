@@ -293,9 +293,11 @@ A library's component is called as its declaration says (MO-10g). A prop typed a
 Solid's run-time checks are the backstop there. A prop typed to answer a value (`format: (v: number) => string`), or
 marked `pure`, is one the library calls while it computes, so neither a closure that writes nor an action may go there —
 Solid refuses both at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`, `ACTION_CALLED_IN_OWNED_SCOPE`). The message names the
-declaration. Where you know the library calls such a prop only from an event or after one, write `handler` on it — in a
-copy of the row in your project's `rx-types/` when the declaration is a draft (`npx rx-verify rx-types/<package>.d.rx`
-holds it):
+declaration. Where you know the library calls such a prop only from an event or after one, write `handler` on it — when the
+declaration is a draft, as an `extend` row in your project's `rx-types/`, which adds the word and restates nothing
+(`extend component Select(props: { onChange: handler })`; `npx rx-verify rx-types/<package>.d.rx` holds it). A hook's
+options are read the same way: a field typed as a function that answers nothing takes a closure that writes or an
+action, one that answers a value takes neither, and `extend fn useThing(options: { onDone: handler })` says otherwise:
 
 ```rx before
 -- module: ./picker.d.rx

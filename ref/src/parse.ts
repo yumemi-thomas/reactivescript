@@ -33,6 +33,15 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   const name = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*$/.exec((incr ? src.slice(0, i) : before).replace(/[-+*\/%&|?\s]+$/, ""))?.[1] ?? "x";
   if (msg.startsWith("W-2") && rest.startsWith(":=") && /=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$/.test(before))
     return ["REACTIVE_WRITE_IN_OWNED_SCOPE", `an arrow that writes takes a braced body, \`() => { ${name} := … }\`: an expression-bodied arrow is a pure function (SC-3)`];
+  // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
+  if (msg.startsWith("expected '}'") && before.trimEnd().endsWith("switch") && rest.startsWith("("))
+    return ["PARSE", "a `switch` is a statement of imperative code (a handler, an action, an effect's apply block: 07 §5); a fn's body is an expression — write the choice as one, `a.type == \"inc\" ? n + 1 : a.v`, or `if (…) { … } else { … }`"];
+  if (msg === "expression" && /[A-Za-z0-9_$)\]]!$/.test(before) && /^[.[(]/.test(rest))
+    return ["PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)"];
+  if (msg.startsWith("expected ')'") && rest.startsWith("=>") && /\(\s*[[{][^()]*[\]}]\s*\)\s*$/.test(before))
+    return ["PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)"];
+  if (msg.startsWith("loop variable") && /^[[{]/.test(rest))
+    return ["PARSE", "a loop's variable is a name: `for (const t of todos) { … t.tags … }` — a pattern there would name copies of the row's parts, and a write through one would not be the row's (07 §5, 02 W-1a)"];
   if (msg.startsWith("`of`"))   // 07 §5 (2026-11-29): a C-style loop, whose `i = 0` is no write
     return ["PARSE", "a count is a loop over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }`, or over what it counts — .rx has no C-style `for (…; …; …)`"];
   if (/^=(?![=>])/.test(rest) && /\b(fn|action)\s+[A-Za-z_$][\w$]*\s*\([^)]*$/.test(before))
@@ -81,7 +90,7 @@ export function lineEnds(src: string): string { return src.includes("\r") ? src.
 /** A line terminator as JavaScript has them (where a `//` comment ends). */
 const jsLineEnd = (c: string) => c === "\n" || c === "\r" || c === " " || c === " ";
 
-class Cursor {
+export class Cursor {
   i = 0;
   rows = false;                        // a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), read off it after, so it is not held to typeTextError
   typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
@@ -222,7 +231,7 @@ function splitKey(type: string | undefined): { type?: string; key?: string } { c
 function optType(c: Cursor, braceStops = false): string | undefined { c.ws(false); if (c.peek() === ":" && c.peek(1) !== "=") { c.i++; c.ws(); return parseType(c, braceStops, !braceStops); } return undefined; }
 
 /** R-f: `A | B` — error class names. `Error` (or TS's `unknown`/`any`) is every failure: undefined. */
-function parseClasses(c: Cursor): string[] | undefined {
+export function parseClasses(c: Cursor): string[] | undefined {
   const out: string[] = [];
   for (;;) { c.ws(); out.push(c.ident() ?? c.fail("error class")); c.ws(false); if (c.peek() === "|" && c.peek(1) !== "|") { c.i++; continue; } break; }
   return out.some(n => n === "Error" || n === "unknown" || n === "any") ? undefined : out;
@@ -280,15 +289,24 @@ function program(c: Cursor): Program {
  *  `export fn g(a)` (io: dirty is the default, R-io-4), `export error NotFound` (a JS class that is an error class), `export type T`. */
 /** MO-8l: a declaration the tooling drafted. */
 export const isGenerated = (declaration: string): boolean => /(^|\/)node_modules\/\.rx-types\//.test(declaration);
+/** MO-8l, MO-8y: whether the row `declaration` has for `name` is a generated draft's — the file is one, or it is a project's
+ *  declaration read over one (`drafted`: from which of its rows on they are the draft's) and leaves the export to it (a
+ *  name with no row is the draft's to leave unsaid). */
+export function rowDrafted(declaration: string, name: string, rows: JsDecl[] | undefined, drafted: Map<string, number> | undefined): boolean {
+  if (isGenerated(declaration)) return true;
+  const n = drafted?.get(declaration); if (n === undefined) return false;
+  const i = rows?.findIndex(y => y.name === name) ?? -1;
+  return i < 0 || i >= n;
+}
 /** MO-10a: whether an import of this row is a primitive the checker binds (`instantiates`). MO-8l: of a draft, an import
  *  that says `pure` is read as with no declaration, where the row has no part only a primitive has (a `ref`, a draft, a
  *  component it makes) to read. */
-export function instance(x: JsDecl, declaration: string, importPure: boolean): boolean {
+export function instance(x: JsDecl, drafted: boolean, importPure: boolean): boolean {
   if (x.kind !== "fn" || !x.instantiates) return false;
-  return !(importPure && isGenerated(declaration)) || !!x.refs?.some(Boolean) || shapeHasRef(x.shape) || x.shape === "comp" || !!x.partDrafts || !!x.held || !!x.waits;
+  return !(importPure && drafted) || !!x.refs?.some(Boolean) || shapeHasRef(x.shape) || x.shape === "comp" || !!x.partDrafts || !!x.held || !!x.waits;
 }
 export type JsDecl =
-  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; opts?: boolean[]; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]> }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
+  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; /** MO-8y: the functions of the result an `extend` row marks `io`, where the row names the result's type and does not write it out */ ioParts?: string[]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; opts?: boolean[]; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]> }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
   | { kind: "error"; name: string; line: number; fields?: string[] }   // fields: SV-5a, what of an instance is sent (`export error HttpError(status, code?)`; `code?`: it may be absent)
   | { kind: "type"; name: string; line: number; text?: string }
   | { kind: "comp"; name: string; line: number; props: JsProp[]; fails: string[]; content?: ContentShape; uses?: string[]; provides?: string[]; tparams?: string; propsType?: string }   // propsType: MO-8o, the props are a type the library declares, and the record after `&` its fields that carry words   // tparams: MO-8d, a generic component's (`component Select<Option>(…)`)   // MO-11a: a Solid component
@@ -848,7 +866,7 @@ function propsTypeOf(c: Cursor): string {
   return c.fail("a component's props: the `)` that closes them");
 }
 /** MO-12: `(router, theme)` — contexts the same declaration file declares. */
-function contextNames(c: Cursor): string[] {
+export function contextNames(c: Cursor): string[] {
   c.expect("("); const out: string[] = [];
   for (;;) { c.ws(); if (c.eat(")")) return out; out.push(c.ident() ?? c.fail("a context name")); c.ws(); if (!c.eat(",")) { c.ws(); c.expect(")"); return out; } }
 }
@@ -904,7 +922,7 @@ export function members(s: string): string[] { return memberRanges(s).map(([a, b
  *  not marked is a value like any other: the row's promise is that it only computes (2026-11-26: it was `fn`, io by a
  *  name it was bound to and not as a field — `{ read } = make(); read()` refused where `c.read()` was not). */
 /** A function type, as written (a prop's, a parameter's): what a part of a result is called for is `partOf`'s. */
-const fnType = (t: string) => t.startsWith("(") && /\)\s*=>/.test(t);
+export const fnType = (t: string) => t.startsWith("(") && /\)\s*=>/.test(t);
 function partOf(t: string): Part {
   if (/^ref\s/.test(t)) return "ref";
   if (/^io\s+\(/.test(t)) return "fn";
@@ -1197,6 +1215,9 @@ function parseStmt(c: Cursor): Stmt {
 }
 function parseStmt0(c: Cursor): Stmt {
   c.ws(); const start = c.i;
+  // 07 §5 (2026-11-29; the second review's N9): `break` and `continue` standing alone were read as names, and refused as
+  // ones that are not declared
+  { const m = /^(break|continue)\s*(;|\}|\n|$)/.exec(c.src.slice(c.i)); if (m) c.fail(m[1] === "break" ? "`break` leaves a loop, and a loop of .rx runs each of its turns (07 §5: `break` is the last statement of a `switch`'s case, and no other jump): put what the rest of the turns do under a condition (`let done = false`, then `if (!done) { … done := true }`), or ask the list for what the loop looks for (`xs.find(…)`, `xs.some(…)`, `xs.findIndex(…)`)" : "`continue` skips the rest of a turn, and .rx has no jump in a loop (07 §5): put the rest of the turn under the condition, `if (…) { … }`"); }
   {                                                                    // a word of the language that a declaration took as a name (`source on := false`) is written as any name is: no statement has `:=` right after its word
     const at = c.i; const name = c.ident();
     if (name && KEYWORDS.has(name) && !["true", "false", "undefined", "null"].includes(name)) { c.ws(false); if (c.eat(":=")) { c.ws(); return { k: "write", target: { name, path: [], ctx: false }, e: parseExpr(c) }; } }
@@ -1843,6 +1864,8 @@ function parsePrimary(c: Cursor): Expr {
   if (c.keyword("new")) {                                             // 10 SV-7a (2026-11-29): `new Date(…)`, a built-in that says it is made so
     c.ws(); const ns = c.i; const name = c.ident() ?? c.fail("`new Name(…)`: a built-in that is made, `new Date(…)` (10 SV-7a)");
     const f = ex(ns, { k: "id", name }, c); c.ws(false);
+    if (c.startsWith("<")) c.fail(`\`new ${name}<…>\`: a type argument is not written at \`new\` — the value's type is said where it is declared, \`source seen: ${name}<…> := new ${name}()\` (07 §2, 10 SV-7a)`);
+    if (c.startsWith(".")) c.fail(`\`new ${name}.…\`: \`new\` makes a built-in .rx binds by its own name (\`new Date(…)\`, 10 SV-7a); a member of a namespace (\`Intl.NumberFormat\`) is made in a JavaScript module the program imports, or the value's own method does it (\`n.toLocaleString(…)\`)`);
     if (!c.startsWith("(")) c.fail(`\`new ${name}\` is written with its arguments, \`new ${name}(…)\` (10 SV-7a)`);
     c.i++; c.ws(); const args: Expr[] = [];
     while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }

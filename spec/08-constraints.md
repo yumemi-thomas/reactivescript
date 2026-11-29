@@ -73,8 +73,9 @@ runtime check.
   neither (read again 2026-11-29, the final review, F8: the README said no
   check becomes a run-time one). A JS component's callback prop is the
   library's to call (09 MO-10g, 2026-11-29: a handler unless its type
-  answers a value or the declaration says `pure`), so a write there in an
-  owned scope is Solid's own run-time error.
+  answers a value or the declaration says `pure`), and so is a callback
+  field of the options a declared hook takes (the same rule, the same
+  day), so a write there in an owned scope is Solid's own run-time error.
 - **CN-3c (Pending is not a constraint).** A reader whose expression
   carries `pending` need not be under a `loading` region: with SSR the
   held mount is the correct behaviour and only an SPA would want to know.

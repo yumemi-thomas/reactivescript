@@ -157,6 +157,7 @@
   "do"
   "else"
   "export"
+  "extend"
   "extends"
   "finally"
   "for"

@@ -20,6 +20,8 @@ pub struct ModuleSet {
     /// MO-8, TY-6: each declaration the program consumed, with the module that imported it and the import's own text:
     /// what a version pin, strict mode and the boundary check apply to, resolved as the importer resolves it
     pub declaration_uses: Vec<DeclarationUse>,
+    /// MO-8y: a project's declaration read over a generated draft — from which of its rows on they are the draft's
+    pub drafted: HashMap<String, usize>,
     /// SV-5a: each declaration's identity, the same in every checkout and on every machine (`package_relative`): after
     /// the nearest named package's name (`shop/src/err.d.rx`), else its path below the project root (`err.d.rx`)
     pub declaration_ids: HashMap<String, String>,
@@ -45,6 +47,18 @@ pub struct ModuleSet {
     pub placed: HashSet<String>,
     /// CP-4c: loaded for the scenario runners (`load_conformance`): the check and the build read the one mark
     pub conformance: bool,
+}
+
+impl ModuleSet {
+    /// MO-8l, MO-8y: whether the row `declaration` has for `name` is a generated draft's — the file is one, or it is a
+    /// project's declaration read over one and leaves the export to it (a name with no row is the draft's to leave unsaid).
+    pub fn row_drafted(&self, declaration: &str, name: &str) -> bool {
+        if crate::parse::is_generated(declaration) {
+            return true;
+        }
+        let Some(&n) = self.drafted.get(declaration) else { return false };
+        self.declarations.get(declaration).is_none_or(|ds| ds.iter().position(|y| y.name() == name).is_none_or(|i| i >= n))
+    }
 }
 
 /// MO-14: a host declaration found above a program — `file`, the `host.d.rx`; `entry`, the module that stands for the
@@ -184,6 +198,9 @@ struct Loader<'r> {
     diags: Vec<Diagnostic>,
     declarations: IndexMap<String, Vec<JsDecl>>,
     declaration_uses: Vec<DeclarationUse>,
+    drafted: HashMap<String, usize>,
+    /// MO-8y: the declaration each project's declaration is read over
+    below: HashMap<String, String>,
     declaration_ids: HashMap<String, String>,
     /// SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is
     wire_ids: HashMap<String, String>,
@@ -292,6 +309,20 @@ pub fn project_top(dirs: &[&str], lo: usize, read: &dyn Fn(&str) -> Option<Strin
 /// `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx`, then a generated `node_modules/.rx-types/<spec>.d.rx`
 /// (MO-8l). `None` when none exists.
 pub fn declaration_for(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    declaration_at(from_file, spec, read, false)
+}
+/// MO-8y: a declaration file as the checker reads it — a project's declaration of a package over the declaration below
+/// it (the first of places 2 to 4, found from the folder that holds `rx-types/`; a printed signature is no row to
+/// extend), any other file alone.
+pub fn read_over(file: &str, text: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<crate::overlay::Declared, ParseError> {
+    let base = crate::overlay::project_declaration(file).and_then(|(from, spec)| declaration_below(&from, &spec, read)).and_then(|b| read(&b).map(|t| (b, t))).filter(|(_, t)| !is_printed_signature(t));
+    crate::overlay::declared(text, base)
+}
+/// MO-8y: the declaration below the project's — places 2 to 4 — which a project's declaration is read over.
+pub fn declaration_below(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    declaration_at(from_file, spec, read, true)
+}
+fn declaration_at(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>, below: bool) -> Option<String> {
     let seg: Vec<&str> = spec.split('/').collect();
     let n = if spec.starts_with('@') { 2 } else { 1 };
     if seg.len() < n || seg.iter().any(|x| x.is_empty() || *x == "." || *x == "..") {
@@ -305,7 +336,8 @@ pub fn declaration_for(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Optio
     };
     let shared = seg[..n].join("/").trim_start_matches('@').replacen('/', "__", 1);
     let sub = if seg.len() > n { seg[n..].join("/") } else { "index".to_string() };
-    up(&format!("rx-types/{spec}.d.rx"), project_top(dirs, lo, read))
+    let project = if below { None } else { up(&format!("rx-types/{spec}.d.rx"), project_top(dirs, lo, read)) };
+    project
         .or_else(|| package_declaration(from_file, spec, read).filter(|f| read(f).is_some()))
         .or_else(|| up(&format!("node_modules/@rx-types/{shared}/{sub}.d.rx"), lo))
         .or_else(|| up(&format!("node_modules/.rx-types/{spec}.d.rx"), lo))
@@ -530,7 +562,15 @@ impl Loader<'_> {
                 }
                 if !self.declarations.contains_key(&dts) {
                     if let Some(src) = (self.read)(&dts) {
-                        let mut ds = parse_declarations(&src).map_err(|e| ParseError(format!("{}: {}", dts, e.0), e.1, Some(dts.clone()), e.3))?;
+                        // MO-8y: a project's declaration of a package is read over the one below it
+                        let read_over = read_over(&dts, &src, &*self.read).map_err(|e| if e.2.is_some() { e } else { ParseError(format!("{}: {}", dts, e.0), e.1, Some(dts.clone()), e.3) })?;
+                        let mut ds = read_over.rows;
+                        if let Some((base, drafted)) = read_over.below {
+                            if drafted {
+                                self.drafted.insert(dts.clone(), read_over.own);
+                            }
+                            self.below.insert(dts.clone(), base);
+                        }
                         context_sources(&dts, &mut ds, &*self.read);
                         // SV-5a: the declaration's identity; two that would name an error class alike are not told apart
                         let id = package_relative(&dts, &*self.read);
@@ -552,6 +592,13 @@ impl Loader<'_> {
                     let u = DeclarationUse { declaration: dts.clone(), importer: path.to_string(), spec: from.clone() };
                     if !self.declaration_uses.contains(&u) {
                         self.declaration_uses.push(u);
+                    }
+                    // MO-8y: the declaration below it is consumed too (its pin, its rows under strict declarations)
+                    if let Some(base) = self.below.get(&dts) {
+                        let u = DeclarationUse { declaration: base.clone(), importer: path.to_string(), spec: from.clone() };
+                        if !self.declaration_uses.contains(&u) {
+                            self.declaration_uses.push(u);
+                        }
                     }
                     *prelude = false;
                     *declared = Some(dts.clone());
@@ -1083,9 +1130,9 @@ pub fn given_on(set: &mut ModuleSet) {
     }
 }
 fn load_program(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, conformance: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![], strict_errors: HashMap::new() };
+    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], drafted: HashMap::new(), below: HashMap::new(), declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![], strict_errors: HashMap::new() };
     l.visit(entry, &[])?;
-    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, strict_errors: l.strict_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
+    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, drafted: l.drafted, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, strict_errors: l.strict_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
     given_on(&mut set); // L2/B4
     Ok(set)
 }
@@ -3234,7 +3281,7 @@ pub fn context_sources(dts: &str, ds: &mut [JsDecl], read: &dyn Fn(&str) -> Opti
             if is_printed_signature(&src) {
                 break; // an .rx module's context is imported and used by its name (MO-7)
             }
-            let Ok(theirs) = parse_declarations(&src) else { break };
+            let Ok(theirs) = read_over(&target, &src, read).map(|d| d.rows) else { break };
             match theirs.iter().find_map(|x| if let JsDecl::Context { name: n, from, .. } = x { (n == name).then(|| from.clone()) } else { None }) {
                 Some(None) => {
                     *resolved = Some(target);

@@ -87,8 +87,10 @@ projection, so TypeScript alone would pass it.
 ## Drafting a declaration
 
 `rx-declare <module> [--out file.d.rx] [--no-infer] [--why] [--explain] [--causes file.json] [--readings export] [--any]` (`bin/declare.js`) writes a draft `.d.rx` for a JS module from its TypeScript
-types, resolved from the current directory as an import there would be. A package's declaration goes in the project's
-`rx-types/` folder, named by the import (spec/09 MO-8k); the import in `.rx` stays as written:
+types, resolved from the current directory as an import there would be. What a project says of a package goes in its
+`rx-types/` folder, named by the import (spec/09 MO-8k), and is read over the draft row by row (MO-8y): `extend` rows
+that add words to the draft's rows, or whole `export` rows — a copy of the whole draft is not needed, and is still read
+as it was. The import in `.rx` stays as written:
 
 ```sh
 npx rx-declare @tanstack/solid-query --out rx-types/@tanstack/solid-query.d.rx
@@ -114,7 +116,10 @@ npx rx-declare ./api.js --why
 You may not need to run it: for a package nothing declares, the language server, rx-tsc and the Vite plugin draft one
 themselves from its types (`src/generate.js`, MO-8l) into `node_modules/.rx-types/`, redrafted when the package's
 version changes, with no questions. Those drafts don't run the package, so a hook's context and a field that waits or throws go unchecked
-there; write the `rx-types/` file (this command, then its TODOs) to check them. `RX_GENERATE=0` turns drafting off.
+there; write the words in the `rx-types/` file to check them (`extend fn useQuery: { data: pending fails(Error) }
+uses(queryClient)`, MO-8y). rx-tsc prints one note a package, naming the hooks whose code reads a context no row names
+and saying where its code makes Solid's async state, and prints none for a draft with neither (`src/generate.js`
+`unsaid`, from the `//@ unsaid …` lines the drafting leaves). `RX_GENERATE=0` turns drafting off.
 
 What the types show becomes rows: an accessor parameter or result is `ref`, a function of props to a JSX element is a
 component (its JSX props are `View`, its component props `Component`), a tuple keeps its `ref` parts, an `Error`

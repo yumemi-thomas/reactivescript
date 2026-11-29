@@ -8,7 +8,7 @@ import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, sp
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
-import { closes, splitTop, members, fieldRows, instance, isGenerated, isViewType, litJs, isRegexLit, type JsDecl, type Shape } from "./parse.ts";
+import { closes, splitTop, members, fieldName, fnType, fieldRows, instance, isGenerated, isViewType, litJs, isRegexLit, type JsDecl, type Shape } from "./parse.ts";
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
@@ -296,7 +296,7 @@ const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 /** SV-7a: why an io built-in is one. */
 const IO_WHY = "it reads the clock, chance or the console: 10 SV-7a";
-const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert".split(" "));
+const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert encodeURIComponent decodeURIComponent encodeURI decodeURI".split(" "));
 /** A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`. */
 const oneLine = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean).reduce((a, b) => a === "" ? b : a + (/[{([<|&,;:>]$/.test(a) || /^[})\]>|&]/.test(b) ? " " : "; ") + b, "");
 type Use = { region: Region; name: string; line: number; at?: [number, number]; display: string; above?: boolean };   // at: the `use` (the reader, the call) it is   // above (RG-7b): written in its own provision — what is above that provision
@@ -367,6 +367,9 @@ type Sym = {
   viaField?: boolean;                  // RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
   reader?: boolean;                    // MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
   cbs?: ([boolean, string[]] | null)[];   // MO-10g: where a declared JS fn takes callbacks
+  unwritten?: true;   // MO-8y: a JS fn whose row marks fields of a result it names by its type and does not write out — and a name bound to such a result: what its other functions do is not said
+  ioFields?: string[];   // MO-8y: the functions of such a result an `extend` row marks `io`
+  pureCbs?: ([boolean, string[]] | null)[];   // MO-10g: where a declared fn's row types a callback the library computes with — a parameter that is a function with no `handler`, the fields of an options record that are functions answering a value
   held?: [string, boolean, string[]][];   // MO-10l: a JS fn's result parts — `ref` items of its tuple, `ref` fields of its record — that wait or fail where they are read (part, holds, classes); on a binding of its result too. MO-10f: the same of a prop's fields, by the component's props type
   waits?: [boolean, string[]];   // MO-10l: a JS fn whose whole result is an accessor that waits or fails (holds, classes)
   result?: Result;                     // MO-13i: an imported fn — the parts of its result, where they are known
@@ -955,7 +958,9 @@ export type ExportSig =
   | { kind: "type"; /** what it stands for (RG-4c), where a signature can hold it */ text?: string; /** 07 §2: `<T>`, as text */ tparams?: string };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
 export type ModSig = { file: string; exports: Map<string, ExportSig>; hosted?: Hosted[]; hosts?: Record<string, HostSite[]>; /** MO-6e: the names the module re-exports, by the module that declares them */ reexports?: Reexport[] };
 export type Reexport = { from: string; names: { name: string; alias: string }[] };   // MO-11u: hosted, the calls of `renders(H)` fns that were given components; hosts, the applications of such an H the module itself roots (its mounted view, a root of a library's own)
-type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean; hosted?: boolean; dependency?: boolean; through?: Set<string>; placed?: Set<string>; under?: Set<string>; conformance?: boolean; /** what the module's types stand for, its own and what it imports from `.rx` */ types?: Types };   // placed, under: MO-14h — the components a host's view places (`module#Name`), and the JS components its declaration says the host renders through: a component given to a fn that `renders(H)`, H among them, is checked where the view places it   // through: MO-14f, in a host's view — the JS components the host renders through (`declaration#Name`)   // dependency: MO-1c, the module is not the program's entry: its default component is a component like any other, mounted by no one   // hosted: MO-14d, a JS host renders the module's components: its default component is no mounted view   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
+/** MO-10f, MO-8y: what every object has, which may answer the object itself — no field of a result whose type is named, not written out. */
+const OBJECT_MEMBERS = new Set(["valueOf", "toJSON", "toString", "toLocaleString", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__proto__"]);
+type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; drafted?: Map<string, number>; spa?: boolean; whole?: boolean; hosted?: boolean; dependency?: boolean; through?: Set<string>; placed?: Set<string>; under?: Set<string>; conformance?: boolean; /** what the module's types stand for, its own and what it imports from `.rx` */ types?: Types };   // placed, under: MO-14h — the components a host's view places (`module#Name`), and the JS components its declaration says the host renders through: a component given to a fn that `renders(H)`, H among them, is checked where the view places it   // through: MO-14f, in a host's view — the JS components the host renders through (`declaration#Name`)   // dependency: MO-1c, the module is not the program's entry: its default component is a component like any other, mounted by no one   // hosted: MO-14d, a JS host renders the module's components: its default component is no mounted view   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
 
 export function check(p: Program, opts: Opts = {}): Diagnostic[] { const c = new Checker(opts); c.run(p); return [...c.diags, ...judgeHosted([c.signature(p)], [], !!opts.spa)]; }
 export function checkWithSignature(p: Program, opts: Opts = {}): { diags: Diagnostic[]; advice: Diagnostic[]; sig: ModSig; model: Model; peeks: PeekFacts } { const c = new Checker(opts); c.run(p); return { diags: c.diags, advice: c.advice, sig: c.signature(p), model: c.model.build(opts.file ?? "main.rx"), peeks: c.peekFacts(p) }; }
@@ -965,7 +970,7 @@ export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: 
   const models = new Map<string, Model>();                              // CP-6: each module's resolved model
   const hostSigs: ModSig[] = [];   // MO-11u: the modules of a host's view (MO-14), judged with this program
   const facts: [string, PeekFacts][] = []; const advice: Diagnostic[] = [];   // advice: 99, the advisory rows — about a correct program, never an error
-  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, spa, whole, hosted: !!set.hosted?.has(path), dependency: path !== set.entry, through: set.through, placed: set.placed, under: set.under, conformance: set.conformance, types: typesOf(set, path) }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
+  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, drafted: set.drafted, spa, whole, hosted: !!set.hosted?.has(path), dependency: path !== set.entry, through: set.through, placed: set.placed, under: set.under, conformance: set.conformance, types: typesOf(set, path) }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
   // MO-14d: a module the host's declaration imports is one a JS host renders (CP-4d), whatever the build found
   if (whole) { const all = [...new Set([...hosts, ...(set.hosted ?? [])])]; diags.push(...resolvePeeks(facts, set, all)); diags.push(...hostExports(sigs, all, spa, set.placed)); }
   if (set.host) {   // MO-14c: the host's view, checked as a program of its own; what it says is the declaration's
@@ -1557,6 +1562,7 @@ class Checker {
     for (const { attrs, h, env, region, line, what, comp } of hs) {
       if (done.has(h)) continue; done.add(h);
       if (!comp) this.propSnapshotGuards(attrs, h, env, region, line, what);
+      this.heldSnapshotGuards(attrs, h, env, region, line, what);
       const locals = new Set<string>(); const reads: [string, boolean][] = [];
       snapshotReads(h, false, locals, reads);
       const seen = new Set<Sym>();
@@ -1583,6 +1589,42 @@ class Checker {
         this.line = line; this.at = spanOf(h);
         this.err("UNGUARDED_SNAPSHOT", "R-8", `${what} reads ${n} as a snapshot, and ${n} ${why}: the click then ${needHold ? "sees no value" : "throws its error"} — move the element inside a \`loading\` / \`errored\` region whose content reads ${n} (with \`disabled={pending? ${n}}\` for a new question)${needCatch ? ", or read it inside `try { … } catch (e) { … }`" : ""}`);
       }
+    }
+  }
+  /** R-8 over a JS result (2026-11-29; the second review's N8): a handler that reads, as a snapshot, a field of a declared
+   *  result that waits or fails where it is read (MO-10m), or a `ref` part that does (MO-10l) — `todos.data` in a click —
+   *  is held to what a snapshot of an awaited equation is: handled (a `try` or a `catch` for the failure), or covered (the
+   *  element's `disabled` reads the field, or the element sits in a `loading` / `errored` region whose content reads it,
+   *  in the component or above every place it is applied). It was accepted with neither. */
+  private heldSnapshotGuards(attrs: { name: string; e: Expr }[], h: Expr, env: Env, region: Region, line: number, what: string) {
+    const locals = new Set<string>(); const reads: [string, string, boolean][] = [];
+    propSnapshotReads(h, false, locals, reads);
+    const seen = new Set<string>();
+    for (const [root, f, caught] of reads) {
+      if (locals.has(root) || seen.has(`${root}\0${f}`)) continue; seen.add(`${root}\0${f}`);
+      const s = env.lookup(root); if (!s || s.foreign === undefined) continue;
+      const row = s.held?.find(x => x[0] === f); if (!row) continue;
+      const [, holds, fails] = row; const failing = !caught && fails.length > 0;
+      if (!holds && !failing) continue;
+      const disabled = attrs.some(a => a.name === "disabled" && readsMemberSure(a.e, root, f, undefined));
+      // the regions around the element, up to its component's root, whose content reads the field
+      const around = (kind: (r: Region) => boolean): boolean => { for (let r: Region | null = region; r; r = r.parent) { if (kind(r) && this.readers.some(rd => this.insideR(rd.region, r!) && this.dependsMemberSure(rd.e, rd.env, root, f, undefined))) return true; if (r.isComponentRoot) break; } return false; };
+      let needHold = holds && !disabled && !around(r => r.provides.has(HOLD));
+      let needCatch = failing && !disabled && !around(r => !!r.catches);
+      // …or the component's own content reads the field outside any such region of its own, and every place the component
+      // is applied is inside one
+      const c = region.component;
+      if ((needHold || needCatch) && c) {
+        const own = this.readers.filter(rd => rd.region.component === c && this.dependsMemberSure(rd.e, rd.env, root, f, undefined)).map(rd => rd.region);
+        const sitesHeld = (c: Region, held: (q: Step[]) => boolean, seen: Set<Region>): boolean => { if (seen.has(c)) return true; seen.add(c); return this.apps.filter(a => a.comp === c).map(a => a.site).every(site => this.routesOf(site).every(q => held(q)) || (!!site.component && sitesHeld(site.component, held, seen))); };
+        const covered = (held: (q: Step[]) => boolean) => own.some(r => this.routesOf(r).some(q => !held(q))) && sitesHeld(c, held, new Set());
+        if (needHold) needHold = !covered(q => !escP(q, HOLD));
+        if (needCatch) needCatch = !covered(q => fails.every(cl => !escF(q, cl)));
+      }
+      if (!needHold && !needCatch) continue;
+      const why = needHold && needCatch ? "can have no value yet (a first load) and can fail" : needHold ? "can have no value yet (a first load)" : "can fail";
+      this.line = line; this.at = spanOf(h);
+      this.err("UNGUARDED_SNAPSHOT", "R-8", `${what} reads ${root}.${f} as a snapshot, and ${root}.${f} ${why} (its declaration says so of the field, 09 MO-10m, MO-10l): the click then ${needHold ? "sees no value" : "throws its error"} — move the element inside a \`loading\` / \`errored\` region whose content reads ${root}.${f}${needCatch ? ", or read it inside `try { … } catch (e) { … }`" : ""}`);
     }
   }
   /** R-8 through props: an element handler that reads `props.f` as a snapshot, where some site gives the component a value
@@ -1867,7 +1909,11 @@ class Checker {
    *  `fails` is refused, and a name it does not declare is not exported. */
   private importDeclared(d: Extract<Decl, { k: "import" }>, env: Env) {
     const decls = this.opts.declarations?.get(d.declared!) ?? []; const file = d.declared!.split("/").pop();
-    const generated = isGenerated(d.declared!) ? d.from : undefined;   // MO-8l
+    // MO-8l: a draft's rows — the whole file, or (MO-8y) the rows a project's declaration leaves to the draft below it
+    const draftFrom = isGenerated(d.declared!) ? 0 : this.opts.drafted?.get(d.declared!);
+    const draftedRow = (x: JsDecl | undefined) => draftFrom !== undefined && (!x || decls.indexOf(x) >= draftFrom);
+    let generated: string | undefined, stated = false;
+    const rowOf = (x: JsDecl | undefined) => { generated = draftedRow(x) ? d.from : undefined; stated = generated !== undefined && !!d.pure; };   // MO-8l: what a draft does not say is not known, so what the import says of it stands, as with no declaration
     const jsKeys = (names?: string[]) => (names ?? []).map(n => {                          // MO-12a: a JS context's key is its declaration file's
       const c = decls.find(y => y.kind === "context" && y.name === n);
       if (!c || c.kind !== "context") { this.err("NOT_EXPORTED", "MO-12", `${file} names context ${n} in uses(…) or provides(…) but declares none: add \`export context ${n}\``); return `${d.declared}#${n}`; }
@@ -1876,12 +1922,11 @@ class Checker {
       this.err("NOT_EXPORTED", "MO-12", `${file} takes context ${n} from "${c.from}", whose declaration declares none: it is declared there as \`export context ${n}\`, in the \`.d.rx\` an import of "${c.from}" finds (MO-12e)`);
       return `${d.declared}#${n}`;
     });
-    // MO-8l: what a draft does not say is not known, so what the import says of it stands, as with no declaration
-    const stated = generated !== undefined && !!d.pure;
     const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
-    if (d.fails && !generated) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
+    if (d.fails && d.names.some(n => !draftedRow(decls.find(y => y.name === n.name)))) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
     const undoes = (ret: string) => tyUndoes(ret, n => { const y = decls.find(y => y.kind === "type" && y.name === n); return y?.kind === "type" && y.text !== undefined ? aliasText(y.text) : undefined; });   // EF-5a
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
+        rowOf(x);
         const gives = jsKeys(x.provides);   // MO-12c: provided to everything it renders
         const sig: CompSig = { js: true, own: x.fails.map(cls => ({ cls, what: `${alias}'s root`, at: file })), requires: jsKeys(x.uses), props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: x.content };   // MO-11b: an undeclared prop is read too; MO-12b: what it uses itself
         for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.components ? { components: true } : {}), ...(p.render ? { render: true, ...(p.optional ? { renderOptional: true } : {}) } : {}), ...(jsPropHandles(p) ? { callback: true } : {}), ...(p.pure && !jsPropHandles(p) ? { pure: true } : {}) };
@@ -1893,11 +1938,12 @@ class Checker {
     const bindFn = (x: Extract<JsDecl, { kind: "fn" }>, alias: string, name: string, base: boolean) => {
       // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is above everything it renders
       const rendersIn = (): Pick<Sym, "rendersIn"> => { if (x.kind !== "fn" || x.renders === undefined) return {}; const h = decls.find(y => y.kind === "comp" && y.name === x.renders); return { rendersIn: { key: `${d.declared}#${x.renders}`, name: x.renders, credit: h?.kind === "comp" ? [...new Set([...jsKeys(h.uses), ...jsKeys(h.provides)])] : [] } }; };
+      rowOf(x);
       const pure = x.pure || stated;
       if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
-      if (instance(x, d.declared!, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
+      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
@@ -1905,6 +1951,7 @@ class Checker {
       // MO-11q: `export component Dialog.Root(…)`: the import's members, each a component named as it is written (`<Dialog.Root>`)
       const members = decls.filter((y): y is Extract<JsDecl, { kind: "comp" }> => y.kind === "comp" && y.name.startsWith(name + "."));
       for (const m of members) bindComp(m, alias + m.name.slice(name.length));
+      rowOf(x);
       if (!x && members.length) { this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: false, rejects: new Set(["Error"]) }); continue; }   // the object itself: a value
       if (generated && (!x || x.kind === "context")) { this.bind(env, alias, unsaid(alias)); continue; }   // MO-8l: a name the draft has no row for
       if (!x) { missing.push(name); this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true }); continue; }   // MO-6g: said once below; the name stands in
@@ -2012,7 +2059,7 @@ class Checker {
       const t = env.lookup(e.name);
       if (t && !t.foreign && t.kind === "props" && t.held?.length) { sym.held = t.held; if (t.retTy !== undefined) sym.retTy = t.retTy; return; }   // MO-10f: another name for props whose fields hold or fail is those props
       if (!t?.foreign || t.kind === "comp") return;
-      sym.foreign = t.foreign; if (t.held) sym.held = t.held; if (t.partDrafts) sym.partDrafts = t.partDrafts; if (t.retTy) sym.retTy = t.retTy;
+      sym.foreign = t.foreign; if (t.held) sym.held = t.held; if (t.partDrafts) sym.partDrafts = t.partDrafts; if (t.retTy) sym.retTy = t.retTy; if (t.unwritten && t.kind !== "fn") sym.unwritten = true; if (t.ioFields && t.kind !== "fn") sym.ioFields = t.ioFields;
       if (t.viaField) sym.viaField = true; if (t.reader) sym.reader = true; if (t.foreign === "fn") sym.io = true;
       return;
     }
@@ -2045,7 +2092,7 @@ class Checker {
     }
     sym.foreign = shape;
     if (e.k === "member" || (e.k === "index" && e.o.k === "id" && (() => { const f = env.lookup((e.o as { name: string }).name)?.foreign; return !!f && typeof f === "object" && "fields" in f; })())) sym.viaField = true;
-    if (e.k === "call" && e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.held) sym.held = f.held; if (f?.retTy) sym.retTy = f.retTy; }   // MO-10f: its fields' rows come with it; E-10: its declared methods; MO-10k: its declared type
+    if (e.k === "call" && e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.held) sym.held = f.held; if (f?.retTy) sym.retTy = f.retTy; if (f?.unwritten) sym.unwritten = true; if (f?.ioFields) sym.ioFields = f.ioFields; }   // MO-10f: its fields' rows come with it; E-10: its declared methods; MO-10k: its declared type
     if ((e.k === "member" || e.k === "index") && this.heldField(e, env)?.[1]) sym.reader = true;   // MO-10f: a part bound from a field that holds reads as a reader (MO-10d)
     if ((e.k === "member" || e.k === "index") && e.o.k === "id") {                          // a record part keeps its fields' rows; `x[k]`: whichever part it is, each suffix's combined
       const key = e.k === "member" ? e.p : litKey(e.i); const sub: [string, boolean, string[]][] = [];
@@ -3133,6 +3180,7 @@ class Checker {
     const whole = e.k === "member" || e.k === "index" ? show(e.o) : fp.root;
     const k = path[path.length - 1];
     if (k !== undefined && fields && !fields.some(f => f[0] === k)) this.err("RESULT_AS_VALUE", "MO-10f", `${whole}.${k} is not a field ${whole}'s declaration names (${fields.map(f => f[0]).join(", ")}): ${whole} is a JS result whose fields hold or fail where each is read, so what is read from it is one of those fields — a method every object has (\`valueOf\`, \`toJSON\`, \`toString\`) may answer the result itself, and a field the declaration leaves out has no rows; declare the field in the \`.d.rx\``);
+    else if (k !== undefined && !fields && OBJECT_MEMBERS.has(k)) this.err("RESULT_AS_VALUE", "MO-10f", `${whole}.${k} is a member every object has, and may answer the result itself: ${whole} is a JS result whose fields hold or fail where each is read, so what is read from it is a field of the result (its declaration names the result's type and the fields that hold or fail, 09 MO-8y)`);
     else if (k === undefined && this.calleeIds.has(e)) this.err("RESULT_AS_VALUE", "MO-10f", `${show(e)} is called, and its key is not one the checker can name: ${whole} is a JS result whose fields hold or fail where each is read, and a method every object has (\`valueOf\`) may answer the result itself — call a field its declaration names, \`${whole}.refetch()\``);
   }
   /** MO-10f, MO-10i (ruled 2026-11-22): a JS result whose fields hold or fail, or whose parts take drafts, is read a part
@@ -3423,6 +3471,14 @@ class Checker {
   private declaredCallee(f: Expr, env: Env): boolean {
     if (f.k === "member" || f.k === "index") return true; if (f.k !== "id") return false;
     const s = env.lookup(f.name); return !!s && !s.io && (s.kind === "eq" || s.kind === "value");
+  }
+  /** MO-8y, MO-10f (2026-11-29): a member called on a JS result whose fields hold or fail and whose type the row names and
+   *  does not write out (an `extend` row's words on a drafted row): the result's name, and the member's. */
+  private unwrittenMethod(f: Expr, env: Env): [string, string] | undefined {
+    if (f.k !== "member" || f.o.k !== "id") return undefined;
+    const s = env.lookup(f.o.name);
+    // (a member every object has is said as what it is, RESULT_AS_VALUE)
+    return s && s.foreign !== undefined && s.kind !== "fn" && !OBJECT_MEMBERS.has(f.p) && (s.unwritten || s.ioFields?.includes(f.p)) ? [f.o.name, f.p] : undefined;
   }
   private voidMethod(f: Expr, env: Env): boolean {
     if (!this.declaredCallee(f, env)) return false;
@@ -3878,7 +3934,23 @@ class Checker {
   private jsGiven(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
     if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;   // MO-6g: a stand-in takes a closure where a handler is taken
     const name = e.f.name;
-    e.args.forEach((a, i) => { const c = s.cbs?.[i]; if (!c?.[0]) this.closureGiven(a, env, p => p !== "" && !!c?.[1].includes(p.split(".")[0]), `to ${name}(…), JavaScript that may call it while it computes`); });
+    e.args.forEach((a, i) => {
+      const c = s.cbs?.[i]; if (c?.[0]) return;
+      const ok = (p: string) => p !== "" && !!c?.[1].includes(p.split(".")[0]);
+      this.closureGiven(a, env, ok, `to ${name}(…), JavaScript that may call it while it computes`);
+      // MO-10g (2026-11-29): an action there too, as at a JS component's prop — one mistake, one answer (the second review's
+      // N6: a closure was refused where the same callback given as an action was accepted)
+      // …where the row types the position as a function the library computes with: a record of handlers handed on to
+      // JavaScript whose parameter is `object`, or a named type, is as it was (examples/rx-ui-sdk's `create(primitive,
+      // options)`, which the first cut of this refused)
+      const pureAt = s.pureCbs?.[i];
+      if (pureAt && a.k !== "fn") {
+        const closures = this.actionParts(a, env, true);   // (a statement closure there is said above, once)
+        const pure = (p: string) => p === "" ? pureAt[0] : pureAt[1].includes(p.split(".")[0]);
+        const p = [...this.actionParts(a, env, false)].find(p => pure(p) && !closures.has(p));
+        if (p !== undefined) this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(a)} holds an action${p === "" ? "" : ` (\`${p}\`)`}, given to ${name}(…), JavaScript that may call it while it computes: an action called in an owned scope is refused as a write there is (Solid's ACTION_CALLED_IN_OWNED_SCOPE) — it goes where a handler is taken: a parameter its declaration marks \`handler\`, or a field of its options typed to answer nothing (MO-10g)`);
+      }
+    });
   }
   private carriedAction(e: Extract<Expr, { k: "call" }>, env: Env, say: (deep: boolean) => void) {
     if (e.f.k === "id" && (env.lookup(e.f.name)?.kind === "action" || env.lookup(e.f.name)?.io)) return;
@@ -3897,6 +3969,7 @@ class Checker {
       else if (this.voidMethod(e.f, env)) code = this.providedAction(e.f, env) ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE";
       else if (this.promiseMethod(e.f, env)) code = "IO_IN_REACTIVE";
       else if (this.ioMember(e.f, env) !== undefined) code = "IO_IN_REACTIVE";
+      else if (this.unwrittenMethod(e.f, env)) code = "IO_IN_REACTIVE";
       const say = (code: string) => this.err(code, "SC-4", `${attr}={${show(e)}} calls ${show(e.f)}(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — \`${attr}={() => { ${show(e)} }}\``);
       if (code) say(code); else this.carriedAction(e, env, () => say("ACTION_CALLED_IN_OWNED_SCOPE"));
     } else if (e.k === "if") { this.handlerCalled(e.t, env, attr); this.handlerCalled(e.f, env, attr); }
@@ -4076,6 +4149,12 @@ class Checker {
           else if (this.providedAction(e.f, env)) this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${show(e.f)}(…) is an action (what the context provides there), called in reactive scope (R-io-3): it would run, and write, while the view computes — call it from a handler or an action`);
           else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (\`() => void\`, or marks it \`io\`), so it is called for what it does — from a handler or an action`);
         }
+        // MO-8y (2026-11-29): a function of a result whose type the row names and does not write out is JavaScript nothing
+        // vouches for, as any undeclared one is (R-io-4)
+        if (ctx.scope !== "imperative" && !this.awaited.has(e) && !this.voidMethod(e.f, env) && !this.promiseMethod(e.f, env)) { const u = this.unwrittenMethod(e.f, env); if (u) {
+          if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io (a function of ${u[0]}, a JS result whose declaration marks it \`io\`, or names the result's type and not what its functions do, 09 MO-8y); a fn is pure by definition`);
+          else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): it is a function of ${u[0]}, a JS result whose declaration marks it \`io\`, or names the result's type and the fields that hold or fail and not what its functions do (09 MO-8y, R-io-4) — call it from a handler or an action; one that only computes is declared in the row, written whole (\`export fn …: { …; ${u[1]}: () => T }\`)`);
+        } }
         // …and one that answers a promise starts work: not awaited, nothing waits for it and the view reads a promise
         if (ctx.scope !== "imperative" && !this.awaited.has(e) && !this.voidMethod(e.f, env) && this.promiseMethod(e.f, env)) {
           if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io (its declaration says it answers a promise: calling it starts work); a fn is pure by definition`);
@@ -5430,8 +5509,81 @@ export function tyStep(t: string, s: TStep): string | undefined {
  *  that type is no handler, whatever its name (`onSettled: (x: number) => string`): pure, as any closure made in reactive
  *  scope is. A type that does not say (`any`, a named type) leaves the name to say. */
 export function tyAnswersValue(t: string | undefined): boolean {
-  const r = t === undefined ? undefined : tyStep(t, "call"); if (r === undefined) return false;
-  return !["void", "Promise<void>", "any", "unknown", "undefined", "never"].includes(tyClean(r));
+  if (t === undefined) return false;
+  // what the function type answers, as it is written: all that follows its `=>` (a union there is the result's — `(v) =>
+  // string | number` was read as answering nothing, 2026-11-29), and of a union of function types (`((v) => void) |
+  // undefined`), what each answers
+  const rs = tyFnResults(t);
+  if (rs.length) return rs.some(r => !tyNothing(r));
+  const r = tyStep(t, "call"); if (r === undefined) return false;
+  return !tyNothing(tyClean(r));
+}
+function tyFnResults(t0: string): string[] {
+  const t = t0.trim(); if (!t.startsWith("(")) return [];
+  const end = closes(t, 0); if (end === undefined) return [];
+  const rest = t.slice(end).trim();
+  if (rest.startsWith("=>")) return [rest.slice(2).trim()];
+  // `(…)` is a member in parentheses: each member of the union, by itself
+  const ms = splitTop(t, "|");
+  if (ms.length === 1) return rest === "" ? tyFnResults(t.slice(1, end - 1)) : [];
+  return ms.flatMap(tyFnResults);
+}
+/** MO-10g (2026-11-29): a result that is nothing to compute with — `void`, `undefined`, `unknown`, `any`, `never`, a
+ *  promise of one (a handler that may be async: what is awaited is that it is done), a union of those, or a union with
+ *  `void` (`boolean | void`: the function may answer nothing). The crate's `ty_nothing`. */
+function tyNothing(r0: string): boolean {
+  let r = r0.trim();
+  if (r.startsWith("(") && closes(r, 0) === r.length) r = r.slice(1, -1).trim();
+  if (["void", "any", "unknown", "undefined", "never"].includes(r)) return true;
+  const ms = splitTop(r, "|");
+  if (ms.length > 1) return ms.every(tyNothing) || ms.some(m => m.trim() === "void" || m.trim() === "Promise<void>");   // (`T | undefined` is a value that may be absent — a validator's message; `T | void` says the function may answer nothing)
+  for (const p of ["Promise<", "PromiseLike<"]) if (r.startsWith(p) && r.endsWith(">")) return tyNothing(r.slice(p.length, -1));
+  return false;
+}
+/** MO-10g (2026-11-29): where a declared fn's row types a callback the library computes with, by parameter: the parameter
+ *  itself a function with no `handler`, and the fields of an options record it writes that are functions answering a
+ *  value. What an action may not be given to; a position the row does not type as a function (`options: object`, a named
+ *  type's field) says nothing, and takes what it is given. The crate's `pure_callbacks`. */
+export function pureCallbacks(ptypes: (string | undefined)[] | undefined, cbs: ([boolean, string[]] | null)[] | undefined): ([boolean, string[]] | null)[] {
+  return (ptypes ?? []).map((t0, i) => {
+    if (t0 === undefined) return null;
+    const t = t0.trim(), marked = cbs?.[i] ?? null;
+    const whole = fnType(t) && !marked?.[0]; const fields: string[] = [];
+    for (const seg0 of splitTop(t, "&")) {
+      const seg = seg0.trim(); if (!(seg.length >= 2 && seg.startsWith("{") && seg.endsWith("}"))) continue;
+      for (const f of members(seg.slice(1, -1))) {
+        const at = f.indexOf(":"); if (at < 0 || f.slice(0, at).includes("(")) continue;
+        const name = fieldName(f.slice(0, at)), ty = f.slice(at + 1).trim();
+        if (fnType(ty) && tyAnswersValue(ty) && !marked?.[1].includes(name)) fields.push(name);
+      }
+    }
+    return whole || fields.length ? [whole, fields] as [boolean, string[]] : null;
+  });
+}
+/** MO-10g (2026-11-29): where a declared fn takes callbacks — what its row marks `handler` (`cbs`), and the fields of an
+ *  options record it writes (alone, or after `&`: `Options<T> & { onSuccess?: (…) => void }`) whose type is a function that
+ *  answers nothing: a handler with no word, as a JS component's prop of that type is. A parameter that is itself a
+ *  function keeps the pure default (a primitive's compute). The crate's `option_handlers`. */
+export function optionHandlers(ptypes: (string | undefined)[] | undefined, cbs: ([boolean, string[]] | null)[] | undefined): ([boolean, string[]] | null)[] | undefined {
+  const out: ([boolean, string[]] | null)[] = cbs ? cbs.map(c => c ? [c[0], [...c[1]]] : null) : [];
+  (ptypes ?? []).forEach((t, i) => {
+    if (t === undefined) return;
+    const fields: string[] = [];
+    for (const seg0 of splitTop(t, "&")) {
+      const seg = seg0.trim(); if (!(seg.length >= 2 && seg.startsWith("{") && seg.endsWith("}"))) continue;
+      for (const f of members(seg.slice(1, -1))) {
+        const at = f.indexOf(":"); if (at < 0 || f.slice(0, at).includes("(")) continue;   // (a method's signature)
+        const ty = f.slice(at + 1).trim();
+        if (fnType(ty) && !tyAnswersValue(ty)) fields.push(fieldName(f.slice(0, at)));
+      }
+    }
+    if (!fields.length) return;
+    while (out.length <= i) out.push(null);
+    const [whole, fs] = out[i] ?? [false, []];
+    for (const f of fields) if (!fs.includes(f)) fs.push(f);
+    out[i] = [whole, fs];
+  });
+  return out.some(Boolean) ? out : cbs;
 }
 /** MO-10b: an item of a tuple type, as written: `[A, b: B]` at 1 is `B`. */
 function tyItem(t: string, k: number): string | undefined {

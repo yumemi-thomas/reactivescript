@@ -279,7 +279,7 @@ pub struct Cursor<'a> {
     parened: std::collections::HashSet<(u32, u32)>,
     /// a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), which are read off it
     /// after, so it is not held to `type_text_error`
-    rows: bool,
+    pub(crate) rows: bool,
     /// 07 §2 (2026-11-29): inside a statement block of imperative scope (> 0), where `e as T` is written
     stmt_depth: i32,
 }
@@ -614,7 +614,7 @@ fn opt_type(c: &mut Cursor, brace_stops: bool) -> R<Option<String>> {
     Ok(None)
 }
 /// R-f: `A | B` — error class names. `Error` (or TS's `unknown`/`any`) is every failure: `None`.
-fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
+pub(crate) fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
     let mut out = vec![];
     loop {
         c.ws(true);
@@ -643,6 +643,9 @@ re!(AS_LINE, r#"=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]"#);
 re!(AS_CAST, r#"^as\s+\S|^=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]"#);
 re!(COMPUTED_KEY, r"[{,]\s*\[[^\]\n]+\]\s*:");
 re!(INCR_BEFORE, r"[A-Za-z0-9_$)\]](\+\+|--)\s*$");
+re!(NONNULL_BEFORE, r"[A-Za-z0-9_$)\]]!$");
+re!(PATTERN_PARAM, r"\(\s*[\[{][^()]*[\]}]\s*\)\s*$");
+re!(JUMP_AHEAD, r"^(break|continue)\s*(;|\}|\n|$)");
 re!(OP_ASSIGN, r"^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*/%])=)");
 
 /// What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: its code and the
@@ -662,6 +665,19 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     let name = NAME_BEFORE.captures(if incr { &src[..i] } else { before }.trim_end_matches(|ch: char| "+-*/%&|?".contains(ch) || js_ws(ch))).map(|c| c[1].to_string()).unwrap_or_else(|| "x".into());
     if msg.starts_with("W-2") && rest.starts_with(":=") && ARROW_BEFORE.is_match(before) {
         return Some(("REACTIVE_WRITE_IN_OWNED_SCOPE", format!("an arrow that writes takes a braced body, `() => {{ {} := … }}`: an expression-bodied arrow is a pure function (SC-3)", name)));
+    }
+    // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
+    if msg.starts_with("expected '}'") && before.js_trim_end().ends_with("switch") && rest.starts_with('(') {
+        return Some(("PARSE", "a `switch` is a statement of imperative code (a handler, an action, an effect's apply block: 07 §5); a fn's body is an expression — write the choice as one, `a.type == \"inc\" ? n + 1 : a.v`, or `if (…) { … } else { … }`".into()));
+    }
+    if msg == "expression" && NONNULL_BEFORE.is_match(before) && rest.starts_with(['.', '[', '(']) {
+        return Some(("PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)".into()));
+    }
+    if msg.starts_with("expected ')'") && rest.starts_with("=>") && PATTERN_PARAM.is_match(before) {
+        return Some(("PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)".into()));
+    }
+    if msg.starts_with("loop variable") && rest.starts_with(['[', '{']) {
+        return Some(("PARSE", "a loop's variable is a name: `for (const t of todos) { … t.tags … }` — a pattern there would name copies of the row's parts, and a write through one would not be the row's (07 §5, 02 W-1a)".into()));
     }
     // 07 §5 (2026-11-29): a C-style loop, whose `i = 0` is no write
     if msg.starts_with("`of`") {
@@ -1014,7 +1030,7 @@ re!(GONE_WORD, r#"[\w$)\]}>"'`]\s+((?:renders|carries|trusted|forwards)\b)"#);
 /// marked is a value like any other: the row's promise is that it only computes (2026-11-26: it was `Fn`, io by a name
 /// it was bound to and not as a field — `{ read } = make(); read()` refused where `c.read()` was not).
 /// A function type, as written (a prop's, a parameter's): what a part of a result is called for is `part_of`'s.
-fn is_fn_type(t: &str) -> bool {
+pub(crate) fn is_fn_type(t: &str) -> bool {
     t.starts_with('(') && FN_PART.is_match(t)
 }
 fn part_of(t: &str) -> Part {
@@ -1074,7 +1090,7 @@ fn shape_of(t: &str) -> Shape {
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String> },
+    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, span: Span, fields: Vec<String> },
     Type { name: String, span: Span, text: String },
@@ -1128,9 +1144,9 @@ impl JsDecl {
     /// MO-10a: whether an import of this row is a primitive the checker binds (`instantiates`). MO-8l: of a draft, an
     /// import that says `pure` is read as with no declaration, where the row has no part only a primitive has (a `ref`,
     /// a draft, a component it makes) to read.
-    pub fn instance(&self, declaration: &str, import_pure: bool) -> bool {
+    pub fn instance(&self, drafted: bool, import_pure: bool) -> bool {
         let JsDecl::Fn { instantiates: true, refs, shape, part_drafts, held, waits, .. } = self else { return false };
-        !(import_pure && is_generated(declaration)) || refs.contains(&true) || shape.has_ref() || *shape == Shape::Comp || !part_drafts.is_empty() || !held.is_empty() || waits.is_some()
+        !(import_pure && drafted) || refs.contains(&true) || shape.has_ref() || *shape == Shape::Comp || !part_drafts.is_empty() || !held.is_empty() || waits.is_some()
     }
     pub fn name(&self) -> &str {
         match self {
@@ -1159,8 +1175,9 @@ pub fn callbacks_of(params: &[String], ptypes: &[Option<String>], cbs: &[Option<
         let t = js_trim(t);
         let name = params.get(index).map(|n| n.trim_start_matches("...").to_string()).unwrap_or_else(|| index.to_string());
         let marked = cbs.get(index).cloned().flatten();
+        let from = out.len();
         if fn_typed(t) {
-            out.push(Callback { index, name, field: None, handler: marked.is_some_and(|m| m.0) });
+            out.push(Callback { index, name: name.clone(), field: None, handler: marked.as_ref().is_some_and(|m| m.0) });
         } else if t.starts_with('{') && t.ends_with('}') {
             for f in members(&t[1..t.len() - 1]) {
                 let Some(at) = f.find(':') else { continue };
@@ -1168,6 +1185,17 @@ pub fn callbacks_of(params: &[String], ptypes: &[Option<String>], cbs: &[Option<
                     let field = field_name(&f[..at]);
                     let handler = marked.as_ref().is_some_and(|m| m.1.contains(&field));
                     out.push(Callback { index, name: format!("{name}.{field}"), field: Some(field), handler });
+                }
+            }
+        }
+        // MO-8y: what an `extend` row marks `handler` in a parameter whose type is named, not written out
+        if let Some((whole, fields)) = &marked {
+            if *whole && !out[from..].iter().any(|c| c.field.is_none()) {
+                out.push(Callback { index, name: name.clone(), field: None, handler: true });
+            }
+            for field in fields {
+                if !out[from..].iter().any(|c| c.field.as_ref() == Some(field)) {
+                    out.push(Callback { index, name: format!("{name}.{field}"), field: Some(field.clone()), handler: true });
                 }
             }
         }
@@ -2349,7 +2377,7 @@ fn props_type_of(c: &mut Cursor) -> R<String> {
     c.fail("a component's props: the `)` that closes them")
 }
 /// MO-12: `(router, theme)` — contexts the same declaration file declares.
-fn context_names(c: &mut Cursor) -> R<Vec<String>> {
+pub(crate) fn context_names(c: &mut Cursor) -> R<Vec<String>> {
     c.expect("(")?;
     let mut out = vec![];
     loop {
@@ -3239,7 +3267,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_draft(&t)))).collect();
         let ret = ret.map(|t| strip_handler(&strip_draft(&t)));
         let makes = written || !uses.is_empty();
-        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, opts, waits, drafts, part_drafts, draft_args, renders };
+        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, opts, waits, drafts, part_drafts, draft_args, renders, io_parts: vec![] };
         // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the
         // library's own types say the rest (13 TY-4b)
         if !fns.insert(row.name().to_string()) {
@@ -4342,6 +4370,11 @@ fn parse_path(c: &mut Cursor) -> R<Vec<PathSeg>> {
 fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
     c.ws(true);
     let start = c.i;
+    // 07 §5 (2026-11-29; the second review's N9): `break` and `continue` standing alone were read as names, and refused
+    // as ones that are not declared
+    if let Some(m) = JUMP_AHEAD.captures(c.rest()) {
+        return c.fail(if &m[1] == "break" { "`break` leaves a loop, and a loop of .rx runs each of its turns (07 §5: `break` is the last statement of a `switch`'s case, and no other jump): put what the rest of the turns do under a condition (`let done = false`, then `if (!done) { … done := true }`), or ask the list for what the loop looks for (`xs.find(…)`, `xs.some(…)`, `xs.findIndex(…)`)" } else { "`continue` skips the rest of a turn, and .rx has no jump in a loop (07 §5): put the rest of the turn under the condition, `if (…) { … }`" });
+    }
     // a word of the language that a declaration took as a name (`source on := false`) is written as any name is: no
     // statement has `:=` right after its word
     if let Some(name) = c.ident() {
@@ -5209,6 +5242,12 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         let Some(name) = c.ident() else { return c.fail("`new Name(…)`: a built-in that is made, `new Date(…)` (10 SV-7a)") };
         let f = ex(ns, ExprKind::Id(name.clone()), c);
         c.ws(false);
+        if c.starts_with("<") {
+            return c.fail(&format!("`new {name}<…>`: a type argument is not written at `new` — the value's type is said where it is declared, `source seen: {name}<…> := new {name}()` (07 §2, 10 SV-7a)"));
+        }
+        if c.starts_with(".") {
+            return c.fail(&format!("`new {name}.…`: `new` makes a built-in .rx binds by its own name (`new Date(…)`, 10 SV-7a); a member of a namespace (`Intl.NumberFormat`) is made in a JavaScript module the program imports, or the value's own method does it (`n.toLocaleString(…)`)"));
+        }
         if !c.starts_with("(") {
             return c.fail(&format!("`new {name}` is written with its arguments, `new {name}(…)` (10 SV-7a)"));
         }

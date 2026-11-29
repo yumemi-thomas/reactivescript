@@ -1,13 +1,13 @@
 //@ for @tanstack/solid-query ^6.0.0-rc.6
-// @tanstack/solid-query 6 (Solid 2.0) in rows, as rx-declare drafts it — what its types cannot show, it knows of this
-// release: the client's context and its provider, a
-// mutation whose callbacks are called later (MO-10g) and whose `mutate` answers a promise, and the client by the method
-// the app calls (the draft lists every method that answers nothing or a promise, MO-10b): each is called from a handler.
+// @tanstack/solid-query 6 (Solid 2.0): the words its types cannot show, over the declaration drafted from them (09 MO-8y)
+// — the client's context, its provider and the hooks that read it where they are called; the query's `data`, which
+// waits for the first answer and throws the query's error where it is read (09 MO-10m); and the two functions the app
+// calls that do something (MO-10b): each is called from a handler. The mutation's callbacks need no word: the draft
+// types `onSuccess` as a function that answers nothing, which is a handler (MO-10g). `useMutation` reads the client when
+// it first runs, not where it is called (rx-verify: with no provider the call neither throws nor warns), so its row says
+// no `uses`. Every type is the package's own.
 export context queryClient
-export type InvalidateOptions = import("@tanstack/solid-query").InvalidateOptions
-export type InvalidateQueryFilters<TQueryKey extends QueryKey = QueryKey> = import("@tanstack/solid-query").InvalidateQueryFilters<TQueryKey>
-export type QueryKey = import("@tanstack/solid-query").QueryKey
-export type QueryClientProviderProps = import("@tanstack/solid-query").QueryClientProviderProps
-export component QueryClientProvider(props: QueryClientProviderProps) provides(queryClient)
-export fn useQueryClient(queryClient?: import("@tanstack/solid-query").QueryClient): { invalidateQueries: (filters?: InvalidateQueryFilters<QueryKey>, options?: InvalidateOptions) => Promise<void> } uses(queryClient)
-export fn useMutation<TData = unknown, TVariables = void>(ref options: { mutationFn: (v: TVariables) => Promise<TData>; onSuccess?: handler () => void }): { mutate: (v: TVariables) => Promise<TData>; isPending: boolean; status: string; reset: () => void } uses(queryClient)
+extend component QueryClientProvider provides(queryClient)
+extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+extend fn useQueryClient: { invalidateQueries: io } uses(queryClient)
+extend fn useMutation: { mutate: io }

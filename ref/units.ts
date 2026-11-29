@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readDisk } from "./disk.ts";
 import { packageRelative, besideDeclaration, isPrintedSignature, relativeModule } from "./src/modules.ts";
-import { looksLikeTypes, quotedEnd, parseProgram, parseDeclarations, holdsComponent, fieldRows } from "./src/parse.ts";
+import { looksLikeTypes, quotedEnd, parseProgram, parseDeclarations, holdsComponent, fieldRows, ParseError } from "./src/parse.ts";
 import { printSignature, parseSignature } from "./src/signature.ts";
 import { parseScenario } from "./src/scenario.ts";
 import { loadModules, hostProgram, applyAlias, typeParamNames, expandType } from "./src/modules.ts";
@@ -331,6 +331,17 @@ export const units: [string, () => void][] = [
     deepStrictEqual([on.ptypes, on.cbs], [["\"handler (x)\" | \"draft s: T\"", "(e: \"handler (y)\") => void", "(s: { n: number }) => void"], [null, [true, []], null]]);
     parseDeclarations("export fn on(kind: \"handler x\"): void\n");
     deepStrictEqual(fieldRows("{ q: { data: pending fails(E) string; note: \"pending x\" }; n: number }"), { text: "{ q: { data: string; note: \"pending x\" }; n: number }", held: [["q.data", true, ["E"]]] });
+  }],
+  ["a_projects_declaration_is_read_over_the_one_below", () => {   // MO-8y (2026-11-29): a project's declaration of a package is read over the declaration below it, row by row — an `extend` row adds its words to the draft's row, an `export` row is the export's row, and what the file does not name is the draft's. The cases, with their controls: overlay.cases.json, which the crate's modules.rs runs too
+    const all = JSON.parse(readFileSync(new URL("./overlay.cases.json", import.meta.url), "utf8")) as { entry: string; files: Record<string, string>; cases: { name: string; edits: [string, string | null, string?][]; codes: string[]; says?: string }[] };
+    for (const c of all.cases) {
+      const fs: Record<string, string> = { ...all.files };
+      for (const [f, a, b] of c.edits) { if (a === null) { delete fs[f]; continue; } deepStrictEqual(fs[f].includes(a), true, `${c.name}: the edit applies`); fs[f] = fs[f].replace(a, () => b!); }
+      let codes: string[], said = "";
+      try { codes = checkModules(loadModules(all.entry, files(fs))).diags.map(d => d.code); } catch (e) { if (!(e instanceof ParseError)) throw e; codes = [e.code]; said = e.message; }
+      deepStrictEqual(codes, c.codes, `${c.name}: ${said}`);
+      if (c.says !== undefined) deepStrictEqual(said.includes(c.says), true, `${c.name}: ${said}`);
+    }
   }],
   ["a_projects_declarations_are_looked_for_up_to_its_folder", () => {   // MO-8k, MO-14a (2026-11-24): the nearest folder whose package.json has a name; a scope's is passed over
     const row = "export pure fn f(n: number): number\n", main = "import { f } from \"kit\"\nexport default component App() { <p>{f(1)}</p> }\n";

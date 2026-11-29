@@ -194,6 +194,9 @@ function apply(spec, from, lines, why, more = {}) {
   const placed = w => w?.file ? ` [${at(w)}]` : "";
   const note = (name, word, ok, reason) => { if (why) why.push({ name, word, ok, why: reason }); };
   const words = {}, out = [], count = { pure: 0, handler: 0, instantiates: 0, uses: 0, provides: 0, ref: 0 };
+  // the second review's N7 (2026-11-29): the exports whose code reads a context that no row says (`uses(c)` is written
+  // only where a provider of this module is shown, MO-8w) — what the note about a draft names, in place of every draft
+  const reads = [];
   let unread;
   for (let line of lines) {
     let row = line.startsWith("export ") ? parseRow(line) : undefined;
@@ -240,7 +243,9 @@ function apply(spec, from, lines, why, more = {}) {
     if (!/\b(uses|provides)\(/.test(line.slice(row.close + 1))) {
       const must = (f.uses ?? []).filter(c => ownCtx(c) && provided.has(c.key));
       if (must.length) { const ns = must.map(c => nameCtx(c, row.name)); line = `${line.replace(/ instantiates$/, "")} uses(${ns.join(", ")})`; if (took.includes("instantiates")) { took.splice(took.indexOf("instantiates"), 1); count.instantiates--; } for (const n of ns) { took.push(`uses(${n})`); count.uses++; } note(row.name, `uses(${ns.join(", ")})`, true, must.map(c => `useContext(${c.name}) on every path, with no default to answer${placed(c)}`).join("; ")); }
-      else if (f.uses?.length) note(row.name, "uses", false, `it reads ${f.uses[0].name} on every path, and no component of this module is shown to provide it${placed(f.uses[0])}`);
+      else if (f.uses?.length) reads.push(row.name);
+      else if (/Solid's useContext\b/.test(JSON.stringify(f.pure ?? null))) reads.push(row.name);
+      if (!must.length && f.uses?.length) note(row.name, "uses", false, `it reads ${f.uses[0].name} on every path, and no component of this module is shown to provide it${placed(f.uses[0])}`);
       if (row.kind === "component" && f.provides) {
         const own = f.provides.ok ? f.provides.list.filter(ownCtx) : [];
         if (own.length) { const ns = own.map(c => nameCtx(c, row.name)); line = `${line} provides(${ns.join(", ")})`; for (const n of ns) { took.push(`provides(${n})`); count.provides++; } note(row.name, `provides(${ns.join(", ")})`, true, "everything it is given that may be a view is rendered among the provider's children"); }
@@ -254,6 +259,12 @@ function apply(spec, from, lines, why, more = {}) {
   const total = Object.values(count).reduce((a, b) => a + b, 0);
   const head = total ? [`// Read from the code that runs (MO-8v): ${Object.entries(count).filter(([, n]) => n).map(([w, n]) => `${n} ${w}`).join(", ")} — read, not guessed. Which words, and how: \`rx-declare --why\`; \`rx-verify\` tells them from the words written by hand, and runs each.`,
     `// Read as it is loaded by \`import\`, under Node, and under Vite's client and server builds, development and production, with the \`solid\` condition and without${r.conditions?.length ? `; and under ${r.conditions.map(c => `\`${c}\``).join(", ")}` : ""}. What \`require\` loads is not read.`] : [];
+  // …and whether the module's own code makes state whose reads can wait or fail (Solid 2's async stores and memos: 09
+  // MO-10m), which no row says of a field: read off the files the reading loaded, for the note alone — no word is written
+  const made = new Set();
+  for (const f of r.files ?? []) { let t = ""; try { t = require("node:fs").readFileSync(f, "utf8"); } catch { /* not read: not said */ } for (const m of t.matchAll(/\b(createProjection|createAsync|createResource|createOptimisticStore)\b/g)) made.add(m[1]); }
+  if (reads.length) head.push(`//@ unsaid uses: ${[...new Set(reads)].sort().join(", ")}`);
+  if (made.size) head.push(`//@ unsaid waits: ${[...made].sort().join(", ")}`);
   return { lines: out, head, count, words, unread: total ? undefined : unread, facts, provided, at };
 }
 

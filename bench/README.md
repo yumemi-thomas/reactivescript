@@ -224,6 +224,18 @@ runs and how the suite came to be as it is: [archive/HISTORY.md](archive/HISTORY
   correct program is refused without them: `bench/needed.txt` lists each with the diagnostic (`bench/needed.mjs`). Until
   2026-11-24 a claim was one of rx-verify's obligations: an unmarked callback counted, the `pure` of a primitive did not,
   and what a probe showed was not tested.
+- **A package's declaration is read over the draft** (09 MO-8y, 2026-11-29). `query-forward`, `query-mutation` and three
+  coverage entries (`primitives/form`, `primitives/spring`, `ui-sdk/selection`) hold their words alone, as `extend` rows;
+  the other tasks keep the whole rows they had, which are read over the draft as any project's file is. They are kept
+  whole on purpose: an `extend` row needs the draft below it, which exists in an install, and `ref/srcmap` and
+  `ref/mutants` read `bench/tasks/*/src` in place, where there is none — a task whose declarations were `extend` rows is
+  compiled there with its packages undeclared (found by converting fifteen of them: 25 units of srcmap's list "passed",
+  by no longer being read). What every task's declarations come to as words is `bench/seam.mjs`'s third arm.
+- **The seam, measured** (`node bench/seam.mjs [--out file.json] [task …]`): for each task that declares a package by
+  hand and needs no build first, the good program under rx-tsc and each one-line mistake under `rxc check`, three ways —
+  with its declarations as written, with `rx-types/` taken away (drafts alone), and with each declaration reduced to its
+  words by the script (what the draft's row of the same export lacks, as `extend` rows). `--convert <folder>` rewrites a
+  folder's declarations so. The second review's measurement, with its third arm; not in `--check`.
 - **Probes are one file a package** (`bench/probes/<spec>.probe.mjs`), put beside each declaration of it.
 - **What could not be measured is a failure of `--check`**: an audit or a verifier that did not answer was counted as one
   with nothing to say.

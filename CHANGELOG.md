@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+**The second review's library-seam findings: words over a draft, callbacks by their resolved type, a selective note**
+(spec/09 MO-8y, MO-10g, MO-10m; 04 R-8; 07 §5; README)
+
+- **Added: a project's declaration is read over the draft** (MO-8y). `rx-types/<package>.d.rx` no longer replaces the
+  package's declaration: an `export` row replaces that export's row, an `extend` row adds words to it and restates
+  nothing (`extend fn useQuery: { data: pending fails(Error) } uses(queryClient)`, `extend component Select(props: {
+  onChange: handler })`, `extend pure fn useQueryClient`), and every other export keeps the draft's row. A file that
+  held two rows gave `NOT_EXPORTED` for every other export, and a row that marked `data` had to restate the result's
+  shape; the practical path was a copy of the whole draft (37.7 kB for TanStack Query). A file written whole is read as
+  it was.
+- **Changed: a hook's options are read as a component's props are** (MO-10g): a field typed as a function that answers
+  nothing is a handler with no word, one that answers a value is pure — and an action is judged as a closure is (a
+  closure given to `useMutation`'s `onSuccess` was refused and the same callback as an action accepted). A parameter
+  that is itself a function keeps the pure default.
+- **Changed: drafts say what a callback answers as TypeScript resolves it** (draft 20): Kobalte's Select and Combobox
+  `onChange`, Formisch's `<Form onSubmit>` and TanStack Query's mutation callbacks are handlers on generated
+  declarations alone.
+- **Fixed: a function type that answers a union is read whole** — `(v) => string | number` was read as answering nothing,
+  so a closure that writes was accepted in a prop the library computes with.
+- **Changed: the note about a generated draft is selective** — printed for a package whose code reads a context, or makes
+  Solid's async state, that no row names; once per package, naming the hooks, importers sorted.
+- **Fixed: a handler's snapshot of a library field that waits or fails** (`onClick={() => { log(todos.data.length) }}`)
+  is `UNGUARDED_SNAPSHOT`, as a snapshot of an awaited equation is (04 R-8).
+- **Changed: messages** — `break` and `continue` in a loop say what to write (they were `UNBOUND break is not
+  declared here`); a `switch` as a fn's body, `x!.f`, a pattern as a closure's parameter or a loop's variable, `new
+  Set<T>()`, `new Intl.NumberFormat(…)` and `encodeURIComponent` each say the form .rx writes.
+
 **The final review's ecosystem and ergonomics findings: library callbacks, built-ins, a handler's JavaScript,
 overloads, the documents** (spec/09 MO-10g, MO-8v; 10 SV-7a; 02 W-1c; 07 §2, §5; 08 CN-1a, CN-2, CN-3b; 99; README)
 

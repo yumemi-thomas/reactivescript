@@ -614,5 +614,35 @@ fs.writeFileSync(path.join(ws, "sched.d.ts"), [
   check("…and rx-tsc holds the factored draft against the library's types (TY-6)", tk.status === 0, tk.stdout + tk.stderr);
 }
 
+// MO-10g (2026-11-29; the second review's N6): what a callback answers is said where TypeScript resolves it to nothing —
+// through an alias of the library's, a union of function types, an overload — and the callback fields of a named options
+// type are written after it; a field that answers a value is left to the type. The rows are then read by both checkers:
+// a closure that writes is taken where the callback answers nothing, and refused where it answers a value.
+{
+  fs.writeFileSync(path.join(ws, "cb.js"), "export const Form = p => null; export const Pick = p => null; export const useSave = o => ({ run() {} }); export const useCalc = o => ({ run() {} });\n");
+  fs.writeFileSync(path.join(ws, "cb.d.ts"), [
+    "import type { JSX } from \"@solidjs/web\";",
+    "type MaybePromise<T> = T | Promise<T>;",
+    "export declare function Form(props: { onSubmit: (v: string) => MaybePromise<unknown>; label: (v: string) => string }): JSX.Element;",
+    "export declare function Pick(props: { multiple?: boolean; onChange?: ((v: string[]) => void) | ((v: string) => void) }): JSX.Element;",
+    "export interface SaveOptions { key: string; retry?: number; a?: 1; b?: 2; c?: 3; d?: 4; e?: 5; f?: 6; g?: 7; h?: 8; i?: 9; j?: 10; k?: 11; l?: 12; m?: 13; n?: 14; o?: 15; p?: 16; q?: 17; r?: 18; s?: 19; t?: 20; u?: 21; v?: 22; w?: 23; x?: 24; saveFn?: (v: string) => Promise<string>; onSuccess?: (v: string) => Promise<unknown> | unknown; onError?: (e: Error) => void }",
+    "export declare function useSave(options: import(\"solid-js\").Accessor<SaveOptions>): { run: (v: string) => void };",
+    "export declare function useCalc(options: { compute: (v: number) => number }): { run: (v: number) => void };",
+    "",
+  ].join("\n"));
+  const d = spawnSync(process.execPath, [path.join(__dirname, "../bin/declare.js"), "./cb.js"], { cwd: ws, encoding: "utf8" });
+  const row = n => d.stdout.split("\n").find(l => new RegExp(`^export (?:fn|component) ${n}\\b`).test(l)) ?? "";
+  check("a prop that answers the library's alias for nothing is written as answering `unknown`, one that answers a value as it is", /onSubmit: \(v: string\) => unknown/.test(row("Form")) && /label: \(v: string\) => string/.test(row("Form")), row("Form"));
+  check("a prop that is a union of function types, each answering nothing, answers `void`: no `ReturnType<…>` by its place", /onChange\?: \(\.\.\.args: [^;]*\) => void/.test(row("Pick")) && !/ReturnType</.test(row("Pick")), row("Pick"));
+  check("the callback fields of a named options type that answer nothing are written after the type; one that answers a value is not", /ref options: (?:import\([^)]*\)\.)?SaveOptions & \{ onSuccess\?: \(\.\.\.args: Parameters<[^;]*>\) => unknown; onError\?: \(\.\.\.args: Parameters<[^;]*>\) => void \}/.test(row("useSave")) && !/saveFn\?:/.test(row("useSave")) && !/\bhandler\b/.test(d.stdout), row("useSave"));
+  // (the hooks made primitives, as the code's reading would say of real ones: the test's modules are stand-ins)
+  fs.writeFileSync(path.join(ws, "cb.d.rx"), d.stdout.split("\n").map(l => /^export fn use(Save|Calc)\b/.test(l) ? `${l} instantiates` : l).join("\n"));
+  const app = (name, body) => { fs.writeFileSync(path.join(ws, `${name}.rx`), ["import { Form, Pick, useSave, useCalc } from \"./cb.js\"", "export default component App() {", "  source n := 0", "  action done(v: string) { n := 1 }", ...body, "  <p>{n}</p>", "}", ""].join("\n")); const r = spawnSync(path.join(repo, "compiler/target/release/rxc"), ["check", path.join(ws, `${name}.rx`)], { encoding: "utf8" }); const f = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repo, "ref/check.ts"), path.join(ws, `${name}.rx`)], { encoding: "utf8" }); const codes = o => [...(o.stdout + o.stderr).matchAll(/error ([A-Z_]+)/g)].map(m => m[1]).join(","); return [codes(r), codes(f)]; };
+  const ok = app("cb-ok", ["  save = useSave({ key: \"k\", onSuccess: (v) => { n := 1 }, onError: done })", "  <Form onSubmit={(v) => { n := 2 }} label={(v) => v} />", "  <Pick onChange={(v) => { n := 3 }} />", "  <button onClick={() => { save.run(\"x\") }}>go</button>"]);
+  check("on the drafted rows, with no word: a closure that writes and an action are taken where the callback answers nothing (both checkers)", ok[0] === "" && ok[1] === "", ok);
+  const no = [app("cb-no1", ["  <Form onSubmit={(v) => { n := 2 }} label={(v) => { n := 3; return v }} />"]), app("cb-no2", ["  c = useCalc({ compute: (v) => { n := v; return v } })", "  <button onClick={() => { c.run(1) }}>go</button>"]), app("cb-no3", ["  c = useCalc({ compute: done })", "  <button onClick={() => { c.run(1) }}>go</button>"])];
+  check("...and refused where it answers a value: a prop, an option's field given a closure, and the same field given an action", no.every(x => x[0] === "REACTIVE_WRITE_IN_OWNED_SCOPE" && x[1] === "REACTIVE_WRITE_IN_OWNED_SCOPE"), no);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

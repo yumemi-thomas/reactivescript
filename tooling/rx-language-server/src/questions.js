@@ -80,7 +80,9 @@ function ask(lines, factsOf, more = {}) {
       if (words.length) q.push(`io as drafted, refused in a view or an equation. ${words.join(", ")}${because(f && (pure ? f.pure?.why : f.instantiates))}`);
       // ---- handler: where the row, as it is or with the word asked above, reads its callbacks
       const as = pure ? { ...x, pure: true } : owned ? { ...x, instantiates: true } : x;
-      handlers(x.callbacks.filter(c => !c.handler && acts(x.params[c.index]?.type, c.field) && changes(as, asHandler(as, c.name))).map(c => ({ label: c.name, index: c.index, field: c.field ?? undefined })));
+      // (MO-10g, 2026-11-29: a field of an options record typed to answer nothing is a handler with no word, as a component's
+      // prop is — nothing is asked of it; a parameter that is itself a function keeps the pure default, and is asked)
+      handlers(x.callbacks.filter(c => !c.handler && c.field == null && acts(x.params[c.index]?.type, c.field) && changes(as, asHandler(as, c.name))).map(c => ({ label: c.name, index: c.index, field: c.field ?? undefined })));
       // ---- draft
       const given = (said("draft")?.params ?? []).map(n => [n, x.params.findIndex(p => p.name === n || p.name === `${n}_`)]).filter(([, i]) => i >= 0 && !x.params[i].draft && (!f ? !/=>/.test(x.params[i].type ?? "") : (/^it (?:changes|may change) (?:what it was given|in place)/.test(f.pure?.why?.why ?? ""))));
       if (given.length) q.push(`${list(given.map(g => g[0]))}: a store's draft is refused there. \`draft ${given[0][0]}\` if the fn changes it in place${because(f && { why: "a write that may reach it" })}`);

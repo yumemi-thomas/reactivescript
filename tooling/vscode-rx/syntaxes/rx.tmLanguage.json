@@ -51,7 +51,7 @@
     },
     "export-declaration": {
       "comment": "A leading `export` puts source.tsx in its export-expression state, where a component's body reads as an object literal and its markup as comparisons, and a declaration's parameter types as plain names. Only a component can be a default export (spec Decl). `export` before `pure`, `server` or `client`, and before an equation, is already matched by the injections below.",
-      "match": "^\\s*(export)\\s+(?:(default)\\s+(?=component\\s+[A-Za-z_$])|(?=(?:component|fn|action|source|context|error|deferred)\\s+[A-Za-z_$]))",
+      "match": "^\\s*(export|extend)\\s+(?:(default)\\s+(?=component\\s+[A-Za-z_$])|(?=(?:component|fn|action|source|context|error|deferred)\\s+[A-Za-z_$]))",
       "captures": {
         "1": {
           "name": "keyword.control.export.rx"
@@ -275,7 +275,7 @@
           }
         },
         {
-          "match": "\\b(import|export)\\s+((?:(?:pure|server|client)\\s+)+)",
+          "match": "\\b(import|export|extend)\\s+((?:(?:pure|server|client)\\s+)+)",
           "captures": {
             "1": {
               "name": "keyword.control.import.rx"

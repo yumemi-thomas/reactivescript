@@ -68,6 +68,62 @@ const whole = (ts, checker, t, at, node) => { const s = text(ts, checker, t, at,
 /** A function type that is an exported function's own (`typeof import("lib").string`, where a schema keeps the function
  *  that made it): a place to take its parameters and result from, though it is overloaded or generic. */
 const valueOf = (ts, checker, t) => { const sym = checker.getNonNullableType(t).symbol; if (!sym || !(sym.flags & ts.SymbolFlags.Function)) return undefined; const r = nameOf(ts, checker, sym, 0, true); return r.text && /^import\(/.test(r.text) ? `typeof ${r.text}` : undefined; };
+/** MO-10g (2026-11-29; the second review's N6): what a callback answers, where it answers nothing, said as the checker
+ *  reads it — `void`, `undefined`, `unknown`, `never`, a promise of one, a union of those or one with `void` — as
+ *  TypeScript resolves the type: through the library's aliases (`MaybePromise<unknown>`), a union of function types, a
+ *  conditional, an overload. A draft said such a result by its place (`ReturnType<…>`) or by the library's name for it,
+ *  which is `void` to TypeScript and a value to the checker, so the callback was read as one the library computes with.
+ *  Undefined where some signature answers a value, or `any` (the library's own, said as it is). This is the type's text,
+ *  not a word: no `handler` is written. */
+function nothingText(ts, checker, t) {
+  const F = ts.TypeFlags;
+  const nn = checker.getNonNullableType(t);
+  const sigs = nn.flags & F.Union ? nn.types.flatMap(u => u.getCallSignatures()) : nn.getCallSignatures();
+  if (!sigs.length) return undefined;
+  const one = r => {
+    if (r.flags & F.Void) return "void";
+    if (r.flags & F.Undefined) return "undefined";
+    if (r.flags & F.Unknown) return "unknown";
+    if (r.flags & F.Never) return "never";
+    if (r.flags & F.Union) {
+      const ms = r.types.map(one);
+      if (ms.every(x => x !== undefined)) return [...new Set(ms)].join(" | ");
+      // `T | void`: the function may answer nothing — written with its values where each has a text with no `any`
+      if (r.types.some(x => x.flags & F.Void)) { const s = text(ts, checker, r); return introduced(s) || /\bany\b/.test(s) || !/(^|\| )void( \||$)/.test(s) ? undefined : s; }
+      return undefined;
+    }
+    const name = r.symbol?.name;
+    if ((name === "Promise" || name === "PromiseLike") && r.flags & F.Object) { const a = checker.getTypeArguments(r)[0]; const x = a && one(a); return x && !x.includes("|") ? `${name}<${x}>` : undefined; }
+    return undefined;
+  };
+  const all = sigs.map(g => one(g.getReturnType()));
+  return all.every(x => x !== undefined) ? [...new Set(all.flatMap(x => x.split(" | ")))].join(" | ") : undefined;
+}
+/** MO-10g (2026-11-29): the fields of an options parameter that are functions answering nothing, where the row names the
+ *  parameter's type and does not write its record out (`ref options: MutationOptions<…>`): each is written in a record
+ *  after the type, its parameters by its place and what it answers as `nothingText` reads it, so the checker reads the
+ *  field as it reads a written record's — a handler with no word, as a JS component's prop of that type (09 MO-10g). The
+ *  type before `&` is the library's, so nothing is restated and TypeScript holds the row as it did (a narrower
+ *  parameter; tried with `(...args: never[])` for the parameters, 2026-11-29: TypeScript did not hold that row, and the
+ *  drafting fell back to a reading without the fields). No `any` is written. */
+function optionCallbacks(ts, checker, p, at, said) {
+  if (!CTX.decl || !CTX.refs || CTX.plainOptions) return said;
+  const m = /^(ref )?([A-Za-z_$][\w$]*\??): ([^]*)$/.exec(said); if (!m) return said;
+  const ty = m[3].trim(); if (ty.endsWith("}") || ty.endsWith(")") || /=>/.test(ty) || introduced(ty)) return said;   // a record written out, a function, a view: read as it is
+  let t = checker.getTypeOfSymbolAtLocation(p, at);
+  if (m[1]) { t = accessorOf(ts, checker, t); if (!t) return said; }
+  const o = checker.getNonNullableType(t);
+  if (o.getCallSignatures().length || !(o.flags & ts.TypeFlags.Object) || checker.isArrayType(o) || checker.isTupleType?.(o)) return said;
+  const props = o.getProperties(); if (!props.length || props.length > 80) return said;
+  const fields = [];
+  for (const q of props) {
+    if (!/^[A-Za-z_$][\w$]*$/.test(q.name)) continue;
+    const qt = checker.getTypeOfSymbolAtLocation(q, at); if (!isFn(checker, qt)) continue;
+    const n = nothingText(ts, checker, qt); if (!n) continue;
+    fields.push(`${q.name}?: (...args: Parameters<NonNullable<NonNullable<${ty}>[${JSON.stringify(q.name)}]>>) => ${n}`);
+  }
+  return fields.length ? `${m[1] ?? ""}${m[2]}: ${ty} & { ${fields.join("; ")} }` : said;
+}
 /** MO-8m: a callback's type (MO-10g) — its own signature where every part can be named; else its parameters and what
  *  it answers by its place in the library's declaration (`at`); else open. */
 function callbackText(ts, checker, t, at, why = "callback", node, byName = false) {
@@ -85,7 +141,7 @@ function callbackText(ts, checker, t, at, why = "callback", node, byName = false
         ps.push(`${isP && d.dotDotDotToken ? "..." : ""}${RESERVED.has(p.name) ? `${p.name}_` : p.name}${isP && (d.questionToken || d.initializer) ? "?" : ""}: ${pt}`);
       }
       const r = sigs[0].getReturnType();
-      const rt = r.flags & ts.TypeFlags.Void ? "void" : whole(ts, checker, r, undefined, sigs[0].declaration?.type);
+      const rt = r.flags & ts.TypeFlags.Void ? "void" : (CTX.decl && nothingText(ts, checker, nn)) || whole(ts, checker, r, undefined, sigs[0].declaration?.type);
       if (ps[0] !== null && rt && new Set(sigs[0].getParameters().map(q => q.name)).size === ps.length) return `(${ps.join(", ")}) => ${rt}`;
     }
     // MO-8o: by the name the library declares the function type with (`ResizeHandler<T>`), where it has one: its
@@ -105,7 +161,7 @@ function callbackText(ts, checker, t, at, why = "callback", node, byName = false
     if (byName && named && !introduced(named) && one && sigs.length === 1 && sigs[0].getTypeParameters()?.length && !direct(node) && !fnOf(named)) return named;
     if (named && !introduced(named)) at = nn === t ? named : `NonNullable<${named}>`;
     else at = at ? present(checker, t, at) : valueOf(ts, checker, t);
-    if (at) return `(...args: Parameters<${at}>) => ${CTX.decl && one && sigs.length === 1 && sigs[0].getReturnType().flags & ts.TypeFlags.Void ? "void" : `ReturnType<${at}>`}`;
+    if (at) return `(...args: Parameters<${at}>) => ${(CTX.decl && nothingText(ts, checker, nn)) || `ReturnType<${at}>`}`;
   }
   return `(...args: ${ANY(why)}[]) => ${ANY(why)}`;
 }
@@ -1197,7 +1253,7 @@ function draft(T, spec, from, how) {
     const place = !mode.paths ? undefined
       : tps && mode.decl && sigs.filter(g => takes(g, tpNames.length)).length === 1 ? `typeof import(${real}).${name}<${tpNames.join(", ")}>`
       : sigs.length === 1 || last ? `typeof import(${real}).${name}` : undefined;   // `last`: of several signatures, the one TypeScript reads `Parameters<typeof f>` from
-    const ps = params.map((p, i) => isRest(p) ? `...${p.name}: ${(refs && (whole(ts, checker, checker.getTypeOfSymbolAtLocation(p, imp), undefined, annotation(ts, p)))) || `${ANY("rest")}[]`}` : paramText(ts, checker, p, imp, generic, place && !params.some(isRest) ? `Parameters<${place}>[${i}]` : undefined));   // MO-8h: a rest parameter (`pipe(...items)`)
+    const ps = params.map((p, i) => isRest(p) ? `...${p.name}: ${(refs && (whole(ts, checker, checker.getTypeOfSymbolAtLocation(p, imp), undefined, annotation(ts, p)))) || `${ANY("rest")}[]`}` : optionCallbacks(ts, checker, p, imp, paramText(ts, checker, p, imp, generic, place && !params.some(isRest) ? `Parameters<${place}>[${i}]` : undefined)));   // MO-8h: a rest parameter (`pipe(...items)`)
     { const sg = params.filter(p => signalOf(ts, checker, checker.getTypeOfSymbolAtLocation(p, imp))); if (sg.length) todos.push({ ask: "note", text: `${sg.map(p => `\`${p.name}\``).join(", ")} takes a Solid signal (a getter and a setter), and an .rx program has none to pass: make it in a module of the app's own, \`export const x = (init, …) => ${name}(createSignal(init), …)\`, and declare that — its result is a reader and a setter (MO-10c)` }); }
     if (!shapedBy.has(name)) shapedBy.set(name, new Set()); CTX.shaped = shapedBy.get(name);
     const ret = resultText(ts, checker, sig.getReturnType(), generic, place && `ReturnType<${place}>`, sig.declaration?.type);
@@ -1232,7 +1288,10 @@ function draft(T, spec, from, how) {
     // they agree, the row says all the checker reads of every one of them, and the note is --explain's
     if (sigs.length > 1) {
       const note = `${sigs.length} signatures in the library's types: this row is one of them (an export has one row, MO-8b); a call is typed by the library's own`;
-      const shapes = new Set(sigs.map(g => { try { return shapeOf(rowOf(g, []).replace(MARK, "")); } catch { return "?"; } }));
+      // (compared without the callback fields written after a named options type, MO-10g: they answer nothing, so they are
+      // handlers with no word, and a signature that has them asks nothing more of a person than one that has none)
+      CTX.plainOptions = true;
+      let shapes; try { shapes = new Set(sigs.map(g => { try { return shapeOf(rowOf(g, []).replace(MARK, "")); } catch { return "?"; } })); } finally { CTX.plainOptions = false; }
       CTX.scope = new Set();
       if (shapes.size > 1 && !twin) todos.push({ ask: "overloads", n: sigs.length }); else if (how.notes) how.notes.push(`${name}: ${twin ? `${sigs.length} signatures in the library's types, one of which takes an accessor where another takes its value: this row is the accessor's (MO-8v)` : note}`);
     }

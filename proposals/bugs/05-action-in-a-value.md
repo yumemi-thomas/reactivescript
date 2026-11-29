@@ -46,9 +46,9 @@ export default component App() {
 }
 ```
 
-**Not fixed, on both trees:** an action given by name to JavaScript that calls it at once, while a view computes. It halts, loudly (`ACTION_CALLED_IN_OWNED_SCOPE`). A checker that refused an action there would refuse every deferred callback (`useMutation({ onSuccess: finish })`).
+**Refused on the branch since 2026-11-29, not upstream:** an action given by name to JavaScript that calls it at once, while a view computes. It halts, loudly (`ACTION_CALLED_IN_OWNED_SCOPE`). A checker that refused an action there was said to refuse every deferred callback (`useMutation({ onSuccess: finish })`); the branch reads a declared fn's callbacks by their type instead (09 MO-10g): a field of its options that answers nothing takes an action or a closure that writes, and a parameter that is itself a function, with no `handler`, takes neither — a closure there was refused already, and the action is now (`REACTIVE_WRITE_IN_OWNED_SCOPE`).
 
-<!-- check branch=ok upstream=ok -->
+<!-- check branch=REACTIVE_WRITE_IN_OWNED_SCOPE upstream=ok -->
 ```rx
 import { read } from "./kit.js"
 export default component App() {
