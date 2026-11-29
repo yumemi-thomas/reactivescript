@@ -259,7 +259,7 @@ checkers would be.
 
 ### Measured
 
-Tree: 2aca41d9 on e3e787b3, Solid `solid-js 2.0.4 (next @ caba92a)`, rustc 1.99.1, Node 26.13.0, release builds; each
+Tree: 2aca41d9 on e3e787b3 (CI and bench on 1be0f148, which adds the tsc test and this note), Solid `solid-js 2.0.4 (next @ caba92a)`, rustc 1.99.1, Node 26.13.0, release builds; each
 result written to a file and read whole.
 
 | run | result |
@@ -267,9 +267,9 @@ result written to a file and read whole.
 | crate.ts, 9 modes | default 1,759/1,759, --spa 1,759/1,759, --whole-program 1,759/1,759, --lower 858/858, --project 886/886, --text 12,313/12,313, --text --lower 3,432/3,432, --text --project 3,556/3,556, --lower --dev 858/858 |
 | diagnostics over the scenarios (ref/) | 833, 77 codes; lines against e3e787b3: 0 moved; anchored: 458 by the walk alone at first, 784 now. The 49 on their line: 37 judged from signatures or a factory's tree (CONTEXT_NOT_FOUND 18, UNHANDLED_FAILURE 12, NESTED_NOT_RENDERED 5, ASYNC_OUTSIDE_LOADING_BOUNDARY 2: a component given to JS, a route's, a host's view), PROBE_BESIDE_HELD_READ 4, ACTION_ANSWER_HELD 3, VIEW_FN_EXPECTED 2 (a component value applied, MO-11c), VIEW_FN_MISPLACED 2 (a destructuring of the props), COMPONENT_AS_VALUE 1 (in a list) |
 | ref/anchors (ref/) and positions.rs (crate) | 80/80 codes each (77 anchored, 3 on their line) |
-| `cargo test --release` | PENDING |
-| scripts/ci | PENDING |
-| bench --check --strict | PENDING |
+| `cargo test --release` | exit 0 (on 2aca41d9; and the CI step `cargo-test` below) |
+| scripts/ci --jobs 8 (nothing cached) | on 2aca41d9: 60 of 61, `editor-ls` failed — rx-tsc test expected the whole-program cycle's REACTIVE_WRITE_IN_OWNED_SCOPE at `a.rx:4:3` (the line's nodes), printed at `4:19` (its closure); test updated (14013b3a). On 1be0f148: 61 of 61, none skipped, 442 s |
+| `RX_NO_CACHE=1 node bench/run.mjs --check --strict` on 1be0f148 | exit 0, "as bench/scorecard.json, or better": good accepted 45/45, types kept 193/193, runtime ok 289/289, bad caught 252/252, unrepresentable 14/14, 444 hand-written words, 56 `any` inherited, 0 introduced; coverage 135 programs, 135 green. Probes are judged on their line, which no anchor moves |
 
 **Controls.** (1) The crate's `place` planted one byte late: positions.rs fails 72 of 80 (`UNBOUND … want (1, Some((28, 1,
 35)), Some("caption")), have (1, Some((29, 1, 35)), Some("aption"))`; the 2 loader anchors do not pass through `place`,
