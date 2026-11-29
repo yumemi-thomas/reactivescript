@@ -2,3 +2,5 @@ node_modules/
 dist/
 .test/
 .npm/
+dist.next/
+dist.old/
