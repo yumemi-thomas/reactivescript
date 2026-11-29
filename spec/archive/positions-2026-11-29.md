@@ -178,11 +178,7 @@ parameters, the caught name, containers), js.rs 194 → 216 (`E::At`, `E::bare`,
 
 ## Left
 
-- **Diagnostics on the expression (stage 2).** The checker is line-precise (CN-1a): a diagnostic holds a line and its
-  range is every node that starts there. Placing it on the expression it is about would make `Diagnostic` hold a span and
-  `ref/` give expressions positions (it has none); the checker's ~300 line builds and reads would follow.
-- **`Span::NONE` is `0..0`**, which a real empty span at offset 0 would also be (rsvelte keeps "no position" a different
-  type). Nothing makes an empty span at 0 today.
+- ~~Diagnostics on the expression (stage 2)~~ and ~~`Span::NONE` is `0..0`~~: done, *Stage 2* below.
 - **Source maps:** F4 (Solid's SSR class of a component's children, `new _P$3(__rt, V$Badge, …)`, one output line for
   children on several), F2's typed catch rethrow and component function prologue, F1's generated view tests; a tag's place
   is its element's offset + 1, and an attribute's its value's (Attr has the name's span; `Jsx` carries none per attribute).
@@ -196,3 +192,99 @@ applies: keep oxc spans as print positions where a consumer reads order from the
 position (`Build::places`), and give a name that leads an expression its own position (generators map a call at its
 arguments). A container's span must not be left at 0 where Solid (or tsrs) reads text between spans. The projection's
 names found by text (`Proj::find`, `Of::found`) are what a tree would replace: every leaf is in `Program::names`.
+
+## Stage 2: a diagnostic on what it is about (2026-11-29, later)
+
+Every diagnostic of both checkers is placed on the node it is about where it can name one — spec/99 *Where a diagnostic
+is* has the rule, the formats and the anchor of each code. Done on e3e787b3 (the other agent's oxc-tree projection work
+had pushed nothing since); the projection was not touched.
+
+### Decisions
+
+**The line stays the key; an anchor refines it.** A diagnostic keeps `line` exactly as before, and gains an anchor —
+its node's span, as a column on that line and the place just past it — only where that span starts on the line. The line
+is what every harness compares (`ref/mutants`, `ref/broken`, `ref/test262` list codes and lines), what the benchmark
+judges a probe by ("on the line it wrote"), and what CN-1a's line precision means; moving it would have changed those
+lists for no defect found. Measured: the 833 diagnostics ref/ gives over the scenarios have the same lines as on e3e787b3,
+and so the harness lists are untouched by construction. Rejected: letting an explicit anchor move the line (STALE_* on
+the write rather than the run): a run finding is said on the run's line, and the write is lines below, so the anchor is
+the run (the closure, or the action's name) and the precise write is *Left*.
+
+**Columns: 1-based UTF-16 units, a leading byte-order mark none, a `\r\n`'s `\r` none.** UTF-16 is what LSP, TypeScript
+and a browser count (the source maps' columns are already UTF-16, stage 3); 1-based is `file:line:col` as rxc's parse
+errors, TypeScript and rustc print it. The JSON for an editor keeps LSP's 0-based `range` beside it. `LineIndex::line_col`
+computes it from what the index reads once with the line ends — the characters of several bytes with their extra bytes,
+the mark, the `\r\n` ends — so it still keeps no text (rsvelte P4); positions.rs holds it to `spans::Lines::line_col`
+(the editor's) on every offset of a text with 2-, 3- and 4-byte characters, a mark, CRLF and a lone `\r`.
+
+**What the checker places a diagnostic on: the node it walks, else what the record carries.** Both checkers keep, beside
+the line, the node being walked (`at`): a declaration's name, a statement, markup's tag, the innermost expression
+(`expr` saves and restores it). `err` uses it when it starts on the line. A line set from a record (`set_line` in the
+crate, ref's `line` setter) clears it, so a stale node is never an anchor on a line it happens to share — the one
+difference crate.ts found on the first run was that (a factory's tree applied after a walk), and it is impossible now.
+Diagnostics said after the walk carry their node in the record that carries their line: readers, uses, applications
+(the tag), actions, hook calls, the deferred R-io-3e hand-ons (`Later`), view stores, cycles' equations, kept peeks (also
+across modules, E-5a), loading-on reads, handlers. Where the node the walk is at is the wrong one, the site says its own
+(`err_on`): an import's name or `fails`, a class named in a catch or a boundary, the argument of SNAPSHOT_ARGUMENT, the
+write of EFFECT_WRITES_OWN_SOURCE, the misplaced node of CONTENT_MODEL (`cc_at`, apart from `at`). Rejected: a span on
+every record and every `err` at once (~300 sites in each checker) — the walk's node is right for most codes by itself, and
+the census below showed which were not.
+
+**ref/ gives every node its place in a side table.** `SPANS` (a WeakMap, ast.ts) is filled at the crate's `ex`, `st`,
+`set_span` and markup/attribute sites, with the same starts and ends (an `if` from its condition, a member chain from
+its primary, a destructuring's statements on their names), in UTF-16 units of the text; `SOURCES` holds each program's
+text. A field on each node was rejected: the JSON tree is what crate.ts compares the crate's to, and would have had to
+grow positions on both sides for nothing it checks. A node a pass copies (`{ ...m }`) has none unless the pass says
+(`spanned`): the mount `<App />` (placed on the component's name), a destructuring `pre`'s name in `viewUses`.
+
+**`Span::NONE` is `u32::MAX..u32::MAX`.** No text a `u32` offset holds reaches it, so an empty span at offset 0 (the start
+of a module) is a place and `NONE` is not; `Default` is `NONE`; `At::of` gives no anchor for it. A statement a pass made
+(no span) keeps the line before it, as ref/ always did (`s.line !== undefined`), where the crate computed line 1 from
+`0..0`. The projection already skipped `NONE` (`Code::from`), and --project/--text --project agree, mappings all holding.
+
+**Formats.** `rxc check` text `file:line:col:` when anchored; `--json`, `serve` and the language server give `col` and the
+anchor's `range` (LSP columns, byte offsets) — `range` was the line's nodes, and still is without an anchor — so rx-tsc
+and the editor underline the name; a parse error's `col` is where the parse stopped. `rxc conform`, a build's JSON
+(`compiler/lib.mjs` prints `line:col`) and ref/'s `Diagnostic` carry `col` and `end: {line, col}`; crate.ts's `--text`
+`(cr comment)` shift moves `end.line` with `line`.
+
+**Expectations: one fixture for both, not columns in each scenario.** A rejected scenario names only the rule it expects,
+not a line; giving each a column would have been ~400 hand edits. `ref/anchors/cases.json` holds, for each code, the first
+scenario program that gives it anchored (repo-relative files, so a scenario edit does not move it), and three written
+programs for codes no scenario gives (FN_SHOWN, TOP_LEVEL_MARKUP, GUESS_AFTER_AWAIT): line, column, end and the text the
+anchor covers. `ref/anchors/run.ts` holds ref/ to it (CI step `ref-anchors`), `positions.rs`
+`every_code_is_placed_on_its_anchor` the crate. The harnesses (mutants, broken, test262) keep comparing codes and lines:
+their columns are compared through crate.ts on every program of the corpus, which is where a difference between the two
+checkers would be.
+
+### Measured
+
+Tree: 2aca41d9 on e3e787b3, Solid `solid-js 2.0.4 (next @ caba92a)`, rustc 1.99.1, Node 26.13.0, release builds; each
+result written to a file and read whole.
+
+| run | result |
+| --- | --- |
+| crate.ts, 9 modes | default 1,759/1,759, --spa 1,759/1,759, --whole-program 1,759/1,759, --lower 858/858, --project 886/886, --text 12,313/12,313, --text --lower 3,432/3,432, --text --project 3,556/3,556, --lower --dev 858/858 |
+| diagnostics over the scenarios (ref/) | 833, 77 codes; lines against e3e787b3: 0 moved; anchored: 458 by the walk alone at first, 784 now. The 49 on their line: 37 judged from signatures or a factory's tree (CONTEXT_NOT_FOUND 18, UNHANDLED_FAILURE 12, NESTED_NOT_RENDERED 5, ASYNC_OUTSIDE_LOADING_BOUNDARY 2: a component given to JS, a route's, a host's view), PROBE_BESIDE_HELD_READ 4, ACTION_ANSWER_HELD 3, VIEW_FN_EXPECTED 2 (a component value applied, MO-11c), VIEW_FN_MISPLACED 2 (a destructuring of the props), COMPONENT_AS_VALUE 1 (in a list) |
+| ref/anchors (ref/) and positions.rs (crate) | 80/80 codes each (77 anchored, 3 on their line) |
+| `cargo test --release` | PENDING |
+| scripts/ci | PENDING |
+| bench --check --strict | PENDING |
+
+**Controls.** (1) The crate's `place` planted one byte late: positions.rs fails 72 of 80 (`UNBOUND … want (1, Some((28, 1,
+35)), Some("caption")), have (1, Some((29, 1, 35)), Some("aption"))`; the 2 loader anchors do not pass through `place`,
+the 3 line-only have none) and `crate.ts S-check-1` 35 of 39 (`/diags/0/col: ref 3 ≠ crate 4`). (2) ref/'s `place` a
+column late: ref/anchors fails 72 of 77 at the time (the same 5 pass). Each plant removed, both pass again. (3) The
+first crate.ts run itself was one: 4 programs differed (the stale node above), found before any expectation existed.
+
+### Left
+
+- **A run finding on the write or read it is about** (STALE_OWN_READ, STALE_NEXT_READ, STALE_WRITE_BACK, STALE_CAPTURE,
+  HELD_WRITE, ACTION_ANSWER_HELD): `infer`'s findings carry a name, and the run's line is theirs; the anchor is the run.
+  Giving each finding its statement in both `infer`s, and letting such a diagnostic's line be the statement's, would move
+  lines the harnesses list — a decision for its own commit, with the lists re-recorded.
+- **Judgments from signatures** (a component given to JS, a host's view: MO-11u, MO-14) have lines and no spans: a
+  signature records lines (`Hosted::line`). PROBE_BESIDE_HELD_READ is said of a computation after the walk with its line.
+- **UNGUARDED_SNAPSHOT is the crate's alone** (ref/ has no such check); anchored on the handler, unheld by parity.
+- An anchor that covers several lines (a closure, a `{for}`) is shown so by the editor; a narrower one (the closure's
+  first line, the `for`'s list) is a choice for each code.

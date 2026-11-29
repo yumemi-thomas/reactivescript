@@ -61,6 +61,13 @@ and each of the crate's mappings onto `.rx` must join the same text (CP-8c);
 `RX_CRATE=1 npm run types` checks the types scenarios on the crate's
 projection.
 
+Where a diagnostic is placed (spec/99 *Where a diagnostic is*): the plain run
+compares each diagnostic's line, column and end (`col`, `end`) on both sides;
+`node --experimental-strip-types ref/anchors/run.ts` holds ref/ to
+`anchors/cases.json`, one program per code with the text its anchor covers
+(`--write` records it again from the scenarios), and `compiler/tests/positions.rs`
+holds the crate to the same file.
+
 Phases:
 1. core: sources, equations, `pre`, `peek`, effects, instants (02-core §4)
 2. regions: if/for as scoped sub-programs with disposal (03)
