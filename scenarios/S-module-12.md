@@ -150,3 +150,33 @@ export default component App() {
 ```
 
 A function prop without `handler` is not a handler, whatever its name.
+
+```rx
+-- reject: REACTIVE_WRITE_IN_OWNED_SCOPE
+import { Gauge } from "./ui.js"
+export default component App() {
+  source shown := 0
+  action show(v: number): string { shown := v; "x" }
+  <Gauge value={3} format={show} />
+}
+```
+
+An action given there is the same mistake (2026-11-29, MO-10g): the
+library may call `format` while it computes, and Solid refuses an action
+called in an owned scope (`ACTION_CALLED_IN_OWNED_SCOPE`) as it refuses
+the write. Until then the closure was refused and the action accepted
+(newcomer test 2, entry 3). Both are told which declaration types the prop
+without `handler`, and how to write the word.
+
+```rx
+-- reject: REACTIVE_WRITE_IN_OWNED_SCOPE
+import { Gauge } from "./ui.js"
+export default component App() {
+  source shown := 0
+  action show(v: number) { shown := v }
+  ops = { show: show }
+  <Gauge value={3} format={ops.show} />
+}
+```
+
+…and so is one taken out of a record that holds it.

@@ -1760,7 +1760,7 @@ class Checker {
         const gives = jsKeys(x.provides);   // MO-12c: provided to everything it renders
         const sig: CompSig = { js: true, own: x.fails.map(cls => ({ cls, what: `${alias}'s root`, at: file })), requires: jsKeys(x.uses), props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: x.content };   // MO-11b: an undeclared prop is read too; MO-12b: what it uses itself
         for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.components ? { components: true } : {}), ...(p.render ? { render: true, ...(p.optional ? { renderOptional: true } : {}) } : {}), ...(p.callback ? { callback: true } : {}), ...(p.pure ? { pure: true } : {}) };
-        const r = this.region(null, "imported", { component: true, name: alias }); r.sig = sig; r.js = true;
+        const r = this.region(null, "imported", { component: true, name: alias }); r.sig = sig; r.js = true; this.jsDecl.set(r, { file: file!, drafted: generated !== undefined });
         if (decls.some(y => y.kind === "fn" && y.renders === x.name)) r.hostKey = `${d.declared}#${x.name}`;   // MO-11u: its applications are where a fn's components render
         { const vp = x.props.filter(p => p.view).map(p => p.name); if (vp.length) this.viewProps.set(r, new Set(vp)); }   // MO-11t: the props that take a view
         this.bind(env, alias, { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r, ...(this.opts.through?.has(`${d.declared}#${x.name}`) ? { through: true } : {}) });
@@ -1822,6 +1822,11 @@ class Checker {
   }
   /** MO-10g: closures passed where a declared JS fn takes a callback — their bodies are imperative scope, as a handler's. */
   private callbackFns = new WeakSet<Expr>();
+  /** MO-10g (2026-11-29): a declared JS component's declaration file and whether a tool drafted it */
+  private jsDecl = new WeakMap<Region, { file: string; drafted: boolean }>();
+  /** MO-10g: the prop being walked of a JS component whose declaration types it a function without `handler` — its
+   *  expression, and what a write or an action given there is told */
+  private jsProp: { e: Expr; tail: string } | null = null;
   /** MO-11k: view lambdas in a render-prop position (the only child of a JS component whose `children` gives a View). */
   private viewFns = new WeakSet<Markup>();
   /** RG-4c: the views an `.rx` component takes and shows as `<props.f … />`, by field, and what it shows them with. */
@@ -3388,6 +3393,15 @@ class Checker {
     const p = [...this.actionParts(e, env, true)].find(p => !ok(p)); if (p === undefined) return;
     this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(e)} holds a statement closure${p === "" ? "" : ` (\`${p}\`)`}, given ${where}: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken — an \`on…\` attribute or prop, \`ref\`, a parameter declared \`handler\``);
   }
+  /** MO-10g (2026-11-29): an action — or what holds one: a record of actions, a handler prop handed on — given to a JS
+   *  component's prop its declaration types a function without `handler`. The library may call it while it computes, and
+   *  an action called in an owned scope is refused by Solid as the write is (`ACTION_CALLED_IN_OWNED_SCOPE`): the same as a
+   *  statement closure there, which SC-3 refuses. The crate's `action_given`. */
+  private actionGiven(e: Expr, env: Env, tail: string) {
+    if (e.k === "fn") return;
+    const p = [...this.actionParts(e, env, false)][0]; if (p === undefined) return;
+    this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(e)} holds an action${p === "" ? "" : ` (\`${p}\`)`}, given ${tail}`);
+  }
   /** B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`. */
   private jsGiven(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
     if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;   // MO-6g: a stand-in takes a closure where a handler is taken
@@ -3617,7 +3631,7 @@ class Checker {
         { const it = this.itemOf.get(e); const p = it && e.params[it.k]; if (it && p !== undefined) inner.vars.get(p)!.itemSrc = { e: it.e, env: it.env };   // W2: it holds what an item of the list holds (read once every write is known)
           const h = this.handedOf.get(e); if (h) e.params.forEach((q, j) => { if (!(it && j === it.k) && (h.only === undefined || h.only === j)) inner.vars.get(q)!.mayGet = h.srcs; }); }   // W2: an item of what a calling method runs over
         if (e.stmts) {
-          if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"); return; }
+          if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", this.jsProp?.e === e ? `a statement-bodied closure given ${this.jsProp.tail}` : "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"); return; }
           const why = ctx.server ? null : inferredAction(e.stmts);                          // AC-1b: an arrow that guesses, or writes and awaits, is an action
           this.stmts(e.stmts, inner, { scope: "imperative", server: ctx.server, inAction: !!why });
           if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at });
@@ -3990,7 +4004,16 @@ class Checker {
             const args = m.attrs.filter(a => !values.has(a));
             const handles = (n: string) => { const d = s?.compRegion?.sig?.props[n]; const own = s?.compRegion && !s.compRegion.sig && s.comp?.propsType !== undefined ? tyStep(fieldRows(s.comp.propsType).text, { field: n }) : undefined;
               return !!d?.callback || (!d?.pure && !tyAnswersValue(own) && isHandler(n) && (n !== "ref" || (!!s?.compRegion && !s.compRegion.sig?.js))); };   // SC-4b: `ref`, on a component written in .rx; a prop typed to answer a value is no handler   // MO-10g: a JS component's prop typed as a function is what its declaration says (`handler`, or pure), whatever its name; an untyped `on…` prop keeps SC-4. `ref` is a handler on an element only (07 §4): on a component, a handler only when declared one
-            for (const a of args) { if (!handles(a.name)) this.closureGiven(a.e, env, a.name === "..." ? (p => p !== "" && handles(p.split(".")[0])) : (p => p !== ""), a.name === "..." ? `in a spread on <${m.tag}>` : `to <${m.tag} ${a.name}>`);   /* B3 */ if (handles(a.name)) this.handlerCalled(a.e, env, a.name); this.comp(handles(a.name) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a.name) ? "imperative" : "reactive" })); if (!handles(a.name)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
+            const jsDecl = s?.compRegion ? this.jsDecl.get(s.compRegion) : undefined;
+            for (const a of args) {
+              // MO-10g (2026-11-29): a prop its declaration types a function without `handler` — said so, with the word
+              const unmarked = jsDecl && !handles(a.name) && a.name !== "..." && s?.compRegion?.sig?.props[a.name]?.pure ? handlerMissing(m.tag, a.name, jsDecl.file, jsDecl.drafted) : undefined;
+              if (!handles(a.name)) { this.closureGiven(a.e, env, a.name === "..." ? (p => p !== "" && handles(p.split(".")[0])) : (p => p !== ""), a.name === "..." ? `in a spread on <${m.tag}>` : `to <${m.tag} ${a.name}>`);   /* B3 */ if (unmarked) this.actionGiven(a.e, env, unmarked); }
+              if (handles(a.name)) this.handlerCalled(a.e, env, a.name);
+              const was = this.jsProp; this.jsProp = unmarked ? { e: a.e, tail: unmarked } : null;
+              this.comp(handles(a.name) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a.name) ? "imperative" : "reactive" }));
+              this.jsProp = was;
+              if (!handles(a.name)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
             if (s?.kind === "comp") {
               s.compRegion!.appSites.push(env.region);
               this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, at: this.tagAt(m), tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
@@ -4774,7 +4797,7 @@ class Checker {
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
     for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
-    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it`); }
+    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${this.opts.hosted ? "" : UNHOSTED}`); }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body`); }
     // MO-3: the summaries an importing module checks against
     const meet = (a: Catch, b: Catch): Catch => a === "all" ? b : b === "all" ? a : new Set([...a].filter(x => b.has(x)));
@@ -5023,3 +5046,14 @@ function staticMarkup(ms: Markup[]): boolean {
   return ms.every(m => m.k === "text" || m.k === "style" || (m.k === "read" && m.e.k === "lit") || (m.k === "el" && plainTag(m.tag) && m.attrs.every(a => a.e.k === "lit") && staticMarkup(m.children)));
 }
 function plainTag(t: string): boolean { return /^[a-z][a-z0-9-]*$/.test(t); }
+
+/** RG-7b, MO-14 (2026-11-29): what CONTEXT_NOT_FOUND adds where no host declaration is above the module — a page a
+ *  router renders is applied by no `.rx` module, so nothing says what is above it until `host.d.rx` does (newcomer test
+ *  2, entry 6: the provision was there, around `<Router />`). The crate's `UNHOSTED`. */
+const UNHOSTED = " — if JavaScript renders this component (a router's page), nothing here says what is above it: a host declaration does, `host.d.rx` beside the routes (09 MO-14), derived by `npx rx-declare --host --routes <routes folder> <root .rx>` once the router's own module has a declaration (`npx rx-declare ./src/router.ts --out src/router.d.rx`)";
+/** MO-10g (2026-11-29): what a write or an action given to a JS component's prop typed a function without `handler` is
+ *  told: the word, where to write it, and why. The crate's `handler_missing`. */
+function handlerMissing(tag: string, prop: string, file: string, drafted: boolean): string {
+  const copy = drafted ? ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" : "";
+  return `to <${tag} ${prop}>, which ${file} types as a function without \`handler\`: one the library may call while it computes, where a write or an action is refused (SC-3; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls \`${prop}\` only from an event or after one, as the DOM calls a handler, say so in the declaration — \`${prop}: handler (…) => …\`${copy} (MO-10g)`;
+}

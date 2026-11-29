@@ -1777,9 +1777,10 @@ function parsePrimary(c: Cursor): Expr {
 function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
   const out: Markup[] = [];
   const inElement = closeTag !== null && closeTag !== "}";
+  let text0 = 0;
   for (;;) {
     if (inElement) {                                                 // 07 §4: the text up to the next node, as Solid's JSX reads it (jsxText)
-      const s0 = c.i; while (!c.eof() && !"<{}".includes(c.peek())) c.i++;
+      const s0 = c.i; text0 = s0; while (!c.eof() && !"<{}".includes(c.peek())) c.i++;
       const t = jsxText(c.src.slice(s0, c.i)); if (t) out.push(ex(s0, { k: "text", s: t }, c));
     } else c.ws();
     if (c.eof()) { if (closeTag !== null) c.fail(`expected </${closeTag}>`); return out; }
@@ -1788,10 +1789,12 @@ function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
     const line = c.line, m0 = c.i;                                   // for diagnostics: the line a reader or an application is on
     if (c.startsWith("<")) { out.push(ex(m0, { ...parseElement(c), line }, c)); continue; }
     if (c.startsWith("{")) {
-      c.i++; c.ws();
-      const ctl = parseControl(c);                                   // `{if …}` / `{for …}` / `{loading …}` inside an element
-      if (ctl) { c.ws(); c.expect("}"); out.push(ex(m0, { ...ctl, line }, c)); continue; }
-      const e = parseExpr(c); c.ws(); c.expect("}"); out.push(ex(m0, { k: "read", e, line }, c)); continue;
+      try {
+        c.i++; c.ws();
+        const ctl = parseControl(c);                                 // `{if …}` / `{for …}` / `{loading …}` inside an element
+        if (ctl) { c.ws(); c.expect("}"); out.push(ex(m0, { ...ctl, line }, c)); continue; }
+        const e = parseExpr(c); c.ws(); c.expect("}"); out.push(ex(m0, { k: "read", e, line }, c)); continue;
+      } catch (err) { if (inElement && err instanceof ParseError) bracelessControl(c, text0, m0, err); throw err; }
     }
     if (!inElement) { const ctl = parseControl(c); if (ctl) { out.push(ex(m0, { ...ctl, line }, c)); continue; } }
     if (closeTag === null && looksLikeDecl(c)) c.fail("declaration after markup: a block is declarations, then its view");
@@ -1816,6 +1819,25 @@ export function jsxText(raw: string): string {
   let t = raw.replace(/\r/g, "");
   if (t.includes("\n")) t = t.split("\n").map((l, i) => i ? l.replace(/^\s+/, "") : l).filter(l => !/^\s*$/.test(l)).join(" ");
   return t.replace(/\s+/g, " ");
+}
+/** 07 §4: a control form written inside an element without the braces it needs there (`<main> errored fallback(e) { … }
+ *  { … } </main>`): its words are read as the element's text, and the block after them as an expression child, which
+ *  fails inside the block (`expected '}' near 'class="error">…'`). Where the child does not parse and the text before it
+ *  ends with a control form's word that, read from there, is a whole control form, the failure says so, at the word;
+ *  anything else keeps the expression's failure (the caller throws it). Only a failure is changed. The crate's
+ *  `braceless_control` alike. */
+function bracelessControl(c: Cursor, text0: number, brace: number, _err: ParseError): void {
+  const raw = c.src.slice(Math.min(text0, brace), brace);
+  const line = raw.slice(raw.lastIndexOf("\n") + 1);
+  const lead = line.length - line.trimStart().length;
+  const kw = /^[A-Za-z]*/.exec(line.slice(lead))![0];
+  if (!["if", "for", "loading", "errored"].includes(kw)) return;
+  const at = brace - line.length + lead;
+  c.i = at;
+  let ok = false; try { ok = parseControl(c) !== null; } catch { ok = false; }
+  if (!ok) return;
+  c.i = at;
+  c.fail(`\`${kw} …\` inside an element is a child, written in braces: \`{${kw} … { … }}\` — without them its words are the element's text and the block after them an expression (07 §4)`);
 }
 /** Control forms of a view: `if c { … } else if d { … } else { … }`, `for x in e { … }`, `loading … { … }`. Bare at block level, braced inside elements. */
 function parseControl(c: Cursor): Markup | null {

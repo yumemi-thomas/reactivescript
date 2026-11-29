@@ -2815,6 +2815,11 @@ pub struct Checker<'a> {
     results: HashMap<SId, Option<std::rc::Rc<Plan>>>,
     /// MO-10g: closures passed where a declared JS fn takes a callback
     callback_fns: IdSet,
+    /// MO-10g (2026-11-29): a declared JS component's declaration file and whether a tool drafted it, by its region
+    js_decl: HashMap<RId, (String, bool)>,
+    /// MO-10g: the prop being walked of a JS component whose declaration types it a function without `handler` — its
+    /// expression, and what a write or an action given there is told
+    js_prop: Option<(NodeId, String)>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
     draft_fns: IdMap<Vec<usize>>,
     /// MO-10i: the closures being walked (ids, innermost last), and the last id given
@@ -3369,6 +3374,8 @@ impl<'a> Checker<'a> {
             called_memo: HashMap::new(),
             results: HashMap::new(),
             callback_fns: Default::default(),
+            js_decl: Default::default(),
+            js_prop: None,
             draft_fns: Default::default(),
             fn_stack: vec![],
             seed: None,
@@ -4578,6 +4585,7 @@ impl<'a> Checker<'a> {
                     c.pure_props.insert(r, pures);
                 }
                 c.regions[r].js = true;
+                c.js_decl.insert(r, (file.clone(), generated.is_some()));
                 let mut s = Sym::new(SymKind::Comp, alias, region, line);
                 s.comp_region = Some(r);
                 s.through = c.opts.through.contains(&format!("{declared}#{xname}"));
@@ -7123,6 +7131,18 @@ impl<'a> Checker<'a> {
         let at = if p.is_empty() { String::new() } else { format!(" (`{p}`)") };
         self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", format!("{} holds a statement closure{at}, given {place}: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken — an `on…` attribute or prop, `ref`, a parameter declared `handler`", show(e)));
     }
+    /// MO-10g (2026-11-29): an action — or what holds one: a record of actions, a handler prop handed on — given to a JS
+    /// component's prop its declaration types a function without `handler`. The library may call it while it computes,
+    /// and an action called in an owned scope is refused by Solid as the write is (`ACTION_CALLED_IN_OWNED_SCOPE`): the
+    /// same as a statement closure there, which SC-3 refuses. `ref/src/check.ts` `actionGiven`.
+    fn action_given(&mut self, e: &'a Expr, env: EId, tail: &str) {
+        if matches!(e.k, ExprKind::Fn { .. }) {
+            return;
+        }
+        let Some(p) = self.parts_of(e, env, false).into_iter().next() else { return };
+        let at = if p.is_empty() { String::new() } else { format!(" (`{p}`)") };
+        self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", format!("{} holds an action{at}, given {tail}", show(e)));
+    }
     /// B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`.
     fn js_given(&mut self, f: &'a Expr, args: &'a [Expr], s: Option<SId>, env: EId) {
         let (Some(s), ExprKind::Id(name)) = (s, &f.k) else { return };
@@ -9185,7 +9205,11 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(ss) = stmts {
                     if !ctx.imperative && !self.callback_fns.contains(&(e.id())) {
-                        self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)".into());
+                        let msg = match &self.js_prop {
+                            Some((id, tail)) if *id == e.id() => format!("a statement-bodied closure given {tail}"),
+                            _ => "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)".into(),
+                        };
+                        self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", msg);
                         return;
                     }
                     // AC-1b: an arrow that guesses, or writes and awaits, is an action
@@ -10219,20 +10243,32 @@ impl<'a> Checker<'a> {
                         let sig_pure: HashSet<String> = s.and_then(|s| self.syms[s].comp_region).and_then(|r| self.regions[r].sig.as_ref()).map(|g| g.props.iter().filter(|(_, v)| v.pure).map(|(k, _)| k.clone()).collect()).unwrap_or_default();
                         let answers = |n: &str| sig_pure.contains(n) || ty_answers_value(own_ty.as_deref().and_then(|t| ty_step(t, &TStep::Field(n.to_string()))).as_deref());
                         let handles = |n: &str| cbs.contains(n) || (!pures.contains(n) && !answers(n) && is_handler(n) && (n != "ref" || rx));
+                        let js_decl = s.and_then(|s| self.syms[s].comp_region).and_then(|r| self.js_decl.get(&r).cloned());
                         for a in &args {
                             let h = handles(&a.name);
+                            // MO-10g (2026-11-29): a prop its declaration types a function without `handler` — said so, with the word
+                            let unmarked = match &js_decl {
+                                Some((file, drafted)) if !h && a.name != "..." && pures.contains(&a.name) => Some(handler_missing(tag, &a.name, file, *drafted)),
+                                _ => None,
+                            };
                             if !h {
                                 // B3: a statement closure ends where a handler goes
                                 let spread = a.name == "...";
                                 let ok = |p: &str| !p.is_empty() && (!spread || handles(p.split('.').next().unwrap_or("")));
                                 let place = if spread { format!("in a spread on <{}>", tag) } else { format!("to <{} {}>", tag, a.name) };
                                 self.closure_given(&a.e, env, &ok, &place);
+                                // MO-10g: an action, or what holds one, given there is called where it may compute, as the closure is
+                                if let Some(tail) = &unmarked {
+                                    self.action_given(&a.e, env, tail);
+                                }
                             }
                             if h {
                                 self.handler_called(&a.e, env, &a.name);
                             }
                             let c2 = if h { Ctx::imperative() } else { Ctx::reactive() };
+                            let was = std::mem::replace(&mut self.js_prop, unmarked.map(|t| (a.e.id(), t)));
                             self.comp(if h { "handler" } else { "prop" }, env, None, Some(format!("{} {}", tag, a.name)), |c| c.expr(&a.e, env, c2, None));
+                            self.js_prop = was;
                             if !h {
                                 self.keep(&a.e, env);
                             }
@@ -13067,7 +13103,8 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let file = it.name.split('#').next().unwrap_or("").split('/').last().unwrap_or("").to_string();
-            self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it", it.what, key_name(&it.name), file));
+            let tail = if self.opts.hosted { "" } else { UNHOSTED };
+            self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
         for (name, line, f, at) in act_f {
             if !f.cls.is_empty() {
@@ -14740,3 +14777,15 @@ fn static_markup(ms: &[Markup]) -> bool {
 fn plain_tag(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_lowercase()) && t.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
+
+/// MO-10g (2026-11-29): what a write or an action given to a JS component's prop typed a function without `handler` is
+/// told: the word, where to write it, and why. `ref/src/check.ts` `handlerMissing`.
+fn handler_missing(tag: &str, prop: &str, file: &str, drafted: bool) -> String {
+    let copy = if drafted { ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" } else { "" };
+    format!("to <{tag} {prop}>, which {file} types as a function without `handler`: one the library may call while it computes, where a write or an action is refused (SC-3; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls `{prop}` only from an event or after one, as the DOM calls a handler, say so in the declaration — `{prop}: handler (…) => …`{copy} (MO-10g)")
+}
+
+/// RG-7b, MO-14 (2026-11-29): what CONTEXT_NOT_FOUND adds where no host declaration is above the module — a page a router
+/// renders is applied by no `.rx` module, so nothing says what is above it until `host.d.rx` does (newcomer test 2, entry
+/// 6: the provision was there, around `<Router />`). `ref/src/check.ts` `UNHOSTED`.
+const UNHOSTED: &str = " — if JavaScript renders this component (a router's page), nothing here says what is above it: a host declaration does, `host.d.rx` beside the routes (09 MO-14), derived by `npx rx-declare --host --routes <routes folder> <root .rx>` once the router's own module has a declaration (`npx rx-declare ./src/router.ts --out src/router.d.rx`)";

@@ -898,6 +898,28 @@ export component Search(props: { start: boolean, q: string }) {
   the declaration does not type as a function or does not name, for `.rx`
   components and for elements. `ref` is a handler on an element (07 §4),
   whatever it is passed; on a component it is a prop as any other.
+  *An action there too (2026-11-29).* An action — or what holds one: a
+  record of actions, a handler prop handed on — given to a JS component's
+  prop its declaration types as a function without `handler` is
+  `REACTIVE_WRITE_IN_OWNED_SCOPE`, as a statement closure there is: the
+  library may call it while it computes, and Solid refuses an action
+  called in an owned scope (`ACTION_CALLED_IN_OWNED_SCOPE`,
+  `core/action.ts`) as it refuses the write. Until then the closure was
+  refused and the action accepted — one mistake with two answers (newcomer
+  test 2, entry 3: Kobalte's `Tabs onChange`). Over the benchmark's good
+  programs and the coverage suite (48 tasks, both checkers) the rule
+  refused none. Both diagnostics name the declaration that types the prop,
+  the word, and where to write it: in the project's own `rx-types/` when the
+  declaration is a draft (`node_modules/.rx-types` is written again). *Not
+  written by a tool:* a `handler` for such a prop is a person's word where
+  the code does not prove it. Kobalte 2.0.0's `Tabs` calls `onChange` from
+  its selection's setter, which runs from its event handlers and from the
+  apply function of a `createEffect` that selects the first enabled tab;
+  DESIGN.md (`compiler/words`) does not count an effect's second function
+  as a place without an owner (`flush()` in an owned scope runs it there),
+  and the props reach the setter through `merge` and `omit`, which the
+  reading does not follow (16 false `provides` when it tried). So no rule
+  that is sound proves it, and the drafted row stays without the word.
 - **MO-10i (A library's drafts).** Some libraries hand a callback a value to
   change in place (Solid's store setter). A declaration marks that callback's
   parameter `draft`, on a fn's parameter or on a function part of its result:
@@ -966,6 +988,23 @@ export component Search(props: { start: boolean, q: string }) {
   fn is not `pure` (a parse error). A parameter not marked is lent a copy
   (`__rt.lend`), which in a development build (Solid's `DEV`) refuses to be
   changed, naming the fn.
+  *A source given to JS (2026-11-29).* That held for a draft only: a
+  source's value — or a path of it, or of the props — given to a parameter
+  not marked was the store's own object (`__rt.snapshot` in a handler), so
+  a helper that sorted it in place was accepted by every checker and its
+  change dropped by Solid with a warning of its own (newcomer test 2,
+  entry 8). It is now lent as it is (`__rt.lendState`, no copy: a read of
+  state is the program's to read, and a list of ten thousand rows is not
+  copied for each call) behind the same guard, which in a development build
+  refuses a change and says what to write: a copy changed and written back
+  (`let v = [...xs]; sortInPlace(v); xs := v`), or the parameter declared
+  `draft` and called in a write's updater. The production build is
+  unchanged. *Not static:* that a JS fn changes what it is given is the
+  code's to show, and the words a tool reads (`compiler/words`) prove none:
+  `draft` is a person's word (none was proven over 205 modules of npm,
+  2026-11-26), so an unmarked parameter is not refused where it is given.
+  `compiler/test/confined.mjs` runs it (with the guard taken out, only
+  Solid's `STORE_WRITE_OUTSIDE_SETTER` is said).
   *Guarantee:* no value `.rx` holds after the callback returns is the
   library's draft or a live part of it, and no `.rx` code names it then.
 - **MO-10k (Confined values).** The rules that keep a value where the checker

@@ -441,6 +441,18 @@ export const units: [string, () => void][] = [
     const fails = (host: string) => { try { loadModules("/app/src/routes/person.rx", outlet(host)); return ""; } catch (e) { return (e as { code?: string }).code ?? "?"; } };
     deepStrictEqual([fails(THROUGH.replace("{ Outlet }", "{ Inlet }")), fails(THROUGH.replace("\"./router.js\"\nexport", "\"./nowhere.js\"\nexport")), fails(THROUGH)], ["NOT_EXPORTED", "NOT_EXPORTED", ""]);
   }],
+  ["a_control_form_inside_an_element_without_braces_says_so", () => {   // newcomer test 2, entry 5: `expected '}' near 'class="error">App er'`
+    const said = (src: string) => { try { parseProgram(src); return "ok"; } catch (e) { return (e as Error).message; } };
+    const inMain = (kids: string) => `export default component App() {\n  <main>\n    ${kids}\n  </main>\n}\n`;
+    const errored = said(inMain(`errored fallback(e) { <p class="error">App error: {e.message}</p> } {\n      <p>ok</p>\n    }`));
+    deepStrictEqual([/line 3: `errored …` inside an element is a child, written in braces: `\{errored … \{ … \}\}`/.test(errored), errored.includes("07 §4")], [true, true]);
+    deepStrictEqual(/`loading …` inside an element/.test(said(inMain(`loading fallback { <p>…</p> } { <p>ok</p> }`))), true);
+    deepStrictEqual(/`for …` inside an element/.test(said(inMain(`for x in [1, 2] { <b>{x}</b> }`))), true);
+    // braced, it parses; prose that only starts like one keeps the expression's own failure, and prose with a good child parses
+    deepStrictEqual(said(inMain(`{errored fallback(e) { <p>{e.message}</p> } { <p>ok</p> }}`)), "ok");
+    deepStrictEqual(said(inMain(`if you can {"read"} this`)), "ok");
+    deepStrictEqual(/inside an element/.test(said(inMain(`loading { a b }`))), false);
+  }],
   ["a_brace_that_closes_nothing_is_refused", () => {   // found 2026-11-23: at a module's top level the parser read it again and again, with no end; the crate refused it
     let code = ""; try { parseProgram("export default component App() {\n  <p>a</p>\n  }\n}\n"); } catch (e) { code = (e as { code?: string }).code ?? "?"; }
     deepStrictEqual(code, "PARSE");

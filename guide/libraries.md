@@ -789,8 +789,21 @@ whole-program build, since JavaScript may render that one anywhere.
   }
   ```
 
-  The routes are the `.rx` files of `src/routes`, as above, and `host.d.rx` is derived from that directory
-  (`rx-declare --host --routes src/routes src/App.rx`). Each request is rendered on the server, streamed, and
+  The routes are the `.rx` files of `src/routes`, as above, and `host.d.rx` is derived from that directory, in two
+  steps: first the router's own module, which the root applies, gets its declaration, then the host's is read off the
+  routes (until it is there, a page that reads a context the root provides is `CONTEXT_NOT_FOUND`, and the message
+  says so):
+
+  ```sh
+  npx vite build                                               # filesystem-routing writes src/file-routes.d.ts
+  npx rx-declare ./src/router.ts --out src/router.d.rx         # the module that makes the router (`createRouter`)
+  npx rx-declare --host --routes src/routes src/App.rx --out src/host.d.rx
+  ```
+
+  The draft of `router.d.rx` says what the code proves. A hook of the router read above `<Router />` (`useParams()` in
+  the root) is refused only where the router's component is declared `provides(router)` and the hook `uses(router)`
+  (`bench/tasks/start-mode` writes both by hand): the router's code hands what it is given to components of its own
+  before its provider renders it, which the reading does not follow, so no draft says it. Each request is rendered on the server, streamed, and
   hydrated (`bench/tasks/start-mode`). The app lists `@reactivescript/compiler` and nothing else of ReactiveScript's:
   the runtime is the compiler's dependency, and Solid's plugin — which under the dev server loads with your app's
   copy of Solid every package that runs on Solid — reaches it through the compiler's `package.json`. (An app that

@@ -172,6 +172,15 @@ asked, as of any context read. *Run:* `rx-verify` calls the row with no owner, a
   `provides` in the reading that tried.
 - `handler` (10): the callback's record goes to the same `merge`, `omit` and spread (504 rows of the census), to a `.bind`
   of a function that is not known, or the package is not read (a built-in changed, a `umd` condition).
+- *Read again for the second newcomer test (2026-11-29), and left unproven.* `@solidjs/router` 2.0.1's `createRouter`
+  makes a component whose one return is `RouterContextObj`'s provider, but it reads `props.children` before that
+  (`untrack(() => props.children)`) and hands it to `Root`, a component of the package, inside the provider: whether
+  what it is given renders below the provider is `Root`'s to show, which is following components. So no `provides`,
+  and `useLocation`/`useNavigate` (which read `RouterContextObj` on every path) have no `uses(router)`; `useParams`
+  reads the route's context first and the router's only where that is absent, so it would need the two contexts at
+  once, which no word says. Kobalte 2.0.0's `Tabs` calls `onChange` from its selection's setter, run from its event
+  handlers and from a `createEffect`'s second function (spec/09 MO-10g's record): an effect's second function is not
+  a place without an owner here, so no `handler`.
 
 ## Not read, each on purpose
 `this` outside a class's own code; `arguments`; generators; `Date`; `Symbol()`; a getter, a setter, a spread of an object

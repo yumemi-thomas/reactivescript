@@ -5038,10 +5038,12 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
         Close::Brace => Some("}".to_string()),
         Close::Tag(t) => Some(t.clone()),
     };
+    let mut text0 = 0;
     loop {
         if in_element {
             // 07 §4: the text up to the next node, as Solid's JSX reads it (`jsx_text`)
             let s0 = c.i;
+            text0 = s0;
             while !c.eof() && !"<{}".contains(c.peek()) {
                 c.bump();
             }
@@ -5076,19 +5078,24 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
             continue;
         }
         if c.starts_with("{") {
-            c.bump();
-            c.ws(true);
-            if let Some(mut ctl) = parse_control(c)? {
+            let child = (|| -> R<Markup> {
+                c.bump();
+                c.ws(true);
+                if let Some(mut ctl) = parse_control(c)? {
+                    c.ws(true);
+                    c.expect("}")?;
+                    ctl.span = Span::new(m0, c.i);
+                    return Ok(ctl);
+                }
+                let e = parse_expr(c)?;
                 c.ws(true);
                 c.expect("}")?;
-                ctl.span = Span::new(m0, c.i);
-                out.push(ctl);
-                continue;
+                Ok(Markup::new(MarkupKind::Read(e), Span::new(m0, c.i)))
+            })();
+            match child {
+                Ok(m) => out.push(m),
+                Err(err) => return if in_element { braceless_control(c, text0, m0, err) } else { Err(err) },
             }
-            let e = parse_expr(c)?;
-            c.ws(true);
-            c.expect("}")?;
-            out.push(Markup::new(MarkupKind::Read(e), Span::new(m0, c.i)));
             continue;
         }
         if !in_element {
@@ -5155,6 +5162,28 @@ pub fn jsx_text(raw: &str) -> String {
 }
 
 /// Control forms of a view: `if c { … } else if d { … } else { … }`, `for x in e { … }`, `loading … { … }`, `errored …`, `portal …`.
+/// 07 §4: a control form written inside an element without the braces it needs there (`<main> errored fallback(e) { … }
+/// { … } </main>`): its words are read as the element's text, and the block after them as an expression child, which
+/// fails inside the block (`expected '}' near 'class="error">…'`). Where the child does not parse and the text before
+/// it ends with a control form's word that, read from there, is a whole control form, the failure says so, at the word;
+/// anything else keeps the expression's failure. Only a failure is changed: no program parses otherwise than before.
+fn braceless_control<T>(c: &mut Cursor, text0: usize, brace: usize, err: ParseError) -> R<T> {
+    let raw = &c.src[text0.min(brace)..brace];
+    let line = raw.rfind('\n').map_or(raw, |n| &raw[n + 1..]);
+    let lead = line.len() - line.trim_start().len();
+    let kw: String = line[lead..].chars().take_while(|ch| ch.is_ascii_alphabetic()).collect();
+    if !matches!(kw.as_str(), "if" | "for" | "loading" | "errored") {
+        return Err(err);
+    }
+    let at = brace - line.len() + lead;
+    c.i = at;
+    if !matches!(parse_control(c), Ok(Some(_))) {
+        return Err(err);
+    }
+    c.i = at;
+    c.fail(&format!("`{kw} …` inside an element is a child, written in braces: `{{{kw} … {{ … }}}}` — without them its words are the element's text and the block after them an expression (07 §4)"))
+}
+
 fn parse_control(c: &mut Cursor) -> R<Option<Markup>> {
     let save = c.i;
     let mk = |kind| Some(Markup::new(kind, Span::NONE));
@@ -5484,6 +5513,23 @@ mod text {
                 let _ = parse_declarations(&format!("export context c from \"./c.js\"\nexport fn f(): number {ch}{word}\n"));
             }
         }
+    }
+    /// Newcomer test 2, entry 5: a control form inside an element without its braces (`expected '}' near
+    /// 'class="error">App er'`) says so, at its word; braced it parses; prose that only starts like one keeps its own
+    /// failure. ref/units.ts has the same unit.
+    #[test]
+    fn a_control_form_inside_an_element_without_braces_says_so() {
+        let said = |kids: &str| match parse_program(&format!("export default component App() {{\n  <main>\n    {kids}\n  </main>\n}}\n")) {
+            Ok(_) => "ok".to_string(),
+            Err(e) => e.0,
+        };
+        let errored = said("errored fallback(e) { <p class=\"error\">App error: {e.message}</p> } {\n      <p>ok</p>\n    }");
+        assert!(errored.contains("line 3: `errored …` inside an element is a child, written in braces: `{errored … { … }}`") && errored.contains("07 §4"), "{errored}");
+        assert!(said("loading fallback { <p>…</p> } { <p>ok</p> }").contains("`loading …` inside an element"));
+        assert!(said("for x in [1, 2] { <b>{x}</b> }").contains("`for …` inside an element"));
+        assert_eq!(said("{errored fallback(e) { <p>{e.message}</p> } { <p>ok</p> }}"), "ok");
+        assert_eq!(said("if you can {\"read\"} this"), "ok");
+        assert!(!said("loading { a b }").contains("inside an element"));
     }
     /// An editor's parse of a block that is not closed ends: a missing expression is an empty one, and no statement.
     #[test]

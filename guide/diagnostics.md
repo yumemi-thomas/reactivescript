@@ -28,6 +28,30 @@ The text has no `.rx` reading at that point. The message says what the parser ex
 `fails(…)` before a part of a result that is not `ref` (MO-10l). An `.rx` module is
 imported for what it exports, never as `import "./x.rx"`, which is for a stylesheet or a polyfill (07 §1a).
 
+Inside an element a control form is a child, so it is written in braces: `{errored … { … }}`, `{loading … { … }}`,
+`{if … { … }}`, `{for … { … }}` (07 §4). Without them its words are the element's text and the block after them an
+expression; the message says so, at the word:
+
+```rx before
+export default component App() {
+  <main>
+    errored fallback(e) { <p class="error">{e.message}</p> } {
+      <p>ready</p>
+    }
+  </main>
+}
+```
+
+```rx after
+export default component App() {
+  <main>
+    {errored fallback(e) { <p class="error">{e.message}</p> } {
+      <p>ready</p>
+    }}
+  </main>
+}
+```
+
 ### JS_LOCAL
 
 `const`, `let` and `var` declare locals in a handler or an action body only. A component and a module's top level hold
@@ -261,6 +285,36 @@ export default component App() {
   source n := 1
   action reset() { n := 0 }
   <button onClick={() => { reset() }}>{n}</button>
+}
+```
+
+A library's component is called as its declaration says (MO-10g). A prop typed as a function without `handler` is one
+the library may call while it computes, so neither a closure that writes nor an action may go there — Solid refuses
+both at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`, `ACTION_CALLED_IN_OWNED_SCOPE`). The message names the declaration.
+A drafted declaration (under `node_modules/.rx-types`) holds `handler` only where the library's code proves it; where
+you know the library calls the prop only from an event or after one — a controlled component's `onChange` — copy the
+row into your project's `rx-types/` and write the word there (`npx rx-verify rx-types/<package>.d.rx` holds it):
+
+```rx before
+-- module: ./tabs.d.rx
+export component Tabs(props: { value: string; onChange?: (value: string) => void; children?: View })
+-- main
+import { Tabs } from "./tabs.js"
+export default component App() {
+  source tab := "a"
+  action pick(v: string) { tab := v }
+  <Tabs value={tab} onChange={pick}>{tab}</Tabs>
+}
+```
+
+```rx after
+-- module: ./tabs.d.rx
+export component Tabs(props: { value: string; onChange?: handler (value: string) => void; children?: View })
+-- main
+import { Tabs } from "./tabs.js"
+export default component App() {
+  source tab := "a"
+  <Tabs value={tab} onChange={(v) => { tab := v }}>{tab}</Tabs>
 }
 ```
 
