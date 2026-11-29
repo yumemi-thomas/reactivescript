@@ -114,9 +114,17 @@ pub fn project_modules(set: &ModuleSet) -> Vec<Projected> {
 /// `prelude`: where the projections import the prelude from, in place of `__prelude.ts` at the program's root (an editor
 /// writes it once, where the project's own `@solidjs/web` resolves).
 pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Projected> {
+    project_some(set, prelude, None)
+}
+/// One module's projection, as `project_modules_with` writes it among the others (CP-8e: an editor's request is for one
+/// file; each module is projected from the set alone, so the others need not be written to have it).
+pub fn project_module_with(set: &ModuleSet, prelude: Option<&str>, rx: &str) -> Option<Projected> {
+    project_some(set, prelude, Some(rx)).into_iter().find(|p| p.rx == rx)
+}
+fn project_some(set: &ModuleSet, prelude: Option<&str>, only: Option<&str>) -> Vec<Projected> {
     let mut out = vec![];
     let mut js_stubs: IndexMap<String, IndexSet<String>> = IndexMap::new();
-    for path in &set.order {
+    for path in set.order.iter().filter(|p| only.is_none_or(|o| o == p.as_str())) {
         let p = &set.programs[path];
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
         let t = Tsx::new();

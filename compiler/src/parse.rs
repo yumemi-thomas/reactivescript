@@ -2367,7 +2367,24 @@ fn context_names(c: &mut Cursor) -> R<Vec<String>> {
     }
 }
 pub fn parse_declarations(src: &str) -> R<Vec<JsDecl>> {
-    parse_declaration_rows(src).map(|r| r.0)
+    // a declaration file's rows are its text's alone, and a program's modules import the same few: a text that parsed is
+    // not parsed again by this thread (an editor, rx-tsc: one request a module, each loading the same declarations) —
+    // kept by the whole text, so no change of a file is missed; at most `KEPT` bytes of text, then none
+    const KEPT: usize = 16 << 20;
+    thread_local!(static ROWS: std::cell::RefCell<(std::collections::HashMap<String, Vec<JsDecl>>, usize)> = Default::default());
+    if let Some(ds) = ROWS.with(|c| c.borrow().0.get(src).cloned()) {
+        return Ok(ds);
+    }
+    let ds = parse_declaration_rows(src)?.0;
+    ROWS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.1 + src.len() > KEPT {
+            *c = Default::default();
+        }
+        c.1 += src.len();
+        c.0.insert(src.to_string(), ds.clone());
+    });
+    Ok(ds)
 }
 
 // ---- MO-8x (2026-11-28): the file's own type aliases, followed wherever a row's type is read ----------------------------
@@ -5864,6 +5881,21 @@ mod recovering {
         let (_, errs) = parse_program_recovering(src);
         assert!(errs.is_empty(), "{errs:?}");
         assert!(parse_program(src).is_ok());
+    }
+
+    /// A declaration file's rows are kept by its whole text: a text that differs anywhere is parsed, and what is kept is
+    /// what the parser answers.
+    #[test]
+    fn declarations_are_kept_by_their_whole_text() {
+        let kept = |s: &str| format!("{:?}", parse_declarations(s).unwrap());
+        let parsed = |s: &str| format!("{:?}", parse_declaration_rows(s).unwrap().0);
+        let a = "export pure fn load(id: string): Promise<string>\nexport error Gone\n";
+        let b = a.replace("id: string", "id: number"); // as long, the same first words and the same last row
+        assert_eq!(a.len(), b.len());
+        for s in [a, &b, a, &b] {
+            assert_eq!(kept(s), parsed(s), "{s}");
+        }
+        assert_ne!(kept(a), kept(&b));
     }
 
     #[test]

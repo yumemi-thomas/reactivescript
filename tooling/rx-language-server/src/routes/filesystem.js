@@ -16,11 +16,47 @@ function readDirectory(source) {
 const r = new PageFileSystemRouter({ dir: ${JSON.stringify(source)}, extensions: ["rx"], toRoute: (src, router) => ({ path: router.toPath(src), page: true, src }) });
 const strip = n => ({ path: n.path, id: n.id, src: n.src, children: (n.children ?? []).map(strip) });
 console.log(JSON.stringify(buildRouteTree((await r.getRoutes()).filter(x => x.page)).map(strip)));`;
-  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: path.dirname(source), encoding: "utf8" });
+  const r = scanned(scanKey(source, script), () => spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: path.dirname(source), encoding: "utf8" }));
   if (r.status !== 0) return { kind: "filesystem-routing", nodes: [], through: [], imports: [], problems: [`${source}: a routes directory is read with the project's filesystem-routing, which did not run: ${String(r.stderr).trim().split("\n").pop()?.slice(0, 200)}`] };
   const problems = [];
   const node = n => { const file = path.resolve(n.src); const c = componentsOf(file); if (!c.dflt) problems.push(`${posix(path.relative(source, file))} is a route file with no default component`); return { file, name: c.dflt, route: file, id: n.id, path: n.path, children: n.children.map(node) }; };
   return { kind: "filesystem-routing", nodes: JSON.parse(r.stdout.trim().split("\n").pop()).map(node), through: [], imports: ["virtual:file-routes"], problems };
+}
+
+/** What a scan of a routes directory answers from, all of it: the script (the directory, the convention asked), the
+ *  package that scans (its package.json, above the entry the directory's project resolves: real path, time, size), and
+ *  every name under the directory, links followed as the package's glob follows them — the scan reads no file's text
+ *  (its `toRoute` is the script's own). `undefined`, and nothing is kept: the package does not resolve, or a folder
+ *  cannot be listed. */
+function scanKey(source, script) {
+  let pkg;
+  try {   // (the package exports no `./package.json`: found above its entry)
+    let dir = path.dirname(fs.realpathSync(require("node:module").createRequire(path.join(path.dirname(source), "package.json")).resolve("filesystem-routing")));
+    while (!fs.existsSync(path.join(dir, "package.json")) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+    const f = path.join(dir, "package.json"), st = fs.statSync(f); pkg = [f, st.mtimeMs, st.size];
+  } catch { return undefined; }
+  const names = [], seen = new Set();
+  const walk = (dir, rel) => {
+    const real = fs.realpathSync(dir); if (seen.has(real)) return; seen.add(real);   // a link back up is listed once
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+      const at = path.join(dir, e.name); let folder = e.isDirectory();
+      if (e.isSymbolicLink()) { try { folder = fs.statSync(at).isDirectory(); } catch { folder = false; } }
+      names.push(`${rel}/${e.name}${folder ? "/" : ""}`);
+      if (folder) walk(at, `${rel}/${e.name}`);
+    }
+  };
+  try { walk(source, ""); } catch { return undefined; }
+  return JSON.stringify([script, pkg, names]);
+}
+/** A scan's answer, kept for this process by `key`: a build compiles each entry under the host's declaration, and each
+ *  compile asks whether the declaration is in step with the same tree (`drift`) — a child process each time, the same
+ *  answer (a build of an app of 8 modules started 20). A scan that failed is not kept. */
+const scans = new Map();
+function scanned(key, run) {
+  if (key !== undefined && scans.has(key)) return scans.get(key);
+  const r = run();
+  if (key !== undefined && r.status === 0) { if (scans.size >= 32) scans.clear(); scans.set(key, { status: 0, stdout: r.stdout, stderr: "" }); }
+  return r;
 }
 
 /** The Vite config a routes directory is scanned under: the nearest `vite.config.*` from the directory upward, as far
@@ -65,4 +101,4 @@ console.log(JSON.stringify(buildRouteTree(flat).map(strip)));`;
   return { kind: "filesystem-routing", nodes: JSON.parse(r.stdout.trim().split("\n").pop()).map(node), through: [], imports: ["virtual:file-routes"], problems };
 }
 
-module.exports = { takes: () => true, read: (source, text) => text === undefined ? readDirectory(source) : readRouter(source) };
+module.exports = { takes: () => true, read: (source, text) => text === undefined ? readDirectory(source) : readRouter(source), scanKey, scanned };

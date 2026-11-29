@@ -179,7 +179,7 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
     };
     let src = set.sources.get(&file).cloned().unwrap_or_default();
     let prelude = params["prelude"].as_str();
-    match crate::project::project_modules_with(&set, prelude).into_iter().find(|p| p.rx == file) {
+    match crate::project::project_module_with(&set, prelude, &file) {
         Some(p) => {
             let (gi, si) = (utf16_index(&p.code), utf16_index(&src));
             let u = |i: &[u32], a: u32, n: u32| [i[a as usize], i[(a + n) as usize] - i[a as usize]];

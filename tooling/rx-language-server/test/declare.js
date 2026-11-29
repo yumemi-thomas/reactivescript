@@ -392,6 +392,35 @@ check("the draft parses and passes rx-tsc against the module's own types (TY-6)"
   check("...and projects to a `.d.ts` as the module's default export (13 TY-4b)", /declare function __default\(\): \(\(\) => boolean\);\nexport default __default;/.test(require("../src/rxc").declaration(path.join(app, "status.d.rx")).code) && /declare function __default\(props: \{ title: string; children\?: View; \}\): View;\nexport default __default;/.test(require("../src/rxc").declaration(path.join(app, "card.d.rx")).code), JSON.stringify([require("../src/rxc").declaration(path.join(app, "status.d.rx")), require("../src/rxc").declaration(path.join(app, "card.d.rx"))]));
   check("...its words the row's: a primitive made where the view reads it is refused", (bad.diagnostics ?? []).some(d => d.code === "INSTANTIATION_NOT_BOUND"), JSON.stringify(bad).slice(0, 400));
 }
+// 09 MO-14g: a routes directory's scan is kept, for the process, by what it answers from — the names under the directory
+// and the package that scans (src/routes/filesystem.js `scanKey`): a build asks once a compiled entry, and a name added,
+// gone or moved, or another install of the package, is another scan
+{
+  const F = require("../src/routes/filesystem.js");
+  const app = path.join(ws, "scanapp"), dir = path.join(app, "src/routes"), pkg = path.join(app, "node_modules/filesystem-routing");
+  fs.mkdirSync(path.join(dir, "users"), { recursive: true }); fs.mkdirSync(pkg, { recursive: true }); fs.mkdirSync(path.join(app, "shared"), { recursive: true });
+  fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "filesystem-routing", version: "0.0.1", main: "index.js" })); fs.writeFileSync(path.join(pkg, "index.js"), "");
+  for (const f of ["index.rx", "users/[id].rx"]) fs.writeFileSync(path.join(dir, f), "export default component Page() {\n  <p />\n}\n");
+  fs.symlinkSync(path.join(app, "shared"), path.join(dir, "linked"), "dir");
+  const key = () => F.scanKey(dir, "script");
+  const k0 = key();
+  const differs = (what, change, undo) => { change(); const k = key(); undo(); check(`a routes directory's scan is another one when ${what}, and the same one again when that is undone`, k !== undefined && k !== k0 && key() === k0, `${k}\n${k0}`); };
+  check("a routes directory's scan has a key where the project's filesystem-routing resolves, the same key while nothing moves", k0 !== undefined && key() === k0 && F.scanKey(dir, "another script") !== k0, String(k0));
+  differs("a route file is added", () => fs.writeFileSync(path.join(dir, "about.rx"), ""), () => fs.rmSync(path.join(dir, "about.rx")));
+  differs("a route file is added in a folder", () => fs.writeFileSync(path.join(dir, "users/new.rx"), ""), () => fs.rmSync(path.join(dir, "users/new.rx")));
+  differs("a route file is added in a linked folder", () => fs.writeFileSync(path.join(app, "shared/s.rx"), ""), () => fs.rmSync(path.join(app, "shared/s.rx")));
+  differs("a route file is renamed", () => fs.renameSync(path.join(dir, "index.rx"), path.join(dir, "home.rx")), () => fs.renameSync(path.join(dir, "home.rx"), path.join(dir, "index.rx")));
+  differs("a folder is added", () => fs.mkdirSync(path.join(dir, "(app)")), () => fs.rmdirSync(path.join(dir, "(app)")));
+  { const was = fs.readFileSync(path.join(pkg, "package.json")), st = fs.statSync(path.join(pkg, "package.json"));
+    fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "filesystem-routing", version: "0.0.2-next", main: "index.js" }));
+    check("...and when the package that scans is another install", key() !== k0, String(key()));
+    fs.writeFileSync(path.join(pkg, "package.json"), was); fs.utimesSync(path.join(pkg, "package.json"), st.atime, st.mtime); }
+  check("with no filesystem-routing to resolve there is no key, and nothing is kept", F.scanKey(path.join(ws, "nowhere/routes"), "script") === undefined);
+  let runs = 0; const ok = () => ({ status: 0, stdout: `[${++runs}]`, stderr: "" }), failed = () => ({ status: 1, stdout: "", stderr: `no ${++runs}` });
+  const a = F.scanned(k0, ok), b = F.scanned(k0, ok), c = F.scanned(`${k0}+`, ok), d = F.scanned(undefined, ok), e = F.scanned(undefined, ok), f = F.scanned("failed", failed), g = F.scanned("failed", failed);
+  check("a scan is run once a key, again for another key, every time with no key, and a scan that failed is run again", [a, b, c, d, e].map(r => r.stdout).join() === "[1],[1],[2],[3],[4]" && f.stderr === "no 5" && g.stderr === "no 6", JSON.stringify([a, b, c, d, e, f, g]));
+}
+
 // 09 MO-14g: `rx-declare --host --routes`, the whole declaration derived from the router's own tree — and held to it
 {
   const app = path.join(ws, "routesapp"); fs.mkdirSync(path.join(app, "src/routes"), { recursive: true }); fs.mkdirSync(path.join(app, "src/pages"), { recursive: true });

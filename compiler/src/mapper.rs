@@ -96,7 +96,7 @@ pub fn store(files: &[String], read: &dyn Fn(&str) -> Option<String>, prelude: O
             out.insert(file.clone(), json!({ "error": format!("cannot read {file}") }));
             continue;
         };
-        let projected = crate::modules::load_modules_recovering(file, read).ok().and_then(|set| crate::project::project_modules_with(&set, prelude).into_iter().find(|p| &p.rx == file));
+        let projected = crate::modules::load_modules_recovering(file, read).ok().and_then(|set| crate::project::project_module_with(&set, prelude, file));
         let (text, segs) = match &projected {
             Some(p) => {
                 let (s, f) = segments(p, &source);

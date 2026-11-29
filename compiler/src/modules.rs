@@ -870,6 +870,17 @@ pub fn importing(set: &ModuleSet, of: &[&String]) -> HashSet<String> {
 /// MO-14: with a host declaration at or above the entry's folder, the program that stands for the host's view is loaded
 /// beside the entry's (`host`), with the modules it imports (`hosted`) and the components it places (`placed`).
 fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, conformance: bool) -> Result<ModuleSet, ParseError> {
+    // a path is read once a load: where a declaration is found asks for the same package.json and the same candidates
+    // again for every import of every module (a third of an editor's request was `open` and `stat`)
+    let seen: std::cell::RefCell<HashMap<String, Option<String>>> = Default::default();
+    let read: &dyn Fn(&str) -> Option<String> = &|p: &str| {
+        if let Some(v) = seen.borrow().get(p) {
+            return v.clone();
+        }
+        let v = read(p);
+        seen.borrow_mut().insert(p.to_string(), v.clone());
+        v
+    };
     let mut set = load_program(entry, read, recover, conformance)?;
     let dirs: Vec<&str> = entry.split('/').collect();
     let dirs = &dirs[..dirs.len() - 1];
@@ -1570,12 +1581,30 @@ pub fn shown(props: &str, props_type: Option<&str>, decls: &[Decl], view: &[Mark
 pub type Types = HashMap<String, String>;
 pub fn types_of(set: &ModuleSet, path: &str) -> Types {
     // what an alias stands for, and its type parameters (07 §2)
-    fn named(set: &ModuleSet, path: &str, name: &str, busy: &mut Vec<(String, String)>) -> Option<(String, Option<String>)> {
+    // the first declaration of a module that gives a name its type, an alias or an import, by the name: found by the
+    // name, not by reading the module's declarations for each one (a module of 600 aliases read them 600 times)
+    type Firsts<'a> = HashMap<&'a str, HashMap<&'a str, usize>>;
+    fn named<'a>(set: &'a ModuleSet, path: &str, name: &str, busy: &mut Vec<(String, String)>, firsts: &mut Firsts<'a>) -> Option<(String, Option<String>)> {
         let at = (path.to_string(), name.to_string());
         if busy.contains(&at) || busy.len() > 8 {
             return None; // a type that names itself is read as far as its name
         }
-        for d in &set.programs.get(path)?.decls {
+        let (key, p) = set.programs.get_key_value(path)?;
+        let first = firsts.entry(key.as_str()).or_insert_with(|| {
+            let mut m: HashMap<&str, usize> = HashMap::new();
+            for (i, d) in p.decls.iter().enumerate() {
+                let names: Vec<&str> = match d {
+                    Decl::TypeDecl { name, .. } => vec![name],
+                    Decl::Import { names, resolved: Some(_), .. } => names.iter().map(|n| n.alias.as_str()).collect(),
+                    _ => continue,
+                };
+                for n in names {
+                    m.entry(n).or_insert(i);
+                }
+            }
+            m
+        });
+        if let Some(d) = first.get(name).map(|i| &p.decls[*i]) {
             match d {
                 Decl::TypeDecl { name: n, text, .. } if n == name => {
                     let (tparams, body) = alias_head(text)?;
@@ -1586,7 +1615,7 @@ pub fn types_of(set: &ModuleSet, path: &str) -> Types {
                         if ps.iter().any(|p| p == n) {
                             return None;
                         }
-                        let (b, tp) = named(set, path, n, busy)?;
+                        let (b, tp) = named(set, path, n, busy, firsts)?;
                         if k.ends_with('<') { tp } else { Some(b) }
                     });
                     busy.pop();
@@ -1599,7 +1628,7 @@ pub fn types_of(set: &ModuleSet, path: &str) -> Types {
                             // an import cycle that names one name ends here
                             true => {
                                 busy.push(at.clone());
-                                let t = named(set, r, &n.name, busy);
+                                let t = named(set, r, &n.name, busy, firsts);
                                 busy.pop();
                                 t
                             }
@@ -1614,6 +1643,7 @@ pub fn types_of(set: &ModuleSet, path: &str) -> Types {
     }
     let Some(p) = set.programs.get(path) else { return Types::new() };
     let mut out = Types::new();
+    let mut firsts = Firsts::new();
     for d in &p.decls {
         let names: Vec<&str> = match d {
             Decl::TypeDecl { name, .. } => vec![name],
@@ -1621,7 +1651,7 @@ pub fn types_of(set: &ModuleSet, path: &str) -> Types {
             _ => continue,
         };
         for n in names {
-            if let Some((t, tp)) = named(set, path, n, &mut vec![]) {
+            if let Some((t, tp)) = named(set, path, n, &mut vec![], &mut firsts) {
                 out.insert(n.to_string(), t);
                 if let Some(tp) = tp {
                     out.insert(format!("{n}<"), tp);
@@ -2554,6 +2584,37 @@ mod tests {
     fn files(fs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
         move |p: &str| fs.iter().find(|(k, _)| *k == p).map(|(_, v)| v.to_string())
     }
+    /// A name's type is its first declaration's, an alias or an import, as the module's declarations are read in order.
+    #[test]
+    fn a_type_is_its_first_declaration() {
+        let fs = [("/a.rx", "import { T } from \"./b.rx\"\ntype T = string\ntype U = T[]\ntype U = boolean\nexport default component App() { <p /> }\n"), ("/b.rx", "export type T = number\n")];
+        let set = load_modules("/a.rx", &|p: &str| fs.iter().find(|(k, _)| *k == p).map(|(_, v)| v.to_string())).unwrap();
+        let types = types_of(&set, "/a.rx");
+        assert_eq!((types["T"].as_str(), types["U"].as_str()), ("number", "number[]"));
+    }
+
+    /// A load reads a path once, and keeps nothing for the next load: a file changed between two is read again.
+    #[test]
+    fn a_load_reads_a_path_once_and_the_next_load_reads_again() {
+        let main = std::cell::RefCell::new("import { n } from \"./n.rx\"\nexport default component App() { <p>{n}</p> }\n".to_string());
+        let reads = std::cell::RefCell::new(HashMap::<String, usize>::new());
+        let read = |p: &str| {
+            *reads.borrow_mut().entry(p.to_string()).or_default() += 1;
+            match p {
+                "/app/main.rx" => Some(main.borrow().clone()),
+                "/app/n.rx" => Some("export n = 1\n".to_string()),
+                _ => None,
+            }
+        };
+        let one = load_modules("/app/main.rx", &read).unwrap();
+        assert_eq!(one.order.len(), 2);
+        assert!(reads.borrow().len() > 2 && reads.borrow().values().all(|n| *n == 1), "{:?}", reads.borrow());
+        *main.borrow_mut() = "export default component App() { <p>2</p> }\n".to_string();
+        let two = load_modules("/app/main.rx", &read).unwrap();
+        assert_eq!((two.order.len(), reads.borrow()["/app/main.rx"]), (1, 2));
+        assert!(two.sources["/app/main.rx"].contains("<p>2</p>"));
+    }
+
     #[test]
     fn a_wire_id_is_the_declarations_own_place() {
         // SV-5a (ruled 2026-11-22): the nearest named package above it, then the path below

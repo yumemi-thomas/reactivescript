@@ -41,8 +41,18 @@ function listing(dir) {
   return out;
 }
 
+/** The crate's build compiled whole as it is loaded, not a function at its first call (V8's default, `--wasm-lazy-compilation`):
+ *  a run of rx-tsc or an editor's first request calls most of the crate once, and compiling each function as it is
+ *  reached, one at a time, took longer than compiling them all at once on V8's threads (rx-tsc on a module: 179 → 159 ms;
+ *  spec/archive/perf-2026-11-29.md). RX_WASM_LAZY=1 leaves V8's default; where the flag cannot be set, so does this. */
+function compiled(bytes) {
+  if (process.env.RX_WASM_LAZY === "1") return new WebAssembly.Module(bytes);
+  let v8; try { v8 = require("node:v8"); v8.setFlagsFromString("--no-wasm-lazy-compilation"); } catch { v8 = undefined; }
+  try { return new WebAssembly.Module(bytes); } finally { try { v8?.setFlagsFromString("--wasm-lazy-compilation"); } catch { /* as it was set */ } }
+}
+
 /** A crate in process, over `src/wasm.rs`'s ABI (compiler/words's is the same). */
-function loadWasm(file) {
+function loadWasm(file, whole = false) {
   let x;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const put = bytes => {
@@ -60,7 +70,7 @@ function loadWasm(file) {
       try { if (!statSync(f).isFile()) return 0; return put(readFileSync(f)); } catch { return 0; }
     },
   };
-  x = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(file)), { env }).exports;
+  x = new WebAssembly.Instance(whole ? compiled(readFileSync(file)) : new WebAssembly.Module(readFileSync(file)), { env }).exports;
   return (method, params) => {
     const req = enc.encode(JSON.stringify({ method, params }));
     const p = x.rx_alloc(req.length);
@@ -100,7 +110,7 @@ function answer(method, params) {
   }
   if (process.env.RXC || !wasmPath()) return viaProcess(method, params);
   try {
-    return (wasm ??= loadWasm(wasmPath()))(method, params);
+    return (wasm ??= loadWasm(wasmPath(), true))(method, params);
   } catch (e) {
     wasm = undefined; // a trap (a panic in the crate) leaves the instance unusable: the next request makes a new one
     throw e;
