@@ -1,6 +1,6 @@
 Hand-written words no tool has shown, in the declarations of the tasks and of the coverage entries (bench/needed.mjs): each is the app author's own claim, in the app's own declaration. None is in a generated declaration, which holds only words the code proves.
 
-70 a correct program is refused without (36 pure, 24 instantiates, 5 provides, 4 handler, 1 rejects; by diagnostic: 60 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 4 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT, 1 IMPORT_ROW_MISMATCH):
+70 a correct program is refused without (36 pure, 25 instantiates, 5 provides, 3 handler, 1 rejects; by diagnostic: 60 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 3 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE, 1 PARSE, 1 SNAPSHOT_KEPT, 1 IMPORT_ROW_MISMATCH):
   cover-primitives-analytics/rx-types/@solid-primitives/analytics.d.rx: createAnalytics: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
   cover-primitives-deep/rx-types/@solid-primitives/deep.d.rx: trackDeep: pure — without it: IO_IN_REACTIVE main.rx:7
@@ -14,6 +14,8 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
   cover-primitives-filesystem/rx-types/@solid-primitives/filesystem.d.rx: makeVirtualFileSystem: pure — without it: IO_IN_REACTIVE main.rx:5
       not proven: it calls .getItem() of a primitive [@solid-primitives/filesystem/dist/adapter-vfs.js:14]
   cover-primitives-flux-store/counter.d.rx: createCounter: instantiates — without it: IO_IN_REACTIVE main.rx:5
+      not proven: no call that needs an owner is made on every path
+  cover-primitives-form/rx-types/@solid-primitives/form.d.rx: createForm: instantiates — without it: PARSE form.d.rx:4, PARSE main.rx:0
       not proven: no call that needs an owner is made on every path
   cover-primitives-input-mask/rx-types/@solid-primitives/input-mask.d.rx: createInputMask: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
@@ -37,8 +39,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: it calls Object.defineProperty [@solid-primitives/static-store/dist/index.js:40]
   cover-primitives-url/rx-types/@solid-primitives/url.d.rx: createURL: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
-  cover-solid-codemirror-editor/rx-types/solid-codemirror.d.rx: createCodeMirror: handler(props.onValueChange) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:6
-      not proven: not read: it may replace a built-in: the global object goes where it is not followed, and something is written under a name that is computed (bench/.out/ws/node_modules/@codemirror/view/dist/index.js:43)
   cover-solid-flow-graph/rx-types/@dschz/solid-flow.d.rx: SolidFlow: handler(onNodeClick) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:9
       not proven: not read: under the conditions umd it loads other files, which are not read
   cover-solid-use-props/rx-types/solid-use/props.d.rx: pickProps: pure — without it: IO_IN_REACTIVE main.rx:6
@@ -91,11 +91,11 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: no call that needs an owner is made on every path
   primitives-state/rx-types/@solid-primitives/static-store.d.rx: createStaticStore: pure — without it: IO_IN_REACTIVE main.rx:14
       not proven: it calls Object.defineProperty [@solid-primitives/static-store/dist/index.js:40]
-  query-mutation/api.d.rx: dehydrated: pure — without it: IO_IN_REACTIVE main.rx:20
+  query-mutation/api.d.rx: dehydrated: pure — without it: IO_IN_REACTIVE main.rx:19
       not proven: it reads document: the environment [api.js:24]
-  query-mutation/api.d.rx: fetchTodo: pure — without it: IO_IN_REACTIVE main.rx:10
+  query-mutation/api.d.rx: fetchTodo: pure — without it: IO_IN_REACTIVE main.rx:9
       not proven: it reads globalThis: the environment [api.js:6]
-  query-mutation/api.d.rx: makeClient: instantiates — without it: IO_IN_REACTIVE main.rx:25
+  query-mutation/api.d.rx: makeClient: instantiates — without it: IO_IN_REACTIVE main.rx:24
       not proven: no call that needs an owner is made on every path
   router-code-routes/people.d.rx: fetchPerson: pure — without it: IO_IN_REACTIVE main.rx:22
       not proven: a class the module exports, which any importer may change [people.js:9]
@@ -142,7 +142,9 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
   wardic-motion/rx-types/@wardic/solid.d.rx: ward: instantiates — without it: IO_IN_REACTIVE main.rx:11
       not proven: it is no function written out in the module, under a name nothing writes
 
-2 no program needs (they go):
+3 no program needs (they go):
+  cover-solid-codemirror-editor/rx-types/solid-codemirror.d.rx: createCodeMirror: handler(props.onValueChange)
+      not proven: not read: it may replace a built-in: the global object goes where it is not followed, and something is written under a name that is computed (bench/.out/ws/node_modules/@codemirror/view/dist/index.js:43)
   router-revalidate/src/db.d.rx: dbPerson: rejects(NotFound)
       not proven: a server fn's row: its code is the server's, and is not read
   router-revalidate/src/db.d.rx: dbPromote: rejects(NotFound)

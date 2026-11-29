@@ -8,7 +8,7 @@ formisch-field-array  1/1 ✓          6/6 ✓          7/7 ✓          4/4 ✓
 formisch-field-path   1/1 ✓          6/6 ✓          4/4 ✓          2/2 ✓          2/2 ✓            6                   0               7              11               0                 0            
 frozen-read           1/1 ✓          3/3 ✓          3/3 ✓          4/4 ✓          —                0                   2               0              0                0                 0            
 keyed-edits           1/1 ✓          4/4 ✓          7/7 ✓          6/6 ✓          —                —                   —               —              —                —                 —            
-kobalte-select        1/1 ✓          5/5 ✓          7/7 ✓          3/3 ✓          1/1 ✓            26                  0               0              1                0                 2            
+kobalte-select        1/1 ✓          5/5 ✓          7/7 ✓          3/3 ✓          1/1 ✓            25                  0               0              1                0                 2            
 kobalte-toast         1/1 ✓          5/5 ✓          10/10 ✓        12/12 ✓        —                24                  0               5              0                0                 1            
 listener-cleanup      1/1 ✓          3/3 ✓          4/4 ✓          4/4 ✓          —                0                   1               1              0                0                 0            
 optimistic-todo       1/1 ✓          4/4 ✓          6/6 ✓          6/6 ✓          —                —                   —               —              —                —                 —            
@@ -17,9 +17,9 @@ primitives-sensors    1/1 ✓          6/6 ✓          8/8 ✓          6/6 ✓
 primitives-state      1/1 ✓          5/5 ✓          8/8 ✓          8/8 ✓          —                4                   1               2              0                0                 4            
 primitives-virtual    1/1 ✓          5/5 ✓          6/6 ✓          5/5 ✓          1/1 ✓            1                   4               1              0                0                 0            
 projection-selection  1/1 ✓          4/4 ✓          4/4 ✓          4/4 ✓          —                —                   —               —              —                —                 —            
-query-forward         1/1 ✓          6/6 ✓          6/6 ✓          9/9 ✓          —                27                  0               1              0                0                 0            
-query-mutation        1/1 ✓          5/5 ✓          5/5 ✓          6/6 ✓          —                46                  0               4              0                0                 0            
-router-code-routes    1/1 ✓          6/6 ✓          6/6 ✓          11/11 ✓        1/1 ✓            27                  0               6              16               0                 1            
+query-forward         1/1 ✓          6/6 ✓          6/6 ✓          9/9 ✓          —                11                  0               1              0                0                 0            
+query-mutation        1/1 ✓          5/5 ✓          5/5 ✓          6/6 ✓          —                21                  0               4              0                0                 0            
+router-code-routes    1/1 ✓          6/6 ✓          6/6 ✓          11/11 ✓        1/1 ✓            32                  0               6              16               0                 1            
 router-data           1/1 ✓          5/5 ✓          7/7 ✓          10/10 ✓        —                33                  1               8              4                0                 0            
 router-provider       2/2 ✓          5/5 ✓          5/5 ✓          12/12 ✓        1/1 ✓            24                  0               2              0                0                 1            
 router-revalidate     3/3 ✓          5/5 ✓          16/16 ✓        3/3 ✓          —                65                  0               3              4                0                 0            
@@ -40,7 +40,7 @@ ui-sdk-forms          1/1 ✓          5/5 ✓          5/5 ✓          4/4 ✓
 wardic-motion         1/1 ✓          6/6 ✓          10/10 ✓        6/6 ✓          1/1 ✓            13                  0               2              0                0                 0            
 wardic-values         1/1 ✓          5/5 ✓          4/4 ✓          6/6 ✓          —                13                  0               1              0                0                 0            
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-total                 48/48          198/198        310/310        268/268        14/14            512                 15              77             60               0                 19           
+total                 48/48          198/198        310/310        268/268        14/14            475                 15              77             60               0                 19           
 
 All green.
 
@@ -55,7 +55,7 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
   formisch-field-path/rx-types/@formisch/solid/v2.d.rx: 1 word by hand, 0 `any` inherited, 0 introduced, 0 by place
   formisch-field-path/rx-types/valibot.d.rx: 5 words by hand, 11 `any` inherited, 0 introduced, 0 by place
   frozen-read/label.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  kobalte-select/rx-types/@kobalte/core/select.d.rx: 26 words by hand, 1 `any` inherited, 0 introduced, 2 by place
+  kobalte-select/rx-types/@kobalte/core/select.d.rx: 25 words by hand, 1 `any` inherited, 0 introduced, 2 by place
   kobalte-toast/rx-types/@kobalte/core/toast.d.rx: 21 words by hand, 0 `any` inherited, 0 introduced, 1 by place
   kobalte-toast/sync.d.rx: 3 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   listener-cleanup/keys.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
@@ -77,13 +77,12 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
   primitives-virtual/rx-types/@solid-primitives/resize-observer.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   primitives-virtual/virtual.d.rx: 1 word by hand, 0 `any` inherited, 0 introduced, 0 by place
   query-forward/api.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  query-forward/rx-types/@tanstack/solid-query.d.rx: 27 words by hand, 0 `any` inherited, 0 introduced, 0 by place
+  query-forward/rx-types/@tanstack/solid-query.d.rx: 11 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   query-mutation/api.d.rx: 4 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  query-mutation/query.d.rx: 16 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  query-mutation/rx-types/@tanstack/solid-query.d.rx: 26 words by hand, 0 `any` inherited, 0 introduced, 0 by place
+  query-mutation/rx-types/@tanstack/solid-query.d.rx: 17 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-code-routes/host.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-code-routes/people.d.rx: 3 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  router-code-routes/rx-types/@tanstack/solid-router.d.rx: 24 words by hand, 16 `any` inherited, 0 introduced, 1 by place
+  router-code-routes/rx-types/@tanstack/solid-router.d.rx: 29 words by hand, 16 `any` inherited, 0 introduced, 1 by place
   router-data/people.d.rx: 4 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-data/rx-types/@solidjs/router.d.rx: 29 words by hand, 4 `any` inherited, 0 introduced, 0 by place
   router-provider/rx-types/@tanstack/solid-router.d.rx: 15 words by hand, 0 `any` inherited, 0 introduced, 1 by place
@@ -129,23 +128,23 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
 
 Introduced `any`s (09 MO-8q: none, or on bench/any-allowlist.json): none
 
-Read from the code that runs (09 MO-8v): 15 words in the rows the tasks keep, counted apart from the 512 written by hand; 0 contradicted
-  the claims those rows make (one a word of a row): 179 — 15 proven by the generator, 114 held by a probe that fails over a module changed to make the claim false, 50 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 1 held + 1 the author's, handler 7 proven + 6 held + 1 the author's, host 0 proven + 15 held + 2 the author's, instantiates 1 proven + 0 held + 9 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 11 held + 5 the author's, pure 6 proven + 0 held + 29 the author's, ref 0 proven + 27 held + 0 the author's, rejects 0 proven + 8 held + 3 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 37 held + 0 the author's)
-  whole drafts: 682 words read (496 handler, 89 instantiates, 62 pure, 35 io); 1420 questions asked (1210 pure, 76 handler, 55 overloads, 24 draft, 20 rejects, 13 nests, 11 uses, 11 renders)
-  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 15 proven, 0 contradicted, 107 the code does not show (bench/audit.txt lists each with what to check)
+Read from the code that runs (09 MO-8v): 15 words in the rows the tasks keep, counted apart from the 475 written by hand; 0 contradicted
+  the claims those rows make (one a word of a row): 177 — 15 proven by the generator, 111 held by a probe that fails over a module changed to make the claim false, 51 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 0 held + 2 the author's, handler 7 proven + 5 held + 1 the author's, host 0 proven + 15 held + 2 the author's, instantiates 1 proven + 0 held + 9 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 11 held + 5 the author's, pure 6 proven + 0 held + 29 the author's, ref 0 proven + 27 held + 0 the author's, rejects 0 proven + 8 held + 3 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 36 held + 0 the author's)
+  whole drafts: 682 words read (496 handler, 89 instantiates, 62 pure, 35 io); 1389 questions asked (1209 pure, 55 overloads, 46 handler, 24 draft, 20 rejects, 13 nests, 11 uses, 11 renders)
+  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 15 proven, 0 contradicted, 105 the code does not show (bench/audit.txt lists each with what to check)
 
-Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 79 drafts, 5182 rows): 684 `any` the libraries' own, 0 introduced, 408 by place — counted written out; as written (09 MO-8x: 54 aliases of a file), 837778 characters of rows for 860249, 650 `any` written for 684
+Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 78 drafts, 5181 rows): 684 `any` the libraries' own, 0 introduced, 657 by place — counted written out; as written (09 MO-8x: 60 aliases of a file), 855125 characters of rows for 895340, 650 `any` written for 684
   effect-derived · ./page.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  file-routes · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 21 by place
+  file-routes · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 20 by place
   file-routes · the JS host: 6 rows, 0 `any` the library's own, 0 introduced, 0 by place
   file-routes · ./people.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
   file-routes · ./router.ts: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
   formisch-field-array · @formisch/solid/v2: 93 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  formisch-field-array · valibot: 783 rows, 64 `any` the library's own, 0 introduced, 16 by place
+  formisch-field-array · valibot: 783 rows, 64 `any` the library's own, 0 introduced, 20 by place
   formisch-field-path · @formisch/solid/v2: 93 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  formisch-field-path · valibot: 783 rows, 64 `any` the library's own, 0 introduced, 16 by place
+  formisch-field-path · valibot: 783 rows, 64 `any` the library's own, 0 introduced, 20 by place
   frozen-read · ./label.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  kobalte-select · @kobalte/core/select: 99 rows, 2 `any` the library's own, 0 introduced, 12 by place
+  kobalte-select · @kobalte/core/select: 99 rows, 2 `any` the library's own, 0 introduced, 8 by place
   kobalte-toast · @kobalte/core/toast: 62 rows, 3 `any` the library's own, 0 introduced, 2 by place
   kobalte-toast · ./sync.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
   listener-cleanup · ./keys.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
@@ -157,7 +156,7 @@ Whole drafts (09 MO-8q: every export of each module a task declares, drafted by 
   primitives-sensors · @solid-primitives/keyboard: 10 rows, 0 `any` the library's own, 0 introduced, 0 by place
   primitives-sensors · @solid-primitives/media: 9 rows, 0 `any` the library's own, 0 introduced, 0 by place
   primitives-sensors · @solid-primitives/mouse: 16 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  primitives-state · @solid-primitives/memo: 10 rows, 3 `any` the library's own, 0 introduced, 9 by place
+  primitives-state · @solid-primitives/memo: 10 rows, 3 `any` the library's own, 0 introduced, 10 by place
   primitives-state · @solid-primitives/pagination: 7 rows, 0 `any` the library's own, 0 introduced, 2 by place
   primitives-state · @solid-primitives/sortable: 14 rows, 4 `any` the library's own, 0 introduced, 0 by place
   primitives-state · @solid-primitives/static-store: 5 rows, 0 `any` the library's own, 0 introduced, 6 by place
@@ -167,26 +166,25 @@ Whole drafts (09 MO-8q: every export of each module a task declares, drafted by 
   primitives-virtual · @solid-primitives/resize-observer: 11 rows, 0 `any` the library's own, 0 introduced, 0 by place
   primitives-virtual · ./virtual.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
   query-forward · ./api.js: 37 rows, 19 `any` the library's own, 0 introduced, 3 by place
-  query-forward · @tanstack/solid-query: 197 rows, 37 `any` the library's own, 0 introduced, 6 by place
-  query-mutation · ./api.js: 5 rows, 19 `any` the library's own, 0 introduced, 0 by place
-  query-mutation · ./query.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  query-mutation · @tanstack/solid-query: 197 rows, 37 `any` the library's own, 0 introduced, 6 by place
+  query-forward · @tanstack/solid-query: 197 rows, 37 `any` the library's own, 0 introduced, 67 by place
+  query-mutation · ./api.js: 5 rows, 19 `any` the library's own, 0 introduced, 14 by place
+  query-mutation · @tanstack/solid-query: 197 rows, 37 `any` the library's own, 0 introduced, 67 by place
   router-code-routes · the JS host: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
   router-code-routes · ./people.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  router-code-routes · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 24 by place
+  router-code-routes · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 28 by place
   router-data · ./people.js: 7 rows, 2 `any` the library's own, 0 introduced, 0 by place
-  router-data · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 21 by place
-  router-provider · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 24 by place
+  router-data · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 20 by place
+  router-provider · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 28 by place
   router-provider · the JS host: 5 rows, 0 `any` the library's own, 0 introduced, 0 by place
   router-provider · ./people.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  router-provider · ./router.tsx: 26 rows, 1 `any` the library's own, 0 introduced, 15 by place
-  router-revalidate · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 21 by place
+  router-provider · ./router.tsx: 26 rows, 1 `any` the library's own, 0 introduced, 16 by place
+  router-revalidate · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 20 by place
   router-revalidate · the JS host: 6 rows, 0 `any` the library's own, 0 introduced, 0 by place
   router-revalidate · ./router.ts: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  router-rx-routes · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 24 by place
+  router-rx-routes · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 28 by place
   router-rx-routes · the JS host: 7 rows, 0 `any` the library's own, 0 introduced, 0 by place
   router-rx-routes · ./people.js: 6 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  router-rx-routes · ./router.tsx: 26 rows, 1 `any` the library's own, 0 introduced, 18 by place
+  router-rx-routes · ./router.tsx: 26 rows, 1 `any` the library's own, 0 introduced, 19 by place
   sequential-awaits · ./api.js: 4 rows, 0 `any` the library's own, 0 introduced, 0 by place
   solid-use-primitives · solid-use/client-only: 5 rows, 2 `any` the library's own, 0 introduced, 0 by place
   solid-use-primitives · solid-use/media-query: 4 rows, 0 `any` the library's own, 0 introduced, 0 by place
@@ -196,11 +194,11 @@ Whole drafts (09 MO-8q: every export of each module a task declares, drafted by 
   solid-use-state · ./atom.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
   solid-use-state · ./theme.js: 2 rows, 0 `any` the library's own, 0 introduced, 1 by place
   ssr-divergence · ./env.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  start-mode · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 21 by place
+  start-mode · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 20 by place
   start-mode · the JS host: 6 rows, 0 `any` the library's own, 0 introduced, 0 by place
   start-mode · ./people.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
   start-mode · ./router.ts: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
-  start-route · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 24 by place
+  start-route · @tanstack/solid-router: 295 rows, 71 `any` the library's own, 0 introduced, 28 by place
   start-route · the JS host: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
   store-helper · ./array.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
   store-updater · ./audit.js: 3 rows, 0 `any` the library's own, 0 introduced, 0 by place
@@ -210,7 +208,7 @@ Whole drafts (09 MO-8q: every export of each module a task declares, drafted by 
   ui-sdk-forms · @ui-sdk/solid/button: 6 rows, 1 `any` the library's own, 0 introduced, 1 by place
   ui-sdk-forms · @ui-sdk/solid/checkbox: 22 rows, 3 `any` the library's own, 0 introduced, 1 by place
   ui-sdk-forms · @ui-sdk/solid/radio: 15 rows, 3 `any` the library's own, 0 introduced, 1 by place
-  wardic-motion · @wardic/dom: 121 rows, 0 `any` the library's own, 0 introduced, 2 by place
-  wardic-motion · @wardic/solid: 297 rows, 3 `any` the library's own, 0 introduced, 40 by place
-  wardic-values · @wardic/dom: 121 rows, 0 `any` the library's own, 0 introduced, 2 by place
-  wardic-values · @wardic/solid: 297 rows, 3 `any` the library's own, 0 introduced, 40 by place
+  wardic-motion · @wardic/dom: 121 rows, 0 `any` the library's own, 0 introduced, 53 by place
+  wardic-motion · @wardic/solid: 297 rows, 3 `any` the library's own, 0 introduced, 36 by place
+  wardic-values · @wardic/dom: 121 rows, 0 `any` the library's own, 0 introduced, 53 by place
+  wardic-values · @wardic/solid: 297 rows, 3 `any` the library's own, 0 introduced, 36 by place
