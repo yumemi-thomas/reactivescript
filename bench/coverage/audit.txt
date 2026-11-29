@@ -2,11 +2,9 @@ The coverage entries' declarations, every behaviour word held against what the c
 
 22 proven: read from the code, counted as inferred, held by rx-verify where the row's claim is one it reads.
 0 contradicted: a run shows the word false (rx-verify).
-46 the code does not show: a person's word, with the first thing the reading stops at — what to check.
-  cmdk-solid/command/rx-types/cmdk-solid.d.rx: CommandItem: handler(onSelect) — it is handed to code that is not followed [cmdk-solid/dist/index.js:379]
+42 the code does not show: a person's word, with the first thing the reading stops at — what to check.
   primitives/context/counter.d.rx: CounterProvider: provides(counter) — which context the name stands for is not shown
   primitives/context/counter.d.rx: useCounter: uses(counter) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
-  primitives/controlled-props/control.d.rx: TextControl: handler(onChange) — not read: it loads @solid-primitives/controlled-props, which is not read (bench/.out/ws/tasks/cover-primitives-controlled-props/control.js, client dev, solid)
   primitives/controlled-signal/rx-types/@solid-primitives/controlled-signal.d.rx: createControllableSignal: handler(props.onChange) — it is handed to code that is not followed [@solid-primitives/controlled-signal/dist/index.js:23]
   primitives/deep/rx-types/@solid-primitives/deep.d.rx: trackDeep: pure — it uses Solid's $PROXY [@solid-primitives/deep/dist/track-deep.js:29]
   primitives/filesystem/rx-types/@solid-primitives/filesystem.d.rx: makeVirtualFileSystem: pure — it calls .getItem() of a primitive [@solid-primitives/filesystem/dist/adapter-vfs.js:14]
@@ -17,7 +15,6 @@ The coverage entries' declarations, every behaviour word held against what the c
   primitives/keyboard/rx-types/@solid-primitives/keyboard.d.rx: createShortcut: handler(callback) — it listens, and the package's code may send what it listens to while a call runs: .bind() of a function that is not known [@solid-primitives/rootless/dist/index.js:25]
   primitives/mutation-observer/rx-types/@solid-primitives/mutation-observer.d.rx: createMutationObserver: handler(callback) — it is kept where it is not followed [@solid-primitives/mutation-observer/dist/index.js:11]
   primitives/props/button.d.rx: Button: handler(onPress) — it goes where it is not followed [button.js:4]
-  primitives/refs/rx-types/@solid-primitives/refs.d.rx: Refs: handler(ref) — it is handed to code that is not followed [@solid-primitives/refs/dist/index.js:104]
   primitives/script-loader/rx-types/@solid-primitives/script-loader.d.rx: createScriptLoader: handler(props.onLoad) — it is kept where it is not followed [@solid-primitives/script-loader/dist/index.js:28]
   primitives/static-store/rx-types/@solid-primitives/static-store.d.rx: createStaticStore: pure — it calls Object.defineProperty [@solid-primitives/static-store/dist/index.js:40]
   primitives/transition-group/rx-types/@solid-primitives/transition-group.d.rx: createSwitchTransition: handler(options.onEnter) — it is handed to code that is not followed [@solid-primitives/transition-group/dist/index.js:74]
@@ -26,7 +23,6 @@ The coverage entries' declarations, every behaviour word held against what the c
   solid-flow/graph/rx-types/@dschz/solid-flow.d.rx: SolidFlow: handler(onNodeClick) — not read: under the conditions umd it loads other files, which are not read
   solid-sonner/toaster/rx-types/solid-sonner.d.rx: toast: renders(Toaster) — where the library renders what it is given is not read: a value kept in the module's state is followed no further
   solid-use/props/rx-types/solid-use/props.d.rx: pickProps: pure — it calls Object.defineProperty [solid-use/dist/props.js:23]
-  terracotta/switch/rx-types/terracotta/switch.d.rx: Switch: handler(onChange) — the record it is in goes where it is not followed [terracotta/dist/dynamic-prop-D5vmE5VV.jsx:9]
   ui-sdk/disclosure/rx-types/@ui-sdk/solid/tabs.d.rx: Tabs: handler(onValueChange) — it is no function written out in the module, under a name nothing writes
   ui-sdk/forms/rx-types/@ui-sdk/solid/checkbox.d.rx: Checkbox: handler(onCheckedChange) — it is no function written out in the module, under a name nothing writes
   ui-sdk/forms/rx-types/@ui-sdk/solid/radio.d.rx: RadioGroup: handler(onValueChange) — the record it is in goes where it is not followed [@ui-sdk/solid/dist/radio.js:14]

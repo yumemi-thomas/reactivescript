@@ -180,7 +180,9 @@ asked, as of any context read. *Run:* `rx-verify` calls the row with no owner, a
   reads the route's context first and the router's only where that is absent, so it would need the two contexts at
   once, which no word says. Kobalte 2.0.0's `Tabs` calls `onChange` from its selection's setter, run from its event
   handlers and from a `createEffect`'s second function (spec/09 MO-10g's record): an effect's second function is not
-  a place without an owner here, so no `handler`.
+  a place without an owner here, so no `handler` — and since 2026-11-29 none is needed: a component's prop typed to
+  answer nothing is a handler with no word (MO-10g): a `handler` the reading proves on such a prop changes no verdict,
+  and no rule here writes the opposite word (`pure` is a person's)
 
 ## Not read, each on purpose
 `this` outside a class's own code; `arguments`; generators; `Date`; `Symbol()`; a getter, a setter, a spread of an object

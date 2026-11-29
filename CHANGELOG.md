@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**The final review's ecosystem and ergonomics findings: library callbacks, built-ins, a handler's JavaScript,
+overloads, the documents** (spec/09 MO-10g, MO-8v; 10 SV-7a; 02 W-1c; 07 §2, §5; 08 CN-1a, CN-2, CN-3b; 99; README)
+
+- **Changed: a declared JS component's function prop is a handler** unless its type answers a value (SC-4b) or the
+  declaration says `pure (…) => …`, a new word: Kobalte 2.0.0's controlled Dialog, Checkbox, TextField and Tabs
+  (`onChange={(v) => { tab := v }}`) are accepted on generated declarations alone, with no rows copied into `rx-types/`.
+  An action given to such a prop is accepted again; given to a pure one it stays refused. A fn's parameter keeps the
+  pure default.
+- **Added: JavaScript's built-ins, a closed list** (10 SV-7a revised): `Math`, `Number`, `String`, `Boolean`, `JSON`,
+  `Array.isArray`/`from`/`of`, `Object.keys` and its reading statics, `parseInt`, `parseFloat`, `isNaN`, `isFinite`,
+  `new Date(…)` given a moment; `Date.now()`, `new Date()`, `Math.random()` and `console` in imperative code only.
+- **Added: a handler's own JavaScript** — a `let` holding a primitive written again with `:=` (02 W-1c), `switch` (read
+  as the `if … else if …` it is, no fall-through but between empty cases), and `e as T` in imperative code; a C-style
+  `for` is told the loop over its steps.
+- **Changed: of overloads that differ only by an accessor**, the draft's row is the accessor's, `ref` (MO-8v):
+  `createElementSize(box)` needs no hand-written row.
+- **Fixed: the documents** — CN-1a's "no warning tier", 99's two statements on rx-tsc and its bins, the README's "no
+  check becomes a run-time check", CN-2's row for unkeyed `for` — say what the tools do.
+
 **The final review's soundness findings: effect loops, library data, a loop's turn** (spec/02 C-3, C-3b, W-1a; 09 MO-10m)
 
 - **Changed: C-3 reads an apply's run**, not only its statements: an action of the module it calls, a closure it calls,

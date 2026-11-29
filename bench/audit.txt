@@ -2,24 +2,21 @@ The tasks' declarations, every behaviour word (pure, handler, draft, rejects, us
 
 15 proven: read from the code, counted as inferred, held by rx-verify where the row's claim is one it reads.
 0 contradicted: a run shows the word false (rx-verify).
-110 the code does not show: a person's word, with the first thing the reading stops at — what to check.
+107 the code does not show: a person's word, with the first thing the reading stops at — what to check.
   file-routes/rx-types/@solidjs/router.d.rx: useParams: uses(router) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
   file-routes/src/people.d.rx: getPerson: pure — it uses Solid's isServerFunction [@solidjs/router/dist/index.js:2005]
   file-routes/src/people.d.rx: getPerson: rejects(NotFound) — what it throws is not read
   file-routes/src/router.d.rx: Router: provides(router) — not read: it loads virtual:file-routes, which is not read (bench/.out/ws/tasks/file-routes/src/router.ts, node)
-  formisch-field-array/rx-types/@formisch/solid/v2.d.rx: Form: handler(onSubmit) — the record it is in goes where it is not followed [@formisch/solid/dist/v2/index.js:603]
   formisch-field-array/rx-types/valibot.d.rx: object: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-array/rx-types/valibot.d.rx: array: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-array/rx-types/valibot.d.rx: string: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-array/rx-types/valibot.d.rx: pipe: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-array/rx-types/valibot.d.rx: minLength: pure — a function it answers (reference) is not shown to only compute: it converts a value that may run code (`toString`, `valueOf`) [valibot/dist/index.mjs:2405]
-  formisch-field-path/rx-types/@formisch/solid/v2.d.rx: Form: handler(onSubmit) — the record it is in goes where it is not followed [@formisch/solid/dist/v2/index.js:603]
   formisch-field-path/rx-types/valibot.d.rx: object: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/valibot.d.rx: string: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/valibot.d.rx: pipe: pure — what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/valibot.d.rx: email: pure — EMAIL_REGEX is an object of the module that code may change or let go [valibot/dist/index.mjs:764]
   formisch-field-path/rx-types/valibot.d.rx: minLength: pure — a function it answers (reference) is not shown to only compute: it converts a value that may run code (`toString`, `valueOf`) [valibot/dist/index.mjs:2405]
-  kobalte-select/rx-types/@kobalte/core/select.d.rx: Select: handler(onChange) — it is no function written out in the module, under a name nothing writes
   kobalte-select/rx-types/@kobalte/core/select.d.rx: Select: provides(select) — which context the name stands for is not shown
   kobalte-select/rx-types/@kobalte/core/select.d.rx: Select.Content: uses(select) — not read: a method of an object the module exports: any importer may change it
   kobalte-select/rx-types/@kobalte/core/select.d.rx: Select.Listbox: uses(select) — not read: a method of an object the module exports: any importer may change it

@@ -1,12 +1,8 @@
 Hand-written words no tool has shown, in the declarations of the tasks and of the coverage entries (bench/needed.mjs): each is the app author's own claim, in the app's own declaration. None is in a generated declaration, which holds only words the code proves.
 
-73 a correct program is refused without (33 pure, 24 instantiates, 11 handler, 4 provides, 1 rejects; by diagnostic: 57 IO_IN_REACTIVE, 11 REACTIVE_WRITE_IN_OWNED_SCOPE, 10 SNAPSHOT_ARGUMENT, 5 CONTEXT_NOT_FOUND, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT):
-  cover-cmdk-solid-command/rx-types/cmdk-solid.d.rx: CommandItem: handler(onSelect) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:10, REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:11
-      not proven: it is handed to code that is not followed [cmdk-solid/dist/index.js:379]
+70 a correct program is refused without (36 pure, 24 instantiates, 5 provides, 4 handler, 1 rejects; by diagnostic: 60 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 4 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT, 1 IMPORT_ROW_MISMATCH):
   cover-primitives-analytics/rx-types/@solid-primitives/analytics.d.rx: createAnalytics: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
-  cover-primitives-controlled-props/control.d.rx: TextControl: handler(onChange) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:7
-      not proven: not read: it loads @solid-primitives/controlled-props, which is not read (bench/.out/ws/tasks/cover-primitives-controlled-props/control.js, client dev, solid)
   cover-primitives-deep/rx-types/@solid-primitives/deep.d.rx: trackDeep: pure — without it: IO_IN_REACTIVE main.rx:7
       not proven: it uses Solid's $PROXY [@solid-primitives/deep/dist/track-deep.js:29]
   cover-primitives-event-bus/rx-types/@solid-primitives/event-bus.d.rx: createEventBus: instantiates — without it: IO_IN_REACTIVE main.rx:6
@@ -31,8 +27,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: no call that needs an owner is made on every path
   cover-primitives-mutable/cart.d.rx: createCart: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
-  cover-primitives-refs/rx-types/@solid-primitives/refs.d.rx: Refs: handler(ref) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:6
-      not proven: it is handed to code that is not followed [@solid-primitives/refs/dist/index.js:104]
   cover-primitives-resize-observer/rx-types/@solid-primitives/resize-observer.d.rx: createWindowSize: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
   cover-primitives-scheduled/rx-types/@solid-primitives/scheduled.d.rx: debounce: instantiates — without it: IO_IN_REACTIVE main.rx:7
@@ -51,8 +45,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: it calls Object.defineProperty [solid-use/dist/props.js:23]
   cover-solid-use-server-value/ticket.d.rx: useTicket: instantiates — without it: IO_IN_REACTIVE main.rx:6
       not proven: no call that needs an owner is made on every path
-  cover-terracotta-switch/rx-types/terracotta/switch.d.rx: Switch: handler(onChange) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:6
-      not proven: the record it is in goes where it is not followed [terracotta/dist/dynamic-prop-D5vmE5VV.jsx:9]
   cover-ui-sdk-utilities/rx-types/@ui-sdk/solid/date.d.rx: formatDate: pure — without it: IO_IN_REACTIVE main.rx:9
       not proven: longDate is an object of the module that code may change or let go [@ui-sdk/core/dist/foundation/date/format.js:79]
   cover-ui-sdk-utilities/rx-types/@ui-sdk/solid/number.d.rx: formatNumber: pure — without it: IO_IN_REACTIVE main.rx:8
@@ -65,8 +57,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: not read: it loads virtual:file-routes, which is not read (bench/.out/ws/tasks/file-routes/src/router.ts, node)
   formisch-field-array/rx-types/@formisch/solid/v2.d.rx: createForm: instantiates — without it: IO_IN_REACTIVE main.rx:12
       not proven: no call that needs an owner is made on every path
-  formisch-field-array/rx-types/@formisch/solid/v2.d.rx: Form: handler(onSubmit) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:13
-      not proven: the record it is in goes where it is not followed [@formisch/solid/dist/v2/index.js:603]
   formisch-field-array/rx-types/valibot.d.rx: array: pure — without it: IO_IN_REACTIVE main.rx:6, SNAPSHOT_ARGUMENT main.rx:12
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-array/rx-types/valibot.d.rx: minLength: pure — without it: IO_IN_REACTIVE main.rx:6, SNAPSHOT_ARGUMENT main.rx:12
@@ -79,8 +69,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/@formisch/solid/v2.d.rx: createForm: instantiates — without it: IO_IN_REACTIVE main.rx:12
       not proven: no call that needs an owner is made on every path
-  formisch-field-path/rx-types/@formisch/solid/v2.d.rx: Form: handler(onSubmit) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:13
-      not proven: the record it is in goes where it is not followed [@formisch/solid/dist/v2/index.js:603]
   formisch-field-path/rx-types/valibot.d.rx: email: pure — without it: IO_IN_REACTIVE main.rx:5, SNAPSHOT_ARGUMENT main.rx:12
       not proven: EMAIL_REGEX is an object of the module that code may change or let go [valibot/dist/index.mjs:764]
   formisch-field-path/rx-types/valibot.d.rx: minLength: pure — without it: IO_IN_REACTIVE main.rx:5, SNAPSHOT_ARGUMENT main.rx:12
@@ -91,8 +79,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/valibot.d.rx: string: pure — without it: IO_IN_REACTIVE main.rx:5, SNAPSHOT_ARGUMENT main.rx:12
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
-  kobalte-select/rx-types/@kobalte/core/select.d.rx: Select: handler(onChange) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:16
-      not proven: it is no function written out in the module, under a name nothing writes
   kobalte-toast/sync.d.rx: pushChanges: pure — without it: IO_IN_REACTIVE main.rx:20
       not proven: a class the module exports, which any importer may change [sync.js:5]
   primitives-listeners/rx-types/@solid-primitives/event-bus.d.rx: createEventBus: instantiates — without it: IO_IN_REACTIVE main.rx:15
@@ -127,6 +113,14 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: a class the module exports, which any importer may change [people.js:9]
   router-provider/src/router.d.rx: AppRouter: provides(router) — without it: CONTEXT_NOT_FOUND host.d.rx:9, CONTEXT_NOT_FOUND host.d.rx:9
       not proven: not read: it loads ../pages.rx?rx-lib, which is not read (bench/.out/ws/tasks/router-provider/src/routes/people.$id.tsx, client dev)
+  router-revalidate/rx-types/@solidjs/router.d.rx: query: pure — without it: IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12, IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12, IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12
+      not proven: it uses Solid's isServerFunction [@solidjs/router/dist/index.js:2005]
+  router-revalidate/src/db.d.rx: dbPeople: pure — without it: IO_IN_REACTIVE (app).rx:5, IO_IN_REACTIVE (app).rx:5, IO_IN_REACTIVE (app).rx:5
+      not proven: a server fn's row: its code is the server's, and is not read
+  router-revalidate/src/db.d.rx: dbPerson: pure — without it: IO_IN_REACTIVE [id].rx:7, IO_IN_REACTIVE [id].rx:7, IO_IN_REACTIVE [id].rx:7
+      not proven: a server fn's row: its code is the server's, and is not read
+  router-revalidate/src/router.d.rx: Router: provides(router) — without it: CONTEXT_NOT_FOUND host.d.rx:10, CONTEXT_NOT_FOUND host.d.rx:10, CONTEXT_NOT_FOUND host.d.rx:10
+      not proven: not read: it loads virtual:file-routes, which is not read (bench/.out/ws/tasks/router-revalidate/src/router.ts, node)
   router-rx-routes/src/people.d.rx: fetchPeople: pure — without it: IO_IN_REACTIVE index.rx:8, IO_IN_REACTIVE index.rx:8, IO_IN_REACTIVE index.rx:8, IO_IN_REACTIVE index.rx:8
       not proven: people is an object of the module that code may change or let go [people.js:2]
   router-rx-routes/src/people.d.rx: fetchPerson: pure — without it: IO_IN_REACTIVE people.$id.rx:13, IO_IN_REACTIVE people.$id.rx:13, IO_IN_REACTIVE people.$id.rx:13, IO_IN_REACTIVE people.$id.rx:13
@@ -148,4 +142,8 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
   wardic-motion/rx-types/@wardic/solid.d.rx: ward: instantiates — without it: IO_IN_REACTIVE main.rx:11
       not proven: it is no function written out in the module, under a name nothing writes
 
-0 no program needs.
+2 no program needs (they go):
+  router-revalidate/src/db.d.rx: dbPerson: rejects(NotFound)
+      not proven: a server fn's row: its code is the server's, and is not read
+  router-revalidate/src/db.d.rx: dbPromote: rejects(NotFound)
+      not proven: a server fn's row: its code is the server's, and is not read
