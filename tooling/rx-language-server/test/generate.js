@@ -179,6 +179,20 @@ check("a project declaration (rx-types/) comes first, and the draft below it is 
 // the Vite plugin (compiler/vite.mjs) drafts before it compiles, and the compiled module imports the package as written
 fs.rmSync(path.join(ws, "rx-types"), { recursive: true });
 fs.rmSync(path.join(ws, "node_modules/.rx-types"), { recursive: true, force: true });
+// 09 MO-14: a module under a host declaration is read with the pages that declaration names, which nothing imports —
+// what they import is drafted with the entry's, so a page's package declared by words has its draft below it
+{
+  const hosted = path.join(ws, "hosted"); fs.mkdirSync(path.join(hosted, "pages"), { recursive: true });
+  fs.writeFileSync(path.join(hosted, "main.rx"), "export default component App() {\n  <main>app</main>\n}\n");
+  fs.writeFileSync(path.join(hosted, "pages/home.rx"), "import { useCount } from \"kit-ui\"\nexport component Home() {\n  n = useCount()\n  <p>{n}</p>\n}\n");
+  fs.writeFileSync(path.join(hosted, "host.d.rx"), "import { App } from \"./main.rx\"\nimport { Home } from \"./pages/home.rx\"\nexport default component nests(children in component) = [{ component: App, children: [{ component: Home }] }]\n");
+  const { packageImportSites } = require("../src/generate.js");
+  const sites = packageImportSites(path.join(hosted, "main.rx"));
+  check("the packages of a program under a host declaration are those of the pages it names too (the entry's alone were drafted: a routed page's `extend` rows had nothing below them in a build from a fresh install)", sites.some(([spec, from]) => spec === "kit-ui" && from === path.join(hosted, "pages/home.rx")), JSON.stringify(sites));
+  fs.rmSync(path.join(hosted, "host.d.rx"));
+  check("...and with no host declaration, the entry's alone", packageImportSites(path.join(hosted, "main.rx")).length === 0);
+  fs.rmSync(hosted, { recursive: true, force: true });
+}
 // MO-8l: one specifier, two installed copies in a workspace — each sibling's own — gets a draft for each, as each
 // importer resolves it; deduplicating by the import's text drafted one copy and left the other sibling undeclared
 {

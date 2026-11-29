@@ -22,7 +22,7 @@ import path from "node:path";
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.dirname(here);
 const install = path.join(here, ".out/ws/node_modules");
 
-/** What `declare(at)` needs and does not find: null when it can run. */
+/** What `declared(at)` needs and does not find: null when it can run. */
 export function missing() {
   if (!existsSync(path.join(install, "solid-js"))) return `no ${path.relative(repo, install)} (scripts/ci --only bench-install, or a run of bench/run.mjs)`;
   if (process.env.RX_GENERATE === "0") return "RX_GENERATE=0: no draft is written (src/generate.js), and the tasks' declarations are read over the drafts";

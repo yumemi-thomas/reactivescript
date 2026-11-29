@@ -42,6 +42,13 @@ const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/
 function packageImportSites(entry, text) {
   const out = [];
   const seen = new Set(); const todo = [path.resolve(entry)];
+  // 09 MO-14: a module under a host declaration is read with the components that declaration names (the router's
+  // pages, which no module of the app imports), so what they import is drafted too — a page's package declared by
+  // words (`rx-types/`, MO-8y) had nothing below it in a build from a fresh install, and its `extend` rows were refused
+  try {
+    const host = require("./host-routes.js").hostFor(entry);
+    if (host) for (const m of fs.readFileSync(host, "utf8").matchAll(IMPORT)) if (m[2].endsWith(".rx") && m[2].startsWith(".")) todo.push(path.resolve(path.dirname(host), m[2].split("?")[0]));
+  } catch { /* no host declaration to read */ }
   while (todo.length) {
     const f = todo.pop(); if (seen.has(f)) continue; seen.add(f);
     let src; try { src = text !== undefined && f === path.resolve(entry) ? text : fs.readFileSync(f, "utf8"); } catch { continue; }
