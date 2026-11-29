@@ -1216,7 +1216,7 @@ const GONE: [(&str, &str); 12] = [
     ("methods", "`methods(…)` is not a word of a declaration: a method of an instance is a call whose answer may change (02 E-10); where it is made once, the argument says so with `peek` — leave the word out"),
     ("trusted", "`trusted` is not a word of a declaration (MO-8j): a row is taken on the declaration's word unless the project asks for strict declarations, and then it is shown by `rx-verify --record` — leave the word out"),
     ("renders", "`renders` alone is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a component given to a fn that says nothing of where it renders it is checked under a root of its own (MO-11s) — leave the word out, and give the component what it needs as its props; where the library renders what the fn is given beneath a component of its own, the row names that component, `renders(Toaster)` (MO-11u)"),
-    ("pending", "`pending` before a result's plain field is not a word of a declaration, nor is `fails(…)` there (MO-8r, withdrawn 2026-11-23: one library wrote them): they are written before a `ref` part of a result — the whole result, an item of its tuple or a field of its record — an accessor that waits or fails where it is read, `pending fails(Error) ref T` (MO-10l). A store whose plain fields wait is handed out by a few lines of the app's own JavaScript, a function a field (`data: () => q.data`), declared `{ data: pending fails(Error) ref T }` (MO-10c)"),
+    ("pending", "`pending` there is not a word of a declaration, nor is `fails(…)`: they stand only before a part of a result read where it waits or fails — a `ref` part — the whole result, an item of its tuple or a field of its record, `pending fails(Error) ref T` (MO-10l) — or a field of the result's record, `{ data: pending fails(Error) T }` (MO-10m); not deeper, before a tuple's plain item, or before the whole result when it is no `ref`"),
     ("renders(later)", "`renders(later)` is not a word of a declaration, nor is `renders` before a prop's type (MO-8r, withdrawn 2026-11-23: one library wrote them): a tree of components a library renders later is given to a factory — a fn of the app's own JavaScript that takes the tree as records and hands back the component that renders it, declared `Component provides(…) nests(children in component)` (MO-11f, MO-11i) — or is built in JavaScript, in a module that imports the `.rx` pages (11 CP-4d). With no word, a component given to a fn is checked under a root of its own (MO-11s); where the library renders what the fn is given beneath a component of its own, the row names that component, `renders(RouterProvider)` (MO-11u)"),
     ("nests(under)", "`nests(component under parent)` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a tree is written as records, each one's children in a field — `nests(children in component)` on the factory that is given them (MO-11i), which a few lines of the app's own JavaScript make of a library that links a child to its parent"),
     ("outlet", "`outlet` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a layout renders its pages as `props.children`, which a factory declared `nests(children in component)` gives it (MO-11i) — the app's own module passes the library's outlet as the layout's children. Leave the word out: the component is then one that renders nothing of the app's"),
@@ -2913,8 +2913,8 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
                 return c.fail(gone("holds"));
             }
             let head = expanded(&c, &al, js_trim(head).to_string())?; // MO-8x
-            // MO-10l: `pending` and `fails(…)` before a `ref` part; before a plain field (MO-10f, withdrawn, MO-8r
-            // 2026-11-23) they are refused by name, wherever in the result they are written
+            // MO-10l: `pending` and `fails(…)` before a `ref` part; MO-10m: before a field of the result's record; anywhere
+            // else in the result they are refused by name
             let Some(w) = type_words(&head, Words::Result) else { return c.fail(gone("pending")) };
             held = w.held;
             waits = w.whole;
@@ -3347,6 +3347,11 @@ pub(crate) fn type_words(t: &str, at: Words) -> Option<TypeWords> {
                             None => self.whole = Some((holds, fails)),
                             Some(p) => self.held.push((p, holds, fails)),
                         }
+                    } else if any && depth == 1 && path.as_deref().is_some_and(|p| !p.is_empty() && !p.bytes().all(|b| b.is_ascii_digit())) {
+                        // MO-10m (2026-11-29, restoring what MO-8r withdrew on 2026-11-23): a field of the result's record
+                        // that waits or fails where it is read — Solid 2's store and projection fields over an async
+                        // computation (a getter that reads one)
+                        self.held.push((path.unwrap(), holds, fails));
                     } else if any {
                         self.bad = true;
                     } else if depth == 0 {
@@ -5738,9 +5743,8 @@ mod recovering {
             ("export pure fn f(options: { template: Component }): any renders(root, theme)\n", "`renders(root"),
             ("export pure fn f(ref options: { queryFn: tracked () => Promise<any> }): any\n", "`tracked`"),
             ("export component C(props: { onCompare: tracked (v: number) => number })\n", "`tracked`"),
-            // withdrawn 2026-11-23 (MO-8r, Settled): a plain field's rows, wherever in the result (before a `ref` part they
-            // are MO-10l's); `renders` alone
-            ("export pure fn useQ(): { data: pending fails(Error) any; n: number }\n", "`pending`"),
+            // a plain part's rows below the result's record or on a tuple's item (a field of the record is MO-10m's,
+            // restored 2026-11-29; before a `ref` part they are MO-10l's); `renders` alone
             ("export pure fn useQ(): { inner: { data: fails(Error) any } }\n", "`pending`"),
             ("export pure fn useQ(): { inner: { data: pending ref any } }\n", "`pending`"), // a `ref` below the first level is no part (MO-10b)
             ("export pure fn useQ(): [pending string, () => void]\n", "`pending`"),
@@ -5783,6 +5787,10 @@ mod recovering {
         let (waits, held, ret, ..) = one("export pure fn useQuery(): { data: pending fails(Error) ref string[]; error: fails(Error) ref unknown; readonly isFetching?: pending ref boolean; refetch: () => void }\n");
         assert_eq!((waits, held), (None, vec![("data".to_string(), true, s(&["Error"])), ("error".to_string(), false, s(&["Error"])), ("isFetching".to_string(), true, vec![])]));
         assert_eq!(ret.as_deref(), Some("{ data: string[]; error: unknown; readonly isFetching?: boolean; refetch: () => void }"));
+        // MO-10m (2026-11-29): a field of the result's record that waits or fails, no accessor
+        let (waits, held, ret, ..) = one("export pure fn useQuery(): { data: pending fails(Error) string[]; status: string; refetch: () => void }\n");
+        assert_eq!((waits, held), (None, vec![("data".to_string(), true, s(&["Error"]))]));
+        assert_eq!(ret.as_deref(), Some("{ data: string[]; status: string; refetch: () => void }"));
         let (waits, held, ret, ..) = one("export pure fn createSignal(): [ref number, (v: number) => void]\n");
         assert_eq!((waits, held.len(), ret.as_deref()), (None, 0, Some("[number, (v: number) => void]")));
         // a word is one only at the head of a part (2026-11-26; `ref ` was taken out of the text wherever it stood): a string

@@ -343,10 +343,11 @@ async function verifyModule(file, rows, js, probeMod, probeFile, mutation) {
           for (const f of x.parts) {
             const st = ran.seen.get(key(f));
             // MO-10d: an accessor's read may hold, whatever its row says; a plain part that does is one a row cannot describe (MO-8r)
-            if (st.pending && !f.ref) bad.push(`${key(f)} holds (its first read is not ready): a plain field that waits where it is read has no row — hand it out as a function from a module of the app's own, declared \`pending ref\` (MO-10l)`);
+            // MO-10m (2026-11-29): a plain field of the result's record that waits or fails where it is read says so; one that does and does not say it is the row saying less than the library does
+            if (st.pending && !f.ref && !f.pending) bad.push(`${key(f)} holds (its first read is not ready), and its row does not say so: declare it \`${key(f)}: pending T\` (MO-10m), and the checker asks for a loading region above its reads`);
             if (st.notAccessor) bad.push(`${label(f)} is declared ref, but is not an accessor (a function)`);
             if (st.unsteady) bad.push(`${label(f)} is declared ref, but each read makes another value (${st.unsteady}): a reader is read as often as the program names it — declare it a function, \`() => T\`, which is called where an event is handled (MO-10b)`);
-            if (st.failed && !f.ref) bad.push(`${key(f)} fails (${short(st.failed, 40)}) where it is read: a plain field that does has no row — hand it out as a function, declared \`fails(…) ref\` (MO-10l)`);
+            if (st.failed && !f.ref && !f.fails.length) bad.push(`${key(f)} fails (${short(st.failed, 40)}) where it is read, and its row does not say so: declare it \`${key(f)}: fails(Error) T\` (MO-10m), and the checker asks for an errored region above its reads`);
           }
           // (a failure of a hook given nothing, with nothing around it but a provider given nothing, says that something is missing — a provider
           // its row does not name, a device this page has not — and not what its parts do)

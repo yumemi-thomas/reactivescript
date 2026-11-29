@@ -1,7 +1,11 @@
 //@ for @tanstack/solid-query ^6.0.0-rc.6
 // @tanstack/solid-query 6 (Solid 2.0) in rows, as rx-declare drafts it — what its types cannot show, it knows of this
-// release: the client's context, its provider, and its provider. The query's hook is the app's own module's (src/query.js).
-// The types are the package's own.
+// release: the client's context and its provider, and the query's `data`, a getter over a Solid 2 projection whose compute
+// answers the fetch's promise and throws the query's error: a read waits for the first answer and fails where it is made
+// (09 MO-10m; the library's own type says so of `UseBaseQueryResult`'s `data`). The types are the package's own.
 export context queryClient
 export type QueryClientProviderProps = import("@tanstack/solid-query").QueryClientProviderProps
+export type QueryKey = import("@tanstack/solid-query").QueryKey
+export type RefetchOptions = import("@tanstack/solid-query").RefetchOptions
 export component QueryClientProvider(props: QueryClientProviderProps) provides(queryClient)
+export fn useQuery<TData = unknown>(ref options: { queryKey: QueryKey; queryFn: () => Promise<TData> }): { data: pending fails(Error) TData; isFetching: boolean; status: string; refetch: (options?: RefetchOptions) => Promise<unknown> } uses(queryClient)

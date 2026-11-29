@@ -11,6 +11,7 @@ export default {
     { name: "a prop's array sorted in place while the view computes: the parent's source is reordered under it", edit: ["props.items.toSorted(", "props.items.sort("], expect: "MUTATION_IN_PLACE" },
     { name: "a row's field assigned through a local alias", edit: ["rows := rs => [...rs, { id: len(rs) + 1, name: \"fig\" }]", "let first = rows[0]; first.name := \"plum\""], expect: "WRITE_TO_NON_SOURCE" },
     { name: "the list spliced inside a functional write's own argument", edit: ["rows := rs => [...rs, { id: len(rs) + 1, name: \"fig\" }]", "rows := rs => rs.reverse()"], expect: "MUTATION_IN_PLACE" },
+    { name: "a row's list pushed to in a loop's turn: the turn is the row itself (02 W-1a, 2026-11-29: the final review's F4)", edit: ["source rows: Item[] := [{ id: 1, name: \"pear\" }, { id: 2, name: \"apple\" }]", "source rows: { id: number; name: string; tags: string[] }[] := [{ id: 1, name: \"pear\", tags: [] }, { id: 2, name: \"apple\", tags: [] }]"], edit2: ["rows := rs => [...rs, { id: len(rs) + 1, name: \"fig\" }]", "for (const r of rows) { r.tags.push(\"new\") }"], expect: "MUTATION_IN_PLACE" },
   ],
   async run(h) {
     const base = await h.serve(); const page = await h.open(base);

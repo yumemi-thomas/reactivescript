@@ -30,8 +30,8 @@ export pure fn createClock(): ref number
 
 ```rx
 -- module: ./old.d.rx
-// before a field that is no accessor: withdrawn 2026-11-23 (MO-10f, MO-8r)
-export pure fn useQuery(): { data: pending fails(Error) string[] }
+// before a field below the result's record: refused (MO-10m stands one level, as MO-10l does)
+export pure fn useQuery(): { inner: { data: pending fails(Error) string[] } }
 ```
 
 Solid promises nothing about an accessor (MO-10d): any read can hold, and
@@ -164,6 +164,6 @@ export default component App() {
 }
 ```
 
-Before a field that is no accessor the words are refused by name: such a
-field is handed out as a function by the app's own module, and declared
-`pending fails(Error) ref T`.
+Below the result's record the words are refused by name: a field of the
+result's record may wait or fail where it is read (MO-10m, restored
+2026-11-29), and a `ref` part may (MO-10l), one level, and nothing deeper.

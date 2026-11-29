@@ -1,8 +1,9 @@
-// A TanStack Query result forwarded through a child component (RFC 06; 09 MO-10l, MO-10d, MO-8r, MO-12e). The query's hook
-// is the app's own module over the library's (query.js): its `data` is an accessor there, declared `pending fails(Error)
-// ref` — it waits for the first answer and throws the query's error where it is read (MO-10l). Until 2026-11-23 the
-// library's own row said so of a plain field (MO-10f, withdrawn: one library wrote it); for a while after, no row could,
-// and four variants here were given up. They are back, refused through the accessor's rows.
+// A TanStack Query result forwarded through a child component (RFC 06; 09 MO-10m, MO-10d, MO-12e). The hook is the
+// library's own: its row says its `data` waits for the first answer and throws the query's error where it is read
+// (`data: pending fails(Error) TData`, MO-10m). Until 2026-11-23 the library's row said so (MO-10f); from then until
+// 2026-11-29 no row of a plain field could (withdrawn under MO-8r as one library's), and the task went through a module
+// of its own (query.js) that handed each field out as an accessor, declared `pending fails(Error) ref` (MO-10l). The form
+// is restored as Solid 2's (an async store's field holds and throws where it is read), and the module is gone.
 export default {
   title: "TanStack Query: a result forwarded through child components",
   types: [

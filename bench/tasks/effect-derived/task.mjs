@@ -13,6 +13,10 @@ export default {
     { name: "the history appended by an effect on the quantity, not by the click that changed it", edit: ["let n = qty + 1; qty := n; history := h => [...h, n]", "qty := qty + 1"], edit2: ["effect (total) {", "effect (qty) { history := [...history, $0] }\n  effect (total) {"], advise: "EFFECT_RELAY_TEAR" },
     { name: "the title set by a mount effect that reads the total by name: sent once, never again", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect () { setTitle(`cart: ${total}`) }"], advise: "SNAPSHOT_IN_EFFECT" },
     { name: "the effect's own input written by it", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { qty := $0 + 1 }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    // the same loop spelled through what the apply runs (02 C-3, 2026-11-29: the final review's F1), and across two effects (C-3b)
+    { name: "the effect's own input written through an action it calls", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "action bump(n: number) { qty := n + 1 }\n  effect (qty) { bump($0) }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    { name: "the effect's own input written through a closure it calls", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { let up = () => { qty := qty + 1 }; up() }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    { name: "two effects that feed each other: the price kept from the quantity, the quantity from the price", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { price := $0 + 4 }\n  effect (price) { qty := $0 - 4 }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
   ],
   async run(h) {
     const base = await h.serve(); const page = await h.open(base);

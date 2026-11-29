@@ -1,6 +1,6 @@
 # S-module-11 — a query whose `data` waits: an accessor, from a module of the app's own
 
-Rules: MO-10d, MO-10b, MO-8r, MO-10c, MO-12e, 04 CN-4a, R-f-5, CN-3d.
+Rules: MO-10d, MO-10b, MO-8r, MO-10c, MO-10m, MO-12e, 04 CN-4a, R-f-5, CN-3d.
 
 ## Modules
 
@@ -22,9 +22,10 @@ export pure fn useQuery(ref options: { queryKey: any[]; queryFn: () => Promise<a
 ```
 
 ```rx
--- module: ./old.d.rx
-// as it was written until 2026-11-23
-export pure fn useQuery(ref options: { queryKey: any[]; queryFn: () => Promise<any> }): { data: pending fails(Error) any; isFetching: boolean }
+-- module: ./store.d.rx
+// the library's own hook, its result a Solid 2 store whose `data` waits and fails where it is read (MO-10m, 2026-11-29)
+export context queryClient from "@demo/query"
+export pure fn useQuery(ref options: { queryKey: any[]; queryFn: () => Promise<any> }): { data: pending fails(Error) any; isFetching: boolean } uses(queryClient)
 ```
 
 ```rx
@@ -34,15 +35,17 @@ export pure fn fetchTodos(): Promise<string[]>
 
 What a library hands back that waits or throws where it is read is an
 accessor to `.rx` (`ref T`, MO-10b): a reader, whose every read may hold
-(MO-10d), which is all Solid says of an accessor. One library hands back a
-store whose plain field does that instead (a query's `data`). Until
-2026-11-23 a declaration could say so on the field, `{ data: pending
-fails(Error) T }` (MO-10f), and the checker then asked for a `loading` and
-an `errored` region above each read; one library wrote it, and it is
-withdrawn (MO-8r). The store is handed out by a few lines of the app's own
-JavaScript, a function a field, declared `ref`: its reads are then what
-every library's waiting value is. The wrapper names the library's context
-(MO-12e), so its hook is still refused outside the provider.
+(MO-10d), which is all Solid says of an accessor. A library may also hand
+back a Solid 2 store whose field does that (a query's `data`, a getter over
+an async projection): a declaration says so on the field, `{ data: pending
+fails(Error) T }` (MO-10m — withdrawn on 2026-11-23 as one library's,
+restored on 2026-11-29 as Solid 2's: an async store's field holds and
+throws where it is read), and the checker then asks for an `errored` region
+above each read, and in a client-only build a `loading` one. The program
+below goes through a few lines of the app's own JavaScript instead, a
+function a field, declared `ref` (MO-10l): both forms are read alike. The
+wrapper names the library's context (MO-12e), so its hook is still refused
+outside the provider.
 
 ## Program
 
@@ -123,17 +126,56 @@ export default component App() {
 (MO-10b).
 
 ```rx
--- reject: PARSE
-import { useQuery } from "./old.js"
+-- reject: UNHANDLED_FAILURE
+import { QueryClientProvider, makeClient } from "@demo/query"
+import { useQuery } from "./store.js"
 import { fetchTodos } from "./api.js"
-export default component App() {
+component Todos() {
   todos = useQuery({ queryKey: ["todos"], queryFn: fetchTodos })
   <p>{len(todos.data)}</p>
 }
+export default component App() {
+  client = makeClient()
+  <QueryClientProvider client={client}><Todos /></QueryClientProvider>
+}
 ```
 
-`pending` and `fails(…)` on a declared result's field are refused by name,
-with what says it now.
+The library's hook declared as it is (MO-10m), used as its documentation
+shows: its `data` read with no `errored` above it.
+
+```rx
+-- reject: CONTEXT_NOT_FOUND
+import { useQuery } from "./store.js"
+import { fetchTodos } from "./api.js"
+export default component App() {
+  todos = useQuery({ queryKey: ["todos"], queryFn: fetchTodos })
+  {errored fallback(e) { <p>failed</p> } { <p>{len(todos.data)}</p> }}
+}
+```
+
+…and with no client's provider above the hook.
+
+```rx
+-- accept
+import { QueryClientProvider, makeClient } from "@demo/query"
+import { useQuery } from "./store.js"
+import { fetchTodos } from "./api.js"
+component Todos() {
+  todos = useQuery({ queryKey: ["todos"], queryFn: fetchTodos })
+  <p>{len(todos.data)} {todos.isFetching ? "refreshing" : ""}</p>
+}
+export default component App() {
+  client = makeClient()
+  <QueryClientProvider client={client}>
+    {errored fallback(e) { <p>failed: {e.message}</p> } {
+      {loading fallback { <p>loading…</p> } { <Todos /> }}
+    }}
+  </QueryClientProvider>
+}
+```
+
+With its regions and its provider it is accepted, with no module of the
+app's own between.
 
 The row words are `.rx`'s own before a type (04 CN-4a), and an `.rx`
 component may still write them on a field of a prop's type: the prop is

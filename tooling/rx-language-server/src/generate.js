@@ -169,4 +169,24 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
   return out;
 }
 
-module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf };
+/** The final review's F3 (2026-11-29): what a draft's rows leave unsaid that the checker's boundary and provider checks
+ *  read — no context (`uses(c)`, `provides(c)`, an `export context`) and nothing that waits or fails (`pending`,
+ *  `fails(…)`). A draft writes them only where the code proves them (MO-8v), so most say neither, and a program that reads
+ *  the library's data with no `errored`, no `loading` and no provider is accepted with nothing said: these are what a
+ *  note says, visibly, instead of the draft's head comment alone. Comment lines are not rows. */
+function unsaid(text) {
+  const rows = text.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
+  const out = [];
+  if (!/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) out.push("context");
+  if (!/\bpending\s|\bfails\(/.test(rows)) out.push("async");
+  return out;
+}
+/** The note for a draft that leaves them unsaid (rx-tsc, once per draft the program imports; rx-declare, as it writes one). */
+function unsaidNote(spec, file, missing, importers = []) {
+  const what = missing.map(m => m === "context" ? "no context its hooks read or its components provide (uses, provides)" : "nothing of its results that waits or fails where it is read (pending, fails)").join(", and ");
+  const unchecked = missing.map(m => m === "context" ? "a hook used outside its provider" : "its data read with no errored or loading boundary above it").join(" and ");
+  const by = importers.length ? ` — imported by ${[...new Set(importers)].join(", ")}` : "";
+  return `${spec} is declared by ${file ? `a draft generated from its types (${file})` : "this draft"}, which says ${what}: ${unchecked} is not checked here${by}. Where the library does, say it in rx-types/${spec}.d.rx (09 MO-8k: \`npx rx-declare ${spec} --out rx-types/${spec}.d.rx\`, then the words — MO-10l, MO-10m, MO-12)`;
+}
+
+module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, GENERATED_ANY };

@@ -9,6 +9,7 @@ export default {
   bad: [
     { name: "the store written outside its setter", edit: ["onClick={() => { seen := first() }}", "onClick={() => { cart.total := 0 }}"], expect: "WRITE_TO_NON_SOURCE" },
     { name: "the setter called while the view computes", edit: ['<p class="total">total {cart.total}</p>', '<p class="total">total {setCart(restock)}</p>'], expect: "IO_IN_REACTIVE" },
+    { name: "an effect on the total that restocks through the store's setter: a loop across instants (02 C-3)", edit: ["  <ul>{for item in cart.items", "  effect (cart.total) { setCart(restock) }\n  <ul>{for item in cart.items"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "the shared updater also called by hand, with something that is no draft", edit: ["onClick={() => { setCart(restock); setCart(restock) }}", "onClick={() => { restock(cart) }}"], expect: "DRAFT_ESCAPES" },
     { name: "an await inside the updater", edit: ['setCart((d) => { record("items", d.items) })', 'setCart((d) => { await record("items", d.items) })'], expect: "DRAFT_ESCAPES" },
     { name: "a closure made in the updater that writes the draft later", edit: ['setCart((d) => { record("items", d.items) })', 'setCart((d) => { record("later", () => { d.total := 0 }) })'], expect: "DRAFT_ESCAPES" },

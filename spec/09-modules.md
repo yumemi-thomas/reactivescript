@@ -836,9 +836,8 @@ export component Search(props: { start: boolean, q: string }) {
 - **MO-10f (A prop whose fields hold or fail).** An `.rx` component may say in
   a prop's type which fields hold or fail where they are read: `props: {
   query: { data: pending fails(Error) Todo[]; status: string } }`, at any
-  depth of record fields. (A declared JS result's plain field may not: MO-8r
-  withdrew it, and both parsers refuse it by name. It is MO-10l's `ref` part,
-  or a module of the app's own that hands the field out so.)
+  depth of record fields. (A declared JS result's field may too, one level:
+  MO-10m, restored 2026-11-29 after MO-8r withdrew it on 2026-11-23.)
   - *A read of the field*, `props.query.data`, is checked as a question's
     reader is: it carries `pending` (`pending?`, `latest`, `loading`; CN-3d
     asks for a `loading` above it in a client-only build) and fails with the
@@ -879,11 +878,58 @@ export component Search(props: { start: boolean, q: string }) {
   (ST-5): CN-3d, and a `catch` or `errored` above each read (R-f-5); its rows
   travel as a question's do. Either word may stand alone. They stand before a
   `ref` part, where MO-10b reads one (the whole result, a tuple's item, a
-  record's field, one level), and nowhere else: before a plain field, deeper,
-  in a function type's own result or on a parameter they are refused by name.
+  record's field, one level), and before a plain field of the result's record
+  (MO-10m), and nowhere else: deeper, before a tuple's plain item, in a
+  function type's own result or on a parameter they are refused by name.
   A record or tuple with such a part is read a part at a time, by MO-10f's
   rule (`RESULT_AS_VALUE`); the part itself goes anywhere a value goes. A
   declaration may say less than the library does (13 TY-6b).
+- **MO-10m (A field that waits or fails where it is read) — 2026-11-29.** A
+  field of a declared result's record may have `pending` and `fails(…)`
+  before its type, one level, as a prop's field may (MO-10f), and is read by
+  MO-10f's rules: a read of `q.data` is checked as a question's reader is
+  (CN-3d, and a `catch` or `errored` above each read, R-f-5), and the result
+  is read a field at a time (`RESULT_AS_VALUE`). The field is read as the
+  value it is (no call is compiled), so the library's getter runs where the
+  program reads it, in the computation that reads it:
+
+  ```rx
+  export fn useQuery<T>(ref options: { queryKey: QueryKey; queryFn: () => Promise<T> }): { data: pending fails(Error) T; isFetching: boolean; refetch: () => void } uses(queryClient)
+  ```
+
+  *Why it is back.* MO-8r withdrew the form on 2026-11-23 as one library's
+  (TanStack Query wrote it). The count was of the wrong unit: what such a
+  field does is not the library's rule but Solid 2's. In Solid 2 a store or
+  a projection whose computation is async (`createStore(fn)`,
+  `createProjection(fn)`, a memo read through a getter) holds its readers
+  while the computation waits — the read throws Solid's not-ready signal into
+  the nearest `<Loading>` — and throws the computation's error into the
+  nearest `<Errored>`. A library that hands out such a store hands out
+  fields that wait and fail where they are read, whatever its name; solid-query
+  6's `result.data` is a getter over `createProjection` (its compute returns
+  the fetch's promise and throws `state.error`), and any library built on
+  Solid 2's async stores is the same. Without the form, the language's
+  distinguishing checks were off where most apps get their data: TanStack
+  Query used as its documentation shows, with no `errored`, no `loading` and
+  no provider, passed both checkers (the final review's F3); the benchmark
+  reached the checks only through a module of the app's own that turned each
+  field into an accessor (`data: () => q.data`), which MO-10l can mark —
+  that module is gone (`bench/tasks/query-forward`).
+  *Who writes it.* A person, in a declaration of the project (`rx-types/`)
+  or a shared one: `rx-declare` does not prove it. A proof would read the
+  getter the field is (the words crate reads no getter, `compiler/words`
+  DESIGN.md *Not read*), follow it to the Solid node it reads, and show that
+  node's computation answers a promise or throws on some path; each step is
+  a reading the crate does not do, and a wrong `pending` refuses a correct
+  program (MO-8v). `rx-verify` runs the row and holds the words it sees —
+  a first read that is not ready, a failure where the field is read — and
+  reports the ones it does not (`fields`, `fails`). rx-tsc and rx-declare
+  say, as a note, which generated drafts a program imports say no context
+  and nothing that waits or fails, so that what is not checked is said where
+  it is run, not only in the draft's head comment.
+  *Not:* a tuple's plain item, a field deeper than the result's record, or
+  the whole result (a call that itself waits is a question, `await`; one
+  that answers an accessor is MO-10l's).
 - **MO-10g (Callbacks).** A declaration marks a function type `handler` where
   the library calls it later, outside any computation, as the DOM calls an
   event handler: on a parameter, a field of a record parameter, or a declared
@@ -1605,7 +1651,7 @@ the archive.
 | **MO-11o** | `renders(later)`, `carries`, a prop's `renders T`, `RENDERS_ESCAPES`, `keeps(…)` | a factory (MO-11f, MO-11i) or `renders(H)` |
 | **MO-11p** | `nests(component under parent)`, `under(…)`, `outlet` | `nests(children in component)` (MO-11i), or a host declaration (MO-14f) |
 | | `forwards` (MO-11g), `joins(…)` (MO-11i), `methods(…)`, `trusted` (MO-8j) | `pure`; the library's own types; `peek`; strict mode is a project's |
-| | `pending` / `fails(E)` before a declared result's plain field (MO-10f) | before its `ref` part (MO-10l) |
+| | `pending` / `fails(E)` before a declared result's plain field (MO-10f) | before its `ref` part (MO-10l); restored 2026-11-29 as MO-10m |
 | | `holds` on a field | `pending` |
 
 ## Rulings
@@ -1617,7 +1663,8 @@ signature's, the `.d.rx` notation (2026-10-26). Taken by default and open to a
 maintainer's veto: MO-1d, MO-9, MO-10, MO-11 and DV-24, MO-12, MO-13, MO-14.
 Ruled since: MO-8q and MO-8r (2026-11-22; the settlement of the one-library
 words, 2026-11-23), MO-10k (2026-11-22), MO-10l and MO-11t (2026-11-23),
-MO-11u (2026-11-24), MO-8t and MO-8u (2026-11-25), MO-8x (2026-11-28).
+MO-11u (2026-11-24), MO-8t and MO-8u (2026-11-25), MO-8x (2026-11-28), MO-10m
+(2026-11-29).
 
 Executable: S-module-1 to S-module-43, S-app-shop, S-check-3; `compiler/test/aliases.mjs` (MO-8x); the units named
 for each rule in `ref/units.ts` and `compiler/src/`; `bench/tasks` and

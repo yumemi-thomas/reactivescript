@@ -168,6 +168,14 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
     codes.add("UNVERIFIED_ROW");
     process.stdout.write(`${path.relative(process.cwd(), u.file)}:${u.line}:1 - error UNVERIFIED_ROW: ${u.message} (TY-7)\n`);
   }
+  // F3 of the final review (2026-11-29): a generated draft the program imports that says no context and nothing that waits
+  // or fails leaves the provider and boundary checks off for that library — said once per draft, as a note (the exit
+  // status is unchanged): the draft's head comment was the only place it was said
+  { const G = require("../src/generate.js"); const seenDraft = new Map();
+    for (const u of uses) { const f = path.resolve(u.file); let text; try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
+      if (!G.GENERATED_ANY.test(text)) continue;
+      const e = seenDraft.get(f) ?? { spec: u.spec, missing: G.unsaid(text), importers: [] }; e.importers.push(path.relative(process.cwd(), u.importer)); seenDraft.set(f, e); }
+    for (const [f, e] of seenDraft) if (e.missing.length) process.stdout.write(`note: ${G.unsaidNote(e.spec, path.relative(process.cwd(), f), e.missing, e.importers)}\n`); }
   // TY-6: each .d.rx against the JS module it declares
   for (const b of checkBoundaries(checker, options, { uses, named: namedDecls })) {
     errors++;

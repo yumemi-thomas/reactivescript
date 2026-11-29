@@ -1,8 +1,7 @@
 // A TanStack Query result, forwarded through child components: the list gets the data, the badge a flag, and the panel
-// the data and the status, as Solid apps pass a query down. The query's hook is src/query.js, the app's own module over the
-// library's: its `data` is an accessor there, as every value that waits where it is read is to `.rx` (09 MO-10d).
-import { QueryClientProvider } from "@tanstack/solid-query"
-import { useQuery } from "./query.js"
+// the data and the status, as Solid apps pass a query down. The hook is the library's own, as its documentation uses it:
+// its `data` waits for the first answer and throws the query's error where it is read (09 MO-10m).
+import { QueryClientProvider, useQuery } from "@tanstack/solid-query"
 import { queryClient, fetchTodos, Todo } from "./api.js"
 
 component TodoList(props: { items: Todo[] }) {

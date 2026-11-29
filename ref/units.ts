@@ -282,8 +282,7 @@ export const units: [string, () => void][] = [
       ["export pure fn f(options: { template: Component }): any renders(root, theme)\n", "renders\\(root"],
       ["export pure fn f(ref options: { queryFn: tracked () => Promise<any> }): any\n", "tracked"],
       ["export component C(props: { onCompare: tracked (v: number) => number })\n", "tracked"],
-      // withdrawn 2026-11-23 (MO-8r, Settled): a plain field's rows, wherever in the result (before a `ref` part they are MO-10l's); `renders` alone
-      ["export pure fn useQ(): { data: pending fails(Error) any; n: number }\n", "pending"],
+      // a plain part's rows below the result's record or on a tuple's item (a field of the record is MO-10m's, restored 2026-11-29; before a `ref` part they are MO-10l's); `renders` alone
       ["export pure fn useQ(): { inner: { data: fails(Error) any } }\n", "pending"],
       ["export pure fn useQ(): { inner: { data: pending ref any } }\n", "pending"],   // a `ref` below the first level is no part (MO-10b)
       ["export pure fn useQ(): [pending string, () => void]\n", "pending"],
@@ -315,6 +314,9 @@ export const units: [string, () => void][] = [
     const rec = fn("export pure fn useQuery(): { data: pending fails(Error) ref string[]; error: fails(Error) ref unknown; readonly isFetching?: pending ref boolean; refetch: () => void }\n");
     deepStrictEqual([rec.waits, rec.held], [undefined, [["data", true, ["Error"]], ["error", false, ["Error"]], ["isFetching", true, []]]]);
     deepStrictEqual(rec.ret, "{ data: string[]; error: unknown; readonly isFetching?: boolean; refetch: () => void }");
+    // MO-10m (2026-11-29): a field of the result's record that waits or fails, no accessor
+    const field = fn("export pure fn useQuery(): { data: pending fails(Error) string[]; status: string; refetch: () => void }\n");
+    deepStrictEqual([field.waits, field.held, field.ret], [undefined, [["data", true, ["Error"]]], "{ data: string[]; status: string; refetch: () => void }"]);
     const plain = fn("export pure fn createSignal(): [ref number, (v: number) => void]\n");
     deepStrictEqual([plain.waits, plain.held, plain.ret], [undefined, undefined, "[number, (v: number) => void]"]);
     // a word is one only at the head of a part (2026-11-26; `ref ` was taken out of the text wherever it stood): a string literal, a type argument and a parameter keep theirs
