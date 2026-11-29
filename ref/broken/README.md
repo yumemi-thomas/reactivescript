@@ -3,8 +3,8 @@
 When one module of a program is broken, its importer should be told once, at the right place, and stay quiet otherwise:
 not refuse every use of what it imported (a cascade), not say something untrue, not hide another module's own error. This
 suite asks every surface that reports diagnostics, like `ref/test262/` and `ref/mutants/` (a list of failures that only
-shrinks). The behaviour it holds the surfaces to is proposed in spec/09 MO-6g (a stand-in for what a broken module would
-have exported); it is not implemented, so most of this tree's answers are listed failures.
+shrinks). The behaviour it holds the surfaces to is spec/09 MO-6g (a stand-in for what a broken module would have
+exported), implemented on 2026-11-29: every cell passes and the list is empty.
 
 ```
 node ref/broken/run.mjs                    # every case on every surface (scripts/ci: `broken`)
@@ -59,12 +59,24 @@ roots missing, cascade, twice, import lines with several codes) changed fails th
 
 ## On this tree
 
-8 cases × 7 surfaces = 56; 24 pass, 32 are listed failures (each with its cause in `expected-failures.json`). Each cell is
-*diagnostics in the importers / in the other modules*, `!` a failure:
+8 cases × 7 surfaces = 56; 56 pass, `expected-failures.json` is empty (it held 32 before MO-6g). Each cell is
+*diagnostics in the importers / in the other modules*:
 
 | case | check | check-json | app | vite | ref | ls | tsc |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | clean | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
+| parse | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 |
+| check | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 |
+| not-exported | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 |
+| missing-file | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 |
+| empty-specifier | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 | 1/0 |
+| transitive-parse | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 |
+| sibling-check | 0/2 | 0/2 | 0/2 | 0/2 | 0/2 | 0/2 | 0/2 |
+
+Before MO-6g (ef258112 plus this suite), the same run: 24 pass, 32 fail —
+
+| case | check | check-json | app | vite | ref | ls | tsc |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | parse | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 2/1! | 2/1! |
 | check | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/2! | 0/2! |
 | not-exported | 4/0! | 4/0! | 4/0! | 4/0! | 4/0! | 6/0! | 6/0! |
@@ -74,16 +86,19 @@ roots missing, cascade, twice, import lines with several codes) changed fails th
 | sibling-check | 0/2 | 0/2 | 0/1! | 0/1! | 0/1! | 2/3! | 2/3! |
 
 - A module that does not parse or does not check: the command line, the builds and `ref/` leave the importer quiet (11
-  CP-8f). The editor and rx-tsc, which load each module recovering, put `NOT_EXPORTED` (untrue) and `TS2614` on the
-  importer's import line, and on its importer's too.
+  CP-8f). The editor and rx-tsc put `NOT_EXPORTED` (untrue) and `TS2614` on the importer's import line, and on its
+  importer's too — now a module the editor's parse noted an error in gives its importers no signature: its names stand in.
 - A name not exported, a file not there: the root at the import, then `UNKNOWN_COMPONENT` at each `<Thing>` on every
-  surface (the name falls back to a JavaScript import with no declaration). Values, `fn`s and actions stay quiet.
-- `from ""`: no root on any surface; `UNKNOWN_COMPONENT` at each `<Thing>`, `IO_IN_REACTIVE` at each `fmt(…)`.
-- `rxc app`, the Vite front end and `ref/` stop at the module that does not parse, and `other.rx`'s own error is not
-  reported with it.
+  surface — now one `NOT_EXPORTED` for the declaration (every name it lacks), one `MODULE_NOT_FOUND`, and stand-ins.
+- `from ""`: no root on any surface; `UNKNOWN_COMPONENT` at each `<Thing>`, `IO_IN_REACTIVE` at each `fmt(…)` — now
+  `MODULE_NOT_FOUND` at the import, and stand-ins.
+- `TS2304` beside the crate's `UNBOUND` (`check`, `sibling-check` on `ls`, `tsc`) — now dropped on the line `UNBOUND` is on.
+- `rxc app`, the Vite front end and `ref/` stopped at the module that does not parse, and `other.rx`'s own error was not
+  reported with it — now each reports what `rxc check` does (`app.rs` `check_past_broken`, `loadModulesPastBroken`).
 
-Measured on ef258112 plus this suite (the tree it is committed on), solid-js at ref/SOLID_NEXT (caba92a), Node 26.13.0: 56 of 56
-case×surface measured, 2.4 s.
+Measured on the commit that implements MO-6g (its message names the tree), solid-js at ref/SOLID_NEXT (caba92a), Node
+26.13.0: 56 of 56 case×surface measured, 3.0 s. The run before it, on the same tree less MO-6g, is its positive control: the
+same command failed 32 cells, each as the earlier table shows.
 
 **Positive controls** (each in a throwaway copy, removed after): an `rxc` with CP-8f's filter of the importers removed and
 the editor's recovering parse stopped at the first declaration it refuses, and the parse error left out of `--json` —

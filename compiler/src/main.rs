@@ -477,10 +477,17 @@ fn main() {
                     continue;
                 }
                 // CP-8f: `check` loads the program recovering, so that a module that does not parse hides no other's errors:
-                // each such module's parse error (the one a strict parse stops at), then the checker's diagnostics of the
-                // modules that import none of them, even through others (what a broken module declares is not known)
-                let loaded = if cmd == "check" { reactivescript::modules::load_modules_recovering(&abs(f), &read_disk) } else { load_modules(&abs(f), &read_disk) };
-                let set = match loaded {
+                // each such module's parse error, then the checker's diagnostics of the modules that import none of them
+                // (app::check_past_broken, which a build that stops at a broken module reports too, MO-6g)
+                let loaded = if cmd == "check" {
+                    app::check_past_broken(&abs(f), &read_disk, spa, whole, &hosts)
+                } else {
+                    load_modules(&abs(f), &read_disk).map(|set| {
+                        let checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
+                        app::PastBroken { set, broken: vec![], checked }
+                    })
+                };
+                let app::PastBroken { set, broken, checked } = match loaded {
                     Ok(s) => s,
                     Err(e) => {
                         bad += 1;
@@ -492,32 +499,15 @@ fn main() {
                         continue;
                     }
                 };
-                // a module is broken where the strict parse refuses it (some refusals, a form's word bound as a name, are made
-                // after the parse an editor's makes) or where the editor's parse noted an error
-                let strict: Vec<(&String, Option<reactivescript::parse::ParseError>)> = set.order.iter().map(|p| (p, set.sources.get(p).and_then(|src| reactivescript::parse::parse_program(src).err()))).collect();
-                let broken: Vec<&String> = strict.iter().filter(|(p, e)| e.is_some() || set.parse_errors.iter().any(|x| x.2.as_deref() == Some(p.as_str()))).map(|(p, _)| *p).collect();
-                for (p, strict) in strict.iter().filter(|(p, _)| broken.contains(p)) {
+                for e in &broken {
                     bad += 1;
-                    let e = match strict {
-                        Some(e) => reactivescript::parse::ParseError(format!("{}: {}", p, e.0), e.1, Some(p.to_string()), e.3),
-                        None => set.parse_errors.iter().find(|e| e.2.as_deref() == Some(p.as_str())).cloned().unwrap(),
-                    };
                     if as_json {
-                        found.push(parse_error_json(f, &e));
+                        found.push(parse_error_json(f, e));
                     } else {
-                        eprintln!("{}", parse_error_text(f, &e));
+                        eprintln!("{}", parse_error_text(f, e));
                     }
                 }
-                let tainted = reactivescript::modules::importing(&set, &broken);
                 let mut ranges = serve::Diagnostics::new(&set);
-                let mut checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
-                if !broken.is_empty() {
-                    // only the program's own modules that import no broken one: a host's view (MO-14), which renders the
-                    // program's components, would report what the broken module was to declare
-                    let kept = |f: &Option<String>| f.as_ref().is_some_and(|x| set.programs.contains_key(x) && !tainted.contains(x));
-                    checked.diags.retain(|d| kept(&d.file));
-                    checked.advice.retain(|d| kept(&d.file));
-                }
                 for d in &checked.diags {
                     bad += 1;
                     if as_json {

@@ -161,6 +161,39 @@
    "what": "a fn called, and a value of the same name in a loop, are shown as they are",
    "src": "fn f(x: number): number => x + 1\nexport default component App() {\n  <p>{f(1)}</p>\n  <ul>{for sum in [1, 2] { <li>{sum}</li> }}</ul>\n}\n",
    "want": []
+  },
+  {
+   "id": "F5",
+   "what": "an import from \"\": said at the import, its names stand in",
+   "src": "import { Thing, fmt } from \"\"\nexport default component App() {\n  <Thing />\n  <Thing />\n  <p>{fmt(1)}</p>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
+  },
+  {
+   "id": "F6b",
+   "what": "an import inside a component's body",
+   "src": "export default component App() {\nimport { Thing } from \"./thing.rx\"\n  <Thing n={1} />\n  <Thing n={2} />\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F6c",
+   "what": "an import of a module that is not there: said once, its names stand in",
+   "src": "import { Thing, fmt, bump } from \"./nothere.rx\"\nexport default component App() {\n  <Thing n={1} />\n  <Thing.Part />\n  <p>{fmt(1)}</p>\n  <button onClick={() => { bump() }}>b</button>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
   }
  ]
 }

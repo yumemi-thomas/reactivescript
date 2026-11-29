@@ -4023,6 +4023,9 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if !looks_like_decl(c) {
                 break;
             }
+            if c.starts_with("import ") {
+                return c.fail(IMPORT_IN_BLOCK);
+            }
             decls.extend(parse_decls1(c)?);
             c.ws(true);
             c.eat(";");
@@ -5305,6 +5308,9 @@ fn parse_control(c: &mut Cursor) -> R<Option<Markup>> {
     }
     Ok(None)
 }
+/// MO-1: an import is the module's — in a block it was read as a declaration no loader resolves, bound as a JS import with
+/// no declaration, and each use of its names was refused instead (ref/mutants F6). The same words in `ref/src/parse.ts`.
+const IMPORT_IN_BLOCK: &str = "an import is the module's: it is written at the top level, with the module's other imports, and not in a block (09 MO-1) — move it above";
 /// A reactive block body: declarations, then markup, up to the closing `}` (03).
 fn parse_block_body(c: &mut Cursor) -> R<(Vec<Decl>, Vec<Markup>)> {
     let mut decls = vec![];
@@ -5312,6 +5318,9 @@ fn parse_block_body(c: &mut Cursor) -> R<(Vec<Decl>, Vec<Markup>)> {
         c.ws(true);
         if !looks_like_decl(c) {
             break;
+        }
+        if c.starts_with("import ") {
+            return c.fail(IMPORT_IN_BLOCK);
         }
         decls.extend(parse_decls1(c)?);
         c.ws(true);

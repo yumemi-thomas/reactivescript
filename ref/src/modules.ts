@@ -160,6 +160,27 @@ export function hostProgram(src: string, ds: JsDecl[], name: string): { rx: stri
 /** Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or undefined when there is none.
  *  MO-14: with a host declaration at or above the entry's folder, the program that stands for the host's view is loaded
  *  beside it (`host`), with the modules it imports (`hosted`) and the components it places (`placed`). */
+/** CP-8f, MO-6g: a program loaded past the modules that do not parse, as the crate's `rxc check` and its builds load it
+ *  (app.rs `check_past_broken`): each module whose parse fails is left out — its importers bind stand-ins for what it was
+ *  to give — and its error kept, until the program loads. The entry's own parse error is thrown, as it was. */
+export function loadModulesPastBroken(entry: string, read: (path: string) => string | undefined, conformance = false): { set: ModuleSet; broken: ParseError[] } {
+  const hidden = new Map<string, ParseError>();
+  for (;;) {
+    try { return { set: loadModules(entry, p => hidden.has(p) ? undefined : read(p), conformance), broken: [...hidden.values()] }; }
+    catch (e) { const f = (e as { file?: string }).file; if (!(e instanceof ParseError) || f === undefined || f === entry || hidden.has(f)) throw e; hidden.set(f, e); }
+  }
+}
+/** CP-8f: the modules of `set` that are among `of` or import one of them, directly or through others (the crate's `importing`). */
+export function importing(set: ModuleSet, of: string[]): Set<string> {
+  const out = new Set(of);
+  for (let more = true; more;) {
+    more = false;
+    for (const [p, prog] of set.programs) if (!out.has(p) && prog.decls.some(d => d.k === "import" && (out.has(d.resolved ?? "") || (d.resolved === undefined && of.includes(joinPath(p, d.from)))))) { out.add(p); more = true; }
+  }
+  return out;
+}
+/** MO-6g: what an import from `""` is told (the same words in the crate's modules.rs). */
+const EMPTY_SPECIFIER = "an import from \"\" names no module: write the module's path (`\"./lib.rx\"`) or the package's name";
 export function loadModules(entry: string, read: (path: string) => string | undefined, conformance = false): ModuleSet {
   const set = loadProgram(entry, read, conformance);
   const dirs = entry.split("/").slice(0, -1); const lo = entry.startsWith("/") ? 1 : 0; let file: string | undefined; let src: string | undefined; const top = projectTop(dirs, lo, read);
@@ -235,9 +256,10 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
     const src = read(path);
     if (src === undefined) return;                                    // reported at the import that names it
     let p: Program;
-    try { p = parseProgram(src); } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${path}: ${e.message}`), { code: e.code }); throw e; }
+    try { p = parseProgram(src); } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${path}: ${e.message}`), { code: e.code, file: path }); throw e; }
     programs.set(path, p); state.set(path, "busy");
     for (const d of p.decls) {
+      if (d.k === "import" && d.from === "") { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, file: path, msg: EMPTY_SPECIFIER }); delete d.prelude; continue; }   // MO-6g: "" names no module — said at the import, its names stand in (ref/mutants F5: read as a package with no declaration, each use was refused)
       if (d.k === "import" && d.prelude && PRELUDE_FILES.some(x => read(joinPath(path, d.from + x)) !== undefined)) delete d.prelude;   // a module of the program's own, by that name
       const pkgDts = d.k === "import" && !isRx(d.from) && !d.from.startsWith(".") && !d.from.startsWith("/") ? declarationFor(path, d.from, read) : undefined;   // MO-8k, MO-10c
       if (d.k === "import" && !isRx(d.from) && (d.from.startsWith(".") || pkgDts)) {             // MO-8: a JS module with a declaration file beside it

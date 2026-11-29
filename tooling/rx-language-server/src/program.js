@@ -73,6 +73,9 @@ function placed(d) {
   const { map, lines } = maps.get(m);
   for (const [s, e] of map.toSourceRange(d.start, d.start + d.length, true, data => !!data.verification)) {
     const at = position(lines, s);
+    // a name nothing binds is the crate's UNBOUND, on its line: TypeScript's "cannot find name" there is the same mistake said
+    // twice (MO-6g, ref/broken: one diagnostic, at its place)
+    if ((d.code === 2304 || d.code === 2552) && (a.result.diagnostics ?? []).some(x => x.code === "UNBOUND" && x.line === at.line)) return undefined;
     return { ...d, file: m, start: s, length: e - s, line: at.line, column: at.column, end: position(lines, e), related };
   }
   return undefined;

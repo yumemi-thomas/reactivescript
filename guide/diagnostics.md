@@ -2299,6 +2299,28 @@ export default component App() {
 }
 ```
 
+### FN_SHOWN
+
+A function is shown as a child (03 RG-4e): `{f}`, where `f` is a `fn` the program declares or a function of the language
+(`sum`, `len`, `str`). Solid calls a function child as an accessor, with no argument, so the page would show what `f()`
+answers — or fail. Call it with what it takes.
+
+```rx before
+fn total(xs: number[]): number => sum(xs)
+export default component App() {
+  source xs: number[] := [1, 2]
+  <p>{total}</p>
+}
+```
+
+```rx after
+fn total(xs: number[]): number => sum(xs)
+export default component App() {
+  source xs: number[] := [1, 2]
+  <p>{total(xs)}</p>
+}
+```
+
 ### TOP_LEVEL_MARKUP
 
 A module is declarations (MO-1c). The app's view is a component: `export default component App() { … }`.

@@ -941,9 +941,23 @@ impl Proj<'_> {
         for n in names.iter().filter(|n| in_prelude(d, &n.name, self.set.conformance)) {
             self.used.insert(if n.name == n.alias { n.name.clone() } else { format!("{} as {}", n.name, n.alias) });
         }
-        let rest: Vec<&ImportName> = names.iter().filter(|n| !in_prelude(d, &n.name, self.set.conformance)).collect();
+        let mut rest: Vec<&ImportName> = names.iter().filter(|n| !in_prelude(d, &n.name, self.set.conformance)).collect();
         if rest.is_empty() {
             return;
+        }
+        // MO-6g: a name the import cannot give is a stand-in, `any` to TypeScript (the mistake is the checker's to say, once,
+        // at the import: TS2307, TS2614, TS2724 were said beside it); an import left with no name is not written
+        let gone = self.standins(d, &rest);
+        if !gone.is_empty() {
+            let mut at = sp.start as usize;
+            for n in rest.iter().filter(|n| gone.contains(&n.name)) {
+                let c = Code::of(ind).t("declare const ").c(self.name(&n.alias, sp, &mut at)).t(": any;");
+                self.w.emit(c, *line);
+            }
+            rest.retain(|n| !gone.contains(&n.name));
+            if rest.is_empty() {
+                return;
+            }
         }
         if let Some(dp) = declared {
             for n in &rest {
@@ -1017,6 +1031,41 @@ impl Proj<'_> {
         if let Some(a) = again {
             self.w.emit(Code::of(&a).t(&q).t(";"), *line);
         }
+    }
+    /// MO-6g: the names of an import that it cannot give — from `""`, from an `.rx` module that is not there or does not
+    /// parse (an editor's load, CP-8e), or that the module (or a JS module's declaration) does not export.
+    fn standins(&self, d: &Decl, names: &[&ImportName]) -> HashSet<String> {
+        let Decl::Import { from, resolved, declared, .. } = d else { return HashSet::new() };
+        let all = || names.iter().map(|n| n.name.clone()).collect();
+        if from.is_empty() {
+            return all();
+        }
+        let given: HashSet<String> = if let Some(r) = resolved.as_ref().filter(|_| crate::modules::is_rx(from)) {
+            if self.set.parse_errors.iter().any(|e| e.2.as_deref() == Some(r.as_str())) {
+                return all();
+            }
+            if let Some(p) = self.set.programs.get(r) {
+                p.decls
+                    .iter()
+                    .flat_map(|x| match x {
+                        Decl::Import { names, reexport: true, .. } => names.iter().map(|n| n.alias.clone()).collect::<Vec<_>>(),
+                        Decl::Component { is_default: true, name, .. } => vec!["default".to_string(), name.clone()],
+                        _ if x.exported() => x.name().into_iter().map(String::from).collect(),
+                        _ => vec![],
+                    })
+                    .collect()
+            } else if let Some(sig) = self.set.signatures.get(r) {
+                sig.exports.keys().cloned().collect()
+            } else {
+                return all();
+            }
+        } else if let Some(ds) = declared.as_ref().filter(|dp| !crate::parse::is_generated(dp)).and_then(|dp| self.set.declarations.get(dp)) {
+            // (MO-8l: a name a generated draft has no row for is an undeclared import, `any` already — not a missing one)
+            names.iter().filter(|n| ds.iter().any(|y| y.name() == n.name || y.name().starts_with(&format!("{}.", n.name)))).map(|n| n.name.clone()).collect()
+        } else {
+            return HashSet::new();
+        };
+        names.iter().filter(|n| !given.contains(&n.name)).map(|n| n.name.clone()).collect()
     }
     /// A JS import's module, from the program's root (where the stubs are written).
     fn mod_path(&self, from: &str) -> String {

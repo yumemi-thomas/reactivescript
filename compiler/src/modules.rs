@@ -471,6 +471,13 @@ impl Loader<'_> {
         self.state.insert(path.to_string(), State::Busy);
         for d in p.decls.iter_mut() {
             let Decl::Import { from, line, resolved, prelude, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            if from.is_empty() {
+                // MO-6g: `""` names no module — said at the import, and its names stand in (it was read as a package with no
+                // declaration, and each use of what it imported was refused instead: ref/mutants F5)
+                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: EMPTY_SPECIFIER.into() });
+                *prelude = false;
+                continue;
+            }
             if *prelude {
                 // a module of the program's own, by that name
                 *prelude = !crate::names::PRELUDE_FILES.iter().any(|x| (self.read)(&join_path(path, &format!("{from}{x}"))).is_some());
@@ -801,6 +808,8 @@ pub fn name_methods(p: &mut Program, declarations: &IndexMap<String, Vec<JsDecl>
     }
 }
 
+/// MO-6g: what an import from `""` is told (the same words in `ref/src/modules.ts`).
+pub const EMPTY_SPECIFIER: &str = "an import from \"\" names no module: write the module's path (`\"./lib.rx\"`) or the package's name";
 /// Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or `None` when there is none.
 pub fn load_modules(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
     load(entry, read, false, false)

@@ -1092,7 +1092,7 @@ function parseDecl(c: Cursor): Decl {
     if (c.eat("=>")) { c.ws(); return { k: "fn", name, params, decls: [], tail: parseExpr(c), line, ret, ...(tparams ? { tparams } : {}) }; }
     c.expect("{");
     const decls: Decl[] = [];
-    for (;;) { c.ws(); if (!looksLikeDecl(c)) break; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); }
+    for (;;) { c.ws(); if (!looksLikeDecl(c)) break; if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK); decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); }
     c.ws(); const tail = parseExpr(c); c.ws(); c.expect("}");
     return { k: "fn", name, params, decls, tail, line, ret, ...(tparams ? { tparams } : {}) };
   }
@@ -1876,10 +1876,13 @@ function parseBlockBody(c: Cursor): { decls: Decl[]; body: Markup[] } {
   for (;;) {
     c.ws();
     if (!looksLikeDecl(c)) break;
+    if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK);
     decls.push(...parseDecls1(c)); c.ws(); c.eat(";");
   }
   return { decls, body: parseMarkup(c, "}") };
 }
+/** MO-1: an import is the module's — in a block it was read as a declaration no loader resolves (ref/mutants F6). The same words in the crate's parse.rs. */
+const IMPORT_IN_BLOCK = "an import is the module's: it is written at the top level, with the module's other imports, and not in a block (09 MO-1) — move it above";
 function looksLikeDecl(c: Cursor) {
   const save = c.i; c.ws();
   const r = destructuringAhead(c) || c.startsWith("source ") || c.startsWith("effect") || c.startsWith("fn ") || c.startsWith("component ") || c.startsWith("deferred ") || c.startsWith("action ") || c.startsWith("provide ") || c.startsWith("context ") || c.startsWith("import ") || c.startsWith("export ") || c.startsWith("type ") || c.startsWith("interface ") || /^error\s+[A-Z]/.test(c.src.slice(c.i)) || /^server\s+(fn|action)\b/.test(c.src.slice(c.i)) ||

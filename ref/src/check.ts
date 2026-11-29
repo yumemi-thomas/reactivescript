@@ -358,6 +358,7 @@ type Sym = {
   gives?: string[];                    // MO-12c: the JS contexts a declared factory's component provides to what it renders
   generated?: string;                  // MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
   makes?: boolean;                     // MO-8l: …whose row says itself that a call makes something
+  standin?: boolean;                   // MO-6g: a name an import cannot give (its module not there or not parsed, the specifier "", the name not exported): every use accepts it, so the mistake is said once, at the import
   undeclared?: string;                 // MO-8k: a JS import with no declaration in any of the four places: its specifier
   pureFn?: boolean;                    // MO-11g: a JS fn declared or imported `pure` that makes nothing: among a factory's arguments it hands the components it is given on
   drafts?: [number, number[]][];       // MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
@@ -1290,6 +1291,7 @@ class Checker {
           } }
         if (d.resolved) this.importRx(d, env);                                                                    // MO-1/MO-3: an .rx module's signature
         else if (d.declared) this.importDeclared(d, env);                                                         // MO-8: a JS module's declaration file
+        else if (d.from === "") for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true });   // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
         else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5
         for (const { alias } of d.names) { const s = env.vars.get(alias); if (s) this.importSyms.add(s); }
         continue;
@@ -1385,11 +1387,12 @@ class Checker {
   private importRx(d: Extract<Decl, { k: "import" }>, env: Env) {
     const sig = this.opts.sigs?.get(d.resolved!);
     if (d.fails) this.err("IMPORT_ROW_MISMATCH", "MO-4", `\`fails\` asserts rows at the JS boundary; ${d.from} is .rx and its rows are its signature's`);
+    const missing: string[] = [];
     for (const { name, alias } of d.names) {
-      const base: Sym = { kind: "import", name: alias, region: env.region, line: d.line };
+      const base: Sym = { kind: "import", name: alias, region: env.region, line: d.line, standin: true };   // MO-6g: what the import cannot give stands in
       const x = sig?.exports.get(name);
       if (!sig) { this.bind(env, alias, base); continue; }                                      // the module was not found or not checked (reported there)
-      if (!x) { this.err("NOT_EXPORTED", "MO-6", `${d.from} does not export ${name === "default" ? "a default" : name}`); this.bind(env, alias, base); continue; }
+      if (!x) { missing.push(name === "default" ? "a default" : name); this.bind(env, alias, base); continue; }   // said once below, for the whole declaration
       if (x.kind === "type") continue;                                                      // a type name: text to the checker (07 §2), nothing to bind
       const rowsOf = (r: string[]) => () => new Set(r);
       const failsOf = (f: string[]) => () => ({ cls: new Set(f), props: [] as PropRef[] });
@@ -1409,6 +1412,7 @@ class Checker {
       if (d.pure && sym.io) this.err("IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
       this.bind(env, alias, sym);
     }
+    if (missing.length) this.err("NOT_EXPORTED", "MO-6", `${d.from} does not export ${missing.join(", ")}`);   // MO-6g: once a declaration
   }
   /** RG-7: the context a `provide`/`use` names — lexically, like any name. */
   private ctxOf(name: string, env: Env): Sym | undefined {
@@ -1459,6 +1463,7 @@ class Checker {
       if (instance(x, d.declared!, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
       this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
+    const missing: string[] = [];
     for (const { name, alias } of d.names) {
       const x = decls.find(y => y.name === name);
       // MO-11q: `export component Dialog.Root(…)`: the import's members, each a component named as it is written (`<Dialog.Root>`)
@@ -1466,7 +1471,7 @@ class Checker {
       for (const m of members) bindComp(m, alias + m.name.slice(name.length));
       if (!x && members.length) { this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: false, rejects: new Set(["Error"]) }); continue; }   // the object itself: a value
       if (generated && (!x || x.kind === "context")) { this.bind(env, alias, unsaid(alias)); continue; }   // MO-8l: a name the draft has no row for
-      if (!x) { this.err("NOT_EXPORTED", "MO-8", `${file} declares no export ${name} (declare it, or it is not ${d.from}'s)`); this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: true }); continue; }
+      if (!x) { missing.push(name); this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true }); continue; }   // MO-6g: said once below; the name stands in
       if (x.kind === "type" || x.kind === "context") continue;   // MO-12a: a JS context is named only by its declaration file's rows
       if (x.kind === "value") { this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: false, rejects: new Set(["Error"]), ...(generated && d.side ? { side: d.side } : {}), ...(stated ? { pureFn: true } : x.type !== undefined ? { constTy: x.type } : {}) });   // MO-8g: a value, read as any import, never io
         for (const m of decls) if (m.kind === "fn" && m.name.startsWith(name + ".")) bindFn(m, alias + m.name.slice(name.length), m.name, false);   // MO-8t: `export fn toaster.show(…)`, a method of the value, a fn named as it is written
@@ -1477,6 +1482,7 @@ class Checker {
       // MO-8t: `export fn toast.success(…)` — the fn's own methods, each a fn named as it is written
       for (const m of decls) if (m.kind === "fn" && m.name.startsWith(name + ".")) bindFn(m, alias + m.name.slice(name.length), m.name, false);
     }
+    if (missing.length) this.err("NOT_EXPORTED", "MO-8", `${file} declares no export ${missing.join(", ")} (declare it, or it is not ${d.from}'s)`);   // MO-6g: once a declaration
   }
   /** CN-3d: `e` can have no value on the first load: it awaits without a first paint, here or in an equation it reads,
    *  counting only what the first load surely asks (a question behind a condition, `c ? null : await f()`, `c && await
@@ -3633,7 +3639,8 @@ class Checker {
           for (const a of m.attrs) if (a.name === "ref") for (const x of a.e.k === "arr" ? a.e.items : [a.e]) this.refCalls.add(x);
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
-            if (!s || s.kind !== "comp") { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
+            const standin = !!env.lookup(m.tag.split(".")[0])?.standin;   // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
+            if ((!s || s.kind !== "comp") && !standin) { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
             // MO-10f (2026-11-22): a result with held fields, or a record of them, is given whole to a prop whose type says
             // those fields hold or fail (at least as the result's do): the component reads them as such, each read checked
             { const ph = s?.compRegion ? this.propHeld.get(s.compRegion) : undefined;

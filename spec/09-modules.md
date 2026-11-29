@@ -202,62 +202,58 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   is `MODULE_CYCLE`. bench `rx-package` (a kit entry: an `.rx` app against
   the shipped `.d.rx` and the source alike, served and hydrated; a `.tsx`
   app in the browser and on the server; its types).
-- **MO-6g (A broken module's stand-in; proposed 2026-11-29, not
-  implemented).** *What is.* `ref/broken/` asks every surface what the
-  importer of a broken module is told (eight cases × seven surfaces: `rxc
-  check`, `--json`, `rxc app`, the Vite front end, `ref/`'s checker, the
-  language server, rx-tsc; the table and the counts are its README's). A
-  module that does not parse, or has a checker error, leaves its importer
-  quiet on the command line, in the builds and in `ref/` (11 CP-8f: an
-  importer of a broken module is not checked). Everything else cascades or
-  says something untrue:
-  - *A name the module does not export, a file that is not there*: the
-    root is reported where it is (`NOT_EXPORTED`, `MODULE_NOT_FOUND` at the
-    import), and then the name is bound as a JavaScript module's import
-    with no declaration, so each `<Thing>` is `UNKNOWN_COMPONENT` too —
-    once a use, on every surface (ref/mutants F6). An imported value, `fn`
-    or action is quiet: it is `any` to the checker.
-  - *`import { Thing, fmt } from ""`*: no diagnostic at the import on any
-    surface; the specifier is read as a package without a declaration, so
-    each `<Thing>` is `UNKNOWN_COMPONENT` and each `fmt(…)` in markup
-    `IO_IN_REACTIVE` (an undeclared JavaScript function is io) — ref/mutants
-    F5, where one module of `examples/` gets 32.
-  - *In the editor and rx-tsc*, which load each module recovering (CP-8e),
-    a module that does not parse has unknown exports: its importer's
-    import line gets `NOT_EXPORTED` (untrue: the name is exported, the
-    module does not parse) and TypeScript's `TS2614` (the module's
-    projection is empty) — and so does the importer of the importer, whose
-    module does parse. TypeScript adds `TS2307`, `TS2614`, `TS2724` at the
-    imports above, and its `TS2304` beside the crate's `UNBOUND` at a
-    checker error: one mistake, two diagnostics, at its place.
-  - *A second module's own error*: `rxc app`, the Vite front end and
-    `ref/` stop at the module that does not parse, so a checker error in a
-    module that imports none of it is not reported with it (`rxc check`
-    reports both, CP-8f).
+- **MO-6g (A broken module's stand-in; 2026-11-29).** An import that
+  cannot give its names — its module is not there, does not parse, the
+  specifier is `""` — and an imported name the module (or a JS module's
+  declaration) does not export bind a **stand-in**: a binding of unknown
+  type that every use accepts as what the use asks of it — a component of
+  any props and children that holds no context (`<Thing>`, and a member of
+  it, `<Thing.Part>`), a value that is not io, a `fn` or an action callable
+  anywhere, with no rows. No use of it is refused (`UNKNOWN_COMPONENT`,
+  `IO_IN_REACTIVE`, `CONTEXT_NOT_FOUND` and the rest are not asked of it),
+  and the projection declares it `declare const Thing: any;` in place of the
+  import (an import left with no name is not written), so TypeScript says
+  nothing at the import or the uses. The importer is told **at most one
+  thing per import declaration**, at the import:
+  - `NOT_EXPORTED`, once for the declaration, naming every name it lacks
+    (`./lib.rx does not export Thing, fmt`; it was once a name, then
+    `UNKNOWN_COMPONENT` at each `<Thing>`, ref/mutants F6);
+  - `MODULE_NOT_FOUND` for a file that is not there (then each `<Thing>` was
+    `UNKNOWN_COMPONENT`), and for `""`, which names no module (it was read as
+    a package without a declaration: each `<Thing>` `UNKNOWN_COMPONENT`, each
+    `fmt(…)` in markup `IO_IN_REACTIVE` — 32 diagnostics for one module of
+    `examples/`, ref/mutants F5);
+  - nothing for a module that does not parse or does not check: its own
+    error is printed where it is, and the command line, the builds and
+    `ref/` do not check its importers (11 CP-8f). The editor and rx-tsc, which
+    load each module recovering (CP-8e), check the importer: a module the
+    editor's parse noted an error in gives its importers no signature, so
+    every name of it stands in, and nothing is said there — never
+    `NOT_EXPORTED` of a name the module declares, never `TS2614`. *Taken
+    (2026-11-29):* the pointer line the proposal allowed (`./lib.rx does not
+    parse (lib.rx:3)`) is not written: the root is in the problems list
+    beside it, and a line that repeats it is a second diagnostic of one
+    mistake.
 
-  *Proposed.* An import that cannot give its names — its module does not
-  parse, is not there, or the specifier is `""` — and an imported name the
-  module does not export bind a **stand-in**: a binding of unknown type that
-  every use accepts as what the use asks of it (a component that takes any
-  props and children and holds no context, a value that is not io, a `fn`
-  or action callable anywhere, with no rows). So no use of it is refused
-  (`UNKNOWN_COMPONENT`, `IO_IN_REACTIVE`, `CONTEXT_NOT_FOUND`,
-  `REACTIVE_WRITE_IN_OWNED_SCOPE` and the rest are not asked of it), and the
-  projection declares it `any` (TypeScript reports nothing at its import or
-  its uses). The importer gets **at most one diagnostic per import
-  declaration**, at the import: `NOT_EXPORTED` or `MODULE_NOT_FOUND` where
-  the mistake is the importer's (one per declaration, naming every name,
-  not one per name), `MODULE_NOT_FOUND` for `""` (it is no specifier), and
-  for a module that does not parse or does not check, either nothing (the
-  root is printed beside it: what `rxc check` does) or, where the importer
-  is shown alone (the editor's document, rx-tsc's file), one line that says
-  the module is broken and where (`./lib.rx does not parse (lib.rx:3)`) —
-  never `NOT_EXPORTED`. Only a direct import: the importer of a module that
-  parses says nothing about what that module imports. Every surface gives
-  the same (the editor and rx-tsc may add the one pointer line), and a
-  build that stops reports what `rxc check` would (every module's root,
-  CP-8f) before it stops. `ref/broken/` holds it: each listed failure is
-  one of the above, and the list only shrinks.
+  An `import` written inside a block (a component's body, a `fn`'s) is a
+  parse error at it: an import is the module's (MO-1); it was read as a
+  declaration no loader resolves and refused at each use (ref/mutants F6).
+  The editor and rx-tsc drop TypeScript's `TS2304`/`TS2552` ("cannot find
+  name") on a line where the crate says `UNBOUND`: one mistake, one
+  diagnostic. A build that stops at a module that does not parse reports
+  what `rxc check` reports — each broken module's parse error, then the
+  checker's diagnostics of the modules that import none of them — on `rxc
+  app`, the Node-API build the Vite front end calls (`app.rs`
+  `check_past_broken`, which `rxc check` calls too) and `ref/`
+  (`loadModulesPastBroken`, which `bench/ref-check.ts` calls where the
+  module that does not parse is not the entry): a sibling's own error was not
+  reported with the first. *Not covered:* a stand-in's type is `any` to the
+  checker as to TypeScript, so what the importer does with it is checked
+  again only once the module gives the name. `ref/broken/` holds it on every
+  surface (eight cases × seven: `rxc check`, `--json`, `rxc app`, the Vite
+  front end, `ref/`'s checker, the language server, rx-tsc): 56 of 56 pass,
+  and its list of failures is empty (it was 32); `ref/mutants/findings.json`
+  holds F5 and F6's single-module shapes for both checkers.
 
   *What it takes, in both implementations.* The binding:
   `compiler/src/check.rs` (the `Decl::Import` arm: `NOT_EXPORTED` binds

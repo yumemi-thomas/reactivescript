@@ -138,6 +138,39 @@ fn pick_records(set: &mut crate::modules::ModuleSet, pick: &[String]) -> Result<
 
 /// `app_dev`, with `pick`: a route-only module of the entry (`pick_records`).
 #[allow(clippy::too_many_arguments)]
+/// CP-8f, MO-6g: a program checked past the modules that do not parse — `rxc check`'s, and a build's that stops at one: each
+/// broken module's parse error (the one a strict parse stops at, or the editor's parse's first), then the checker's
+/// diagnostics of the modules that import none of them, even through others (what a broken module declares is not known).
+pub struct PastBroken {
+    pub set: crate::modules::ModuleSet,
+    pub broken: Vec<crate::parse::ParseError>,
+    pub checked: crate::check::Checked,
+}
+pub fn check_past_broken(entry: &str, read: &dyn Fn(&str) -> Option<String>, spa: bool, whole: bool, hosts: &[String]) -> Result<PastBroken, crate::parse::ParseError> {
+    let set = crate::modules::load_modules_recovering(entry, read)?;
+    // a module is broken where the strict parse refuses it (some refusals, a form's word bound as a name, are made after the
+    // parse an editor's makes) or where the editor's parse noted an error
+    let strict: Vec<(&String, Option<crate::parse::ParseError>)> = set.order.iter().map(|p| (p, set.sources.get(p).and_then(|src| crate::parse::parse_program(src).err()))).collect();
+    let paths: Vec<&String> = strict.iter().filter(|(p, e)| e.is_some() || set.parse_errors.iter().any(|x| x.2.as_deref() == Some(p.as_str()))).map(|(p, _)| *p).collect();
+    let broken = strict
+        .iter()
+        .filter(|(p, _)| paths.contains(p))
+        .map(|(p, e)| match e {
+            Some(e) => crate::parse::ParseError(format!("{}: {}", p, e.0), e.1, Some(p.to_string()), e.3),
+            None => set.parse_errors.iter().find(|e| e.2.as_deref() == Some(p.as_str())).cloned().unwrap(),
+        })
+        .collect();
+    let tainted = crate::modules::importing(&set, &paths);
+    let mut checked = crate::check::check_modules_hosts(&set, spa, whole, &crate::modules::hosts_as_keys(&set, hosts));
+    if !paths.is_empty() {
+        // only the program's own modules that import no broken one: a host's view (MO-14), which renders the program's
+        // components, would report what the broken module was to declare
+        let kept = |f: &Option<String>| f.as_ref().is_some_and(|x| set.programs.contains_key(x) && !tainted.contains(x));
+        checked.diags.retain(|d| kept(&d.file));
+        checked.advice.retain(|d| kept(&d.file));
+    }
+    Ok(PastBroken { set, broken, checked })
+}
 pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, library: bool, whole: bool, hosts: &[String], unchecked: bool, dev: Option<&str>, pick: &[String]) -> String {
     // module keys are POSIX paths (`modules::join_path`); Windows takes `D:/a/b.rx` as it takes `D:\a\b.rx`
     let entry = &entry.replace('\\', "/");
@@ -158,13 +191,22 @@ pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, libra
         let mut set = match load_modules(entry, &read_noting) {
             Ok(s) => s,
             Err(e) => {
-                // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
-                let file = e.2.clone().unwrap_or_else(|| entry.to_string());
-                let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
-                d.msg = Some(crate::serve::parse_message(&e).to_string());
+                // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names) — each broken
+                // module's, and what the checker says of the modules that import none of them, as `rxc check` reports them
+                // (MO-6g: the build stopped at the first, and a sibling's own error was not said with it)
+                let past = check_past_broken(entry, &read_noting, spa, whole, hosts).ok().filter(|p| !p.broken.is_empty());
+                let parse_errors = past.as_ref().map_or_else(|| vec![e], |p| p.broken.clone());
                 j.key("diagnostics");
                 j.arr();
-                d.write(&mut j);
+                for e in &parse_errors {
+                    let file = e.2.clone().unwrap_or_else(|| entry.to_string());
+                    let mut d = crate::serve::parse_error_in(&file, e, read_disk(&file).as_deref());
+                    d.msg = Some(crate::serve::parse_message(e).to_string());
+                    d.write(&mut j);
+                }
+                if let Some(p) = &past {
+                    p.checked.diags.iter().for_each(|d| d.write(&mut j, Some(&p.set.entry)));
+                }
                 return j.end();
             }
         };

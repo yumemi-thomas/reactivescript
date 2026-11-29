@@ -310,6 +310,10 @@ struct Sym<'a> {
     foreign: Option<FShape>,
     /// RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
     via_field: bool,
+    /// MO-6g: a name an import cannot give — its module is not there or does not parse, the specifier is `""`, or the module
+    /// does not export it: every use accepts it as what the use asks (a component of any props, a value, a function callable
+    /// anywhere), so the one mistake is said once, at the import
+    standin: bool,
     /// E-5a: a `for` row's binding — the list it is a row of
     row_of: Option<(&'a Expr, EId)>,
     /// MO-10l: a JS fn's result parts — `ref` items of its tuple, `ref` fields of its record — that wait or fail where
@@ -454,6 +458,7 @@ impl<'a> Sym<'a> {
             decl_env: None,
             foreign: None,
             via_field: false,
+            standin: false,
             row_of: None,
             held: vec![],
             waits: None,
@@ -3026,7 +3031,11 @@ fn check_modules_judged(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String
         diags.extend(r.diags);
         advice.extend(r.advice);
         plans.extend(r.plans);
-        sigs.insert(path.clone(), r.sig);
+        // MO-6g: what a module that does not parse exports is not known (an editor's load, CP-8e, reads what it could): its
+        // importers bind stand-ins, and are told nothing that is not so (`NOT_EXPORTED` of a name it does declare)
+        if !set.parse_errors.iter().any(|e| e.2.as_deref() == Some(path.as_str())) {
+            sigs.insert(path.clone(), r.sig);
+        }
         models.insert(path.clone(), r.model);
         facts.push((path.clone(), r.peeks));
     }
@@ -3861,6 +3870,16 @@ impl<'a> Checker<'a> {
                 }
             }
             match d {
+                Decl::Import { names, line, from, .. } if from.is_empty() => {
+                    // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
+                    for n in names {
+                        let mut s = Sym::new(SymKind::Import, &n.alias, region, *line as i64);
+                        s.standin = true;
+                        let s = self.bind(env, &n.alias, s);
+                        self.import_syms.insert(s);
+                    }
+                    continue;
+                }
                 Decl::Import { names, pure, fails, side, line, from, .. } => {
                     for n in names {
                         let mut s = Sym::new(SymKind::Import, &n.alias, region, *line as i64);
@@ -4164,15 +4183,22 @@ impl<'a> Checker<'a> {
         if fails.is_some() {
             self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("`fails` asserts rows at the JS boundary; {} is .rx and its rows are its signature's", from));
         }
+        let mut missing: Vec<String> = vec![];
         for ImportName { name, alias } in names {
-            let base = || Sym::new(SymKind::Import, alias, region, line);
+            // MO-6g: what the import cannot give stands in — the module not found, not checked or not parsed (said where it
+            // is), or the name not among its exports (said once below, for the whole declaration)
+            let standin = || {
+                let mut s = Sym::new(SymKind::Import, alias, region, line);
+                s.standin = true;
+                s
+            };
             let Some(sig) = sig else {
-                self.bind(env, alias, base());
+                self.bind(env, alias, standin());
                 continue;
             };
             let Some(x) = sig.exports.get(name) else {
-                self.err("NOT_EXPORTED", "MO-6", format!("{} does not export {}", from, if name == "default" { "a default".to_string() } else { name.clone() }));
-                self.bind(env, alias, base());
+                missing.push(if name == "default" { "a default".to_string() } else { name.clone() });
+                self.bind(env, alias, standin());
                 continue;
             };
             let set = |v: &Vec<String>| -> IndexSet<String> { v.iter().cloned().collect() };
@@ -4249,6 +4275,9 @@ impl<'a> Checker<'a> {
                 self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("{} is io in {}'s signature; `pure` cannot lower an .rx row", name, from));
             }
             self.bind(env, alias, sym);
+        }
+        if !missing.is_empty() {
+            self.err("NOT_EXPORTED", "MO-6", format!("{} does not export {}", from, missing.join(", "))); // MO-6g: once a declaration
         }
     }
     /// RG-7: the context a `provide`/`use` names — lexically, like any name.
@@ -4362,6 +4391,7 @@ impl<'a> Checker<'a> {
         // MO-8t: `export fn toaster.show(…)`, `export fn toast.success(…)` — the methods a declaration gives rows, each a fn
         // named as it is written, bound after its object
         let mut items: Vec<(String, String, bool)> = vec![];
+        let mut missing: Vec<String> = vec![];
         for ImportName { name, alias } in names {
             items.push((name.clone(), alias.clone(), true));
             let prefix = format!("{name}.");
@@ -4396,9 +4426,9 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let Some(x) = x else {
-                self.err("NOT_EXPORTED", "MO-8", format!("{} declares no export {} (declare it, or it is not {}'s)", file, name, from));
+                missing.push(name.clone()); // MO-6g: said once below; the name stands in
                 let mut s = Sym::new(SymKind::Import, alias, region, line);
-                s.io = true;
+                s.standin = true;
                 self.bind(env, alias, s);
                 continue;
             };
@@ -4494,6 +4524,9 @@ impl<'a> Checker<'a> {
                     self.bind(env, alias, s);
                 }
             }
+        }
+        if !missing.is_empty() {
+            self.err("NOT_EXPORTED", "MO-8", format!("{} declares no export {} (declare it, or it is not {}'s)", file, missing.join(", "), from)); // MO-6g: once a declaration
         }
     }
 
@@ -9837,7 +9870,9 @@ impl<'a> Checker<'a> {
                     if is_upper_tag(tag) {
                         let s = self.lookup(env, tag);
                         let is_comp = s.is_some_and(|s| self.syms[s].kind == SymKind::Comp);
-                        if !is_comp {
+                        // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
+                        let standin = self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|s| self.syms[s].standin);
+                        if !is_comp && !standin {
                             if let Some(s) = s.filter(|s| self.syms[*s].kind == SymKind::Import) {
                                 let msg = unknown_js_component(tag, self.syms[s].undeclared.as_deref());
                                 self.err("UNKNOWN_COMPONENT", "RG-4a", msg);
