@@ -289,6 +289,13 @@ fn lower_one(r: &Value) -> String {
     j.finish()
 }
 
+/// Where `rxc check` prints a diagnostic: `line:col` on its anchor (spec/99 *Where a diagnostic is*), `line` without one.
+fn where_(d: &reactivescript::check::Diagnostic) -> String {
+    match &d.at {
+        Some(a) => format!("{}:{}", d.line, a.col),
+        None => d.line.to_string(),
+    }
+}
 /// A parse error as `rxc check` prints a diagnostic: `file:line:column: error CODE [rule] message`, the message without the
 /// `file: line n:` it carries.
 fn parse_error_text(f: &str, e: &reactivescript::parse::ParseError) -> String {
@@ -419,7 +426,7 @@ fn main() {
             };
             let checked = check_modules(&set, spa);
             for d in &checked.diags {
-                eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(file), d.line, d.code, d.rule, d.msg);
+                eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(file), where_(d), d.code, d.rule, d.msg);
             }
             if !checked.diags.is_empty() {
                 std::process::exit(1);
@@ -513,7 +520,7 @@ fn main() {
                     if as_json {
                         found.push(ranges.json(d));
                     } else {
-                        eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(f), d.line, d.code, d.rule, d.msg);
+                        eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(f), where_(d), d.code, d.rule, d.msg);
                     }
                 }
                 // 99, the advisory rows: advice about a correct program — printed, never counted
@@ -521,7 +528,7 @@ fn main() {
                     if as_json {
                         advice.push(ranges.json(d));
                     } else {
-                        eprintln!("{}:{}: advice {} [{}] {}", d.file.as_deref().unwrap_or(f), d.line, d.code, d.rule, d.msg);
+                        eprintln!("{}:{}: advice {} [{}] {}", d.file.as_deref().unwrap_or(f), where_(d), d.code, d.rule, d.msg);
                     }
                 }
                 if cmd == "model" {

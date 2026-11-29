@@ -253,6 +253,43 @@ then `n++` failed as a block at `n++` and as a record at `let`, and the record's
 second sign), or `x--` read as `x - -…` (at what follows the line). Both were found by solidjs/reactivescript#98
 (3805aeb0); S-parse-hints.
 
+## Where a diagnostic is
+
+(2026-11-29; `spec/archive/positions-2026-11-29.md`, *Stage 2*.) A diagnostic has a **line** — the line it is said on,
+the key every harness compares (`ref/mutants`, `ref/broken`, `ref/test262`, the benchmark's "on the line it wrote") and
+CN-1a's line precision — and, where it can name one, an **anchor**: the expression, name or node it is about, as a column
+on that line and the place just past it. An anchor never moves the line: one that starts on another line (a node of a
+run said on the run's line, a record's line when the walk is over) is not given, and the diagnostic is placed on its
+line alone. Columns are 1-based UTF-16 units, a leading byte-order mark is none, and a `\r\n`'s `\r` is none (CP-8h);
+an anchor is the node's span without the white space at its ends.
+
+**Formats.** `rxc check` prints `file:line:col: error CODE [rule] message` for an anchored diagnostic and
+`file:line: error …` for one placed on its line (a parse error was already `file:line:col`, where the parse stopped).
+`rxc check --json`, `rxc serve` and the language server give `col` beside `line`, and `range` is the anchor's (start and
+end, LSP's 0-based UTF-16 columns, byte `offsets`) — it was every node that starts on the line, which it still is with no
+anchor; a parse error's `col` is where the parse stopped. The JSON a build and `rxc conform` write (and ref/'s
+`Diagnostic`) has `col` and `end: { line, col }`. rx-tsc and the editor show `range`, so the squiggle is the name.
+
+**Anchors**, by code (every code a scenario gives, and three on programs of their own: `ref/anchors/cases.json`, held to
+both checkers by `ref/anchors/run.ts` and `compiler/tests/positions.rs`):
+
+| anchor | codes |
+| --- | --- |
+| the name read | `UNBOUND`, `COMPONENT_AS_VALUE`, `CONTEXT_AS_VALUE`, `SERVER_CAPTURE`, `CLIENT_IN_SERVER`, `SERVER_ONLY`, `RESULT_AS_VALUE`, `VIEW_NOT_SHOWN`, `VIEW_FN_MISPLACED` (the mention of the prop), `LOADING_ON_OUTSIDE_HOLD`, `CLIENT_QUESTION_UNHELD`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`, `UNHANDLED_FAILURE` (the reader) |
+| the call | `IO_IN_REACTIVE`, `IO_IN_FN`, `ACTION_CALLED_IN_OWNED_SCOPE`, `ARGUMENT_COUNT`, `INSTANTIATION_NOT_BOUND`, `CLIENT_NOT_AWAITED`, `REF_PART_CALLED`, `MUTATION_IN_PLACE`, `HOOK_CALLBACK`, `UNTIL_PREDICATE`, `SETTLED_CLEANUP_UNOWNED`, `DISPOSER_DROPPED`; R-io-3e's deferred hand-ons (a call that hands an action on) |
+| the argument | `SNAPSHOT_ARGUMENT` |
+| the expression | `AWAIT_IN_EXPRESSION`, `CATCH_NOT_ON_AWAIT`, `PRE_OF_NON_REACTIVE` (`pre f`), `SNAPSHOT_KEPT` (the `peek`), `ASYNC_WATERFALL` (the second `await`), `ASYNC_STORE_SETTER`, `DRAFT_WRITE_OUTSIDE_DRAFT` (the `draft(…) { … }`), `REACTIVE_WRITE_IN_OWNED_SCOPE` (the closure), `DRAFT_ESCAPES` (the read or write of the draft), `CONTEXT_NOT_FOUND` (the `use`, or the call of a fn that uses it) |
+| the statement | `WRITE_TO_NON_SOURCE`, `SERVER_WRITE`, `EFFECT_WRITES_OWN_SOURCE`, `EFFECT_RELAY_TEAR`, `GUESS_ON_DEFERRED`, `GUESS_OUTSIDE_HOLD`, `GUESS_AFTER_AWAIT` (the guess), `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET`, `REGION_ESCAPE` (the write that stores, or the closure passed), `SNAPSHOT_IN_EFFECT` |
+| the declared name | `DUPLICATE_DECLARATION`, `SHADOWED_IMPORT`, `CYCLE`, `DUPLICATE_KEY`, `ROW_NARROWER_THAN_INFERRED`, `GENERIC_CONTEXT`, `SOURCE_CONTEXT`, `NOT_A_CONTEXT`, `SNAPSHOT_INITIALIZER`, `UNCAUGHT_ACTION_FAILURE`, `STALE_CAPTURE`, `STALE_WRITE_BACK` (the action) |
+| the run | `STALE_OWN_READ`, `STALE_NEXT_READ`, `HELD_WRITE` (a handler's closure, or an action's name: a run finding is said on the run's line) |
+| an import's name, or `fails` | `NOT_EXPORTED`, `IMPORT_ROW_MISMATCH` |
+| an import's path | `MODULE_NOT_FOUND`, `MODULE_CYCLE` (the string, with its quotes) |
+| a class named | `NOT_AN_ERROR_CLASS`, `DEAD_TYPED_BOUNDARY` (`fallback(e: NotFound)`'s class) |
+| markup | `UNKNOWN_COMPONENT`, `VIEW_FN_EXPECTED`, `TOP_LEVEL_MARKUP` (the tag name), `CONTENT_MODEL` (the misplaced element's tag, the text, or `{…}`), `STYLE_PLACEMENT`, `STYLE_SCOPE` (the word `style`), `UNSTABLE_LIST_IDENTITY` (the `for`), `FN_SHOWN` (`{f}`), `GUESS_WHILE_LOADING` and `UNGUARDED_SNAPSHOT` (the handler; the second is the crate's alone) |
+| its line alone | `ACTION_ANSWER_HELD`, `PROBE_BESIDE_HELD_READ`, and what is judged from signatures (MO-11u, MO-14: `NESTED_NOT_RENDERED`, and `UNHANDLED_FAILURE`, `CONTEXT_NOT_FOUND`, `ASYNC_OUTSIDE_LOADING_BOUNDARY` of a component given to JS or placed by a host): a signature carries lines, not spans |
+
+A code not listed is placed by the same rule: the node the checker walks when it says it, on its line.
+
 ## Counting
 
 | bin | codes |

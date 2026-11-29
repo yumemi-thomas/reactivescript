@@ -93,6 +93,8 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
   const dg2 = await server.sendDocumentDiagnosticRequest(cart.uri);
   const rx = (dg2.items ?? []).find(d => d.source === "rx");
   check("an undeclared name is the crate's diagnostic, with its rule", rx && rx.range.start.line === at(nt, "newest = nope").line && /SCOPE|RG-/.test(rx.message), dg2.items);
+  // spec/99 *Where a diagnostic is*: the squiggle is the name it is about, `nope`, and not the line
+  check("...placed on the name: its range is `nope`, start and end", rx && rx.range.start.character === at(nt, "newest = nope", 9).character && rx.range.end.line === rx.range.start.line && rx.range.end.character === at(nt, "newest = nope", 13).character, rx);
 
   // 11 CP-8h: a module saved with a byte-order mark, or with lone `\r` line ends after a line comment: the crate's diagnostic
   // on its line and at its character in the text the client holds (LSP's lines; a mark the client keeps is a character)
@@ -102,8 +104,8 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
     fs.writeFileSync(f, saved);
     const doc = await server.openTextDocument(f, "reactivescript"), held = doc.getText();
     const ds = (await server.sendDocumentDiagnosticRequest(doc.uri)).items ?? [], d = ds.find(x => x.source === "rx");
-    const want = lspAt(held, held.indexOf("bad = nope"));
-    check(`saved with ${name}: the undeclared name on its line, at its character`, d && d.code === "UNBOUND" && d.range.start.line === want.line && d.range.start.character === want.character, { want, ds });
+    const want = lspAt(held, held.indexOf("bad = nope") + 6), end = lspAt(held, held.indexOf("bad = nope") + 10);
+    check(`saved with ${name}: the undeclared name on its line, at its character, and only the name`, d && d.code === "UNBOUND" && d.range.start.line === want.line && d.range.start.character === want.character && d.range.end.line === end.line && d.range.end.character === end.character, { want, end, ds });
     fs.rmSync(f);
   }
 

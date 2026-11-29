@@ -23,6 +23,9 @@ pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<Strin
 pub struct Diag {
     pub file: String,
     pub line: Option<i64>,
+    /// the anchor's 1-based UTF-16 column on `line` (`rxc check`'s `file:line:col`); none where the diagnostic is placed on
+    /// its line alone (its `range` is then the line's nodes)
+    pub col: Option<i64>,
     pub code: String,
     pub rule: String,
     pub message: Option<String>,
@@ -39,7 +42,7 @@ pub struct Range {
 impl Diag {
     /// `rxc check --json`'s for a file that is not there.
     pub fn not_found(file: String, code: &str, rule: &str, msg: String) -> Self {
-        Diag { file, line: Some(0), code: code.into(), rule: rule.into(), message: None, range: None, msg: Some(msg), line_after: false }
+        Diag { file, line: Some(0), col: None, code: code.into(), rule: rule.into(), message: None, range: None, msg: Some(msg), line_after: false }
     }
     pub fn write(&self, j: &mut Json) {
         j.obj();
@@ -48,6 +51,9 @@ impl Diag {
             if let Some(l) = self.line {
                 j.f_int("line", l);
             }
+            if let Some(c) = self.col {
+                j.f_int("col", c);
+            }
         }
         j.f_str("code", &self.code);
         j.f_str("rule", &self.rule);
@@ -55,6 +61,9 @@ impl Diag {
         if self.line_after {
             if let Some(l) = self.line {
                 j.f_int("line", l);
+            }
+            if let Some(c) = self.col {
+                j.f_int("col", c);
             }
         }
         if let Some(r) = &self.range {
@@ -95,11 +104,13 @@ impl<'a> Diagnostics<'a> {
         let mut range = None;
         if let (Some(src), Some(p)) = (set.sources.get(&file), set.programs.get(&file)) {
             let ranges = self.ranges.entry(file.clone()).or_insert_with(|| crate::spans::Ranges::new(src, p));
-            if let Some(r) = ranges.of(d.line.max(1) as usize) {
+            // spec/99 *Where a diagnostic is*: on its anchor — the name, the call, the write it is about; else its line's nodes
+            let r = d.at.map(|a| a.span).or_else(|| ranges.of(d.line.max(1) as usize));
+            if let Some(r) = r {
                 range = Some(range_of(&ranges.lines, r.start as usize, r.end as usize));
             }
         }
-        Diag { file, line: Some(d.line), code: d.code.clone(), rule: d.rule.clone(), message: Some(d.msg.clone()), range, msg: None, line_after: false }
+        Diag { file, line: Some(d.line), col: d.at.map(|a| a.col as i64), code: d.code.clone(), rule: d.rule.clone(), message: Some(d.msg.clone()), range, msg: None, line_after: false }
     }
 }
 fn range_of(lines: &crate::spans::Lines, start: usize, end: usize) -> Range {
@@ -117,11 +128,13 @@ pub fn parse_error_in(file: &str, e: &crate::parse::ParseError, src: Option<&str
 fn parse_error_at(file: &str, e: &crate::parse::ParseError, lines: Option<&crate::spans::Lines>) -> Diag {
     static RULE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\b([A-Z]+-\d+[a-z]?)\b").unwrap());
     let rule = RULE.captures(&e.0).map(|c| c[1].to_string()).unwrap_or_else(|| "07".into());
-    let mut d = Diag { file: file.into(), line: None, code: e.3.to_string(), rule, message: Some(parse_message(e).to_string()), range: None, msg: None, line_after: true };
+    let mut d = Diag { file: file.into(), line: None, col: None, code: e.3.to_string(), rule, message: Some(parse_message(e).to_string()), range: None, msg: None, line_after: true };
     if let (Some(at), Some(lines)) = (e.1, lines) {
         let (at, end) = lines.rest(at);
         d.line = Some(lines.line(at) as i64);
-        d.range = Some(range_of(lines, at, end));
+        let r = range_of(lines, at, end);
+        d.col = Some(r.start.1 as i64 + 1); // where the parse stopped
+        d.range = Some(r);
     }
     d
 }
@@ -233,7 +246,7 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
                 _ => None,
             }));
             let Some(line) = line else { continue };
-            let mine = crate::check::Diagnostic { code: d.code.clone(), rule: d.rule.clone(), line, msg: d.msg.clone(), file: Some(file.clone()) };
+            let mine = crate::check::Diagnostic { code: d.code.clone(), rule: d.rule.clone(), line, msg: d.msg.clone(), file: Some(file.clone()), at: None };
             own.push(ranges.json(&mine));
             break;
         }

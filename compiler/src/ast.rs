@@ -29,19 +29,26 @@ pub enum Field {
     Spread(Expr),
 }
 
-/// A byte range of the `.rx` source (`start..end`). `Span::NONE` (0..0) marks a node the compiler made, not the parser.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// A byte range of the `.rx` source (`start..end`). `Span::NONE` marks a node the compiler made, not the parser: it is no
+/// range of any text (`u32::MAX..u32::MAX`, past every source a `u32` offset can hold), so an empty span at offset 0 is
+/// a position and `NONE` is not (rsvelte keeps "no position" apart the same way). A span's `Default` is `NONE`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub start: u32,
     pub end: u32,
 }
+impl Default for Span {
+    fn default() -> Self {
+        Span::NONE
+    }
+}
 impl Span {
-    pub const NONE: Span = Span { start: 0, end: 0 };
+    pub const NONE: Span = Span { start: u32::MAX, end: u32::MAX };
     pub fn new(start: usize, end: usize) -> Self {
         Span { start: start as u32, end: end as u32 }
     }
     pub fn is_none(&self) -> bool {
-        self.start == 0 && self.end == 0
+        self.start == u32::MAX
     }
     /// The 1-based line `start` is on, its lines ended as a position counts them (`\r\n`, `\r`, `\n`: 11 CP-8h).
     pub fn line(&self, src: &str) -> usize {
@@ -54,15 +61,26 @@ impl Span {
 
 /// Where a text's lines end, read once (rsvelte P4: a position is a byte offset, a `Span`; its line is computed from this
 /// when something is printed or compared, never stored beside it). Built by the parser for each program (`Program::lines`);
-/// owns no text.
+/// owns no text: what a column needs of it (the characters of several bytes, a leading byte-order mark, which lines end
+/// in `\r\n`) is read once with the line ends.
 #[derive(Debug, Clone, Default)]
 pub struct LineIndex {
     /// each line end's last byte (`line_end_bytes`)
     ends: Vec<u32>,
+    /// each character of several bytes: where it starts, and how many bytes it has beyond the UTF-16 units it counts as
+    wide: Vec<(u32, u32)>,
+    /// a leading byte-order mark's bytes (no column: an editor holds the text without it)
+    bom: u32,
+    /// the line ends that are `\r\n` (by the index of their `\n` in `ends`): the `\r` is no column of the line's text
+    crlf: Vec<u32>,
 }
 impl LineIndex {
     pub fn new(src: &str) -> Self {
-        LineIndex { ends: line_end_bytes(src.as_bytes()).map(|i| i as u32).collect() }
+        let b = src.as_bytes();
+        let ends: Vec<u32> = line_end_bytes(b).map(|i| i as u32).collect();
+        let wide = src.char_indices().filter(|(_, ch)| ch.len_utf8() > 1).map(|(i, ch)| (i as u32, (ch.len_utf8() - ch.len_utf16()) as u32)).collect();
+        let crlf = ends.iter().enumerate().filter(|&(_, &e)| e > 0 && b[e as usize] == b'\n' && b[e as usize - 1] == b'\r').map(|(k, _)| k as u32).collect();
+        LineIndex { ends, wide, bom: if src.starts_with('\u{feff}') { 3 } else { 0 }, crlf }
     }
     /// The 1-based line a byte offset is on.
     pub fn line(&self, at: u32) -> usize {
@@ -71,6 +89,24 @@ impl LineIndex {
     /// The 1-based line a span starts on.
     pub fn of(&self, s: Span) -> usize {
         self.line(s.start)
+    }
+    /// A byte offset as a 1-based line and a 1-based column in UTF-16 code units — what `rxc check` prints after the line
+    /// (`file:line:col`, as TypeScript and rustc print one) and LSP counts (0-based there). A leading byte-order mark is no
+    /// column, and an offset past a line's text (on its `\r\n`) is the column just past it: `spans::Lines::line_col`'s.
+    pub fn line_col(&self, at: u32) -> (usize, u32) {
+        let line = self.line(at);
+        let mut ls = if line < 2 { 0 } else { self.ends[line - 2] + 1 };
+        if line == 1 {
+            ls = ls.max(self.bom);
+        }
+        let mut le = self.ends.get(line - 1).copied().unwrap_or(u32::MAX);
+        if self.crlf.binary_search(&((line - 1) as u32)).is_ok() {
+            le -= 1;
+        }
+        let at = at.min(le).max(ls);
+        let i = self.wide.partition_point(|&(o, _)| o < ls);
+        let extra: u32 = self.wide[i..].iter().take_while(|&&(o, _)| o < at).map(|&(_, x)| x).sum();
+        (line, at - ls - extra + 1)
     }
     /// How many line ends the text has.
     pub fn count(&self) -> usize {
@@ -82,6 +118,25 @@ impl LineIndex {
     }
 }
 
+/// A diagnostic's anchor (spec/99 *Where a diagnostic is*): its span, and where it starts and ends as lines and 1-based
+/// UTF-16 columns (`line` is the diagnostic's own).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct At {
+    pub span: Span,
+    pub col: u32,
+    pub end_line: i64,
+    pub end_col: u32,
+}
+impl At {
+    pub fn of(lines: &LineIndex, span: Span) -> Option<At> {
+        if span.is_none() {
+            return None;
+        }
+        let (_, col) = lines.line_col(span.start);
+        let (end_line, end_col) = lines.line_col(span.end);
+        Some(At { span, col, end_line: end_line as i64, end_col })
+    }
+}
 /// The last byte of each line end of a text, as a position counts them (11 CP-8h, LSP's): `\n`, `\r\n` (its `\n`), and a
 /// `\r` alone. U+2028 and U+2029 are not line ends here (LSP does not count them; TypeScript does).
 pub fn line_end_bytes(b: &[u8]) -> impl Iterator<Item = usize> + '_ {

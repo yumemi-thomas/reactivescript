@@ -28,14 +28,26 @@ pub struct Diagnostic {
     pub line: i64,
     pub msg: String,
     pub file: Option<String>,
+    /// the expression, name or node it is about (its anchor, spec/99 *Where a diagnostic is*), in `file`'s text; `None`:
+    /// placed on its line alone
+    pub at: Option<At>,
 }
 impl Diagnostic {
-    /// As `ref/` prints one; `file`: the file named where the diagnostic names none.
+    /// As `ref/` prints one; `file`: the file named where the diagnostic names none. An anchored one has `col` and `end`
+    /// (`{line, col}`, just past it), 1-based UTF-16 columns.
     pub fn write(&self, j: &mut crate::json::Json, file: Option<&str>) {
         j.obj();
         j.f_str("code", &self.code);
         j.f_str("rule", &self.rule);
         j.f_int("line", self.line);
+        if let Some(a) = &self.at {
+            j.f_int("col", a.col as i64);
+            j.key("end");
+            j.obj();
+            j.f_int("line", a.end_line);
+            j.f_int("col", a.end_col as i64);
+            j.end();
+        }
         j.f_str("msg", &self.msg);
         j.f_ostr("file", self.file.as_deref().or(file));
         j.end();
@@ -2322,12 +2334,15 @@ struct Item {
     cls: String,
     line: i64,
     what: String,
+    /// what it is about (the reader, the application): its diagnostic's anchor
+    at: Span,
 }
 #[derive(Clone)]
 struct Req {
     name: String,
     line: i64,
     what: String,
+    at: Span,
 }
 #[derive(Clone, Default)]
 struct Esc {
@@ -2467,6 +2482,8 @@ struct UseRec {
     region: RId,
     name: String,
     line: i64,
+    /// the `use` (or the reader, the call) it is
+    at: Span,
     display: String,
     /// RG-7b: written in its own provision — what is above that provision
     above: bool,
@@ -2494,6 +2511,8 @@ struct AppRec<'a> {
     comp: RId,
     site: RId,
     line: i64,
+    /// the application's tag
+    at: Span,
     tag: String,
     args: Vec<(String, &'a Expr, EId)>,
     /// every attribute, handlers too (O-3)
@@ -2504,6 +2523,8 @@ struct ActionRec<'a> {
     body: &'a [Stmt],
     env: EId,
     line: i64,
+    /// its name (the closure an action is inferred from, an inline `action`)
+    at: Span,
 }
 struct Provision<'a> {
     key: String,
@@ -2516,20 +2537,20 @@ enum Later<'a> {
     Content { ms: &'a [Markup], env: EId, anc: Vec<String> },
     /// RG-4c: `<use.item … />`: every provision of the context in the module may be the view shown there
     ShownCarried { key: String, region: RId, attrs: Vec<(String, &'a Expr, EId)> },
-    Provide { name: String, e: &'a Expr, env: EId, line: i64, contract: (IndexSet<String>, IndexSet<String>) },
-    RowFails { name: String, env: EId, fw: Option<String>, written: String, line: i64 },
-    Escape { target: &'a Target, e: &'a Expr, tsym: Option<SId>, env: EId, line: i64 },
+    Provide { name: String, e: &'a Expr, env: EId, line: i64, at: Span, contract: (IndexSet<String>, IndexSet<String>) },
+    RowFails { name: String, env: EId, fw: Option<String>, written: String, line: i64, at: Span },
+    Escape { target: &'a Target, e: &'a Expr, tsym: Option<SId>, env: EId, line: i64, at: Span },
     /// R-io-3: a call in reactive scope that may be of an action a value carries
-    Carried { e: &'a Expr, env: EId, line: i64, attr: Option<String>, in_fn: bool },
+    Carried { e: &'a Expr, env: EId, line: i64, at: Span, attr: Option<String>, in_fn: bool },
     /// MO-8j: a value that may carry an action, given to what calls it while the call runs
     /// MO-8j, W2: an argument that may hold io at a path the callee calls: `held` 0, its parts; 1, an item of `over`; 2, its parts and its items' (and itself, `named`)
-    Given { a: &'a Expr, over: Option<&'a Expr>, f: &'a Expr, env: EId, line: i64, in_fn: bool, called: IndexSet<String>, held: u8, named: bool, action: bool },
+    Given { a: &'a Expr, over: Option<&'a Expr>, f: &'a Expr, env: EId, line: i64, at: Span, in_fn: bool, called: IndexSet<String>, held: u8, named: bool, action: bool },
     /// R-io-3e: what a call of a fn (or of closures the module writes, `own`) hands on to the callers its arguments hold
-    Hands { f: &'a Expr, args: &'a [Expr], env: EId, line: i64, in_fn: bool, own: Vec<(&'a Expr, EId)> },
+    Hands { f: &'a Expr, args: &'a [Expr], env: EId, line: i64, at: Span, in_fn: bool, own: Vec<(&'a Expr, EId)> },
     /// R-io-3e: a callee no form says the inside of, and the callers it holds
-    Callee { f: &'a Expr, args: &'a [Expr], env: EId, line: i64, in_fn: bool },
+    Callee { f: &'a Expr, args: &'a [Expr], env: EId, line: i64, at: Span, in_fn: bool },
     /// AC-4 (2026-11-27): `refresh` of a source with a question that asks nothing: refused where nothing writes or guesses it
-    RefreshSource { t: SId, msg: String, line: i64 },
+    RefreshSource { t: SId, msg: String, line: i64, at: Span },
 }
 
 /// E-5a: whether a value can change: by what this module sees (`yes`), or only if one of `deps` does — a prop of a component
@@ -2554,6 +2575,8 @@ enum ChMode {
 /// E-5a: a kept peek the whole-program pass decides (the peek and what it reads, as messages show them).
 pub struct Deferred {
     pub line: i64,
+    /// the `peek`, placed in its module (`place`)
+    pub at: Option<At>,
     pub peek: String,
     pub what: String,
     pub p: Ch,
@@ -2685,7 +2708,7 @@ fn resolve_peeks(all: &[(String, PeekFacts)], set: &ModuleSet, hosts: &[String])
             if !ch_val(&x.p, &truth) || ch_val(&x.o, &truth) {
                 continue;
             }
-            let d = Diagnostic { code: "SNAPSHOT_KEPT".into(), rule: "E-5a".into(), line: x.line, msg: kept_msg(&x.peek, &format!("{} changes", x.what)), file: Some(path.clone()) };
+            let d = Diagnostic { code: "SNAPSHOT_KEPT".into(), rule: "E-5a".into(), line: x.line, msg: kept_msg(&x.peek, &format!("{} changes", x.what)), file: Some(path.clone()), at: x.at };
             if !out.iter().any(|y| y.file == d.file && y.line == d.line && y.msg == d.msg) {
                 out.push(d);
             }
@@ -2717,6 +2740,8 @@ pub struct Opts<'a> {
     pub conformance: bool,
     /// what the module's types stand for, its own and what it imports from `.rx`
     pub types: crate::modules::Types,
+    /// the module's text: where an anchor is in it (a name in its declaration, a text without its white space)
+    pub src: &'a str,
 }
 
 pub struct Checker<'a> {
@@ -2750,12 +2775,19 @@ pub struct Checker<'a> {
     opts: Opts<'a>,
     root_env: Option<EId>,
     line: i64,
+    /// the node being walked, innermost (a declaration, a statement, markup, an expression): a diagnostic said while it is
+    /// walked, on its line, is placed on it (spec/99 *Where a diagnostic is*)
+    at: Span,
+    /// SV-7d: the node `content_check` is at — what a content-model diagnostic is placed on
+    cc_at: Span,
+    /// C-1: each equation of the block `cycles` is at, by name: its declared name (a cycle is placed on it)
+    cyc_at: HashMap<String, Span>,
     seq: usize,
     uses: Vec<UseRec>,
     /// RG-7b: the contexts whose provision's expression is being read
     own_ctx: Vec<String>,
     /// the calls of fns that instantiate, each in its region (RG-6a)
-    hook_calls: Vec<(RId, SId, i64, String)>,
+    hook_calls: Vec<(RId, SId, i64, String, Span)>,
     parts_memo: HashMap<SId, IndexSet<String>>,
     /// B3: what `parts_of` answered of a name, in its closure mode
     closure_memo: HashMap<SId, IndexSet<String>>,
@@ -2834,7 +2866,7 @@ pub struct Checker<'a> {
     /// the `use` of a context that holds a view that a reader shows
     shown_use: Option<NodeId>,
     /// O-3: what a view stores where it outlives it
-    view_stores: Vec<((SId, String), String, i64)>,
+    view_stores: Vec<((SId, String), String, i64, Span)>,
     /// the branch of `if props.f` where it is
     asked: HashMap<RId, String>,
     /// MO-11i: the components a factory's records nest others in — by name and line: its region, and the record's field
@@ -3057,7 +3089,7 @@ fn check_modules_judged(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String
     let mut advice = vec![];
     let mut plans = Plans::default();
     for path in &set.order {
-        let r = check_with_signature(&set.programs[path], Opts { sigs: &sigs, file: Some(path.clone()), declarations: &set.declarations, spa, whole, hosted: set.hosted.contains(path), dependency: *path != set.entry, through: &set.through, placed: &set.placed, under: &set.under, conformance: set.conformance, types: crate::modules::types_of(set, path) });
+        let r = check_with_signature(&set.programs[path], Opts { sigs: &sigs, file: Some(path.clone()), declarations: &set.declarations, spa, whole, hosted: set.hosted.contains(path), dependency: *path != set.entry, through: &set.through, placed: &set.placed, under: &set.under, conformance: set.conformance, types: crate::modules::types_of(set, path), src: set.sources.get(path).map_or("", |s| s.as_str()) });
         diags.extend(r.diags);
         advice.extend(r.advice);
         plans.extend(r.plans);
@@ -3217,8 +3249,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                             "a component given to {f}() can fail with {cls} where it renders, and no errored boundary above {above} discharges {cls} — {wh}: put <{n}> under `errored fallback(e{}) {{ … }} {{ … }}`, or catch it inside the component",
                             if cls == "Error" { String::new() } else { format!(": {cls}") }
                         ),
-                        file: file.clone(),
-                    });
+                        file: file.clone(), at: None });
                 }
             }
             for k in &h.requires {
@@ -3231,8 +3262,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                         rule: if spa { "CN-3d" } else { "SV-7b" }.into(),
                         line: h.line as i64,
                         msg: format!("a reader in a component given to {f}() can have no value yet, and no `loading` region above {above} holds it — {wh}: put <{n}> under `loading fallback {{ … }} {{ … }}`, or the reader under one inside the component"),
-                        file: file.clone(),
-                    });
+                        file: file.clone(), at: None });
                 } else {
                     let decl = k.split('#').next().unwrap_or("").split('/').last().unwrap_or("");
                     out.push(Diagnostic {
@@ -3240,8 +3270,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                         rule: "RG-7b".into(),
                         line: h.line as i64,
                         msg: format!("a component given to {f}() uses {} (declared in {decl}), and no provision of it is above {above} — {wh}: provide it above <{n}>, or give the component the value as a prop", key_name(k)),
-                        file: file.clone(),
-                    });
+                        file: file.clone(), at: None });
                 }
             }
         }
@@ -3265,14 +3294,14 @@ fn host_exports(sigs: &IndexMap<String, ModSig>, hosts: &[String], spa: bool, pl
             let why = format!("{name} is exported from a module a JS host renders (`?rx-lib`): JS applies it where the checker cannot see, so no boundary or provision above it is credited (CP-4d)");
             for o in &c.own {
                 let line = o.at.as_deref().and_then(|a| a.rsplit(':').next()).and_then(|n| n.parse::<i64>().ok()).unwrap_or(1);
-                out.push(Diagnostic { code: "UNHANDLED_FAILURE".into(), rule: "R-f-5".into(), line, msg: format!("a reader of {} (in <{name}>) can fail with {} and no catch or errored boundary inside {name} discharges it — {why}: show it where it is read, `errored fallback(e) {{ … }} {{ … }}` inside the component", o.what, o.cls), file: Some(h.clone()) });
+                out.push(Diagnostic { code: "UNHANDLED_FAILURE".into(), rule: "R-f-5".into(), line, msg: format!("a reader of {} (in <{name}>) can fail with {} and no catch or errored boundary inside {name} discharges it — {why}: show it where it is read, `errored fallback(e) {{ … }} {{ … }}` inside the component", o.what, o.cls), file: Some(h.clone()), at: None });
             }
             for k in &c.requires {
                 if k == HOLD {
                     let code = if spa { "ASYNC_OUTSIDE_LOADING_BOUNDARY" } else { "CLIENT_QUESTION_UNHELD" };
-                    out.push(Diagnostic { code: code.into(), rule: if spa { "CN-3d" } else { "SV-7b" }.into(), line: 1, msg: format!("a reader in <{name}> can have no value yet, and no `loading` region inside {name} holds it — {why}: put the reader under `loading fallback {{ … }} {{ … }}` inside the component"), file: Some(h.clone()) });
+                    out.push(Diagnostic { code: code.into(), rule: if spa { "CN-3d" } else { "SV-7b" }.into(), line: 1, msg: format!("a reader in <{name}> can have no value yet, and no `loading` region inside {name} holds it — {why}: put the reader under `loading fallback {{ … }} {{ … }}` inside the component"), file: Some(h.clone()), at: None });
                 } else {
-                    out.push(Diagnostic { code: "CONTEXT_NOT_FOUND".into(), rule: "RG-7b".into(), line: 1, msg: format!("use {} (in <{name}>): no provision of it inside {name} — {why}: provide it inside the component, or take the value as a prop", key_name(k)), file: Some(h.clone()) });
+                    out.push(Diagnostic { code: "CONTEXT_NOT_FOUND".into(), rule: "RG-7b".into(), line: 1, msg: format!("use {} (in <{name}>): no provision of it inside {name} — {why}: provide it inside the component, or take the value as a prop", key_name(k)), file: Some(h.clone()), at: None });
                 }
             }
         }
@@ -3301,6 +3330,9 @@ impl<'a> Checker<'a> {
             opts,
             root_env: None,
             line: 1,
+            at: Span::NONE,
+            cc_at: Span::NONE,
+            cyc_at: HashMap::new(),
             seq: 0,
             uses: vec![],
             own_ctx: vec![],
@@ -3423,7 +3455,15 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn err(&mut self, code: &str, rule: &str, mut msg: String) {
+    fn err(&mut self, code: &str, rule: &str, msg: String) {
+        let at = self.at;
+        self.err_at(at, code, rule, msg)
+    }
+    /// A diagnostic about the node at `sp` (its anchor), said on the line diagnostics are said on now.
+    fn err_on(&mut self, sp: Span, code: &str, rule: &str, msg: String) {
+        self.err_at(sp, code, rule, msg)
+    }
+    fn err_at(&mut self, sp: Span, code: &str, rule: &str, mut msg: String) {
         // MO-6d: a namespace's member is `Select$Item` to the checker and `Select.Item` to its reader
         for n in &self.nss {
             if code == "UNBOUND" && msg.starts_with(&format!("{n} is not declared here")) {
@@ -3432,16 +3472,76 @@ impl<'a> Checker<'a> {
             msg = msg.replace(&format!("{n}$"), &format!("{n}."));
         }
         let line = self.line;
+        let at = self.place(sp);
         if !self.diags.iter().any(|d| d.line == line && d.code == code && d.msg == msg) {
-            self.diags.push(Diagnostic { code: code.into(), rule: rule.into(), line, msg, file: self.opts.file.clone() });
+            self.diags.push(Diagnostic { code: code.into(), rule: rule.into(), line, msg, file: self.opts.file.clone(), at });
         }
+    }
+    /// The anchor of a diagnostic said now about `sp` (spec/99 *Where a diagnostic is*): `sp` without its white space, where
+    /// it starts on the diagnostic's line. The line is the diagnostic's key (CN-1a: every harness, the editor and the
+    /// benchmark place it by its line), so an anchor never moves it: one that starts on another line — a node of a run said
+    /// on the run's line, a line taken from a record when the walk is over — is not given.
+    fn place(&self, sp: Span) -> Option<At> {
+        let sp = self.trimmed(sp);
+        if sp.is_none() || self.lines.of(sp) as i64 != self.line {
+            return None;
+        }
+        At::of(&self.lines, sp)
     }
     /// 99, the advisory rows: about a program that is accepted.
     fn advise(&mut self, code: &str, rule: &str, msg: String) {
+        let at = self.place(self.at);
         let line = self.line;
         if !self.advice.iter().any(|d| d.code == code && d.line == line && d.msg == msg) {
-            self.advice.push(Diagnostic { code: code.into(), rule: rule.into(), line, msg, file: self.opts.file.clone() });
+            self.advice.push(Diagnostic { code: code.into(), rule: rule.into(), line, msg, file: self.opts.file.clone(), at });
         }
+    }
+    /// `sp` without the white space it begins and ends with (a text of markup is read from the end of what is before it).
+    fn trimmed(&self, sp: Span) -> Span {
+        let t = sp.text(self.opts.src);
+        if sp.is_none() || t.is_empty() {
+            return sp;
+        }
+        let lead = t.len() - t.trim_start().len();
+        Span::new(sp.start as usize + lead, sp.start as usize + t.trim_end().len())
+    }
+    /// The first place `name` is written as a whole name inside `sp` (a declaration's name, after its words), or `sp`.
+    fn name_in(&self, sp: Span, name: &str) -> Span {
+        let t = sp.text(self.opts.src);
+        let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+        let mut from = 0;
+        while let Some(i) = t[from..].find(name).map(|i| i + from) {
+            let (b, e) = (t.as_bytes(), i + name.len());
+            if (i == 0 || !word(b[i - 1])) && (e == t.len() || !word(b[e])) {
+                return Span::new(sp.start as usize + i, sp.start as usize + e);
+            }
+            from = i + 1;
+        }
+        sp
+    }
+    /// A declaration's name, what a diagnostic about the declaration is placed on; one with no name, itself.
+    fn decl_at(&self, d: &Decl) -> Span {
+        match d.name() {
+            Some(n) => self.name_in(d.span(), n),
+            None => d.span(),
+        }
+    }
+    /// An element's tag name (`p` of `<p …>`), what a diagnostic about the element is placed on; other markup, itself.
+    fn tag_at(&self, m: &Markup) -> Span {
+        match &m.kind {
+            // (the mounted `<App />` is the default component's declaration: placed on its name)
+            MarkupKind::El { tag, .. } if !tag.is_empty() && !m.span.is_none() && self.opts.src.as_bytes().get(m.span.start as usize) != Some(&b'<') => self.name_in(m.span, tag),
+            MarkupKind::El { tag, .. } if !tag.is_empty() && !m.span.is_none() => Span::new(m.span.start as usize + 1, m.span.start as usize + 1 + tag.len()),
+            MarkupKind::Text(_) => self.trimmed(m.span),
+            MarkupKind::Style(_) if !m.span.is_none() => Span::new(m.span.start as usize + 1, m.span.start as usize + 6),
+            _ => m.span,
+        }
+    }
+    /// The line diagnostics are said on now, taken from a record or a node's line: no node is walked there (`at`) until one
+    /// is named after it.
+    fn set_line(&mut self, line: i64) {
+        self.line = line;
+        self.at = Span::NONE;
     }
     fn region(&mut self, parent: Option<RId>, kind: &'static str, component: bool, name: Option<String>) -> RId {
         let id = self.seq;
@@ -3553,7 +3653,8 @@ impl<'a> Checker<'a> {
         let root = self.env(None, r);
         self.root_env = Some(root);
         if p.legacy_view == Some(true) {
-            self.line = p.view.first().and_then(|m| m.line(&p.lines)).unwrap_or(1) as i64;
+            self.set_line(p.view.first().and_then(|m| m.line(&p.lines)).unwrap_or(1) as i64);
+            self.at = p.view.first().map_or(Span::NONE, |m| self.tag_at(m));
             self.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`".into());
         }
         // MO-14d: a hosted module's default component is rendered by the host, where its declaration says
@@ -3585,8 +3686,9 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         // 07 CSS-2a
-        for (line, msg) in style_scope(&p.decls, &p.lines) {
-            self.line = line;
+        for (line, msg, at) in style_scope(&p.decls, &p.lines) {
+            self.set_line(line);
+            self.at = at;
             self.err("STYLE_SCOPE", "CSS-2a", msg);
         }
     }
@@ -3601,7 +3703,7 @@ impl<'a> Checker<'a> {
             if !exported && sites > 0 && n == sites {
                 continue;
             }
-            self.line = line;
+            self.set_line(line);
             let why = if exported { "it is exported, and a signature says nothing of the components a value holds" } else if sites == 0 { "it is given to no such prop" } else { "it is also read elsewhere" };
             for x in ids {
                 self.err("COMPONENT_AS_VALUE", "RG-4a", format!("component {x} used as a value: {name} holds it, and a name bound to a record or an array of components is read as that literal only where every mention of the name is the whole value of a JS component's prop whose type holds components (`<Markdown builtins={{{name}}} />`) — {why} (MO-11c)"));
@@ -3715,12 +3817,13 @@ impl<'a> Checker<'a> {
     fn run_later(&mut self, job: Later<'a>) {
         match job {
             Later::Content { ms, env, anc } => self.content_check(ms, env, &anc),
-            Later::RefreshSource { t, msg, line } => {
+            Later::RefreshSource { t, msg, line, at: l_at } => {
                 if self.src_writes.get(&t).is_none_or(|w| w.is_empty()) {
                     let was = self.line;
-                    self.line = line;
+                    self.set_line(line);
+                    self.at = l_at;
                     self.err("INVALID_REFRESH_TARGET", "AC-4", msg);
-                    self.line = was;
+                    self.set_line(was);
                 }
             }
             Later::ShownCarried { key, region, attrs } => {
@@ -3732,7 +3835,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
-            Later::Carried { e, env, line, attr, in_fn } => {
+            Later::Carried { e, env, line, at: l_at, attr, in_fn } => {
                 let ExprKind::Call { f, .. } = &e.k else { return };
                 // R-io-3d (2026-11-27): whatever form the callee is written in; `?` — the value may hold io somewhere, and
                 // no form the checker reads says where — is a call of it too, but for a method of plain data (`names.join(…)`)
@@ -3742,7 +3845,8 @@ impl<'a> Checker<'a> {
                     return;
                 }
                 let was = self.line;
-                self.line = line;
+                self.set_line(line);
+                self.at = l_at;
                 let callee = if matches!(f.k, ExprKind::If { .. } | ExprKind::Bin { .. } | ExprKind::Catch { .. } | ExprKind::Await { .. }) { format!("({})", show(f)) } else { show(f) };
                 let what = "may be io (it is made from a value that holds an action or a statement closure, by a form that does not say where it went: R-io-3d)";
                 match attr {
@@ -3750,9 +3854,9 @@ impl<'a> Checker<'a> {
                     None if in_fn => self.err("IO_IN_FN", "R-io-2", format!("{callee}(…) {}; a fn is pure by definition", if deep { what } else { "is io (an action)" })),
                     None => self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{callee}(…) {} called in reactive scope (R-io-3): it would run, and write, while the view computes — call it from a handler or an action", if deep { format!("{what}, and is") } else { "is an action,".to_string() })),
                 }
-                self.line = was;
+                self.set_line(was);
             }
-            Later::Given { a, over, f, env, line, in_fn, called, held, named, action } => {
+            Later::Given { a, over, f, env, line, at: l_at, in_fn, called, held, named, action } => {
                 let parts: IndexSet<String> = match (held, over) {
                     (1, Some(o)) => self.item_parts(o, env, 0),
                     (2, _) => {
@@ -3766,12 +3870,13 @@ impl<'a> Checker<'a> {
                 };
                 let Some(hit) = calls_held(parts.iter(), &called) else { return };
                 let was = self.line;
-                self.line = line;
+                self.set_line(line);
+                self.at = l_at;
                 let n = show(over.filter(|_| held == 1).unwrap_or(a));
                 self.say_given(&n, &hit, f, in_fn, named, action);
-                self.line = was;
+                self.set_line(was);
             }
-            Later::Hands { f, args, env, line, in_fn, own } => {
+            Later::Hands { f, args, env, line, at: l_at, in_fn, own } => {
                 let fs = match &f.k {
                     ExprKind::Id(n) => self.lookup(env, n),
                     _ => None,
@@ -3788,9 +3893,9 @@ impl<'a> Checker<'a> {
                         called.push(all);
                     }
                 }
-                self.hands(f, args, env, line, in_fn, called, false);
+                self.hands(f, args, env, (line, l_at), in_fn, called, false);
             }
-            Later::Callee { f, args, env, line, in_fn } => {
+            Later::Callee { f, args, env, line, at: l_at, in_fn } => {
                 // JavaScript's, a prop's, a context's: its declaration's (MO-10b)
                 if self.opaque(f, env, 0) {
                     return;
@@ -3811,27 +3916,30 @@ impl<'a> Checker<'a> {
                     let ps = self.io_parts(a, env);
                     let Some(at) = calls_held(ps.iter(), &exact).or_else(|| calls_held(tails_of(ps.iter()).iter(), &deep_c)) else { continue };
                     let was = self.line;
-                    self.line = line;
+                    self.set_line(line);
+                    self.at = l_at;
                     let who = match &param {
                         Some(p) if ks.is_empty() => format!("{}(…) gives it to what the parameter {p} is given, which may call it (R-io-3e: what a parameter is called with holds no io)", show(f)),
                         _ => format!("{}(…) is a function that calls {} (R-io-3e)", show(f), if at.is_empty() || at == "?" { "what it is given".to_string() } else { format!("`{at}` of what it is given") }),
                     };
                     self.tell_given(&format!("{} holds io", show(a)), &who, "", "ACTION_CALLED_IN_OWNED_SCOPE", in_fn);
-                    self.line = was;
+                    self.set_line(was);
                     return;
                 }
                 let all: IndexSet<String> = exact.iter().chain(deep_c.iter()).cloned().collect();
                 let loose = !deep_c.is_empty();
-                self.hands(f, args, env, line, in_fn, vec![all; args.len()], loose);
+                self.hands(f, args, env, (line, l_at), in_fn, vec![all; args.len()], loose);
             }
-            Later::Escape { target, e, tsym, env, line } => {
-                self.line = line;
+            Later::Escape { target, e, tsym, env, line, at: l_at } => {
+                self.set_line(line);
+                self.at = l_at;
                 self.escape(target, e, tsym, env);
             }
-            Later::Provide { name, e, env, line, contract } => {
+            Later::Provide { name, e, env, line, at: l_at, contract } => {
                 let rows = self.rows_of(e, env);
                 let f = self.fails_of(e, env, false, &HashMap::new());
-                self.line = line;
+                self.set_line(line);
+                self.at = l_at;
                 for r in rows {
                     if !contract.0.contains(&r) {
                         self.err("ROW_NARROWER_THAN_INFERRED", "RG-7e", format!("context {} is declared without `{}`, but this provision is {}", name, r, r));
@@ -3843,7 +3951,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
-            Later::RowFails { name, env, fw, written, line } => {
+            Later::RowFails { name, env, fw, written, line, at: l_at } => {
                 let Some(s) = self.envs[env].vars.get(&name).copied() else { return };
                 if self.syms[s].fails_t.is_none() {
                     return;
@@ -3856,7 +3964,8 @@ impl<'a> Checker<'a> {
                 }
                 for c in f.cls {
                     if fw.is_none() || (!all && !allowed.as_ref().unwrap().contains(&c)) {
-                        self.line = line;
+                        self.set_line(line);
+                        self.at = l_at;
                         self.err("ROW_NARROWER_THAN_INFERRED", "CN-4a", format!("{} is declared `{}` but its value also fails with {}", name, written, c));
                     }
                 }
@@ -3869,7 +3978,8 @@ impl<'a> Checker<'a> {
         let region = self.reg(env);
         // 1. names (E-7: one declaration per name in a block)
         for d in decls {
-            self.line = self.lines.of(d.span()) as i64;
+            self.set_line(self.lines.of(d.span()) as i64);
+            self.at = self.decl_at(d);
             if let Decl::Import { names, from, resolved, reexport, .. } = d {
                 // MO-6e (2026-11-27): a module may use a name and give it on — `import { A } from "./a.rx"` beside
                 // `export { A } from "./a.rx"` — where both name one export of one module, under one name: one binding
@@ -4167,7 +4277,8 @@ impl<'a> Checker<'a> {
         self.cycles(decls, env);
         // 3. each declaration
         for d in decls {
-            self.line = self.lines.of(d.span()) as i64;
+            self.set_line(self.lines.of(d.span()) as i64);
+            self.at = self.decl_at(d);
             self.decl(d, env, ctx);
         }
         // 4. the view
@@ -4219,7 +4330,7 @@ impl<'a> Checker<'a> {
         let sigs = self.opts.sigs;
         let sig = sigs.get(resolved.as_ref().unwrap());
         if fails.is_some() {
-            self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("`fails` asserts rows at the JS boundary; {} is .rx and its rows are its signature's", from));
+            self.err_on(self.name_in(d.span(), "fails"), "IMPORT_ROW_MISMATCH", "MO-4", format!("`fails` asserts rows at the JS boundary; {} is .rx and its rows are its signature's", from));
         }
         let mut missing: Vec<String> = vec![];
         for ImportName { name, alias } in names {
@@ -4310,12 +4421,12 @@ impl<'a> Checker<'a> {
                 sym.export_key = Some(format!("{}#{}", resolved.as_ref().unwrap(), name)); // E-5a
             }
             if *pure && sym.io {
-                self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("{} is io in {}'s signature; `pure` cannot lower an .rx row", name, from));
+                self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-4", format!("{} is io in {}'s signature; `pure` cannot lower an .rx row", name, from));
             }
             self.bind(env, alias, sym);
         }
         if !missing.is_empty() {
-            self.err("NOT_EXPORTED", "MO-6", format!("{} does not export {}", from, missing.join(", "))); // MO-6g: once a declaration
+            self.err_on(self.name_in(d.span(), &missing[0]), "NOT_EXPORTED", "MO-6", format!("{} does not export {}", from, missing.join(", "))); // MO-6g: once a declaration
         }
     }
     /// MO-6g: a stand-in, or a name whose value is made from one — what a stand-in answers (`Router = createRouter(…)`), or a
@@ -4394,7 +4505,7 @@ impl<'a> Checker<'a> {
             s
         };
         if fails.is_some() && generated.is_none() {
-            self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{}'s rows are declared in {}: `fails` on the import cannot restate them", from, file));
+            self.err_on(self.name_in(d.span(), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", format!("{}'s rows are declared in {}: `fails` on the import cannot restate them", from, file));
         }
         // MO-11a: a Solid component — its declaration is its summary (MO-11q: a member too, bound by its written name)
         let bind_comp = |c: &mut Self, x: &JsDecl, alias: &str| {
@@ -4524,7 +4635,7 @@ impl<'a> Checker<'a> {
                     if x.instance(declared, *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
-                            self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
                         s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None, opt: false }).collect());
@@ -4550,11 +4661,12 @@ impl<'a> Checker<'a> {
                     }
                     let xpure = &(*xpure || stated == Some(true));
                     if *pure && !xpure {
-                        self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
+                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
                     }
                     if let Some(sd) = side {
                         if generated.is_none() && *xside != Some(*sd) {
-                            self.err(
+                            self.err_on(
+                                self.name_in(d.span(), name),
                                 "IMPORT_ROW_MISMATCH",
                                 "SF-5",
                                 format!("{} is declared {} in {}; `{}` on the import cannot restate it", name, xside.map(|x| format!("`{}`", x.as_str())).unwrap_or_else(|| "for both sides".into()), file, sd.as_str()),
@@ -4582,7 +4694,7 @@ impl<'a> Checker<'a> {
             }
         }
         if !missing.is_empty() {
-            self.err("NOT_EXPORTED", "MO-8", format!("{} declares no export {} (declare it, or it is not {}'s)", file, missing.join(", "), from)); // MO-6g: once a declaration
+            self.err_on(self.name_in(d.span(), &missing[0]), "NOT_EXPORTED", "MO-8", format!("{} declares no export {} (declare it, or it is not {}'s)", file, missing.join(", "), from)); // MO-6g: once a declaration
         }
     }
 
@@ -4929,6 +5041,15 @@ impl<'a> Checker<'a> {
         for (k, e, line) in &dflts {
             eqs.insert(k.as_str(), (e, *line));
         }
+        self.cyc_at = decls
+            .iter()
+            .filter_map(|d| match d {
+                Decl::Eq { name, .. } | Decl::Source { name, question: true, .. } => Some((name.clone(), self.decl_at(d))),
+                Decl::Provide { name, .. } => Some((format!("provide {name}"), self.decl_at(d))),
+                Decl::Context { name, dflt: Some(_), .. } => Some((format!("default {name}"), self.decl_at(d))),
+                _ => None,
+            })
+            .collect();
         let mut color: HashMap<String, u8> = HashMap::new();
         let mut reported: HashSet<String> = HashSet::new();
         let names: Vec<&str> = eqs.keys().copied().collect();
@@ -4952,16 +5073,19 @@ impl<'a> Checker<'a> {
                 let df = cyc.iter().find(|x| x.starts_with("default "));
                 match (cyc.iter().find(|x| x.starts_with("provide ")), df) {
                     (None, Some(df)) => {
-                        self.line = eqs[df.as_str()].1;
+                        self.set_line(eqs[df.as_str()].1);
+                        self.at = self.cyc_at.get(df.as_str()).copied().unwrap_or(Span::NONE);
                         self.err("CYCLE", "C-1", format!("instantaneous cycle: {} — the default of context {} is computed where the context is declared, and nothing provides it there: a `use` of it there is that default", cyc.join(" → "), &df[8..]));
                     }
                     (None, None) => {
-                        self.line = eqs[n].1;
+                        self.set_line(eqs[n].1);
+                        self.at = self.cyc_at.get(n).copied().unwrap_or(Span::NONE);
                         self.err("CYCLE", "C-1", format!("instantaneous cycle: {} (break it with `pre`, C-2)", cyc.join(" → ")));
                     }
                     (Some(p), _) => {
                         let c = &p[8..];
-                        self.line = eqs[p.as_str()].1;
+                        self.set_line(eqs[p.as_str()].1);
+                        self.at = self.cyc_at.get(p.as_str()).copied().unwrap_or(Span::NONE);
                         self.err("CYCLE", "C-1", format!("instantaneous cycle: {} — `use {c}` beside `provide {c}` is that provision (it is the block's, wherever it is written); what is above it is read in the provision itself: `provide {c} = … (use {c}) …`", cyc.join(" → ")));
                     }
                 }
@@ -5102,7 +5226,7 @@ impl<'a> Checker<'a> {
             Decl::Import { fails, .. } => {
                 if let Some(f) = fails {
                     for n in f {
-                        self.err_class(n, env);
+                        self.err_class(n, env, d.span());
                     }
                 }
             }
@@ -5199,7 +5323,7 @@ impl<'a> Checker<'a> {
                                 self.snapshot_args(e, fs, env);
                                 // RG-7b, MO-12b: a hook reads its context where it is called
                                 let region = self.reg(env);
-                                self.hook_calls.push((region, fs, self.line, format!("{}()", fname)));
+                                self.hook_calls.push((region, fs, self.line, format!("{}()", fname), e.span));
                                 let params = self.syms[fs].params.clone().unwrap_or_default();
                                 for (i, a) in args.iter().enumerate() {
                                     if params.get(i).is_some_and(|p| p.r#ref) {
@@ -5282,7 +5406,7 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(contract) = info.contract {
                     let line = self.line;
-                    self.later.push(Later::Provide { name: name.clone(), e, env, line, contract });
+                    self.later.push(Later::Provide { name: name.clone(), e, env, line, at: self.at, contract });
                 }
             }
             Decl::Context { name, dflt, .. } => {
@@ -5329,17 +5453,17 @@ impl<'a> Checker<'a> {
                     self.syms[q].given_at = me.map(|me| (me, i));
                 }
                 self.comp("action", env, Some(name.clone()), None, |c| c.stmts(body, inner, Ctx { in_action: true, ..Ctx::imperative() }));
-                self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64 });
+                self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64, at: self.at });
                 if let Some(ret) = ret {
                     // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's
                     // do, so nothing would hold a change, and its body is checked as a handler's run
                     if let Some((w, at)) = held_word(body, &self.lines) {
                         let line0 = self.line;
                         if at > 0 {
-                            self.line = at as i64;
+                            self.set_line(at as i64);
                         }
                         self.err("ACTION_ANSWER_HELD", "AC-1i", format!("action {name} declares what it answers (`: {ret}`), so it answers at the call and never waits; `{w}` would make its change outlive the call, and the answer would come before its writes settle: leave the result out (a caller then gets a promise, which settles with the change), or move the waiting part to an action the caller launches after it"));
-                        self.line = line0;
+                        self.set_line(line0);
                     }
                     self.run_checks_with(body, inner, false, params, false, vec![], false, Some(inner));
                     return;
@@ -5410,11 +5534,13 @@ impl<'a> Checker<'a> {
                 self.bind(inner, props, ps);
                 self.syms[s].comp_env = Some(inner);
                 let fields = self.shown_by(s);
-                if let Some((f, at)) = if fields.is_empty() { None } else { other_mention(props, decls, view, &fields, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| matches!(i.view, Some((true, _)))), &self.lines) } {
-                    let was = std::mem::replace(&mut self.line, if at == 0 { *line as i64 } else { at as i64 });
+                if let Some((f, at, sp)) = if fields.is_empty() { None } else { other_mention(props, decls, view, &fields, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| matches!(i.view, Some((true, _)))), &self.lines) } {
+                    let was = self.line;
+                    self.set_line(if at == 0 { *line as i64 } else { at as i64 });
+                    self.at = sp;
                     let p = format!("{props}.{f}");
                     self.err("VIEW_FN_MISPLACED", "RG-4c", format!("{name} shows {p} as a view, `<{p} … />`: it is named nowhere else (not read, called, stored, passed or spread; `if {p}` asks for an optional one that takes no plain content, and `{{ {f}: none, ...rest }} = {props}` leaves it out of a rest)"));
-                    self.line = was;
+                    self.set_line(was);
                 }
                 // 07 §2
                 if let Some(t) = crate::modules::children_param(props_type.as_deref(), &self.opts.types, tparams.as_deref()) {
@@ -5426,10 +5552,12 @@ impl<'a> Checker<'a> {
                     let Some(Decl::Component { props_type, tparams, .. }) = self.syms[s].comp else { return None };
                     takes_view(props_type.as_deref(), &self.opts.types, attr, tparams.as_deref())
                 }, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value, &self.lines);
-                if let Some((f, at, how, of)) = uses.bad.into_iter().next() {
-                    let was = std::mem::replace(&mut self.line, if at == 0 { *line as i64 } else { at as i64 });
+                if let Some((f, at, how, of, sp)) = uses.bad.into_iter().next() {
+                    let was = self.line;
+                    self.set_line(if at == 0 { *line as i64 } else { at as i64 });
+                    self.at = sp;
                     self.err("VIEW_NOT_SHOWN", "RG-4c", crate::modules::view_not_shown(name, props, &f, &how, &of));
-                    self.line = was;
+                    self.set_line(was);
                 }
                 self.block(decls, view, inner, Ctx::reactive());
                 self.later.push(Later::Content { ms: view, env: inner, anc: vec![] });
@@ -5469,7 +5597,8 @@ impl<'a> Checker<'a> {
                     if let Some(t) = self.lookup(env, &target.name) {
                         if let Some(path) = read.get(&t) {
                             let n = self.syms[t].name.clone();
-                            self.err(
+                            self.err_on(
+                                st.span, // the write
                                 "EFFECT_WRITES_OWN_SOURCE",
                                 "C-3",
                                 format!(
@@ -5516,7 +5645,7 @@ impl<'a> Checker<'a> {
         let line0 = self.line;
         let mut advised = false;
         self.relay_walk(inputs, &ins, own, body, env, &HashSet::new(), &HashSet::new(), &mut advised);
-        self.line = line0;
+        self.set_line(line0);
     }
     fn relay_reactive(&mut self, s: Option<SId>) -> bool {
         match s {
@@ -5585,13 +5714,17 @@ impl<'a> Checker<'a> {
             named.join(", "),
             inputs.len(),
         );
-        self.advice.push(Diagnostic { code: "SNAPSHOT_IN_EFFECT".into(), rule: "EF-1".into(), line: self.line, msg, file: self.opts.file.clone() });
+        self.advice.push(Diagnostic { code: "SNAPSHOT_IN_EFFECT".into(), rule: "EF-1".into(), line: self.line, msg, file: self.opts.file.clone(), at: self.place(self.at) });
     }
     #[allow(clippy::too_many_arguments)]
     fn relay_walk(&mut self, inputs: &'a [Expr], ins: &IndexSet<String>, own: &HashSet<SId>, ss: &'a [Stmt], env: EId, locals0: &HashSet<String>, derived0: &HashSet<String>, advised: &mut bool) {
         let (mut locals, mut derived) = (locals0.clone(), derived0.clone());
         for st in ss {
-            self.line = self.lines.of(st.span) as i64;
+            // (a statement a pass made has no place: what it says is on the line before it, as ref/ has it)
+            if !st.span.is_none() {
+                self.set_line(self.lines.of(st.span) as i64);
+                self.at = st.span;
+            }
             match &st.k {
                 StmtKind::Let { name, e, .. } => {
                     locals.insert(name.clone());
@@ -6106,7 +6239,8 @@ impl<'a> Checker<'a> {
                 hit = self.instance_read(a, env, false).map(|r| format!("{r}, through a value that may be the instance a primitive made: a field of it tracks, and what a method answers may change (read it where it is used, or say it is read once: `peek`)"));
             }
             if let Some(h) = hit {
-                self.err(
+                self.err_on(
+                    a.span, // the argument
                     "SNAPSHOT_ARGUMENT",
                     "E-10",
                     format!("{}(…): the argument for value parameter {} reads {} and would be snapshotted — declare the parameter `ref`, or pass peek(…)", fname, p.name, h),
@@ -6342,7 +6476,8 @@ impl<'a> Checker<'a> {
                 if !pc.yes && pc.deps.is_empty() {
                     continue;
                 }
-                self.line = line;
+                self.set_line(line);
+                self.at = p.span;
                 let (peek, what) = (show(p), show(inner));
                 // E-9b: a call of a fn that only names values is a part of the equation, so what it is given is kept with it
                 let lifted = match &e.k {
@@ -6355,7 +6490,7 @@ impl<'a> Checker<'a> {
                 if !self.opts.whole || (pc.yes && o.deps.is_empty()) {
                     self.err("SNAPSHOT_KEPT", "E-5a", kept_msg(&peek, &why_of(&what, &pc)) + &lifted);
                 } else {
-                    self.deferred.push(Deferred { line, peek, what, p: pc, o: o.clone() });
+                    self.deferred.push(Deferred { line, at: self.place(p.span), peek, what, p: pc, o: o.clone() });
                 }
             }
         }
@@ -6421,16 +6556,17 @@ impl<'a> Checker<'a> {
         }
         let fw = words.iter().find(|w| w.starts_with("fails(")).cloned();
         let line = self.line;
-        self.later.push(Later::RowFails { name: name.to_string(), env, fw, written: m0, line });
+        self.later.push(Later::RowFails { name: name.to_string(), env, fw, written: m0, line, at: self.at });
     }
     /// R-f-1: a name in a catch, a boundary or an import's `fails` must be an error class.
-    fn err_class(&mut self, n: &str, env: EId) {
+    /// `within`: the node that names it (an import's `fails`, a catch, an `errored` region): its anchor is the name there.
+    fn err_class(&mut self, n: &str, env: EId, within: Span) {
         if n == "Error" || n == "Panic" {
             return;
         }
         let ok = self.lookup(env, n).is_some_and(|s| matches!(self.syms[s].kind, SymKind::ErrClass | SymKind::Import));
         if !ok {
-            self.err("NOT_AN_ERROR_CLASS", "R-f-1", format!("{} is not an error class (declare it: `error {}(…)`)", n, n));
+            self.err_on(self.name_in(within, n), "NOT_AN_ERROR_CLASS", "R-f-1", format!("{} is not an error class (declare it: `error {}(…)`)", n, n));
         }
     }
 
@@ -6547,6 +6683,14 @@ impl<'a> Checker<'a> {
 
     /// `field`: the member read of an identifier (`props.title`), for the model (CP-6).
     fn expr(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
+        if e.span.is_none() {
+            return self.expr_in(e, env, ctx, field);
+        }
+        let was = std::mem::replace(&mut self.at, e.span);
+        self.expr_in(e, env, ctx, field);
+        self.at = was;
+    }
+    fn expr_in(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
         // MO-10i: the closures being walked, innermost last — a library's draft is its callback's alone
         if let ExprKind::Fn { .. } = &e.k {
             // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
@@ -6858,7 +7002,7 @@ impl<'a> Checker<'a> {
                 if named && !by_name && called.contains("") {
                     self.say_given(&show(a), "", f, in_fn, named, action);
                 } else {
-                    self.later.push(Later::Given { a, over, f, env, line: self.line, in_fn, called, held, named, action });
+                    self.later.push(Later::Given { a, over, f, env, line: self.line, at: self.at, in_fn, called, held, named, action });
                 }
             }
         }
@@ -6870,12 +7014,12 @@ impl<'a> Checker<'a> {
         }
         if is_fn {
             if fs.is_some_and(|t| self.syms[t].foreign.is_none()) {
-                self.later.push(Later::Hands { f, args, env, line: self.line, in_fn, own: vec![] });
+                self.later.push(Later::Hands { f, args, env, line: self.line, at: self.at, in_fn, own: vec![] });
             }
             return;
         }
         if !own.is_empty() {
-            self.later.push(Later::Hands { f, args, env, line: self.line, in_fn, own });
+            self.later.push(Later::Hands { f, args, env, line: self.line, at: self.at, in_fn, own });
             return;
         }
         // the language's, an action (refused where it is called)
@@ -6883,10 +7027,10 @@ impl<'a> Checker<'a> {
             return;
         }
         // …and a callee no form says the inside of: the callers it holds call what they call, of what the call gives
-        self.later.push(Later::Callee { f, args, env, line: self.line, in_fn });
+        self.later.push(Later::Callee { f, args, env, line: self.line, at: self.at, in_fn });
     }
     /// R-io-3e: `called[i]`: the paths of the i-th argument the callee calls; `loose`: somewhere in it.
-    fn hands(&mut self, f: &'a Expr, args: &'a [Expr], env: EId, line: i64, in_fn: bool, called: Vec<IndexSet<String>>, loose: bool) {
+    fn hands(&mut self, f: &'a Expr, args: &'a [Expr], env: EId, (line, l_at): (i64, Span), in_fn: bool, called: Vec<IndexSet<String>>, loose: bool) {
         let callers: Vec<Vec<(String, String)>> = args.iter().map(|a| callers_in(self.caller_parts(a, env).iter())).collect();
         let mut active: IndexSet<String> = IndexSet::new();
         let mut who = String::new();
@@ -6926,10 +7070,11 @@ impl<'a> Checker<'a> {
             let ps = self.io_parts(b, env);
             let Some(at) = calls_held(tails_of(ps.iter()).iter(), &active) else { continue };
             let was = self.line;
-            self.line = line;
+            self.set_line(line);
+            self.at = l_at;
             let which = if at.is_empty() { "what it is given".to_string() } else { format!("`{at}` of what it is given") };
             self.tell_given(&format!("{} holds io", show(b)), &format!("{}(…) calls {who}, a function that calls {which} and may be handed it (R-io-3e)", show(f)), "", "ACTION_CALLED_IN_OWNED_SCOPE", in_fn);
-            self.line = was;
+            self.set_line(was);
             return;
         }
     }
@@ -8470,7 +8615,7 @@ impl<'a> Checker<'a> {
             _ => false,
         };
         if !skip {
-            self.later.push(Later::Carried { e, env, line: self.line, attr: attr.map(String::from), in_fn });
+            self.later.push(Later::Carried { e, env, line: self.line, at: self.at, attr: attr.map(String::from), in_fn });
         }
     }
     fn called_handler(&mut self, code: &str, e: &Expr, attr: &str) {
@@ -8590,7 +8735,7 @@ impl<'a> Checker<'a> {
                     if !info.dflt {
                         let region = self.reg(env);
                         let above = self.own_ctx.contains(name);
-                        self.uses.push(UseRec { region, name: info.key, line: self.line, display: name.clone(), above });
+                        self.uses.push(UseRec { region, name: info.key, line: self.line, at: self.at, display: name.clone(), above });
                     }
                 }
             }
@@ -8680,7 +8825,7 @@ impl<'a> Checker<'a> {
                 self.expr(inner, env, ctx, None);
                 if let Some(cs) = classes {
                     for n in cs {
-                        self.err_class(n, env);
+                        self.err_class(n, env, e.span);
                     }
                 }
                 let region = self.reg(env);
@@ -9018,7 +9163,7 @@ impl<'a> Checker<'a> {
                     let why = if ctx.server { None } else { inferred_action(ss) };
                     self.stmts(ss, inner, Ctx { server: ctx.server, in_action: why.is_some(), ..Ctx::imperative() });
                     if let Some(w) = why {
-                        self.actions.push(ActionRec { name: format!("inferred here (AC-1b: {})", trigger_text(w)), body: ss, env: inner, line: self.line });
+                        self.actions.push(ActionRec { name: format!("inferred here (AC-1b: {})", trigger_text(w)), body: ss, env: inner, line: self.line, at: self.at });
                     }
                     if !ctx.server {
                         self.run_checks_with(ss, inner, why.is_some(), params, why.is_some(), vec![], false, Some(inner));
@@ -9138,14 +9283,18 @@ impl<'a> Checker<'a> {
             let g = crate::infer::guess_facts(stmts, &|n| matches!(self.lang(env, n), Some(Lang::Log | Lang::OnSettled | Lang::OnFlush)), &self.lines);
             let line0 = self.line;
             if let Some((n, line)) = g.holdless {
-                self.line = line as i64;
+                self.set_line(line as i64);
+                self.at = g.at;
                 self.err("GUESS_OUTSIDE_HOLD", "AC-3", format!("guess {n} := … in a run that starts nothing to wait for (no `await`, no `refresh` or `affects`, no write, no call that could): the hold it would live over ends with the run, so the guess is taken back in the instant it is made and nothing shows — a guess is for what the run is about to await (`guess {n} := …; await save(…)`); if this is {n}'s new value, write it (`{n} := …`)"));
             }
             if let Some((n, line, q)) = g.late {
                 let msg = format!("guess {n} := … is written after `await {q}`: nothing shows until that answers — a guess is what the run shows while it waits, so write it before the `await` it is a guess about");
-                self.advice.push(Diagnostic { code: "GUESS_AFTER_AWAIT".into(), rule: "AC-3".into(), line: line as i64, msg, file: self.opts.file.clone() });
+                let was = std::mem::replace(&mut self.line, line as i64);
+                let at = self.place(g.at);
+                self.line = was;
+                self.advice.push(Diagnostic { code: "GUESS_AFTER_AWAIT".into(), rule: "AC-3".into(), line: line as i64, msg, file: self.opts.file.clone(), at });
             }
-            self.line = line0;
+            self.set_line(line0);
         }
     }
 
@@ -9157,8 +9306,12 @@ impl<'a> Checker<'a> {
         let mut asked: Vec<(String, HashSet<String>, bool)> = vec![];
         // a statement's diagnostics are placed on its own line; what follows the block, where it was
         let line0 = self.line;
+        let at0 = self.at;
         for (at, s) in ss.iter().enumerate() {
-            self.line = self.lines.of(s.span) as i64;
+            if !s.span.is_none() {
+                self.set_line(self.lines.of(s.span) as i64);
+                self.at = s.span;
+            }
             if let StmtKind::Let { e, .. } | StmtKind::Expr(e) = &s.k {
                 let t = if let ExprKind::Catch { e: inner, .. } = &e.k { &**inner } else { e };
                 if let ExprKind::Await { e: q, .. } = &t.k {
@@ -9182,7 +9335,7 @@ impl<'a> Checker<'a> {
                                 Some((first, _, first_io)) => {
                                     let unless = if io || *first_io { " (they are declared io: unless one needs what the other did, which only a `pure` declaration rules out)" } else { "" };
                                     let msg = format!("`await {}` reads nothing that `await {first}` answered: asked one after the other, the second waits for the first for nothing{unless} — ask both first and await them together (a JS helper over `Promise.all`: `let [a, b] = await all([f(…), g(…)])`), or make each an equation (`a = await f(…)`), which Solid asks side by side", show(q));
-                                    self.advice.push(Diagnostic { code: "ASYNC_WATERFALL".into(), rule: "R-pending".into(), line: self.line, msg, file: self.opts.file.clone() });
+                                    self.advice.push(Diagnostic { code: "ASYNC_WATERFALL".into(), rule: "R-pending".into(), line: self.line, msg, file: self.opts.file.clone(), at: self.place(t.span) });
                                 }
                                 None => asked.push((show(q), HashSet::new(), io)),
                             }
@@ -9319,7 +9472,7 @@ impl<'a> Checker<'a> {
                         if let Some(c) = self.ctx_of(&target.name, env) {
                             self.model.write(Some(c), op, !target.path.is_empty());
                             let info = self.syms[c].ctx.clone().unwrap();
-                        self.uses.push(UseRec { region, name: info.key.clone(), line: self.line, display: target.name.clone(), above: false });
+                        self.uses.push(UseRec { region, name: info.key.clone(), line: self.line, at: self.at, display: target.name.clone(), above: false });
                             if !info.source {
                                 self.err("WRITE_TO_NON_SOURCE", "O-4", format!("context {} is read beneath its provision: call an action it provides that writes it", target.name));
                             }
@@ -9407,7 +9560,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                     self.expr(e, env, ctx, None);
-                    self.later.push(Later::Escape { target, e, tsym, env, line: self.line }); // O-3: after every fn's result is known
+                    self.later.push(Later::Escape { target, e, tsym, env, line: self.line, at: self.at }); // O-3: after every fn's result is known
                 }
                 StmtKind::Refresh(name) | StmtKind::Affects(name) => {
                     let is_refresh = matches!(&s.k, StmtKind::Refresh(_));
@@ -9443,7 +9596,7 @@ impl<'a> Checker<'a> {
                                         format!("{name} asks nothing itself: it is computed from {}, which {} — `refresh {}` re-asks it, and {name} follows", from.join(", "), if from.len() > 1 { "ask" } else { "asks" }, from[0])
                                     };
                                     if k == SymKind::Source {
-                                        self.later.push(Later::RefreshSource { t, msg, line: self.line });
+                                        self.later.push(Later::RefreshSource { t, msg, line: self.line, at: self.at });
                                     } else {
                                         self.err("INVALID_REFRESH_TARGET", "AC-4", msg);
                                     }
@@ -9465,7 +9618,7 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     self.comp("action", env, Some("(inline)".into()), None, |c| c.stmts(body, env, Ctx { in_action: true, ..Ctx::imperative() }));
-                    self.actions.push(ActionRec { name: "(inline)".into(), body, env, line: self.line });
+                    self.actions.push(ActionRec { name: "(inline)".into(), body, env, line: self.line, at: self.at });
                     self.run_checks(body, env, true, &[], false);
                 }
                 StmtKind::Sif { c, t, f } => {
@@ -9478,7 +9631,7 @@ impl<'a> Checker<'a> {
                     self.stmts(body, env, ctx);
                     if let Some(cs) = catch_classes {
                         for n in cs {
-                            self.err_class(n, env);
+                            self.err_class(n, env, s.span);
                         }
                     }
                     if let Some(h) = handler {
@@ -9494,7 +9647,8 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        self.line = line0;
+        self.set_line(line0);
+        self.at = at0;
     }
 
     /// The reactive names captured by closures that a value stores (O-3). A functional write's own function is applied, not
@@ -9666,7 +9820,7 @@ impl<'a> Checker<'a> {
             if let Some((comp, field)) = self.syms[c].prop_of.clone() {
                 if t_depth < self.regions[comp].depth {
                     if let Some(v) = self.syms[c].view_of.clone() {
-                        self.view_stores.push((v, field, self.line));
+                        self.view_stores.push((v, field, self.line, self.at));
                         continue;
                     }
                     let t = match &prov {
@@ -9718,7 +9872,8 @@ impl<'a> Checker<'a> {
                             None => self.prov_anchor(asite, &t[2..]),
                         };
                         if let Some(&leak) = cap.iter().find(|&&c| self.syms[c].prop_of.is_none() && self.regions[self.syms[c].region].depth > limit) {
-                            self.line = aline;
+                            self.set_line(aline);
+                            self.at = xe.span;
                             let ln = self.syms[leak].name.clone();
                             self.err(
                                 "REGION_ESCAPE",
@@ -9735,8 +9890,8 @@ impl<'a> Checker<'a> {
                                     continue;
                                 }
                                 if let Some(v) = self.syms[c].view_of.clone() {
-                                    let at = (v, f, aline);
-                                    if !self.view_stores.contains(&at) {
+                                    let at = (v, f, aline, xe.span);
+                                    if !self.view_stores.iter().any(|x| x.0 == at.0 && x.1 == at.1 && x.2 == at.2) {
                                         self.view_stores.push(at);
                                     }
                                 } else if self.retain(comp, &f, t.clone()) {
@@ -9751,11 +9906,12 @@ impl<'a> Checker<'a> {
     }
     /// O-3: what a view stores of what it is shown with. A closure there is the component's, which ends before where it is stored.
     fn views_stored(&mut self) {
-        for ((comp, view), field, line) in self.view_stores.clone() {
+        for ((comp, view), field, line, at) in self.view_stores.clone() {
             if field != "*" && self.view_value(comp, &view, &field, &mut HashSet::new()) {
                 continue;
             }
-            self.line = line;
+            self.set_line(line);
+            self.at = at;
             let n = self.syms[comp].name.clone();
             let what = if field == "*" { String::new() } else { format!(" ({field})") };
             self.err("REGION_ESCAPE", "O-3", format!("what {n} shows its view with{what} may hold a closure of {n}'s, and is stored where it outlives it: store a value made of it, or let {n} store it"));
@@ -9879,7 +10035,7 @@ impl<'a> Checker<'a> {
         }
         self.read(c.unwrap(), Ctx::reactive(), false, None);
         if !info.dflt {
-            self.uses.push(UseRec { region, name: info.key.clone(), line: self.line, display: name.to_string(), above: false });
+            self.uses.push(UseRec { region, name: info.key.clone(), line: self.line, at: self.at, display: name.to_string(), above: false });
         }
         let handles = |n: &str| n != "ref" && is_handler(n);
         for a in attrs {
@@ -9928,7 +10084,8 @@ impl<'a> Checker<'a> {
         let mut styles = 0;
         for m in ms {
             if let Some(l) = m.line(&self.lines) {
-                self.line = l as i64;
+                self.set_line(l as i64);
+                self.at = self.tag_at(m);
             }
             let region = self.reg(env);
             match &m.kind {
@@ -10049,7 +10206,7 @@ impl<'a> Checker<'a> {
                         }
                         if is_comp {
                             let cr = self.syms[s.unwrap()].comp_region.unwrap();
-                            self.apps.push(AppRec { comp: cr, site: region, line: self.line, tag: tag.clone(), args: args.iter().filter(|a| !handles(&a.name)).map(|a| (field_of(&a.name), &a.e, env)).collect(), passed: args.iter().map(|a| (field_of(&a.name), &a.e, env)).collect() });
+                            self.apps.push(AppRec { comp: cr, site: region, line: self.line, at: self.tag_at(m), tag: tag.clone(), args: args.iter().filter(|a| !handles(&a.name)).map(|a| (field_of(&a.name), &a.e, env)).collect(), passed: args.iter().map(|a| (field_of(&a.name), &a.e, env)).collect() });
                             for a in args.iter().filter(|a| handles(&a.name) && matches!(a.e.k, ExprKind::Fn { .. })) {
                                 self.comp_handlers.push(HandlerRec { attrs, kids: children, h: &a.e, env, region, line: self.line, what: format!("<{}> {}", tag, a.name), comp: Some(cr) });
                             }
@@ -10298,7 +10455,7 @@ impl<'a> Checker<'a> {
                     self.markup(fallback, fe, false);
                     if let Some(cs) = classes {
                         for n in cs {
-                            self.err_class(n, env);
+                            self.err_class(n, env, m.span);
                         }
                     }
                     let b = self.region(Some(region), "errored", false, None);
@@ -10309,8 +10466,9 @@ impl<'a> Checker<'a> {
                     if let Some(cs) = classes.as_ref().filter(|cs| !cs.is_empty() && !cs.iter().any(|c| c == "Panic") && decls.is_empty()) {
                         if let Some(inner) = covering_catch_all(body, &self.lines) {
                             if let Some(l) = m.line(&self.lines) {
-                                self.line = l as i64;
+                                self.set_line(l as i64);
                             }
+                            self.at = self.name_in(m.span, &cs[0]); // its first class, `fallback(e: NotFound)`
                             let at = if inner > 0 { format!(" (line {inner})") } else { String::new() };
                             self.err("DEAD_TYPED_BOUNDARY", "R-f-4a", format!("errored fallback(e: {}) can show nothing: the catch-all boundary inside it{at} takes every failure of its content first, and its fallback cannot fail — put the typed boundary inside the catch-all, or give the catch-all the classes it is for", cs.join(" | ")));
                         }
@@ -10669,12 +10827,12 @@ impl<'a> Checker<'a> {
     /// MO-11c: `<C />` for a component value, as `markup` applies a component with no attributes and no children.
     fn apply_value(&mut self, tag: &str, line: Option<usize>, env: EId) {
         if let Some(l) = line {
-            self.line = l as i64;
+            self.set_line(l as i64);
         }
         let region = self.reg(env);
         let Some(s) = self.lookup(env, tag) else { return };
         let Some(cr) = self.syms[s].comp_region else { return };
-        self.apps.push(AppRec { comp: cr, site: region, line: self.line, tag: tag.to_string(), args: vec![], passed: vec![] });
+        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at: Span::NONE, tag: tag.to_string(), args: vec![], passed: vec![] });
         let kids = self.region(Some(region), "children", false, Some(tag.to_string()));
         self.regions[kids].kids = Some((cr, region));
         self.note_host_site(cr, kids); // MO-11u
@@ -10778,12 +10936,12 @@ impl<'a> Checker<'a> {
             return self.apply_value(&t.tag, line, env);
         }
         if let Some(l) = line {
-            self.line = l as i64;
+            self.set_line(l as i64);
         }
         let region = self.reg(env);
         let Some(s) = self.lookup(env, &t.tag) else { return };
         let Some(cr) = self.syms[s].comp_region else { return };
-        self.apps.push(AppRec { comp: cr, site: region, line: self.line, tag: t.tag.clone(), args: vec![], passed: vec![] });
+        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at: Span::NONE, tag: t.tag.clone(), args: vec![], passed: vec![] });
         let kids = self.region(Some(region), "children", false, Some(t.tag.clone()));
         self.regions[kids].kids = Some((cr, region));
         self.note_host_site(cr, kids); // MO-11u
@@ -10859,7 +11017,7 @@ impl<'a> Checker<'a> {
     #[allow(clippy::too_many_arguments)]
     fn content_app(&mut self, tag: &str, attrs: &'a [Attr], children: &'a [Markup], vkids: &[VTree], line: Option<usize>, env: EId, anc: &[String]) {
         if let Some(l) = line {
-            self.line = l as i64;
+            self.set_line(l as i64);
         }
         let Some(s) = self.lookup(env, tag) else { return };
         if self.syms[s].kind != SymKind::Comp {
@@ -11187,7 +11345,7 @@ impl<'a> Checker<'a> {
                         self.content_check(std::slice::from_ref(*m), *env, anc);
                     }
                     self.cc_depth.insert(id, d);
-                    self.line = line;
+                    self.set_line(line);
                 }
             }
         }
@@ -11268,9 +11426,15 @@ impl<'a> Checker<'a> {
         out
     }
     fn content_check(&mut self, ms: &'a [Markup], env: EId, anc: &[String]) {
+        let cc0 = self.cc_at;
         for m in ms {
             if let Some(l) = m.line(&self.lines) {
-                self.line = l as i64;
+                self.set_line(l as i64);
+                self.at = self.tag_at(m);
+            }
+            // (markup a factory's tree makes has no place: what it holds is placed where the factory's view is applied)
+            if !m.span.is_none() {
+                self.cc_at = self.tag_at(m);
             }
             match &m.kind {
                 MarkupKind::Text(s) => {
@@ -11338,13 +11502,15 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        self.cc_at = cc0;
     }
     fn report_content(&mut self, anc: &[String], what: String, why: Option<String>) {
         if self.cc_quiet > 0 {
             return;
         }
         if let Some(why) = why {
-            self.err("CONTENT_MODEL", "SV-7d", format!("{} inside <{}>: the browser's HTML parser {}, so the served page is not the tree the client builds", what, anc.last().map(|s| s.as_str()).unwrap_or("undefined"), why));
+            let at = self.cc_at;
+            self.err_on(at, "CONTENT_MODEL", "SV-7d", format!("{} inside <{}>: the browser's HTML parser {}, so the served page is not the tree the client builds", what, anc.last().map(|s| s.as_str()).unwrap_or("undefined"), why));
         }
     }
 
@@ -11411,7 +11577,8 @@ impl<'a> Checker<'a> {
                     (true, false) => "can have no value yet (a first load)",
                     _ => "can fail",
                 };
-                self.line = line;
+                self.set_line(line);
+                self.at = h.span;
                 self.err(
                     "UNGUARDED_SNAPSHOT",
                     "R-8",
@@ -11472,7 +11639,8 @@ impl<'a> Checker<'a> {
                     });
                     if !covered {
                         let tn = self.syms[t].name.clone();
-                        self.line = line;
+                        self.set_line(line);
+                        self.at = h.span;
                         self.err(
                             "UNGUARDED_SNAPSHOT",
                             "R-8",
@@ -11632,7 +11800,8 @@ impl<'a> Checker<'a> {
                                     && !self.region_reads(region, t, |r| r.provides.contains(HOLD))
                                 {
                                     let n = &target.name;
-                                    self.line = line;
+                                    self.set_line(line);
+                                    self.at = h.span;
                                     self.err(
                                         "GUESS_WHILE_LOADING",
                                         "AC-3a",
@@ -11757,7 +11926,7 @@ impl<'a> Checker<'a> {
     /// dev build warns this at run time (LOADING_ON_OUTSIDE_HOLD); the checker sees it when both reads are in one
     /// component. `latest`, `pending?` and `peek` reads hold nothing.
     fn loading_on_outside(&mut self) {
-        let mut found: Vec<(i64, String, String)> = vec![];
+        let mut found: Vec<(i64, String, String, Span)> = vec![];
         let all_keys: Vec<Vec<(SId, Option<&str>)>> = self.load_ons.iter().map(|lo| self.on_keys(lo)).collect();
         for (li, lo) in self.load_ons.iter().enumerate() {
             let keys = &all_keys[li];
@@ -11785,12 +11954,13 @@ impl<'a> Checker<'a> {
                 }
                 let held = self.held_reads(rd.e, rd.env);
                 if let Some(&t) = waits.iter().find(|&&t| held.contains(&t)) {
-                    found.push((rd.line, self.syms[t].name.clone(), show(lo.e)));
+                    found.push((rd.line, self.syms[t].name.clone(), show(lo.e), rd.e.span));
                 }
             }
         }
-        for (line, name, on) in found {
-            self.line = line;
+        for (line, name, on, at) in found {
+            self.set_line(line);
+            self.at = at;
             self.err(
                 "LOADING_ON_OUTSIDE_HOLD",
                 "CN-3e",
@@ -11834,7 +12004,7 @@ impl<'a> Checker<'a> {
                 Some(q) => (format!("the equation {q}"), q.clone()),
                 None => ("this reader".to_string(), "it".to_string()),
             };
-            self.line = line;
+            self.set_line(line);
             self.advise(
                 "PROBE_BESIDE_HELD_READ",
                 "R-11",
@@ -12684,11 +12854,11 @@ impl<'a> Checker<'a> {
         let calls = self.hook_calls.clone();
         loop {
             let mut more = false;
-            for (region, f, line, display) in &calls {
+            for (region, f, line, display, at) in &calls {
                 let keys: Vec<String> = self.syms[*f].needs.iter().cloned().chain(asked.get(f).into_iter().flatten().cloned()).collect();
                 for k in keys {
                     let shown = if k == HOLD { display.clone() } else { format!("{} (in {})", key_name(&k), display) };
-                    more |= self.ask_use(UseRec { region: *region, name: k, line: *line, display: shown, above: false }, &mut asked);
+                    more |= self.ask_use(UseRec { region: *region, name: k, line: *line, at: *at, display: shown, above: false }, &mut asked);
                 }
             }
             if !more {
@@ -12731,7 +12901,7 @@ impl<'a> Checker<'a> {
         let mut memo = HashMap::new();
         for &(region, e, env, line) in &readers {
             if self.rows_of(e, env).contains("client") || (self.opts.spa && self.expr_absent(e, env, None, true, &mut memo, &mut HashSet::new())) {
-                self.uses.push(UseRec { region, name: HOLD.into(), line, display: show(e), above: false });
+                self.uses.push(UseRec { region, name: HOLD.into(), line, at: e.span, display: show(e), above: false });
             }
         }
         self.hook_uses();
@@ -12751,11 +12921,11 @@ impl<'a> Checker<'a> {
                 arg_f.push((*i, field.clone(), f));
             }
         }
-        let actions: Vec<(String, &'a [Stmt], EId, i64)> = self.actions.iter().map(|a| (a.name.clone(), a.body, a.env, a.line)).collect();
+        let actions: Vec<(String, &'a [Stmt], EId, i64, Span)> = self.actions.iter().map(|a| (a.name.clone(), a.body, a.env, a.line, a.at)).collect();
         let mut act_f = vec![];
-        for (name, body, env, line) in &actions {
+        for (name, body, env, line, at) in &actions {
             let f = self.stmts_fails(body, *env, &HashMap::new());
-            act_f.push((name.clone(), *line, f));
+            act_f.push((name.clone(), *line, f, *at));
         }
         let pre = |cs: &[Catch]| -> Vec<Step> { cs.iter().map(|f| Step { f: Some(f.clone()), p: None }).collect() };
         let mut occ = vec![];
@@ -12782,7 +12952,7 @@ impl<'a> Checker<'a> {
                 occ.push(Occ { comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Arg { comp: a.comp, field: field.clone(), site: a.site, whole: pr.field == "*" && field == "*" } });
             }
         }
-        for (name, line, f) in &act_f {
+        for (name, line, f, _) in &act_f {
             for pr in &f.props {
                 occ.push(Occ { comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Action { line: *line, name: name.clone() } });
             }
@@ -12802,12 +12972,13 @@ impl<'a> Checker<'a> {
             if self.pf(c, "children").iter().any(|p| p.term.is_none()) {
                 continue;
             }
-            self.line = line;
+            self.set_line(line);
             let hint = if hosted_view { " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" } else { "" };
             self.err("NESTED_NOT_RENDERED", "MO-11i", format!("{name} is given the components under its record's `{word}`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, `{{props.children}}` in {name}'s view{hint}"));
         }
         for it in top.fails {
-            self.line = it.line;
+            self.set_line(it.line);
+            self.at = it.at;
             let suffix = if it.cls == "Error" { String::new() } else { format!(": {}", it.cls) };
             self.err(
                 "UNHANDLED_FAILURE",
@@ -12819,7 +12990,8 @@ impl<'a> Checker<'a> {
             );
         }
         for it in top.reqs {
-            self.line = it.line;
+            self.set_line(it.line);
+            self.at = it.at;
             if it.name == HOLD && self.opts.spa {
                 self.err(
                     "ASYNC_OUTSIDE_LOADING_BOUNDARY",
@@ -12845,9 +13017,10 @@ impl<'a> Checker<'a> {
             let file = it.name.split('#').next().unwrap_or("").split('/').last().unwrap_or("").to_string();
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it", it.what, key_name(&it.name), file));
         }
-        for (name, line, f) in act_f {
+        for (name, line, f, at) in act_f {
             if !f.cls.is_empty() {
-                self.line = line;
+                self.set_line(line);
+                self.at = at;
                 self.err(
                     "UNCAUGHT_ACTION_FAILURE",
                     "R-f-6",
@@ -13066,8 +13239,8 @@ impl<'a> Checker<'a> {
         if let Some(ci) = c {
             if let Some(sig) = &self.regions[ci].sig {
                 return Esc {
-                    fails: sig.own.iter().map(|o| Item { cls: o.cls.clone(), line: -1, what: match &o.at { Some(at) => format!("{} at {}", o.what, at), None => o.what.clone() } }).collect(),
-                    reqs: sig.requires.iter().map(|n| Req { name: n.clone(), line: -1, what: if n == HOLD { "a reader of a client question".into() } else { format!("use {}", key_name(n)) } }).collect(),
+                    fails: sig.own.iter().map(|o| Item { cls: o.cls.clone(), line: -1, at: Span::NONE, what: match &o.at { Some(at) => format!("{} at {}", o.what, at), None => o.what.clone() } }).collect(),
+                    reqs: sig.requires.iter().map(|n| Req { name: n.clone(), line: -1, at: Span::NONE, what: if n == HOLD { "a reader of a client question".into() } else { format!("use {}", key_name(n)) } }).collect(),
                 };
             }
         }
@@ -13116,21 +13289,21 @@ impl<'a> Checker<'a> {
             let cls = self.reader_f[i].3.cls.clone();
             for cl in cls {
                 if self.routes(region).iter().any(|q| esc_f(q, &cl)) {
-                    push_f(&mut res, &mut seen, Item { cls: cl, line, what: show(e) });
+                    push_f(&mut res, &mut seen, Item { cls: cl, line, at: e.span, what: show(e) });
                 }
             }
         }
         for i in g_uses {
             let u = &self.uses[i];
-            let (region, name, line, display, above) = (u.region, u.name.clone(), u.line, u.display.clone(), u.above);
+            let (region, name, line, display, above, uat) = (u.region, u.name.clone(), u.line, u.display.clone(), u.above, u.at);
             if self.routes(region).iter().any(|q| if above { esc_above(q, &name) } else { esc_p(q, &name) }) {
                 let what = if name == HOLD { format!("a reader of {}", display) } else { format!("use {}", display) };
-                push_r(&mut res, &mut seen, Req { name, line, what });
+                push_r(&mut res, &mut seen, Req { name, line, at: uat, what });
             }
         }
         for i in g_arg_r {
             let (ai, field) = self.arg_r[i].clone();
-            let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
+            let (acomp, asite, aline, atag, aat) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone(), self.apps[ai].at);
             for p in self.pf(acomp, &field) {
                 if p.term.is_none()
                     && self.routes(asite).iter().any(|q| {
@@ -13139,35 +13312,36 @@ impl<'a> Checker<'a> {
                         esc_p(&ch, HOLD)
                     })
                 {
-                    push_r(&mut res, &mut seen, Req { name: HOLD.into(), line: aline, what: format!("<{} {}>, read in {},", atag, arg_show(&field), atag) });
+                    push_r(&mut res, &mut seen, Req { name: HOLD.into(), line: aline, at: aat, what: format!("<{} {}>, read in {},", atag, arg_show(&field), atag) });
                     break;
                 }
             }
         }
         for ai in g_apps {
-            let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
+            let (acomp, asite, aline, atag, aat) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone(), self.apps[ai].at);
             let e = self.esc(Some(acomp));
             for it in e.fails {
                 if self.routes(asite).iter().any(|q| esc_f(q, &it.cls)) {
-                    let line = if it.line < 0 { aline } else { it.line };
-                    push_f(&mut res, &mut seen, Item { cls: it.cls, line, what: format!("{} (in <{}>)", it.what, atag) });
+                    let (line, at) = if it.line < 0 { (aline, aat) } else { (it.line, it.at) };
+                    push_f(&mut res, &mut seen, Item { cls: it.cls, line, at, what: format!("{} (in <{}>)", it.what, atag) });
                 }
             }
             for it in e.reqs {
                 if self.routes(asite).iter().any(|q| esc_p(q, &it.name)) {
-                    let line = if it.line < 0 { aline } else { it.line };
-                    push_r(&mut res, &mut seen, Req { name: it.name, line, what: format!("{} (in <{}>)", it.what, atag) });
+                    let (line, at) = if it.line < 0 { (aline, aat) } else { (it.line, it.at) };
+                    push_r(&mut res, &mut seen, Req { name: it.name, line, at, what: format!("{} (in <{}>)", it.what, atag) });
                 }
             }
         }
         for i in g_arg_f {
             let (ai, field, f) = self.arg_f[i].clone();
-            let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
+            let (acomp, asite, aline, atag, aat) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone(), self.apps[ai].at);
             for cl in &f.cls {
                 for p in self.pf(acomp, &field) {
                     if let Some((_, tname)) = &p.term {
                         if esc_f(&p.chain, cl) {
-                            self.line = aline;
+                            self.set_line(aline);
+                            self.at = aat;
                             self.err(
                                 "UNCAUGHT_ACTION_FAILURE",
                                 "R-f-6",
@@ -13181,7 +13355,7 @@ impl<'a> Checker<'a> {
                         ch.extend(q.iter().cloned());
                         esc_f(&ch, cl)
                     }) {
-                        push_f(&mut res, &mut seen, Item { cls: cl.clone(), line: aline, what: format!("<{} {}>", atag, arg_show(&field)) });
+                        push_f(&mut res, &mut seen, Item { cls: cl.clone(), line: aline, at: aat, what: format!("<{} {}>", atag, arg_show(&field)) });
                         break;
                     }
                 }
@@ -14428,11 +14602,12 @@ fn view_names(d: &Decl) -> (HashSet<String>, HashSet<String>, bool) {
 
 /// 07 CSS-2a, STYLE_SCOPE: a component's stylesheet that names a class or an element type its own markup does not have,
 /// and another component of the module does — a rule that styles nothing, since that component is its own view (CSS-2).
-/// Each as `(line, message)`, in the module's order. `ref/src/style.ts` `styleScope`.
-fn style_scope(decls: &[Decl], lines: &LineIndex) -> Vec<(i64, String)> {
+/// Each as `(line, message, the word `style` of its <style>)`, in the module's order. `ref/src/style.ts` `styleScope`.
+fn style_scope(decls: &[Decl], lines: &LineIndex) -> Vec<(i64, String, Span)> {
     struct C {
         name: String,
         line: i64,
+        at: Span,
         css: Option<String>,
         tags: HashSet<String>,
         classes: HashSet<String>,
@@ -14444,7 +14619,8 @@ fn style_scope(decls: &[Decl], lines: &LineIndex) -> Vec<(i64, String)> {
                 let st = view.iter().find_map(|m| if let MarkupKind::Style(css) = &m.kind { Some((m, css)) } else { None });
                 let (tags, classes, known) = view_names(d);
                 let line = st.and_then(|(m, _)| m.line(lines)).unwrap_or(d.line(lines)) as i64;
-                out.push(C { name: name.clone(), line, css: st.map(|(_, css)| css.clone()), tags, classes, known });
+                let at = st.filter(|(m, _)| !m.span.is_none()).map_or(Span::NONE, |(m, _)| Span::new(m.span.start as usize + 1, m.span.start as usize + 6));
+                out.push(C { name: name.clone(), line, at, css: st.map(|(_, css)| css.clone()), tags, classes, known });
             }
             if let Decl::Component { decls, .. } | Decl::Fn { decls, .. } = d {
                 collect(decls, lines, out);
@@ -14477,7 +14653,7 @@ fn style_scope(decls: &[Decl], lines: &LineIndex) -> Vec<(i64, String)> {
             if many { "them" } else { "it" },
             if who.len() > 1 { "those components'".to_string() } else { format!("{}'s", who[0]) },
             if who.len() > 1 { "them" } else { "it" },
-        )));
+        ), c.at));
     }
     out
 }

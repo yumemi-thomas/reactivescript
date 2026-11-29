@@ -3,6 +3,7 @@
 // the stylesheets the scenarios write: a top-level rule whose every selector is one class (`.a`, `.a, .b`) puts those classes
 // in the map, sorted; nothing else does. The scope class is a stand-in (frames never show it; the compiled runner checks
 // the real stylesheet).
+import { spanOf } from "./ast.ts";
 
 /** The standalone classes of a stylesheet's top-level rules, sorted (TSRX's `build_style_class_map`). */
 export function mapClasses(css: string): string[] {
@@ -74,11 +75,11 @@ export function viewNames(d: unknown): { tags: Set<string>; classes: Set<string>
 /** 07 CSS-2a, STYLE_SCOPE: a component's stylesheet that names a class or an element type its own markup does not have,
  *  and another component of the module does — a rule that styles nothing, since that component is its own view
  *  (CSS-2). Each as `[line, message]`, in the module's order. */
-export function styleScope(decls: unknown[]): [number, string][] {
-  const comps: { name: string; line: number; css: string | undefined; v: ReturnType<typeof viewNames> }[] = [];
-  const collect = (ds: unknown[]) => { for (const d of ds as Record<string, unknown>[]) { if (d.k === "component") { const st = (d.view as Record<string, unknown>[]).find(m => m.k === "style"); comps.push({ name: d.name as string, line: (st?.line as number | undefined) ?? (d.line as number), css: st?.css as string | undefined, v: viewNames(d) }); } if (Array.isArray(d.decls)) collect(d.decls); } };
+export function styleScope(decls: unknown[]): [number, string, [number, number] | undefined][] {   // (line, message, the word `style` of its <style>)
+  const comps: { name: string; line: number; at?: [number, number]; css: string | undefined; v: ReturnType<typeof viewNames> }[] = [];
+  const collect = (ds: unknown[]) => { for (const d of ds as Record<string, unknown>[]) { if (d.k === "component") { const st = (d.view as Record<string, unknown>[]).find(m => m.k === "style"); const sp = st && spanOf(st); comps.push({ name: d.name as string, line: (st?.line as number | undefined) ?? (d.line as number), at: sp ? [sp[0] + 1, sp[0] + 6] : undefined, css: st?.css as string | undefined, v: viewNames(d) }); } if (Array.isArray(d.decls)) collect(d.decls); } };
   collect(decls);
-  const out: [number, string][] = [];
+  const out: [number, string, [number, number] | undefined][] = [];
   for (const c of comps) {
     if (c.css === undefined) continue;
     const s = selectorNames(c.css), others = comps.filter(o => o !== c);
@@ -87,7 +88,7 @@ export function styleScope(decls: unknown[]): [number, string][] {
     if (!cls.length && !tgs.length) continue;
     const who = others.filter(o => cls.some(x => o.v.classes.has(x)) || tgs.some(x => o.v.tags.has(x))).map(o => o.name);
     const names = [...cls.map(x => `\`.${x}\``), ...tgs.map(x => `\`${x}\``)].join(", ");
-    out.push([c.line, `${names} in ${c.name}'s <style> ${cls.length + tgs.length > 1 ? "name" : "names"} only what ${who.join(" and ")} ${who.length > 1 ? "render" : "renders"}, and a component is its own view (CSS-2): ${cls.length + tgs.length > 1 ? "these rules style" : "the rule styles"} nothing — move ${cls.length + tgs.length > 1 ? "them" : "it"} into ${who.length > 1 ? "those components'" : `${who[0]}'s`} own <style>, or give ${who.length > 1 ? "them" : "it"} a class map (CSS-5)`]);
+    out.push([c.line, `${names} in ${c.name}'s <style> ${cls.length + tgs.length > 1 ? "name" : "names"} only what ${who.join(" and ")} ${who.length > 1 ? "render" : "renders"}, and a component is its own view (CSS-2): ${cls.length + tgs.length > 1 ? "these rules style" : "the rule styles"} nothing — move ${cls.length + tgs.length > 1 ? "them" : "it"} into ${who.length > 1 ? "those components'" : `${who[0]}'s`} own <style>, or give ${who.length > 1 ? "them" : "it"} a class map (CSS-5)`, c.at]);
   }
   return out;
 }

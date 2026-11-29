@@ -176,7 +176,7 @@ export function build(dir, { entries, root, out = "dist", write = false, types =
   const diagnostics = [];
   for (const entry of entries) for (const target of ["dom", "ssr"]) {
     const r = compile(posix(entry), target);
-    if (r.diagnostics) { for (const d of r.diagnostics) diagnostics.push(`${path.relative(dir, d.file ?? entry)}:${d.line}: error ${d.code} [${d.rule}] ${d.msg ?? d.message}`); continue; }
+    if (r.diagnostics) { for (const d of r.diagnostics) diagnostics.push(`${path.relative(dir, d.file ?? entry)}:${d.line}${d.col ? `:${d.col}` : ""}: error ${d.code} [${d.rule}] ${d.msg ?? d.message}`); continue; }
     if (r.error || !r.modules) { problems.push(r.error ?? `${entry}: not compiled`); continue; }
     for (const [p, m] of Object.entries(r.modules)) { const x = modules.get(p) ?? {}; x[target] = m; x.signature = r.signatures?.[p]; if (r.results?.[p]) x.results = r.results[p]; x.stateless = !!r.stateless?.includes(p); modules.set(p, x); }
   }

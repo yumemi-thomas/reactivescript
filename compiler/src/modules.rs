@@ -404,7 +404,7 @@ impl Loader<'_> {
                     name = there;
                     if seen.contains(&to) {
                         seen.push(to.clone());
-                        self.diags.push(Diagnostic { code: "MODULE_CYCLE".into(), rule: "MO-5".into(), line: line as i64, file: Some(path.to_string()), msg: format!("{}: the re-exports of {} come back to a module they passed (MO-6e)", seen.join(" → "), n.name) });
+                        self.diags.push(Diagnostic { code: "MODULE_CYCLE".into(), rule: "MO-5".into(), line: line as i64, file: Some(path.to_string()), msg: format!("{}: the re-exports of {} come back to a module they passed (MO-6e)", seen.join(" → "), n.name), at: None });
                         break;
                     }
                     seen.push(to.clone());
@@ -412,7 +412,7 @@ impl Loader<'_> {
                         let dts = to.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or_else(|| to.clone());
                         let Some(src) = (self.read)(&dts) else {
                             let by = at.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or_else(|| at.clone());
-                            self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: line as i64, file: Some(path.to_string()), msg: format!("no module {spec} (re-exported by {by}): its signature is not beside it") });
+                            self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: line as i64, file: Some(path.to_string()), msg: format!("no module {spec} (re-exported by {by}): its signature is not beside it"), at: None });
                             break;
                         };
                         let sig = parse_signature(&src, &to).map_err(|e| ParseError(e.0, None, Some(dts.clone()), "PARSE"))?;
@@ -484,11 +484,12 @@ impl Loader<'_> {
         let lines = p.lines.clone();
         for d in p.decls.iter_mut() {
             let line = &lines.of(d.span());
+            let sp = d.span();
             let Decl::Import { from, resolved, prelude, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
             if from.is_empty() {
                 // MO-6g: `""` names no module — said at the import, and its names stand in (it was read as a package with no
                 // declaration, and each use of what it imported was refused instead: ref/mutants F5)
-                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: EMPTY_SPECIFIER.into() });
+                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: EMPTY_SPECIFIER.into(), at: spec_at(&src, &lines, sp, "", *line) });
                 *prelude = false;
                 continue;
             }
@@ -570,7 +571,7 @@ impl Loader<'_> {
                     rule: "MO-5".into(),
                     line: *line as i64,
                     file: Some(path.to_string()),
-                    msg: format!("{}: modules may not import each other in a cycle (signatures are computed dependencies first)", cyc.join(" → ")),
+                    msg: format!("{}: modules may not import each other in a cycle (signatures are computed dependencies first)", cyc.join(" → ")), at: spec_at(&src, &lines, sp, from, *line)
                 });
                 continue;
             }
@@ -587,7 +588,7 @@ impl Loader<'_> {
                 continue;
             }
             if self.state.get(&to) != Some(&State::Done) && (self.read)(&to).is_none() {
-                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: format!("no module {} (from {})", from, path) });
+                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: format!("no module {} (from {})", from, path), at: spec_at(&src, &lines, sp, from, *line) });
                 continue;
             }
             let mut st = stack.to_vec();
@@ -1858,7 +1859,7 @@ pub fn view_type(t: &str) -> Option<(bool, Option<String>)> {
 /// What names a view a component shows (`fields`) anywhere but where it is shown or asked for (`if props.f`, which plain
 /// content as well is not): the field, and its line. A projection that takes it out of a rest
 /// (`{ children: none, ...rest } = props`) and is not named again is none.
-pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &IndexMap<String, Shown>, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize)> {
+pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &IndexMap<String, Shown>, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize, crate::ast::Span)> {
     use crate::ast::{children, Node};
     fn of<'e>(e: &'e Expr, p: &str, fields: &IndexMap<String, Shown>) -> Option<&'e str> {
         let ExprKind::Member { o, p: f, .. } = &e.k else { return None };
@@ -1871,7 +1872,7 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
             _ => children(n, true).into_iter().any(|c| mentions(c, name)),
         }
     }
-    fn walk(n: Node, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize)> {
+    fn walk(n: Node, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize, crate::ast::Span)> {
         let line = match n {
             Node::D(d) => d.line(lines),
             Node::S(s) => lines.of(s.span),
@@ -1884,14 +1885,14 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
             // `provide item = props.f` of a context that holds a view with a parameter: carried to where it is shown
             Node::D(Decl::Provide { name, e, .. }) if ctx(name) && of(e, p, fields).is_some() => return None,
             Node::E(e) => match &e.k {
-                ExprKind::Member { o, .. } if of_props(o) => return of(e, p, fields).map(|f| (f.to_string(), line)),
+                ExprKind::Member { o, .. } if of_props(o) => return of(e, p, fields).map(|f| (f.to_string(), line, e.span)),
                 // `props["aria-label"]` is one prop, as `props.label` is
                 ExprKind::Index { o, i, .. } if of_props(o) && matches!(i.k, ExprKind::Lit(Lit::Str(_))) => {
                     let ExprKind::Lit(Lit::Str(f)) = &i.k else { unreachable!() };
-                    return fields.contains_key(f.as_str()).then(|| (f.clone(), line));
+                    return fields.contains_key(f.as_str()).then(|| (f.clone(), line, e.span));
                 }
                 ExprKind::Omit { e: x, keys } if of_props(x) && fields.keys().all(|f| keys.contains(f)) => return None,
-                ExprKind::Id(x) | ExprKind::Pre { name: x, .. } if x == p => return fields.keys().next().map(|f| (f.clone(), line)),
+                ExprKind::Id(x) | ExprKind::Pre { name: x, .. } if x == p => return fields.keys().next().map(|f| (f.clone(), line, e.span)),
                 _ => {}
             },
             Node::M(Markup { kind: MarkupKind::Mif { c, .. }, .. }) => {
@@ -1918,7 +1919,8 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
 /// (`other_mention`). `dest`: what the prop `attr` of `<tag>` is declared (`takes_view`). `ref/src/modules.ts` `viewUses`.
 #[derive(Default)]
 pub struct ViewUses {
-    pub bad: Vec<(String, usize, String, String)>,
+    /// (field, line, how, of, the mention)
+    pub bad: Vec<(String, usize, String, String, crate::ast::Span)>,
     pub at: IdMap<Vec<String>>,
     /// each `provide item = props.f` of a context that holds a view: the context's name, the props it carries
     pub carried: Vec<(String, Vec<String>)>,
@@ -2011,8 +2013,8 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         fn is_props(&self, e: &Expr, sc: usize) -> bool {
             matches!(self.given(e, sc), Some(Given::Props { .. }))
         }
-        fn hit(&mut self, field: &str, line: usize, how: &str, of: &str) {
-            self.out.bad.push((field.to_string(), line, how.to_string(), of.to_string()));
+        fn hit(&mut self, field: &str, line: usize, how: &str, of: &str, at: crate::ast::Span) {
+            self.out.bad.push((field.to_string(), line, how.to_string(), of.to_string(), at));
         }
         fn held_name(g: &Given) -> &'static str {
             if matches!(g, Given::Children { .. }) { "children" } else { "view" }
@@ -2117,7 +2119,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                 }
                 ExprKind::Member { o, p, .. } => {
                     if self.view(e, sc).is_some() {
-                        self.hit(p, line, how, "");
+                        self.hit(p, line, how, "", e.span);
                     } else if !self.is_props(o, sc) {
                         self.plain(o, sc, line, how);
                     }
@@ -2126,7 +2128,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                 ExprKind::Index { o, i, .. } if matches!(i.k, ExprKind::Lit(Lit::Str(_))) && self.is_props(o, sc) => {
                     if let (ExprKind::Lit(Lit::Str(f)), Some(Given::Props { less, views })) = (&i.k, self.given(o, sc)) {
                         if views.contains(f) && !less.contains(f) {
-                            self.hit(f, line, how, "");
+                            self.hit(f, line, how, "", e.span);
                         }
                     }
                 }
@@ -2134,7 +2136,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                     if self.is_props(inner, sc) {
                         let l = self.left(e, sc);
                         if !l.is_empty() {
-                            self.hit("props", line, how, &l.join(", "));
+                            self.hit("props", line, how, &l.join(", "), e.span);
                         }
                     } else {
                         self.plain(inner, sc, line, how);
@@ -2220,11 +2222,11 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         }
         fn name(&mut self, n: &str, id: &Expr, sc: usize, line: usize, how: &str) {
             match self.look(sc, n) {
-                Some(g) if g.held() && g.view() => self.hit(Self::held_name(&g), line, how, ""),
+                Some(g) if g.held() && g.view() => self.hit(Self::held_name(&g), line, how, "", id.span),
                 Some(Given::Props { .. }) => {
                     let l = self.left(id, sc);
                     if !l.is_empty() {
-                        self.hit("props", line, how, &l.join(", "));
+                        self.hit("props", line, how, &l.join(", "), id.span);
                     }
                 }
                 _ => {}
@@ -2396,7 +2398,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
             let fs = self.fields(e, sc);
             self.out.at.insert(key, fs);
             if (self.dest)(tag, attr) == Some(false) {
-                self.hit(&f, at, "prop", &format!("{attr} of <{tag}>"));
+                self.hit(&f, at, "prop", &format!("{attr} of <{tag}>"), e.span);
             }
         }
         fn mk(&mut self, ms: &[Markup], sc: usize, line: usize) {
@@ -2422,7 +2424,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                                 let content = children.iter().any(|x| !matches!(&x.kind, MarkupKind::Text(t) if t.trim().is_empty()));
                                 for f in &l {
                                     if !attrs[i + 1..].iter().any(|x| x.name == *f) && !(f == "children" && content) && (self.dest)(tag, f) == Some(false) {
-                                        self.hit(f, at, "prop", &format!("{f} of <{tag}>"));
+                                        self.hit(f, at, "prop", &format!("{f} of <{tag}>"), a.e.span);
                                     }
                                 }
                                 self.out.at.insert(a.id(), l);
@@ -2518,6 +2520,15 @@ pub fn view_not_shown(comp: &str, props: &str, field: &str, how: &str, of: &str)
         _ => format!("it is not read as a value (compared, written out, computed with, kept from one instant to the next) — `{{{v}}}` shows it, `{v} != undefined` asks whether one was given"),
     };
     format!("{comp} is given a view, {}, and a view is only shown: {tail}", if field == "view" { "a prop typed View" } else { field })
+}
+
+/// spec/99: a diagnostic about an import's module is placed on its path as written, the string with its quotes — where
+/// that is on the import's first line (an anchor never moves a diagnostic's line).
+fn spec_at(src: &str, lines: &crate::ast::LineIndex, sp: crate::ast::Span, spec: &str, line: usize) -> Option<crate::ast::At> {
+    let t = sp.text(src);
+    let i = [format!("\"{spec}\""), format!("'{spec}'")].iter().filter_map(|q| t.find(q.as_str()).map(|i| (i, q.len()))).min()?;
+    let at = crate::ast::Span::new(sp.start as usize + i.0, sp.start as usize + i.0 + i.1);
+    (lines.of(at) == line).then(|| crate::ast::At::of(lines, at)).flatten()
 }
 
 #[cfg(test)]

@@ -5,6 +5,39 @@
  *  crate writes it, where JSON.stringify throws. */
 export const astJson = (x: unknown): string => JSON.stringify(x, (_k, v) => typeof v === "bigint" ? { bigint: String(v) } : v);
 
+/** Where the parser read each node (an expression, a statement, a declaration, markup, an attribute): `[start, end)`, in
+ *  UTF-16 units of the text it was read from. A side table and not a field, so the tree's JSON (what the crate's is held
+ *  to) is the tree's alone; a node a pass makes, or copies with `{ ...n }`, has none unless the pass says so (`spanned`). */
+export const SPANS = new WeakMap<object, [number, number]>();
+export const spanOf = (n: object | undefined): [number, number] | undefined => n ? SPANS.get(n) : undefined;
+/** `n` given `from`'s place, where a pass copies a node (`{ ...m, line }`). */
+export function spanned<T extends object>(n: T, from: object): T { const s = SPANS.get(from); if (s) SPANS.set(n, s); return n; }
+/** Each program's text, as the parser read it (its lines, `\r` alone a line end): where a span's line and column are. */
+export const SOURCES = new WeakMap<object, string>();
+/** An offset of `src` as a 1-based line and a 1-based column in UTF-16 units: lines end at `\n` (a `\r` alone was made
+ *  one by the parser, `\r\n` keeps its `\r`, which is no column); a leading byte-order mark is no column. */
+export function positions(src: string): (i: number) => { line: number; col: number } {
+  const starts = [src.charCodeAt(0) === 0xfeff ? 1 : 0];
+  for (let i = 0; i < src.length; i++) if (src[i] === "\n") starts.push(i + 1);
+  return (i: number) => {
+    let lo = 0, hi = starts.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1; }
+    const ls = starts[lo]; let le = lo + 1 < starts.length ? starts[lo + 1] - 1 : src.length;
+    if (lo + 1 < starts.length && src[le - 1] === "\r") le--;
+    return { line: lo + 1, col: Math.max(ls, Math.min(i, le)) - ls + 1 };
+  };
+}
+
+/** spec/99: a diagnostic about an import's module is placed on its path as written, the string with its quotes — where that
+ *  is on the import's first line (the crate's `modules::spec_at`). */
+export function specAt(p: object, d: object, spec: string, line: number): { col: number; end: { line: number; col: number } } | {} {
+  const src = SOURCES.get(p), sp = SPANS.get(d); if (src === undefined || !sp) return {};
+  const t = src.slice(sp[0], sp[1]); const hits = [`"${spec}"`, `'${spec}'`].map(q => [t.indexOf(q), q.length]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+  if (!hits.length) return {};
+  const pos = positions(src), a = pos(sp[0] + hits[0][0]), b = pos(sp[0] + hits[0][0] + hits[0][1]);
+  return a.line === line ? { col: a.col, end: { line: b.line, col: b.col } } : {};
+}
+
 export type Expr =
   | { k: "lit"; v: unknown }
   | { k: "id"; name: string }

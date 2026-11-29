@@ -50,10 +50,10 @@ export function inferredAction(stmts: Stmt[]): Trigger | null {
  *  `late`: its first guess is written after a statement-level `await` (that await, as written): until it answers, nothing
  *  shows. Own statements, as `inferredAction` reads them: through the local closures the body calls by name, not into
  *  other closures. */
-export type GuessFacts = { holdless?: { name: string; line?: number }; late?: { name: string; line?: number; awaited: string } };
+export type GuessFacts = { holdless?: { name: string; line?: number }; late?: { name: string; line?: number; awaited: string }; /** the guess statement both are about (its anchor, spec/99) */ at?: Stmt };
 /** `hook`: a name is one of the language's hooks in the run's scope; a name a `let` binds is not. */
 export function guessFacts(stmts: Stmt[], hook: (n: string) => boolean): GuessFacts {
-  let first: { name: string; line?: number } | undefined, late: GuessFacts["late"], awaited: string | undefined, starts = false;
+  let first: { name: string; line?: number } | undefined, late: GuessFacts["late"], awaited: string | undefined, starts = false, at: Stmt | undefined;
   const seen = new Set<Fn>();
   // a call written in an expression, outside the closures it makes, of anything but a hook of the language
   type Hook = (n: string) => boolean;
@@ -70,7 +70,7 @@ export function guessFacts(stmts: Stmt[], hook: (n: string) => boolean): GuessFa
       const called = (s.k === "expr" || s.k === "let") ? calledClosure(s.e, local) : null;
       if (called) { if (!seen.has(called)) { seen.add(called); go(called.stmts!, local, hook); } continue; }
       switch (s.k) {
-        case "optimistic": if (!first) { first = { name: s.target.name, line: s.line }; if (awaited !== undefined) late = { name: s.target.name, line: s.line, awaited }; } break;
+        case "optimistic": if (!first) { first = { name: s.target.name, line: s.line }; at = s; if (awaited !== undefined) late = { name: s.target.name, line: s.line, awaited }; } break;
         case "affects": case "refresh": case "write": case "action": starts = true; break;
         case "let": case "expr":
           if (stmtAwait(s)) { starts = true; if (awaited === undefined) { const q = s.e.k === "catch" ? s.e.e : s.e; awaited = show(q.k === "await" ? q.e : q); } }
@@ -83,7 +83,7 @@ export function guessFacts(stmts: Stmt[], hook: (n: string) => boolean): GuessFa
     }
   };
   go(stmts, new Map(), hook);
-  return { ...(!starts && first ? { holdless: first } : {}), ...(late ? { late } : {}) };
+  return { ...(!starts && first ? { holdless: first } : {}), ...(late ? { late } : {}), ...(at ? { at } : {}) };
 }
 /** AC-1h: whether an action's change can outlast its call — its body (not a closure's) awaits, re-asks, or declares `affects`,
  *  in a branch, a `try` or a loop's body (a loop's was missed until 2026-11-26: an action that waits in a `for` was taken as

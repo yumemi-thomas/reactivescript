@@ -1,11 +1,16 @@
 // Hand-rolled scanner/parser for the abstract syntax (spec/02-core.md §1).
 import { NAMES, isPrelude } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt, Target } from "./ast.ts";
+import { SPANS, spanOf, spanned, SOURCES } from "./ast.ts";
 import type { Shape as ContentShape } from "./content.ts";
 import { contentShapeOf } from "./signature.ts";
 
 /** A parse error; `code` names the habit it looks like when `hint` recognises one (guide/diagnostics.md), else `PARSE`. */
 export class ParseError extends Error { code = "PARSE"; at?: number; }   // at: where the parse stopped
+/** `n`, spanned from `start` to where the cursor is (the crate's `ex`, `st`): its place in the text (`SPANS`). */
+function ex<T extends object>(start: number, n: T, c: { i: number }): T { SPANS.set(n, [start, c.i]); return n; }
+/** `n` at `span` (a name's, where a destructuring's statement is the name's). */
+function at<T extends object>(n: T, span: [number, number] | undefined): T { if (span) SPANS.set(n, span); return n; }
 
 const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(/;
 /** `e as T`: TypeScript's assertion, which the language does not have (2026-11-27). */
@@ -224,8 +229,8 @@ export function parseProgram(src: string): Program {
   const c = new Cursor(src);
   let p: Program | undefined;
   try { p = program(c); } catch (e) { if (!c.typeArgs) throw e; }
-  if (p && !c.typeArgs) return namespaces(p);
-  const again = new Cursor(src); again.known = c.names; return namespaces(program(again));   // 07 §3: what `f<a>(b)` is depends on what the module binds
+  if (p && !c.typeArgs) { SOURCES.set(p, src); return namespaces(p); }
+  const again = new Cursor(src); again.known = c.names; const q = program(again); SOURCES.set(q, src); return namespaces(q);   // 07 §3: what `f<a>(b)` is depends on what the module binds
 }
 /** MO-6d: a namespace import, `import * as Select from "m"`, is the named imports of the members the module names: each
  *  `Select.Item` — a tag's first part, or a type's in a type's text — is the name `Select$Item`, imported as `Item`. The
@@ -261,7 +266,7 @@ function program(c: Cursor): Program {
   for (const [w, at] of c.formCalls) if (c.names.has(w)) { c.i = at; c.fail(`\`${w}(…)\` is the form \`${w} e\`, and not a call of the ${w} this module binds: use another name (an import's, \`import { ${w} as … }\`)`); }
   const dflt = decls.filter(d => d.k === "component" && d.isDefault);
   if (dflt.length > 1) c.fail("two default components: a module has one entry");
-  if (view.length === 0 && dflt.length) return { decls, view: [{ k: "el", tag: (dflt[0] as { name: string }).name, attrs: [], children: [], line: dflt[0].line }] };   // MO-1c: the mounted view is the default component, applied
+  if (view.length === 0 && dflt.length) return { decls, view: [spanned({ k: "el", tag: (dflt[0] as { name: string }).name, attrs: [], children: [], line: dflt[0].line }, dflt[0])] };   // MO-1c: the mounted view is the default component, applied
   return { decls, view, legacyView: view.length > 0 };
 }
 
@@ -902,11 +907,11 @@ function shapeOf(t: string): Shape {
 export function shapeHasRef(s?: Shape): boolean { return !!s && (s === "ref" || (typeof s === "object" && ("items" in s ? s.items : s.fields.map(f => f[1])).includes("ref"))); }
 
 /** RG-4b, 07 §5: a destructuring pattern, `{ a, b: c, d = 1, e: { f }, ...rest }` or `[a, , b, ...rest]`. */
-type Pat = { k: "name"; name: string; line: number } | { k: "obj"; props: { key: string; pat: Pat; dflt?: Expr }[]; rest?: Pat } | { k: "arr"; items: ({ pat: Pat; dflt?: Expr } | null)[]; rest?: Pat };
+type Pat = { k: "name"; name: string; line: number; span: [number, number] } | { k: "obj"; props: { key: string; pat: Pat; dflt?: Expr }[]; rest?: Pat } | { k: "arr"; items: ({ pat: Pat; dflt?: Expr } | null)[]; rest?: Pat };
 function parseRest(c: Cursor, close: string): Pat {
-  c.i += 3; c.ws(); const line = c.line; const name = c.ident(); if (!name || KEYWORDS.has(name)) c.fail("a name for the rest"); c.binds(name!); c.ws();
+  c.i += 3; c.ws(); const line = c.line, start = c.i; const name = c.ident(); if (!name || KEYWORDS.has(name)) c.fail("a name for the rest"); c.binds(name!); const span: [number, number] = [start, c.i]; c.ws();
   if (!c.startsWith(close)) c.fail(`a rest element is last, with no default: \`...${name}${close}\``);
-  return { k: "name", name: name!, line };
+  return { k: "name", name: name!, line, span };
 }
 function parsePattern(c: Cursor): Pat {
   c.ws();
@@ -916,11 +921,11 @@ function parsePattern(c: Cursor): Pat {
       c.ws(); if (c.startsWith("}")) break;
       if (c.startsWith("...")) { const rest = parseRest(c, "}"); c.expect("}"); return { k: "obj", props, rest }; }
       // RG-4b (2026-11-26): a key that is no name is written as a string, and bound to a name: `{ "aria-label": label }`
-      const kline = c.line; const quoted = c.peek() === "\"" || c.peek() === "'" ? parsePrimary(c) : undefined;
+      const kline = c.line, kstart = c.i; const quoted = c.peek() === "\"" || c.peek() === "'" ? parsePrimary(c) : undefined;
       if (quoted && (quoted.k !== "lit" || typeof quoted.v !== "string")) c.fail("a field name");
-      const key = quoted ? (quoted as { v: string }).v : c.ident() ?? c.fail("a field name"); c.ws();
+      const key = quoted ? (quoted as { v: string }).v : c.ident() ?? c.fail("a field name"); const kspan: [number, number] = [kstart, c.i]; c.ws();
       if (quoted && !c.startsWith(":")) c.fail(`a name for the field: \`{ ${JSON.stringify(key)}: name }\``);
-      const pat: Pat = c.eat(":") ? parsePattern(c) : { k: "name", name: c.binds(key), line: kline }; c.ws();
+      const pat: Pat = c.eat(":") ? parsePattern(c) : { k: "name", name: c.binds(key), line: kline, span: kspan }; c.ws();
       const dflt = c.peek() === "=" && c.peek(1) !== "=" && c.peek(1) !== ">" ? (c.i++, c.ws(), parseExpr(c)) : undefined;
       props.push({ key, pat, dflt }); c.ws();
       if (!c.eat(",")) break;
@@ -940,14 +945,14 @@ function parsePattern(c: Cursor): Pat {
     }
     c.ws(); c.expect("]"); return { k: "arr", items };
   }
-  const line = c.line; const name = c.ident(); if (!name || KEYWORDS.has(name)) c.fail("a name to bind"); c.binds(name!);
-  return { k: "name", name: name!, line };
+  const line = c.line, start = c.i; const name = c.ident(); if (!name || KEYWORDS.has(name)) c.fail("a name to bind"); c.binds(name!);
+  return { k: "name", name: name!, line, span: [start, c.i] };
 }
 /** Each name a pattern binds, with its projection of `base` (a default applies when the field is `undefined`, as in JS).
  *  An object rest is `omit` of the named keys: Solid's live view in reactive scope, a copy of it when `snap` (a `let`). */
-function expandPattern(pat: Pat, base: Expr, out: { name: string; e: Expr; line: number }[], snap = false) {
+function expandPattern(pat: Pat, base: Expr, out: { name: string; e: Expr; line: number; span?: [number, number] }[], snap = false) {
   const dfl = (v: Expr, d?: Expr): Expr => d ? { k: "if", c: { k: "bin", op: "==", l: v, r: { k: "lit", v: undefined } }, t: d, f: v } : v;
-  if (pat.k === "name") out.push({ name: pat.name, e: base, line: pat.line });
+  if (pat.k === "name") out.push({ name: pat.name, e: base, line: pat.line, span: pat.span });
   else if (pat.k === "obj") {
     for (const p of pat.props) expandPattern(p.pat, dfl(/^[A-Za-z_$][\w$]*$/.test(p.key) ? { k: "member", o: base, p: p.key } : { k: "index", o: base, i: { k: "lit", v: p.key } }, p.dflt), out, snap);
     if (pat.rest) { const o: Expr = { k: "omit", e: base, keys: pat.props.map(p => p.key) }; expandPattern(pat.rest, snap ? { k: "rec", fields: [{ spread: o }] } : o, out, snap); }
@@ -968,20 +973,21 @@ function destructuringAhead(c: Cursor): boolean {
 }
 /** RG-4b: `{ a, b } = e` is one equation per name, each a projection of `e` that keeps updating. */
 function parseDestructuringDecl(c: Cursor): Decl[] {
-  const line = c.line;
+  const line = c.line, start = c.i;
   const pat = parsePattern(c); c.ws(); c.expect("="); c.ws();
   { const m = JS_APIS.exec(c.src.slice(c.i).split("\n", 1)[0]); if (m?.index === 0 && !c.imported.has(m[1])) c.fail("a hook's pair is not .rx"); }   // `[n, setN] = createSignal(0)`: JS_API's hint — unless the module imports that name from a declared JS module (`[todos, setTodos] = createStore(…)`, MO-10i)
   let base = parseExpr(c);
   const out: Decl[] = [];
-  if (!isPath(base)) { const t = `$$${++c.temps}`; out.push({ k: "eq", name: t, e: base, line }); base = { k: "id", name: t }; }
-  const names: { name: string; e: Expr; line: number }[] = []; expandPattern(pat, base, names);
-  for (const n of names) out.push({ k: "eq", name: n.name, e: n.e, line: n.line });
+  if (!isPath(base)) { const t = `$$${++c.temps}`; out.push(ex(start, { k: "eq", name: t, e: base, line }, c)); base = { k: "id", name: t }; }
+  const names: { name: string; e: Expr; line: number; span?: [number, number] }[] = []; expandPattern(pat, base, names);
+  for (const n of names) out.push(at({ k: "eq", name: n.name, e: n.e, line: n.line }, n.span));
   return out;
 }
 /** One declaration, or the several a destructuring declares. */
 function parseDecls1(c: Cursor): Decl[] { c.ws(); return destructuringAhead(c) ? parseDestructuringDecl(c) : [parseDecl(c)]; }
 
-function parseDecl(c: Cursor): Decl {
+function parseDecl(c: Cursor): Decl { c.ws(); const start = c.i; return ex(start, parseDeclAt(c), c); }
+function parseDeclAt(c: Cursor): Decl {
   c.ws();
   const line = c.line;
   if (c.keyword("export")) { c.ws();
@@ -1105,7 +1111,7 @@ function parseDecl(c: Cursor): Decl {
     const noneDeclared = !sig && c.peek() === ")";
     const props = sig || c.peek() === ")" ? "props" : (c.bound("props name")); const propsType = optType(c); c.ws(); c.expect(")"); c.ws(); c.expect("{");   // `component C()`: no props (found by S-ai2-tracker)
     const { decls, body } = parseBlockBody(c);
-    if (sig) { const names: { name: string; e: Expr; line: number }[] = []; expandPattern(sig, { k: "id", name: props }, names); decls.unshift(...names.map(n => ({ k: "eq" as const, name: n.name, e: n.e, line: n.line }))); }
+    if (sig) { const names: { name: string; e: Expr; line: number; span?: [number, number] }[] = []; expandPattern(sig, { k: "id", name: props }, names); decls.unshift(...names.map(n => at({ k: "eq" as const, name: n.name, e: n.e, line: n.line }, n.span))); }
     return { k: "component", name, props, decls, view: body, line, propsType, ...(!sig && props === "props" && noneDeclared ? { noProps: true } : {}), ...(tparams ? { tparams } : {}) };
   }
   const save = c.i;
@@ -1147,14 +1153,14 @@ export function parseStmts(src: string): Stmt[] {
  *  (the crate's line is its span's start: the name's). */
 function parseStmt(c: Cursor): Stmt {
   c.ws();
-  const line = c.line, had = c.pendingStmts.length;
-  const s = parseStmt0(c);
+  const line = c.line, had = c.pendingStmts.length, start = c.i;
+  const s = parseStmt0(c); if (!SPANS.has(s)) SPANS.set(s, [start, c.i]);
   s.line ??= line;
   for (const p of c.pendingStmts.slice(had)) p.line ??= line;
   return s;
 }
 function parseStmt0(c: Cursor): Stmt {
-  c.ws();
+  c.ws(); const start = c.i;
   {                                                                    // a word of the language that a declaration took as a name (`source on := false`) is written as any name is: no statement has `:=` right after its word
     const at = c.i; const name = c.ident();
     if (name && KEYWORDS.has(name) && !["true", "false", "undefined", "null"].includes(name)) { c.ws(false); if (c.eat(":=")) { c.ws(); return { k: "write", target: { name, path: [], ctx: false }, e: parseExpr(c) }; } }
@@ -1172,9 +1178,9 @@ function parseStmt0(c: Cursor): Stmt {
     if (c.peek() === "{" || c.peek() === "[") {                      // 07 §5: a destructuring local — each name a snapshot, as in JS
       const pat = parsePattern(c); c.ws(); c.expect("="); c.ws();
       let base = parseExpr(c); const out: Stmt[] = [];
-      if (!isPath(base)) { const t = `$$${++c.temps}`; out.push({ k: "let", name: t, e: base }); base = { k: "id", name: t }; }
-      const names: { name: string; e: Expr; line: number }[] = []; expandPattern(pat, base, names, true);
-      for (const n of names) out.push({ k: "let", name: n.name, e: n.e, line: n.line });   // each on its name's line, as a destructuring declaration's equations (2026-11-29)
+      if (!isPath(base)) { const t = `$$${++c.temps}`; out.push(ex(start, { k: "let", name: t, e: base }, c)); base = { k: "id", name: t }; }
+      const names: { name: string; e: Expr; line: number; span?: [number, number] }[] = []; expandPattern(pat, base, names, true);
+      for (const n of names) out.push(at({ k: "let", name: n.name, e: n.e, line: n.line }, n.span));   // each on its name's line, as a destructuring declaration's equations (2026-11-29)
       if (!out.length) c.fail("a destructuring that binds nothing");
       c.pendingStmts.push(...out.slice(1)); return out[0];
     }
@@ -1228,33 +1234,33 @@ function parseStmt0(c: Cursor): Stmt {
 /** 07 §3: JavaScript's comma operator, `a, b` — where a comma separates nothing else: in parentheses and an equation's
  *  whole right side. Both are evaluated, in order; the value is the last. */
 export function parseSeq(c: Cursor): Expr {
-  let e = parseExpr(c);
+  let e = parseExpr(c); const start = spanOf(e)?.[0] ?? c.i;
   for (;;) {
     const save = c.i; c.ws(false);
     if (!c.eat(",")) { c.i = save; return e; }
-    c.ws(); e = { k: "bin", op: ",", l: e, r: parseExpr(c) };
+    c.ws(); e = ex(start, { k: "bin", op: ",", l: e, r: parseExpr(c) }, c);
   }
 }
 /** An expression, with any trailing `catch (x: A | B) => alt` (R-f-4): looser than every operator, so the conditional's arms stop before it. */
 export function parseExpr(c: Cursor): Expr {
-  let e = parseExprNoCatch(c);
+  let e = parseExprNoCatch(c); const start = spanOf(e)?.[0] ?? c.i;
   for (;;) {
     const save = c.i; c.ws();
     if (!c.keyword("catch")) { c.i = save; return e; }
     c.ws(); let name: string | undefined, classes: string[] | undefined;
     if (c.eat("(")) { c.ws(); name = c.bound("catch name"); c.ws(false); if (c.eat(":")) classes = parseClasses(c); c.ws(); c.expect(")"); c.ws(); }
     c.expect("=>"); c.ws();
-    e = { k: "catch", e, name, classes, alt: parseExprNoCatch(c) };
+    e = ex(start, { k: "catch", e, name, classes, alt: parseExprNoCatch(c) }, c);
   }
 }
 function parseExprNoCatch(c: Cursor): Expr {
-  c.ws();
+  c.ws(); const start = c.i;
   if (c.startsWith("draft") && /^draft\s*\(/.test(c.src.slice(c.i)) && (() => {   // ST-3: `draft(e) { d.k := v }` — contextual: only with a block after the parens
     let i = c.i + 5, depth = 0; while (i < c.src.length) { const ch = c.src[i]; if (ch === "(") depth++; else if (ch === ")") { depth--; if (depth === 0) break; } i++; }
     return /^\s*\{/.test(c.src.slice(i + 1));
   })()) {
     c.keyword("draft"); c.ws(); c.expect("("); c.ws(); const seed = parseExpr(c); c.ws(); c.expect(")"); c.ws();
-    return { k: "draft", seed, body: parseBlock(c) };
+    return ex(start, { k: "draft", seed, body: parseBlock(c) }, c);
   }
   {                                                                   // 07 §3: TS arrow functions, verbatim — `x => e`, `(a, b) => e`
     const save = c.i; const params: string[] = []; const ptypes: (string | undefined)[] = []; let ok = false;
@@ -1269,18 +1275,18 @@ function parseExprNoCatch(c: Cursor): Expr {
       const nm = /^\{[\s,]*(?:[A-Za-z_$][A-Za-z0-9_$]*(?:[\s,]+|(?=\})))*\}/.exec(c.src.slice(c.i));
       if (nm) {
         const words = nm[0].replace(/^\{|\}$/g, "").split(/[\s,]+/).filter(Boolean);
-        if (!words.length) { c.i += nm[0].length; return { k: "fn", params, body: { k: "lit", v: undefined }, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; }
+        if (!words.length) { c.i += nm[0].length; return ex(start, { k: "fn", params, body: { k: "lit", v: undefined }, ...(ptypes.some(Boolean) ? { ptypes } : {}) }, c); }
         if (!words.some(w => KEYWORDS.has(w))) c.fail(`\`{ ${words.join(", ")} }\` after \`=>\` is a block in JavaScript, which answers nothing: a record is written in parentheses, \`=> ({ ${words.join(", ")} })\` (07 §3)`);
       }
       if (c.peek() === "{") {                                        // `=> { … }`: a statement body (imperative scope) unless it reads as a record literal
         const at = c.i; let blockErr: ParseError | undefined;
-        try { const stmts = parseBlock(c); if (stmts.some(st => !(st.k === "expr" && st.e.k === "id"))) return { k: "fn", params, body: { k: "lit", v: undefined }, stmts, ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (!(e instanceof ParseError)) throw e; blockErr = e; }
+        try { const stmts = parseBlock(c); if (stmts.some(st => !(st.k === "expr" && st.e.k === "id"))) return ex(start, { k: "fn", params, body: { k: "lit", v: undefined }, stmts, ...(ptypes.some(Boolean) ? { ptypes } : {}) }, c); } catch (e) { if (!(e instanceof ParseError)) throw e; blockErr = e; }
         c.i = at;
         // 07 §3: a body that is neither a block nor a record is refused by the reading that went further — a handler's
         // `let k = 1` then `n++` is the block's `++`, not the record's `let` (solidjs/reactivescript#98)
-        if (blockErr) { try { return { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) }; } catch (e) { if (e instanceof ParseError && (e.at ?? 0) > (blockErr.at ?? 0)) throw e; if (e instanceof ParseError) throw blockErr; throw e; } }
+        if (blockErr) { try { return ex(start, { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) }, c); } catch (e) { if (e instanceof ParseError && (e.at ?? 0) > (blockErr.at ?? 0)) throw e; if (e instanceof ParseError) throw blockErr; throw e; } }
       }
-      return { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) };   // 07 §3: `(v: string) => …`, the type is TypeScript's
+      return ex(start, { k: "fn", params, body: parseExpr(c), ...(ptypes.some(Boolean) ? { ptypes } : {}) }, c);   // 07 §3: `(v: string) => …`, the type is TypeScript's
     }
     c.i = save;
   }
@@ -1288,14 +1294,14 @@ function parseExprNoCatch(c: Cursor): Expr {
     c.ws(); c.expect("("); c.ws(); const params: string[] = [];
     while (!c.startsWith(")")) { params.push(c.bound("param")); c.ws(); if (!c.eat(",")) break; c.ws(); }
     c.expect(")"); c.ws(); c.expect("=>"); c.ws();
-    return { k: "fn", params, body: parseExpr(c) };
+    return ex(start, { k: "fn", params, body: parseExpr(c) }, c);
   }
   const cond = parseCoalesce(c);
   c.ws(false);
   if (c.startsWith(":=")) c.fail("W-2: write in reactive scope (no statement position)");   // U: the grammar has no position for a write here
   if (c.peek() === "?" && c.peek(1) !== ".") {                         // E-11: `c ? a : b`, TS verbatim (ruled 2026-10-22: the only spelling)
     c.i++; c.ws(); const t = parseExprNoCatch(c); c.ws(); c.expect(":"); c.ws(); const f = parseExprNoCatch(c);
-    return { k: "if", c: cond, t, f };
+    return ex(spanOf(cond)?.[0] ?? start, { k: "if", c: cond, t, f }, c);
   }
   return cond;
 }
@@ -1308,7 +1314,7 @@ const OP_ALIAS: Record<string, string> = { "===": "==", "!==": "!=" };
 /** `??` and the operators below it: `a ?? b` mixed with `||` or `&&` is refused unless one side is in parentheses, as
  *  JavaScript refuses it. */
 function parseCoalesce(c: Cursor): Expr {
-  let l = parseBin(c, 0);
+  let l = parseBin(c, 0); const start = spanOf(l)?.[0] ?? c.i;
   const mixed = (e: Expr) => e.k === "bin" && (e.op === "||" || e.op === "&&") && !c.parened.has(e);
   for (;;) {
     c.ws(false);
@@ -1317,21 +1323,21 @@ function parseCoalesce(c: Cursor): Expr {
     c.i += 2; c.ws();
     const r = parseBin(c, BITOR); c.ws(false);
     if ((c.startsWith("||") || c.startsWith("&&")) && !c.startsWith("||=") && !c.startsWith("&&=")) c.fail("`??` beside `||` or `&&` needs parentheses, as in JavaScript: `(a ?? b) || c` or `a ?? (b || c)` (07 §3)");
-    l = { k: "bin", op: "??", l, r };
+    l = ex(start, { k: "bin", op: "??", l, r }, c);
   }
 }
 function parseBin(c: Cursor, lvl: number): Expr {
   if (lvl >= LEVELS.length) return parseExp(c);
-  let l = parseBin(c, lvl + 1);
+  let l = parseBin(c, lvl + 1); const start = spanOf(l)?.[0] ?? c.i;
   for (;;) {
     c.ws(false);
     const op = LEVELS[lvl].find(o => c.startsWith(o) && !(o === "-" && c.peek(1) === ">") && !(o.length === 1 && ["|", "&", "*"].includes(o) && c.peek(1) === o) && !(o === "<" && c.peek(1) === "<") && !(o === ">" && c.peek(1) === ">"));
     const word = !op && LEVELS[lvl][0] === "<=" ? ["instanceof", "in"].find(w => c.startsWith(w) && !/^[A-Za-z0-9_$]$/.test(c.peek(w.length))) : undefined;   // `in` and `instanceof`, words, beside the comparisons
-    if (word) { c.i += word.length; c.ws(); l = { k: "bin", op: word, l, r: parseBin(c, lvl + 1) }; continue; }
+    if (word) { c.i += word.length; c.ws(); l = ex(start, { k: "bin", op: word, l, r: parseBin(c, lvl + 1) }, c); continue; }
     if (!op) return l;
     if ((op === "+" || op === "-") && c.peek(1) === op) c.fail(`\`${op}${op}\` after an operand is the update operator, which .rx removes (07 §3) — not two signs, which are \`a ${op} ${op}b\``);
     c.i += op.length; c.ws();
-    l = { k: "bin", op: OP_ALIAS[op] ?? op, l, r: parseBin(c, lvl + 1) };
+    l = ex(start, { k: "bin", op: OP_ALIAS[op] ?? op, l, r: parseBin(c, lvl + 1) }, c);
   }
 }
 /** `**`, right to left; JavaScript refuses a unary operator written before its left side without parentheses (`-a ** b`),
@@ -1343,29 +1349,29 @@ function parseExp(c: Cursor): Expr {
   const prefixed = /^[!\-+~]/.test(c.src.slice(at, at + 1)) || (["un", "await", "latest", "pending", "peek", "pre", "throw", "use"].includes(l.k) && !c.parened.has(l));
   if (prefixed) c.fail("a unary operator before the left side of `**` needs parentheses, as in JavaScript: `(-a) ** b` or `-(a ** b)` (07 §3)");
   c.i += 2; c.ws();
-  return { k: "bin", op: "**", l, r: parseExp(c) };
+  return ex(at, { k: "bin", op: "**", l, r: parseExp(c) }, c);
 }
 function parseUnary(c: Cursor): Expr {
-  c.ws();
-  if (c.eat("!")) return { k: "un", op: "!", e: parseUnary(c) };
+  c.ws(); const start = c.i;
+  if (c.eat("!")) return ex(start, { k: "un", op: "!", e: parseUnary(c) }, c);
   if ((c.startsWith("--") || c.startsWith("++")) && c.peek(2) !== ">") { const t = c.src.slice(c.i, c.i + 2); c.fail(`\`${t}\` is the update operator, which .rx removes (07 §3) — not two signs, which are \`${t[0]}(${t[0]}x)\``); }
-  for (const op of ["-", "+", "~"]) if (c.startsWith(op) && c.peek(1) !== ">") { c.i++; return { k: "un", op, e: parseUnary(c) }; }
-  for (const op of ["typeof", "void"]) if (c.keyword(op)) { c.ws(); return { k: "un", op, e: parseUnary(c) }; }
+  for (const op of ["-", "+", "~"]) if (c.startsWith(op) && c.peek(1) !== ">") { c.i++; return ex(start, { k: "un", op, e: parseUnary(c) }, c); }
+  for (const op of ["typeof", "void"]) if (c.keyword(op)) { c.ws(); return ex(start, { k: "un", op, e: parseUnary(c) }, c); }
   if (c.keyword("pre")) {
     c.ws(); const name = c.ident() ?? c.fail("pre name"); c.ws(false);
-    if (c.eat("->")) { c.ws(); return { k: "pre", name, init: parseUnary(c) }; }
-    return { k: "pre", name };
+    if (c.eat("->")) { c.ws(); return ex(start, { k: "pre", name, init: parseUnary(c) }, c); }
+    return ex(start, { k: "pre", name }, c);
   }
-  if (c.form("peek")) { c.ws(); return { k: "peek", e: parseUnary(c) }; }
+  if (c.form("peek")) { c.ws(); return ex(start, { k: "peek", e: parseUnary(c) }, c); }
   if (c.form("await")) {
     const stream = c.eat("*"); c.ws(); const e = parseUnary(c); c.ws(false);   // `await*`: the latest answer of a stream (ST-6b)
-    if (c.eat("->")) { c.ws(); return { k: "await", e, init: parseUnary(c), stream }; }
-    return { k: "await", e, stream };
+    if (c.eat("->")) { c.ws(); return ex(start, { k: "await", e, init: parseUnary(c), stream }, c); }
+    return ex(start, { k: "await", e, stream }, c);
   }
-  if (c.form("latest")) { c.ws(); return { k: "latest", e: parseUnary(c) }; }
-  if (c.form("throw")) { c.ws(); return { k: "throw", e: parseUnary(c) }; }   // R-f-3: a throw expression (TC39's shape)
-  if (c.keyword("use")) { c.ws(); return { k: "use", name: c.ident() ?? c.fail("context name") }; }
-  if (c.startsWith("pending?")) { c.i += 8; c.ws(); return { k: "pending", e: parseUnary(c) }; }
+  if (c.form("latest")) { c.ws(); return ex(start, { k: "latest", e: parseUnary(c) }, c); }
+  if (c.form("throw")) { c.ws(); return ex(start, { k: "throw", e: parseUnary(c) }, c); }   // R-f-3: a throw expression (TC39's shape)
+  if (c.keyword("use")) { c.ws(); return ex(start, { k: "use", name: c.ident() ?? c.fail("context name") }, c); }
+  if (c.startsWith("pending?")) { c.i += 8; c.ws(); return ex(start, { k: "pending", e: parseUnary(c) }, c); }
   return parsePostfix(c);
 }
 /** 07 §3: type arguments at a call, `f<T>(…)`: a balanced `<…>` written right after the callee (no space) and followed
@@ -1684,33 +1690,33 @@ function chainContinues(c: Cursor) {
   if (!on) c.i = save;
 }
 function parsePostfix(c: Cursor): Expr {
-  let e = parsePrimary(c); let targs: string | undefined;
+  let e = parsePrimary(c); let targs: string | undefined; const start = spanOf(e)?.[0] ?? c.i;
   for (;;) {
     chainContinues(c);
     if (c.peek() === "<" && (e.k === "id" || e.k === "member")) { const t = typeArgsAt(c.src, c.i); if (!t || (c.known && !namesType(t.text, c.known))) return e; c.typeArgs = true; c.i = t.end; targs = t.text; continue; }
-    if (c.eat("?.")) { if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i, opt: true }; } else e = { k: "member", o: e, p: c.ident() ?? c.fail("member"), opt: true }; }
-    else if (c.eat(".")) e = { k: "member", o: e, p: c.ident() ?? c.fail("member") };
-    else if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i }; }
+    if (c.eat("?.")) { if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = ex(start, { k: "index", o: e, i, opt: true }, c); } else e = ex(start, { k: "member", o: e, p: c.ident() ?? c.fail("member"), opt: true }, c); }
+    else if (c.eat(".")) e = ex(start, { k: "member", o: e, p: c.ident() ?? c.fail("member") }, c);
+    else if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = ex(start, { k: "index", o: e, i }, c); }
     else if (c.peek() === "(") {
       c.i++; c.ws(); const args: Expr[] = [];
       while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
-      c.expect(")"); e = { k: "call", f: e, args, ...(targs ? { targs } : {}) }; targs = undefined;
+      c.expect(")"); e = ex(start, { k: "call", f: e, args, ...(targs ? { targs } : {}) }, c); targs = undefined;
     } else return e;
   }
 }
 function parsePrimary(c: Cursor): Expr {
-  c.ws();
+  c.ws(); const start = c.i;
   if (/^<style\b/.test(c.src.slice(c.i))) {                           // 07 CSS-5: a stylesheet as a value — its class map
     const line = c.line; c.i += "<style".length; c.ws(); if (!c.eat(">")) c.fail("CSS-5: a class map is `<style>…</style>`, with no attributes");
     const end = c.src.indexOf("</style>", c.i); if (end < 0) c.fail("expected </style>");
-    const css = c.src.slice(c.i, end); c.i = end + "</style>".length; return { k: "stylemap", css, line };
+    const css = c.src.slice(c.i, end); c.i = end + "</style>".length; return ex(start, { k: "stylemap", css, line }, c);
   }
   if (/^server\s+fn\s*\(/.test(c.src.slice(c.i))) {                   // 12 SF-1d: an anonymous server fn, for whatever wraps it
     c.keyword("server"); c.ws(); c.keyword("fn"); c.ws(); c.expect("("); c.ws();
     const params: string[] = []; const ptypes: (string | undefined)[] = [];
     while (!c.startsWith(")")) { params.push(c.bound("param")); ptypes.push(optType(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
     c.expect(")"); const ret = optType(c, true); c.ws();
-    return { k: "serverfn", params, ptypes, ret, body: parseBlock(c) };
+    return ex(start, { k: "serverfn", params, ptypes, ret, body: parseBlock(c) }, c);
   }
   const ch = c.peek();
   if (ch === "`") {                                                   // template literal
@@ -1721,7 +1727,7 @@ function parsePrimary(c: Cursor): Expr {
       if (c.peek() === "\r") { c.i++; c.eat("\n"); s += "\n"; continue; }   // 07 §3a: a template's line end is a line feed, as JavaScript cooks it
       s += c.peek(); c.i++;
     }
-    c.expect("`"); if (s || !parts.length) parts.push(s); return { k: "tpl", parts };
+    c.expect("`"); if (s || !parts.length) parts.push(s); return ex(start, { k: "tpl", parts }, c);
   }
   if (ch === '"' || ch === "'") {
     c.i++; let s = "";
@@ -1730,39 +1736,39 @@ function parsePrimary(c: Cursor): Expr {
       if (c.peek() === "\n" || c.peek() === "\r") c.fail("a quoted string ends on its line: a line break in it is `\\n`, or the string is a template (07 §3a)");
       s += c.peek(); c.i++;
     }
-    c.expect(ch); return { k: "lit", v: s };
+    c.expect(ch); return ex(start, { k: "lit", v: s }, c);
   }
   if (/^[0-9]$/.test(ch) || (ch === "." && /^[0-9]$/.test(c.peek(1)))) {   // 07 §3b
     const n = readNumber(c.src.slice(c.i));
     if ("at" in n) { c.i += n.at; c.fail(n.msg); }
-    c.i += n.len; return { k: "lit", v: n.v };
+    c.i += n.len; return ex(start, { k: "lit", v: n.v }, c);
   }
-  if (ch === "/") return { k: "lit", v: readRegex(c) };                  // 07 §3b
+  if (ch === "/") { const v = readRegex(c); return ex(start, { k: "lit", v }, c); }                  // 07 §3b
   if (c.eat("(")) { c.ws(); const e = parseSeq(c); c.ws(); c.expect(")"); c.parened.add(e); return e; }
   if (c.eat("[")) {
     c.ws(); const items: Expr[] = [];
-    while (!c.startsWith("]")) { if (c.eat("...")) { c.ws(); items.push({ k: "spread", e: parseExpr(c) }); } else items.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
-    c.expect("]"); return { k: "arr", items };
+    while (!c.startsWith("]")) { const s0 = c.i; if (c.eat("...")) { c.ws(); items.push(ex(s0, { k: "spread", e: parseExpr(c) }, c)); } else items.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    c.expect("]"); return ex(start, { k: "arr", items }, c);
   }
   if (c.eat("{")) {
     c.ws(); const fields: ({ key: string; v: Expr } | { spread: Expr })[] = [];
     while (!c.startsWith("}")) {
       if (c.eat("...")) { c.ws(); fields.push({ spread: parseExpr(c) }); c.ws(); if (!c.eat(",")) break; c.ws(); continue; }
-      const key = c.ident() ?? (c.peek() === '"' || c.peek() === "'" ? String((parsePrimary(c) as { v: unknown }).v) : c.fail("field")); c.ws();
-      if (c.eat(":")) { c.ws(); fields.push({ key, v: parseExpr(c) }); } else fields.push({ key, v: { k: "id", name: key } });
+      const k0 = c.i; const key = c.ident() ?? (c.peek() === '"' || c.peek() === "'" ? String((parsePrimary(c) as { v: unknown }).v) : c.fail("field")); c.ws();
+      if (c.eat(":")) { c.ws(); fields.push({ key, v: parseExpr(c) }); } else fields.push({ key, v: ex(k0, { k: "id", name: key }, { i: k0 + key.length }) });
       c.ws(); if (!c.eat(",")) break; c.ws();
     }
-    c.expect("}"); return { k: "rec", fields };
+    c.expect("}"); return ex(start, { k: "rec", fields }, c);
   }
-  if (c.keyword("true")) return { k: "lit", v: true };
-  if (c.keyword("false")) return { k: "lit", v: false };
-  if (c.keyword("undefined")) return { k: "lit", v: undefined };
-  if (c.keyword("null")) return { k: "lit", v: null };
+  if (c.keyword("true")) return ex(start, { k: "lit", v: true }, c);
+  if (c.keyword("false")) return ex(start, { k: "lit", v: false }, c);
+  if (c.keyword("undefined")) return ex(start, { k: "lit", v: undefined }, c);
+  if (c.keyword("null")) return ex(start, { k: "lit", v: null }, c);
   if ((c.i === 0 || c.src[c.i - 1] === "\n") && looksLikeDecl(c)) {   // 07 §3: a line break ends a declaration, so the expression it needs is not there — the next line is a declaration of its own (`export error E(id) =>` at the end of its line); said where it is missing, as the crate's parses say it (ref/mutants F3)
     c.i = c.src.slice(0, c.i).trimEnd().length; c.fail("expression (a line break ends a declaration, 07 §3: the next line is a declaration of its own)");
   }
   const id = c.ident();
-  if (id) return { k: "id", name: id };
+  if (id) return ex(start, { k: "id", name: id }, c);
   c.fail("expression");
 }
 
@@ -1774,20 +1780,20 @@ function parseMarkup(c: Cursor, closeTag: string | null): Markup[] {
   for (;;) {
     if (inElement) {                                                 // 07 §4: the text up to the next node, as Solid's JSX reads it (jsxText)
       const s0 = c.i; while (!c.eof() && !"<{}".includes(c.peek())) c.i++;
-      const t = jsxText(c.src.slice(s0, c.i)); if (t) out.push({ k: "text", s: t });
+      const t = jsxText(c.src.slice(s0, c.i)); if (t) out.push(ex(s0, { k: "text", s: t }, c));
     } else c.ws();
     if (c.eof()) { if (closeTag !== null) c.fail(`expected </${closeTag}>`); return out; }
     if (closeTag !== null && closeTag !== "}" && c.startsWith(`</${closeTag}>`)) { c.i += closeTag.length + 3; return out; }   // `""` is a fragment's close tag
     if (closeTag === "}" && c.startsWith("}")) { c.i++; return out; }
-    const line = c.line;                                             // for diagnostics: the line a reader or an application is on
-    if (c.startsWith("<")) { out.push({ ...parseElement(c), line }); continue; }
+    const line = c.line, m0 = c.i;                                   // for diagnostics: the line a reader or an application is on
+    if (c.startsWith("<")) { out.push(ex(m0, { ...parseElement(c), line }, c)); continue; }
     if (c.startsWith("{")) {
       c.i++; c.ws();
       const ctl = parseControl(c);                                   // `{if …}` / `{for …}` / `{loading …}` inside an element
-      if (ctl) { c.ws(); c.expect("}"); out.push({ ...ctl, line }); continue; }
-      const e = parseExpr(c); c.ws(); c.expect("}"); out.push({ k: "read", e, line }); continue;
+      if (ctl) { c.ws(); c.expect("}"); out.push(ex(m0, { ...ctl, line }, c)); continue; }
+      const e = parseExpr(c); c.ws(); c.expect("}"); out.push(ex(m0, { k: "read", e, line }, c)); continue;
     }
-    if (!inElement) { const ctl = parseControl(c); if (ctl) { out.push({ ...ctl, line }); continue; } }
+    if (!inElement) { const ctl = parseControl(c); if (ctl) { out.push(ex(m0, { ...ctl, line }, c)); continue; } }
     if (closeTag === null && looksLikeDecl(c)) c.fail("declaration after markup: a block is declarations, then its view");
     // text up to < { } or newline; a line's trailing whitespace is not text (JSX)
     let s = "";
@@ -1918,20 +1924,20 @@ function parseElement(c: Cursor): Markup {
     if (c.eat("/>")) return { k: "el", tag, attrs, children: [] };
     if (c.eat(">")) break;
     if (c.startsWith("{")) {                                            // 07 §4: a spread attribute, `{...e}`: every field of e, in order with the named ones
-      c.eat("{"); c.ws(); if (!c.eat("...")) c.fail("attr: an attribute in braces is a spread, `{...props}`"); c.ws();
-      attrs.push({ name: "...", e: parseExpr(c) }); c.ws(); c.expect("}"); continue;
+      c.eat("{"); c.ws(); const d0 = c.i; if (!c.eat("...")) c.fail("attr: an attribute in braces is a spread, `{...props}`"); const span: [number, number] = [d0, c.i]; c.ws();
+      attrs.push(at({ name: "...", e: parseExpr(c) }, span)); c.ws(); c.expect("}"); continue;
     }
     const a0 = c.i; const name = c.tagName() ?? c.fail("attr");
     if (name.endsWith(":") || name.includes("::")) { const eq = c.peek() === "="; c.i = a0; c.fail(attrNamespace(name, eq)); }   // JSX's namespaced name has a part after its `:` (ref/mutants F1: `class:="x"` was read as an attribute `class:`)
-    c.ws(false);
-    if (!c.eat("=")) { attrs.push({ name, e: { k: "lit", v: true } }); continue; }   // boolean attribute
+    const span: [number, number] = [a0, c.i]; c.ws(false);   // an attribute is placed on its name
+    if (!c.eat("=")) { attrs.push(at({ name, e: at({ k: "lit", v: true }, span) }, span)); continue; }   // boolean attribute
     c.ws();
-    if (c.eat("{")) { c.ws(); attrs.push({ name, e: parseExpr(c) }); c.ws(); c.expect("}"); }
+    if (c.eat("{")) { c.ws(); attrs.push(at({ name, e: parseExpr(c) }, span)); c.ws(); c.expect("}"); }
     else if (c.peek() === '"' || c.peek() === "'") {                   // 07 §3a: an attribute's quoted value is JSX's, its text as written — no escape is cooked (`pattern="\d+"`)
-      const q = c.peek(); c.i++; const end = c.src.indexOf(q, c.i); if (end < 0) c.fail(`expected '${q}'`);
-      attrs.push({ name, e: { k: "lit", v: c.src.slice(c.i, end) } }); c.i = end + 1;
+      const s0 = c.i; const q = c.peek(); c.i++; const end = c.src.indexOf(q, c.i); if (end < 0) c.fail(`expected '${q}'`);
+      attrs.push(at({ name, e: at({ k: "lit", v: c.src.slice(c.i, end) }, [s0, end + 1]) }, span)); c.i = end + 1;
     }
-    else attrs.push({ name, e: parsePrimary(c) });
+    else attrs.push(at({ name, e: parsePrimary(c) }, span));
   }
   const children = parseMarkup(c, tag);
   return { k: "el", tag, attrs, children };

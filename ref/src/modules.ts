@@ -3,7 +3,7 @@
 import { PRELUDE_FILES } from "./names.ts";
 import { parseProgram, parseDeclarations, ParseError, fieldName, isViewType, splitTop, closes, type JsDecl } from "./parse.ts";
 import type { Decl, Expr, Markup, Stmt, Program } from "./ast.ts";
-import { astJson, instantiates, namesOnly } from "./ast.ts";
+import { astJson, instantiates, namesOnly, spanOf, spanned, specAt } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModSig } from "./check.ts";
 import { parseSignature, SignatureError } from "./signature.ts";
@@ -259,7 +259,7 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
     try { p = parseProgram(src); } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${path}: ${e.message}`), { code: e.code, file: path }); throw e; }
     programs.set(path, p); state.set(path, "busy");
     for (const d of p.decls) {
-      if (d.k === "import" && d.from === "") { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, file: path, msg: EMPTY_SPECIFIER }); delete d.prelude; continue; }   // MO-6g: "" names no module — said at the import, its names stand in (ref/mutants F5: read as a package with no declaration, each use was refused)
+      if (d.k === "import" && d.from === "") { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, ...specAt(p, d, "", d.line), file: path, msg: EMPTY_SPECIFIER }); delete d.prelude; continue; }   // MO-6g: "" names no module — said at the import, its names stand in (ref/mutants F5: read as a package with no declaration, each use was refused)
       if (d.k === "import" && d.prelude && PRELUDE_FILES.some(x => read(joinPath(path, d.from + x)) !== undefined)) delete d.prelude;   // a module of the program's own, by that name
       const pkgDts = d.k === "import" && !isRx(d.from) && !d.from.startsWith(".") && !d.from.startsWith("/") ? declarationFor(path, d.from, read) : undefined;   // MO-8k, MO-10c
       if (d.k === "import" && !isRx(d.from) && (d.from.startsWith(".") || pkgDts)) {             // MO-8: a JS module with a declaration file beside it
@@ -286,13 +286,13 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
       }
       if (d.k !== "import" || !isRx(d.from)) continue;
       const to = joinPath(path, d.from); d.resolved = to;
-      if (state.get(to) === "busy") { diags.push({ code: "MODULE_CYCLE", rule: "MO-5", line: d.line, file: path, msg: `${[...stack, path].slice(stack.indexOf(to) >= 0 ? stack.indexOf(to) : 0).concat(to).join(" → ")}: modules may not import each other in a cycle (signatures are computed dependencies first)` }); continue; }
+      if (state.get(to) === "busy") { diags.push({ code: "MODULE_CYCLE", rule: "MO-5", line: d.line, ...specAt(p, d, d.from, d.line), file: path, msg: `${[...stack, path].slice(stack.indexOf(to) >= 0 ? stack.indexOf(to) : 0).concat(to).join(" → ")}: modules may not import each other in a cycle (signatures are computed dependencies first)` }); continue; }
       if (state.get(to) !== "done" && !signatures.has(to) && read(to) === undefined) {   // MO-9: no body — its signature, read in place
         const sig = read(to.replace(/\.rx$/, ".d.rx"));
         if (sig !== undefined) { try { signatures.set(to, parseSignature(sig, to)); } catch (e) { if (e instanceof SignatureError) throw new ParseError(e.message); throw e; } continue; }
       }
       if (signatures.has(to)) continue;
-      if (state.get(to) !== "done" && read(to) === undefined) { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, file: path, msg: `no module ${d.from} (from ${path})` }); continue; }
+      if (state.get(to) !== "done" && read(to) === undefined) { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, ...specAt(p, d, d.from, d.line), file: path, msg: `no module ${d.from} (from ${path})` }); continue; }
       visit(to, [...stack, path]);
     }
     reexported(p, path, new Map([...programs].filter(([k]) => state.get(k) === "done")));
@@ -853,8 +853,8 @@ function viewType(t: string): { mixed: boolean; param?: string } | undefined {
 /** What names a view a component shows (`fields`) anywhere but where it is shown or asked for (`if props.f`, which plain
  *  content as well is not): the field, and its statement's line. A projection that takes it out of a rest
  *  (`{ children: none, ...rest } = props`) and is not named again is none. */
-export function otherMention(d: { props: string; decls: Decl[]; view: Markup[] }, fields: Map<string, Shown>, ctx?: (name: string) => boolean): { field: string; line: number } | undefined {   // ctx: whether a context of that name holds a view with a parameter: `provide item = props.f` carries the view to where it is shown, `<use.item … />`
-  const P = d.props, all = [...d.decls, ...d.view]; let found: { field: string; line: number } | undefined;
+export function otherMention(d: { props: string; decls: Decl[]; view: Markup[] }, fields: Map<string, Shown>, ctx?: (name: string) => boolean): { field: string; line: number; at?: [number, number] } | undefined {   // ctx: whether a context of that name holds a view with a parameter: `provide item = props.f` carries the view to where it is shown, `<use.item … />`
+  const P = d.props, all = [...d.decls, ...d.view]; let found: { field: string; line: number; at?: [number, number] } | undefined;
   const of = (e: unknown): string | undefined => { const x = e as Expr; return x.k === "member" && x.o.k === "id" && x.o.name === P && fields.has(x.p) ? x.p : undefined; };
   const out = new Set<unknown>(d.decls.filter(x => x.k === "eq" && of(x.e) !== undefined && !mentions(all, x.name)));
   const walk = (x: unknown, line: number): void => {
@@ -862,10 +862,10 @@ export function otherMention(d: { props: string; decls: Decl[]; view: Markup[] }
     if (Array.isArray(x)) { for (const y of x) walk(y, line); return; }
     const o = x as Record<string, unknown>; if (typeof o.line === "number") line = o.line;
     if (o.k === "provide" && ctx?.(o.name as string) && of(o.e) !== undefined) return;
-    if (o.k === "member" && (o.o as Expr).k === "id" && (o.o as { name: string }).name === P) { if (fields.has(o.p as string)) found = { field: o.p as string, line }; return; }
-    if (o.k === "index" && (o.o as Expr).k === "id" && (o.o as { name: string }).name === P && (o.i as Expr).k === "lit" && typeof (o.i as { v: unknown }).v === "string") { const f = (o.i as { v: string }).v; if (fields.has(f)) found = { field: f, line }; return; }   // `props["aria-label"]` is one prop, as `props.label` is
+    if (o.k === "member" && (o.o as Expr).k === "id" && (o.o as { name: string }).name === P) { if (fields.has(o.p as string)) found = { field: o.p as string, line, at: spanOf(o) }; return; }
+    if (o.k === "index" && (o.o as Expr).k === "id" && (o.o as { name: string }).name === P && (o.i as Expr).k === "lit" && typeof (o.i as { v: unknown }).v === "string") { const f = (o.i as { v: string }).v; if (fields.has(f)) found = { field: f, line, at: spanOf(o) }; return; }   // `props["aria-label"]` is one prop, as `props.label` is
     if (o.k === "omit" && (o.e as Expr).k === "id" && (o.e as { name: string }).name === P && [...fields.keys()].every(f => (o.keys as string[]).includes(f))) return;
-    if ((o.k === "id" || o.k === "pre") && o.name === P) { found = { field: [...fields.keys()][0], line }; return; }
+    if ((o.k === "id" || o.k === "pre") && o.name === P) { found = { field: [...fields.keys()][0], line, at: spanOf(o) }; return; }
     for (const [k, v] of Object.entries(o)) { const f = o.k === "mif" && k === "c" ? of(v) : undefined; if (f === undefined || fields.get(f)!.mixed) walk(v, line); }
   };
   walk(all, 0);
@@ -886,7 +886,7 @@ function mentions(x: unknown, name: string): boolean {
  *  the same spelling is another name. `bad`: every other mention, in the order of the text. `kids`: the readers that
  *  show a view. `skip`: the fields the component shows as `<props.f … />`, which have their own rule (`otherMention`).
  *  `dest`: what the prop `attr` of `<tag>` is declared (`takesView`). */
-export type ViewUses = { kids: Set<unknown>; bad: { field: string; line: number; how: string; of?: string }[]; /** each reader that shows a view, each argument and each content that gives one on: the props it is of (a choice names several) */ at: Map<unknown, string[]>; /** the provisions of a context that holds a view whose every arm is a view of the component, or nothing: no text */ only: Set<unknown> };
+export type ViewUses = { kids: Set<unknown>; bad: { field: string; line: number; how: string; of?: string; at?: [number, number] }[]; /** each reader that shows a view, each argument and each content that gives one on: the props it is of (a choice names several) */ at: Map<unknown, string[]>; /** the provisions of a context that holds a view whose every arm is a view of the component, or nothing: no text */ only: Set<unknown> };
 /** What refuses a view read as a value, and the way that is accepted, by what read it (`how`). */
 export function viewNotShown(comp: string, props: string, field: string, how: string, of = ""): string {
   const v = field === "props" || field === "view" ? `${props}.children` : `${props}.${field}`;
@@ -919,7 +919,7 @@ export function viewUses(d: { props: string; propsType?: string; decls: Decl[]; 
   const left = (e: Expr, sc: Sc): string[] => { const p = given(e, look(sc))?.props; return p ? [...p.views].filter(v => !p.less.includes(v) && !(loose && v === "children" && p.views === views)).sort() : []; };
   const nothing = (e: Expr): boolean => e.k === "lit" && e.v == null;
   const near = (how: string, k: string): string => how === "handler" || how === "effect" ? how : k;   // what reads it: the nearest, but a handler's or an effect's body whatever is in it
-  const hit = (field: string, line: number, how: string, of?: string): void => { bad.push({ field, line, how, ...(of ? { of } : {}) }); };
+  const hit = (field: string, line: number, how: string, of: string | undefined, x: object): void => { bad.push({ field, line, how, ...(of ? { of } : {}), at: spanOf(x) }); };   // x: the mention (its anchor)
   /** The view an expression shows, if it does: itself, an arm of a choice or of a default. */
   const shows = (e: Expr, sc: Sc): string | undefined => {
     if (e.k === "id") return view(e, sc)?.held;
@@ -954,11 +954,11 @@ export function viewUses(d: { props: string; propsType?: string; decls: Decl[]; 
     if (Array.isArray(x)) { for (const y of x) plain(y, sc, line, how); return; }
     const e = x;
     switch (e.k) {
-      case "id": { const g = look(sc)(e.name); if (g?.held && g.view) hit(g.held, line, how); else if (g?.props) { const l = left(e, sc); if (l.length) hit("props", line, how, l.join(", ")); } return; }
-      case "pre": plain({ k: "id", name: e.name }, sc, line, how); plain(e.init, sc, line, how); return;   // what it was an instant ago is a value
-      case "member": if (view(e, sc)) { hit(e.p, line, how); return; } if (given(e.o, look(sc))?.props) return; plain(e.o, sc, line, how); return;
-      case "index": { const g = e.i.k === "lit" && typeof e.i.v === "string" ? given(e.o, look(sc))?.props : undefined; if (g) { const f = (e.i as { v: string }).v; if (g.views.has(f) && !g.less.includes(f)) hit(f, line, how); return; } plain(e.o, sc, line, how); plain(e.i, sc, line, how); return; }   // `props["aria-label"]` is one prop
-      case "omit": if (given(e.e, look(sc))?.props) { const l = left(e, sc); if (l.length) hit("props", line, how, l.join(", ")); return; } plain(e.e, sc, line, how); return;
+      case "id": { const g = look(sc)(e.name); if (g?.held && g.view) hit(g.held, line, how, undefined, e); else if (g?.props) { const l = left(e, sc); if (l.length) hit("props", line, how, l.join(", "), e); } return; }
+      case "pre": plain(spanned({ k: "id", name: e.name }, e), sc, line, how); plain(e.init, sc, line, how); return;   // what it was an instant ago is a value
+      case "member": if (view(e, sc)) { hit(e.p, line, how, undefined, e); return; } if (given(e.o, look(sc))?.props) return; plain(e.o, sc, line, how); return;
+      case "index": { const g = e.i.k === "lit" && typeof e.i.v === "string" ? given(e.o, look(sc))?.props : undefined; if (g) { const f = (e.i as { v: string }).v; if (g.views.has(f) && !g.less.includes(f)) hit(f, line, how, undefined, e); return; } plain(e.o, sc, line, how); plain(e.i, sc, line, how); return; }   // `props["aria-label"]` is one prop
+      case "omit": if (given(e.e, look(sc))?.props) { const l = left(e, sc); if (l.length) hit("props", line, how, l.join(", "), e); return; } plain(e.e, sc, line, how); return;
       // whether one was given is a value like another, wherever it is asked
       case "un": if (e.op === "!" && form(e.e, sc)) return; plain(e.e, sc, line, how); return;
       case "bin":
@@ -1036,13 +1036,13 @@ export function viewUses(d: { props: string; propsType?: string; decls: Decl[]; 
       case "read": ve(m.e, sc, at); if (shows(m.e, sc) !== undefined) { kids.add(m); places.set(m, fields(m.e, sc)); } break;
       case "el": {
         const comp = /^[A-Z]/.test(m.tag) || shownIn(m.tag) !== undefined;
-        const to = (attr: string, e: Expr, key: unknown): void => { const f = shows(e, sc); if (f === undefined) return; places.set(key, fields(e, sc)); if (dest?.(m.tag, attr) === false) hit(f, at, "prop", `${attr} of <${m.tag}>`); };
+        const to = (attr: string, e: Expr, key: unknown): void => { const f = shows(e, sc); if (f === undefined) return; places.set(key, fields(e, sc)); if (dest?.(m.tag, attr) === false) hit(f, at, "prop", `${attr} of <${m.tag}>`, e); };
         for (const a of m.attrs) {
           const handler = /^on[A-Z:]/.test(a.name);
           if (a.name === "..." && comp && given(a.e, look(sc))?.props) {                              // a spread gives each on under its own name
             places.set(a, left(a.e, sc));
             const later = new Set(m.attrs.slice(m.attrs.indexOf(a) + 1).map(x => x.name));
-            for (const f of left(a.e, sc)) if (!later.has(f) && !(f === "children" && m.children.some(x => x.k !== "text" || x.s.trim())) && dest?.(m.tag, f) === false) hit(f, at, "prop", `${f} of <${m.tag}>`);
+            for (const f of left(a.e, sc)) if (!later.has(f) && !(f === "children" && m.children.some(x => x.k !== "text" || x.s.trim())) && dest?.(m.tag, f) === false) hit(f, at, "prop", `${f} of <${m.tag}>`, a.e);
           }
           if (a.name === "...") { if (!given(a.e, look(sc))?.props || (!comp && left(a.e, sc).includes("children") && !m.children.some(x => x.k !== "text" || x.s.trim()))) plain(a.e, sc, at, "value"); }   // a spread of the props gives the views on to a component; an element with no content of its own would be given the children, which one runner shows and another does not
           else if (comp && !handler && a.name !== "ref") { ve(a.e, sc, at); to(a.name, a.e, a); }

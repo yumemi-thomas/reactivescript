@@ -81,6 +81,7 @@ const steps = [
   { id: "tools", dir: ".", run: "node scripts/lock.test.mjs && node scripts/cache.test.mjs" },
   { id: "tools-worker", dir: ".", run: "node scripts/tools.test.mjs", after: ["wasm", "npm-language-server"] },
   { id: "ref-run", dir: "ref", run: "npm test -s", quick: true },
+  { id: "ref-anchors", dir: "ref", run: "node --experimental-strip-types anchors/run.ts", quick: true },   // spec/99: every code's anchor, held to ref/anchors/cases.json (the crate: compiler/tests/positions.rs)
   { id: "ref-oracle", dir: "ref", run: "npm run -s oracle", n: 0, quick: true },
   { id: "ref-compiled", dir: "ref", run: "npm run -s compiled", n: 0, quick: true },
   { id: "ref-compiled-crate", dir: "ref", run: "RX_CRATE=1 npm run -s compiled", n: 0, after: ["crate", "cargo-test"], quick: true, only: "quick" },

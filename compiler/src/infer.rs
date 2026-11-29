@@ -144,12 +144,15 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
 pub struct GuessFacts {
     pub holdless: Option<(String, u32)>,
     pub late: Option<(String, u32, String)>,
+    /// the guess statement both are about (its anchor, spec/99)
+    pub at: crate::ast::Span,
 }
 /// `hook`: a name is one of the language's hooks in the run's scope; a name a `let` binds is not.
 pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> GuessFacts {
     struct S {
         first: Option<(String, u32)>,
         late: Option<(String, u32, String)>,
+        at: crate::ast::Span,
         awaited: Option<String>,
         starts: bool,
         seen: IdSet,
@@ -197,6 +200,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
                     if st.first.is_none() {
                         let line = lines.of(s.span) as u32;
                         st.first = Some((target.name.clone(), line));
+                        st.at = s.span;
                         if let Some(q) = &st.awaited {
                             st.late = Some((target.name.clone(), line, q.clone()));
                         }
@@ -245,9 +249,9 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
             }
         }
     }
-    let mut st = S { first: None, late: None, awaited: None, starts: false, seen: Default::default() };
+    let mut st = S { first: None, late: None, at: crate::ast::Span::NONE, awaited: None, starts: false, seen: Default::default() };
     go(stmts, &IndexMap::new(), &mut st, hook, lines);
-    GuessFacts { holdless: if st.starts { None } else { st.first.clone() }, late: st.late }
+    GuessFacts { holdless: if st.starts { None } else { st.first.clone() }, late: st.late, at: st.at }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

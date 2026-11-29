@@ -92,3 +92,55 @@ fn a_lowered_module_maps_each_statement_and_name_to_its_line_and_column() {
     assert_eq!(at("v$v + 1"), rx("v + 1"), "an operand");
     assert_eq!(at("const v$fmt = w$fmt").0, 1, "the import's binding, on the import's line");
 }
+
+/// spec/99 *Where a diagnostic is*: every code the scenarios give, on one program each (`ref/anchors/cases.json`, which
+/// `ref/anchors/run.ts` holds ref/ to), is placed where the file says — its line, and its anchor: the column it starts at,
+/// where it ends, and the text it covers; or no anchor, for a diagnostic placed on its line alone.
+#[test]
+fn every_code_is_placed_on_its_anchor() {
+    use reactivescript::check::check_modules_hosts;
+    use reactivescript::modules::{hosts_as_keys, join_path, load_conformance, load_modules};
+    let cases: serde_json::Value = serde_json::from_str(include_str!("../../ref/anchors/cases.json")).unwrap();
+    let cases = cases.as_array().unwrap();
+    let mut bad = vec![];
+    for c in cases {
+        let (code, entry, file) = (c["code"].as_str().unwrap(), c["entry"].as_str().unwrap(), c["file"].as_str().unwrap());
+        let files: std::collections::HashMap<String, String> = c["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
+        let read = |p: &str| files.get(p).cloned();
+        let set = if c["conformance"].as_bool() == Some(true) { load_conformance(entry, &read) } else { load_modules(entry, &read) }.unwrap_or_else(|e| panic!("{code}: {}", e.0));
+        let hosts: Vec<String> = c["hosts"].as_array().map(|a| a.iter().map(|h| join_path(entry, h.as_str().unwrap())).collect()).unwrap_or_default();
+        let checked = check_modules_hosts(&set, c["spa"].as_bool().unwrap_or(false), c["whole"].as_bool().unwrap_or(false), &hosts_as_keys(&set, &hosts));
+        let ds = if c["advice"].as_bool() == Some(true) { &checked.advice } else { &checked.diags };
+        let Some(d) = ds.iter().find(|d| d.code == code && d.file.as_deref().unwrap_or(entry) == file) else {
+            bad.push(format!("{code}: no such diagnostic in {file}"));
+            continue;
+        };
+        let src = &files[file];
+        let have = (d.line, d.at.map(|a| (a.col as i64, a.end_line, a.end_col as i64)), d.at.map(|a| a.span.text(src).replace("\r\n", "\n").replace('\r', "\n")));
+        let want = (c["line"].as_i64().unwrap(), c["col"].as_i64().map(|col| (col, c["end"][0].as_i64().unwrap(), c["end"][1].as_i64().unwrap())), c["text"].as_str().map(String::from));
+        if have != want {
+            bad.push(format!("{code} ({}): want {want:?}, have {have:?}", c["from"]));
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} codes placed elsewhere than ref/anchors/cases.json says:\n{}", bad.len(), cases.len(), bad.join("\n"));
+    assert!(cases.len() >= 80 && cases.iter().filter(|c| !c["col"].is_null()).count() >= 77, "the file holds every code");
+}
+
+/// rsvelte P4's other half: "no position" is no position — `Span::NONE` is not an empty span at offset 0, which is a place
+/// (the start of a module), and a node that has none gives a diagnostic no anchor; and a column the checker prints
+/// (`LineIndex::line_col`, 1-based) is the column the editor's ranges count (`spans::Lines::line_col`, 0-based), on every
+/// offset of a text with characters of two, three and four bytes, a byte-order mark, CRLF and a lone `\r`.
+#[test]
+fn no_position_is_not_offset_zero_and_a_column_is_the_editors() {
+    assert_ne!(Span::NONE, Span::new(0, 0));
+    assert!(Span::NONE.is_none() && !Span::new(0, 0).is_none() && Span::default().is_none());
+    let t = "\u{feff}é 漢\r\n😀 a\rb\nc";
+    let (ix, ed) = (LineIndex::new(t), Lines::new(t));
+    assert_eq!(At::of(&ix, Span::NONE), None, "no place, no anchor");
+    assert_eq!(At::of(&ix, Span::new(0, 0)).map(|a| a.col), Some(1), "offset 0 is a place: line 1, column 1 (the mark is no column)");
+    for i in (0..=t.len()).filter(|&i| t.is_char_boundary(i)) {
+        let (l, c) = ix.line_col(i as u32);
+        assert_eq!((l, c as usize - 1), ed.line_col(i), "offset {i}");
+    }
+    assert_eq!(ix.line_col(t.find('a').unwrap() as u32), (2, 4), "😀 is two UTF-16 units");
+}

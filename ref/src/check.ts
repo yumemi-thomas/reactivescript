@@ -4,7 +4,7 @@
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import { HARNESS, language, scalar, listOf } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
-import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow } from "./ast.ts";
+import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
@@ -291,7 +291,7 @@ const noFails = (): Fails => ({ cls: new Set(), props: [] });
 const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert".split(" "));
 /** A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`. */
 const oneLine = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean).reduce((a, b) => a === "" ? b : a + (/[{([<|&,;:>]$/.test(a) || /^[})\]>|&]/.test(b) ? " " : "; ") + b, "");
-type Use = { region: Region; name: string; line: number; display: string; above?: boolean };   // above (RG-7b): written in its own provision — what is above that provision
+type Use = { region: Region; name: string; line: number; at?: [number, number]; display: string; above?: boolean };   // at: the `use` (the reader, the call) it is   // above (RG-7b): written in its own provision — what is above that provision
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
 const addF = (a: Fails, b: Fails) => { for (const x of b.cls) a.cls.add(x); a.props.push(...b.props); return a; };
 const catchOf = (classes?: string[]): Catch => classes ? new Set(classes) : "all";
@@ -752,7 +752,7 @@ const noCh = (): Ch => ({ yes: false, deps: new Set() });
 /** E-5a: what a module tells the whole-program pass — the arguments its applications give each prop, its provisions, its
  *  exports, the components it passes as values (their props come from JS), and the kept peeks that wait on the rest. */
 export type PeekFacts = { apps: { key: string; field: string; ch: Ch }[]; provs: { key: string; ch: Ch }[]; exports: { key: string; ch: Ch }[];
-  escapes: string[]; exported: string[]; aliases: [string, string][]; deferred: { line: number; peek: Expr; p: Ch; o: Ch }[] };
+  escapes: string[]; exported: string[]; aliases: [string, string][]; deferred: { line: number; peek: Expr; p: Ch; o: Ch; at?: { col: number; end: { line: number; col: number } } | {} }[] };
 const keptMsg = (p: Extract<Expr, { k: "peek" }>, why: string) => `\`${show(p)}\` is kept where it is read, but ${why} — it would keep its first value: drop peek to read it live, or name the snapshot, \`source saved := ${show(p)}\``;
 /** E-5a: why a kept peek's value can change, when this module alone cannot tell that it does not. */
 function whyOf(p: Extract<Expr, { k: "peek" }>, c: Ch): string {
@@ -784,7 +784,7 @@ function resolvePeeks(all: [string, PeekFacts][], set: ModuleSet, hosts: string[
   const out: Diagnostic[] = [];
   for (const [path, f] of all) for (const x of f.deferred) {
     if (!val(x.p) || val(x.o)) continue;
-    const d: Diagnostic = { code: "SNAPSHOT_KEPT", rule: "E-5a", line: x.line, msg: keptMsg(x.peek as Extract<Expr, { k: "peek" }>, `${show((x.peek as Extract<Expr, { k: "peek" }>).e)} changes`), file: path };
+    const d: Diagnostic = { code: "SNAPSHOT_KEPT", rule: "E-5a", line: x.line, ...x.at, msg: keptMsg(x.peek as Extract<Expr, { k: "peek" }>, `${show((x.peek as Extract<Expr, { k: "peek" }>).e)} changes`), file: path };
     if (!out.some(y => y.file === d.file && y.line === d.line && y.msg === d.msg)) out.push(d);
   }
   return out;
@@ -929,9 +929,13 @@ class Checker {
   private opts: Opts;
   private rootEnv: Env | null = null;
   constructor(opts: Opts = {}) { this.opts = opts; }
-  private line = 1;
+  private line_ = 1;
+  /** The line diagnostics are said on now. Set from a record or a node's line, it has no node walked (`at`) until one is
+   *  named after it (the crate's `set_line`). */
+  private get line() { return this.line_; }
+  private set line(v: number) { this.line_ = v; this.at = undefined; }
   private seq = 0;
-  private hookCalls: { region: Region; fn: Sym; line: number; display: string }[] = [];   // the calls of fns that instantiate, each in its region (RG-6a)
+  private hookCalls: { region: Region; fn: Sym; line: number; display: string; at?: [number, number] }[] = [];   // the calls of fns that instantiate, each in its region (RG-6a)
   private uses: Use[] = [];   // name: the context's key
   // R-f: recorded during the walk, resolved after it (every symbol's thunks exist by then)
   private readers: { region: Region; e: Expr; env: Env; line: number }[] = [];
@@ -940,8 +944,8 @@ class Checker {
   // CN-3e: `loading on(…)` regions (the region made, its `on`) and effect inputs, by where they are
   private loadOns: { region: Region; e: Expr; env: Env; line: number }[] = [];
   private effectIns: { region: Region; e: Expr; env: Env; line: number }[] = [];
-  private apps: { comp: Region; site: Region; line: number; tag: string; args: { field: string; e: Expr; env: Env }[]; passed: { field: string; e: Expr; env: Env }[] }[] = [];   // passed: every attribute, handlers too (O-3)
-  private actions: { name: string; body: Stmt[]; env: Env; line: number }[] = [];
+  private apps: { comp: Region; site: Region; line: number; at?: [number, number]; tag: string; args: { field: string; e: Expr; env: Env }[]; passed: { field: string; e: Expr; env: Env }[] }[] = [];   // passed: every attribute, handlers too (O-3)
+  private actions: { name: string; body: Stmt[]; env: Env; line: number; at?: [number, number] }[] = [];
   private scalarAliases = new Set<string>();
   private handlers: { attrs: { name: string; e: Expr }[]; kids: Markup[]; h: Expr; env: Env; region: Region; line: number; what: string }[] = [];   // AC-3a: element handlers, by where they are
   private ownCtx: string[] = [];   // RG-7b: the contexts whose provision's expression is being read: a `use` of one there is what is above it
@@ -956,9 +960,55 @@ class Checker {
   private rowsBusy = new Set<string>();
   private retains = new Map<Region, Map<string, Set<string>>>();   // O-3: per component, the props it stores where they outlive it — "d:<depth>" (a source), "p:<key>" (a provision above)
   private nss: string[] = [];   // MO-6d: the module's namespaces; a member is `Select$Item` to the checker and `Select.Item` to its reader
-  private err(code: string, rule: string, msg: string) { for (const n of this.nss) { if (code === "UNBOUND" && msg.startsWith(`${n} is not declared here`)) msg = `${n} is a namespace (\`import * as ${n}\`): it is named as the first part of a tag or of a type, \`<${n}.Item>\`, and is no value (MO-6d)`; msg = msg.replaceAll(`${n}$`, `${n}.`); } if (!this.diags.some(d => d.code === code && d.line === this.line && d.msg === msg)) this.diags.push({ code, rule, line: this.line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) }); }
+  private err(code: string, rule: string, msg: string) { this.errAt(this.at, code, rule, msg); }
+  /** A diagnostic about `n` (its anchor, a node or a span), said on the line diagnostics are said on now. */
+  private errOn(n: object | [number, number] | undefined, code: string, rule: string, msg: string) { this.errAt(Array.isArray(n) ? n : spanOf(n), code, rule, msg); }
+  private errAt(sp: [number, number] | undefined, code: string, rule: string, msg: string) {
+    for (const n of this.nss) { if (code === "UNBOUND" && msg.startsWith(`${n} is not declared here`)) msg = `${n} is a namespace (\`import * as ${n}\`): it is named as the first part of a tag or of a type, \`<${n}.Item>\`, and is no value (MO-6d)`; msg = msg.replaceAll(`${n}$`, `${n}.`); }
+    const line = this.line, at = this.place(sp);
+    if (!this.diags.some(d => d.code === code && d.line === line && d.msg === msg)) this.diags.push({ code, rule, line, ...at, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
+  }
+  /** The anchor of a diagnostic said now about `sp` (spec/99 *Where a diagnostic is*): `sp` without its white space, where
+   *  it starts on the diagnostic's line — an anchor never moves the line, the diagnostic's key (the crate's `place`). */
+  private place(sp: [number, number] | undefined): { col: number; end: { line: number; col: number } } | {} {
+    sp = this.trimmed(sp); const pos = sp && this.pos ? this.pos(sp[0]) : undefined;
+    if (!sp || !pos || pos.line !== this.line) return {};
+    const end = this.pos!(sp[1]);
+    return { col: pos.col, end: { line: end.line, col: end.col } };
+  }
+  /** SV-7d: the node `contentCheck` is at — what a content-model diagnostic is placed on. */
+  private ccAt: [number, number] | undefined;
+  private src = "";
+  /** `sp` without the white space it begins and ends with (a text of markup is read from the end of what is before it). */
+  private trimmed(sp: [number, number] | undefined): [number, number] | undefined {
+    if (!sp) return sp; const t = this.src.slice(sp[0], sp[1]); if (!t) return sp;
+    return [sp[0] + t.length - t.trimStart().length, sp[0] + t.trimEnd().length];
+  }
+  /** The first place `name` is written as a whole name inside `sp` (a declaration's name, after its words), or `sp`. */
+  private nameIn(sp: [number, number] | undefined, name: string): [number, number] | undefined {
+    if (!sp) return sp; const t = this.src.slice(sp[0], sp[1]); const w = /[A-Za-z0-9_$]/;
+    for (let i = t.indexOf(name); i >= 0; i = t.indexOf(name, i + 1)) { const e = i + name.length; if ((i === 0 || !w.test(t[i - 1])) && (e === t.length || !w.test(t[e]))) return [sp[0] + i, sp[0] + e]; }
+    return sp;
+  }
+  /** A declaration's name, what a diagnostic about the declaration is placed on; one with no name, itself. */
+  private declAt(d: Decl): [number, number] | undefined { return "name" in d && d.name ? this.nameIn(spanOf(d), d.name) : spanOf(d); }
+  /** An element's tag name (`p` of `<p …>`), what a diagnostic about the element is placed on; other markup, itself. */
+  private tagAt(m: Markup): [number, number] | undefined {
+    const sp = spanOf(m);
+    if (m.k === "el" && m.tag && sp) return this.src[sp[0]] !== "<" ? this.nameIn(sp, m.tag) : [sp[0] + 1, sp[0] + 1 + m.tag.length];   // (the mounted `<App />` is the default component's declaration: placed on its name)
+    if (m.k === "style" && sp) return [sp[0] + 1, sp[0] + 6];
+    return m.k === "text" ? this.trimmed(sp) : sp;
+  }
   /** 99, the advisory rows: about a program that is accepted. */
-  private advise(code: string, rule: string, msg: string) { if (!this.advice.some(d => d.code === code && d.line === this.line && d.msg === msg)) this.advice.push({ code, rule, line: this.line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) }); }
+  private advise(code: string, rule: string, msg: string) {
+    const line = this.line, at = this.place(this.at);
+    if (!this.advice.some(d => d.code === code && d.line === line && d.msg === msg)) this.advice.push({ code, rule, line, ...at, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
+  }
+  /** The node being walked, innermost (a declaration, a statement, markup, an expression): a diagnostic said while it is
+   *  walked, on its line, is placed on it. */
+  private at: [number, number] | undefined;
+  /** An offset of the module's text as a line and a 1-based UTF-16 column (the crate's `LineIndex::line_col`). */
+  private pos?: (i: number) => { line: number; col: number };
   private region(parent: Region | null, kind: RegionKind, opts: { component?: boolean; provParent?: Region | null; name?: string } = {}): Region {
     const r: Region = { id: this.seq++, depth: parent ? parent.depth + 1 : 0, parent, component: null, isComponentRoot: !!opts.component, provParent: opts.provParent === undefined ? parent : opts.provParent, appSites: [], provides: new Set() };
     r.component = opts.component ? r : parent?.component ?? null;
@@ -973,10 +1023,11 @@ class Checker {
   private program?: Program;
   run(p: Program) {
     this.nss = p.decls.flatMap(d => d.k === "import" && d.ns ? [d.ns] : []);
+    const src = SOURCES.get(p); if (src !== undefined) { this.pos = positions(src); this.src = src; }
     this.program = p;
     { const f = scopeFacts(p); this.argCalls = f.argCalls; this.idCounts = f.mentions; } this.throughPre(p);
     const root = new Env(null, this.region(null, "program"), !!this.opts.conformance); this.rootEnv = root;
-    if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
+    if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.at = p.view[0] && this.tagAt(p.view[0]); this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
     // MO-1c: the runtime mounts the entry's default component, and no other module's — a dependency's is applied where an
     // importer applies it. MO-14d: a hosted module's is rendered by the host, where its declaration says
     const view = this.opts.hosted || this.opts.dependency || p.legacyView ? [] : p.view;   // markup at the top level is refused whole (TOP_LEVEL_MARKUP): what it reads is not asked, as no view of a component
@@ -992,7 +1043,7 @@ class Checker {
     this.guessWhileLoading();
     this.keptPeekCheck();
     this.litCheck();
-    for (const [line, msg] of styleScope(p.decls)) { this.line = line; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
+    for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
 
   // ---- R-11 (99): a computation that reads ahead beside a plain read of a value that can be held ----
@@ -1185,7 +1236,7 @@ class Checker {
               && !testedIn(hr.h, hr.env, t)
               && !(submits.length > 0 && submits.every(at => disabledOn(at, hr.env, t)))
               && !heldBy(hr.region, t)) {
-              this.line = hr.line;
+              this.line = hr.line; this.at = spanOf(hr.h);
               this.err("GUESS_WHILE_LOADING", "AC-3a", `${hr.what} ${b.via ? `starts \`${b.via}\`, which can run` : "can run"} \`guess ${tn}\` while ${tn} is loading a new question (its question reads what the click reads): the guess composes on the previous answer, and the new answer replaces it, so the change disappears while it is out (D-34) — put the element inside the \`loading\` region whose content reads ${tn}, or give it \`disabled={pending? ${tn}}\`, or test it where the click starts, \`onClick={() => { if (!(pending? ${tn})) { … } }}\` (a handler reads the verdict as it stands, R-12), or keep the pending change in a source of its own until it lands`);
             }
           }
@@ -1266,7 +1317,7 @@ class Checker {
       return out;
     };
     const allKeys = this.loadOns.map(keysOf);
-    const found: { line: number; name: string; on: string }[] = [];
+    const found: { line: number; name: string; on: string; at?: [number, number] }[] = [];
     this.loadOns.forEach((lo, li) => {
       const keys = allKeys[li];
       const rearmed = (r: Region) => this.loadOns.some((o, oi) => oi !== li && inside(r, o.region) && allKeys[oi].some(k => keys.some(q => sameKey(k, q))));
@@ -1280,11 +1331,11 @@ class Checker {
         if (this.loadOns.some((o, oi) => oi !== li && rd.e === o.e && allKeys[oi].some(k => keys.some(q => sameKey(k, q))))) continue;   // 2026-11-27 (the apps hunt): a sibling region's own `on` over the same key re-arms it with the same change — it holds nothing of this one's
         const held = heldReads(rd.e, rd.env);
         const t = waits.find(w => held.includes(w));
-        if (t) found.push({ line: rd.line, name: t.name, on: show(lo.e) });
+        if (t) found.push({ line: rd.line, name: t.name, on: show(lo.e), at: spanOf(rd.e) });
       }
     });
     for (const f of found) {
-      this.line = f.line;
+      this.line = f.line; this.at = f.at;
       this.err("LOADING_ON_OUTSIDE_HOLD", "CN-3e", `\`${f.name}\` is read here, outside the \`loading on(${f.on})\` region that waits on it: when \`${f.on}\` changes this read holds the change, so the region's fallback never shows and the old content stays up with no sign of the wait — move the read under the region, or read \`latest ${f.name}\` here`);
     }
   }
@@ -1293,7 +1344,7 @@ class Checker {
   private block(decls: Decl[], view: Markup[], env: Env, ctx: Ctx) {
     // 1. names (E-7: one declaration per name in a block)
     for (const d of decls) {
-      this.line = d.line;
+      this.line = d.line; this.at = this.declAt(d);
       if (d.k === "import") {
         // MO-6e (2026-11-27): a module may use a name and give it on — `import { A } from "./a.rx"` beside `export { A } from
         // "./a.rx"` — where both name one export of one module, under one name: they are one binding
@@ -1377,7 +1428,7 @@ class Checker {
     // 2. C-1 over this block's equations (the static graph, CN-3a): only an equation's own `pre` breaks a cycle
     this.cycles(decls, env);
     // 3. each declaration
-    for (const d of decls) { this.line = d.line; this.decl(d, env, ctx); }
+    for (const d of decls) { this.line = d.line; this.at = this.declAt(d); this.decl(d, env, ctx); }
     // 4. the view
     this.markup(view, env, env.region.isComponentRoot || !env.region.parent);   // CSS-1: a component's view, or the program's, may hold its <style>
   }
@@ -1400,7 +1451,7 @@ class Checker {
    *  `fails` is refused. An imported source is read-only here (MO-2). */
   private importRx(d: Extract<Decl, { k: "import" }>, env: Env) {
     const sig = this.opts.sigs?.get(d.resolved!);
-    if (d.fails) this.err("IMPORT_ROW_MISMATCH", "MO-4", `\`fails\` asserts rows at the JS boundary; ${d.from} is .rx and its rows are its signature's`);
+    if (d.fails) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-4", `\`fails\` asserts rows at the JS boundary; ${d.from} is .rx and its rows are its signature's`);
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
       const base: Sym = { kind: "import", name: alias, region: env.region, line: d.line, standin: true };   // MO-6g: what the import cannot give stands in
@@ -1423,10 +1474,10 @@ class Checker {
         case "context": sym = { kind: "context", name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) }, ...(x.type !== undefined ? { ty: fieldRows(x.type).text } : {}) } }; break;
       }
       if (sym.kind === "source" || sym.kind === "eq" || sym.kind === "fn") sym.exportKey = `${d.resolved}#${name}`;   // E-5a
-      if (d.pure && sym.io) this.err("IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
+      if (d.pure && sym.io) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
       this.bind(env, alias, sym);
     }
-    if (missing.length) this.err("NOT_EXPORTED", "MO-6", `${d.from} does not export ${missing.join(", ")}`);   // MO-6g: once a declaration
+    if (missing.length) this.errOn(this.nameIn(spanOf(d), missing[0]), "NOT_EXPORTED", "MO-6", `${d.from} does not export ${missing.join(", ")}`);   // MO-6g: once a declaration
   }
   /** RG-7: the context a `provide`/`use` names — lexically, like any name. */
   private ctxOf(name: string, env: Env): Sym | undefined {
@@ -1457,7 +1508,7 @@ class Checker {
     // MO-8l: what a draft does not say is not known, so what the import says of it stands, as with no declaration
     const stated = generated !== undefined && !!d.pure;
     const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
-    if (d.fails && !generated) this.err("IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
+    if (d.fails && !generated) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
     const undoes = (ret: string) => tyUndoes(ret, n => { const y = decls.find(y => y.kind === "type" && y.name === n); return y?.kind === "type" && y.text !== undefined ? aliasText(y.text) : undefined; });   // EF-5a
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
         const gives = jsKeys(x.provides);   // MO-12c: provided to everything it renders
@@ -1472,8 +1523,8 @@ class Checker {
       // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is above everything it renders
       const rendersIn = (): Pick<Sym, "rendersIn"> => { if (x.kind !== "fn" || x.renders === undefined) return {}; const h = decls.find(y => y.kind === "comp" && y.name === x.renders); return { rendersIn: { key: `${d.declared}#${x.renders}`, name: x.renders, credit: h?.kind === "comp" ? [...new Set([...jsKeys(h.uses), ...jsKeys(h.provides)])] : [] } }; };
       const pure = x.pure || stated;
-      if (base && d.pure && !pure) this.err("IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
-      if (base && d.side && !generated && x.side !== d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
+      if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
+      if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
       if (instance(x, d.declared!, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
       this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
@@ -1496,7 +1547,7 @@ class Checker {
       // MO-8t: `export fn toast.success(…)` — the fn's own methods, each a fn named as it is written
       for (const m of decls) if (m.kind === "fn" && m.name.startsWith(name + ".")) bindFn(m, alias + m.name.slice(name.length), m.name, false);
     }
-    if (missing.length) this.err("NOT_EXPORTED", "MO-8", `${file} declares no export ${missing.join(", ")} (declare it, or it is not ${d.from}'s)`);   // MO-6g: once a declaration
+    if (missing.length) this.errOn(this.nameIn(spanOf(d), missing[0]), "NOT_EXPORTED", "MO-8", `${file} declares no export ${missing.join(", ")} (declare it, or it is not ${d.from}'s)`);   // MO-6g: once a declaration
   }
   /** CN-3d: `e` can have no value on the first load: it awaits without a first paint, here or in an equation it reads,
    *  counting only what the first load surely asks (a question behind a condition, `c ? null : await f()`, `c && await
@@ -1539,7 +1590,7 @@ class Checker {
   private viewFor = new WeakMap<Markup, { comp: Sym; view: string }>();                     // what a view lambda is given to
   private placed = new Map<string, { e: Expr; field: string; env: Env }[][]>();            // by component and view, each place it shows it: what with
   private shownAt: { region: Region; comp: Region; view: string; from?: Region }[] = [];                   // … and where: what is read there goes up from there
-  private viewStores: { comp: Sym; view: string; field: string; line: number }[] = [];      // O-3: what a view stores where it outlives it
+  private viewStores: { comp: Sym; view: string; field: string; line: number; at?: [number, number] }[] = [];      // O-3: what a view stores where it outlives it
   private asked = new Map<Region, string>();                                                // the branch of `if props.f` where it is
   /** The component a tag shows a view of, `<props.f … />` in its own view, and which. */
   private shows(tag: string, env: Env): { comp: Sym; view: string } | undefined {
@@ -1664,22 +1715,22 @@ class Checker {
   }
 
   private cycles(decls: Decl[], env: Env) {
-    const eqs = new Map<string, { e: Expr; line: number }>();
-    for (const d of decls) { if (d.k === "eq") eqs.set(d.name, { e: d.e, line: d.line }); if (d.k === "source" && d.question) eqs.set(d.name, { e: d.init, line: d.line }); }
+    const eqs = new Map<string, { e: Expr; line: number; at?: [number, number] }>();   // at: its declared name (a cycle is placed on it)
+    for (const d of decls) { if (d.k === "eq") eqs.set(d.name, { e: d.e, line: d.line, at: this.declAt(d) }); if (d.k === "source" && d.question) eqs.set(d.name, { e: d.init, line: d.line, at: this.declAt(d) }); }
     // RG-7b: a block's provision is the block's own too — what uses the context beside it, where it stands, reads that
     // provision. Only a `use` written in what the provision is given is what is above it. (`provide c`: a name no
     // equation has.)
     const provs = new Map<string, Set<object>>();
-    for (const d of decls) if (d.k === "provide" && !eqs.has(`provide ${d.name}`)) { eqs.set(`provide ${d.name}`, { e: d.e, line: d.line }); provs.set(d.name, ownUses(d.name, d.e)); }
+    for (const d of decls) if (d.k === "provide" && !eqs.has(`provide ${d.name}`)) { eqs.set(`provide ${d.name}`, { e: d.e, line: d.line, at: this.declAt(d) }); provs.set(d.name, ownUses(d.name, d.e)); }
     // … and a context's default is computed where the context is declared: a `use` there of a context this block
     // declares and does not provide is that default (`default c`)
-    for (const d of decls) if (d.k === "context" && d.dflt) eqs.set(`default ${d.name}`, { e: d.dflt, line: d.line });
+    for (const d of decls) if (d.k === "context" && d.dflt) eqs.set(`default ${d.name}`, { e: d.dflt, line: d.line, at: this.declAt(d) });
     const color = new Map<string, 1 | 2>(); const reported = new Set<string>();
     const visit = (n: string, stack: string[]) => {
       if (color.get(n) === 2) return;
       if (color.get(n) === 1) {
         const cyc = [...stack.slice(stack.indexOf(n)), n]; const key = [...cyc].sort().join(); if (reported.has(key)) return; reported.add(key);
-        const p = cyc.find(x => x.startsWith("provide ")), df = cyc.find(x => x.startsWith("default ")); this.line = eqs.get(p ?? df ?? n)!.line;
+        const p = cyc.find(x => x.startsWith("provide ")), df = cyc.find(x => x.startsWith("default ")); this.line = eqs.get(p ?? df ?? n)!.line; this.at = eqs.get(p ?? df ?? n)!.at;
         if (!p && df) this.err("CYCLE", "C-1", `instantaneous cycle: ${cyc.join(" → ")} — the default of context ${df.slice(8)} is computed where the context is declared, and nothing provides it there: a \`use\` of it there is that default`);
         else if (!p) this.err("CYCLE", "C-1", `instantaneous cycle: ${cyc.join(" → ")} (break it with \`pre\`, C-2)`);
         else { const c = p.slice(8); this.err("CYCLE", "C-1", `instantaneous cycle: ${cyc.join(" → ")} — \`use ${c}\` beside \`provide ${c}\` is that provision (it is the block's, wherever it is written); what is above it is read in the provision itself: \`provide ${c} = … (use ${c}) …\``); }
@@ -1738,7 +1789,7 @@ class Checker {
       if (v !== undefined) this.err("DUPLICATE_KEY", "ST-4d", `${d.name} is keyed by ${d.key}, and two of the rows written here have ${d.key}: ${v} — a key names one row: rows with one key share one identity, so one's state shows for both, or one is dropped. Give each row its own ${d.key}`);
     }
     switch (d.k) {
-      case "import": if (d.fails) for (const n of d.fails) this.errClass(n, env); return;
+      case "import": if (d.fails) for (const n of d.fails) this.errClass(n, env, d); return;
       case "typedecl": return;
       case "error": if (d.msg) { const inner = new Env(env, env.region); for (const p of d.params) inner.vars.set(p, { kind: "value", name: p, region: env.region, line: d.line }); this.expr(d.msg, inner, { scope: "reactive", inFn: true }); } return;
       case "source": {
@@ -1763,7 +1814,7 @@ class Checker {
         if (d.e.k === "id" || d.e.k === "member" || d.e.k === "index") this.wholeOk.add(d.e);   // MO-10f, MO-10i: an equation may give a result another name (`q = orig`, `r = q.result`)
         { const ps = this.updaterPositions(d.name, d.line, d.e, env);                               // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
           if (ps) { if (made) made.updater = ps; if (d.exported) this.err("DRAFT_ESCAPES", "MO-10i", `${d.name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter`); } }
-        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call.args, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call.args, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         if (ctx.lifted) { this.expr(d.e, env, { ...reactive, lifted: true }); this.rowCheck(d.name, d.type, env); return; }   // E-9b: a part of the fn's result, no equation of its own
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); this.eqSites.push({ name: d.name, e: d.e, env, line: d.line }); return;
       }
@@ -1781,10 +1832,10 @@ class Checker {
           else if (how.mixed || (how.param === undefined) !== (c.ctx!.view.param === undefined)) /* whether the two types are one is the type pass's to say (13: it reads a recursive type, fields in another order, `Array<T>`); here, that both are a view with a parameter */ this.err("VIEW_NOT_SHOWN", "RG-4c", `context ${d.name} is declared ${c.ctx!.ty}, and ${show(d.e)} is another type: what shows it, \`<use.${d.name} … />\`, gives it what the context says`);
           else this.carriedFns.push({ key: c.ctx!.key, comp: cs, view: (d.e as { p: string }).p, block: env.region });
         }
-        const contract = c.ctx!.contract; const line = this.line;
+        const contract = c.ctx!.contract; const line = this.line, lat = this.at;
         if (contract) this.later.push(() => {                                              // RG-7e: a provision is checked against the declared rows
           const rows = this.rowsThunk(d.e, env)(); const f = this.failsOf(d.e, env, false, new Map());
-          this.line = line;
+          this.line = line; this.at = lat;
           for (const r of rows) if (!contract.rows.has(r)) this.err("ROW_NARROWER_THAN_INFERRED", "RG-7e", `context ${d.name} is declared without \`${r}\`, but this provision is ${r}`);
           for (const x of f.cls) if (!contract.fails.has("Error") && !contract.fails.has(x)) this.err("ROW_NARROWER_THAN_INFERRED", "RG-7e", `context ${d.name} is declared without fails(${x}), but this provision can fail with ${x}`);
         });
@@ -1809,7 +1860,7 @@ class Checker {
         const inner = new Env(env, env.region); const me = env.lookup(d.name);
         d.params.forEach((p, i) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: d.line, ...(me ? { givenAt: this.argsGiven(me, i) } : {}) }));   // R-io-3f: what the module's calls give each parameter
         this.comp("action", env, { name: d.name }, () => this.stmts(d.body, inner, { scope: "imperative", inAction: true }));
-        this.actions.push({ name: d.name, body: d.body, env: inner, line: d.line });
+        this.actions.push({ name: d.name, body: d.body, env: inner, line: d.line, at: this.at });
         if (d.ret !== undefined) {
           // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's do, so
           // nothing would hold a change, and its body is checked as a handler's run (AC-1h's form for a run, not an action's)
@@ -1847,9 +1898,9 @@ class Checker {
         if (d.propsType !== undefined) this.propsTy.set(r, fieldRows(d.propsType).text);
         this.bind(inner, d.props, { kind: "props", name: d.props, region: r, line: d.line, ...(d.noProps ? { noProps: d.name } : {}), ...(ph ? { held: ph, ...(d.propsType !== undefined ? { retTy: fieldRows(d.propsType).text } : {}) } : {}) });
         sym.compEnv = inner;
-        { const fs = this.shownBy(sym); const o = fs && otherMention(d, fs, n => !!inner.lookup(n)?.ctx?.view?.fn); if (o) { const at = this.line; this.line = o.line || d.line; const p = `${d.props}.${o.field}`; this.err("VIEW_FN_MISPLACED", "RG-4c", `${d.name} shows ${p} as a view, \`<${p} … />\`: it is named nowhere else (not read, called, stored, passed or spread; \`if ${p}\` asks for an optional one that takes no plain content, and \`{ ${o.field}: none, ...rest } = ${d.props}\` leaves it out of a rest)`); this.line = at; } }
+        { const fs = this.shownBy(sym); const o = fs && otherMention(d, fs, n => !!inner.lookup(n)?.ctx?.view?.fn); if (o) { const at = this.line; this.line = o.line || d.line; this.at = o.at; const p = `${d.props}.${o.field}`; this.err("VIEW_FN_MISPLACED", "RG-4c", `${d.name} shows ${p} as a view, \`<${p} … />\`: it is named nowhere else (not read, called, stored, passed or spread; \`if ${p}\` asks for an optional one that takes no plain content, and \`{ ${o.field}: none, ...rest } = ${d.props}\` leaves it out of a rest)`); this.line = at; } }
         { const t = childrenParam(d.propsType, this.types, d.tparams); if (t) this.err("VIEW_NOT_SHOWN", "RG-4c", `${d.name}'s children are declared a type parameter, ${t}: children are content, a view, and a type parameter stands for a value — declare them \`View\`, or a view with a parameter, \`(r: { item: ${t} }) => View\``); }   // 07 §2
-        { const o = process.env.RX_VIEW_WIDE ? undefined : viewUses(d, this.types, new Set(this.shownBy(sym)?.keys() ?? []), (tag, attr) => { const s = inner.lookup(tag); return s?.comp ? takesView(s.comp.propsType, this.types, attr, s.comp.tparams) : undefined; }, n => !!inner.lookup(n)?.ctx?.view).bad[0]; if (o) { const at = this.line; this.line = o.line || d.line; this.err("VIEW_NOT_SHOWN", "RG-4c", viewNotShown(d.name, d.props, o.field, o.how, o.of)); this.line = at; } }
+        { const o = process.env.RX_VIEW_WIDE ? undefined : viewUses(d, this.types, new Set(this.shownBy(sym)?.keys() ?? []), (tag, attr) => { const s = inner.lookup(tag); return s?.comp ? takesView(s.comp.propsType, this.types, attr, s.comp.tparams) : undefined; }, n => !!inner.lookup(n)?.ctx?.view).bad[0]; if (o) { const at = this.line; this.line = o.line || d.line; this.at = o.at; this.err("VIEW_NOT_SHOWN", "RG-4c", viewNotShown(d.name, d.props, o.field, o.how, o.of)); this.line = at; } }
         this.block(d.decls, d.view, inner, { scope: "reactive" });
         this.later.push(() => this.contentCheck(d.view, inner, []));
         return;
@@ -1876,7 +1927,7 @@ class Checker {
       for (const st of ss) {
         if ((st.k === "write" || st.k === "optimistic") && !st.target.ctx) {
           const t = env.lookup(st.target.name);
-          if (t && read.has(t)) this.err("EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${t.name}, which its compute half reads (${read.get(t)}): a loop across instants — derive it as an equation, or as \`source ${t.name} = …\` (ST-5), or write it from the event that changes the inputs`);
+          if (t && read.has(t)) this.errOn(st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${t.name}, which its compute half reads (${read.get(t)}): a loop across instants — derive it as an equation, or as \`source ${t.name} = …\` (ST-5), or write it from the event that changes the inputs`);
         }
         if (st.k === "sif") { direct(st.t); direct(st.f); }
         if (st.k === "for") direct(st.body);
@@ -1921,10 +1972,10 @@ class Checker {
         const n = [...names].find(x => !locals.has(x) && !inputs.has(x) && reactive(env.lookup(x)));
         if (n === undefined) return;
         advised = true;
-        this.advice.push({ code: "SNAPSHOT_IN_EFFECT", rule: "EF-1", line: this.line, msg: `the apply block reads ${n}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, and sees ${n} as it was then — it is not run again when ${n} changes. Name it as an input (\`effect (${[...d.inputs.map(show), n].join(", ")}) { … }\`, read as \`$${d.inputs.length}\`) to run when it changes; where a reading taken once is meant, say so: \`peek(${n})\``, ...(this.opts.file ? { file: this.opts.file } : {}) });
+        this.advice.push({ code: "SNAPSHOT_IN_EFFECT", rule: "EF-1", line: this.line, ...this.place(this.at), msg: `the apply block reads ${n}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, and sees ${n} as it was then — it is not run again when ${n} changes. Name it as an input (\`effect (${[...d.inputs.map(show), n].join(", ")}) { … }\`, read as \`$${d.inputs.length}\`) to run when it changes; where a reading taken once is meant, say so: \`peek(${n})\``, ...(this.opts.file ? { file: this.opts.file } : {}) });
       };
       for (const st of ss) {
-        if (st.line !== undefined) this.line = st.line;
+        if (st.line !== undefined) { this.line = st.line; this.at = spanOf(st); }
         switch (st.k) {
           case "let": locals.add(st.name); if (from(st.e).length) derived.add(st.name); else { derived.delete(st.name); snapshot(st.e); } break;
           case "write": {
@@ -2169,7 +2220,7 @@ class Checker {
       if (!hit) for (const [n, s] of this.calledReads(a, env)) if (reactiveKinds.has(s.kind) && !this.constantEq(s)) { hit = `${n}, in a closure it calls`; break; }
       // and a read through anything that may be an instance is a read of what may change
       if (!hit) { const r = this.instanceRead(a, env, false); if (r !== undefined) hit = `${r}, through a value that may be the instance a primitive made: a field of it tracks, and what a method answers may change (read it where it is used, or say it is read once: \`peek\`)`; }
-      if (hit) this.err("SNAPSHOT_ARGUMENT", "E-10", `${f.name}(…): the argument for value parameter ${p.name} reads ${hit} and would be snapshotted — declare the parameter \`ref\`, or pass peek(…)`);
+      if (hit) this.errOn(a, "SNAPSHOT_ARGUMENT", "E-10", `${f.name}(…): the argument for value parameter ${p.name} reads ${hit} and would be snapshotted — declare the parameter \`ref\`, or pass peek(…)`);
     });
   }
 
@@ -2259,12 +2310,12 @@ class Checker {
       for (const p of peeksIn(k.e)) {
         const pc = this.chOf(p.e, k.env, "all");
         if (!pc.yes && !pc.deps.size) continue;
-        this.line = k.line;
+        this.line = k.line; this.at = spanOf(p);
         // E-9b: a call of a fn that only names values is a part of the equation, so what it is given is kept with it
         const lifted = k.e.k === "call" && k.e.f.k === "id" && k.env.lookup(k.e.f.name)?.fnDecl?.named ? ` (an argument of ${k.e.f.name}(…), a lifted call: a fn that only names values is a part of the equation that calls it, E-9b)` : "";
         if (!this.opts.whole) this.err("SNAPSHOT_KEPT", "E-5a", keptMsg(p, whyOf(p, pc)) + lifted);
         else if (pc.yes && !o.deps.size) this.err("SNAPSHOT_KEPT", "E-5a", keptMsg(p, whyOf(p, pc)) + lifted);
-        else this.deferred.push({ line: k.line, peek: p, p: pc, o });
+        else this.deferred.push({ line: k.line, at: this.place(spanOf(p)), peek: p, p: pc, o });
       }
     }
   }
@@ -2291,20 +2342,20 @@ class Checker {
     const inferred = env.vars.get(name)?.rows?.() ?? new Set();
     for (const r of inferred) if (!written.has(r)) this.err("ROW_NARROWER_THAN_INFERRED", "CN-4a", `${name} is declared \`${m[0].trim()}\` but its value is also \`${r}\``);
     const fw = words.find(w => w.startsWith("fails("));                                    // R-f-9: a written failure row bounds the inferred one
-    const line = this.line;
+    const line = this.line, lat = this.at;
     this.later.push(() => {
       const f = env.vars.get(name)?.failsT?.(); if (!f) return;
       const allowed = fw ? fw.slice(6, -1).split("|").map(x => x.trim()).filter(Boolean) : null;
       const all = !allowed || allowed.includes("Error");
       if (fw === undefined) { if (!f.cls.size) return; }
-      for (const c of f.cls) if (fw === undefined || (!all && !allowed!.includes(c))) { this.line = line; this.err("ROW_NARROWER_THAN_INFERRED", "CN-4a", `${name} is declared \`${m[0].trim()}\` but its value also fails with ${c}`); }
+      for (const c of f.cls) if (fw === undefined || (!all && !allowed!.includes(c))) { this.line = line; this.at = lat; this.err("ROW_NARROWER_THAN_INFERRED", "CN-4a", `${name} is declared \`${m[0].trim()}\` but its value also fails with ${c}`); }
     });
   }
   /** R-f-1: a name in a catch, a boundary or an import's `fails` must be an error class (declared, or a JS class imported). */
-  private errClass(n: string, env: Env) {
+  private errClass(n: string, env: Env, within: object) {   // within: the node that names it (an import's `fails`, a catch, an `errored` region): its anchor is the name there
     if (n === "Error" || n === "Panic") return;                                           // the top class; R-f-10's panics-only
     const s = env.lookup(n);
-    if (!s || (s.kind !== "errclass" && s.kind !== "import")) this.err("NOT_AN_ERROR_CLASS", "R-f-1", `${n} is not an error class (declare it: \`error ${n}(…)\`)`);
+    if (!s || (s.kind !== "errclass" && s.kind !== "import")) this.errOn(this.nameIn(spanOf(within), n), "NOT_AN_ERROR_CLASS", "R-f-1", `${n} is not an error class (declare it: \`error ${n}(…)\`)`);
   }
 
   // ---- expressions ----
@@ -2986,14 +3037,14 @@ class Checker {
       const n = byName ? show(over!) : show(a);
       const tell = (what: string, who: string, as: string, code: string) => { if (inFn) this.err("IO_IN_FN", "R-io-2", `${what}, and ${who}; a fn is pure by definition`); else this.err(code, "IO-2", `${what}, and ${who} while the call runs: it is called in reactive scope (R-io-3)${as} — call it from a handler or an action`); };
       const say = (at: string) => tell(at === "" ? `${n} is io` : at.endsWith("?") ? `${n} may hold io${at === "?" ? "" : ` under \`${at.slice(0, -2)}\``} (R-io-3d)` : `${n} holds io at \`${at}\``, `${show(e.f)}(…) calls it`, at === "" ? `, as \`(x) => ${n}(x)\` would be` : "", named && at === "" && s?.kind !== "action" ? "IO_IN_REACTIVE" : "ACTION_CALLED_IN_OWNED_SCOPE");
-      const line = this.line;
-      if (called.size) { if (named && !byName && called.has("")) say(""); else this.later.push(() => { const at = callsHeld(held(), called); if (at !== undefined) { const was = this.line; this.line = line; say(at); this.line = was; } }); }
+      const line = this.line, lat = this.at;
+      if (called.size) { if (named && !byName && called.has("")) say(""); else this.later.push(() => { const at = callsHeld(held(), called); if (at !== undefined) { const was = this.line; this.line = line; this.at = lat; say(at); this.line = was; } }); }
     });
     // R-io-3e (2026-11-27): what a call hands on. A caller an argument holds where the callee calls it — a closure or a
     // fn, by name, in a record or a list, through any form — may be handed any part of the call's arguments, and a
     // caller that one hands on in turn: what they call of what they are given, no argument may hold as io
-    const line = this.line;
-    const tell = (what: string, who: string) => { const was = this.line; this.line = line; if (inFn) this.err("IO_IN_FN", "R-io-2", `${what}, and ${who}; a fn is pure by definition`); else this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${what}, and ${who} while the call runs: it is called in reactive scope (R-io-3) — call it from a handler or an action`); this.line = was; };
+    const line = this.line, lat = this.at;
+    const tell = (what: string, who: string) => { const was = this.line; this.line = line; this.at = lat; if (inFn) this.err("IO_IN_FN", "R-io-2", `${what}, and ${who}; a fn is pure by definition`); else this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${what}, and ${who} while the call runs: it is called in reactive scope (R-io-3) — call it from a handler or an action`); this.line = was; };
     const hands = (called: (i: number) => Set<string>, loose: boolean) => {
       const callers = e.args.map(a => callersIn(this.callerParts(a, env))); const active = new Set<string>(); let who = "";
       e.args.forEach((a, i) => { const c = called(i); if (c.size && a.k !== "fn") for (const k of callers[i]) if (callsHeld(loose ? tailsOf([k.at]) : [k.at], c) !== undefined) { active.add(k.calls); who ||= `${show(a)}${k.at === "" ? "" : ` (at \`${k.at}\`)`}`; } });
@@ -3101,7 +3152,7 @@ class Checker {
     if (e.f.k === "id" && (env.lookup(e.f.name)?.kind === "action" || env.lookup(e.f.name)?.io)) return;
     // R-io-3d (2026-11-27): whatever form the callee is written in; `?` — the value may hold io somewhere, and no form
     // the checker reads says where — is a call of it too, but for a method of plain data (`names.join(…)`)
-    const line = this.line; this.later.push(() => { const ps = this.actionParts(e.f, env); const deep = !ps.has("") && ps.has("?") && !(e.f.k === "member" && plainMethod(e.f.p)); if (ps.has("") || deep) { const was = this.line; this.line = line; say(deep); this.line = was; } });
+    const line = this.line, lat = this.at; this.later.push(() => { const ps = this.actionParts(e.f, env); const deep = !ps.has("") && ps.has("?") && !(e.f.k === "member" && plainMethod(e.f.p)); if (ps.has("") || deep) { const was = this.line; this.line = line; this.at = lat; say(deep); this.line = was; } });
   }
   /** SC-4 (2026-11-22): a handler is a function, called when its event happens. An attribute that takes one, given a call
    *  of something that is io — an action, an io import, a setter, a method declared to answer nothing — would make that
@@ -3146,6 +3197,11 @@ class Checker {
     if (what) this.err("REF_PART_CALLED", "MO-10b", `${what}() calls a \`ref\` part of a library's result, which .rx reads as the value its accessor answers: write \`${what}\` — the accessor is called where the part is read (a JavaScript fn that takes the accessor is given the library's object whole)`);
   }
   private expr(e: Expr, env: Env, ctx: Ctx, field?: string): void {
+    const sp = spanOf(e); if (!sp) { this.exprIn(e, env, ctx, field); return; }
+    const was = this.at; this.at = sp;
+    try { this.exprIn(e, env, ctx, field); } finally { this.at = was; }
+  }
+  private exprIn(e: Expr, env: Env, ctx: Ctx, field?: string): void {
     if (e.k === "fn") {
       if (this.updaters.has(e)) { this.exprK(e, env, ctx, field); return; }                // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
       const id = ++this.fnSeq; this.fnStack.push(id); const draftCb = this.draftFns.has(e); if (draftCb) this.draftCbs.push(id);
@@ -3160,7 +3216,7 @@ class Checker {
       case "lit": return;
       case "id": { { const c = env.lookup(e.name); if (c?.kind === "comp" && c.compRegion?.key) this.escapes.add(c.compRegion.key); }   /* E-5a: a component as a value is applied by JS */ if (this.valueIds.has(e)) return; const s = this.resolve(e.name, env, ctx); if (s) this.draftHere(s, e.name); if (s?.updater && !this.updaterOk.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, \`setStore(${e.name})\` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one`);   /* MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else */ if (s?.drafts?.length && !this.calleeIds.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} hands its callback a library's draft: it is called by this name, with the callback written in the call (\`${e.name}((d) => { … })\`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action`);   /* MO-10i: such a function is called by its own name, where the callback is written */ if (s) this.wholeUse(e, env); if (s) this.model.read(s, ctx.scope === "imperative", false, field); if (s?.kind === "comp" && !(field !== undefined && s.factory)) this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.name} used as a value: apply it in a view, or pass it where JS takes one: a JS component's prop typed \`Component\` or \`View\` (or, where its type holds components, the record or the array written there), or a JS fn's arguments (MO-11c, MO-11t, MO-11f, MO-11s)`);   /* MO-11m: a made component's properties (`Router.paths`) are values */ if (s?.kind === "context") this.err("CONTEXT_AS_VALUE", "RG-7", `context ${e.name} used as a value: read the nearest provision with \`use ${e.name}\``); return; }
       case "pre": { const s = this.resolve(e.name, env, ctx); if (s) this.model.read(s, ctx.scope === "imperative", true); if (s && (!reactiveKinds.has(s.kind) || s.kind === "props")) this.err("PRE_OF_NON_REACTIVE", "C-2", s.kind === "props" ? `pre of ${e.name}: props are not a value of their own — name the field, \`x = ${e.name}.x\`, and read \`pre x\`` : `pre of ${e.name}, which is not reactive`); if (e.init) go(e.init); return; }
-      case "use": { if (ctx.server) this.err("SERVER_CAPTURE", "SF-3", `a server function's body reads \`use ${e.name}\`: a provision is the client's — pass it as an argument`); const c = this.ctxOf(e.name, env); if (c?.ctx!.view && (c.ctx!.view.fn || e !== this.shownUse)) this.err("VIEW_NOT_SHOWN", "RG-4c", `context ${e.name} holds a view, and a view is only shown: ${c.ctx!.view.fn ? `\`<use.${e.name} … />\`` : `\`{use ${e.name}}\``} in a view, where it is made and owned — it is not read as a value, asked, kept, given on or provided again`); if (c) { this.model.read(c, ctx.scope === "imperative"); } if (c && !c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, display: e.name, ...(this.ownCtx.includes(e.name) ? { above: true } : {}) }); return; }
+      case "use": { if (ctx.server) this.err("SERVER_CAPTURE", "SF-3", `a server function's body reads \`use ${e.name}\`: a provision is the client's — pass it as an argument`); const c = this.ctxOf(e.name, env); if (c?.ctx!.view && (c.ctx!.view.fn || e !== this.shownUse)) this.err("VIEW_NOT_SHOWN", "RG-4c", `context ${e.name} holds a view, and a view is only shown: ${c.ctx!.view.fn ? `\`<use.${e.name} … />\`` : `\`{use ${e.name}}\``} in a view, where it is made and owned — it is not read as a value, asked, kept, given on or provided again`); if (c) { this.model.read(c, ctx.scope === "imperative"); } if (c && !c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, at: this.at, display: e.name, ...(this.ownCtx.includes(e.name) ? { above: true } : {}) }); return; }
       case "peek": this.model.snap++; go(e.e); this.model.snap--; return;                  // E-5: a snapshot
       case "latest": case "pending": { const save = this.model.probe; this.model.probe = e.k; go(e.e); this.model.probe = save; return; }   // R-9, R-12: probes
       case "un": this.wholeOk.add(e.e); go(e.e); return;                                  // `!q`, `typeof q`: no field of it is read
@@ -3191,7 +3247,7 @@ class Checker {
       case "throw": go(e.e); return;
       case "catch": {
         if (e.e.k !== "await") this.err("CATCH_NOT_ON_AWAIT", "R-f-4", `\`${show(e.e)} catch …\`: a catch follows an \`await\` — its rejection becomes an answer. A failure read from a value belongs to its own section: show it under \`errored fallback(e) { … } { … }\` where it is read`);
-        go(e.e); if (e.classes) for (const n of e.classes) this.errClass(n, env);
+        go(e.e); if (e.classes) for (const n of e.classes) this.errClass(n, env, e);
         const inner = new Env(env, env.region); if (e.name) inner.vars.set(e.name, { kind: "value", name: e.name, region: env.region, line: this.line });
         this.expr(e.alt, inner, ctx); return;
       }
@@ -3318,7 +3374,7 @@ class Checker {
           if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"); return; }
           const why = ctx.server ? null : inferredAction(e.stmts);                          // AC-1b: an arrow that guesses, or writes and awaits, is an action
           this.stmts(e.stmts, inner, { scope: "imperative", server: ctx.server, inAction: !!why });
-          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line });
+          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at });
           if (!ctx.server) this.runChecks(e.stmts, inner, !!why, e.params, !!why, this.runScope(inner));
           return;
         }
@@ -3371,8 +3427,8 @@ class Checker {
     // AC-3 (2026-11-22): a guess lives over the hold of what its action waits for
     if (action) {
       const g = guessFacts(stmts, n => ["log", "onSettled", "onFlush"].includes(lang(env, n)!)); const line0 = this.line;
-      if (g.holdless) { const n = g.holdless.name; this.line = g.holdless.line ?? line0; this.err("GUESS_OUTSIDE_HOLD", "AC-3", `guess ${n} := … in a run that starts nothing to wait for (no \`await\`, no \`refresh\` or \`affects\`, no write, no call that could): the hold it would live over ends with the run, so the guess is taken back in the instant it is made and nothing shows — a guess is for what the run is about to await (\`guess ${n} := …; await save(…)\`); if this is ${n}'s new value, write it (\`${n} := …\`)`); }
-      if (g.late) this.advice.push({ code: "GUESS_AFTER_AWAIT", rule: "AC-3", line: g.late.line ?? line0, msg: `guess ${g.late.name} := … is written after \`await ${g.late.awaited}\`: nothing shows until that answers — a guess is what the run shows while it waits, so write it before the \`await\` it is a guess about`, ...(this.opts.file ? { file: this.opts.file } : {}) });
+      if (g.holdless) { const n = g.holdless.name; this.line = g.holdless.line ?? line0; this.at = spanOf(g.at); this.err("GUESS_OUTSIDE_HOLD", "AC-3", `guess ${n} := … in a run that starts nothing to wait for (no \`await\`, no \`refresh\` or \`affects\`, no write, no call that could): the hold it would live over ends with the run, so the guess is taken back in the instant it is made and nothing shows — a guess is for what the run is about to await (\`guess ${n} := …; await save(…)\`); if this is ${n}'s new value, write it (\`${n} := …\`)`); }
+      if (g.late) this.advice.push({ code: "GUESS_AFTER_AWAIT", rule: "AC-3", line: g.late.line ?? line0, ...(() => { const was = this.line; this.line = g.late!.line ?? line0; const at = this.place(spanOf(g.at)); this.line = was; return at; })(), msg: `guess ${g.late.name} := … is written after \`await ${g.late.awaited}\`: nothing shows until that answers — a guess is what the run shows while it waits, so write it before the \`await\` it is a guess about`, ...(this.opts.file ? { file: this.opts.file } : {}) });
       this.line = line0;
     }
   }
@@ -3383,9 +3439,9 @@ class Checker {
   private stmts(ss: Stmt[], env0: Env, ctx: Ctx) {
     const env = new Env(env0, env0.region);
     const asked: { first: string; bound: Set<string>; io: boolean }[] = [];   // 99, advice (ASYNC_WATERFALL): the questions this run awaited and was not advised to move, each with the locals bound since and whether its fn is io
-    const line0 = this.line;                                             // a statement's diagnostics are placed on its own line; what follows the block, where it was
+    const line0 = this.line, at0 = this.at;                                             // a statement's diagnostics are placed on its own line; what follows the block, where it was
     for (const [at, s] of ss.entries()) {
-      if (s.line !== undefined) this.line = s.line;
+      if (s.line !== undefined) { this.line = s.line; this.at = spanOf(s); }
       if (s.k === "let" || s.k === "expr") {
         const t = s.e.k === "catch" ? s.e.e : s.e;
         if (t.k === "await") {
@@ -3401,7 +3457,7 @@ class Checker {
             const first = asked.find(a => ![...names].some(n => a.bound.has(n.replace(/^pre:/, ""))));
             if (first) {
               const unless = io || first.io ? " (they are declared io: unless one needs what the other did, which only a `pure` declaration rules out)" : "";
-              this.advice.push({ code: "ASYNC_WATERFALL", rule: "R-pending", line: this.line, msg: `\`await ${show(q)}\` reads nothing that \`await ${first.first}\` answered: asked one after the other, the second waits for the first for nothing${unless} — ask both first and await them together (a JS helper over \`Promise.all\`: \`let [a, b] = await all([f(…), g(…)])\`), or make each an equation (\`a = await f(…)\`), which Solid asks side by side`, ...(this.opts.file ? { file: this.opts.file } : {}) });
+              this.advice.push({ code: "ASYNC_WATERFALL", rule: "R-pending", line: this.line, ...this.place(spanOf(t)), msg: `\`await ${show(q)}\` reads nothing that \`await ${first.first}\` answered: asked one after the other, the second waits for the first for nothing${unless} — ask both first and await them together (a JS helper over \`Promise.all\`: \`let [a, b] = await all([f(…), g(…)])\`), or make each an equation (\`a = await f(…)\`), which Solid asks side by side`, ...(this.opts.file ? { file: this.opts.file } : {}) });
             } else asked.push({ first: show(q), bound: new Set(), io });
           } else asked.length = 0;
         }
@@ -3458,7 +3514,7 @@ class Checker {
           let target: Sym | undefined;
           if (s.target.ctx) {
             const c = this.ctxOf(s.target.name, env);
-            if (c) { this.model.write(c, s.k, s.target.path.length > 0); this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, display: s.target.name }); if (!c.ctx!.source) this.err("WRITE_TO_NON_SOURCE", "O-4", `context ${s.target.name} is read beneath its provision: call an action it provides that writes it`); }
+            if (c) { this.model.write(c, s.k, s.target.path.length > 0); this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, at: this.at, display: s.target.name }); if (!c.ctx!.source) this.err("WRITE_TO_NON_SOURCE", "O-4", `context ${s.target.name} is read beneath its provision: call an action it provides that writes it`); }
           }
           else {
             target = this.resolve(s.target.name, env, ctx);
@@ -3482,11 +3538,11 @@ class Checker {
           }
           s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx));
           this.expr(s.e, env, ctx);
-          { const line = this.line; this.later.push(() => { this.line = line; this.escape(s, target, env); }); }   // O-3: after every fn's result is known
+          { const line = this.line, lat = this.at; this.later.push(() => { this.line = line; this.at = lat; this.escape(s, target, env); }); }   // O-3: after every fn's result is known
           break;
         }
         case "refresh": case "affects": case "action": if (ctx.server) { this.err("SERVER_CAPTURE", "SF-3", `\`${s.k}${s.k === "action" ? " { … }" : ` ${(s as { name: string }).name}`}\` in a server function's body: it is the client's (do it in the action that awaited the call)`); break; }
-          if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line }); this.runChecks(s.body, env, true, []); break; }
+          if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line, at: this.at }); this.runChecks(s.body, env, true, []); break; }
           if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
           { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) this.changed.add(t); if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`);
             else if ((t?.kind === "eq" || t?.kind === "source") && !t.imported && t.foreign === undefined && !t.factory && t.expr && t.env && !this.asksItself(t.expr, t.env)) {
@@ -3495,21 +3551,21 @@ class Checker {
               const say = () => this.err("INVALID_REFRESH_TARGET", "AC-4", from.length ? `${s.name} asks nothing itself: it is computed from ${from.join(", ")}, which ${from.length > 1 ? "ask" : "asks"} — \`refresh ${from[0]}\` re-asks it, and ${s.name} follows` : `${s.name} has no question to re-ask: it awaits nothing, and reads nothing that does`);
               // a source with a question too (2026-11-27, the claims hunt: `source issues = ans == null ? [] : ans`) — where nothing
               // writes or guesses it: a refresh also drops a write's override, and over a written one that is what it does
-              if (t.kind === "source") { const t0 = t, line = this.line; this.later.push(() => { if (!(this.srcWrites.get(t0)?.length)) { const was = this.line; this.line = line; say(); this.line = was; } }); }
+              if (t.kind === "source") { const t0 = t, line = this.line, lat = this.at; this.later.push(() => { if (!(this.srcWrites.get(t0)?.length)) { const was = this.line; this.line = line; this.at = lat; say(); this.line = was; } }); }
               else say();
             }
             break; }
         case "sif": this.wholeOk.add(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
         case "try": {
           this.stmts(s.body, env, ctx);
-          if (s.catchClasses) for (const n of s.catchClasses) this.errClass(n, env);
+          if (s.catchClasses) for (const n of s.catchClasses) this.errClass(n, env, s);
           if (s.handler) { const h = new Env(env, env.region); if (s.catchName) h.vars.set(s.catchName, { kind: "value", name: s.catchName, region: env.region, line: this.line }); this.stmts(s.handler, h, ctx); }
           if (s.fin) this.stmts(s.fin, env, ctx);
           break;
         }
       }
     }
-    this.line = line0;
+    this.line = line0; this.at = at0;
   }
 
   /** The reactive names captured by closures that a value stores (O-3). A functional write's own function is applied, not stored,
@@ -3570,7 +3626,7 @@ class Checker {
     }
     const leak = captured.find(c => !c.propOf && c.region.depth > tDepth);
     if (leak) this.err("REGION_ESCAPE", "O-3", `a closure capturing ${leak.name} (declared in a region that ends sooner) is stored into ${s.target.ctx ? "use " : ""}${s.target.name}, which outlives it`);
-    for (const c of captured) if (c.propOf && tDepth < c.propOf.comp.depth) if (c.viewOf) this.viewStores.push({ ...c.viewOf, field: c.propOf.field, line: this.line }); else this.retain(c.propOf.comp, c.propOf.field, prov !== null ? `p:${prov}` : `d:${tDepth}`);   // checked where the component is applied
+    for (const c of captured) if (c.propOf && tDepth < c.propOf.comp.depth) if (c.viewOf) this.viewStores.push({ ...c.viewOf, field: c.propOf.field, line: this.line, at: this.at }); else this.retain(c.propOf.comp, c.propOf.field, prov !== null ? `p:${prov}` : `d:${tDepth}`);   // checked where the component is applied
   }
   private retain(comp: Region, field: string, t: string): boolean {
     let m = this.retains.get(comp); if (!m) this.retains.set(comp, m = new Map());
@@ -3592,15 +3648,15 @@ class Checker {
         for (const t of ts) {
           const limit = t.startsWith("d:") ? +t.slice(2) : this.provAnchor(a.site, t.slice(2));
           const leak = cap.find(c => !c.propOf && c.region.depth > limit);
-          if (leak) { this.line = a.line; this.err("REGION_ESCAPE", "O-3", `<${a.tag} ${x.field === "*" ? "{...…}" : `${x.field}={…}`}>: the closure passed captures ${leak.name} (declared in a region that ends sooner), and ${a.tag} stores ${x.field === "*" ? "a field of it" : x.field} (itself, or through a component it passes it to) where it outlives it`); }
-          for (const c of cap) if (c.propOf && limit < c.propOf.comp.depth) { if (c.viewOf) { const at = { ...c.viewOf, field: c.propOf.field, line: a.line }; if (!this.viewStores.some(v => v.comp === at.comp && v.view === at.view && v.field === at.field && v.line === at.line)) this.viewStores.push(at); } else if (this.retain(c.propOf.comp, c.propOf.field, t)) changed = true; }
+          if (leak) { this.line = a.line; this.at = spanOf(x.e); this.err("REGION_ESCAPE", "O-3", `<${a.tag} ${x.field === "*" ? "{...…}" : `${x.field}={…}`}>: the closure passed captures ${leak.name} (declared in a region that ends sooner), and ${a.tag} stores ${x.field === "*" ? "a field of it" : x.field} (itself, or through a component it passes it to) where it outlives it`); }
+          for (const c of cap) if (c.propOf && limit < c.propOf.comp.depth) { if (c.viewOf) { const at = { ...c.viewOf, field: c.propOf.field, line: a.line, at: spanOf(x.e) }; if (!this.viewStores.some(v => v.comp === at.comp && v.view === at.view && v.field === at.field && v.line === at.line)) this.viewStores.push(at); } else if (this.retain(c.propOf.comp, c.propOf.field, t)) changed = true; }
         }
       }
     }
   }
   /** O-3: what a view stores of what it is shown with. A closure there is the component's, which ends before where it is stored. */
   private viewsStored() {
-    for (const v of this.viewStores) if (v.field === "*" || !this.viewValue(v.comp, v.view, v.field)) { this.line = v.line; this.err("REGION_ESCAPE", "O-3", `what ${v.comp.name} shows its view with${v.field === "*" ? "" : ` (${v.field})`} may hold a closure of ${v.comp.name}'s, and is stored where it outlives it: store a value made of it, or let ${v.comp.name} store it`); }
+    for (const v of this.viewStores) if (v.field === "*" || !this.viewValue(v.comp, v.view, v.field)) { this.line = v.line; this.at = v.at; this.err("REGION_ESCAPE", "O-3", `what ${v.comp.name} shows its view with${v.field === "*" ? "" : ` (${v.field})`} may hold a closure of ${v.comp.name}'s, and is stored where it outlives it: store a value made of it, or let ${v.comp.name} store it`); }
   }
   /** The depth, in the site's lexical tree, of the region a provision written from beneath `site` lives as long as. */
   private provAnchor(site: Region, key: string): number {
@@ -3640,7 +3696,7 @@ class Checker {
     const c = this.ctxOf(name, env); const bad = (msg: string) => this.err("VIEW_FN_MISPLACED", "RG-4c", msg);
     if (!c?.ctx!.view?.fn) { bad(`<${m.tag} … /> shows the view a context holds: ${name} is ${c ? `declared ${c.ctx!.ty ?? "with no type"}` : "no context"} — a context that holds a view with a parameter is \`context ${name}: (row: T) => View\` (one of no parameter is shown \`{use ${name}}\`)`); return; }
     if (m.children.some(x => x.k !== "text" || x.s.trim())) bad(`<${m.tag}> is given nothing between its tags: what the view shows is what it was written with`);
-    this.model.read(c, false); if (!c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, display: name });
+    this.model.read(c, false); if (!c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, at: this.at, display: name });
     const handles = (n: string) => n !== "ref" && isHandler(n);
     for (const a of m.attrs) {
       if (a.name === "children") { bad(`<${m.tag} children={…}>: a view is shown with fields of another name`); continue; }
@@ -3657,7 +3713,7 @@ class Checker {
   private markup(ms: Markup[], env: Env, viewRoot = false) {
     let styles = 0;
     for (const m of ms) {
-      if (m.line) this.line = m.line;
+      if (m.line) { this.line = m.line; this.at = this.tagAt(m); }
       switch (m.k) {
         case "text": break;
         case "style":                                                                         // 07 §6b CSS-1
@@ -3688,7 +3744,7 @@ class Checker {
             for (const a of args) { if (!handles(a.name)) this.closureGiven(a.e, env, a.name === "..." ? (p => p !== "" && handles(p.split(".")[0])) : (p => p !== ""), a.name === "..." ? `in a spread on <${m.tag}>` : `to <${m.tag} ${a.name}>`);   /* B3 */ if (handles(a.name)) this.handlerCalled(a.e, env, a.name); this.comp(handles(a.name) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a.name) ? "imperative" : "reactive" })); if (!handles(a.name)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
             if (s?.kind === "comp") {
               s.compRegion!.appSites.push(env.region);
-              this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
+              this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, at: this.tagAt(m), tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
               const kids = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag });              // RG-4c: children are named by the caller, owned where the component reads them
               kids.kids = { comp: s.compRegion!, site: env.region };
               if (s.compRegion!.hostKey) this.hostSites.push({ key: s.compRegion!.hostKey, comp: s.compRegion!, region: kids });   // MO-11u
@@ -3779,12 +3835,12 @@ class Checker {
         case "errored": {
           const f = new Env(env, env.region); if (m.errName) f.vars.set(m.errName, { kind: "value", name: m.errName, region: env.region, line: this.line });
           this.markup(m.fallback, f);
-          if (m.classes) for (const n of m.classes) this.errClass(n, env);
+          if (m.classes) for (const n of m.classes) this.errClass(n, env, m);
           const body = this.region(env.region, "errored"); body.catches = catchOf(m.classes);                 // R-f-4: the boundary discharges its classes for its content
           this.block(m.decls, m.body, new Env(env, body), { scope: "reactive" });
           if (m.classes?.length && !m.classes.includes("Panic") && !m.decls.length) {                           // R-f-4a: DEAD_TYPED_BOUNDARY
             const inner = coveringCatchAll(m.body);
-            if (inner !== null) { this.line = m.line ?? this.line; this.err("DEAD_TYPED_BOUNDARY", "R-f-4a", `errored fallback(e: ${m.classes.join(" | ")}) can show nothing: the catch-all boundary inside it${inner ? ` (line ${inner})` : ""} takes every failure of its content first, and its fallback cannot fail — put the typed boundary inside the catch-all, or give the catch-all the classes it is for`); }
+            if (inner !== null) { this.line = m.line ?? this.line; this.at = this.nameIn(spanOf(m), m.classes[0]); this.err("DEAD_TYPED_BOUNDARY", "R-f-4a", `errored fallback(e: ${m.classes.join(" | ")}) can show nothing: the catch-all boundary inside it${inner ? ` (line ${inner})` : ""} takes every failure of its content first, and its fallback cannot fail — put the typed boundary inside the catch-all, or give the catch-all the classes it is for`); }
           }
           break;
         }
@@ -3984,7 +4040,7 @@ class Checker {
   private shownCheck(key: string, anc: string[]) {
     const quiet = this.ccQuiet; this.ccQuiet = 0;
     try { for (const c of this.ccCarried) if (c.key === key) {
-      if (c.text) { const why = misnested(anc, "#text"); if (why) this.err("CONTENT_MODEL", "SV-7d", `the text a context is given inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds`); }
+      if (c.text) { const why = misnested(anc, "#text"); if (why) this.errOn(this.ccAt, "CONTENT_MODEL", "SV-7d", `the text a context is given inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds`); }
       else if (c.content && (this.ccDepth.get(c.content) ?? 0) < 2) { const line = this.line;
         // what was placed here once, under these ancestors and these providers, is placed: nested providers of one
         // context, each of whose views shows the context again, were walked once for every path through them
@@ -4190,9 +4246,11 @@ class Checker {
   /** SV-7d: every element, text and component root of a view against the elements open above it (in this view; a view's
    *  root is an unknown place), and a component's caller's children where that component places them. */
   private contentCheck(ms: Markup[], env: Env, anc: string[]) {
-    const report = (what: string, why: string | null) => { if (why && !this.ccQuiet) this.err("CONTENT_MODEL", "SV-7d", `${what} inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds`); };
+    const report = (what: string, why: string | null) => { if (why && !this.ccQuiet) this.errOn(this.ccAt, "CONTENT_MODEL", "SV-7d", `${what} inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds`); };
+    const cc0 = this.ccAt;
     for (const m of ms) {
-      if (m.line) this.line = m.line;
+      if (m.line) { this.line = m.line; this.at = this.tagAt(m); }
+      if (spanOf(m)) this.ccAt = this.tagAt(m);   // (markup a factory's tree makes has no place: what it holds is placed where the factory's view is applied)
       switch (m.k) {
         case "text": if (m.s.trim()) report("text", misnested(anc, "#text")); break;
         case "read": { const k = this.viewShown(m.e, env); if (k) { if (k.dflt) report(`the text ${(m.e as { name: string }).name} may hold (its default, or a value it is given)`, misnested(anc, "#text")); this.shownCheck(k.key, anc); } else if (this.showsText(m, env)) report("the text of the value shown here, `{…}`,", misnested(anc, "#text")); break; }   // RG-4c: a context that holds a view, shown: what is given to a provider around this place
@@ -4224,6 +4282,7 @@ class Checker {
         case "loading": case "errored": this.contentCheck(m.fallback, env, anc); this.contentCheck(m.body, env, anc); break;
       }
     }
+    this.ccAt = cc0;
   }
 
   // ---- R-f: failures ----
@@ -4368,12 +4427,12 @@ class Checker {
    *  above it, and every `use` finds a provision above it, through each place its component is applied (and, for an imported
    *  component, through its signature, MO-3); every action catches what its body can fail with. */
   private resolveTree() {
-    type Item = { cls: string; line: number; what: string };
-    type Req = { name: string; line: number; what: string };
+    type Item = { cls: string; line: number; what: string; at?: [number, number] };   // at: what it is about (the reader, the application), its diagnostic's anchor
+    type Req = { name: string; line: number; what: string; at?: [number, number] };
     const readerF = this.readers.map(r => ({ ...r, f: this.failsOf(r.e, r.env, false, new Map()) }));
     const firstMemo = new Map<Sym, boolean>();
     const firstHeld = (e: Expr, env: Env) => !!this.opts.spa && this.firstAbsent(e, env, undefined, firstMemo, new Set());   // CN-3d: what the first load surely waits on
-    for (const r of this.readers) if (this.rowsThunk(r.e, r.env)().has("client") || firstHeld(r.e, r.env)) this.uses.push({ region: r.region, name: HOLD, line: r.line, display: show(r.e) });   // SV-7b
+    for (const r of this.readers) if (this.rowsThunk(r.e, r.env)().has("client") || firstHeld(r.e, r.env)) this.uses.push({ region: r.region, name: HOLD, line: r.line, at: spanOf(r.e), display: show(r.e) });   // SV-7b
     // RG-6a: a fn's `use` reads above the region of each call of it, so what it needs is a `use` there (MO-12b for a JS
     // hook) — in another fn, that fn's own need; in a component or a view, one like any
     { const own: Use[] = this.uses.splice(0);
@@ -4381,7 +4440,7 @@ class Checker {
       const asked = new Map<Sym, Set<string>>();
       const ask = (u: Use): boolean => { const at = fnAt(u.region); if (!at) { if (!this.uses.some(x => x.region === u.region && x.name === u.name && x.line === u.line)) this.uses.push(u); return false; } if (at.provides.has(u.name)) return false; const s = asked.get(at.fn) ?? asked.set(at.fn, new Set()).get(at.fn)!; if (s.has(u.name)) return false; s.add(u.name); return true; };
       for (const u of own) ask(u);
-      for (let more = true; more;) { more = false; for (const c of this.hookCalls) for (const k of [...(c.fn.needs ?? []), ...(asked.get(c.fn) ?? [])]) if (ask({ region: c.region, name: k, line: c.line, display: k === HOLD ? c.display : `${keyName(k)} (in ${c.display})` })) more = true; }
+      for (let more = true; more;) { more = false; for (const c of this.hookCalls) for (const k of [...(c.fn.needs ?? []), ...(asked.get(c.fn) ?? [])]) if (ask({ region: c.region, name: k, line: c.line, at: c.at, display: k === HOLD ? c.display : `${keyName(k)} (in ${c.display})` })) more = true; }
       for (const [f, ks] of asked) f.needs = [...ks].sort(); }
     const argR = this.apps.flatMap(a => a.args.filter(x => this.rowsThunk(x.e, x.env)().has("client") || firstHeld(x.e, x.env)).map(x => ({ app: a, field: x.field })));
     const argF = this.apps.flatMap(a => a.args.map(x => ({ app: a, field: x.field, f: this.failsOf(x.e, x.env, false, new Map()) })));
@@ -4433,17 +4492,17 @@ class Checker {
       const fails: Item[] = []; const reqs: Req[] = []; const seen = new Set<string>();
       const pushF = (it: Item) => { const k = `F${it.cls}@${it.line}:${it.what}`; if (!seen.has(k)) { seen.add(k); fails.push(it); } };
       const pushR = (it: Req) => { const k = `R${it.name}@${it.line}:${it.what}`; if (!seen.has(k)) { seen.add(k); reqs.push(it); } };
-      for (const r of readerF) if (compOf(r.region) === C) for (const cls of r.f.cls) if (routes(r.region).some(q => escF(q, cls))) pushF({ cls, line: r.line, what: show(r.e) });
-      for (const u of this.uses) if (compOf(u.region) === C) if (routes(u.region).some(q => (u.above ? escAbove : escP)(q, u.name))) pushR({ name: u.name, line: u.line, what: u.name === HOLD ? `a reader of ${u.display}` : `use ${u.display}` });
-      for (const a of argR) if (compOf(a.app.site) === C) for (const p of PF(a.app.comp, a.field)) if (!p.term && routes(a.app.site).some(q => escP([...p.chain, ...q], HOLD))) { pushR({ name: HOLD, line: a.app.line, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>, read in ${a.app.tag},` }); break; }   // SV-7b through a prop
+      for (const r of readerF) if (compOf(r.region) === C) for (const cls of r.f.cls) if (routes(r.region).some(q => escF(q, cls))) pushF({ cls, line: r.line, at: spanOf(r.e), what: show(r.e) });
+      for (const u of this.uses) if (compOf(u.region) === C) if (routes(u.region).some(q => (u.above ? escAbove : escP)(q, u.name))) pushR({ name: u.name, line: u.line, at: u.at, what: u.name === HOLD ? `a reader of ${u.display}` : `use ${u.display}` });
+      for (const a of argR) if (compOf(a.app.site) === C) for (const p of PF(a.app.comp, a.field)) if (!p.term && routes(a.app.site).some(q => escP([...p.chain, ...q], HOLD))) { pushR({ name: HOLD, line: a.app.line, at: a.app.at, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>, read in ${a.app.tag},` }); break; }   // SV-7b through a prop
       for (const a of this.apps) if (compOf(a.site) === C) {
         const e = esc(a.comp);
-        for (const it of e.fails) if (routes(a.site).some(q => escF(q, it.cls))) pushF({ ...it, line: it.line < 0 ? a.line : it.line, what: `${it.what} (in <${a.tag}>)` });
-        for (const it of e.reqs) if (routes(a.site).some(q => escP(q, it.name))) pushR({ ...it, line: it.line < 0 ? a.line : it.line, what: `${it.what} (in <${a.tag}>)` });
+        for (const it of e.fails) if (routes(a.site).some(q => escF(q, it.cls))) pushF({ ...it, line: it.line < 0 ? a.line : it.line, at: it.line < 0 ? a.at : it.at, what: `${it.what} (in <${a.tag}>)` });
+        for (const it of e.reqs) if (routes(a.site).some(q => escP(q, it.name))) pushR({ ...it, line: it.line < 0 ? a.line : it.line, at: it.line < 0 ? a.at : it.at, what: `${it.what} (in <${a.tag}>)` });
       }
       for (const a of argF) if (compOf(a.app.site) === C) for (const cls of a.f.cls) for (const p of PF(a.app.comp, a.field)) {
-        if (p.term) { if (escF(p.chain, cls)) { this.line = a.app.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${p.term.name} in <${a.app.tag}> reads props.${a.field}, which can fail with ${cls} here (line ${a.app.line}), and does not catch it`); } continue; }
-        if (routes(a.app.site).some(q => escF([...p.chain, ...q], cls))) { pushF({ cls, line: a.app.line, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>` }); break; }
+        if (p.term) { if (escF(p.chain, cls)) { this.line = a.app.line; this.at = a.app.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${p.term.name} in <${a.app.tag}> reads props.${a.field}, which can fail with ${cls} here (line ${a.app.line}), and does not catch it`); } continue; }
+        if (routes(a.app.site).some(q => escF([...p.chain, ...q], cls))) { pushF({ cls, line: a.app.line, at: a.app.at, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>` }); break; }
       }
       const res = { fails, reqs }; escBusy.delete(C); escMemo.set(C, res); return res;
     };
@@ -4453,9 +4512,9 @@ class Checker {
     if (this.nested.size) { const walk = (x: unknown): void => { if (!x || typeof x !== "object") return; if ((x as { k?: string }).k === "id" && !written.has(x)) written.set(x, written.size); for (const v of Object.values(x)) walk(v); }; walk([this.program?.decls, this.program?.view]); }
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
-    for (const it of top.fails) { this.line = it.line; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
-    for (const it of top.reqs) { this.line = it.line; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it`); }
-    for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body`); }
+    for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
+    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it`); }
+    for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body`); }
     // MO-3: the summaries an importing module checks against
     const meet = (a: Catch, b: Catch): Catch => a === "all" ? b : b === "all" ? a : new Set([...a].filter(x => b.has(x)));
     const along = (chain: Step[], which: "f" | "p"): Catch => { const out = new Set<string>(); for (const st of chain) { const c = st[which]; if (c === "all") return "all"; if (c) for (const x of c) out.add(x); } return out; };

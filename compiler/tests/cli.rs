@@ -113,12 +113,17 @@ fn check_reports_every_module_past_a_parse_error() {
     assert!(!stdout.contains("ok"), "{stdout}");
     assert!(stderr.contains("bad.rx:2:7: error PARSE"), "{stderr}");
     assert!(stderr.contains("worse.rx:") && stderr.matches("error PARSE").count() == 2, "{stderr}");
-    assert!(stderr.contains("other.rx:2: error UNBOUND") && stderr.contains("undefinedName"), "{stderr}");
+    // spec/99: placed on the name it is about, `file:line:col` (the column of `undefinedName`, UTF-16, 1-based)
+    assert!(stderr.contains("other.rx:2:16: error UNBOUND") && stderr.contains("undefinedName"), "{stderr}");
     assert!(!stderr.contains("nope") && !stderr.contains("alsoUnbound"), "a module that imports a broken one is not checked: {stderr}");
     let out = Command::new(rxc).current_dir(&dir).args(["check", "--json", "main.rx"]).output().unwrap();
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let codes: Vec<&str> = v["diagnostics"].as_array().unwrap().iter().map(|d| d["code"].as_str().unwrap()).collect();
     assert_eq!(codes, ["PARSE", "PARSE", "UNBOUND"], "{v}");
+    // the anchor in `--json`: `col` beside `line`, and the range is the name's (LSP's 0-based UTF-16 columns), not the line's
+    let u = &v["diagnostics"][2];
+    assert_eq!((u["line"].as_i64(), u["col"].as_i64()), (Some(2), Some(16)), "{u}");
+    assert_eq!((u["range"]["start"]["column"].as_i64(), u["range"]["end"]["column"].as_i64()), (Some(15), Some(28)), "{u}");
     let out = Command::new(rxc).current_dir(&dir).args(["check", "other.rx"]).output().unwrap();
     assert!(String::from_utf8_lossy(&out.stderr).contains("UNBOUND"));
     let _ = std::fs::remove_dir_all(&dir);
