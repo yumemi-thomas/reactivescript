@@ -201,6 +201,9 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
     let hosts: Vec<String> = params["hosts"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(|h| h.replace('\\', "/"))).collect()).unwrap_or_default();
     let hosts = crate::modules::hosts_as_keys(&set, &hosts);
     let mut ranges = Diagnostics::new(&set);
+    // 99, the advisory rows (ASYNC_WATERFALL, SNAPSHOT_IN_EFFECT, GUESS_AFTER_AWAIT, …): about a correct program, given beside
+    // the diagnostics for the editor to show as information — never an error, never counted by rx-tsc
+    let mut advice: Vec<Diag> = vec![];
     let mut own: Vec<Diag> = if set.parse_errors.iter().any(|e| all || e.2.as_deref() == Some(file.as_str())) {
         let mut lines: HashMap<&str, crate::spans::Lines> = HashMap::new();
         set.parse_errors
@@ -213,7 +216,9 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
             })
             .collect()
     } else {
-        crate::check::check_modules_hosts(&set, params["spa"].as_bool().unwrap_or(false), params["whole"].as_bool().unwrap_or(false), &hosts).diags.iter().map(|d| ranges.json(d)).filter(|d| all || d.file == file).collect()
+        let checked = crate::check::check_modules_hosts(&set, params["spa"].as_bool().unwrap_or(false), params["whole"].as_bool().unwrap_or(false), &hosts);
+        advice = checked.advice.iter().map(|d| ranges.json(d)).filter(|d| all || d.file == file).collect();
+        checked.diags.iter().map(|d| ranges.json(d)).filter(|d| all || d.file == file).collect()
     };
     // MO-5, per module: a cycle is found where it closes, so its diagnostic sits on the import that closes it — in another
     // module than the one an editor (or per-module rx-tsc) analyses, which then passed in silence. Each module on the
@@ -236,6 +241,10 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
     j.key("diagnostics");
     j.arr();
     own.iter().for_each(|d| d.write(&mut j));
+    j.end();
+    j.key("advice");
+    j.arr();
+    advice.iter().for_each(|d| d.write(&mut j));
     j.end();
     j.f_strs("modules", &set.order);
     // MO-8f, MO-8j, TY-6: the declarations this load consumed, each with its importer and the import's text

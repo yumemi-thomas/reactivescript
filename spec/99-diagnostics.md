@@ -167,7 +167,13 @@ named.
 (2026-11-22: the advisory tool's first row exists. The checker returns
 `advice` beside its diagnostics — `rxc check` prints `advice CODE …`
 lines and `--json` an `advice` list, `ref/check.ts` the same, and the
-two are compared as the diagnostics are. `ASYNC_WATERFALL`: in one
+two are compared as the diagnostics are. Since 2026-11-29 the editor shows
+it too: `rxc serve`'s `analyze` answers an `advice` list beside its
+`diagnostics` (the native binary and the WebAssembly build alike), and the
+language server publishes each as information (LSP severity 3), on its
+statement, never as an error; rx-tsc reads the diagnostics only, so advice
+fails no run there either (`tooling/rx-language-server/test/run.js`, whose check
+fails on the server before this change). `ASYNC_WATERFALL`: in one
 imperative run, an `await` of a question written after another's,
 reading nothing bound since that one — the second waits for the first
 for nothing; ask both and await them together, or make each an equation,

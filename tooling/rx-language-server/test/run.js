@@ -107,6 +107,17 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
     fs.rmSync(f);
   }
 
+  // 99, the advisory rows: advice about a correct program is shown as information, on its statement, and is no error
+  {
+    fs.writeFileSync(path.join(ws, "advice-page.js"), "export function setTitle(t) { globalThis.title = t; }\n");
+    const f = path.join(ws, "advised.rx");
+    fs.writeFileSync(f, 'import { setTitle } from "./advice-page.js"\nexport component Advised() {\n  source qty := 1\n  total = qty * 5\n  effect () { setTitle(`cart: ${total}`) }\n  <button onClick={() => { qty := qty + 1 }}>{total}</button>\n}\n');
+    const doc = await server.openTextDocument(f, "reactivescript");
+    const ds = ((await server.sendDocumentDiagnosticRequest(doc.uri)).items ?? []).filter(d => d.source === "rx");
+    check("advice (SNAPSHOT_IN_EFFECT) is shown as information on its statement, and nothing as an error", ds.length === 1 && ds[0].code === "SNAPSHOT_IN_EFFECT" && ds[0].severity === 3 && ds[0].range.start.line === 4 && /EF-1/.test(ds[0].message), ds);
+    fs.rmSync(f); fs.rmSync(path.join(ws, "advice-page.js"));
+  }
+
   // another module's unsaved text is what its importers are checked against
   const other = await server.openTextDocument(path.join(ws, "main.rx"), "reactivescript");
   const clean = ((await server.sendDocumentDiagnosticRequest(other.uri)).items ?? []).filter(d => d.source === "ts" && d.severity === 1).length;

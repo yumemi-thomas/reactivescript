@@ -112,12 +112,15 @@ function rxDiagnostics() {
           const file = source.fsPath;
           if (!isModule(file)) return;
           const text = document.getText(), a = analysis(file, text);
-          return (a.diagnostics ?? []).filter(d => d.range).map(d => ({
+          // 99, the advisory rows: advice about a correct program (ASYNC_WATERFALL, SNAPSHOT_IN_EFFECT, …), shown as
+          // information — `rxc check` prints it as `advice` and never fails on it
+          const shown = [...(a.diagnostics ?? []).map(d => [d, 1]), ...(a.advice ?? []).map(d => [d, 3])];
+          return shown.filter(([d]) => d.range).map(([d, severity]) => ({
             range: {
               start: { line: d.range.start.line - 1, character: character(text, d.range.start.line, d.range.start.column) },
               end: { line: d.range.end.line - 1, character: character(text, d.range.end.line, d.range.end.column) },
             },
-            severity: 1,
+            severity,
             source: "rx",
             code: d.code,
             codeDescription: { href: guideUrl(d.code) },
