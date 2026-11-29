@@ -136,6 +136,20 @@ fn with_id(answer: &str, r: &Value) -> String {
     let body = answer.strip_suffix('}').expect("an answer is an object");
     if body == "{" { format!("{{\"id\":{id}}}") } else { format!("{body},\"id\":{id}}}") }
 }
+/// Each request's answer (with its `id`) written to stdout as it is made, between `open` and `close`, a comma between two,
+/// and a line end: the JSON the whole array printed at once was.
+fn answers(open: &str, req: &[Value], close: &str, one: impl Fn(&Value) -> String) {
+    use std::io::Write;
+    let mut o = std::io::BufWriter::new(std::io::stdout().lock());
+    let _ = o.write_all(open.as_bytes());
+    for (i, r) in req.iter().enumerate() {
+        if i > 0 {
+            let _ = o.write_all(b",");
+        }
+        let _ = o.write_all(with_id(&one(r), r).as_bytes());
+    }
+    let _ = writeln!(o, "{close}");
+}
 fn panic_text(e: &(dyn std::any::Any + Send)) -> String {
     e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
@@ -316,19 +330,14 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files}]");
-            let out: Vec<String> = req
-                .iter()
-                .map(|r| {
-                    let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
-                    let entry = r["entry"].as_str().unwrap();
-                    let spa = r["spa"].as_bool().unwrap_or(false);
-                    let whole = r["whole"].as_bool().unwrap_or(false);
-                    let hosts: Vec<String> = r["hosts"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                    let v = std::panic::catch_unwind(|| conform_one(r, entry, &files, spa, whole, &hosts)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e)));
-                    with_id(&v, r)
-                })
-                .collect();
-            println!("[{}]", out.join(","));
+            answers("[", &req, "]", |r| {
+                let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
+                let entry = r["entry"].as_str().unwrap();
+                let spa = r["spa"].as_bool().unwrap_or(false);
+                let whole = r["whole"].as_bool().unwrap_or(false);
+                let hosts: Vec<String> = r["hosts"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                std::panic::catch_unwind(|| conform_one(r, entry, &files, spa, whole, &hosts)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e)))
+            });
         }
         // CP-8g: the content mapper's store, and the mapper itself (mapper.rs)
         "project" if args.get(1).map(String::as_str) == Some("--store") => {
@@ -344,15 +353,10 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files}]");
-            let out: Vec<String> = req
-                .iter()
-                .map(|r| {
-                    let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
-                    let v = std::panic::catch_unwind(|| project_one(r, r["entry"].as_str().unwrap(), &files)).unwrap_or_else(|_| "{\"panic\":true}".into());
-                    with_id(&v, r)
-                })
-                .collect();
-            println!("{{\"prelude\":{},\"programs\":[{}]}}", reactivescript::json::quote(PRELUDE), out.join(","));
+            answers(&format!("{{\"prelude\":{},\"programs\":[", reactivescript::json::quote(PRELUDE)), &req, "]}", |r| {
+                let files: HashMap<String, String> = r["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
+                std::panic::catch_unwind(|| project_one(r, r["entry"].as_str().unwrap(), &files)).unwrap_or_else(|_| "{\"panic\":true}".into())
+            });
         }
         "project" => {
             let set = match load_modules(&abs(&args[1]), &read_disk) {
@@ -384,14 +388,7 @@ fn main() {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
             let req: Vec<Value> = serde_json::from_str(&input).expect("request: [{id, entry, files, extra, renderer}]");
-            let out: Vec<String> = req
-                .iter()
-                .map(|r| {
-                    let v = std::panic::catch_unwind(|| lower_one(r)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e)));
-                    with_id(&v, r)
-                })
-                .collect();
-            println!("[{}]", out.join(","));
+            answers("[", &req, "]", |r| std::panic::catch_unwind(|| lower_one(r)).unwrap_or_else(|e| error_json("panic", &panic_text(&*e))));
         }
         "compile" => {
             let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
