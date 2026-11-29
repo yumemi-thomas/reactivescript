@@ -591,7 +591,8 @@ impl<'p> Gen<'p> {
         // a server fn below module level has no hoisted name: the reference writes `const undefined = …` (and reads it back)
         let f = self.server_names.get(name).cloned().unwrap_or("undefined".into());
         let v = self.chain(name, e)?;
-        self.top.push(konst(f.clone(), v));
+        // CP-8: at the wrapping call, where its name and the wrapper's are written (a hoisted server fn's own body is mapped)
+        self.top.push(if e.span.is_none() { konst(f.clone(), v) } else { S::At(e.span.start, Box::new(konst(f.clone(), E::At(e.span.start, Box::new(v))))) });
         Ok(f)
     }
     fn chain(&mut self, name: &str, x: &Expr) -> R<E> {

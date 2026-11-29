@@ -5175,9 +5175,10 @@ fn braceless_control<T>(c: &mut Cursor, text0: usize, brace: usize, err: ParseEr
     if !matches!(kw.as_str(), "if" | "for" | "loading" | "errored") {
         return Err(err);
     }
-    let at = brace - line.len() + lead;
+    let (at, was) = (brace - line.len() + lead, c.i);
     c.i = at;
     if !matches!(parse_control(c), Ok(Some(_))) {
+        c.i = was; // a recovering parse goes on from where the failure left it
         return Err(err);
     }
     c.i = at;

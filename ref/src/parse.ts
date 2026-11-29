@@ -1832,10 +1832,10 @@ function bracelessControl(c: Cursor, text0: number, brace: number, _err: ParseEr
   const lead = line.length - line.trimStart().length;
   const kw = /^[A-Za-z]*/.exec(line.slice(lead))![0];
   if (!["if", "for", "loading", "errored"].includes(kw)) return;
-  const at = brace - line.length + lead;
+  const at = brace - line.length + lead, was = c.i;
   c.i = at;
   let ok = false; try { ok = parseControl(c) !== null; } catch { ok = false; }
-  if (!ok) return;
+  if (!ok) { c.i = was; return; }   // a recovering parse goes on from where the failure left it
   c.i = at;
   c.fail(`\`${kw} …\` inside an element is a child, written in braces: \`{${kw} … { … }}\` — without them its words are the element's text and the block after them an expression (07 §4)`);
 }
