@@ -1,5 +1,6 @@
 //! 09-modules: a program is a set of `.rx` modules (`ref/src/modules.ts`). The loader resolves each `.rx` import to a path,
 //! parses every module once, and orders them dependencies first (MO-1). A cycle is refused (MO-5).
+use crate::ast::{IdMap, IdSet, NodeId};
 
 use crate::parse::JsTrim;
 use crate::ast::{Decl, Expr, ExprKind, ImportName, Lit, Markup, MarkupKind, Program};
@@ -924,8 +925,8 @@ pub fn given_on(set: &mut ModuleSet) {
         // made by the loader, as the parser makes some: no place of its own in the text (CP-8), read at the element's
         fn view(prop: &str, tag: String) -> Markup {
             let none = crate::ast::Span::NONE;
-            let el = Markup { kind: MarkupKind::El { tag, attrs: vec![crate::ast::Attr { name: "...".into(), e: Expr::new(ExprKind::Id("view$".into()), none), span: none }], children: vec![] }, line: None, span: none };
-            Markup { kind: MarkupKind::Mview { prop: Some(prop.to_string()), params: vec!["view$".into()], decls: vec![], body: vec![el] }, line: None, span: none }
+            let el = Markup::new(MarkupKind::El { tag, attrs: vec![crate::ast::Attr::new("...".into(), Expr::new(ExprKind::Id("view$".into()), none), none)], children: vec![] }, None, none);
+            Markup::new(MarkupKind::Mview { prop: Some(prop.to_string()), params: vec!["view$".into()], decls: vec![], body: vec![el] }, None, none)
         }
         struct W<'w> {
             ctxs: &'w HashSet<String>,
@@ -975,7 +976,7 @@ pub fn given_on(set: &mut ModuleSet) {
                                                 added.push(view(f, format!("{props}.{f}")));
                                                 has.insert(f.clone());
                                             }
-                                            out.push(crate::ast::Attr { name: a.name, e: Expr::new(ExprKind::Omit { e: Box::new(a.e), keys: fs }, crate::ast::Span::NONE), span: a.span });
+                                            out.push(crate::ast::Attr { name: a.name, e: Expr::new(ExprKind::Omit { e: Box::new(a.e), keys: fs }, crate::ast::Span::NONE), span: a.span, nid: crate::ast::Own::new() });
                                             continue;
                                         }
                                     }
@@ -1876,14 +1877,14 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
 #[derive(Default)]
 pub struct ViewUses {
     pub bad: Vec<(String, usize, String, String)>,
-    pub at: HashMap<usize, Vec<String>>,
+    pub at: IdMap<Vec<String>>,
     /// each `provide item = props.f` of a context that holds a view: the context's name, the props it carries
     pub carried: Vec<(String, Vec<String>)>,
     /// the provisions of a context that holds a view whose every arm is a view of the component, or nothing: no text
-    pub only: HashSet<usize>,
+    pub only: IdSet,
 }
 pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, decls: &[Decl], view: &[Markup], types: &Types, skip: &[String], dest: &dyn Fn(&str, &str) -> Option<bool>, ctx: &dyn Fn(&str) -> bool, kids_value: bool) -> ViewUses {
-    use crate::ast::{Attr, Field, MarkupKind, PathSeg, Stmt, StmtKind, TplPart};
+    use crate::ast::{Field, MarkupKind, PathSeg, Stmt, StmtKind, TplPart};
     #[derive(Default)]
     struct Sc {
         /// `None`: a name of this block that is no view
@@ -2318,10 +2319,10 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                         self.ve(e, sc, at, how);
                         let fs = self.fields(e, sc);
                         if !fs.is_empty() {
-                            self.out.at.insert(x as *const Decl as usize, fs.clone());
+                            self.out.at.insert(x.id(), fs.clone());
                             self.out.carried.push((name.clone(), fs));
                             if self.views_only(e, sc) {
-                                self.out.only.insert(x as *const Decl as usize);
+                                self.out.only.insert(x.id());
                             }
                         }
                     }
@@ -2347,7 +2348,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
             self.dk(ds, b, at, "value");
             self.mk(ms, b, at);
         }
-        fn to(&mut self, tag: &str, attr: &str, e: &Expr, key: usize, sc: usize, at: usize) {
+        fn to(&mut self, tag: &str, attr: &str, e: &Expr, key: NodeId, sc: usize, at: usize) {
             let Some(f) = self.shows(e, sc) else { return };
             let fs = self.fields(e, sc);
             self.out.at.insert(key, fs);
@@ -2363,7 +2364,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                         self.ve(e, sc, at, "value");
                         if self.shows(e, sc).is_some() {
                             let fs = self.fields(e, sc);
-                            self.out.at.insert(m as *const Markup as usize, fs);
+                            self.out.at.insert(m.id(), fs);
                         }
                     }
                     MarkupKind::El { tag, attrs, children } => {
@@ -2374,14 +2375,14 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                             if n == "..." && comp && self.is_props(&a.e, sc) {
                                 // a spread gives each on under its own name
                                 let l = self.left(&a.e, sc);
-                                let i = attrs.iter().position(|x| std::ptr::eq(x, a)).unwrap_or(0);
+                                let i = attrs.iter().position(|x| x.id() == a.id()).unwrap_or(0);
                                 let content = children.iter().any(|x| !matches!(&x.kind, MarkupKind::Text(t) if t.trim().is_empty()));
                                 for f in &l {
                                     if !attrs[i + 1..].iter().any(|x| x.name == *f) && !(f == "children" && content) && (self.dest)(tag, f) == Some(false) {
                                         self.hit(f, at, "prop", &format!("{f} of <{tag}>"));
                                     }
                                 }
-                                self.out.at.insert(a as *const Attr as usize, l);
+                                self.out.at.insert(a.id(), l);
                             }
                             if n == "..." {
                                 // a spread of the props gives the views on to a component; an element is none
@@ -2392,7 +2393,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                                 }
                             } else if comp && !handler && n != "ref" {
                                 self.ve(&a.e, sc, at, "value");
-                                self.to(tag, n, &a.e, a as *const Attr as usize, sc, at);
+                                self.to(tag, n, &a.e, a.id(), sc, at);
                             } else {
                                 self.plain(&a.e, sc, at, if handler { "handler" } else { "value" });
                             }
@@ -2400,7 +2401,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                         if comp {
                             let c: Vec<&Markup> = children.iter().filter(|x| !matches!(&x.kind, MarkupKind::Text(t) if t.trim().is_empty())).collect();
                             if let [Markup { kind: MarkupKind::Read(e), .. }] = c[..] {
-                                self.to(tag, "children", e, m as *const Markup as usize, sc, at);
+                                self.to(tag, "children", e, m.id(), sc, at);
                             }
                         }
                         self.mk(children, sc, at);
@@ -2659,7 +2660,7 @@ mod tests {
                 ("/app/src/people.d.rx", "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n"),
                 ("/app/src/routes/layout.rx", layout),
                 ("/app/src/routes/index.rx", "export default component Home() { <h1>People</h1> }\n"),
-                ("/app/src/routes/person.rx", "import { useParams } from \"../router.js\"\nimport { fetchPerson } from \"../people.js\"\nexport default component Person() {\n  params = useParams()\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\nexport component Banner() {\n  params = useParams()\n  <p>{params.id}</p>\n}\n"),
+                ("/app/src/routes/person.rx", "import { useParams } from \"../router.js\"\nimport { fetchPerson } from \"../people.js\"\nexport default component Person() {\n  params = useParams()\n  person = await fetchPerson(params.id())\n  <h1>{person.name}</h1>\n}\nexport component Banner() {\n  params = useParams()\n  <p>{params.id()}</p>\n}\n"),
             ]
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))

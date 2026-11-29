@@ -1,7 +1,7 @@
 //! 14 DEV-2: a development build's keys. Each source declaration of a module gets `<module>|<scope>|<name>[#n]` and the
 //! declaration's shape (a hash of its AST), what the browser's runtime carries a source's value by across a hot replacement
 //! (DEV-3); each element of a component, its site (DEV-8a), what an instance is placed by. `ref/compile/devkeys.ts` is the same walk; `ref/crate.ts --lower --dev` holds the two to the same pairs.
-use crate::ast::{Decl, Markup, MarkupKind, Program};
+use crate::ast::{Decl, IdMap, Markup, MarkupKind, Program};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -23,8 +23,8 @@ pub fn module_key(path: &str, root: &str) -> String {
 /// site (DEV-8a) with its place among them, which names its alias (`S$<index>`) alike in both emitters.
 #[derive(Default)]
 pub struct DevIds {
-    pub keys: HashMap<*const Decl, (String, String)>,
-    pub sites: HashMap<*const Markup, (String, usize)>,
+    pub keys: IdMap<(String, String)>,
+    pub sites: IdMap<(String, usize)>,
 }
 /// DEV-2, DEV-8a: the ids of `p`, in source order. A site is `<module>|<scope>|<Tag>:<attrs>[#n]`: the component or `fn`
 /// whose view holds the element, the tag as written, the shape of its attributes (its children left out), and `#n` on the
@@ -55,7 +55,7 @@ impl Walk<'_> {
             match d {
                 Decl::Source { name, .. } => {
                     let key = self.numbered(scope, name, false);
-                    self.out.keys.insert(d as *const Decl, (key, shape(&d.to_json())));
+                    self.out.keys.insert(d.id(), (key, shape(&d.to_json())));
                 }
                 Decl::Component { name, decls, view, .. } => {
                     self.decls(decls, name);
@@ -74,7 +74,7 @@ impl Walk<'_> {
                         let attrs = Value::Array(attrs.iter().map(|a| serde_json::json!({ "name": a.name, "e": a.e.to_json() })).collect());
                         let site = self.numbered(scope, &format!("{tag}:{}", shape(&attrs)), true);
                         let n = self.out.sites.len();
-                        self.out.sites.insert(m as *const Markup, (site, n));
+                        self.out.sites.insert(m.id(), (site, n));
                     }
                     self.markups(children, scope)
                 }

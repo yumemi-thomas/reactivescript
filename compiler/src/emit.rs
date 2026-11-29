@@ -3,6 +3,7 @@
 //! target (`lower_views`, CP-1b). Lexical scopes become JS scopes: every region is a JS function, every declaration a
 //! `const`. Names are mangled (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The
 //! module is a tree (`js.rs`), never text (CP-3).
+use crate::ast::{IdMap, IdSet, NodeId};
 
 use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind, TplPart};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
@@ -65,7 +66,21 @@ enum Kind {
 #[derive(Clone)]
 struct FnRef {
     params: Vec<(String, bool)>,
-    decl: Option<*const Decl>,
+    /// its declaration (`Gen::holder`)
+    decl: Option<NodeId>,
+}
+/// A declaration a binding is of: one of the set's, or in a copy the lowering made (`Gen::made`).
+enum Held<'p> {
+    Set(&'p Decl),
+    Made(std::rc::Rc<Decl>),
+}
+impl Held<'_> {
+    fn get(&self, id: NodeId) -> &Decl {
+        match self {
+            Held::Set(d) => d,
+            Held::Made(m) => crate::ast::decl_in(m, id).expect("a made declaration holds what it was found in"),
+        }
+    }
 }
 #[derive(Clone)]
 struct Bind {
@@ -99,13 +114,13 @@ struct Bind {
     /// declaration marks `draft`, which are given the draft itself
     js_fn: bool,
     draft_args: Vec<usize>,
-    /// E-9b: the expression a name stands for where it is read; its place among the names of a call that are evaluated
-    /// once, and whether it is read apart
-    sub: Option<*const Expr>,
+    /// E-9b: the equation whose expression a name stands for where it is read; its place among the names of a call that
+    /// are evaluated once, and whether it is read apart
+    sub: Option<NodeId>,
     shared: Option<(usize, bool)>,
-    /// R-11a: its own expression, where it is an equation or a source with a question, and the scope it is read in: what
+    /// R-11a: its own declaration, where it is an equation or a source with a question, and the scope it is read in: what
     /// reads it reads ahead if it does
-    of: Option<(*const Expr, Env)>,
+    of: Option<(NodeId, Env)>,
 }
 /// RG-4c: a component whose children are a view or plain content.
 fn takes_plain(d: &Decl, types: &Types) -> bool {
@@ -321,7 +336,7 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
             body.append(&mut g.top);
             let mut fbody = vec![konst("__B", dot(id("__rt"), "B"))];
             // MO-13i: a package is compiled apart from the app whose runtime it runs on
-            if p.decls.iter().any(|d| plans.contains_key(&(d as *const Decl))) {
+            if p.decls.iter().any(|d| plans.contains_key(&(d.id()))) {
                 fbody.push(S::IfThen(E::Un("!", Box::new(rt("result"))), Box::new(S::Throw(call(id("Error"), vec![str(format!("{}: a package compiled by this version of ReactiveScript needs @reactivescript/runtime of the same version or newer: upgrade it in the app (09 MO-13i)", path.rsplit('/').next().unwrap_or(path)))])))));
             }
             fbody.append(&mut inner);
@@ -338,27 +353,29 @@ struct Gen<'p> {
     /// 14 DEV-1: a development build's project root (`Some("")`: module paths as they are); each source's (key, shape)
     /// in the module being compiled (DEV-2, `devkeys.rs`)
     dev: Option<String>,
-    dev_keys: HashMap<*const Decl, (String, String)>,
+    dev_keys: IdMap<(String, String)>,
     /// DEV-8a: each component element's site and place in the module being compiled; the block being emitted collects the
     /// aliases its view's elements are made through (`const S$n = __rt.site(site, V$X)`, declared before its view)
-    dev_sites: HashMap<*const Markup, (String, usize)>,
+    dev_sites: IdMap<(String, usize)>,
     site_aliases: Option<Vec<(String, E, Option<usize>)>>,
     /// MO-10i: expressions written where a read of a draft needs no copy: handed straight back to the library (a value
     /// written to a draft's path, the callback's result, an argument of a draft's own method), or consumed by an operator
     /// that makes a primitive of them
-    raw: HashSet<*const Expr>,
+    raw: IdSet,
     /// C-2: a whole store read there is copied
-    kept: HashSet<*const Expr>,
+    kept: IdSet,
     /// declarations the lowering made
     made: Vec<std::rc::Rc<Decl>>,
+    /// every declaration of the set, at any depth, by id: what a binding's `of`, `sub` and `FnRef` name
+    decl_index: IdMap<&'p Decl>,
     /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`)
-    lent: HashMap<*const Expr, String>,
+    lent: IdMap<String>,
     /// MO-10f (2026-11-28): what is handed whole to JavaScript — an argument of a JS fn or of a JS value's method, a prop of
     /// a JS component, what a JS context is provided: a result read by its parts is the library's own object there, not
     /// the `.rx` view of it whose `ref` parts are values (`to_js`)
-    whole: HashSet<*const Expr>,
+    whole: IdSet,
     /// MO-10i: closures written where a JS fn hands their parameters a draft, with those positions
-    draft_closures: HashMap<*const Expr, Vec<usize>>,
+    draft_closures: IdMap<Vec<usize>>,
     /// MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name →
     /// (callee's name, argument index) — how a closure bound to a name is known to be a draft's callback
     arg_calls: HashMap<String, Vec<(String, usize)>>,
@@ -388,10 +405,10 @@ struct Gen<'p> {
     sf_seq: usize,
     /// CSS-2: the scope class of the view being emitted
     style_hash: Option<String>,
-    hoisted: HashMap<*const Expr, String>,
+    hoisted: IdMap<String>,
     /// R-f-4a: an await a `catch` takes, settled to the failure: the answer its reader computes
-    settled: HashMap<*const Expr, E>,
-    hoisted_catch: HashMap<*const Expr, String>,
+    settled: IdMap<E>,
+    hoisted_catch: IdMap<String>,
     hoist_seq: usize,
     frames: Vec<Frame>,
     style_ids: u32,
@@ -428,8 +445,8 @@ impl<'p> Gen<'p> {
     fn new(u: Usage, set: &'p ModuleSet) -> Self {
         Gen {
             dev: None,
-            dev_keys: HashMap::new(),
-            dev_sites: HashMap::new(),
+            dev_keys: Default::default(),
+            dev_sites: Default::default(),
             site_aliases: None,
             u,
             plans: None,
@@ -448,20 +465,29 @@ impl<'p> Gen<'p> {
             type_only: HashSet::new(),
             sf_seq: 0,
             style_hash: None,
-            hoisted: HashMap::new(),
-            settled: HashMap::new(),
-            hoisted_catch: HashMap::new(),
+            hoisted: Default::default(),
+            settled: Default::default(),
+            hoisted_catch: Default::default(),
             hoist_seq: 0,
             frames: vec![],
             style_ids: 0,
             shown: vec![],
             types: Default::default(),
-            raw: HashSet::new(),
-            kept: HashSet::new(),
+            raw: Default::default(),
+            kept: Default::default(),
             made: vec![],
-            lent: HashMap::new(),
-            whole: HashSet::new(),
-            draft_closures: HashMap::new(),
+            decl_index: {
+                let mut ix = IdMap::default();
+                for p in set.programs.values() {
+                    crate::ast::each_decl(&p.decls, &p.view, &mut |d| {
+                        ix.insert(d.id(), d);
+                    });
+                }
+                ix
+            },
+            lent: Default::default(),
+            whole: Default::default(),
+            draft_closures: Default::default(),
             arg_calls: HashMap::new(),
         }
     }
@@ -638,7 +664,7 @@ impl<'p> Gen<'p> {
                 // a value fn (SF-3: it reads nothing reactive)
                 Decl::Fn { name, params, decls: ds, tail, named, .. } if !instantiates(params, ds, tail, *named) => {
                     let mut b = bind(Kind::Fn, mg(name));
-                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(x as *const Decl) });
+                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(x.id()) });
                     self.set(env, name, b);
                 }
                 _ => {}
@@ -647,7 +673,7 @@ impl<'p> Gen<'p> {
         // declared again inside: the body is extracted with it (found by S-app-notes)
         for x in decls {
             if let Decl::Fn { name, .. } = x {
-                if self.frames[env].vars.get(name).and_then(|b| b.f.as_ref()).and_then(|f| f.decl) == Some(x as *const Decl) {
+                if self.frames[env].vars.get(name).and_then(|b| b.f.as_ref()).and_then(|f| f.decl) == Some(x.id()) {
                     pre.push(self.fn_decl(x, env)?);
                 }
             }
@@ -875,7 +901,7 @@ impl<'p> Gen<'p> {
                 }
                 Decl::Fn { name, params, decls: ds, tail, named, .. } => {
                     let mut b = bind(if instantiates(params, ds, tail, *named) { Kind::Ifn } else { Kind::Fn }, mg(name));
-                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d as *const Decl) });
+                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d.id()) });
                     self.set(env, name, b);
                 }
                 Decl::Component { name, .. } => {
@@ -892,10 +918,10 @@ impl<'p> Gen<'p> {
                     b.view_ctx = crate::modules::view_ctx(ty.as_deref(), &self.types(&self.file)).is_some();
                     self.set(env, name, b)
                 }
-                Decl::Source { name, question, init, .. } => {
+                Decl::Source { name, question, .. } => {
                     let mut b = bind(Kind::Src, mg(name));
                     if *question {
-                        b.of = Some((init as *const Expr, env));
+                        b.of = Some((d.id(), env));
                     }
                     b.w = Some(format!("w${name}"));
                     b.prev = self.u.prev_of.contains(name).then(|| format!("p${name}"));
@@ -905,7 +931,7 @@ impl<'p> Gen<'p> {
                 Decl::Eq { name, e, .. } if unwrap_server(e).is_some() => self.set(env, name, val(mg(name))),
                 Decl::Eq { name, e, deferred, .. } => {
                     let mut b = bind(Kind::Acc, mg(name));
-                    b.of = Some((e as *const Expr, env));
+                    b.of = Some((d.id(), env));
                     if let ExprKind::Call { f, .. } = &e.k {
                         if let ExprKind::Id(fname) = &f.k {
                             // MO-11f: a factory's component is a JSX tag
@@ -1231,7 +1257,7 @@ impl<'p> Gen<'p> {
         match d {
             Decl::Fn { params, decls, tail, named, .. } => {
                 let mut b = bind(if instantiates(params, decls, tail, *named) { Kind::Ifn } else { Kind::Fn }, js);
-                b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d as *const Decl) });
+                b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d.id()) });
                 b
             }
             Decl::Component { .. } => {
@@ -1269,7 +1295,7 @@ impl<'p> Gen<'p> {
     }
     /// MO-10f: what is handed whole to JavaScript, and the lists and records written there around it.
     fn to_js(&mut self, a: &Expr) {
-        self.whole.insert(a as *const Expr);
+        self.whole.insert(a.id());
         match &a.k {
             ExprKind::Arr(items) => items.iter().filter(|i| !matches!(i.k, ExprKind::Spread(_))).for_each(|i| self.to_js(i)),
             ExprKind::Rec(fields) => fields.iter().for_each(|f| if let Field::Kv { v, .. } = f { self.to_js(v) }),
@@ -1373,12 +1399,12 @@ impl<'p> Gen<'p> {
                     let cls = self.classes(classes.as_deref(), env)?;
                     let a = self.expr(alt, inner, &reactive())?;
                     let pn = cn.as_ref().map(|n| mg(n)).unwrap_or("__e".into());
-                    self.settled.insert(h.node as *const Expr, arrow(&[&pn], a));
+                    self.settled.insert(h.node.id(), arrow(&[&pn], a));
                     rtc("settle", vec![thunk(body), arrow(&["__e"], rtc("isA", vec![id("__e"), cls]))])
                 }
                 _ => body,
             };
-            self.hoisted.insert(h.node as *const Expr, v.clone());
+            self.hoisted.insert(h.node.id(), v.clone());
             let lv = match init {
                 Some(i) => rtc("firstPaint", vec![thunk(self.expr(i, env, &reactive())?)]),
                 None => undef(),
@@ -1428,7 +1454,7 @@ impl<'p> Gen<'p> {
                 let c = it.fold(first, |a, b| bin("&&", a, b));
                 E::Cond(Box::new(c), Box::new(body), Box::new(undef()))
             };
-            self.hoisted_catch.insert(h.node as *const Expr, v.clone());
+            self.hoisted_catch.insert(h.node.id(), v.clone());
             out.push(konst(v, rtc("catchMemo", vec![thunk(f), arrow(&["__e"], rtc("isA", vec![id("__e"), cls])), arrow(&[&p], a)])));
         }
         Ok(out)
@@ -1443,7 +1469,7 @@ impl<'p> Gen<'p> {
     /// DEV-8a: the alias an element of an .rx component is made through in a development build, declared by the block whose
     /// view it is in; the component's own name elsewhere.
     fn sited(&mut self, m: &Markup, js: String) -> String {
-        let (Some((site, n)), Some(aliases)) = (self.dev_sites.get(&(m as *const Markup)), self.site_aliases.as_mut()) else { return js };
+        let (Some((site, n)), Some(aliases)) = (self.dev_sites.get(&(m.id())), self.site_aliases.as_mut()) else { return js };
         let a = format!("S${n}");
         if !aliases.iter().any(|(x, _, _)| *x == a) {
             aliases.push((a.clone(), rtc("site", vec![str(site.clone()), id(js)]), m.line));
@@ -1452,7 +1478,7 @@ impl<'p> Gen<'p> {
     }
     /// 14 DEV-1b: in a development build, a source's creating call under its key and shape.
     fn dev_key(&self, d: &Decl, call: E) -> E {
-        match self.dev_keys.get(&(d as *const Decl)) {
+        match self.dev_keys.get(&(d.id())) {
             Some((k, h)) => rtc("key", vec![str(k.clone()), str(h.clone()), thunk(call)]),
             None => call,
         }
@@ -1465,7 +1491,7 @@ impl<'p> Gen<'p> {
         };
         let pair = || Pat::Arr(vec![b.js.clone(), b.w.clone().unwrap()]);
         if let Decl::Eq { name, e, .. } = d {
-            self.kept.extend(kept_parts(e, name).into_iter().map(|x| x as *const Expr));
+            self.kept.extend(kept_parts(e, name).into_iter().map(|x| x.id()));
         }
         match d {
             Decl::Source { name, init, question: false, key, .. } => {
@@ -1654,7 +1680,7 @@ impl<'p> Gen<'p> {
             if let Node::E(x) = n {
                 match &x.k {
                     ExprKind::Fn { .. } => return false,
-                    ExprKind::Await { e, .. } if !g.hoisted.contains_key(&(x as *const Expr)) && g.client_call(e, env) => return true,
+                    ExprKind::Await { e, .. } if !g.hoisted.contains_key(&(x.id())) && g.client_call(e, env) => return true,
                     _ => {}
                 }
             }
@@ -1736,15 +1762,15 @@ impl<'p> Gen<'p> {
         if !non_tail_awaits(tail, false).is_empty() {
             let mut d2 = d.clone();
             let Decl::Fn { decls, tail, line, span, .. } = &mut d2 else { unreachable!() };
-            let t = std::mem::replace(tail, Expr { k: ExprKind::Id("result$".into()), span: tail.span });
-            decls.push(Decl::Eq { name: "result$".into(), e: t, line: *line, span: *span, deferred: false, key: None, ty: None, exported: false });
+            let t = std::mem::replace(tail, Expr::new(ExprKind::Id("result$".into()), tail.span));
+            decls.push(Decl::Eq { name: "result$".into(), e: t, line: *line, span: *span, nid: crate::ast::Own::new(), deferred: false, key: None, ty: None, exported: false });
             let d2 = std::rc::Rc::new(d2);
             self.made.push(d2.clone()); // its expressions are known by their places while the program is lowered
             // 14 DEV-2: the copy's declarations are the original's, with their keys
             if let (Decl::Fn { decls: own, .. }, Decl::Fn { decls: made, .. }) = (d, &*d2) {
                 for (a, b) in own.iter().zip(made) {
-                    if let Some(k) = self.dev_keys.get(&(a as *const Decl)).cloned() {
-                        self.dev_keys.insert(b as *const Decl, k);
+                    if let Some(k) = self.dev_keys.get(&(a.id())).cloned() {
+                        self.dev_keys.insert(b.id(), k);
                     }
                 }
             }
@@ -1760,10 +1786,14 @@ impl<'p> Gen<'p> {
             _ => rtc("memo", vec![E::Null, thunk(self.expr(tail, inner, &reactive())?)]),
         };
         // MO-13i: called by JavaScript (`this`, the runtime's), its parts; by `.rx`, the accessor, with the parts beside it
-        let plan = self.plans.and_then(|p| p.get(&(d as *const Decl)));
+        let plan = self.plans.and_then(|p| p.get(&(d.id())));
         let t = match plan {
             Some(p) => {
-                let parts = self.parts(p, inner)?;
+                let mut ids = IdSet::default();
+                p.exprs(&mut ids);
+                let mut at = IdMap::default();
+                crate::ast::exprs_by_id(Node::D(d), &ids, &mut at);
+                let parts = self.parts(p, &at, inner)?;
                 rtc("result", vec![id("this"), thunk(t), thunk(parts)])
             }
             None => t,
@@ -1787,7 +1817,7 @@ impl<'p> Gen<'p> {
         for (n, e, once) in &names {
             let mut b = val("");
             if *once {
-                b.sub = Some(*e as *const Expr);
+                b.sub = decls.iter().rev().find(|d| matches!(d, Decl::Eq { name, .. } if name == n)).map(Decl::id);
             } else {
                 b.shared = Some((shared.len(), false));
                 shared.push(*e);
@@ -1823,10 +1853,10 @@ impl<'p> Gen<'p> {
         inner
     }
     /// MO-13i: the parts of a fn's result, as a Solid primitive hands them.
-    fn parts(&mut self, p: &crate::check::Plan, env: Env) -> R<E> {
+    fn parts<'x>(&mut self, p: &crate::check::Plan, at: &IdMap<&'x Expr>, env: Env) -> R<E> {
         use crate::check::Plan;
-        // the program outlives its lowering; a plan's expressions are its own
-        let of = |e: &*const Expr| -> &'p Expr { unsafe { &**e } };
+        // a plan's expressions are its fn's
+        let of = |e: &NodeId| -> &'x Expr { at[e] };
         Ok(match p {
             Plan::Io(e) => self.expr(of(e), env, &reactive())?,
             Plan::Leaf(e, r) => {
@@ -1839,8 +1869,8 @@ impl<'p> Gen<'p> {
                     _ => rtc("memo", vec![E::Null, thunk(self.expr(e, env, &reactive())?)]),
                 }
             }
-            Plan::Rec(fs) => E::Obj(fs.iter().map(|(k, p)| Ok(Prop::Kv(Key::Str(k.clone()), self.parts(p, env)?))).collect::<R<Vec<_>>>()?),
-            Plan::Arr(xs) => E::Arr(xs.iter().map(|p| self.parts(p, env)).collect::<R<Vec<_>>>()?),
+            Plan::Rec(fs) => E::Obj(fs.iter().map(|(k, p)| Ok(Prop::Kv(Key::Str(k.clone()), self.parts(p, at, env)?))).collect::<R<Vec<_>>>()?),
+            Plan::Arr(xs) => E::Arr(xs.iter().map(|p| self.parts(p, at, env)).collect::<R<Vec<_>>>()?),
             Plan::Inst(n, path, _) => {
                 let Some(b) = self.lookup(env, n) else { return fail(format!("{n}: no such instance")) };
                 path.iter().fold(rtc("parts", vec![id(b.js), str(n.clone())]), |o, k| E::Index(Box::new(o), Box::new(str(k.clone())), false))
@@ -1996,7 +2026,7 @@ impl<'p> Gen<'p> {
             }
         }
         if let Some(ps) = found {
-            self.draft_closures.insert(e as *const Expr, ps);
+            self.draft_closures.insert(e.id(), ps);
         }
     }
     /// MO-10i: the draft a read goes through: the draft's name, a path below it, or what a method called on one gives.
@@ -2032,13 +2062,13 @@ impl<'p> Gen<'p> {
     /// the library, or consumed by an operator that makes a primitive of it (`raw`).
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
         let mut x = self.expr0(e, env, ctx)?;
-        if self.kept.contains(&(e as *const Expr)) {
+        if self.kept.contains(&(e.id())) {
             x = rtc("kept", vec![x]);
         }
-        if !self.raw.contains(&(e as *const Expr)) && self.draft_chain(e, env) {
+        if !self.raw.contains(&(e.id())) && self.draft_chain(e, env) {
             // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be
             // changed: a change to it would be lost, MO-10i); its `draft` parameters are given the draft itself (`raw`)
-            if let Some(to) = self.lent.get(&(e as *const Expr)) {
+            if let Some(to) = self.lent.get(&(e.id())) {
                 return Ok(rtc("lend", vec![x, str(to.clone())]));
             }
             return Ok(rtc("copy", vec![x]));
@@ -2049,7 +2079,7 @@ impl<'p> Gen<'p> {
         let sub = Ctx { tail: false, ..ctx.clone() };
         Ok(match &e.k {
             ExprKind::Lit(l) => lit(l),
-            ExprKind::Id(n) => match self.lookup(env, n).filter(|b| self.whole.contains(&(e as *const Expr)) && b.shape.as_ref().is_some_and(|sh| sh.has_ref() && matches!(sh, FShape::Items(_) | FShape::Fields(_)))).and_then(|b| b.inst) {
+            ExprKind::Id(n) => match self.lookup(env, n).filter(|b| self.whole.contains(&(e.id())) && b.shape.as_ref().is_some_and(|sh| sh.has_ref() && matches!(sh, FShape::Items(_) | FShape::Fields(_)))).and_then(|b| b.inst) {
                 // MO-10f: the library's own object
                 Some(inst) => id(inst),
                 None => self.reference(n, env, ctx)?,
@@ -2073,9 +2103,9 @@ impl<'p> Gen<'p> {
             // RG-4b: Solid's live view
             ExprKind::Omit { e: x, keys } => rtc("omit", std::iter::once(self.expr(x, env, &sub)).chain(keys.iter().map(|k| Ok(str(k.clone())))).collect::<Result<Vec<_>, _>>()?),
             ExprKind::Await { e: x, stream, .. } => {
-                if let Some(v) = self.hoisted.get(&(e as *const Expr)) {
+                if let Some(v) = self.hoisted.get(&(e.id())) {
                     let read = call(id(v.clone()), vec![]);
-                    return Ok(match self.settled.get(&(e as *const Expr)) {
+                    return Ok(match self.settled.get(&(e.id())) {
                         Some(a) => rtc("caught", vec![read, a.clone()]),
                         None => read,
                     });
@@ -2111,7 +2141,7 @@ impl<'p> Gen<'p> {
                 rtc("isPending", vec![thunk(self.expr(x, env, &sub)?)])
             }
             ExprKind::If { c, t, f } => {
-                self.raw.insert(&**c as *const Expr);
+                self.raw.insert(c.id());
                 let c = match self.asks(c, env, true)? {
                     Some(a) => a,
                     None => self.expr(c, env, &sub)?,
@@ -2123,9 +2153,9 @@ impl<'p> Gen<'p> {
             // R-f-3
             ExprKind::Throw(x) => rtc("throw", vec![self.expr(x, env, &sub)?]),
             // R-f-4: over a sync value, or the tail await's promise/stream
-            ExprKind::Catch { .. } if !ctx.imp && self.hoisted_catch.contains_key(&(e as *const Expr)) => call(id(self.hoisted_catch[&(e as *const Expr)].clone()), vec![]),
+            ExprKind::Catch { .. } if !ctx.imp && self.hoisted_catch.contains_key(&(e.id())) => call(id(self.hoisted_catch[&(e.id())].clone()), vec![]),
             // R-f-4a: the await is settled to what it caught, a failure of its operand too; the answer is computed here, with no boundary of its own
-            ExprKind::Catch { e: x, .. } if !ctx.imp && self.settled.contains_key(&(&**x as *const Expr)) => self.expr(x, env, &sub)?,
+            ExprKind::Catch { e: x, .. } if !ctx.imp && self.settled.contains_key(&(x.id())) => self.expr(x, env, &sub)?,
             ExprKind::Catch { e: x, name, classes, alt } => {
                 if ctx.imp && has_await(Node::E(x)) {
                     return fail("`await … catch` inside an expression of imperative scope (AWAIT_IN_EXPRESSION, AC-1)");
@@ -2146,7 +2176,7 @@ impl<'p> Gen<'p> {
                     xs.push(match p {
                         crate::ast::TplPart::Str(s) => str(s.clone()),
                         crate::ast::TplPart::Expr(x) => {
-                            self.raw.insert(x as *const Expr);
+                            self.raw.insert(x.id());
                             rtc("fmt", vec![self.expr(x, env, &sub)?])
                         }
                     });
@@ -2159,12 +2189,12 @@ impl<'p> Gen<'p> {
             }
             // 07 §3: `.` is JavaScript's — a field of nothing fails, into the nearest `errored` — and `?.` is written
             ExprKind::Member { o, p, opt } => {
-                self.raw.insert(&**o as *const Expr);
+                self.raw.insert(o.id());
                 E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), *opt)
             }
             ExprKind::Index { o, i, opt } => {
-                self.raw.insert(&**o as *const Expr);
-                self.raw.insert(&**i as *const Expr); // a key is a primitive
+                self.raw.insert(o.id());
+                self.raw.insert(i.id()); // a key is a primitive
                 let o = self.expr(o, env, &sub)?;
                 E::Index(Box::new(o), Box::new(self.expr(i, env, &sub)?), *opt)
             }
@@ -2194,7 +2224,7 @@ impl<'p> Gen<'p> {
                 };
                 for (i, ps) in drafts {
                     if let Some(a) = args.get(i).filter(|a| matches!(a.k, ExprKind::Fn { .. })) {
-                        self.draft_closures.insert(a as *const Expr, ps);
+                        self.draft_closures.insert(a.id(), ps);
                     }
                 }
                 // a method of a draft is the library's own: what it is given goes straight back to it; a builtin that
@@ -2205,14 +2235,14 @@ impl<'p> Gen<'p> {
                 if own {
                     for a in args {
                         if let ExprKind::Fn { params, .. } = &a.k {
-                            self.draft_closures.entry(a as *const Expr).or_insert_with(|| (0..params.len()).collect());
+                            self.draft_closures.entry(a.id()).or_insert_with(|| (0..params.len()).collect());
                         }
                     }
                 }
                 let scalar = matches!(&f.k, ExprKind::Id(n) if scalar(n, self.lookup(env, n).is_some()));
                 if own || scalar {
                     for a in args {
-                        self.raw.insert(a as *const Expr);
+                        self.raw.insert(a.id());
                     }
                 }
                 // MO-10i (2026-11-22): a JS fn's `draft` parameter is given the draft itself; its other arguments are lent
@@ -2220,9 +2250,9 @@ impl<'p> Gen<'p> {
                     if let Some(b) = self.lookup(env, n).filter(|b| b.js_fn) {
                         for (i, a) in args.iter().enumerate() {
                             if b.draft_args.contains(&i) {
-                                self.raw.insert(a as *const Expr);
+                                self.raw.insert(a.id());
                             } else {
-                                self.lent.insert(a as *const Expr, n.clone());
+                                self.lent.insert(a.id(), n.clone());
                             }
                         }
                     }
@@ -2235,12 +2265,12 @@ impl<'p> Gen<'p> {
                 }
                 if let ExprKind::Member { o, .. } = &f.k {
                     if matches!(o.k, ExprKind::Id(_)) {
-                        self.whole.insert(&**o as *const Expr);
+                        self.whole.insert(o.id());
                     }
                 }
-                self.raw.insert(&**f as *const Expr);
+                self.raw.insert(f.id());
                 let callee = if let ExprKind::Member { o, p, opt } = &f.k {
-                    self.raw.insert(&**o as *const Expr);
+                    self.raw.insert(o.id());
                     E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), *opt)
                 } else {
                     self.expr(f, env, &sub)?
@@ -2274,7 +2304,7 @@ impl<'p> Gen<'p> {
             ExprKind::Fn { params, body, stmts, .. } => {
                 let inner = self.params(env, params);
                 // MO-10i: the parameters a library hands its draft
-                if let Some(ds) = self.draft_closures.get(&(e as *const Expr)).cloned() {
+                if let Some(ds) = self.draft_closures.get(&(e.id())).cloned() {
                     for j in ds {
                         if let Some(p) = params.get(j) {
                             let mut b = val(mg(p));
@@ -2282,7 +2312,7 @@ impl<'p> Gen<'p> {
                             self.set(inner, p, b);
                         }
                     }
-                    self.raw.insert(&**body as *const Expr); // what the callback gives back is the library's
+                    self.raw.insert(body.id()); // what the callback gives back is the library's
                 }
                 let own: Vec<P> = params.iter().map(|p| P::Id(mg(p))).collect();
                 let ps = if ctx.is_ref { vec![] } else { own.clone() };
@@ -2327,8 +2357,8 @@ impl<'p> Gen<'p> {
                 }
                 // MO-10i: an operator that makes a primitive keeps nothing of what it reads
                 if !matches!(op.as_str(), "??" | "||" | "&&") {
-                    self.raw.insert(&**l as *const Expr);
-                    self.raw.insert(&**r as *const Expr);
+                    self.raw.insert(l.id());
+                    self.raw.insert(r.id());
                 }
                 let l = self.expr(l, env, &sub)?;
                 let r = self.expr(r, env, &sub)?;
@@ -2342,7 +2372,7 @@ impl<'p> Gen<'p> {
                 if let Some(a) = self.asks(e, env, false)? {
                     return Ok(a);
                 }
-                self.raw.insert(&**x as *const Expr);
+                self.raw.insert(x.id());
                 E::Un(static_op(op), Box::new(self.expr(x, env, &sub)?))
             }
             ExprKind::Draft { .. } => return fail("a draft is an equation's whole expression"),
@@ -2381,8 +2411,9 @@ impl<'p> Gen<'p> {
             return fail(format!("unbound {name}"));
         };
         if let Some(x) = b.sub {
-            // the fn outlives its lowering
-            return self.expr(unsafe { &*x }, env, &reactive());
+            let h = self.holder(x).expect("a name stands for an equation of its fn");
+            let Decl::Eq { e, .. } = h.get(x) else { unreachable!() };
+            return self.expr(e, env, &reactive());
         }
         if let Some((i, apart)) = b.shared {
             return Ok(call(id(if apart { "r$" } else { "n$" }), vec![E::Num(i as f64)]));
@@ -2454,14 +2485,14 @@ impl<'p> Gen<'p> {
                     self.set(env, name, val(mg(name)));
                 }
                 StmtKind::Expr(e) => {
-                    self.raw.insert(e as *const Expr); // MO-10i: its value is dropped, or is the callback's result
+                    self.raw.insert(e.id()); // MO-10i: its value is dropped, or is the callback's result
                     let x = self.expr(e, env, &sub)?;
                     out.push(if return_last && i == ss.len() - 1 { S::Return(Some(x)) } else { sexpr(x) });
                 }
                 StmtKind::Return(e) => {
                     let x = match e {
                         Some(e) => {
-                            self.raw.insert(e as *const Expr); // MO-10i: a draft is named only in its own callback, whose result is the library's
+                            self.raw.insert(e.id()); // MO-10i: a draft is named only in its own callback, whose result is the library's
                             Some(self.expr(e, env, &sub)?)
                         }
                         None => None,
@@ -2476,7 +2507,7 @@ impl<'p> Gen<'p> {
                         keys.push(match p {
                             PathSeg::Name(n) => str(n.clone()),
                             PathSeg::Expr(x) => {
-                                self.raw.insert(x as *const Expr); // a key is a primitive
+                                self.raw.insert(x.id()); // a key is a primitive
                                 self.expr(x, env, &sub)?
                             }
                         });
@@ -2485,7 +2516,7 @@ impl<'p> Gen<'p> {
                     let keys = E::Arr(keys);
                     // MO-10i: a value written to a path of a draft goes straight back to the library
                     if !optimistic && has_path && !target.is_ctx() && self.lookup(env, &target.name).is_some_and(|b| b.draft) {
-                        self.raw.insert(e as *const Expr);
+                        self.raw.insert(e.id());
                     }
                     let v = self.expr(e, env, &sub)?;
                     if ctx.dynamic && !target.is_ctx() && self.lookup(env, &target.name).is_none() {
@@ -2546,7 +2577,7 @@ impl<'p> Gen<'p> {
                     out.push(sexpr(call(rtc("action", vec![gen]), vec![])));
                 }
                 StmtKind::Sif { c, t, f } => {
-                    self.raw.insert(c as *const Expr);
+                    self.raw.insert(c.id());
                     let c = self.expr(c, env, &sub)?;
                     let t = self.stmts(t, env, ctx, false)?;
                     let f = self.stmts(f, env, ctx, false)?;
@@ -2557,7 +2588,7 @@ impl<'p> Gen<'p> {
                     // MO-10i: a turn of a loop over a path of a draft is a place of that draft
                     let place = self.draft_place(e, env);
                     if place {
-                        self.raw.insert(e as *const Expr);
+                        self.raw.insert(e.id());
                     }
                     let x = self.expr(e, env, &sub)?;
                     let inner = self.new_env(Some(env));
@@ -2683,26 +2714,35 @@ impl<'p> Gen<'p> {
     /// R-11a: whether a reader's expression reads ahead where it stands: a probe (`latest`, `pending?`) outside a closure and
     /// `peek`, or a read of an equation or a source with a question that does, or a call of a fn whose body does (as
     /// ref/compile/emit.ts `readsAhead`)
-    fn reads_ahead(&self, n: Node, env: Env, seen: &mut HashSet<usize>) -> bool {
+    /// The declaration `id` names: the set's, or in a copy the lowering made.
+    fn holder(&self, id: NodeId) -> Option<Held<'p>> {
+        if let Some(d) = self.decl_index.get(&id) {
+            return Some(Held::Set(d));
+        }
+        self.made.iter().find(|m| crate::ast::decl_in(m, id).is_some()).cloned().map(Held::Made)
+    }
+    fn reads_ahead(&self, n: Node, env: Env, seen: &mut IdSet) -> bool {
         match n {
             Node::E(Expr { k: ExprKind::Latest(_) | ExprKind::Pending(_), .. }) => true,
             Node::E(Expr { k: ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Peek(_), .. }) => false,
             Node::E(Expr { k: ExprKind::Id(name), .. }) => {
                 let Some(b) = self.lookup(env, name) else { return false };
-                if let Some((e, at)) = b.of {
-                    if !seen.insert(e as usize) {
+                if let Some((x, at)) = b.of {
+                    let Some(h) = self.holder(x) else { return false };
+                    let (Decl::Eq { e, .. } | Decl::Source { init: e, .. }) = h.get(x) else { return false };
+                    if !seen.insert(e.id()) {
                         return false;
                     }
-                    // SAFETY: the declarations outlive the emitter's pass over them
-                    return self.reads_ahead(Node::E(unsafe { &*e }), at, seen);
+                    return self.reads_ahead(Node::E(e), at, seen);
                 }
                 if b.kind == Kind::Fn {
-                    if let Some(d) = b.f.as_ref().and_then(|f| f.decl) {
-                        if !seen.insert(d as usize) {
+                    if let Some(x) = b.f.as_ref().and_then(|f| f.decl) {
+                        let Some(h) = self.holder(x) else { return false };
+                        let d = h.get(x);
+                        if !seen.insert(x) {
                             return false;
                         }
-                        // SAFETY: as above
-                        if let Decl::Fn { decls, tail, .. } = unsafe { &*d } {
+                        if let Decl::Fn { decls, tail, .. } = d {
                             return decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e) } else { None }).chain(std::iter::once(tail)).any(|e| self.reads_ahead(Node::E(e), env, seen));
                         }
                     }
@@ -2789,7 +2829,7 @@ impl<'p> Gen<'p> {
                     // MO-11t: a component given by name to a prop typed `View` is applied there, with no arguments: the
                     // element, made where the library reads the prop (JSX's `fallback={<Empty />}`, a getter)
                     if let Some(n) = self.views.given(tag, &a.name, &a.e) {
-                        let applied = Markup { kind: MarkupKind::El { tag: n.to_string(), attrs: vec![], children: vec![] }, line: m.line, span: m.span };
+                        let applied = Markup::new(MarkupKind::El { tag: n.to_string(), attrs: vec![], children: vec![] }, m.line, m.span);
                         if let Some(Child::Jsx(j)) = self.child(&applied, env)? {
                             xs.push((a.name.clone(), AttrValue::Expr(rtc("slot", vec![thunk(E::Jsx(Box::new(j)))]))));
                         }
@@ -2843,7 +2883,7 @@ impl<'p> Gen<'p> {
                 // R-11a: an attribute that reads ahead is a reader of its own — one render effect, made by the element's `ref`
                 // (`__rt.own`); where it was written, the server's value (`__rt.served`). Solid's compiler computes the others
                 // of the template in one effect
-                let apart: Vec<bool> = attrs.iter().map(|a| a.name != "..." && !is_handler(&a.name) && self.reads_ahead(Node::E(&a.e), env, &mut HashSet::new())).collect();
+                let apart: Vec<bool> = attrs.iter().map(|a| a.name != "..." && !is_handler(&a.name) && self.reads_ahead(Node::E(&a.e), env, &mut IdSet::default())).collect();
                 let mut own = vec![];
                 let mut user_ref = None;
                 for (i, a) in attrs.iter().enumerate() {

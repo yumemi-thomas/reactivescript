@@ -73,7 +73,7 @@ fn walk<'a>(n: Node<'a>, tail: bool, g: &[Guard<'a>], out: &mut Vec<Hoisted<'a>>
             }
             ExprKind::Catch { e, alt, .. } => {
                 let takes = matches!(e.k, ExprKind::Await { .. }).then_some(x);
-                walk(Node::E(e), tail && std::ptr::eq(x, root.0) && root.1, g, out, takes, root);
+                walk(Node::E(e), tail && x.id() == root.0.id() && root.1, g, out, takes, root);
                 walk(Node::E(alt), false, g, out, None, root);
                 return;
             }

@@ -1001,6 +1001,7 @@ dependencies = [
  "oxc_span",
  "oxc_syntax",
  "regex",
+ "rustc-hash",
  "serde_json",
  "solidjs-compiler",
 ]

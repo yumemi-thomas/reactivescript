@@ -59,11 +59,51 @@ pub fn line_end_bytes(b: &[u8]) -> impl Iterator<Item = usize> + '_ {
     (0..b.len()).filter(move |&i| b[i] == b'\n' || (b[i] == b'\r' && b.get(i + 1) != Some(&b'\n')))
 }
 
+/// A node's identity (rsvelte P6, oxc's `NodeId`): what a fact about one node is keyed by in a side table, in place of its
+/// address. Every node the parser, the loader or a pass makes is given a new one from one counter for the process, so two
+/// live nodes never share one, whichever tree they are in; a clone keeps its node's (a copy of the tree keys the same
+/// facts). The counter wraps after 2^32 nodes, long after the trees that held the first ones are gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct NodeId(u32);
+static NEXT_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+impl NodeId {
+    pub fn fresh() -> Self {
+        NodeId(NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+    pub fn index(self) -> u32 {
+        self.0
+    }
+}
+/// A node's own id. A clone of a node is another node and is given a new one, as it had another address: a pass that copies
+/// a subtree to change it (emit's lowered copy of a fn, the loader's rewritten attribute) makes nodes no fact is about yet
+/// (oxc's `clone_in`; nothing here needs a copy that keeps them).
+#[derive(Debug)]
+pub struct Own(NodeId);
+impl Own {
+    pub fn new() -> Self {
+        Own(NodeId::fresh())
+    }
+}
+impl Default for Own {
+    fn default() -> Self {
+        Own::new()
+    }
+}
+impl Clone for Own {
+    fn clone(&self) -> Self {
+        Own::new()
+    }
+}
+/// Side tables keyed by node.
+pub type IdSet = rustc_hash::FxHashSet<NodeId>;
+pub type IdMap<V> = rustc_hash::FxHashMap<NodeId, V>;
+
 /// An expression and where it was written.
 #[derive(Debug, Clone)]
 pub struct Expr {
     pub k: ExprKind,
     pub span: Span,
+    pub nid: Own,
 }
 /// Two expressions are the same when they are written the same, wherever: the span is left out (as `to_json` leaves it
 /// out), a statement's line in them is not (as it keeps it).
@@ -73,12 +113,15 @@ impl PartialEq for Expr {
     }
 }
 impl Expr {
+    pub fn id(&self) -> NodeId {
+        self.nid.0
+    }
     pub fn new(k: ExprKind, span: Span) -> Self {
-        Expr { k, span }
+        Expr { k, span, nid: Own::new() }
     }
     /// An expression the compiler made: no source.
     pub fn made(k: ExprKind) -> Self {
-        Expr { k, span: Span::NONE }
+        Expr { k, span: Span::NONE, nid: Own::new() }
     }
 }
 
@@ -233,8 +276,8 @@ pub struct Through {
 
 #[derive(Debug, Clone)]
 pub enum Decl {
-    Source { name: String, init: Expr, line: usize, span: Span, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
-    Eq { name: String, e: Expr, line: usize, span: Span, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
+    Source { name: String, init: Expr, line: usize, span: Span, nid: Own, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
+    Eq { name: String, e: Expr, line: usize, span: Span, nid: Own, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
     Import {
         /// MO-6d: `import * as Select from "m"` — the namespace's name; `names` are then the members the module names,
         /// `Select.Item`, each bound as `Select$Item`
@@ -244,7 +287,7 @@ pub enum Decl {
         pure: bool,
         side: Option<Side>,
         line: usize,
-        span: Span,
+        span: Span, nid: Own,
         fails: Option<Vec<String>>,
         /// an `.rx` import's module key (MO-1, set by the loader)
         resolved: Option<String>,
@@ -263,17 +306,17 @@ pub enum Decl {
         /// module its code reaches them through, and each alias's name there (set by the loader)
         through: Option<Through>,
     },
-    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, exported: bool },
-    TypeDecl { name: String, line: usize, span: Span, text: String, exported: bool },
-    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span },
+    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, nid: Own, exported: bool },
+    TypeDecl { name: String, line: usize, span: Span, nid: Own, text: String, exported: bool },
+    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span, nid: Own },
     /// `tparams`: `<T>`, as text (07 §2); `named`: it declares only names for values (E-9b, set by the loader)
-    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
+    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, nid: Own, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
     /// `tparams`: `<T>`, as text (07 §2)
-    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
-    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
-    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
-    Provide { name: String, e: Expr, line: usize, span: Span },
-    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, exported: bool },
+    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, nid: Own, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
+    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: Own, exported: bool },
+    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: Own, exported: bool },
+    Provide { name: String, e: Expr, line: usize, span: Span, nid: Own },
+    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, nid: Own, exported: bool },
 }
 impl Decl {
     pub fn line(&self) -> usize {
@@ -307,6 +350,22 @@ impl Decl {
             | Decl::Server { span, .. }
             | Decl::Provide { span, .. }
             | Decl::Context { span, .. } => *span,
+        }
+    }
+    pub fn id(&self) -> NodeId {
+        match self {
+            Decl::Source { nid, .. }
+            | Decl::Eq { nid, .. }
+            | Decl::Import { nid, .. }
+            | Decl::Error { nid, .. }
+            | Decl::TypeDecl { nid, .. }
+            | Decl::Effect { nid, .. }
+            | Decl::Fn { nid, .. }
+            | Decl::Component { nid, .. }
+            | Decl::Action { nid, .. }
+            | Decl::Server { nid, .. }
+            | Decl::Provide { nid, .. }
+            | Decl::Context { nid, .. } => nid.0,
         }
     }
     pub fn set_span(&mut self, to: Span) {
@@ -394,6 +453,15 @@ pub struct Attr {
     pub e: Expr,
     /// the attribute's name
     pub span: Span,
+    pub nid: Own,
+}
+impl Attr {
+    pub fn id(&self) -> NodeId {
+        self.nid.0
+    }
+    pub fn new(name: String, e: Expr, span: Span) -> Self {
+        Attr { name, e, span, nid: Own::new() }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -420,6 +488,15 @@ pub struct Markup {
     pub kind: MarkupKind,
     pub line: Option<usize>,
     pub span: Span,
+    pub nid: Own,
+}
+impl Markup {
+    pub fn id(&self) -> NodeId {
+        self.nid.0
+    }
+    pub fn new(kind: MarkupKind, line: Option<usize>, span: Span) -> Self {
+        Markup { kind, line, span, nid: Own::new() }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -582,6 +659,54 @@ pub fn children<'a>(n: Node<'a>, paths: bool) -> Vec<Node<'a>> {
     out
 }
 
+/// Every declaration in these blocks and the blocks within them (a fn's, a component's, markup's), each before those
+/// inside it.
+pub fn each_decl<'a>(ds: &'a [Decl], ms: &'a [Markup], f: &mut dyn FnMut(&'a Decl)) {
+    for d in ds {
+        f(d);
+        match d {
+            Decl::Fn { decls, .. } => each_decl(decls, &[], f),
+            Decl::Component { decls, view, .. } => each_decl(decls, view, f),
+            _ => {}
+        }
+    }
+    for m in ms {
+        match &m.kind {
+            MarkupKind::El { children, .. } => each_decl(&[], children, f),
+            MarkupKind::Read(_) | MarkupKind::Text(_) | MarkupKind::Style(_) => {}
+            MarkupKind::Mif { t, t_decls, f: fm, f_decls, .. } => {
+                each_decl(t_decls, t, f);
+                each_decl(f_decls, fm, f);
+            }
+            MarkupKind::Mfor { decls, body, .. } | MarkupKind::Mview { decls, body, .. } | MarkupKind::Portal { decls, body, .. } => each_decl(decls, body, f),
+            MarkupKind::Loading { fallback, decls, body, .. } | MarkupKind::Errored { fallback, decls, body, .. } => {
+                each_decl(&[], fallback, f);
+                each_decl(decls, body, f);
+            }
+        }
+    }
+}
+/// The declaration `id` names in `d`, `d` itself included.
+pub fn decl_in(d: &Decl, id: NodeId) -> Option<&Decl> {
+    let mut out = None;
+    each_decl(std::slice::from_ref(d), &[], &mut |x| {
+        if out.is_none() && x.id() == id {
+            out = Some(x);
+        }
+    });
+    out
+}
+/// The expressions of `n` (closures, a write's path) whose ids are in `ids`.
+pub fn exprs_by_id<'a>(n: Node<'a>, ids: &IdSet, out: &mut IdMap<&'a Expr>) {
+    if let Node::E(e) = n {
+        if ids.contains(&e.id()) {
+            out.insert(e.id(), e);
+        }
+    }
+    for c in children(n, true) {
+        exprs_by_id(c, ids, out);
+    }
+}
 /// A program's top nodes, in `to_json`'s order: its declarations, then its view.
 pub fn program_nodes(p: &Program) -> impl Iterator<Item = Node<'_>> {
     p.decls.iter().map(Node::D).chain(p.view.iter().map(Node::M))

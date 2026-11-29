@@ -5,6 +5,7 @@
 //! The port keeps the reference's structure — a walk that records readers, applications, actions and provisions, lazy row
 //! and failure thunks over symbols, and a resolution over the application tree after the walk — so that its verdicts,
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
+use crate::ast::{IdMap, IdSet, NodeId};
 
 use crate::parse::JsTrim;
 use crate::ast::*;
@@ -206,7 +207,7 @@ struct Carrier<'a> {
 /// What a carrier holds, by a name: the markup (by its first node), text, or a view of the component given on.
 fn carrier_id(x: &Carrier) -> String {
     match &x.content {
-        Some((ms, _)) => format!("c{}", ms.first().map(|m| *m as *const Markup as usize).unwrap_or(0)),
+        Some((ms, _)) => format!("c{}", ms.first().map(|m| m.id().index()).unwrap_or(0)),
         None if x.text => "t".into(),
         None => format!("o{}", x.own.clone().unwrap_or_default()),
     }
@@ -394,7 +395,7 @@ struct Sym<'a> {
     /// receiver; for a loop's variable, what it loops over; for an effect's `$n`, its input
     srcs: Vec<(&'a Expr, EId)>,
     /// MO-10k: a closure literal's parameter: that closure 
-    of_fn: Option<*const Expr>,
+    of_fn: Option<NodeId>,
     /// MO-10k: what an `.rx` fn or an action of this module may give back: the names its result mentions, in its scope
     ret_flows: Option<(IndexSet<String>, EId)>,
     /// MO-11j: an exported factory's component — the wrapper whose summary an importer sees
@@ -1409,10 +1410,10 @@ pub(crate) fn scope_facts(decls: &[Decl], view: &[Markup]) -> ScopeFacts {
 /// it is given, by name, to a JS component's prop whose type holds components.
 struct NamedLit {
     name: String,
-    ids: Vec<(*const Expr, String)>,
+    ids: Vec<(NodeId, String)>,
     env: EId,
     line: i64,
-    sites: HashSet<*const Expr>,
+    sites: IdSet,
     exported: bool,
 }
 /// ST-4d: a key two rows of a list literal share — `[{ id: 1, … }, { id: 1, … }]` keyed by `id` — as written.
@@ -2912,9 +2913,9 @@ pub struct Checker<'a> {
     /// MO-6d: the module's namespaces
     nss: Vec<String>,
     /// SV-7d: the scope a read is written in (a view's parameter, a loop's variable, a block's names)
-    read_env: HashMap<usize, EId>,
+    read_env: IdMap<EId>,
     /// MO-11f: the components in a factory call's arguments (values there, not reads), and each factory's, by its symbol
-    value_ids: HashSet<*const Expr>,
+    value_ids: IdSet,
     /// MO-11u: the calls of `renders(H)` fns that were given components (H's key, its name, the fn, the root the
     /// components were applied under, the line, what H itself uses and provides)
     hosted_calls: Vec<(String, String, String, RId, i64, Vec<String>)>,
@@ -2947,19 +2948,19 @@ pub struct Checker<'a> {
     /// B3: what `parts_of` answered of a name, in its closure mode
     closure_memo: HashMap<SId, IndexSet<String>>,
     /// W2: the closures a calling method hands an item of a list: the parameter, what it runs over
-    item_of: HashMap<*const Expr, (usize, &'a Expr, EId)>,
+    item_of: IdMap<(usize, &'a Expr, EId)>,
     /// MO-6e: what each imported name of a block is, and whether it is given on
     imported_as: HashMap<(EId, String), (String, bool)>,
     /// R-io-3d: a closure among a call's arguments: the one parameter (or all) that may be handed the others
-    handed_of: HashMap<*const Expr, (Option<usize>, Vec<(&'a Expr, EId)>)>,
-    gives_memo: HashMap<*const Decl, Vec<usize>>,
+    handed_of: IdMap<(Option<usize>, Vec<(&'a Expr, EId)>)>,
+    gives_memo: IdMap<Vec<usize>>,
     /// W2: `called_of`'s cycle, and what it answered at the top
     called_stack: IndexSet<SId>,
     /// R-io-3e: the second fact is being read (`parts_of`), and its memo
     m2: bool,
     caller_memo: HashMap<SId, IndexSet<String>>,
-    closure_calls: HashMap<*const Expr, IndexSet<String>>,
-    closure_stack: HashSet<*const Expr>,
+    closure_calls: IdMap<IndexSet<String>>,
+    closure_stack: IdSet,
     /// R-io-3f: every write of a source (its path, the value, the scope), and each action's parameters
     src_writes: HashMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId)>>,
     action_args: HashMap<(SId, usize), Vec<(&'a Expr, EId)>>,
@@ -2967,20 +2968,20 @@ pub struct Checker<'a> {
     called_memo: HashMap<(SId, usize), IndexSet<String>>,
     results: HashMap<SId, Option<std::rc::Rc<Plan>>>,
     /// MO-10g: closures passed where a declared JS fn takes a callback
-    callback_fns: HashSet<*const Expr>,
+    callback_fns: IdSet,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
-    draft_fns: HashMap<*const Expr, Vec<usize>>,
+    draft_fns: IdMap<Vec<usize>>,
     /// MO-10i: the closures being walked (ids, innermost last), and the last id given
     fn_stack: Vec<usize>,
     fn_seq: usize,
     /// ST-5a (bug 42): the plain source whose seed is being walked, and the fn_stack's depth there
     seed: Option<(String, usize)>,
     /// MO-10i: a draft path's updater (`d.n := v => v + 1`): applied where it is written, not a closure that runs later
-    updaters: HashSet<*const Expr>,
+    updaters: IdSet,
     /// MO-10i: the draft callbacks being walked, innermost last (their `fn_stack` ids)
     draft_cbs: Vec<usize>,
     /// E-5a: the closures `ch_of` is reading through a call of them
-    ch_fns: HashSet<*const Expr>,
+    ch_fns: IdSet,
     /// MO-10k: memo of `tainted` (absent while a name is being decided)
     /// R-io-3, CN-1b: what this module provides for each context, by its name, and the names it declares by `action`
     /// (`provided_action`: read from the text before the walk, so a reader above its provider sees it)
@@ -2993,13 +2994,13 @@ pub struct Checker<'a> {
     taint_cut: usize,
     /// MO-10f, MO-10i: expressions written where a result with held fields, or one with draft parts, may stand whole:
     /// the object of a field read, an alias's value, an operand of a comparison, a condition
-    whole_ok: HashSet<*const Expr>,
+    whole_ok: IdSet,
     /// MO-10i: names written as what a call calls
-    callee_ids: HashSet<*const Expr>,
+    callee_ids: IdSet,
     /// MO-8l: what a `ref` attribute is, or lists: a call there runs as the element is made, under the region's owner
-    ref_calls: HashSet<*const Expr>,
+    ref_calls: IdSet,
     /// MO-10k: a closure literal's other arguments in the call it is given to (its parameters may be any of them)
-    fn_srcs: HashMap<*const Expr, Vec<(&'a Expr, EId)>>,
+    fn_srcs: IdMap<Vec<(&'a Expr, EId)>>,
     /// MO-11k: declared JS components' render props (fields typed as a function giving a View), by region
     render_props: HashMap<RId, HashSet<String>>,
     /// MO-11k: those of them the declaration marks optional (`children?: (item: T) => View`)
@@ -3011,7 +3012,7 @@ pub struct Checker<'a> {
     shown_memo: HashMap<SId, IndexMap<String, Shown>>,
     use_busy: HashSet<String>,
     /// what a view lambda is given to
-    view_for: HashMap<*const Markup, (SId, String)>,
+    view_for: IdMap<(SId, String)>,
     /// by component and view, each place it shows it: what with
     placed: HashMap<(RId, String), Vec<Vec<(String, &'a Expr, EId)>>>,
     /// where a component shows its views: what is read there goes up from there
@@ -3019,7 +3020,7 @@ pub struct Checker<'a> {
     /// RG-4c: `provide item = props.f` of a view with a parameter: the context's key, the component, its prop, the block
     carried_fns: Vec<(String, SId, String, RId)>,
     /// the `use` of a context that holds a view that a reader shows
-    shown_use: Option<*const Expr>,
+    shown_use: Option<NodeId>,
     /// O-3: what a view stores where it outlives it
     view_stores: Vec<((SId, String), String, i64)>,
     /// the branch of `if props.f` where it is
@@ -3041,10 +3042,10 @@ pub struct Checker<'a> {
     through_names: HashSet<String>,
     named_lits: IndexMap<SId, NamedLit>,
     /// …and the arguments so written that a draft-handing call took as its callback
-    updater_ok: HashSet<*const Expr>,
+    updater_ok: IdSet,
     /// W-1a: the functions of functional writes of a source (`x := xs => …`): their parameter is the slot's value
     /// W-1a: a functional write's function, and the source it writes
-    write_fns: HashMap<*const Expr, (String, EId)>,
+    write_fns: IdMap<(String, EId)>,
     /// 99, the advisory rows: what the checker says about a correct program
     pub advice: Vec<Diagnostic>,
     /// E-10: equations decided constant (None while being decided)
@@ -3054,7 +3055,7 @@ pub struct Checker<'a> {
     /// MO-10g: declared JS components' props typed as a function without `handler`: pure, whatever their name
     pure_props: HashMap<RId, HashSet<String>>,
     /// MO-11k: view lambdas in a render-prop position
-    view_fns: HashSet<*const Markup>,
+    view_fns: IdSet,
     readers: Vec<ReaderRec<'a>>,
     /// R-11 (99, PROBE_BESIDE_HELD_READ): the equations, each a computation (name, expression, scope, line)
     eq_sites: Vec<(String, &'a Expr, EId, i64)>,
@@ -3079,26 +3080,26 @@ pub struct Checker<'a> {
     regions: Vec<Region>,
     syms: Vec<Sym<'a>>,
     envs: Vec<Env>,
-    awaited_calls: HashSet<*const Expr>,
-    server_exprs: HashMap<*const Expr, SId>,
-    stmt_awaits: HashSet<*const Expr>,
+    awaited_calls: IdSet,
+    server_exprs: IdMap<SId>,
+    stmt_awaits: IdSet,
     /// MO-10b: the expressions an `await` is written on (`await x.load()`): a promise that is awaited is asked for
-    awaited: HashSet<*const Expr>,
+    awaited: IdSet,
     shapes: HashMap<SId, Option<Shape>>,
     /// RG-4c: each reader that shows a view its component was given, each argument and each content that gives one on (by
     /// the address of the `Markup` or the `Attr`): the props it is of. Per component, once (`view_placed`).
-    view_places: HashMap<usize, Vec<String>>,
-    view_only: HashSet<usize>,
+    view_places: IdMap<Vec<String>>,
+    view_only: IdSet,
     /// RG-4c: each component's views provided to a context that holds a view (the context's name, the props)
     view_carried: HashMap<SId, Vec<(String, Vec<String>)>>,
     sh_carried: Vec<Carrier<'a>>,
-    sh_depth: HashMap<usize, u8>,
+    sh_depth: HashMap<Option<NodeId>, u8>,
     sh_walked: HashSet<String>,
     cc_carried: Vec<Carrier<'a>>,
-    cc_depth: HashMap<usize, u8>,
+    cc_depth: HashMap<Option<NodeId>, u8>,
     cc_seen: HashSet<String>,
     /// the element whose application is being walked (the key of its content's place)
-    cur_el: usize,
+    cur_el: Option<NodeId>,
     cc_quiet: u32,
     /// RG-4c: the contexts that hold a view and are given a value somewhere: text
     text_given: HashSet<String>,
@@ -3128,15 +3129,26 @@ pub struct Checker<'a> {
 #[derive(Debug, Clone)]
 pub enum Plan {
     /// an action, by its name
-    Io(*const Expr),
+    Io(NodeId),
     /// one value: an accessor of the expression, or the value itself
-    Leaf(*const Expr, crate::signature::Res),
+    Leaf(NodeId, crate::signature::Res),
     Rec(Vec<(String, Plan)>),
     Arr(Vec<Plan>),
     /// the part at a path of what another fn's call answered, by the name it is bound to
     Inst(String, Vec<String>, crate::signature::Res),
 }
 impl Plan {
+    /// The expressions it is read from (`Io`, `Leaf`), as ids into its fn.
+    pub fn exprs(&self, out: &mut IdSet) {
+        match self {
+            Plan::Io(e) | Plan::Leaf(e, _) => {
+                out.insert(*e);
+            }
+            Plan::Rec(fs) => fs.iter().for_each(|(_, p)| p.exprs(out)),
+            Plan::Arr(xs) => xs.iter().for_each(|p| p.exprs(out)),
+            Plan::Inst(..) => {}
+        }
+    }
     pub fn res(&self) -> crate::signature::Res {
         use crate::signature::Res;
         match self {
@@ -3148,7 +3160,7 @@ impl Plan {
     }
 }
 /// The fns whose result is handed out in parts, by their declarations.
-pub type Plans = HashMap<*const Decl, Plan>;
+pub type Plans = IdMap<Plan>;
 /// MO-13i: a value that asks, or keeps what it was, is one equation's: its parts are read off that equation.
 fn asks_or_keeps(n: Node) -> bool {
     if let Node::E(e) = n {
@@ -3177,12 +3189,12 @@ pub fn check_with_signature(p: &Program, opts: Opts) -> CheckResult {
     let sig = c.signature(p);
     let model = c.build_model(&file);
     let peeks = c.peek_facts(p);
-    let mut plans = Plans::new();
+    let mut plans = Plans::default();
     for d in &p.decls {
         if let Decl::Fn { name, .. } = d {
             if let Some(&s) = c.root_env.and_then(|e| c.envs[e].vars.get(name.as_str())) {
                 if let Some(r) = c.fn_result(s).filter(|r| !r.res().is_reader()) {
-                    plans.insert(d, (*r).clone());
+                    plans.insert(d.id(), (*r).clone());
                 }
             }
         }
@@ -3219,7 +3231,7 @@ fn check_modules_judged(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String
     let mut models = IndexMap::new();
     let mut facts = vec![];
     let mut advice = vec![];
-    let mut plans = Plans::new();
+    let mut plans = Plans::default();
     for path in &set.order {
         let r = check_with_signature(&set.programs[path], Opts { sigs: &sigs, file: Some(path.clone()), declarations: &set.declarations, spa, whole, hosted: set.hosted.contains(path), dependency: *path != set.entry, through: &set.through, placed: &set.placed, under: &set.under, conformance: set.conformance, types: crate::modules::types_of(set, path) });
         diags.extend(r.diags);
@@ -3444,9 +3456,9 @@ impl<'a> Checker<'a> {
     pub fn new(opts: Opts<'a>) -> Self {
         Checker {
             nss: vec![],
-            read_env: HashMap::new(),
+            read_env: Default::default(),
             holds_mode: Cell::new(false),
-            value_ids: HashSet::new(),
+            value_ids: Default::default(),
             hosted_calls: vec![],
             host_sites: vec![],
             hosted: vec![],
@@ -3466,44 +3478,44 @@ impl<'a> Checker<'a> {
             hook_calls: vec![],
             parts_memo: HashMap::new(),
             closure_memo: HashMap::new(),
-            item_of: HashMap::new(),
+            item_of: Default::default(),
             imported_as: HashMap::new(),
-            handed_of: HashMap::new(),
-            gives_memo: HashMap::new(),
+            handed_of: Default::default(),
+            gives_memo: Default::default(),
             called_stack: IndexSet::new(),
             m2: false,
             caller_memo: HashMap::new(),
-            closure_calls: HashMap::new(),
-            closure_stack: HashSet::new(),
+            closure_calls: Default::default(),
+            closure_stack: Default::default(),
             src_writes: HashMap::new(),
             action_args: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
             results: HashMap::new(),
-            callback_fns: HashSet::new(),
-            draft_fns: HashMap::new(),
+            callback_fns: Default::default(),
+            draft_fns: Default::default(),
             fn_stack: vec![],
             seed: None,
-            updaters: HashSet::new(),
+            updaters: Default::default(),
             draft_cbs: vec![],
-            ch_fns: HashSet::new(),
+            ch_fns: Default::default(),
             provided: HashMap::new(),
             action_names: HashSet::new(),
             props_ty: HashMap::new(),
             taint_memo: HashMap::new(),
             taint_busy: HashSet::new(),
             taint_cut: 0,
-            whole_ok: HashSet::new(),
-            callee_ids: HashSet::new(),
-            ref_calls: HashSet::new(),
-            fn_srcs: HashMap::new(),
+            whole_ok: Default::default(),
+            callee_ids: Default::default(),
+            ref_calls: Default::default(),
+            fn_srcs: Default::default(),
             fn_seq: 0,
             render_props: HashMap::new(),
             render_optional: HashMap::new(),
             through_reads: vec![],
             shown_memo: HashMap::new(),
             use_busy: HashSet::new(),
-            view_for: HashMap::new(),
+            view_for: Default::default(),
             placed: HashMap::new(),
             view_stores: vec![],
             shown_at: vec![],
@@ -3516,14 +3528,14 @@ impl<'a> Checker<'a> {
             scope: ScopeFacts::default(),
             through_names: HashSet::new(),
             named_lits: IndexMap::new(),
-            updater_ok: HashSet::new(),
-            write_fns: HashMap::new(),
+            updater_ok: Default::default(),
+            write_fns: Default::default(),
             advice: vec![],
             prop_held: HashMap::new(),
             const_eqs: HashMap::new(),
             callback_props: HashMap::new(),
             pure_props: HashMap::new(),
-            view_fns: HashSet::new(),
+            view_fns: Default::default(),
             readers: vec![],
             eq_sites: vec![],
             action_written: HashSet::new(),
@@ -3543,13 +3555,13 @@ impl<'a> Checker<'a> {
             regions: vec![],
             syms: vec![],
             envs: vec![],
-            awaited_calls: HashSet::new(),
-            server_exprs: HashMap::new(),
-            stmt_awaits: HashSet::new(),
-            awaited: HashSet::new(),
+            awaited_calls: Default::default(),
+            server_exprs: Default::default(),
+            stmt_awaits: Default::default(),
+            awaited: Default::default(),
             shapes: HashMap::new(),
-            view_places: HashMap::new(),
-            view_only: HashSet::new(),
+            view_places: Default::default(),
+            view_only: Default::default(),
             view_carried: HashMap::new(),
             sh_carried: vec![],
             sh_depth: HashMap::new(),
@@ -3557,7 +3569,7 @@ impl<'a> Checker<'a> {
             cc_carried: vec![],
             cc_depth: HashMap::new(),
             cc_seen: HashSet::new(),
-            cur_el: 0,
+            cur_el: None,
             cc_quiet: 0,
             text_given: HashSet::new(),
             view_placed: HashSet::new(),
@@ -3823,11 +3835,11 @@ impl<'a> Checker<'a> {
         self.syms[s].through || (self.syms[s].kind == SymKind::Comp && self.through_names.contains(&self.syms[s].name) && self.root_env.is_some_and(|r| self.envs[r].vars.get(self.syms[s].name.as_str()) == Some(&s)))
     }
     fn named_lit_binding(&mut self, made: SId, name: &str, e: &'a Expr, env: EId, line: i64, exported: bool) {
-        fn walk(c: &Checker, e: &Expr, env: EId, out: &mut Vec<(*const Expr, String)>) {
+        fn walk(c: &Checker, e: &Expr, env: EId, out: &mut Vec<(NodeId, String)>) {
             match &e.k {
                 ExprKind::Id(n) => {
-                    if is_upper_tag(n) && c.lookup(env, n).is_some_and(|s| c.syms[s].kind == SymKind::Comp) && !c.value_ids.contains(&(e as *const Expr)) {
-                        out.push((e as *const Expr, n.clone()));
+                    if is_upper_tag(n) && c.lookup(env, n).is_some_and(|s| c.syms[s].kind == SymKind::Comp) && !c.value_ids.contains(&(e.id())) {
+                        out.push((e.id(), n.clone()));
                     }
                 }
                 ExprKind::Rec(fields) => {
@@ -3855,7 +3867,7 @@ impl<'a> Checker<'a> {
         for (at, _) in &ids {
             self.value_ids.insert(*at);
         }
-        self.named_lits.insert(made, NamedLit { name: name.to_string(), ids, env, line, sites: HashSet::new(), exported });
+        self.named_lits.insert(made, NamedLit { name: name.to_string(), ids, env, line, sites: Default::default(), exported });
     }
     /// The equation a prop's argument names, where it is one read as its literal here: every component in it is the
     /// same component at this place as where it was bound.
@@ -4207,7 +4219,7 @@ impl<'a> Checker<'a> {
                         if let ExprKind::ServerFn { params, .. } = &sf.k {
                             sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None, opt: false }).collect());
                         }
-                        server_expr = Some(sf as *const Expr);
+                        server_expr = Some(sf.id());
                     }
                 }
                 _ => {}
@@ -4873,13 +4885,13 @@ impl<'a> Checker<'a> {
             let Some(Some((whole, fields))) = cbs.get(i) else { continue };
             if *whole {
                 if matches!(a.k, ExprKind::Fn { .. }) {
-                    self.callback_fns.insert(a as *const Expr);
+                    self.callback_fns.insert(a.id());
                 }
             } else if let ExprKind::Rec(fs) = &a.k {
                 for f in fs {
                     if let Field::Kv { key, v } = f {
                         if fields.contains(key) && matches!(v.k, ExprKind::Fn { .. }) {
-                            self.callback_fns.insert(v as *const Expr);
+                            self.callback_fns.insert(v.id());
                         }
                     }
                 }
@@ -5118,7 +5130,7 @@ impl<'a> Checker<'a> {
         };
         let rows = self.rows_of(e, env);
         if let Some(RowsT::Expr { e: e2, cache, busy, .. }) = &mut self.syms[s].rows {
-            if std::ptr::eq(*e2, e) {
+            if e2.id() == e.id() {
                 *busy = false;
                 *cache = Some(rows.clone());
             }
@@ -5271,7 +5283,7 @@ impl<'a> Checker<'a> {
                 }
                 // MO-10f, MO-10i: an equation may give a result another name (`q = orig`, `r = q.result`)
                 if matches!(e.k, ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. }) {
-                    self.whole_ok.insert(e as *const Expr);
+                    self.whole_ok.insert(e.id());
                 }
                 // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
                 if let Some(ps) = self.updater_positions(name, d.line() as i64, e, env) {
@@ -5356,7 +5368,7 @@ impl<'a> Checker<'a> {
                 if let Some((false, _)) = &info.view {
                     // RG-4c: given what is no view of the component alone (a value, a choice with one), it may hold text
                     self.ensure_places(env);
-                    let pure = self.regions[region].component.is_some() && self.view_only.contains(&(d as *const Decl as usize));
+                    let pure = self.regions[region].component.is_some() && self.view_only.contains(&(d.id()));
                     if !pure {
                         self.text_given.insert(info.key.clone());
                     }
@@ -5911,7 +5923,7 @@ impl<'a> Checker<'a> {
                                 break;
                             }
                             if matches!(x.k, ExprKind::Fn { .. }) {
-                                if !out.iter().any(|(f, _)| std::ptr::eq(*f, x)) {
+                                if !out.iter().any(|(f, _)| f.id() == x.id()) {
                                     out.push((x, xenv));
                                 }
                             } else {
@@ -5976,7 +5988,7 @@ impl<'a> Checker<'a> {
             if let Node::E(x) = n {
                 match &x.k {
                     ExprKind::Fn { .. } => {
-                        if !out.iter().any(|(f, _)| std::ptr::eq(*f, x)) {
+                        if !out.iter().any(|(f, _)| f.id() == x.id()) {
                             out.push((x, env));
                         }
                     }
@@ -6000,13 +6012,13 @@ impl<'a> Checker<'a> {
     }
     /// The names read by the closures an expression calls (outside `peek`), each with the symbol it names there.
     fn called_reads(&self, e: &'a Expr, env: EId) -> Vec<(String, SId)> {
-        fn walk<'a>(c: &Checker<'a>, n: Node<'a>, env: EId, seen: &mut HashSet<*const Expr>, out: &mut Vec<(String, SId)>) {
+        fn walk<'a>(c: &Checker<'a>, n: Node<'a>, env: EId, seen: &mut IdSet, out: &mut Vec<(String, SId)>) {
             if let Node::E(x) = n {
                 match &x.k {
                     ExprKind::Peek(_) | ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => return,
                     ExprKind::Call { .. } => {
                         for (f, fenv) in c.called_closures(x, env).into_iter().chain(c.arg_closures(x, env)) {
-                            if seen.insert(f as *const Expr) {
+                            if seen.insert(f.id()) {
                                 for name in names_of(f) {
                                     if let Some(t) = c.lookup(fenv, strip_pre(&name)) {
                                         out.push((strip_pre(&name).to_string(), t));
@@ -6026,7 +6038,7 @@ impl<'a> Checker<'a> {
             }
         }
         let mut out = vec![];
-        walk(self, Node::E(e), env, &mut HashSet::new(), &mut out);
+        walk(self, Node::E(e), env, &mut IdSet::default(), &mut out);
         out
     }
     /// E-10, E-5a (ruled 2026-11-22): the first read, in `e`, through a value that may be the instance a primitive made
@@ -6038,13 +6050,13 @@ impl<'a> Checker<'a> {
     /// that the checker cannot see into. A JS fn takes it whole (the exemption). A closure reads when it is called: one
     /// written among a call's arguments, or called by the name it is bound to, is read here. `peeks`: look inside `peek`.
     fn instance_read(&mut self, e: &'a Expr, env: EId, peeks: bool) -> Option<String> {
-        self.inst_read(Node::E(e), env, peeks, &HashSet::new(), &mut HashSet::new())
+        self.inst_read(Node::E(e), env, peeks, &HashSet::new(), &mut IdSet::default())
     }
     fn may_be_instance(&mut self, e: &Expr, env: EId, tp: &HashSet<String>) -> bool {
         let names = self.flow_names(e, env);
         names.iter().any(|n| tp.contains(n) || self.lookup(env, n).is_some_and(|t| self.tainted(t, Taint::Instance).is_some()))
     }
-    fn inst_read(&mut self, n: Node<'a>, env: EId, peeks: bool, tp: &HashSet<String>, seen: &mut HashSet<*const Expr>) -> Option<String> {
+    fn inst_read(&mut self, n: Node<'a>, env: EId, peeks: bool, tp: &HashSet<String>, seen: &mut IdSet) -> Option<String> {
         let Node::E(e) = n else {
             return children(n, false).into_iter().find_map(|c| self.inst_read(c, env, peeks, tp, seen));
         };
@@ -6107,7 +6119,7 @@ impl<'a> Checker<'a> {
                     // a closure the checker can see is called: its body is read, its parameters what it is given
                     let called = self.called_closures(e, env);
                     for &(c, cenv) in &called {
-                        if seen.insert(c as *const Expr) {
+                        if seen.insert(c.id()) {
                             let mut tp2 = HashSet::new();
                             if let ExprKind::Fn { params, .. } = &c.k {
                                 for (i, p) in params.iter().enumerate() {
@@ -6124,7 +6136,7 @@ impl<'a> Checker<'a> {
                     // and what it calls through a parameter, of what it is given (a closure given to a closure): called
                     // with what the callee has — its other arguments among them
                     for (c, cenv) in self.arg_closures(e, env) {
-                        if seen.insert(c as *const Expr) {
+                        if seen.insert(c.id()) {
                             let mut tp2 = HashSet::new();
                             if let (ExprKind::Fn { params, .. }, true) = (&c.k, recv_given || given.iter().any(|g| *g)) {
                                 tp2.extend(params.iter().cloned());
@@ -6239,11 +6251,11 @@ impl<'a> Checker<'a> {
             // a closure the checker can see is called (one written at the call, or the one its name is bound to): the
             // call reads what its body reads (ruled 2026-11-22)
             for (c, cenv) in self.called_closures(e, env).into_iter().chain(self.arg_closures(e, env)) {
-                if self.ch_fns.insert(c as *const Expr) {
+                if self.ch_fns.insert(c.id()) {
                     for k in children(Node::E(c), false) {
                         self.ch_of(k, cenv, mode, acc, in_peek);
                     }
-                    self.ch_fns.remove(&(c as *const Expr));
+                    self.ch_fns.remove(&(c.id()));
                 }
             }
             match &e.k {
@@ -6649,13 +6661,13 @@ impl<'a> Checker<'a> {
         // MO-10i: the closures being walked, innermost last — a library's draft is its callback's alone
         if let ExprKind::Fn { .. } = &e.k {
             // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
-            if self.updaters.contains(&(e as *const Expr)) {
+            if self.updaters.contains(&(e.id())) {
                 return self.expr_k(e, env, ctx, field);
             }
             self.fn_seq += 1;
             let id = self.fn_seq;
             self.fn_stack.push(id);
-            let draft_cb = self.draft_fns.contains_key(&(e as *const Expr));
+            let draft_cb = self.draft_fns.contains_key(&(e.id()));
             if draft_cb {
                 self.draft_cbs.push(id);
             }
@@ -6860,7 +6872,7 @@ impl<'a> Checker<'a> {
                         let names = fs.iter().map(|f| f.0.clone()).collect::<Vec<_>>().join(", ");
                         self.err("RESULT_AS_VALUE", "MO-10f", format!("{whole}.{k} is not a field {whole}'s declaration names ({names}): {whole} is a JS result whose fields hold or fail where each is read, so what is read from it is one of those fields — a method every object has (`valueOf`, `toJSON`, `toString`) may answer the result itself, and a field the declaration leaves out has no rows; declare the field in the `.d.rx`"));
                     }
-                    (None, _) if self.callee_ids.contains(&(e as *const Expr)) => {
+                    (None, _) if self.callee_ids.contains(&(e.id())) => {
                         self.err("RESULT_AS_VALUE", "MO-10f", format!("{} is called, and its key is not one the checker can name: {whole} is a JS result whose fields hold or fail where each is read, and a method every object has (`valueOf`) may answer the result itself — call a field its declaration names, `{whole}.refetch()`", show(e)));
                     }
                     _ => {}
@@ -6873,7 +6885,7 @@ impl<'a> Checker<'a> {
     /// object of `.` or `[…]`), where an equation gives them another name, or where they are compared or tested. So
     /// every read of a held field is a path the checker sees, and every draft callback is written at its setter's call.
     fn whole_use(&mut self, e: &'a Expr, env: EId) {
-        if self.whole_ok.contains(&(e as *const Expr)) {
+        if self.whole_ok.contains(&(e.id())) {
             return;
         }
         let (root, path): (&str, Vec<Option<String>>) = match &e.k {
@@ -7085,7 +7097,7 @@ impl<'a> Checker<'a> {
         }
     }
     fn call_marks(&mut self, f: &'a Expr, args: &'a [Expr], env: EId) {
-        self.callee_ids.insert(f as *const Expr);
+        self.callee_ids.insert(f.id());
         // MO-10i: the callbacks this call hands a library's draft — by the callee's own name, or a part read off
         // a result (`st[1](…)`). Each is a closure written here, so its parameter is known to be the draft
         let drafts = match &f.k {
@@ -7095,11 +7107,11 @@ impl<'a> Checker<'a> {
         for (i, ps) in drafts {
             match args.get(i) {
                 Some(a) if matches!(a.k, ExprKind::Fn { .. }) => {
-                    self.draft_fns.insert(a as *const Expr, ps);
+                    self.draft_fns.insert(a.id(), ps);
                 }
                 // …or the name of a closure used for nothing else (`updater_positions`): its parameter is known as well
                 Some(a) if matches!(&a.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|t| self.syms[t].updater.as_ref() == Some(&ps))) => {
-                    self.updater_ok.insert(a as *const Expr);
+                    self.updater_ok.insert(a.id());
                 }
                 Some(_) => self.err("DRAFT_ESCAPES", "MO-10i", format!("{}(…) hands this callback a library's draft: write the callback here, as a closure (`(d) => {{ … }}`) — a function made elsewhere would be given the draft where the checker cannot see what it does with it", show(f))),
                 None => {}
@@ -7119,7 +7131,7 @@ impl<'a> Checker<'a> {
                     Some(m) if DRAFT_CALLBACKS.contains(&m) => {
                         for (i, a) in args.iter().enumerate() {
                             if let ExprKind::Fn { params, .. } = &a.k {
-                                self.draft_fns.entry(a as *const Expr).or_insert_with(|| (0..params.len()).collect());
+                                self.draft_fns.entry(a.id()).or_insert_with(|| (0..params.len()).collect());
                             } else if i == 0 {
                                 self.err("DRAFT_ESCAPES", "MO-10i", format!("{}(…) calls the function it is given with parts of a library's draft: write it here, as a closure (`(x) => …`), whose parameters are then places of the draft — a function made elsewhere would be handed them where the checker cannot see what it does with them", show(f)));
                             }
@@ -7140,11 +7152,11 @@ impl<'a> Checker<'a> {
             for (i, a) in args.iter().enumerate() {
                 if matches!(a.k, ExprKind::Fn { .. }) {
                     let others: Vec<(&'a Expr, EId)> = recv.into_iter().chain(args.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, x)| x)).map(|x| (x, env)).collect();
-                    self.fn_srcs.insert(a as *const Expr, others);
+                    self.fn_srcs.insert(a.id(), others);
                 }
             }
             if matches!(f.k, ExprKind::Fn { .. }) {
-                self.fn_srcs.insert(f as *const Expr, args.iter().map(|x| (x, env)).collect());
+                self.fn_srcs.insert(f.id(), args.iter().map(|x| (x, env)).collect());
             }
         }
         // W2 (2026-11-26): a closure given to one of the language's methods that call now is handed an item of what the
@@ -7162,10 +7174,10 @@ impl<'a> Checker<'a> {
             if let Some(over) = over {
                 for a in cbs {
                     if matches!(a.k, ExprKind::Fn { .. }) {
-                        self.item_of.insert(a as *const Expr, (if m == "reduce" { 1 } else { 0 }, over, env));
+                        self.item_of.insert(a.id(), (if m == "reduce" { 1 } else { 0 }, over, env));
                         if m == "reduce" {
-                            let srcs: Vec<(&'a Expr, EId)> = std::iter::once(over).chain(args.iter().filter(|x| !std::ptr::eq(*x, a) && !std::ptr::eq(*x, over))).map(|x| (x, env)).collect();
-                            self.handed_of.insert(a as *const Expr, (Some(0), srcs));
+                            let srcs: Vec<(&'a Expr, EId)> = std::iter::once(over).chain(args.iter().filter(|x| x.id() != a.id() && x.id() != over.id())).map(|x| (x, env)).collect();
+                            self.handed_of.insert(a.id(), (Some(0), srcs));
                         }
                     }
                 }
@@ -7179,8 +7191,8 @@ impl<'a> Checker<'a> {
             };
             for a in args {
                 if matches!(a.k, ExprKind::Fn { stmts: None, .. }) {
-                    let srcs: Vec<(&'a Expr, EId)> = recv.into_iter().chain(args.iter().filter(|x| !std::ptr::eq(*x, a))).map(|x| (x, env)).collect();
-                    self.handed_of.insert(a as *const Expr, (None, srcs));
+                    let srcs: Vec<(&'a Expr, EId)> = recv.into_iter().chain(args.iter().filter(|x| x.id() != a.id())).map(|x| (x, env)).collect();
+                    self.handed_of.insert(a.id(), (None, srcs));
                 }
             }
         }
@@ -7198,7 +7210,7 @@ impl<'a> Checker<'a> {
     }
     /// MO-10i: such a part is called where it is read, or given a name by an equation; it is not a value that travels.
     fn part_use(&mut self, e: &'a Expr, env: EId) {
-        if self.part_drafts_of(e, env).is_some() && !self.callee_ids.contains(&(e as *const Expr)) && !self.whole_ok.contains(&(e as *const Expr)) {
+        if self.part_drafts_of(e, env).is_some() && !self.callee_ids.contains(&(e.id())) && !self.whole_ok.contains(&(e.id())) {
             let what = show(e);
             self.err("DRAFT_ESCAPES", "MO-10i", format!("{what} hands its callback a library's draft: it is called here, with the callback written in the call (`{what}((d) => {{ … }})`), and not passed or stored — a function that travels would be given a callback the checker cannot see; share the change as an action"));
         }
@@ -7223,8 +7235,8 @@ impl<'a> Checker<'a> {
             }
         }
         let ps = found?;
-        self.draft_fns.insert(e as *const Expr, ps.clone());
-        self.callback_fns.insert(e as *const Expr);
+        self.draft_fns.insert(e.id(), ps.clone());
+        self.callback_fns.insert(e.id());
         Some(ps)
     }
     /// W-1a: what `e` reads its value from, when that is reactive state of `.rx` — a source, an equation, a prop, a
@@ -7872,7 +7884,7 @@ impl<'a> Checker<'a> {
     }
     /// R-io-3d: the parameters of a fn its result can reach — those its body names (a local's expression is its body's).
     fn fn_gives(&mut self, d: &'a Decl) -> Vec<usize> {
-        if let Some(r) = self.gives_memo.get(&(d as *const Decl)) {
+        if let Some(r) = self.gives_memo.get(&(d.id())) {
             return r.clone();
         }
         let Decl::Fn { params, decls, tail, .. } = d else { return vec![] };
@@ -7884,7 +7896,7 @@ impl<'a> Checker<'a> {
             }
         }
         let r: Vec<usize> = params.iter().enumerate().filter(|(_, q)| free.contains(&q.name)).map(|(i, _)| i).collect();
-        self.gives_memo.insert(d as *const Decl, r.clone());
+        self.gives_memo.insert(d.id(), r.clone());
         r
     }
     /// R-io-3d: a value the module's text does not make — JavaScript's, a prop's, a context's, a source's, the
@@ -8112,7 +8124,7 @@ impl<'a> Checker<'a> {
     }
     /// …and an expression closure: the paths its body calls, and those it gives to a caller of the scope around it.
     fn closure_called(&mut self, c: (&'a Expr, EId), i: Option<usize>) -> IndexSet<String> {
-        let key = c.0 as *const Expr;
+        let key = c.0.id();
         if i.is_none() {
             if let Some(m) = self.closure_calls.get(&key) {
                 return m.clone();
@@ -8419,14 +8431,14 @@ impl<'a> Checker<'a> {
         let reader = one || !self.plain(e, env);
         let (rows, fails) = if reader { (self.rows_of(e, env), self.fails_of(e, env, false, &HashMap::new()).cls) } else { Default::default() };
         let actions = self.sorted_parts(Some((e, env)));
-        Plan::Leaf(e, crate::signature::Res::Leaf { reader, rows: rows.into_iter().collect(), fails: fails.into_iter().collect(), actions })
+        Plan::Leaf(e.id(), crate::signature::Res::Leaf { reader, rows: rows.into_iter().collect(), fails: fails.into_iter().collect(), actions })
     }
     fn plan(&mut self, e: &'a Expr, env: EId, own: &HashSet<&'a str>, seen: &mut Vec<&'a str>) -> Plan {
         let (o, key) = match &e.k {
             ExprKind::Id(n) => {
                 let s = self.lookup(env, n);
                 if s.is_some_and(|s| self.syms[s].kind == SymKind::Action) {
-                    return Plan::Io(e);
+                    return Plan::Io(e.id());
                 }
                 let v = if own.contains(n.as_str()) && !seen.contains(&n.as_str()) { s.and_then(|s| self.syms[s].val) } else { None };
                 let Some((ve, venv)) = v else { return self.plan_leaf(e, env, false) };
@@ -8459,7 +8471,7 @@ impl<'a> Checker<'a> {
                 let mut out = vec![];
                 for f in fields {
                     match f {
-                        Field::Kv { key, v } if !key.is_empty() && key != "__proto__" && key.chars().all(|c| c.is_ascii_alphanumeric() || "_$-".contains(c)) && !fields.iter().any(|g| matches!(g, Field::Kv { key: k, v: w } if k == key && !std::ptr::eq(v, w))) => out.push((key, v)),
+                        Field::Kv { key, v } if !key.is_empty() && key != "__proto__" && key.chars().all(|c| c.is_ascii_alphanumeric() || "_$-".contains(c)) && !fields.iter().any(|g| matches!(g, Field::Kv { key: k, v: w } if k == key && v.id() != w.id())) => out.push((key, v)),
                         _ => return self.plan_leaf(e, env, false),
                     }
                 }
@@ -8608,18 +8620,18 @@ impl<'a> Checker<'a> {
     fn expr_k(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
         match &e.k {
             ExprKind::Lit(_) => {}
-            ExprKind::Id(name) if self.value_ids.contains(&(e as *const Expr)) => self.escape_comp(name, env),
+            ExprKind::Id(name) if self.value_ids.contains(&(e.id())) => self.escape_comp(name, env),
             ExprKind::Id(name) => {
                 self.escape_comp(name, env);
                 let s = self.resolve(name, env, ctx);
                 if let Some(s) = s {
                     self.draft_here(s, name);
                     // MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else
-                    if self.syms[s].updater.is_some() && !self.updater_ok.contains(&(e as *const Expr)) {
+                    if self.syms[s].updater.is_some() && !self.updater_ok.contains(&(e.id())) {
                         self.err("DRAFT_ESCAPES", "MO-10i", format!("{name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, `setStore({name})` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one"));
                     }
                     // MO-10i: a function that hands its callback a draft is called by its own name, where the callback is written
-                    if !self.syms[s].drafts.is_empty() && !self.callee_ids.contains(&(e as *const Expr)) {
+                    if !self.syms[s].drafts.is_empty() && !self.callee_ids.contains(&(e.id())) {
                         self.err("DRAFT_ESCAPES", "MO-10i", format!("{name} hands its callback a library's draft: it is called by this name, with the callback written in the call (`{name}((d) => {{ … }})`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action"));
                     }
                     self.whole_use(e, env);
@@ -8653,7 +8665,7 @@ impl<'a> Checker<'a> {
                 }
                 let c = self.ctx_of(name, env);
                 if let Some((is_fn, _)) = c.and_then(|c| self.syms[c].ctx.as_ref()).and_then(|i| i.view.clone()) {
-                    if is_fn || self.shown_use != Some(e as *const Expr) {
+                    if is_fn || self.shown_use != Some(e.id()) {
                         let how = if is_fn { format!("`<use.{name} … />`") } else { format!("`{{use {name}}}`") };
                         self.err("VIEW_NOT_SHOWN", "RG-4c", format!("context {name} holds a view, and a view is only shown: {how} in a view, where it is made and owned — it is not read as a value, asked, kept, given on or provided again"));
                     }
@@ -8680,7 +8692,7 @@ impl<'a> Checker<'a> {
                 self.model.probe = save;
             }
             ExprKind::Un { e: x, .. } => {
-                self.whole_ok.insert(&**x as *const Expr); // `!q`, `typeof q`: no field of it is read
+                self.whole_ok.insert(x.id()); // `!q`, `typeof q`: no field of it is read
                 self.expr(x, env, ctx, None)
             }
             ExprKind::Spread(x) => self.expr(x, env, ctx, None),
@@ -8691,13 +8703,13 @@ impl<'a> Checker<'a> {
                     _ => false,
                 };
                 if named {
-                    self.whole_ok.insert(&**x as *const Expr);
+                    self.whole_ok.insert(x.id());
                 }
                 self.expr(x, env, ctx, None)
             }
             ExprKind::Await { e: inner, init, .. } => {
-                self.awaited.insert(&**inner as *const Expr);
-                if ctx.imperative && !self.stmt_awaits.contains(&(e as *const Expr)) {
+                self.awaited.insert(inner.id());
+                if ctx.imperative && !self.stmt_awaits.contains(&(e.id())) {
                     let sh = show(e);
                     self.err(
                         "AWAIT_IN_EXPRESSION",
@@ -8723,7 +8735,7 @@ impl<'a> Checker<'a> {
                 if self.draft_cbs.last().is_some() && self.draft_cbs.last() == self.fn_stack.last() {
                     self.err("DRAFT_ESCAPES", "MO-10i", "an `await` in a callback that is handed a library's draft: the callback ends when the library's call of it does, and what runs after the `await` would write a draft the library has taken back — await first, then call the setter with what was answered".into());
                 }
-                self.awaited_calls.insert(&**inner as *const Expr);
+                self.awaited_calls.insert(inner.id());
                 self.expr(inner, env, ctx, None);
                 if let Some(i) = init {
                     self.expr(i, env, ctx, None);
@@ -8736,7 +8748,7 @@ impl<'a> Checker<'a> {
                     self.set_value(inner, p, self.line);
                 }
                 self.comp("server", env, None, None, |c| c.stmts(body, inner, Ctx { server: true, ..Ctx::imperative() }));
-                if let Some(&sym) = self.server_exprs.get(&(e as *const Expr)) {
+                if let Some(&sym) = self.server_exprs.get(&(e.id())) {
                     self.syms[sym].server_rejects = Some(ServerRejects::Body { body, env: inner, cache: None });
                 }
             }
@@ -8767,16 +8779,16 @@ impl<'a> Checker<'a> {
             ExprKind::Bin { op, l, r } => {
                 // MO-10f: comparing a result, or testing it, reads no field of it
                 if matches!(op.as_str(), "==" | "!=" | "===" | "!==") {
-                    self.whole_ok.insert(&**l as *const Expr);
-                    self.whole_ok.insert(&**r as *const Expr);
+                    self.whole_ok.insert(l.id());
+                    self.whole_ok.insert(r.id());
                 } else if op == "&&" {
-                    self.whole_ok.insert(&**l as *const Expr);
+                    self.whole_ok.insert(l.id());
                 }
                 self.expr(l, env, ctx, None);
                 self.expr(r, env, ctx, None);
             }
             ExprKind::If { c, t, f } => {
-                self.whole_ok.insert(&**c as *const Expr);
+                self.whole_ok.insert(c.id());
                 self.expr(c, env, ctx, None);
                 self.expr(t, env, ctx, None);
                 self.expr(f, env, ctx, None);
@@ -8790,7 +8802,7 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Member { o, p, .. } => {
                 let _ = p;
-                self.whole_ok.insert(&**o as *const Expr);
+                self.whole_ok.insert(o.id());
                 self.held_member(e, env);
                 self.whole_use(e, env);
                 self.part_use(e, env);
@@ -8801,7 +8813,7 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Index { o, i, .. } => {
-                self.whole_ok.insert(&**o as *const Expr);
+                self.whole_ok.insert(o.id());
                 self.held_member(e, env);
                 self.whole_use(e, env);
                 self.part_use(e, env);
@@ -8814,7 +8826,7 @@ impl<'a> Checker<'a> {
             ExprKind::Arr(items) => {
                 for x in items {
                     if matches!(x.k, ExprKind::Fn { stmts: Some(_), .. }) {
-                        self.callback_fns.insert(x as *const Expr);
+                        self.callback_fns.insert(x.id());
                     }
                 }
                 for x in items {
@@ -8825,7 +8837,7 @@ impl<'a> Checker<'a> {
                 for f in fields {
                     if let Field::Kv { v, .. } = f {
                         if matches!(v.k, ExprKind::Fn { stmts: Some(_), .. }) {
-                            self.callback_fns.insert(v as *const Expr);
+                            self.callback_fns.insert(v.id());
                         }
                     }
                 }
@@ -8903,7 +8915,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 // …and one that answers a promise starts work: not awaited, nothing waits for it and the view reads a promise
-                if !ctx.imperative && !self.awaited.contains(&(e as *const Expr)) && !self.void_method(f, env) && self.promise_method(f, env) {
+                if !ctx.imperative && !self.awaited.contains(&(e.id())) && !self.void_method(f, env) && self.promise_method(f, env) {
                     if ctx.in_fn {
                         self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (its declaration says it answers a promise: calling it starts work); a fn is pure by definition", show(f)));
                     } else {
@@ -8983,7 +8995,7 @@ impl<'a> Checker<'a> {
                             self.err(code, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                         }
                     }
-                    if side == Some(Side::Client) && !ctx.imperative && !ctx.server && !self.awaited_calls.contains(&(e as *const Expr)) {
+                    if side == Some(Side::Client) && !ctx.imperative && !ctx.server && !self.awaited_calls.contains(&(e.id())) {
                         self.err(
                             "CLIENT_NOT_AWAITED",
                             "SF-5b",
@@ -8992,7 +9004,7 @@ impl<'a> Checker<'a> {
                     }
                     // MO-8l: of a draft, where nothing owns the call, for what the row itself says the call makes
                     let refused = match s.filter(|&s| self.syms[s].generated.is_some() && ctx.imperative) {
-                        Some(s) => self.syms[s].makes && !self.ref_calls.contains(&(e as *const Expr)),
+                        Some(s) => self.syms[s].makes && !self.ref_calls.contains(&(e.id())),
                         None => kind == Some(SymKind::Fn) && instantiating,
                     };
                     if refused {
@@ -9041,14 +9053,14 @@ impl<'a> Checker<'a> {
             ExprKind::Fn { params, body, stmts, .. } => {
                 let region = self.reg(env);
                 let inner = self.env(Some(env), region);
-                let drafts = self.draft_fns.get(&(e as *const Expr)).cloned().unwrap_or_default();
-                let srcs = self.fn_srcs.get(&(e as *const Expr)).cloned().unwrap_or_default();
+                let drafts = self.draft_fns.get(&(e.id())).cloned().unwrap_or_default();
+                let srcs = self.fn_srcs.get(&(e.id())).cloned().unwrap_or_default();
                 for (j, p) in params.iter().enumerate() {
                     self.set_value(inner, p, self.line);
                     let s = self.envs[inner].vars[p.as_str()];
                     // MO-10k: what the parameter may be given
                     self.syms[s].srcs = srcs.clone();
-                    self.syms[s].of_fn = Some(e as *const Expr);
+                    self.syms[s].of_fn = Some(e.id());
                     if drafts.contains(&j) {
                         // MO-10i
                         self.syms[s].js_draft = true;
@@ -9056,7 +9068,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 // W2: an item of what a calling method runs over
-                let item = self.item_of.get(&(e as *const Expr)).copied();
+                let item = self.item_of.get(&(e.id())).copied();
                 if let Some((k, over, oenv)) = item {
                     // (it holds what an item of the list holds: read once every write is known)
                     if let Some(p) = params.get(k) {
@@ -9065,7 +9077,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 // R-io-3d: …and what the call it is written in may hand its other parameters
-                if let Some((only, srcs)) = self.handed_of.get(&(e as *const Expr)).cloned() {
+                if let Some((only, srcs)) = self.handed_of.get(&(e.id())).cloned() {
                     for (j, q) in params.iter().enumerate() {
                         if !item.is_some_and(|(k, _, _)| k == j) && only.is_none_or(|o| o == j) {
                             let s = self.envs[inner].vars[q.as_str()];
@@ -9074,7 +9086,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if let Some(ss) = stmts {
-                    if !ctx.imperative && !self.callback_fns.contains(&(e as *const Expr)) {
+                    if !ctx.imperative && !self.callback_fns.contains(&(e.id())) {
                         self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)".into());
                         return;
                     }
@@ -9291,7 +9303,7 @@ impl<'a> Checker<'a> {
             if let StmtKind::Let { e, .. } | StmtKind::Expr(e) = &s.k {
                 let t = if let ExprKind::Catch { e: inner, .. } = &e.k { &**inner } else { e };
                 if let ExprKind::Await { .. } = &t.k {
-                    self.stmt_awaits.insert(t as *const Expr);
+                    self.stmt_awaits.insert(t.id());
                 }
             }
             match &s.k {
@@ -9352,7 +9364,7 @@ impl<'a> Checker<'a> {
                     // W-1a: a functional write's function is given the slot's value: it answers the next one, and does
                     // not change the one it is given
                     if matches!(e.k, ExprKind::Fn { .. }) && target.path.is_empty() && self.lookup(env, &target.name).is_some_and(|t| self.syms[t].kind == SymKind::Source) {
-                        self.write_fns.insert(e as *const Expr, (target.name.clone(), env));
+                        self.write_fns.insert(e.id(), (target.name.clone(), env));
                     }
                     let op = if matches!(&s.k, StmtKind::Optimistic { .. }) { "optimistic" } else { "write" };
                     if ctx.server {
@@ -9401,7 +9413,7 @@ impl<'a> Checker<'a> {
                             self.draft_here(tsym.unwrap(), &target.name);
                             // W-6: an updater is applied in place, as this statement
                             if matches!(&e.k, ExprKind::Fn { params, stmts: None, .. } if params.len() == 1) {
-                                self.updaters.insert(e as *const Expr);
+                                self.updaters.insert(e.id());
                             }
                             for p in &target.path {
                                 if let PathSeg::Expr(x) = p {
@@ -9525,7 +9537,7 @@ impl<'a> Checker<'a> {
                     self.run_checks(body, env, true, &[], false);
                 }
                 StmtKind::Sif { c, t, f } => {
-                    self.whole_ok.insert(c as *const Expr); // MO-10f: a condition reads no field
+                    self.whole_ok.insert(c.id()); // MO-10f: a condition reads no field
                     self.expr(c, env, ctx, None);
                     self.stmts(t, env, ctx);
                     self.stmts(f, env, ctx);
@@ -10000,8 +10012,8 @@ impl<'a> Checker<'a> {
                     }
                 }
                 MarkupKind::Read(e) => {
-                    self.read_env.insert(m as *const Markup as usize, env);
-                    let was = std::mem::replace(&mut self.shown_use, matches!(e.k, ExprKind::Use(_)).then_some(e as *const Expr));
+                    self.read_env.insert(m.id(), env);
+                    let was = std::mem::replace(&mut self.shown_use, matches!(e.k, ExprKind::Use(_)).then_some(e.id()));
                     self.comp("reader", env, None, Some("{…}".into()), |c| c.expr(e, env, Ctx::reactive(), None));
                     self.shown_use = was;
                     self.keep(e, env);
@@ -10010,7 +10022,7 @@ impl<'a> Checker<'a> {
                 MarkupKind::El { tag, attrs, children } => {
                     for a in attrs.iter().filter(|a| a.name == "ref") {
                         let made = if let ExprKind::Arr(xs) = &a.e.k { &xs[..] } else { std::slice::from_ref(&a.e) };
-                        self.ref_calls.extend(made.iter().map(|e| e as *const Expr));
+                        self.ref_calls.extend(made.iter().map(|e| e.id()));
                     }
                     if is_upper_tag(tag) {
                         let s = self.lookup(env, tag);
@@ -10036,7 +10048,7 @@ impl<'a> Checker<'a> {
                                     ph.iter().any(|(q, qh, qf)| *q == format!("{}.{p}", a.name) && (*qh || !holds) && fails.iter().all(|c| qf.contains(c) || qf.iter().any(|x| x == "Error")))
                                 });
                                 if covered {
-                                    self.whole_ok.insert(&a.e as *const Expr);
+                                    self.whole_ok.insert(a.e.id());
                                 }
                             }
                         }
@@ -10045,7 +10057,7 @@ impl<'a> Checker<'a> {
                             let held: Vec<&'a Attr> = attrs.iter().filter(|a| sig.props.get(&a.name).is_some_and(|p| p.components)).collect();
                             for a in held {
                                 if let Some(t) = self.named_lit_at(&a.e, env) {
-                                    self.named_lits[&t].sites.insert(&a.e as *const Expr);
+                                    self.named_lits[&t].sites.insert(a.e.id());
                                 }
                             }
                         }
@@ -10114,7 +10126,7 @@ impl<'a> Checker<'a> {
                                         self.err("VIEW_FN_MISPLACED", "MO-11k", format!("<{}> declares no render prop {} (a prop typed as a function giving a View)", tag, p));
                                     }
                                     // reported once; its body is still checked
-                                    self.view_fns.insert(x as *const Markup);
+                                    self.view_fns.insert(x.id());
                                 }
                             }
                             if renders.contains("children") {
@@ -10127,7 +10139,7 @@ impl<'a> Checker<'a> {
                                 }
                                 for x in real {
                                     if matches!(x.kind, MarkupKind::Mview { .. }) {
-                                        self.view_fns.insert(x as *const Markup);
+                                        self.view_fns.insert(x.id());
                                     }
                                 }
                             }
@@ -10144,8 +10156,8 @@ impl<'a> Checker<'a> {
                                     self.expects_view(tag, None);
                                 }
                                 if let Some((x, n)) = one {
-                                    self.view_fns.insert(x as *const Markup);
-                                    self.view_for.insert(x as *const Markup, (s0, "children".into()));
+                                    self.view_fns.insert(x.id());
+                                    self.view_for.insert(x.id(), (s0, "children".into()));
                                     if n > 1 {
                                         self.expects_view(tag, None);
                                     }
@@ -10163,7 +10175,7 @@ impl<'a> Checker<'a> {
                                 if params.len() > 1 {
                                     self.expects_view(tag, Some(p));
                                 }
-                                self.view_for.insert(x as *const Markup, (s0, p.clone()));
+                                self.view_for.insert(x.id(), (s0, p.clone()));
                                 let at = self.region(Some(region), "children", false, Some(tag.clone()));
                                 self.regions[at].kids = Some((cr, region));
                                 self.regions[at].kids_view = Some(p.clone());
@@ -10240,7 +10252,7 @@ impl<'a> Checker<'a> {
                     self.markup(children, env, false);
                 }
                 MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
-                    self.whole_ok.insert(c as *const Expr); // MO-10f: a condition reads no field
+                    self.whole_ok.insert(c.id()); // MO-10f: a condition reads no field
                     self.comp("reader", env, None, Some("if".into()), |cc| cc.expr(c, env, Ctx::reactive(), None));
                     self.keep(c, env);
                     self.readers.push(ReaderRec { region, e: c, env, line: self.line });
@@ -10260,18 +10272,18 @@ impl<'a> Checker<'a> {
                 }
                 MarkupKind::Mview { params, decls, body, .. } => {
                     // MO-11k: a render prop's body, owned where the component calls it
-                    if !self.view_fns.contains(&(m as *const Markup)) {
+                    if !self.view_fns.contains(&(m.id())) {
                         self.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is the only child of a component that takes one: a JS component whose declaration types `children` as a function giving a View, or an .rx component that shows its `children`, typed so, as `<props.children … />` (a named one, `view cell (s) { … }`, its `cell`)".into());
                         continue;
                     }
                     let r = self.region(Some(region), "for", false, None);
                     let inner = self.env(Some(env), r);
-                    if let Some(t) = self.view_for.get(&(m as *const Markup)).cloned().and_then(|(s, f)| self.shown_by(s).get(&f).and_then(|x| x.param.clone())) {
+                    if let Some(t) = self.view_for.get(&(m.id())).cloned().and_then(|(s, f)| self.shown_by(s).get(&f).and_then(|x| x.param.clone())) {
                         self.props_ty.insert(r, field_rows(&t).0);
                     }
                     for p in params {
                         // what the component passes: a value per call, or the view's props (RG-4c)
-                        let host = self.view_for.get(&(m as *const Markup)).cloned();
+                        let host = self.view_for.get(&(m.id())).cloned();
                         let mut vp = Sym::new(if host.is_some() { SymKind::Props } else { SymKind::Value }, p, r, self.line);
                         vp.handed = host.is_none();
                         vp.view_of = host;
@@ -10418,7 +10430,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 MarkupKind::Read(e) => {
-                    if let Some(fs) = self.view_places.get(&(m as *const Markup as usize)) {
+                    if let Some(fs) = self.view_places.get(&(m.id())) {
                         for f in fs {
                             if f == "children" {
                                 sh.children_at.push(anc.to_vec());
@@ -10440,7 +10452,7 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     if is_upper_tag(tag) {
-                        self.cur_el = m as *const Markup as usize;
+                        self.cur_el = Some(m.id());
                         self.shape_app(tag, attrs, children, &[], env, anc, scoped, sh, roots);
                         continue;
                     }
@@ -10503,9 +10515,9 @@ impl<'a> Checker<'a> {
     /// one a context holds, nor a field of the props or of a view's parameter that is declared a view or whose type is
     /// not read. `ref/src/check.ts` `showsText`.
     fn shows_text(&mut self, m: &Markup, e: &Expr, env: EId) -> bool {
-        let env = self.read_env.get(&(m as *const Markup as usize)).copied().unwrap_or(env);
+        let env = self.read_env.get(&(m.id())).copied().unwrap_or(env);
         self.ensure_places(env);
-        if self.view_places.contains_key(&(m as *const Markup as usize)) || self.reads_children(e, env) || self.view_shown(e, env).is_some() {
+        if self.view_places.contains_key(&(m.id())) || self.reads_children(e, env) || self.view_shown(e, env).is_some() {
             return false;
         }
         // L7 (2026-11-26): a call of JavaScript its declaration says answers a view is no text, as a JS component is not
@@ -10549,7 +10561,7 @@ impl<'a> Checker<'a> {
     /// SV-7d: every element, text and component root of a view against the elements open above it.
     /// MO-11c: the components passed to a JS component's `Component` props (by attribute index) — each checked as applied,
     /// with no arguments, among the application's children (DV-24).
-    fn component_values(&self, tag: &str, attrs: &'a [Attr], env: EId) -> Vec<(Option<usize>, VTree, *const Expr)> {
+    fn component_values(&self, tag: &str, attrs: &'a [Attr], env: EId) -> Vec<(Option<usize>, VTree, NodeId)> {
         let Some(sig) = self.lookup(env, tag).and_then(|s| self.syms[s].comp_region).and_then(|r| self.regions[r].sig.as_ref()) else { return vec![] };
         // MO-11t: and the components given by name to its props typed `View`, each applied there with no arguments
         let views = self.lookup(env, tag).and_then(|s| self.syms[s].comp_region).and_then(|r| self.view_props.get(&r));
@@ -10559,7 +10571,7 @@ impl<'a> Checker<'a> {
             let prop = sig.props.get(&a.name);
             if (prop.is_some_and(|p| p.component) || views.is_some_and(|v| v.contains(&a.name))) && is_comp(&a.e) {
                 if let ExprKind::Id(n) = &a.e.k {
-                    out.push((Some(i), VTree { tag: n.clone(), at: 0, kids: vec![] }, &a.e as *const Expr));
+                    out.push((Some(i), VTree { tag: n.clone(), at: 0, kids: vec![] }, a.e.id()));
                 }
                 continue;
             }
@@ -10578,9 +10590,9 @@ impl<'a> Checker<'a> {
             if !matches!(a.e.k, ExprKind::Rec(_) | ExprKind::Arr(_)) {
                 continue;
             }
-            fn walk(e: &Expr, is_comp: &dyn Fn(&Expr) -> bool, out: &mut Vec<(Option<usize>, VTree, *const Expr)>) {
+            fn walk(e: &Expr, is_comp: &dyn Fn(&Expr) -> bool, out: &mut Vec<(Option<usize>, VTree, NodeId)>) {
                 match &e.k {
-                    ExprKind::Id(n) if is_comp(e) => out.push((None, VTree { tag: n.clone(), at: 0, kids: vec![] }, e as *const Expr)),
+                    ExprKind::Id(n) if is_comp(e) => out.push((None, VTree { tag: n.clone(), at: 0, kids: vec![] }, e.id())),
                     ExprKind::Rec(fields) => {
                         for f in fields {
                             if let Field::Kv { v, .. } = f {
@@ -10658,8 +10670,8 @@ impl<'a> Checker<'a> {
             match &e.k {
                 ExprKind::Id(n) => {
                     // a value is applied by its tag, so it is capitalised as one
-                    if is_upper_tag(n) && c.lookup(env, n).is_some_and(|t| c.syms[t].kind == SymKind::Comp) && !(any && c.value_ids.contains(&(e as *const Expr))) {
-                        c.value_ids.insert(e as *const Expr);
+                    if is_upper_tag(n) && c.lookup(env, n).is_some_and(|t| c.syms[t].kind == SymKind::Comp) && !(any && c.value_ids.contains(&(e.id()))) {
+                        c.value_ids.insert(e.id());
                         out.push(n.clone());
                     }
                 }
@@ -10840,7 +10852,7 @@ impl<'a> Checker<'a> {
         fn walk<'a>(c: &Checker<'a>, e: &'a Expr, fenv: EId, nests: &Option<(String, String)>) -> Vec<VTree> {
             let value = |e: &Expr| -> Option<(String, usize)> {
                 match &e.k {
-                    ExprKind::Id(n) if c.value_ids.contains(&(e as *const Expr)) => Some((n.clone(), e.span.start as usize)),
+                    ExprKind::Id(n) if c.value_ids.contains(&(e.id())) => Some((n.clone(), e.span.start as usize)),
                     _ => None,
                 }
             };
@@ -11036,7 +11048,7 @@ impl<'a> Checker<'a> {
         }
         // a view given on as an argument: where that component shows it
         for a in attrs {
-            let Some(fs) = self.view_places.get(&(a as *const Attr as usize)).cloned() else { continue };
+            let Some(fs) = self.view_places.get(&(a.id())).cloned() else { continue };
             for f in &fs {
                 // … or by a spread, under its own name
                 let to = if a.name == "..." { f.as_str() } else { a.name.as_str() };
@@ -11055,7 +11067,7 @@ impl<'a> Checker<'a> {
             }
         }
         // … or as content, to a component that provides it to a context
-        if let Some(fs) = self.view_places.get(&el).cloned() {
+        if let Some(fs) = el.and_then(|el| self.view_places.get(&el)).cloned() {
             for f in &fs {
                 for at in &ss.children_at {
                     if carried_by(at).is_some() {
@@ -11086,7 +11098,7 @@ impl<'a> Checker<'a> {
             if let Some(f) = &c.own {
                 put_at(sh, f, at.to_vec());
             } else if let Some((ms, env)) = &c.content {
-                let id = ms.first().map(|m| *m as *const Markup as usize).unwrap_or(0);
+                let id = ms.first().map(|m| m.id());
                 let d = self.sh_depth.get(&id).copied().unwrap_or(0);
                 if d < 2 {
                     // what was placed here once in this state (these ancestors, these providers around, these views under way) is placed
@@ -11129,7 +11141,7 @@ impl<'a> Checker<'a> {
                         let Some(s) = self.lookup(env, tag).filter(|s| self.syms[*s].kind == SymKind::Comp) else { continue };
                         let ss = self.shape(s);
                         let takes = self.shown_by(s);
-                        let cs = self.carriers_of(m as *const Markup as usize, attrs, children, s, &ss, env);
+                        let cs = self.carriers_of(Some(m.id()), attrs, children, s, &ss, env);
                         let kept = self.sh_carried.len();
                         self.sh_carried.extend(cs);
                         for (k, chains) in &ss.views_at {
@@ -11201,7 +11213,7 @@ impl<'a> Checker<'a> {
                 let why = misnested(anc, "#text");
                 self.report_content(anc, "the text a context is given".into(), why);
             } else if let Some((ms, env)) = &c.content {
-                let id = ms.first().map(|m| *m as *const Markup as usize).unwrap_or(0);
+                let id = ms.first().map(|m| m.id());
                 let d = self.cc_depth.get(&id).copied().unwrap_or(0);
                 if d < 2 {
                     // what was placed here once, under these ancestors and these providers, is placed: nested providers of
@@ -11236,7 +11248,7 @@ impl<'a> Checker<'a> {
     /// RG-4c: what an application gives to the props its component provides to a context that holds a view (the
     /// component's shape says `f-at … use:<key>`): each is shown wherever that context is shown beneath. `own`: a view of
     /// the component being walked, given on (`view_places`); `content`: markup written here; `text`: a value.
-    fn carriers_of(&mut self, el: usize, attrs: &'a [Attr], children: &'a [Markup], s: SId, ss: &Shape, env: EId) -> Vec<Carrier<'a>> {
+    fn carriers_of(&mut self, el: Option<NodeId>, attrs: &'a [Attr], children: &'a [Markup], s: SId, ss: &Shape, env: EId) -> Vec<Carrier<'a>> {
         let mut todo: Vec<(String, String)> = vec![];
         for ch in &ss.children_at {
             if let Some(k) = carried_by(ch) {
@@ -11270,7 +11282,7 @@ impl<'a> Checker<'a> {
             if f == "children" {
                 let content: Vec<&'a Markup> = children.iter().filter(|x| !matches!(&x.kind, MarkupKind::Mview { prop: Some(p), .. } if takes.contains_key(p)) && !matches!(&x.kind, MarkupKind::Text(t) if js_trim(t).is_empty())).collect();
                 if !content.is_empty() {
-                    if !given(self.view_places.get(&el), &mut out) {
+                    if !given(el.and_then(|el| self.view_places.get(&el)), &mut out) {
                         out.push(Carrier { key: key.clone(), own: None, content: Some((content, env)), text: false });
                     }
                     continue;
@@ -11281,7 +11293,7 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 if let Some(a) = attrs.iter().rev().find(|a| a.name == f || a.name == "...").filter(|a| a.name == f) {
-                    if !given(self.view_places.get(&(a as *const Attr as usize)), &mut out) {
+                    if !given(self.view_places.get(&(a.id())), &mut out) {
                         out.push(Carrier { key: key.clone(), own: None, content: None, text: true });
                     }
                     continue;
@@ -11289,7 +11301,7 @@ impl<'a> Checker<'a> {
             }
             // a spread gives it on under its own name
             for a in attrs {
-                if a.name == "..." && self.view_places.get(&(a as *const Attr as usize)).is_some_and(|fs| fs.iter().any(|x| *x == f)) {
+                if a.name == "..." && self.view_places.get(&(a.id())).is_some_and(|fs| fs.iter().any(|x| *x == f)) {
                     out.push(own(&f));
                 }
             }
@@ -11328,7 +11340,7 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     if is_upper_tag(tag) {
-                        self.cur_el = m as *const Markup as usize;
+                        self.cur_el = Some(m.id());
                         self.content_app(tag, attrs, children, &[], m.line, env, anc);
                         continue;
                     }
@@ -11385,12 +11397,12 @@ impl<'a> Checker<'a> {
         let mut hs: Vec<(&'a [Attr], &'a Expr, EId, RId, i64, String, Option<RId>)> = self.handlers.iter().map(|h| (h.attrs, h.h, h.env, h.region, h.line, h.what.clone(), None)).collect();
         hs.extend(self.comp_handlers.iter().map(|h| (h.attrs, h.h, h.env, h.region, h.line, h.what.clone(), h.comp)));
         let mut absent_memo: HashMap<SId, bool> = HashMap::new();
-        let mut done: HashSet<*const Expr> = HashSet::new();
+        let mut done = IdSet::default();
         // values that can be absent or fail: what a value another reads takes its absence or failure from
         let risky: Vec<SId> = (0..self.syms.len()).filter(|&t| matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source)).collect();
         let risky: Vec<SId> = risky.into_iter().filter(|&t| self.absent(t, &mut HashMap::new(), &mut HashSet::new()) || (self.syms[t].fails_t.is_some() && !self.sym_fails(t).cls.is_empty())).collect();
         for (attrs, h, env, region, line, what, comp) in hs {
-            if !done.insert(h as *const Expr) {
+            if !done.insert(h.id()) {
                 continue;
             }
             if comp.is_none() {
@@ -11585,9 +11597,9 @@ impl<'a> Checker<'a> {
     fn guess_while_loading(&mut self) {
         let hs: Vec<(&'a [Attr], &'a [Markup], &'a Expr, EId, RId, i64, String)> = self.handlers.iter().map(|h| (h.attrs, h.kids, h.h, h.env, h.region, h.line, h.what.clone())).collect();
         let acts: Vec<(String, i64, &'a [Stmt], EId)> = self.actions.iter().map(|a| (a.name.clone(), a.line, a.body, a.env)).collect();
-        let mut done: HashSet<*const Expr> = HashSet::new();
+        let mut done = IdSet::default();
         for (attrs, kids, h, env, region, line, what) in hs {
-            if !done.insert(h as *const Expr) {
+            if !done.insert(h.id()) {
                 continue;
             }
             // a form submits only through its buttons: disabled submit buttons block it (HTML implicit submission)
@@ -11801,11 +11813,11 @@ impl<'a> Checker<'a> {
                 }
             }
             for rd in self.readers.iter().chain(self.effect_ins.iter()) {
-                if self.inside(rd.region, lo.region) || std::ptr::eq(rd.e, lo.e) || self.regions[rd.region].component != self.regions[lo.region].component || rearmed(rd.region) {
+                if self.inside(rd.region, lo.region) || rd.e.id() == lo.e.id() || self.regions[rd.region].component != self.regions[lo.region].component || rearmed(rd.region) {
                     continue;
                 }
                 // 2026-11-27 (the apps hunt): a sibling region's own `on` over the same key re-arms it with the same change
-                if self.load_ons.iter().enumerate().any(|(oi, o)| oi != li && std::ptr::eq(rd.e, o.e) && all_keys[oi].iter().any(|k| keys.contains(k))) {
+                if self.load_ons.iter().enumerate().any(|(oi, o)| oi != li && rd.e.id() == o.e.id() && all_keys[oi].iter().any(|k| keys.contains(k))) {
                     continue;
                 }
                 let held = self.held_reads(rd.e, rd.env);
@@ -12271,7 +12283,7 @@ impl<'a> Checker<'a> {
         let f = self.fails_of(e, env, false, &HashMap::new());
         self.use_busy = from;
         if let Some(FailsT::Expr { e: e2, cache, busy, .. }) = &mut self.syms[s].fails_t {
-            if std::ptr::eq(*e2, e) {
+            if e2.id() == e.id() {
                 *busy = false;
                 *cache = Some(f.clone());
             }

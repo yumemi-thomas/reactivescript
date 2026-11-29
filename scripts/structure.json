@@ -27,7 +27,7 @@
   },
   "sizes": {
     "app.rs": 230,
-    "ast.rs": 1403,
+    "ast.rs": 1528,
     "awaits.rs": 252,
     "check.rs": 14424,
     "content.rs": 163,

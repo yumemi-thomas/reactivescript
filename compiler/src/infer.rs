@@ -4,6 +4,7 @@
 //! after an `await` computed from the same source as read before it (STALE_WRITE_BACK, AC-1e). Solid sees none of them:
 //! a TypeScript body's promises and reads are not visible to it, which is why it asks for `action(function* …)` and lets
 //! a stale read or a lost update through.
+use crate::ast::{IdSet, NodeId};
 
 use crate::ast::{Expr, ExprKind, Field, Lit, PathSeg, Stmt, StmtKind, TplPart};
 use indexmap::{IndexMap, IndexSet};
@@ -71,7 +72,7 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
         guess: Option<Trigger>,
         write: bool,
         wait: bool,
-        seen: HashSet<*const Expr>,
+        seen: IdSet,
         _p: std::marker::PhantomData<&'a ()>,
     }
     fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S<'a>) {
@@ -89,7 +90,7 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
                 _ => None,
             };
             if let Some(c) = called {
-                if st.seen.insert(c as *const Expr) {
+                if st.seen.insert(c.id()) {
                     go(fn_parts(c).1, &local, st);
                 }
             }
@@ -128,7 +129,7 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
             }
         }
     }
-    let mut st = S { guess: None, write: false, wait: false, seen: HashSet::new(), _p: std::marker::PhantomData };
+    let mut st = S { guess: None, write: false, wait: false, seen: Default::default(), _p: std::marker::PhantomData };
     go(stmts, &IndexMap::new(), &mut st);
     st.guess.or(if st.write && st.wait { Some(Trigger::WriteAwait) } else { None })
 }
@@ -151,7 +152,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
         late: Option<(String, u32, String)>,
         awaited: Option<String>,
         starts: bool,
-        seen: HashSet<*const Expr>,
+        seen: IdSet,
     }
     /// a call written in an expression, outside the closures it makes, of anything but a hook of the language
     fn calls(n: crate::ast::Node, hook: &dyn Fn(&str) -> bool) -> bool {
@@ -186,7 +187,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
                 _ => None,
             };
             if let Some(c) = called {
-                if st.seen.insert(c as *const Expr) {
+                if st.seen.insert(c.id()) {
                     go(fn_parts(c).1, &local, st, hook);
                 }
                 continue;
@@ -243,7 +244,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
             }
         }
     }
-    let mut st = S { first: None, late: None, awaited: None, starts: false, seen: HashSet::new() };
+    let mut st = S { first: None, late: None, awaited: None, starts: false, seen: Default::default() };
     go(stmts, &IndexMap::new(), &mut st, hook);
     GuessFacts { holdless: if st.starts { None } else { st.first.clone() }, late: st.late }
 }
@@ -302,7 +303,7 @@ pub struct RunOpts<'o> {
 /// call runs the closure's statements in this run), not other closures and not an inline `action { … }` (its own run,
 /// launched as a call of a declared action is: what it holds is AC-1h's); with its statement's line.
 pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut HashSet<*const Expr>) -> Option<(&'static str, u32)> {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut IdSet) -> Option<(&'static str, u32)> {
         let mut local = cl.clone();
         for s in ss {
             if let Some(c) = closure_of(s) {
@@ -318,7 +319,7 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
                 _ => None,
             };
             if let Some(c) = called {
-                if seen.insert(c as *const Expr) {
+                if seen.insert(c.id()) {
                     if let Some((w, at)) = go(fn_parts(c).1, &local, seen) {
                         return Some((w, if s.line > 0 { s.line } else { at }));
                     }
@@ -351,7 +352,7 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
         }
         None
     }
-    go(ss, &IndexMap::new(), &mut HashSet::new())
+    go(ss, &IndexMap::new(), &mut IdSet::default())
 }
 /// AC-1h, AC-1 (D-7): the action a run launches whose change outlasts the call — so the run's own writes join that change
 /// and are held with it: a call by name of an action `outlasting` says outlasts (a declared one that waits, or one that
@@ -375,7 +376,7 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
         }
         crate::ast::children(n, true).into_iter().find_map(|c| call_in(c, out))
     }
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, acts: &HashSet<String>, seen: &mut HashSet<*const Expr>, outer: &dyn Fn(&str) -> bool) -> Option<String> {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, acts: &HashSet<String>, seen: &mut IdSet, outer: &dyn Fn(&str) -> bool) -> Option<String> {
         let mut local = cl.clone();
         let mut acts = acts.clone();
         let lets: HashSet<&str> = ss.iter().filter_map(|s| match &s.k {
@@ -405,7 +406,7 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
                 _ => None,
             };
             if let Some(c) = called {
-                if seen.insert(c as *const Expr) {
+                if seen.insert(c.id()) {
                     if let Some(r) = go(fn_parts(c).1, &local, &acts, seen, outer) {
                         return Some(r);
                     }
@@ -445,7 +446,7 @@ pub fn action_joins(ss: &[Stmt], outlasting: &dyn Fn(&str) -> bool) -> Option<St
         }
         None
     }
-    go(ss, &IndexMap::new(), &HashSet::new(), &mut HashSet::new(), outlasting)
+    go(ss, &IndexMap::new(), &HashSet::new(), &mut IdSet::default(), outlasting)
 }
 /// AC-1h: whether an action's change can outlast its call — its body (not a closure's) awaits, re-asks, or declares `affects`,
 /// in a branch, a `try` or a loop's body (a loop's was missed until 2026-11-26).
@@ -578,7 +579,7 @@ impl<'o> Walker<'o> {
             self.out.push(Finding { code, name, via, at });
         }
     }
-    fn read<'a>(&mut self, e: &'a Expr, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[*const Expr]) {
+    fn read<'a>(&mut self, e: &'a Expr, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[NodeId]) {
         let mut path: Path = vec![];
         let mut x = e;
         loop {
@@ -614,7 +615,7 @@ impl<'o> Walker<'o> {
             }
             return;
         }
-        if !std::ptr::eq(x, e) {
+        if x.id() != e.id() {
             self.read(x, st, sh, local, depth);
             return;
         }
@@ -643,14 +644,14 @@ impl<'o> Walker<'o> {
                     }
                 }
                 if let Some(c) = c {
-                    if !depth.contains(&(c as *const Expr)) {
+                    if !depth.contains(&(c.id())) {
                         let (params, body) = fn_parts(c);
                         let mut inner = sh.clone();
                         for p in params {
                             inner.insert(p.clone());
                         }
                         let mut d = depth.to_vec();
-                        d.push(c as *const Expr);
+                        d.push(c.id());
                         let after = self.walk(body, alive(st), &inner, local, &d);
                         st.written = after.written;
                         st.held = after.held;
@@ -742,7 +743,7 @@ impl<'o> Walker<'o> {
             }
             _ => {}
         }
-        if !std::ptr::eq(x, e) {
+        if x.id() != e.id() {
             self.deps(x, st, sh, out);
             return;
         }
@@ -791,7 +792,7 @@ impl<'o> Walker<'o> {
             }
         }
     }
-    fn walk<'a>(&mut self, ss: &'a [Stmt], mut st: State, shadow: &IndexSet<String>, cl: &Closures<'a>, depth: &[*const Expr]) -> State {
+    fn walk<'a>(&mut self, ss: &'a [Stmt], mut st: State, shadow: &IndexSet<String>, cl: &Closures<'a>, depth: &[NodeId]) -> State {
         let mut sh = shadow.clone();
         let mut local = cl.clone();
         for s in ss {
@@ -957,7 +958,7 @@ pub fn own_next_writes(stmts: &[Stmt], bound: &[String], opts: &RunOpts) -> Vec<
     run_walk(stmts, false, bound, false, opts, Some(vec![])).1.unwrap_or_default()
 }
 fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts: &RunOpts, collect: Option<Vec<String>>) -> (Vec<Finding>, Option<Vec<String>>) {
-    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: HashSet::new(), next_at: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect };
+    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect };
     let sh: IndexSet<String> = bound.iter().cloned().collect();
     let mut taint: IndexMap<String, Vec<Dep>> = IndexMap::new();
     for (i, p) in bound.iter().enumerate() {
@@ -1003,7 +1004,7 @@ pub fn expr_deps(e: &Expr, out: &mut Vec<(String, Vec<String>)>) {
         ExprKind::Use(_) => return,
         _ => {}
     }
-    if !std::ptr::eq(x, e) {
+    if x.id() != e.id() {
         expr_deps(x, out);
         return;
     }
