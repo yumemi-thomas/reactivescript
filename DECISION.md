@@ -2739,3 +2739,66 @@ runtime's peer stays `>2.0.4`. The old pin, `rx-pin2.noindex/solid-next`, is unt
   `rows` and `runtime-test` pass. A divergence row Solid now gets right would fail; none did.
 - No new Solid bug from the two commits.
 
+
+## Ecosystem pins refreshed: Kobalte from npm 2.0.0; Solid stays at caba92afb (2026-11-29)
+
+| package | from | to | why |
+| --- | --- | --- | --- |
+| `@kobalte/core` (bench, examples/rx-packages) | its `solid2` branch at 9c237a06 (2.0.0-alpha.5), built at `../kobalte` | npm 2.0.0 (2026-11-28, peers `solid-js` and `@solidjs/web` `^2.0.0`), `@kobalte/utils` 2.0.0 | the first stable release; 2.0.0 is 9c237a06 plus five commits (`c79db48`), so nothing the local build had is lost |
+| `solid-js`, `@solidjs/web`, `signals`, `universal`, `compiler` | Solid main caba92afb, built at `../solid-next` | stays | npm's `latest` 2.0.4 is **older** than the pin (below) |
+| `@solidjs/vite-plugin` (`SOLID_VITE_PLUGIN`) | the `frontend-resolve` fork, 3.0.1 + 47b3c12 + 27e56ed | stays | npm's newest is 3.0.1 (2026-11-17): no `Frontend.buildStart`, no `context.resolve` (0 calls of `buildStart?.(` in its dist, 2 in the fork's), which `vite-hosts` and `vite-watch` need |
+
+**Kobalte 2.0.0 against 9c237a06**, source (`git diff 9c237a06 @kobalte/core@2.0.0 -- packages/core/src packages/utils/src`,
+22 files): what the bench and the ports use moves in two places. `dismissable-layer.tsx` registers the layer in an
+effect on its `ref` instead of in `onSettled`, where the ref had not landed and the layer never registered (so Escape and
+the pointer-blocking styles now work on a dialog); `create-dom-collection.ts` calls `onItemsChange` from register and
+unregister instead of a deferred effect (kobalte#788, EFFECT_TEAR). `toast-progress-fill.tsx`: `Math.max(0, life)`, the
+same value. The rest is Calendar, Combobox, DateField, OTP field, Resizable and TimeField (none used here) and tests.
+One Solid in the tree: every `solid-js` and `@solidjs/*` in both locks is the pin's link; npm nests five
+`@solid-primitives` versions 2.0.0 asks for (interaction 1.1.0, keyboard 2.1.0, presence 1.1.0, resize-observer 4.1.0,
+scroll 3.1.0) under `@kobalte/core`.
+
+Removed, as nothing needs a Kobalte checkout: `ref/KOBALTE`, `ref/scripts/kobalte.sh`, `.github/actions/kobalte` and its
+steps in `bench.yml` and `suites.yml`, and `scripts/ci`'s `bench-install` check for `../kobalte`. `examples/rx-packages`'
+ports keep 9c237a06 as the source they were ported from (LICENSES.md); the originals they are compared with are 2.0.0.
+
+**Declarations.** `rx-declare @kobalte/core/toast` drafts the same rows from 2.0.0 as from 9c237a06 (the two drafts differ
+in the `//@ for` range and chunk file names only); the task's `.d.rx` says `^2.0.0`. `kobalte-toast`: 21 words by hand,
+0 `any` inherited, 0 introduced, 1 by place, before and after; its whole draft 62 rows, 3 `any` the library's own.
+`rx-verify` of its rows runs in the task (green). The package ships no source (`dist` only), so there is no draft from
+source to compare.
+
+**Known limit 3** (spec/archive/known-limits-2026-11-29.md, 06 ST-2a). The warning the record kept as its bench red was
+Kobalte's: `SelectBase` read the collection in an effect callback, untracked by kobalte#786 (d40f260), already in
+9c237a06. `bench/tasks/kobalte-select`, restored from 23395991^ without its `known` entry: green on 2.0.0 (and on
+9c237a06); with #786's `untrack` taken out of 2.0.0's dist, "no console errors or warnings" fails with
+`STRICT_READ_UNTRACKED` (the positive control). The task stays in the bench; the limit stays as designed.
+
+**examples/rx-packages.** The originals' tests (`node run.mjs test/kobalte`, 24 files): the same line for every file on
+9c237a06 and on 2.0.0, both sides (number-field and toast fail to import `../i18n/index.tsx` on both, as before).
+`SSR=1`: UNMEASURED, no Kobalte file is a server test. `live.mjs kobalte` (13 cases): the original dialog now closes on
+Escape (the layer fix above) and sets `pointer-events: auto` on its content; the port's `layer.js` follows 2.0.0's
+layer stack (every layer `auto` or, below the top blocking one, `none`; the body `none` while a modal layer is open), and
+kobalte-dialog is 5 of 5 rendered and hydrated (was 2 of 5 with causes). Its two causes are removed from `causes.json`.
+REPORT.md is the record of 2026-11-26 and is not rewritten.
+
+**Solid: why not npm 2.0.4.** npm's 2.0.4 is 5420b4a7 (its `gitHead`); caba92afb is 17 commits after it
+(`git describe`: `@solidjs/babel-plugin@2.0.3-17-gcaba92af`), with the fixes the pin was moved for: #5236 (DV-29), #5225
+(DV-26 before the shell), #5222 (X1), #5235 (DV-28b), 50a4bfdde (DV-27) and #4906 (stores on the thin engine, which the
+runtime is written against). The repros at npm 2.0.4 (`npm i solid-js@2.0.4 @solidjs/web@2.0.4 @solidjs/signals@2.0.4`
+in a scratch folder): `cleanup-action-write.mjs action` prints `mount F | set(true) T | set(false) F | set(true) T |
+set(false) T` (the pin: `F | T | F | T | F`), and `w3-error-through-a-part.mjs part 1` and `prop 1` print
+`<main><b></b></main>` (the pin: `<main><p>bad: no</p></main>`). Two DVs would reopen, so the pin stays; no DV entry
+changes. `ref/SOLID_NEXT` keeps its role, and `../solid-next` stays required (ref/, the runtime, the bench and the
+crate's compiler pin read it) until a Solid release contains caba92afb.
+
+**Census** at 3e070a0c + this change, Solid `solid-js 2.0.4 (next @ caba92a)`, rx-tsc 0.3.1 (tsrs 7.1.0-beta.tsrs5,
+TypeScript 7.1.0-beta 3e9236361fa9); `bench/package-lock.json` sha256 c14f8f1e… (was c13ea6a1…),
+`examples/rx-packages/package-lock.json` bada50f8… (was 6e7d6c40…):
+`SOLID_VITE_PLUGIN=<fork> RX_NO_CACHE=1 scripts/ci --jobs 8`: 60 passed, 0 failed (oracle, compiled, served 280 of 280
+each, 10 recorded divergences; test262 853 passed, 1 failed, listed; mutants 2734, 0 failed; broken 56 of 56; srcmap 918
+programs, 2243 units fail, 2243 listed, 0 differences; `ref-crate` 3556 of 3556 and 858 of 858 lowered alike). No list
+changed. `RX_NO_CACHE=1 node bench/run.mjs --check --strict`: before the task was restored, the scorecard as committed
+(44 tasks); after, 45 tasks, good 45/45, types 193/193, runtime 289/289, bad 252/252, unrepresentable 14/14, 444
+hand-written words, 56 `any` inherited, 0 introduced, 19 by place — the difference is kobalte-select's row
+(1/1, 5/5, 7/7, 3/3, 1/1, 27 words, 1 `any`, 2 by place). `bench/needed.txt` gains its `handler(onChange)`.

@@ -4,7 +4,7 @@
 // component it is given is rendered beneath the list (`renders(Toast.List)`, MO-11u).
 // Until 2026-11-25 a row named an export and nothing below it, and the app handed the method out from a module of its
 // own (src/toasts.js, three lines and a declaration): that module is gone.
-//@ for @kobalte/core ^2.0.0-alpha.5
+//@ for @kobalte/core ^2.0.0
 export context toastRegion
 export context toast
 export component Toast<T extends import("@solidjs/web").ValidComponent = "li">(props: import("@kobalte/core/polymorphic").PolymorphicProps<T, ToastRootProps<T>> & { onPause?: () => void; onResume?: () => void; onSwipeStart?: (event: { currentTarget: EventTarget & HTMLLIElement } & Omit<CustomEvent<{ originalEvent: PointerEvent; delta: { x: number; y: number } }>, "currentTarget">) => void; onSwipeMove?: (event: { currentTarget: EventTarget & HTMLLIElement } & Omit<CustomEvent<{ originalEvent: PointerEvent; delta: { x: number; y: number } }>, "currentTarget">) => void; onSwipeCancel?: (event: { currentTarget: EventTarget & HTMLLIElement } & Omit<CustomEvent<{ originalEvent: PointerEvent; delta: { x: number; y: number } }>, "currentTarget">) => void; onSwipeEnd?: (event: { currentTarget: EventTarget & HTMLLIElement } & Omit<CustomEvent<{ originalEvent: PointerEvent; delta: { x: number; y: number } }>, "currentTarget">) => void; onEscapeKeyDown?: (event: KeyboardEvent) => void }) uses(toastRegion) provides(toast)

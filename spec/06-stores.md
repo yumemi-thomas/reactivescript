@@ -34,9 +34,10 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   of the root and gives up ST-2's per-key tracking — the reason a
   structured value is a store; and which libraries compare identity is
   each library's own rule, not the language's to enforce (08 CN-8). The
-  benchmark's red for it (Kobalte's Select reading a store row in an
-  effect callback, which Solid's development build warns of) left with
-  Kobalte's tasks (23395991).
+  benchmark red once given for it (Solid's development build warning
+  when Kobalte's Select was given a store row) was Kobalte's own
+  untracked read, fixed by kobalte#786: `bench/tasks/kobalte-select` runs
+  green on `@kobalte/core` 2.0.0 (spec/archive/known-limits-2026-11-29.md).
 - **ST-2b (Equation results).** A structured equation result is compared per
   path with its previous value (E-6): equal → cut, keep old identity;
   otherwise the root changed. With a key (ST-4) the result is reconciled

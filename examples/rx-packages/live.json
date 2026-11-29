@@ -109,37 +109,11 @@
  },
  "kobalte-dialog": {
   "steps": 5,
-  "same": 2,
-  "sameSsr": 2,
+  "same": 5,
+  "sameSsr": 5,
   "differ": {
-   "client": [
-    {
-     "step": "key Escape",
-     "cause": "original: Escape does not close the modal dialog (onOpenChange is never called on Solid 2.0.3; Kobalte documents that Escape dismisses it); the rewrite closes it"
-    },
-    {
-     "step": "click #t-o",
-     "cause": "follows from `key Escape`: the original is still open, so the trigger closes it and the close button is not there"
-    },
-    {
-     "step": "click #t-x",
-     "cause": "follows from `key Escape`: the original is still open, so the trigger closes it and the close button is not there"
-    }
-   ],
-   "hydrated": [
-    {
-     "step": "key Escape",
-     "cause": "original: as rendered (and it is not served: Client-only API on the server)"
-    },
-    {
-     "step": "click #t-o",
-     "cause": "follows from `key Escape`"
-    },
-    {
-     "step": "click #t-x",
-     "cause": "follows from `key Escape`"
-    }
-   ]
+   "client": [],
+   "hydrated": []
   },
   "errors": {
    "orig": [

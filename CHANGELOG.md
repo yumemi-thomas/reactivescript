@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Ecosystem pins: Kobalte 2.0.0 from npm; Solid stays at caba92afb** (DECISION.md, 2026-11-29)
+
+- **Changed: `@kobalte/core` is npm's 2.0.0** in bench/ and examples/rx-packages (was its `solid2` branch at 9c237a06,
+  built beside the repository). `ref/KOBALTE`, `ref/scripts/kobalte.sh` and `.github/actions/kobalte` are removed.
+- **Added back: `bench/tasks/kobalte-select`**, green with no `known` entry: the warning known limit 3 kept as its red was
+  Kobalte's untracked read (kobalte#786). 45 tasks.
+- **Fixed: rx-packages' Kobalte layer** sets `pointer-events` as 2.0.0's layer stack does; the dialog case matches the
+  original at every step.
+- **Kept: Solid at caba92afb**: npm's 2.0.4 is 17 commits older and reopens DV-29 and DV-26's first half. Kept: the
+  Vite plugin fork (npm 3.0.1 has no `Frontend.buildStart`).
+
 **test262: the expressions .rx lexes itself** (ref/test262/README.md; the rsvelte #5431 idea)
 
 - **Added: `ref/test262`**, 854 of test262's expression-level tests (at 4e4505c343d6) as `.rx` equations, run in both

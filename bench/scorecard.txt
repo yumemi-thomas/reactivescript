@@ -8,6 +8,7 @@ formisch-field-array  1/1 ✓          6/6 ✓          7/7 ✓          4/4 ✓
 formisch-field-path   1/1 ✓          6/6 ✓          4/4 ✓          2/2 ✓          2/2 ✓            7                   0               7              11               0                 0            
 frozen-read           1/1 ✓          3/3 ✓          3/3 ✓          4/4 ✓          —                0                   2               0              0                0                 0            
 keyed-edits           1/1 ✓          4/4 ✓          7/7 ✓          6/6 ✓          —                —                   —               —              —                —                 —            
+kobalte-select        1/1 ✓          5/5 ✓          7/7 ✓          3/3 ✓          1/1 ✓            27                  0               2              1                0                 2            
 kobalte-toast         1/1 ✓          5/5 ✓          10/10 ✓        12/12 ✓        —                24                  0               5              0                0                 1            
 listener-cleanup      1/1 ✓          3/3 ✓          4/4 ✓          4/4 ✓          —                0                   1               1              0                0                 0            
 optimistic-todo       1/1 ✓          4/4 ✓          6/6 ✓          6/6 ✓          —                —                   —               —              —                —                 —            
@@ -38,7 +39,7 @@ ui-sdk-forms          1/1 ✓          5/5 ✓          5/5 ✓          4/4 ✓
 wardic-motion         1/1 ✓          6/6 ✓          10/10 ✓        6/6 ✓          1/1 ✓            13                  0               3              0                0                 0            
 wardic-values         1/1 ✓          5/5 ✓          4/4 ✓          6/6 ✓          —                13                  0               1              0                0                 0            
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-total                 44/44          188/188        282/282        249/249        13/13            417                 15              78             55               0                 17           
+total                 45/45          193/193        289/289        252/252        14/14            444                 15              80             56               0                 19           
 
 All green.
 
@@ -53,6 +54,7 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
   formisch-field-path/rx-types/@formisch/solid/v2.d.rx: 2 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   formisch-field-path/rx-types/valibot.d.rx: 5 words by hand, 11 `any` inherited, 0 introduced, 0 by place
   frozen-read/label.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
+  kobalte-select/rx-types/@kobalte/core/select.d.rx: 27 words by hand, 1 `any` inherited, 0 introduced, 2 by place
   kobalte-toast/rx-types/@kobalte/core/toast.d.rx: 21 words by hand, 0 `any` inherited, 0 introduced, 1 by place
   kobalte-toast/sync.d.rx: 3 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   listener-cleanup/keys.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
@@ -123,12 +125,12 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
 
 Introduced `any`s (09 MO-8q: none, or on bench/any-allowlist.json): none
 
-Read from the code that runs (09 MO-8v): 15 words in the rows the tasks keep, counted apart from the 417 written by hand; 0 contradicted
-  the claims those rows make (one a word of a row): 166 — 15 proven by the generator, 108 held by a probe that fails over a module changed to make the claim false, 43 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 2 held + 0 the author's, handler 7 proven + 6 held + 3 the author's, host 0 proven + 15 held + 0 the author's, instantiates 1 proven + 0 held + 9 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 10 held + 4 the author's, pure 6 proven + 0 held + 26 the author's, ref 0 proven + 27 held + 0 the author's, rejects 0 proven + 8 held + 1 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 31 held + 0 the author's)
-  whole drafts: 663 words read (496 handler, 78 instantiates, 58 pure, 31 io); 1423 questions asked (1197 pure, 99 handler, 55 overloads, 24 draft, 20 rejects, 12 nests, 11 renders, 5 uses)
-  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 15 proven, 0 contradicted, 96 the code does not show (bench/audit.txt lists each with what to check)
+Read from the code that runs (09 MO-8v): 15 words in the rows the tasks keep, counted apart from the 444 written by hand; 0 contradicted
+  the claims those rows make (one a word of a row): 173 — 15 proven by the generator, 114 held by a probe that fails over a module changed to make the claim false, 44 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 2 held + 0 the author's, handler 7 proven + 6 held + 4 the author's, host 0 proven + 15 held + 0 the author's, instantiates 1 proven + 0 held + 9 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 11 held + 4 the author's, pure 6 proven + 0 held + 26 the author's, ref 0 proven + 27 held + 0 the author's, rejects 0 proven + 8 held + 1 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 36 held + 0 the author's)
+  whole drafts: 664 words read (496 handler, 79 instantiates, 58 pure, 31 io); 1433 questions asked (1197 pure, 104 handler, 55 overloads, 24 draft, 20 rejects, 12 nests, 11 renders, 10 uses)
+  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 15 proven, 0 contradicted, 103 the code does not show (bench/audit.txt lists each with what to check)
 
-Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 76 drafts, 4984 rows): 657 `any` the libraries' own, 0 introduced, 375 by place — counted written out; as written (09 MO-8x: 52 aliases of a file), 811104 characters of rows for 833377, 623 `any` written for 657
+Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 77 drafts, 5083 rows): 659 `any` the libraries' own, 0 introduced, 387 by place — counted written out; as written (09 MO-8x: 52 aliases of a file), 826645 characters of rows for 848918, 625 `any` written for 659
   effect-derived · ./page.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
   file-routes · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 21 by place
   file-routes · the JS host: 6 rows, 0 `any` the library's own, 0 introduced, 0 by place
@@ -139,6 +141,7 @@ Whole drafts (09 MO-8q: every export of each module a task declares, drafted by 
   formisch-field-path · @formisch/solid/v2: 93 rows, 0 `any` the library's own, 0 introduced, 0 by place
   formisch-field-path · valibot: 783 rows, 64 `any` the library's own, 0 introduced, 16 by place
   frozen-read · ./label.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
+  kobalte-select · @kobalte/core/select: 99 rows, 2 `any` the library's own, 0 introduced, 12 by place
   kobalte-toast · @kobalte/core/toast: 62 rows, 3 `any` the library's own, 0 introduced, 2 by place
   kobalte-toast · ./sync.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place
   listener-cleanup · ./keys.js: 2 rows, 0 `any` the library's own, 0 introduced, 0 by place

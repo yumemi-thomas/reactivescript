@@ -13,16 +13,6 @@
    "*": "original: as rendered, the React `key` written as an attribute"
   }
  },
- "kobalte-dialog": {
-  "client": {
-   "key Escape": "original: Escape does not close the modal dialog (onOpenChange is never called on Solid 2.0.3; Kobalte documents that Escape dismisses it); the rewrite closes it",
-   "*": "follows from `key Escape`: the original is still open, so the trigger closes it and the close button is not there"
-  },
-  "hydrated": {
-   "key Escape": "original: as rendered (and it is not served: Client-only API on the server)",
-   "*": "follows from `key Escape`"
-  }
- },
  "kobalte-radio": {
   "hydrated": {
    "*": "original: hydrated, it keeps aria-describedby and `for` ids from its server render that its own rendered page does not have (ids of parts it does not render); the rewrite's hydrated page is its rendered page"

@@ -18,7 +18,7 @@
     "@ui-sdk/core": "0.1.0-beta.18",
     "effect": "4.1.6",
     "solid-use": "1.0.0",
-    "@kobalte/core": "file:../../../kobalte/packages/core",
+    "@kobalte/core": "2.0.0",
     "solid-sonner": "1.0.0",
     "solid-marked": "1.0.0",
     "vite": "8.4.0",

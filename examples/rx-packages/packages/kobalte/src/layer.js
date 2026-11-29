@@ -1,12 +1,21 @@
 // A layer over the page: what closes it, where the focus is kept, what of the page is hidden and held still, and where it floats.
 // The page's work of dismissable-layer, focus-trap, hide-outside, prevent-scroll and popper (@floating-ui/dom as it is).
 import { autoUpdate, computePosition, flip, offset, shift, size } from "@floating-ui/dom";
-const layers = [];
+const layers = [], blocking = new Set();
+let bodyWas = null;
+// Kobalte 2.0.0 (layer-stack.tsx): a modal layer blocks the pointer outside it — every layer below the top blocking one
+// gets `pointer-events: none`, every other one `auto`, and the body `none` while a blocking layer is open. (Until
+// 2.0.0 its DismissableLayer registered in onSettled, before the ref had landed, and never did any of this; the port
+// was made then.)
+const assignPointer = () => { const top = Math.max(-1, ...layers.map((l, i) => blocking.has(l) ? i : -1)); layers.forEach((l, i) => { l.style.pointerEvents = i < top ? "none" : "auto"; }); };
 const TABBABLE = "a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])";
 /** Open `element` over the page; answers what closes it. */
 export function openLayer(element, { modal, trigger, dismiss, autofocus = true, returnFocus = true }) {
   const doc = element.ownerDocument, was = doc.activeElement, undo = [], top = () => layers.at(-1) === element;
-  layers.push(element); undo.push(() => layers.splice(layers.indexOf(element), 1));
+  layers.push(element); if (modal) blocking.add(element); assignPointer();
+  if (modal && bodyWas === null) { bodyWas = doc.body.style.pointerEvents; doc.body.style.pointerEvents = "none"; }
+  undo.push(() => { layers.splice(layers.indexOf(element), 1); blocking.delete(element); assignPointer();
+    if (!blocking.size && bodyWas !== null) { doc.body.style.pointerEvents = bodyWas; if (!doc.body.style.length) doc.body.removeAttribute("style"); bodyWas = null; } });
   const on = (type, f) => { doc.addEventListener(type, f, true); undo.push(() => doc.removeEventListener(type, f, true)); };
   on("keydown", (e) => { if (e.key === "Escape" && top()) { e.preventDefault(); dismiss("escape"); } else if (e.key === "Tab" && modal && top()) trap(e); });
   on("pointerdown", (e) => { if (top() && !element.contains(e.target) && !trigger?.contains(e.target)) dismiss("outside"); });

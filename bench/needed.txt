@@ -1,6 +1,6 @@
 Hand-written words no tool has shown, in the declarations of the tasks and of the coverage entries (bench/needed.mjs): each is the app author's own claim, in the app's own declaration. None is in a generated declaration, which holds only words the code proves.
 
-72 a correct program is refused without (33 pure, 24 instantiates, 10 handler, 4 provides, 1 rejects; by diagnostic: 57 IO_IN_REACTIVE, 10 REACTIVE_WRITE_IN_OWNED_SCOPE, 10 SNAPSHOT_ARGUMENT, 5 CONTEXT_NOT_FOUND, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT):
+73 a correct program is refused without (33 pure, 24 instantiates, 11 handler, 4 provides, 1 rejects; by diagnostic: 57 IO_IN_REACTIVE, 11 REACTIVE_WRITE_IN_OWNED_SCOPE, 10 SNAPSHOT_ARGUMENT, 5 CONTEXT_NOT_FOUND, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT):
   cover-cmdk-solid-command/rx-types/cmdk-solid.d.rx: CommandItem: handler(onSelect) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:10, REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:11
       not proven: it is handed to code that is not followed [cmdk-solid/dist/index.js:379]
   cover-primitives-analytics/rx-types/@solid-primitives/analytics.d.rx: createAnalytics: instantiates — without it: IO_IN_REACTIVE main.rx:5
@@ -91,6 +91,8 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
   formisch-field-path/rx-types/valibot.d.rx: string: pure — without it: IO_IN_REACTIVE main.rx:5, SNAPSHOT_ARGUMENT main.rx:12
       not proven: what it answers may be changed by a function beside it [valibot/dist/index.mjs:557]
+  kobalte-select/rx-types/@kobalte/core/select.d.rx: Select: handler(onChange) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:16
+      not proven: it is no function written out in the module, under a name nothing writes
   kobalte-toast/sync.d.rx: pushChanges: pure — without it: IO_IN_REACTIVE main.rx:20
       not proven: a class the module exports, which any importer may change [sync.js:5]
   primitives-listeners/rx-types/@solid-primitives/event-bus.d.rx: createEventBus: instantiates — without it: IO_IN_REACTIVE main.rx:15
