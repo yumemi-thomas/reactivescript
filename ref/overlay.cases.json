@@ -653,6 +653,50 @@
     ]
    ],
    "codes": []
+  },
+  {
+   "name": "R3-1: a prop a component's row writes out and has not",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)",
+     "extend component ClientProvider(props: { clint: handler }) provides(client)"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "has no prop clint (it has children)"
+  },
+  {
+   "name": "R3-1: …a prop of a row that names its props' type is the type's to hold (13 TY-6g: rx-tsc) (control)",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export component ClientProvider(props: { children?: View })",
+     "export component ClientProvider(props: import(\"@demo/query\").ProviderProps)"
+    ],
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)",
+     "extend component ClientProvider(props: { onReady: handler }) provides(client)"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "R3-5: a draft's fn bound where the block is made is offered `instantiates`, not `pure` alone",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient\n",
+     ""
+    ]
+   ],
+   "codes": [
+    "IO_IN_REACTIVE"
+   ],
+   "says": "`extend fn useClient instantiates`"
   }
  ]
 }

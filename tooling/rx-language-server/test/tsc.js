@@ -236,6 +236,15 @@ const pkType = pkRun(appRx.replace("twice(2)", 'twice("2")'));
 check("rx-types: a package with no types of its own is typed by its rx-types declaration (TS2345 on the .rx)", pkType.status !== 0 && /main\.rx\(4,\d+\): error TS2345/.test(pkType.out), pkType);
 const pkMismatch = pkRun(appRx, { "typed-kit.d.rx": "export pure fn half(n: string): number\n" });
 check("rx-types: a declaration that disagrees with the package's own types fails, on its line (TY-6)", pkMismatch.status !== 0 && /rx-types[\\/]typed-kit\.d\.rx:1:1 - error DECLARATION_MISMATCH: half: /.test(pkMismatch.out), pkMismatch);
+// MO-8y, TY-6g (2026-11-30, the third review's R3-1): the names an `extend` row puts words on, held against the types the
+// row below names — a field of the result and an option, three letters off, compiled, and the check they ask for was off
+pkgDir("query-kit", { "package.json": JSON.stringify({ name: "query-kit", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }), "index.js": "export const useThing = o => ({ data: [], refetch() {} });\n", "index.d.ts": "export interface Options<T> { key: string; initial?: T[]; onSuccess?: (rows: T[]) => void }\nexport type Result<T> = { data: T[]; status: \"ok\"; refetch(): void } | { data: T[]; status: \"error\"; error: Error; refetch(): void }\nexport declare function useThing<T = string>(options: Options<T>): Result<T>;\n" });
+const qApp = 'import { useThing } from "query-kit"\ncomponent Inner() {\n  q = useThing({ key: "k" })\n  <p>{q.data.length}</p>\n}\nexport default component App() {\n  {errored fallback(e) { <p>bad</p> } { {loading fallback { <p>…</p> } { <Inner /> }} }}\n}\n';
+const qGood = pkRun(qApp, { "query-kit.d.rx": "extend fn useThing(options: { onSuccess: handler }): { data: pending fails(Error) }\n" });
+check("rx-types: an `extend` row whose names the types of the row below have passes (MO-8y, TY-6g)", qGood.status === 0 && !/DECLARATION_MISMATCH/.test(qGood.out), qGood);
+const qBad = pkRun(qApp, { "query-kit.d.rx": "extend fn useThing(options: { onSuccess: handler }): { dta: pending fails(Error) }\n" });
+check("...and one that names a field the result's type has not fails on its row, once, with what was meant (DECLARATION_MISMATCH, TY-6g)",
+  qBad.status !== 0 && /rx-types[\\/]query-kit\.d\.rx:1:1 - error DECLARATION_MISMATCH: useThing: `dta` is named in the `extend` row[^\n]*did you mean `data`\?/.test(qBad.out) && (qBad.out.match(/`dta` is named/g) ?? []).length === 1, qBad);
 fs.rmSync(pk, { recursive: true });   // the next checks include the whole workspace
 
 // TY-4b (RFC 23): a `.mjs` or `.cjs` module with a `.d.rx` beside it and no types of its own: TypeScript asks for

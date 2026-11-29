@@ -197,10 +197,16 @@ function apply(spec, from, lines, why, more = {}) {
   // the second review's N7 (2026-11-29): the exports whose code reads a context that no row says (`uses(c)` is written
   // only where a provider of this module is shown, MO-8w) — what the note about a draft names, in place of every draft
   const reads = [];
+  // …and the fns whose own code the reading could not place at all (an export that is no function written out under a
+  // name nothing writes: a bundle's alias of one, a function made by a call) — nothing is known of what they read. Named
+  // in the note beside the exports that read a context (2026-11-30, the third review: TanStack Query's note named six
+  // hooks and not `useQuery`, which the reading had not read)
+  const unplaced = [];
   let unread;
   for (let line of lines) {
     let row = line.startsWith("export ") ? parseRow(line) : undefined;
     const f = row && !/\bserver\b/.test(row.words) ? facts(row.name) : undefined;
+    if (row?.kind === "fn" && f && !f.unread && f.unplaced !== undefined && f.uses === undefined && !f.pure?.ok) unplaced.push(row.name);
     if (row?.kind === "fn" && more.unshaped) {
       line = more.unshaped(line, row.name, p => { const ok = !!f && !f.unread && !!f.refs?.includes(p); if (ok) count.ref++; note(row.name, `ref${p ? `(${p})` : ""}`, ok, ok ? "every return hands out there what Solid made: a memo, or a signal's getter" : "only shaped as an accessor: the code does not show that calling it only reads"); return ok; });
       row = parseRow(line);
@@ -264,6 +270,7 @@ function apply(spec, from, lines, why, more = {}) {
   const made = new Set();
   for (const f of r.files ?? []) { let t = ""; try { t = require("node:fs").readFileSync(f, "utf8"); } catch { /* not read: not said */ } for (const m of t.matchAll(/\b(createProjection|createAsync|createResource|createOptimisticStore)\b/g)) made.add(m[1]); }
   if (reads.length) head.push(`//@ unsaid uses: ${[...new Set(reads)].sort().join(", ")}`);
+  if (reads.length && unplaced.length) head.push(`//@ unsaid unread: ${[...new Set(unplaced)].sort().join(", ")}`);
   if (made.size) head.push(`//@ unsaid waits: ${[...made].sort().join(", ")}`);
   return { lines: out, head, count, words, unread: total ? undefined : unread, facts, provided, at };
 }

@@ -5243,7 +5243,13 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         let f = ex(ns, ExprKind::Id(name.clone()), c);
         c.ws(false);
         if c.starts_with("<") {
-            return c.fail(&format!("`new {name}<…>`: a type argument is not written at `new` — the value's type is said where it is declared, `source seen: {name}<…> := new {name}()` (07 §2, 10 SV-7a)"));
+            // (2026-11-30, the third review's R3-8: the line this gave for a Set, `source seen: Set<…> := new Set()`, did
+            // not compile — `new` makes a Date alone, 10 SV-7a)
+            return c.fail(&if name == "Date" {
+                format!("`new {name}<…>`: a type argument is not written at `new` — the value's type is said where it is declared, `source at: {name} := new {name}(…)` (07 §2, 10 SV-7a)")
+            } else {
+                format!("`new {name}<…>`: a type argument is not written at `new`, and `new` makes only what the language makes so, `new Date(…)` (10 SV-7a) — a {name} is made in a `.js` module, by a function the program imports (`export const empty = () => new {name}()`, declared `export pure fn empty<T>(): {name}<T>`), and its type is said where it is held, `source seen: {name}<…> := empty()` (07 §2)")
+            });
         }
         if c.starts_with(".") {
             return c.fail(&format!("`new {name}.…`: `new` makes a built-in .rx binds by its own name (`new Date(…)`, 10 SV-7a); a member of a namespace (`Intl.NumberFormat`) is made in a JavaScript module the program imports, or the value's own method does it (`n.toLocaleString(…)`)"));
@@ -6055,7 +6061,7 @@ mod recovering {
     fn a_props_record_is_held_to_the_props_type() {
         let src = "export component Picker<const Option, G = never, T extends Tag = \"div\", K extends keyof K = any, F extends (a: Option) => void = (a: Option) => void, R extends R[]>(props: import(\"./kit.js\").PickerProps<Option, G, T> & { onPick?: handler (v: Option) => void; item?: Component; slot?: any })\nexport component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n";
         let decls = parse_declarations(src).expect("parses");
-        let (check, checks, overlay) = crate::dts::boundary_checks(&decls, "./kit.js");
+        let (check, checks, overlay) = crate::dts::boundary_checks(&decls, "./kit.js", &[]);
         let held = "interface Option { readonly __rx_type_parameter: \"Option\"; } type G = never; type T = \"div\"; type K = any; type F = (a: Option) => void; type R = any; ";
         let p = "import(\"./kit.js\").PickerProps<Option, G, T>";
         let lines: Vec<&str> = check.lines().collect();
@@ -6073,7 +6079,7 @@ mod recovering {
         assert!(overlay[1].says.contains("`(v: Option) => void`"), "{}", overlay[1].says);
         // the rows' own checks are as they were: props that are a type alone, or a record alone, have no such line
         assert_eq!(checks.iter().map(|c| (ix.of(c.1), c.2.as_str())).collect::<Vec<_>>(), [(1, "Picker"), (2, "Plain"), (3, "Rec")]);
-        let (plain, _, none) = crate::dts::boundary_checks(&parse_declarations("export component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n").expect("parses"), "./kit.js");
+        let (plain, _, none) = crate::dts::boundary_checks(&parse_declarations("export component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n").expect("parses"), "./kit.js", &[]);
         assert!(none.is_empty() && !plain.contains("__rx_prop"), "{plain}");
     }
 

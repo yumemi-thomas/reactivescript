@@ -16,6 +16,7 @@ pub mod content;
 pub mod devkeys;
 pub mod dts;
 pub mod emit;
+pub mod extends;
 pub mod infer;
 pub mod js;
 pub mod json;

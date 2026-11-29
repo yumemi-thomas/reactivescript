@@ -210,8 +210,8 @@ function unsaid(text, over = "") {
   const rows = (text + "\n" + over).split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
   const marked = k => { const m = new RegExp(`^//@ unsaid ${k}: (.*)$`, "m").exec(text); return m ? m[1].split(",").map(x => x.trim()).filter(Boolean) : []; };
   const out = {};
-  const reads = marked("uses"), made = marked("waits");
-  if (reads.length && !/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) out.context = reads;
+  const reads = marked("uses"), made = marked("waits"), unread = marked("unread");
+  if (reads.length && !/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) { out.context = reads; if (unread.length) out.unread = unread; }
   if (made.length && !/:\s*pending\b|:\s*fails\(/.test(rows)) out.async = made;   // (the word, before a field's type: `status: "pending"` and a field named `pending` are the library's)
   return out;
 }
@@ -223,7 +223,9 @@ function unsaidNote(pkg, drafts, importers = []) {
   const specs = [...new Set(drafts.map(d => d.spec))].sort();
   const reads = [...new Set(drafts.flatMap(d => d.missing.context ?? []))].sort(), made = [...new Set(drafts.flatMap(d => d.missing.async ?? []))].sort();
   const parts = [];
-  if (reads.length) parts.push(`${some(reads)} read${reads.length === 1 ? "s" : ""} a context no row names (uses, provides): a hook or a part used outside its provider is not checked`);
+  // (the hooks first: of what was not read, they are what a program calls where a context is read)
+  const unread = [...new Set(drafts.flatMap(d => d.missing.unread ?? []))].sort((a, b) => (/^use[A-Z]/.test(b) ? 1 : 0) - (/^use[A-Z]/.test(a) ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0));
+  if (reads.length) parts.push(`${some(reads)} read${reads.length === 1 ? "s" : ""} a context no row names (uses, provides)${unread.length ? `, and the code of ${some(unread)} was not read (what ${unread.length === 1 ? "it reads" : "they read"} is not known)` : ""}: a hook or a part used outside its provider is not checked`);
   if (made.length) parts.push(`its code makes state whose reads can wait or fail (Solid's ${made.join(", ")}) and no row says which field does (pending, fails): data read with no errored or loading boundary above it is not checked`);
   const by = importers.length ? ` Imported by ${[...new Set(importers)].sort().join(", ")}.` : "";
   const files = drafts.map(d => d.file).filter(Boolean);

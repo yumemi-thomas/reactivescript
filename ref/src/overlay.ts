@@ -217,6 +217,9 @@ function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
     row.props = row.props.map(p => ({ ...p }));
     for (const p of e.places) for (const [f, w] of p.fields) {
       let x = row.props.find(y => y.name === f);
+      // a row that writes its props out, and names no type for them, says its props: one it has not is a word that checks
+      // nothing (2026-11-30, the third review's R3-1; a type the row names is asked by rx-tsc, TY-6g)
+      if (!x && row.propsType === undefined && row.props.length) return `extend component ${name}: the row below writes its props out, and has no prop ${f} (it has ${row.props.map(y => y.name).join(", ")})`;
       if (!x) { x = { name: f, optional: true, component: false }; row.props.push(x); }
       if ((w === "handler" || w === "pure") && (x.render || x.component)) return `extend component ${name}: the row below types ${f} as a ${x.render ? "render prop" : "component"} — it is called as one, and takes no \`handler\` or \`pure\` (MO-10g)`;
       if (w === "handler") { x.callback = true; delete x.pure; delete x.pureWord; }

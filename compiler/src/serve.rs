@@ -313,19 +313,24 @@ pub fn boundary(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value 
     }
     // MO-8y: a project's declaration is held by its own `export` rows; the rows it leaves to the declaration below, and
     // the types of the rows it extends, are held where that file is
+    let extended = |r: &crate::parse::JsDecl| text.get(row_span(r).start as usize..).is_some_and(|t| t.starts_with("extend"));
     let held = crate::modules::read_over(file, &text, disk).map(|mut d| {
+        // MO-8y, TY-6g: the names an `extend` row puts its words on, held against the type the row below names (extends.rs)
+        let below: Vec<crate::parse::JsDecl> = d.rows[d.own..].iter().filter(|r| matches!(r, crate::parse::JsDecl::Type { .. })).cloned().collect();
+        let names = crate::extends::names(&text, &d.rows[..d.own]);
         d.rows.truncate(d.own);
         // (an `extend` row's types are the row's below, held where that declaration is: here it states none)
-        d.rows.retain(|r| !text.get(row_span(r).start as usize..).is_some_and(|t| t.starts_with("extend")));
-        d.rows
+        d.rows.retain(|r| !extended(r));
+        (d.rows, names, below)
     });
     match held {
-        Ok(decls) => {
-            let (code, checks, overlay) = crate::dts::boundary_checks(&decls, module);
+        Ok((decls, names, below)) => {
+            let (mut code, checks, mut overlay) = crate::dts::boundary_checks(&decls, module, &below);
+            crate::extends::append(&mut code, &mut overlay, &names);
             let lines = crate::ast::LineIndex::new(&text);
             let mut all: Vec<Value> = checks.iter().map(|(at, row, name)| json!({ "at": at, "line": lines.of(*row), "name": name })).collect();
             // MO-8o: a field of a props' record against the library's type for that prop; `says` is the finding
-            all.extend(overlay.iter().map(|o| json!({ "at": o.at, "line": lines.of(o.row), "name": o.name, "prop": o.prop, "overlay": if o.has { "has" } else { "type" }, "says": o.says })));
+            all.extend(overlay.iter().map(|o| json!({ "at": o.at, "line": lines.of(o.row), "name": o.name, "prop": o.prop, "overlay": if o.suggest { "suggest" } else if o.has { "has" } else { "type" }, "says": o.says, "extend": o.extend })));
             json!({ "code": code, "checks": all })
         }
         Err(e) => json!({ "error": e.0 }),

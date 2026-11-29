@@ -34,6 +34,7 @@
     "devkeys.rs": 157,
     "dts.rs": 389,
     "emit.rs": 3224,
+    "extends.rs": 93,
     "infer.rs": 1099,
     "js.rs": 216,
     "json.rs": 830,

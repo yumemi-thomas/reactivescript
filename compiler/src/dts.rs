@@ -10,7 +10,7 @@ use crate::signature::{ExportSig, ModSig};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{HashMap, HashSet};
 
-fn js_str(s: &str) -> String {
+pub(crate) fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap()
 }
 
@@ -185,7 +185,7 @@ fn props_text(props: &[crate::parse::JsProp], props_type: &Option<String>, held:
 /// class a constructor of an `Error`. Rows TypeScript cannot see (`pure`, `uses`, `pending`, `fails`) are not checked here.
 /// Returns the code and, per check, (its line in the code, the declaration's row, the export's name).
 pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, Span, String)>) {
-    let (code, checks, _) = boundary_checks(decls, module);
+    let (code, checks, _) = boundary_checks(decls, module, &[]);
     (code, checks)
 }
 /// MO-8o, TY-6f: a field of the record after a props' type, held against the library's type for that prop. `at`: the
@@ -198,6 +198,11 @@ pub struct OverlayCheck {
     pub prop: String,
     pub has: bool,
     pub says: String,
+    /// TY-6g: the line is not a check of its own — what TypeScript says there of a name the line before did not find
+    /// ("Did you mean 'data'?") is added to that finding
+    pub suggest: bool,
+    /// TY-6g: the name is one an `extend` row puts a word on
+    pub extend: bool,
 }
 /// A row's type parameters, read: for each, its modifiers, its name, its bound and its default.
 fn tparams_read(tparams: Option<&str>) -> Vec<(String, String, Option<String>, Option<String>)> {
@@ -243,7 +248,7 @@ fn as_instance(tparams: Option<&str>) -> Option<String> {
 /// A row's type parameters as types of the block an overlay check is written in, so that the library's props are a type
 /// TypeScript can read a prop of (a conditional over a type parameter is not): a parameter is its default, else its
 /// bound, else a type of its own that nothing else is; one whose bound comes back to itself is `any`.
-fn tparams_held(tparams: Option<&str>) -> String {
+pub(crate) fn tparams_held(tparams: Option<&str>) -> String {
     let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
     let mentions = |text: &str, name: &str| text.match_indices(name).any(|(i, _)| !text[..i].chars().next_back().is_some_and(|c| is_word(c) || c == '.') && !text[i + name.len()..].chars().next().is_some_and(is_word));
     // (name, the type it is held at, or None: a type of its own)
@@ -285,9 +290,9 @@ fn tparams_held(tparams: Option<&str>) -> String {
         .collect()
 }
 /// TY-6 with, per check of a record's field against the library's props (MO-8o), what it asks.
-pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, Span, String)>, Vec<OverlayCheck>) {
+pub fn boundary_checks(decls: &[JsDecl], module: &str, below_types: &[JsDecl]) -> (String, Vec<(usize, Span, String)>, Vec<OverlayCheck>) {
     let mut overlay: Vec<OverlayCheck> = vec![];
-    let own: IndexSet<&str> = decls.iter().filter(|d| matches!(d, JsDecl::Type { .. })).map(|d| d.name()).collect();
+    let own: IndexSet<&str> = decls.iter().filter(|d| matches!(d, JsDecl::Type { .. })).map(|d| d.name()).chain(below_types.iter().map(|d| d.name())).collect();
     let mut out: Vec<String> = vec![format!("import * as __real from {};", serde_json::to_string(module).unwrap_or_default())];
     if !own.contains("View") {
         out.push("type View = import(\"@solidjs/web\").JSX.Element;".into());
@@ -295,7 +300,7 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, S
     if !own.contains("Component") {
         out.push("type Component<P = any> = (props: P) => View;".into());
     }
-    for d in decls {
+    for d in decls.iter().chain(below_types.iter().filter(|b| !decls.iter().any(|d| matches!(d, JsDecl::Type { .. }) && d.name() == b.name()))) {
         if let JsDecl::Type { text, .. } = d {
             out.push(text.clone());
         }
@@ -343,10 +348,10 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, S
             for p in props {
                 let k = js_str(&p.name);
                 out.push(format!("{{ {}const __has: __rx_has<{}, {}> = true; }}", held, pt, k));
-                overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: true, says: format!("`{}` is written in the record after the props' type, and {} has no prop of that name: a field of the record is a prop of the library's, written again for its words (MO-8o)", p.name, pt) });
+                overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: true, suggest: false, extend: false, says: format!("`{}` is written in the record after the props' type, and {} has no prop of that name: a field of the record is a prop of the library's, written again for its words (MO-8o)", p.name, pt) });
                 if let Some(t) = &p.ty {
                     out.push(format!("{{ {}const __is: __rx_prop<{}, {}> | undefined = undefined as unknown as ({}); }}", held, pt, k, t));
-                    overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: false, says: format!("`{}` is written `{}` in the record after the props' type, and the library's type for that prop does not take it: the record may narrow a prop of {}, not give it another type (MO-8o)", p.name, t, pt) });
+                    overlay.push(OverlayCheck { at: out.len(), row: line, name: name.clone(), prop: p.name.clone(), has: false, suggest: false, extend: false, says: format!("`{}` is written `{}` in the record after the props' type, and the library's type for that prop does not take it: the record may narrow a prop of {}, not give it another type (MO-8o)", p.name, t, pt) });
                 }
             }
         }

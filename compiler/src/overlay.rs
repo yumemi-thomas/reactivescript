@@ -428,13 +428,19 @@ fn apply(row: &mut JsDecl, e: &Extend, comps: &[String]) -> Result<(), String> {
             *instantiates = *instantiates || e.instantiates || refs.iter().any(|x| *x) || !uses.is_empty() || !held.is_empty() || !io_parts.is_empty() || (*pure && renders.is_some());
             Ok(())
         }
-        JsDecl::Comp { span, props, fails, uses, provides, .. } if e.comp => {
+        JsDecl::Comp { span, props, fails, uses, provides, props_type, .. } if e.comp => {
             *span = e.span;
             for p in &e.places {
                 for (f, w) in &p.fields {
                     let at = match props.iter().position(|x| x.name == *f) {
                         Some(at) => at,
                         None => {
+                            // a row that writes its props out, and names no type for them, says its props: one it has
+                            // not is a word that checks nothing (2026-11-30, the third review's R3-1; a type the row
+                            // names is asked by rx-tsc, TY-6g)
+                            if props_type.is_none() && !props.is_empty() {
+                                return Err(format!("extend component {name}: the row below writes its props out, and has no prop {f} (it has {})", props.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", ")));
+                            }
                             props.push(JsProp { name: f.clone(), optional: true, ty: None, catches: None, component: false, components: false, render: false, callback: false, pure: false, pure_word: false, view: false });
                             props.len() - 1
                         }
@@ -576,7 +582,11 @@ mod tests {
             }
             let read = |p: &str| fs.get(p).cloned();
             let (codes, said): (Vec<String>, String) = match crate::modules::load_modules(entry, &read) {
-                Ok(set) => (crate::check::check_modules(&set, false).diags.iter().map(|d| d.code.clone()).collect(), String::new()),
+                // (what is said: a parse error's text, or the checker's messages)
+                Ok(set) => {
+                    let ds = crate::check::check_modules(&set, false).diags;
+                    (ds.iter().map(|d| d.code.clone()).collect(), ds.iter().map(|d| d.msg.clone()).collect::<Vec<_>>().join("\n"))
+                }
                 Err(e) => (vec![e.3.to_string()], e.0),
             };
             let want: Vec<String> = c["codes"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();

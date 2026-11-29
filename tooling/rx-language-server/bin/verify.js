@@ -570,6 +570,16 @@ function environmental(e) {
 }
 
 const LABEL = { held: "held      ", read: "read      ", mismatch: "MISMATCH  ", na: "n/a       ", unverified: "unverified" };
+/** MO-8y, TY-6g (2026-11-30, the third review's R3-1): the names a project's `extend` rows put words on that the type
+ *  the row below names has not — `{ dta: pending fails(Error) }` for `data`. That is not "never seen to wait", which a
+ *  run could yet show: there is no such field, and the word checks nothing. Asked of TypeScript, as rx-tsc asks it. */
+function extendNames(file) {
+  if (!path.resolve(file).split(path.sep).includes("rx-types")) return [];
+  try {
+    const options = { strict: true, skipLibCheck: true, noEmit: true, moduleResolution: 100, allowImportingTsExtensions: true, module: 99, target: 9, jsx: 1, jsxImportSource: "@solidjs/web", types: [] };
+    return require("../src/boundary.js").checkBoundaries(require("../src/checker.js").checker(path.dirname(path.resolve(file))), options, { named: [path.resolve(file)] }).filter(b => b.extend);
+  } catch (e) { if (process.env.RXV_DEBUG) fs.writeSync(2, `[rx-verify] extend names: ${e?.stack ?? e}\n`); return []; }
+}
 (async () => {
   const flags = ["--dom", "--record", "--json"];
   const dom = process.argv.includes("--dom");
@@ -618,6 +628,7 @@ const LABEL = { held: "held      ", read: "read      ", mismatch: "MISMATCH  ", 
     const { results, audit, unread } = await verify(f);
     if (unread) { process.stderr.write(`rx-verify: ${f}: ${unread}: none of its rows is run\n`); unrun++; }
     const names = rowsOf(f);
+    for (const m of extendNames(f)) results.push({ line: m.line, ob: "names", status: "mismatch", what: `${m.name}: ${m.message}` });
     for (const r of results) {
       r.name = names.find(x => r.line >= x.line && r.line <= x.end)?.name;
       if (r.status === "mismatch") fails++;

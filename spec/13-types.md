@@ -353,6 +353,26 @@ does for `.tsrx`. Nothing here is a second type system.
   for all `T` needs TypeScript to read a prop of a deferred conditional
   type, which it does not, and no row of the benchmark or of the coverage
   suite's 85 component rows is one the instance lets through wrongly.
+- **TY-6g (A name an `extend` row uses, added 2026-11-30 from the third
+  review's R3-1).** A project's `extend` row (09 MO-8y) states no type, so
+  nothing of it was held here — and a word put on a name that is not
+  there was silent wherever the row below *names* the type: `extend fn
+  useQuery: { dta: pending fails(Error) }` compiled, and the error
+  boundary the row asks for was then not asked for (the overlay holds a
+  name only where the row below writes the record out). Each name an
+  `extend` row puts a word on — a field of the result, a field of a
+  parameter's options, a prop — is therefore held against the type the row
+  below gives for what it is a name of, with the types that declaration
+  states and the row's own type parameters: the type has a member of that
+  name, in one member of a union at least (an index signature has every
+  name; a parameter that is an accessor of its options, `() => Options`,
+  is asked for the options). One that has not is `DECLARATION_MISMATCH`
+  on the row, with TypeScript's own "did you mean" where it has one
+  (`dta` … did you mean `data`?). A general rule over types: it writes no
+  word and knows no package. `rx-verify` says the same of the file it is
+  given — `MISMATCH`, not "never seen to wait": a field that is not there
+  is not one a run could yet show. The crate writes the lines
+  (`compiler/src/extends.rs`), after the boundary check's own.
 - **TY-7a.** With `--rx-strict` (or `"reactivescript": { "strict": true }`
   in the tsconfig), `rx-tsc` reads, beside each `.d.rx` the program
   imports (as the loader resolved it, TY-6e) or the tsconfig names, the record `rx-verify --record` wrote (09 MO-8j). A row is

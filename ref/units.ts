@@ -338,7 +338,8 @@ export const units: [string, () => void][] = [
       const fs: Record<string, string> = { ...all.files };
       for (const [f, a, b] of c.edits) { if (a === null) { delete fs[f]; continue; } deepStrictEqual(fs[f].includes(a), true, `${c.name}: the edit applies`); fs[f] = fs[f].replace(a, () => b!); }
       let codes: string[], said = "";
-      try { codes = checkModules(loadModules(all.entry, files(fs))).diags.map(d => d.code); } catch (e) { if (!(e instanceof ParseError)) throw e; codes = [e.code]; said = e.message; }
+      // (what is said: a parse error's text, or the checker's messages)
+      try { const ds = checkModules(loadModules(all.entry, files(fs))).diags; codes = ds.map(d => d.code); said = ds.map(d => d.msg).join("\n"); } catch (e) { if (!(e instanceof ParseError)) throw e; codes = [e.code]; said = e.message; }
       deepStrictEqual(codes, c.codes, `${c.name}: ${said}`);
       if (c.says !== undefined) deepStrictEqual(said.includes(c.says), true, `${c.name}: ${said}`);
     }

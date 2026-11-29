@@ -704,6 +704,20 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   forbids; the word `extend` says it. `ref/overlay.cases.json` (26 cases
   with their controls, run by `ref/units.ts` and the crate's `modules.rs`);
   `bench/tasks/query-forward`, `query-mutation`.
+  *A name that is not there (2026-11-30, from the third review's R3-1).*
+  An `extend` row's name was held only where the row below writes the
+  record out; where it names the type — `UseQueryResult<TData, TError>`,
+  every options type that is an alias — `{ dta: pending fails(Error) }`
+  and `options: { onSucess: handler }` compiled, and the check the word
+  asks for was silently off: the one place where a word cost nothing and
+  bought nothing. Two things hold a name now. The overlay refuses a prop a
+  component's row writes out and has not (as it does a field of a written
+  record). And where the row names the type, the name is asked of
+  TypeScript in the boundary check (13 TY-6g): `DECLARATION_MISMATCH` on
+  the row, with what was meant where TypeScript knows (`did you mean
+  data?`), in `rx-tsc`; `rx-verify` reports it as a mismatch of the row,
+  not as a field "not checked by running". `ref/overlay.cases.json`,
+  `tooling/rx-language-server/test/tsc.js`.
 - **MO-8q (`any` is the library's, or it is not written).** A declaration of a
   module with types of its own may contain `any` only where the library's own
   declared type has `any` **at that position** (the parameter, the part of

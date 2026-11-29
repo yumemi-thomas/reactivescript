@@ -10714,7 +10714,14 @@ impl<'a> Checker<'a> {
                             self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", fname));
                         } else {
                             let code = if kind == Some(SymKind::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" };
-                            let gen = s.and_then(|s| self.syms[s].generated.clone()).map(|g| format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, say so at the import, `import pure {{ … }}`, or declare it `pure fn` in rx-types/{g}.d.rx (MO-8l)")).unwrap_or_default();
+                            // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store
+                            // made here it gives up INSTANTIATION_NOT_BOUND)
+                            let gen = match s.map(|s| (self.syms[s].generated.clone(), self.syms[s].undeclared.clone())) {
+                                Some((Some(g), _)) if self.bound_calls.contains(&e.id()) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend fn {fname} instantiates` — it is then called only where it is bound; if it only computes a value, say that at the import, `import pure {{ … }}`, which gives that check up (MO-8l, MO-8y)"),
+                                Some((Some(g), _)) => format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, say so at the import, `import pure {{ … }}`, or declare it `pure fn` in rx-types/{g}.d.rx (MO-8l)"),
+                                Some((None, Some(u))) => format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4): if calling it writes nothing (a loader, a formatter), say so at the import, `import pure {{ … }}`"),
+                                _ => String::new(),
+                            };
                             self.err(code, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                         }
                     }

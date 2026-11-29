@@ -70,6 +70,7 @@ function checkBoundaries(checker, options, scope) {
     units.push({ ...d, ...(lib ? asLibrary(checker, { name, code: r.code, beside, lib }, options) : { file: path.join(beside, name), resolutions: [] }), decl: d.file, code: r.code, checks: r.checks });
   }
   if (!units.length) return found;
+  const named = new Set();   // TY-6g: a name an `extend` row uses is said once, however many imports the declaration is checked for
   const dgsOf = new Map(units.map(u => [u.file, []]));
   for (const dg of checker.check({ roots: units.map(u => u.file), files: new Map(units.map(u => [u.file, u.code])), options: { ...options, noEmit: true }, resolutions: units.flatMap(u => u.resolutions) })) dgsOf.get(dg.file)?.push(dg);
   for (const u of units) {
@@ -80,12 +81,18 @@ function checkBoundaries(checker, options, scope) {
     // the row's own check says where it fails.
     const rowBad = new Set(dgs.filter(d => d.c && !d.c.overlay).map(d => d.c.line));
     const said = new Set();
+    // MO-8y, TY-6g: what TypeScript says of a name an `extend` row uses that the type has not — its "Did you mean …?" —
+    // is said with the finding, never as a finding of its own (a name that is there in one member of a union is there)
+    const meant = new Map();
+    for (const { c, text } of dgs) if (c?.overlay === "suggest") { const m = /Did you mean '([^']+)'/.exec(text); if (m) meant.set(`${c.line}\0${c.prop}`, m[1]); }
     for (const { c, code, text } of dgs) {
+      if (c?.overlay === "suggest") continue;
       if (c?.overlay) {
         const k = `${c.line}\0${c.prop}`;
         if (said.has(k) || (code !== 2322 && rowBad.has(c.line))) continue;
         said.add(k);
-        found.push({ file: u.decl, line: c.line, name: c.name, message: (code !== 2322 ? text : c.overlay === "has" ? c.says : `${c.says}\n  ${text}`) + via });
+        if (c.overlay === "has" && code === 2322) { const once = `${u.decl}\0${c.line}\0${c.prop}\0${c.says}`; if (named.has(once)) continue; named.add(once); }
+        found.push({ file: u.decl, line: c.line, name: c.name, message: (code !== 2322 ? text : c.overlay === "has" ? c.says + (meant.has(k) ? ` — did you mean \`${meant.get(k)}\`?` : "") : `${c.says}\n  ${text}`) + via, ...(c.extend && code === 2322 ? { extend: true } : {}) });
         continue;
       }
       found.push(c ? { file: u.decl, line: c.line, name: c.name, message: text + via } : { file: u.decl, line: 1, name: "", message: `in a type the declaration states: ${text}${via}` });
