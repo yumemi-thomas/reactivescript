@@ -223,9 +223,9 @@ and where they may not go.
     applies it. (Found by the desk9 reference's fuzz seed 11, eval/results/desk9-reference-2026-11-13:
     `add-label` sat in a region of its own reading only `pending? shown`.)
   **R-8a** *What such a read does (ruled 2026-11-27; X15).* The check
-  above is the compiler's (`UNGUARDED_SNAPSHOT`, when an app is built); the
-  reference checker does not make it, and a scenario's handler row runs
-  whatever is covered. So a run can reach the read. A run's read of a
+  above is static (`UNGUARDED_SNAPSHOT`, both checkers since 2026-11-29; the
+  crate's alone until then), and a scenario's handler row runs whatever is
+  covered — it clicks where no user could. So a run can reach the read. A run's read of a
   value that has never had one fails there, as `latest` of it does (R-12;
   Solid's rule: a node with no committed value has nothing to serve): the
   statement throws, what the run wrote before it stands, what follows does
@@ -278,7 +278,8 @@ and where they may not go.
   `errored` region of its own, with `disabled={pending? shown}`. A bare
   `disabled={pending? shown}` on the button outside any region also passes
   the check, but holds the detail on the labels' first load (the eval's tests
-  then fail). Checked by `rxc` (`UNGUARDED_SNAPSHOT`), not yet by `ref/`.
+  then fail). Checked by both checkers (`UNGUARDED_SNAPSHOT`; `ref/` since
+  2026-11-29, `ref/anchors/cases.json` holds this program's shape).
 
 ## R-lane — display-ahead
 

@@ -4,7 +4,7 @@
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import { HARNESS, language, scalar, listOf } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
-import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, positions } from "./ast.ts";
+import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, SPANS, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
@@ -283,7 +283,7 @@ export type CompSig = { /** MO-11a: a JavaScript component's declaration (not pr
 export type HostSite = { f: Catch; p: Catch };
 /** MO-11u: a call of a fn declared `renders(H)` that was given components — what they let out of H's children, H's own
  *  `uses(…)` and `provides(…)` taken off: judged at each application of H in the program (`judgeHosted`). */
-export type Hosted = { host: string; name: string; fn: string; line: number; fails: string[]; requires: string[]; inner?: Record<string, HostSite[]> };   // inner: the places those components themselves apply a host (a routed layout's `<Toaster />`), from their own root, with what H uses and provides above them
+export type Hosted = { host: string; name: string; fn: string; line: number; fails: string[]; requires: string[]; inner?: Record<string, HostSite[]>; /** spec/99 *Where a diagnostic is*: the call's anchor on `line`, in this run (a printed signature has none) */ col?: number; end?: { line: number; col: number } };   // inner: the places those components themselves apply a host (a routed layout's `<Toaster />`), from their own root, with what H uses and provides above them
 const siteKeyOf = (x: HostSite) => { const ck = (c: Catch) => c === "all" ? "*" : [...c].sort().join("|"); return `${ck(x.f)}~${ck(x.p)}`; };
 const joinCatch = (a: Catch, b: Catch): Catch => a === "all" || b === "all" ? "all" : new Set([...a, ...b]);
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
@@ -846,7 +846,7 @@ export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: 
   // MO-14d: a module the host's declaration imports is one a JS host renders (CP-4d), whatever the build found
   if (whole) { const all = [...new Set([...hosts, ...(set.hosted ?? [])])]; diags.push(...resolvePeeks(facts, set, all)); diags.push(...hostExports(sigs, all, spa, set.placed)); }
   if (set.host) {   // MO-14c: the host's view, checked as a program of its own; what it says is the declaration's
-    const h = checkModules(set.host.set, spa, whole, hosts, false); for (const [p, x] of h.sigs) if (!sigs.has(p)) hostSigs.push(x); const at = (d: Diagnostic): Diagnostic => (d.file ?? set.host!.entry) === set.host!.entry ? { ...d, file: set.host!.file } : d;
+    const h = checkModules(set.host.set, spa, whole, hosts, false); for (const [p, x] of h.sigs) if (!sigs.has(p)) hostSigs.push(x); const at = (d: Diagnostic): Diagnostic => { if ((d.file ?? set.host!.entry) !== set.host!.entry) return d; const { col, end, ...rest } = d; const [r0, r1] = set.host!.rowLines, [gc, dc] = set.host!.treeCols; if (d.line < r0 || d.line > r1) return { ...d, file: set.host!.file }; if (d.line < r1 || col === undefined || !end || col < gc) return { ...rest, file: set.host!.file }; return { ...d, col: col - gc + dc, end: end.line === r1 ? { line: end.line, col: end.col - gc + dc } : end, file: set.host!.file }; };   // spec/99: an anchor on the row's lines is on the lowered text, not the declaration's; on the tree's first line, at another column
     const key = (d: Diagnostic) => `${d.file ?? set.entry}\0${d.line}\0${d.code}\0${d.msg}`; const have = new Set(diags.map(key)); const said = new Set(advice.map(key));
     for (const d of h.diags.map(at)) if (!have.has(key(d))) { have.add(key(d)); diags.push(d); }
     for (const d of h.advice.map(at)) if (!said.has(key(d))) { said.add(key(d)); advice.push(d); }
@@ -891,7 +891,7 @@ export function judgeHosted(sigs: ModSig[], extra: Record<string, HostSite[]>[],
       const where = none
         ? `${h.fn}() is declared \`renders(${h.name})\`, and the program applies <${h.name}> nowhere: what it is given is checked under a root of its own, with what <${h.name}> itself uses and provides (MO-11u, MO-11s)`
         : `${h.fn}() is declared \`renders(${h.name})\`: what it is given is rendered beneath <${h.name}>, and no place the program applies it has that above it (MO-11u)`;
-      const file = s.file ? { file: s.file } : {};
+      const file = { ...(s.file ? { file: s.file } : {}), ...(h.col !== undefined && h.end ? { col: h.col, end: h.end } : {}) };
       for (const cls of h.fails) if (xs.every(x => !caught(x.f, cls))) out.push({ code: "UNHANDLED_FAILURE", rule: "R-f-5", line: h.line, msg: `a component given to ${h.fn}() can fail with ${cls} where it renders, and no errored boundary above ${none ? "it" : `any application of <${h.name}>`} discharges ${cls} — ${where}: put <${h.name}> under \`errored fallback(e${cls === "Error" ? "" : `: ${cls}`}) { … } { … }\`, or catch it inside the component`, ...file });
       for (const k of h.requires) {
         if (xs.some(x => x.p === "all" || x.p.has(k))) continue;
@@ -920,6 +920,79 @@ function hostExports(sigs: Map<string, ModSig>, hosts: string[], spa: boolean, p
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- R-8: a handler's snapshot (UNGUARDED_SNAPSHOT)
+/** R-8: one site's props — the props value's name and the site's `(field, value, scope)` triples (`sureParts`). */
+type SiteArg = [string, Expr, Env];
+type SiteArgs = [string, SiteArg[]] | undefined;
+type CV = { t: "b"; v: boolean } | { t: "n"; v: number } | { t: "s"; v: string } | { t: "nil" };
+const truthy = (c: CV): boolean => c.t === "b" ? c.v : c.t === "n" ? c.v !== 0 : c.t === "s" ? c.v !== "" : false;
+const cvEq = (a: CV, b: CV): boolean => a.t === b.t && (a.t === "nil" || (a as { v: unknown }).v === (b as { v: unknown }).v);
+/** A value known at this site: a literal, a prop the site binds to a literal, and `!`, `==`, `!=`, `&&`, `||` over them. */
+function constEval(e: Expr, site: SiteArgs): CV | undefined {
+  switch (e.k) {
+    case "lit": { const v = e.v; return typeof v === "boolean" ? { t: "b", v } : typeof v === "number" ? { t: "n", v } : typeof v === "string" ? { t: "s", v } : v === null || v === undefined ? { t: "nil" } : undefined; }
+    case "member": { if (!site || e.o.k !== "id" || e.o.name !== site[0]) return undefined; const a = site[1].find(x => x[0] === e.p); return a && a[1].k === "lit" ? constEval(a[1], undefined) : undefined; }
+    case "un": { if (e.op !== "!") return undefined; const v = constEval(e.e, site); return v && { t: "b", v: !truthy(v) }; }
+    case "bin": {
+      if (e.op === "==" || e.op === "===" || e.op === "!=" || e.op === "!==") { const l = constEval(e.l, site); if (!l) return undefined; const r = constEval(e.r, site); if (!r) return undefined; return { t: "b", v: cvEq(l, r) === (e.op === "==" || e.op === "===") }; }
+      if (e.op === "&&") { const a = constEval(e.l, site); return a === undefined ? undefined : !truthy(a) ? a : constEval(e.r, site); }
+      if (e.op === "||") { const a = constEval(e.l, site); return a === undefined ? undefined : truthy(a) ? a : constEval(e.r, site); }
+      return undefined;
+    }
+  }
+  return undefined;
+}
+/** R-8: the parts of `e` that every evaluation reads: the left of `&&`, `||`, `??` and the test of `?:`, and what they
+ *  lead to only when the site's props decide it (`col == "done" && props.full` reads `props.full` only in the done column). */
+function sureParts(e: Expr, site: SiteArgs, out: Expr[] = []): Expr[] {
+  if (e.k === "bin" && (e.op === "&&" || e.op === "||" || e.op === "??")) {
+    sureParts(e.l, site, out); const v = constEval(e.l, site);
+    if (v !== undefined && (e.op === "&&" ? truthy(v) : e.op === "||" ? !truthy(v) : v.t === "nil")) sureParts(e.r, site, out);
+  } else if (e.k === "if") { sureParts(e.c, site, out); const v = constEval(e.c, site); if (v !== undefined) sureParts(truthy(v) ? e.t : e.f, site, out); }
+  else if (e.k !== "fn") out.push(e);
+  return out;
+}
+/** Whether `e` reads `root.f` (or the whole `root`, as a spread or an argument). */
+function readsMember(e: Expr, root: string, f: string): boolean {
+  const stack: Expr[] = [e];
+  while (stack.length) {
+    const x = stack.pop()!;
+    if (x.k === "member" && x.o.k === "id" && x.o.name === root) { if (x.p === f) return true; continue; }
+    if (x.k === "id" && x.name === root) return true;
+    stack.push(...subExprs(x));
+  }
+  return false;
+}
+/** `readsMember` over the parts of `e` that every evaluation reads (`sureParts`). */
+function readsMemberSure(e: Expr, root: string, f: string, site: SiteArgs): boolean {
+  return sureParts(e, site).some(p => p.k === "bin" ? readsMemberSure(p.l, root, f, site) || readsMemberSure(p.r, root, f, site) : p.k === "un" ? readsMemberSure(p.e, root, f, site) : readsMember(p, root, f));
+}
+/** R-8: the names a handler reads as snapshots (not under `pending?` or `peek`), each with whether a `try` or a `catch`
+ *  expression around it takes its failure; `locals`: the names the handler binds itself (parameters, `let`s). */
+function snapshotReads(n: Expr | Stmt, caught: boolean, locals: Set<string>, out: [string, boolean][]) {
+  switch (n.k) {
+    case "id": out.push([n.name, caught]); return;
+    case "pending": case "peek": return;
+    case "fn": n.params.forEach(p => locals.add(p)); break;
+    case "catch": snapshotReads(n.e, true, locals, out); snapshotReads(n.alt, caught, locals, out); return;
+    case "let": case "for": locals.add(n.name); break;
+    case "try": { for (const x of n.body) snapshotReads(x, caught || !!n.handler, locals, out); if (n.catchName) locals.add(n.catchName); for (const x of [...(n.handler ?? []), ...(n.fin ?? [])]) snapshotReads(x, caught, locals, out); return; }
+  }
+  for (const c of subExprs(n as Expr)) snapshotReads(c, caught, locals, out);
+}
+/** R-8 through props: `props.f` reads in a handler (the root, the field, whether a `try`/`catch` covers it). */
+function propSnapshotReads(n: Expr | Stmt, caught: boolean, locals: Set<string>, out: [string, string, boolean][]) {
+  switch (n.k) {
+    case "member": if (n.o.k === "id") { out.push([n.o.name, n.p, caught]); return; } break;
+    case "pending": case "peek": return;
+    case "fn": n.params.forEach(p => locals.add(p)); break;
+    case "catch": propSnapshotReads(n.e, true, locals, out); propSnapshotReads(n.alt, caught, locals, out); return;
+    case "let": locals.add(n.name); break;
+    case "try": { for (const x of n.body) propSnapshotReads(x, caught || !!n.handler, locals, out); if (n.catchName) locals.add(n.catchName); for (const x of [...(n.handler ?? []), ...(n.fin ?? [])]) propSnapshotReads(x, caught, locals, out); return; }
+  }
+  for (const c of subExprs(n as Expr)) propSnapshotReads(c, caught, locals, out);
 }
 
 class Checker {
@@ -976,6 +1049,12 @@ class Checker {
     const end = this.pos!(sp[1]);
     return { col: pos.col, end: { line: end.line, col: end.col } };
   }
+  /** A diagnostic said after the walk about `sp` (a record's node): said on `sp`'s line and anchored on it; with no node,
+   *  on `line` and `at` (the run's, the record's). Moves the line — for what a record carries, not the walk's node. */
+  private onNode(sp: [number, number] | undefined, line: number, at: [number, number] | undefined) {
+    const pos = sp && this.pos ? this.pos(this.trimmed(sp)![0]) : undefined;
+    if (pos) { this.line = pos.line; this.at = sp; } else { this.line = line; this.at = at; }
+  }
   /** SV-7d: the node `contentCheck` is at — what a content-model diagnostic is placed on. */
   private ccAt: [number, number] | undefined;
   private src = "";
@@ -1018,7 +1097,9 @@ class Checker {
   /** CP-6: a computation the walk enters — its reads, writes and calls are recorded on it. */
   private comp(kind: CompKind, env: Env, info: { name?: string; at?: string }, f: () => void) { this.model.within(kind, env.region, this.line, info, f); }
   /** CP-6: a symbol bound in `env`, recorded for the model. */
-  private bind(env: Env, name: string, sym: Sym) { env.vars.set(name, sym); this.model.sym(sym); }
+  private bind(env: Env, name: string, sym: Sym) { env.vars.set(name, sym); this.model.sym(sym); this.allSyms.push(sym); }
+  /** Every name bound, in the order it was (the crate's `syms`): R-8 asks which can fail. */
+  private allSyms: Sym[] = [];
 
   private program?: Program;
   run(p: Program) {
@@ -1040,6 +1121,7 @@ class Checker {
     this.resolveTree();
     this.loadingOnOutside();
     this.probeBesideHeld();
+    this.snapshotGuards();
     this.guessWhileLoading();
     this.keptPeekCheck();
     this.litCheck();
@@ -1101,7 +1183,7 @@ class Checker {
     const sites = [...this.eqSites.map(q => ({ ...q, name: q.name as string | undefined })), ...this.readers.map(r => ({ ...r, name: undefined as string | undefined }))];
     for (const site of sites) {
       const env = site.env;
-      let ahead: string | undefined; const always = new Set<Sym>(); const plain: Sym[] = [];
+      let ahead: string | undefined; const always = new Set<Sym>(); const plain: Sym[] = []; const plainAt = new Map<Sym, Expr>();
       /** `pending? x ? … : e`, `pending? x || e`: `e` is read only where `x` answered `false`; a read there that can be
        *  held only through `x` is not held when it is read. */
       const guardOf = (c: Expr): Sym | undefined => { if (c.k !== "pending") return undefined; const r = rootOf(c.e); return r === undefined ? undefined : env.lookup(r); };
@@ -1118,7 +1200,7 @@ class Checker {
           case "id": {
             const t = env.lookup(x.name); if (!t || (t.kind !== "eq" && t.kind !== "source")) return;
             if (t.rows?.().has("lane")) { ahead ??= `through ${t.name}, which is computed from a probe`; return; }
-            if (!plain.includes(t) && !(guards.length && guarded(t, guards))) plain.push(t);
+            if (!plain.includes(t) && !(guards.length && guarded(t, guards))) { plain.push(t); plainAt.set(t, x); }
             return;
           }
           case "if": { const g = guardOf(x.c); go(x.c, cond, guards); go(x.t, true, guards); go(x.f, true, g ? [...guards, g] : guards); return; }
@@ -1132,7 +1214,7 @@ class Checker {
       const n = plain.find(t => !always.has(t) && holdOf(t) !== null);
       if (!n) continue;
       const subj = site.name !== undefined ? `the equation ${site.name}` : "this reader", short = site.name ?? "it";
-      this.line = site.line;
+      this.onNode(spanOf(plainAt.get(n)), site.line, undefined);   // spec/99 *Where a diagnostic is* (2026-11-29): on the plain read
       this.advise("PROBE_BESIDE_HELD_READ", "R-11", `${subj} reads ahead (${ahead}) and reads ${n.name} plainly, which can be held (${holdOf(n)}): Solid reads ahead with the whole of a computation that reads ahead anywhere — with the pass after it too, and with what reads it — so ${n.name} is read as the screen shows it, and ${short} does not wait for ${n.name}'s held change. That is right where it is meant; for ${n.name} to wait for its change while the probe shows ahead, read it in a computation of its own that reads no probe and nothing computed from one — its own \`{…}\` or equation, apart from this one up to the screen`);
     }
   }
@@ -1241,6 +1323,170 @@ class Checker {
             }
           }
           st.push(...kidsOf(n));
+        }
+      }
+    }
+  }
+
+  // ---- R-8: a handler's snapshot of a value that may be absent or failing ----
+  /** R-8 through components: a callback prop given to a component (`<Column onMove={(c) => { … }} />`), a handler that
+   *  runs on the child's click — with the component it is given to. */
+  private compHandlers: { attrs: { name: string; e: Expr }[]; h: Expr; env: Env; region: Region; line: number; what: string; comp: Region }[] = [];
+  /** `resolveTree`'s routes (the steps from a region up to its component's root, through children's reads), for R-8. */
+  private routesOf: (R: Region) => Step[][] = () => [];
+  /** R-8: `s` can be read before its first answer, at any time: an `await` with no first paint (`-> v`, R-7) in it or what
+   *  it reads — `peek` is the snapshot's own read, and every branch counts (`firstAbsent` is the first load's, CN-3d). */
+  private anyAbsent(s: Sym, memo: Map<Sym, boolean>, busy: Set<Sym>): boolean {
+    if (memo.has(s)) return memo.get(s)!;
+    if (!s.expr || !s.env || busy.has(s)) return false;
+    busy.add(s);
+    const env = s.env; let out = false;
+    const stack: Expr[] = [s.expr];
+    while (stack.length && !out) {
+      const x = stack.pop()!;
+      if (x.k === "fn" || x.k === "serverfn" || x.k === "peek") continue;
+      if (x.k === "await") { if (!x.init) out = true; else continue; break; }
+      if ((x.k === "member" || x.k === "index" || x.k === "call") && this.heldField(x, env)?.[1]) { out = true; break; }   // MO-10l, MO-10f: a part that holds
+      if (x.k === "id") { const t = env.lookup(x.name); if (t && t !== s && (t.kind === "eq" || t.kind === "source") && this.anyAbsent(t, memo, busy)) out = true; continue; }
+      stack.push(...subExprs(x));
+    }
+    busy.delete(s); memo.set(s, out); return out;
+  }
+  /** Whether `e` reads `s`, itself or through the equations it reads (`probes`: a read under `pending?` counts). */
+  private dependsIn(e: Expr, env: Env, s: Sym, busy: Set<Sym>, probes: boolean): boolean {
+    const stack: Expr[] = [e];
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (x.k === "fn" || x.k === "serverfn" || (x.k === "pending" && !probes)) continue;
+      if (x.k === "id") { const t = env.lookup(x.name); if (t) { if (t === s) return true; if (t.expr && t.env && !busy.has(t)) { busy.add(t); if (this.dependsIn(t.expr, t.env, s, busy, probes)) return true; } } continue; }
+      stack.push(...subExprs(x));
+    }
+    return false;
+  }
+  /** R-8 through props: whether `e` reads `root.f` (or all of `root`), itself or through the equations it reads. */
+  private dependsMember(e: Expr, env: Env, root: string, f: string, busy: Set<Sym>): boolean {
+    const stack: Expr[] = [e];
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (x.k === "fn" || x.k === "serverfn" || x.k === "pending") continue;
+      if (x.k === "member" && x.o.k === "id" && x.o.name === root) { if (x.p === f) return true; continue; }
+      if (x.k === "id") { if (x.name === root) return true; const t = env.lookup(x.name); if (t?.expr && t.env && !busy.has(t)) { busy.add(t); if (this.dependsMember(t.expr, t.env, root, f, busy)) return true; } continue; }
+      stack.push(...subExprs(x));
+    }
+    return false;
+  }
+  private dependsMemberSure(e: Expr, env: Env, root: string, f: string, site: SiteArgs): boolean {
+    return sureParts(e, site).some(p => p.k === "bin" ? this.dependsMemberSure(p.l, env, root, f, site) || this.dependsMemberSure(p.r, env, root, f, site) : p.k === "un" ? this.dependsMemberSure(p.e, env, root, f, site) : this.dependsMember(p, env, root, f, new Set()));
+  }
+  /** `dependsIn` over the parts of `e` that every evaluation reads (`sureParts`); an equation read is followed whole. */
+  private sureDepends(e: Expr, env: Env, s: Sym, probes: boolean): boolean {
+    return sureParts(e, undefined).some(p => p.k === "bin" ? this.sureDepends(p.l, env, s, probes) || this.sureDepends(p.r, env, s, probes) : p.k === "un" ? this.sureDepends(p.e, env, s, probes) : this.dependsIn(p, env, s, new Set(), probes));
+  }
+  private insideR(r: Region | null, anc: Region): boolean { for (let c = r; c; c = c.parent) if (c === anc) return true; return false; }
+  /** Some region around `r` that is `kind` has a reader of `s` in it (`probes`: a read under `pending?` counts — not for the
+   *  failure half: a region catches only what its content reads, ruled 2026-11-13). */
+  private regionReadsIn(r: Region, s: Sym, kind: (x: Region) => boolean, probes: boolean): boolean {
+    for (let c: Region | null = r; c; c = c.parent) {
+      if (kind(c) && this.readers.some(rd => this.insideR(rd.region, c!) && this.dependsIn(rd.e, rd.env, s, new Set(), probes))) return true;
+      if (c.isComponentRoot) break;
+    }
+    return false;
+  }
+  private regionReadsMember(r: Region, root: string, f: string, site: SiteArgs): boolean {
+    for (let c: Region | null = r; c; c = c.parent) {
+      if (c.catches && this.readers.some(rd => this.insideR(rd.region, c!) && this.dependsMemberSure(rd.e, rd.env, root, f, site))) return true;
+      if (c.isComponentRoot) break;
+    }
+    return false;
+  }
+  /** Whether component `g` reads `props.f` in an `errored` region's content (`probes`: or a `loading` one's, or in a
+   *  `disabled`), so a value bound to `f` that fails takes the elements there down with it. A component from another
+   *  module (its body isn't here) is trusted to show what it is handed. */
+  private childShows(g: Region, f: string, probes: boolean, args: SiteArg[]): boolean {
+    const ps = this.allSyms.find(t => t.kind === "props" && t.region === g); if (!ps) return true;
+    const root = ps.name; const site: SiteArgs = [root, args];
+    const compOf = (r: Region): Region => { let c = r; while (!c.isComponentRoot && c.parent) c = c.parent; return c; };
+    const inG = (r: Region) => compOf(r) === g;
+    return this.readers.some(rd => inG(rd.region) && this.dependsMemberSure(rd.e, rd.env, root, f, site) && (() => { for (let c: Region | null = rd.region; c; c = c.parent) { if (c.catches || (probes && c.provides.has(HOLD))) return true; if (c.isComponentRoot) break; } return false; })())
+      || this.handlers.some(h => inG(h.region) && h.attrs.some(a => a.name === "disabled" && readsMemberSure(a.e, root, f, site)));
+  }
+  /** R-8: the component the element is in is applied inside a region that covers it, at every place it is applied — its
+   *  own content reads `s`, outside any such region of its own. */
+  private componentCovered(r: Region, s: Sym, probes: boolean, held: (q: Step[]) => boolean): boolean {
+    const c = r.component; if (!c) return false;
+    const reads = this.readers.some(rd => rd.region.component === c && this.dependsIn(rd.e, rd.env, s, new Set(), probes) && this.routesOf(rd.region).some(q => !held(q)));
+    const sitesHeld = (c: Region, seen: Set<Region>): boolean => {
+      if (seen.has(c)) return true; seen.add(c);
+      return this.apps.filter(a => a.comp === c).map(a => a.site).every(site => this.routesOf(site).every(q => held(q)) || (!!site.component && sitesHeld(site.component, seen)));
+    };
+    return reads && sitesHeld(c, new Set());
+  }
+  private symFailsNone(s: Sym): boolean { return !s.failsT || s.failsT().cls.size === 0; }
+  /** R-8: every element handler's snapshot reads of an equation that can have no value yet (a first load with no `-> v`)
+   *  or can fail, unless handled (`-> v`; a `try` or `catch` for the failure) or covered (the element's `disabled` reads
+   *  it, or the element sits in a `loading` / `errored` region whose content reads it) — the crate's `snapshot_guards`. */
+  private snapshotGuards() {
+    const hs = [...this.handlers.map(h => ({ ...h, comp: undefined as Region | undefined })), ...this.compHandlers];
+    const absentMemo = new Map<Sym, boolean>(); const done = new Set<Expr>();
+    const valued = this.allSyms.filter(t => t.kind === "eq" || t.kind === "source");
+    const risky = valued.filter(t => this.anyAbsent(t, new Map(), new Set()) || (!!t.failsT && !this.symFailsNone(t)));
+    for (const { attrs, h, env, region, line, what, comp } of hs) {
+      if (done.has(h)) continue; done.add(h);
+      if (!comp) this.propSnapshotGuards(attrs, h, env, region, line, what);
+      const locals = new Set<string>(); const reads: [string, boolean][] = [];
+      snapshotReads(h, false, locals, reads);
+      const seen = new Set<Sym>();
+      for (const [n, caught] of reads) {
+        if (locals.has(n)) continue;
+        const s = env.lookup(n);
+        if (!s || (s.kind !== "eq" && s.kind !== "source") || seen.has(s)) continue;
+        const absent = this.anyAbsent(s, absentMemo, new Set());
+        const failing = !caught && !!s.failsT && !this.symFailsNone(s);
+        if (!absent && !failing) continue;
+        seen.add(s);
+        // a `disabled` that reads `s` covers the handler (for a failure it must read the value: `pending? s` of a failed `s`
+        // is false); a callback prop is covered as well when the element hands the component the value, or a value it takes
+        // its failure from, by another prop the child shows
+        const from = comp && s.expr && s.env ? risky.filter(u => u !== s && this.dependsIn(s.expr!, s.env!, u, new Set(), false)) : [];
+        const siteArgs: SiteArg[] = attrs.filter(a => !isHandler(a.name)).map(a => [a.name === "..." ? "*" : a.name, a.e, env]);
+        const disabledBy = (probes: boolean) => attrs.some(a => (a.name === "disabled" && this.sureDepends(a.e, env, s, probes)) || (!!comp && !isHandler(a.name) && this.childShows(comp, a.name === "..." ? "*" : a.name, probes, siteArgs) && (this.dependsIn(a.e, env, s, new Set(), probes) || from.some(u => this.dependsIn(a.e, env, u, new Set(), probes)))));
+        let needHold = absent && !disabledBy(true) && !this.regionReadsIn(region, s, r => r.provides.has(HOLD), true);
+        let needCatch = failing && !disabledBy(false) && !this.regionReadsIn(region, s, r => !!r.catches, false);
+        if (needHold) needHold = !this.componentCovered(region, s, true, q => !escP(q, HOLD));
+        if (needCatch) { const cls = [...s.failsT!().cls]; needCatch = !this.componentCovered(region, s, false, q => cls.every(c => !escF(q, c))); }
+        if (!needHold && !needCatch) continue;
+        const why = needHold && needCatch ? "can have no value yet (a first load) and can fail" : needHold ? "can have no value yet (a first load)" : "can fail";
+        this.line = line; this.at = spanOf(h);
+        this.err("UNGUARDED_SNAPSHOT", "R-8", `${what} reads ${n} as a snapshot, and ${n} ${why}: the click then ${needHold ? "sees no value" : "throws its error"} — move the element inside a \`loading\` / \`errored\` region whose content reads ${n} (with \`disabled={pending? ${n}}\` for a new question)${needCatch ? ", or read it inside `try { … } catch (e) { … }`" : ""}`);
+      }
+    }
+  }
+  /** R-8 through props: an element handler that reads `props.f` as a snapshot, where some site gives the component a value
+   *  for `f` that can fail, and neither the child (an `errored` region whose content reads `props.f`, or a `disabled` that
+   *  reads it) nor the site (an `errored` region whose content reads the value) covers it. */
+  private propSnapshotGuards(attrs: { name: string; e: Expr }[], h: Expr, env: Env, region: Region, line: number, what: string) {
+    const locals = new Set<string>(); const reads: [string, string, boolean][] = [];
+    propSnapshotReads(h, false, locals, reads);
+    const seen = new Set<string>();
+    for (const [root, f, caught] of reads) {
+      if (caught || locals.has(root) || seen.has(`${root}\0${f}`)) continue; seen.add(`${root}\0${f}`);
+      const ps = env.lookup(root); if (!ps || ps.kind !== "props") continue;
+      const g = ps.region;
+      const failing = this.allSyms.filter(t => (t.kind === "eq" || t.kind === "source") && !!t.failsT && !this.symFailsNone(t));
+      const sites = this.apps.filter(a => a.comp === g).flatMap(a => a.args.filter(x => x.field === f).map(x => ({ site: a.site, sline: a.line, tag: a.tag, e: x.e, aenv: x.env, args: a.args.map(y => [y.field, y.e, y.env] as SiteArg) })));
+      site: for (const { site, sline, tag, e, aenv, args } of sites) {
+        for (const t of failing) {
+          if (!this.dependsIn(e, aenv, t, new Set(), false) || this.regionReadsIn(site, t, r => !!r.catches, false)) continue;
+          // a failure `t` takes from another failing value `u` is shown wherever `u` is
+          const fromU = (u: Sym) => u !== t && !!t.expr && !!t.env && this.dependsIn(t.expr, t.env, u, new Set(), false);
+          if (failing.some(u => fromU(u) && this.regionReadsIn(site, u, r => !!r.catches, false))) continue;
+          const sa: SiteArgs = [root, args];
+          const covered = args.some(([gf, ge, genv]) => this.dependsIn(ge, genv, t, new Set(), false) && (attrs.some(a => a.name === "disabled" && readsMemberSure(a.e, root, gf, sa)) || this.regionReadsMember(region, root, gf, sa)));
+          if (!covered) {
+            this.line = line; this.at = spanOf(h);
+            this.err("UNGUARDED_SNAPSHOT", "R-8", `${what} reads ${root}.${f} as a snapshot, and <${tag}> (line ${sline}) gives it a value that reads ${t.name}, which can fail: the click then throws its error — read in the handler only what its region shows, or move the element inside an \`errored\` region whose content reads ${root}.${f}, or read it inside \`try { … } catch (e) { … }\``);
+            break site;
+          }
         }
       }
     }
@@ -1814,7 +2060,7 @@ class Checker {
         if (d.e.k === "id" || d.e.k === "member" || d.e.k === "index") this.wholeOk.add(d.e);   // MO-10f, MO-10i: an equation may give a result another name (`q = orig`, `r = q.result`)
         { const ps = this.updaterPositions(d.name, d.line, d.e, env);                               // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
           if (ps) { if (made) made.updater = ps; if (d.exported) this.err("DRAFT_ESCAPES", "MO-10i", `${d.name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter`); } }
-        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call.args, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         if (ctx.lifted) { this.expr(d.e, env, { ...reactive, lifted: true }); this.rowCheck(d.name, d.type, env); return; }   // E-9b: a part of the fn's result, no equation of its own
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); this.eqSites.push({ name: d.name, e: d.e, env, line: d.line }); return;
       }
@@ -1865,7 +2111,7 @@ class Checker {
           // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's do, so
           // nothing would hold a change, and its body is checked as a handler's run (AC-1h's form for a run, not an action's)
           const h = heldWord(d.body);
-          if (h) { const line0 = this.line; if (h.line) this.line = h.line; this.err("ACTION_ANSWER_HELD", "AC-1i", `action ${d.name} declares what it answers (\`: ${d.ret}\`), so it answers at the call and never waits; \`${h.word}\` would make its change outlive the call, and the answer would come before its writes settle: leave the result out (a caller then gets a promise, which settles with the change), or move the waiting part to an action the caller launches after it`); this.line = line0; }
+          if (h) { const line0 = this.line; if (h.line) { this.line = h.line; this.at = h.sp; } this.err("ACTION_ANSWER_HELD", "AC-1i", `action ${d.name} declares what it answers (\`: ${d.ret}\`), so it answers at the call and never waits; \`${h.word}\` would make its change outlive the call, and the answer would come before its writes settle: leave the result out (a caller then gets a promise, which settles with the change), or move the waiting part to an action the caller launches after it`); this.line = line0; }
           this.runChecks(d.body, inner, false, d.params, false, this.runScope(inner));
           return;
         }
@@ -3361,7 +3607,7 @@ class Checker {
           if (ctx.scope === "reactive") this.jsGiven(e, s, env);   // B3
           if (s?.kind === "action" && s.arity !== undefined && (e.args.length > s.arity || e.args.length < (s.arityMin ?? s.arity))) this.err("ARGUMENT_COUNT", "AC-1f", `${e.f.name} takes ${s.arityMin !== undefined ? `${s.arityMin} to ${s.arity} arguments` : s.arity === 0 ? "no arguments" : s.arity === 1 ? "1 argument" : `${s.arity} arguments`} and is called with ${e.args.length}: an action's parameters are its whole input — pass each one, and nothing it does not declare`);
           this.model.call(s);
-          if (s && (s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) && s.foreign !== "comp") this.unplaced(e.args, env, s);   // MO-11s, MO-11u
+          if (s && (s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) && s.foreign !== "comp") this.unplaced(e, env, s);   // MO-11s, MO-11u
         }
         go(e.f); e.args.forEach(go); return;
       }
@@ -3417,13 +3663,16 @@ class Checker {
   }
   /** AC-1c, AC-1d, AC-1e over one imperative run (ref/src/infer.ts). */
   private runChecks(stmts: Stmt[], env: Env, action: boolean, bound: string[], inferred = false, opts: RunOpts = {}) {
+    const line0 = this.line, at0 = this.at;
     for (const f of runFindings(stmts, action, bound, inferred, opts)) {
+      this.onNode(f.sp, line0, at0);   // spec/99 *Where a diagnostic is* (2026-11-29): on the read, the write or the call it is about, on its line
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
       if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
       else if (f.code === "STALE_NEXT_READ") this.err("STALE_NEXT_READ", "AC-1h", `${f.name} := … ${f.at ? `(${f.at}) ` : ""}is computed from ${f.name}, and it is held: ${f.via ? `this run calls ${f.via}, so its writes join that action's change` : "an action holds its writes"} until the change settles (AC-1). Until then the next run reads the committed ${f.name}, not this write, and computes the same value again (a counter mints one id twice). For the next run to build on the held value while the screen waits, read it with \`latest ${f.name}\` (R-9), or write functionally (\`${f.name} := v => …\`, W-6) when this run doesn't need the value; for the write to show now, give it its own instant, \`onFlush(() => { ${f.name} := … })\` (EF-8)`);
       else if (f.code === "STALE_WRITE_BACK") this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` is computed from ${f.name} as it was read before that \`await\`: whatever changed ${f.name} in between (another action, a reload) is overwritten — write functionally (\`${f.name} := v => …\`, W-6), which applies to ${f.name} as it stands at the write, or guess it (\`guess\`, AC-3) and let the answer replace the guess`);
       else this.err("STALE_OWN_READ", "AC-1d", `${f.at ? `${f.at} is computed from ${f.name}, and it` : f.name} is read after this change wrote ${f.at ? f.name : "it"}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (\`let v = …; ${f.name} := v\`) and read that, or write functionally (\`${f.name} := v => …\`, W-6)`);
     }
+    this.line = line0; this.at = at0;
     // AC-3 (2026-11-22): a guess lives over the hold of what its action waits for
     if (action) {
       const g = guessFacts(stmts, n => ["log", "onSettled", "onFlush"].includes(lang(env, n)!)); const line0 = this.line;
@@ -3737,7 +3986,7 @@ class Checker {
                 const given = this.heldUnder(a.e, env); if (!given.length) continue;
                 if (given.every(([p, holds, fails]) => ph.some(([q, qh, qf]) => q === `${a.name}.${p}` && (qh || !holds) && fails.every(c => qf.includes(c) || qf.includes("Error"))))) this.wholeOk.add(a.e);
               } }
-            const values = this.componentValues(m, env);
+            const values = this.componentValues(m, env, true);
             const args = m.attrs.filter(a => !values.has(a));
             const handles = (n: string) => { const d = s?.compRegion?.sig?.props[n]; const own = s?.compRegion && !s.compRegion.sig && s.comp?.propsType !== undefined ? tyStep(fieldRows(s.comp.propsType).text, { field: n }) : undefined;
               return !!d?.callback || (!d?.pure && !tyAnswersValue(own) && isHandler(n) && (n !== "ref" || (!!s?.compRegion && !s.compRegion.sig?.js))); };   // SC-4b: `ref`, on a component written in .rx; a prop typed to answer a value is no handler   // MO-10g: a JS component's prop typed as a function is what its declaration says (`handler`, or pure), whatever its name; an untyped `on…` prop keeps SC-4. `ref` is a handler on an element only (07 §4): on a component, a handler only when declared one
@@ -3745,6 +3994,7 @@ class Checker {
             if (s?.kind === "comp") {
               s.compRegion!.appSites.push(env.region);
               this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, at: this.tagAt(m), tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
+              for (const a of args) if (handles(a.name) && a.e.k === "fn") this.compHandlers.push({ attrs: m.attrs, h: a.e, env, region: env.region, line: this.line, what: `<${m.tag}> ${a.name}`, comp: s.compRegion! });   // R-8: a callback prop runs on the child's click
               const kids = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag });              // RG-4c: children are named by the caller, owned where the component reads them
               kids.kids = { comp: s.compRegion!, site: env.region };
               if (s.compRegion!.hostKey) this.hostSites.push({ key: s.compRegion!.hostKey, comp: s.compRegion!, region: kids });   // MO-11u
@@ -3781,7 +4031,7 @@ class Checker {
                 }
               }
               this.markup([...m.children.filter(x => !apart.has(x)), ...this.throughChildren(m, s, env), ...values.values()], new Env(env, kids));
-              if (s.factory && !this.expanding.markup.has(s)) { this.expanding.markup.add(s); this.markup(this.factoryTree(s, m.line), new Env(s.factory.env, kids)); this.expanding.markup.delete(s); }   // MO-11f: named where the factory was called
+              if (s.factory && !this.expanding.markup.has(s)) { this.expanding.markup.add(s); this.markup(this.factoryTree(s, m.line, this.tagAt(m) ?? null), new Env(s.factory.env, kids)); this.expanding.markup.delete(s); }   // MO-11f: named where the factory was called
             } else if (!standin && head?.kind === "import") this.markup(m.children, env);   // an undeclared JS component: the program means it, its declaration is missing — its children are checked as under a component that provides nothing, as a draft declaration with no word says
             else { const at = this.region(env.region, "children", { name: m.tag }); at.opaque = true; if (env.region.component) this.opaqueKids.push({ kids: at, comp: env.region.component }); this.markup(m.children, new Env(env, at)); }   // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known either: the mistake is said once, at the tag or the import
             break;
@@ -3850,21 +4100,22 @@ class Checker {
 
   /** MO-11c: a component passed to a JS component's `Component` prop — checked as applied, with no arguments, among the
    *  application's children (DV-24). */
-  private componentValues(m: Extract<Markup, { k: "el" }>, env: Env): Map<unknown, Markup> {
+  private componentValues(m: Extract<Markup, { k: "el" }>, env: Env, placed = false): Map<unknown, Markup> {   // placed: each value on its name where it is given (spec/99), for the walk that says what it lets out
     const out = new Map<unknown, Markup>();
+    const one = (e: Expr, name: string): Markup => placed ? this.valueAt(e, m.line, name) : this.applied([name], m.line)[0];
     const sig = env.lookup(m.tag)?.compRegion?.sig;
     const views = env.lookup(m.tag)?.compRegion ? this.viewProps.get(env.lookup(m.tag)!.compRegion!) : undefined;   // MO-11t: and the components given by name to its props typed `View`, each applied there with no arguments
     const isComp = (e: Expr): e is Extract<Expr, { k: "id" }> => e.k === "id" && /^[A-Z]/.test(e.name) && env.lookup(e.name)?.kind === "comp";
     const escapes = (name: string) => { const k = env.lookup(name)!.compRegion?.key; if (k) this.escapes.add(k); };   // E-5a: a JS component applies it
     for (const a of m.attrs) {
-      if ((sig?.props[a.name]?.component || views?.has(a.name)) && isComp(a.e)) { out.set(a, this.applied([a.e.name], m.line)[0]); escapes(a.e.name); continue; }
+      if ((sig?.props[a.name]?.component || views?.has(a.name)) && isComp(a.e)) { out.set(a, one(a.e, a.e.name)); escapes(a.e.name); continue; }
       // MO-11c (2026-11-24): a prop whose type holds a `Component` in a record or an array (`builtins={{ Heading }}`,
       // `tabs={[First, Second]}`) — each component in the literal is a value there, applied as a direct one is
       if (!sig?.props[a.name]?.components) continue;
       // MO-11c (2026-11-25): … or the name of an equation bound to such a literal, read as the literal
-      if (a.e.k === "id") { const t = env.lookup(a.e.name)?.lit; if (t && t.ids.every(x => env.lookup(x.name) === t.env.lookup(x.name))) { t.sites.add(a.e); for (const x of t.ids) { out.set(x, this.applied([x.name], m.line)[0]); escapes(x.name); } } continue; }
+      if (a.e.k === "id") { const t = env.lookup(a.e.name)?.lit; if (t && t.ids.every(x => env.lookup(x.name) === t.env.lookup(x.name))) { t.sites.add(a.e); for (const x of t.ids) { out.set(x, one(a.e, x.name)); escapes(x.name); } } continue; }
       const walk = (e: Expr) => {
-        if (isComp(e)) { this.valueIds.add(e); out.set(e, this.applied([e.name], m.line)[0]); escapes(e.name); }
+        if (isComp(e)) { this.valueIds.add(e); out.set(e, one(e, e.name)); escapes(e.name); }
         else if (e.k === "rec") { for (const x of e.fields) if (!("spread" in x)) walk(x.v); }
         else if (e.k === "arr") { for (const x of e.items) if (x.k !== "spread") walk(x); }
       };
@@ -3925,6 +4176,10 @@ class Checker {
   }
   /** MO-11c: `<C />` for each component value, as the checks see it. */
   private applied(tags: string[], line?: number): Markup[] { return tags.map(tag => ({ k: "el", tag, attrs: [], children: [], line }) as Markup); }
+  /** `<C />` for a component value, placed (spec/99 *Where a diagnostic is*): on `sp`, said on `line`. */
+  private appliedAt(tag: string, line: number | undefined, sp: [number, number] | undefined): Markup { const m = { k: "el", tag, attrs: [], children: [], line } as Markup; if (sp) SPANS.set(m, sp); return m; }
+  /** A value as it is written — its name in a call, a declaration's tree: applied on its name, on its line. */
+  private valueAt(e: Expr, line: number | undefined, name = (e as { name: string }).name): Markup { const sp = spanOf(e); const t = this.trimmed(sp); return this.appliedAt(name, t && this.pos ? this.pos(t[0]).line : line, sp); }
   /** MO-11f: the factories being expanded, per walk (a factory may be given itself; C-1 reports that cycle). */
   private expanding = { markup: new Set<Sym>(), content: new Set<Sym>(), shape: new Set<Sym>() };
 
@@ -3933,16 +4188,16 @@ class Checker {
   private valueIds = new Set<Expr>();
   private factoryValues(s: Sym): string[] {
     const f = s.factory!; if (f.values) return f.values;
-    return f.values = this.given(f.args, f.env, handsOn);
+    return f.values = this.given(f.args, f.env, handsOn).map(e => e.name);
   }
 
   /** MO-11r: the components among a call's arguments, each a value there — anywhere inside their record and array
    *  literals, and the arguments of the JS calls among them: for a factory (MO-11f) those that hand on what they are
    *  given (MO-11g); for a fn that renders them itself (MO-11s, MO-11u) any, but a component a call inside has taken. */
-  private given(args: Expr[], env: Env, on: (g: Sym) => boolean, free = false): string[] {
-    const out: string[] = [];
+  private given(args: Expr[], env: Env, on: (g: Sym) => boolean, free = false): Extract<Expr, { k: "id" }>[] {
+    const out: Extract<Expr, { k: "id" }>[] = [];
     const walk = (e: Expr) => {
-      if (e.k === "id" && /^[A-Z]/.test(e.name) && env.lookup(e.name)?.kind === "comp" && !(free && this.valueIds.has(e))) { this.valueIds.add(e); out.push(e.name); }   // a value is applied by its tag, so it is capitalised as one
+      if (e.k === "id" && /^[A-Z]/.test(e.name) && env.lookup(e.name)?.kind === "comp" && !(free && this.valueIds.has(e))) { this.valueIds.add(e); out.push(e); }   // a value is applied by its tag, so it is capitalised as one
       else if (e.k === "rec") { for (const x of e.fields) if (!("spread" in x)) walk(x.v); }
       else if (e.k === "arr") { for (const x of e.items) if (x.k !== "spread") walk(x); }
       else if (e.k === "call" && e.f.k === "id") { const g = env.lookup(e.f.name); if (g && on(g)) e.args.forEach(walk); }
@@ -3954,22 +4209,23 @@ class Checker {
    *  at all) — as values in its arguments, their record and array literals and the
    *  JS calls among them — are checked as the most cautious placement allows: applied under a root of their own, at any
    *  time, so nothing above the call (errored, loading, provide) is credited to them. */
-  private unplaced(args: Expr[], env: Env, f?: Sym) {
-    const out = this.given(args, env, g => g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined), true);
+  private unplaced(call: Extract<Expr, { k: "call" }>, env: Env, f?: Sym) {
+    const out = this.given(call.args, env, g => g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined), true);
     const h = f?.rendersIn;
     // MO-14h: a component the host's view places is rendered where the view says (MO-14d). The fn's row says beneath an
     // application of H; where the declaration says the host renders through H, the view says where beneath it — the
     // component is checked there, in the host's view, and not side by side with the others here
-    if (h && this.opts.under?.has(h.key) && this.opts.placed) { const placed = this.opts.placed; const keyOf = (n: string) => env.lookup(n)?.compRegion?.key; for (let i = out.length - 1; i >= 0; i--) { const k = keyOf(out[i]); if (k !== undefined && placed.has(k)) out.splice(i, 1); } }
+    if (h && this.opts.under?.has(h.key) && this.opts.placed) { const placed = this.opts.placed; const keyOf = (n: string) => env.lookup(n)?.compRegion?.key; for (let i = out.length - 1; i >= 0; i--) { const k = keyOf(out[i].name); if (k !== undefined && placed.has(k)) out.splice(i, 1); } }
     if (!out.length) return;
-    if (!h) { const r = this.rootOf(); if (f && madeOfStandin(f)) r.opaque = true; this.markup(this.applied(out, this.line), new Env(env, r)); return; }   // MO-6g (ref/mutants M1): where a stand-in renders what it is given is not known: nothing escapes that root
+    const line = this.line;   // spec/99: each value is applied on its name in the call (its line); a renders(H) call's finding is the call's
+    if (!h) { const r = this.rootOf(); if (f && madeOfStandin(f)) r.opaque = true; this.markup(out.map(e => this.valueAt(e, line)), new Env(env, r)); this.line = line; return; }   // MO-6g (ref/mutants M1): where a stand-in renders what it is given is not known: nothing escapes that root
     // MO-11u: `renders(H)` — the components are rendered later, beneath an application of H. They are applied under a root
     // that stands for H's children; what they let out of it is judged at every application of H in the program
     const root = this.region(null, "root", { component: true, name: h.name });
-    this.markup(this.applied(out, this.line), new Env(env, root));
-    this.hostedCalls.push({ host: h.key, name: h.name, fn: f!.name, root, line: this.line, credit: h.credit });
+    this.markup(out.map(e => this.valueAt(e, line)), new Env(env, root)); this.line = line;
+    this.hostedCalls.push({ host: h.key, name: h.name, fn: f!.name, root, line, at: this.place(spanOf(call)), credit: h.credit });
   }
-  private hostedCalls: { host: string; name: string; fn: string; root: Region; line: number; credit: string[] }[] = [];   // MO-11u
+  private hostedCalls: { host: string; name: string; fn: string; root: Region; line: number; at: { col?: number; end?: { line: number; col: number } }; credit: string[] }[] = [];   // MO-11u
   private hostSites: { key: string; comp: Region; region: Region }[] = [];   // MO-11u: each application of a component a fn `renders(…)` beneath — its children's region
   hosted: Hosted[] = []; hosts: Record<string, HostSite[]> = {};   // MO-11u: what the walk found of them, resolved (the module's signature)
   /** MO-11j: an exported factory's component, summarised as a component whose view applies it — what its values let out
@@ -3984,22 +4240,26 @@ class Checker {
   }
   /** MO-11f, MO-11i: what a factory was given, as the markup the checks walk: each component applied with no arguments; with
    *  `nests(kids in inside)`, a record's `kids` entries are applied among its `inside` component's children. */
-  private nested = new Map<string, { name: string; env: Env; line: number; kids: string; at: Expr[] }>();
+  private nested = new Map<string, { name: string; env: Env; line: number; kids: string; at: Expr[]; sp?: [number, number] }>();   // sp: what NESTED_NOT_RENDERED is placed on
   private opaqueKids: { kids: Region; comp: Region }[] = [];   // MO-6g: the children's region of a component that is not known, and the component whose view applies it (ref/mutants M1): it may render that component's children, inside it, where nothing escapes   // MO-11i: the components a factory's records nest others in
-  private factoryTree(s: Sym, line?: number): Markup[] {
+  /** `app`: the application's tag, where the markup walk places what the factory's values let out (spec/99 *Where a
+   *  diagnostic is*): a value is rendered where the factory's component is applied — or, in a host's view, which is applied by
+   *  no text, on its name in the declaration's tree. */
+  private factoryTree(s: Sym, line?: number, app?: [number, number] | null): Markup[] {
     const f = s.factory!; this.factoryValues(s); const n = f.nests;
     const isValue = (e: Expr): e is Extract<Expr, { k: "id" }> => e.k === "id" && this.valueIds.has(e);
+    const one = (e: Extract<Expr, { k: "id" }>): Markup => app === undefined ? this.applied([e.name], line)[0] : this.opts.file?.endsWith(".host.rx") ? this.valueAt(e, line) : this.appliedAt(e.name, line, app ?? undefined);
     const walk = (e: Expr): Markup[] => {
-      if (isValue(e)) return this.applied([e.name], line);
+      if (isValue(e)) return [one(e)];
       if (e.k === "arr") return e.items.flatMap(x => x.k === "spread" ? [] : walk(x));
       if (e.k === "call") return e.f.k === "id" && (() => { const g = f.env.lookup(e.f.name); return !!g && handsOn(g); })() ? e.args.flatMap(walk) : [];
       if (e.k !== "rec") return [];
       const kv = (name: string) => e.fields.find(x => !("spread" in x) && x.key === name) as { key: string; v: Expr } | undefined;
       const host = n ? kv(n.inside) : undefined; const kids = n ? kv(n.kids) : undefined;
       if (!host || !isValue(host.v)) return e.fields.flatMap(x => "spread" in x ? [] : walk(x.v));
-      const el = this.applied([host.v.name], line)[0] as Extract<Markup, { k: "el" }>;
+      const el = one(host.v) as Extract<Markup, { k: "el" }>;
       el.children = kids ? walk(kids.v) : [];
-      if (el.children.length) { const key = `${host.v.name}@${line ?? 0}`; this.nested.set(key, { name: host.v.name, env: f.env, line: line ?? this.line, kids: this.nested.get(key)?.kids ?? n!.kids, at: [...(this.nested.get(key)?.at ?? []), host.v] }); }
+      if (el.children.length && app !== undefined) { const at = el.line ?? line; const key = `${host.v.name}@${at ?? 0}`; const was = this.nested.get(key); this.nested.set(key, { name: host.v.name, env: f.env, line: at ?? this.line, kids: was?.kids ?? n!.kids, at: [...(was?.at ?? []), host.v], sp: was ? was.sp : spanOf(el) }); }
       return [el, ...e.fields.flatMap(x => "spread" in x || x === host || x === kids ? [] : walk(x.v))];
     };
     return f.args.flatMap(walk);
@@ -4461,6 +4721,7 @@ class Checker {
       }
       out = dedupe(out); rBusy.delete(R); rMemo.set(R, out); return out;
     };
+    this.routesOf = routes;
     // PF: where a component's prop field goes once read — up to its root, or out of an action
     // (`via(want)`: where the occurrence is the whole of the props spread on a component, `<Root {...props} />`, a field
     // of them goes where that component's field of the same name goes — its children are Root's children)
@@ -4511,7 +4772,7 @@ class Checker {
     const written = new Map<unknown, number>();
     if (this.nested.size) { const walk = (x: unknown): void => { if (!x || typeof x !== "object") return; if ((x as { k?: string }).k === "id" && !written.has(x)) written.set(x, written.size); for (const v of Object.values(x)) walk(v); }; walk([this.program?.decls, this.program?.view]); }
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
-    for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
+    for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
     for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
     for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it`); }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body`); }
@@ -4537,7 +4798,7 @@ class Checker {
       const e = esc(c.root);
       // the hosts those components apply themselves, seen from their root: what H itself uses and provides is above them too
       const inner = record(new Map([...sitesOf(c.root)].map(([k, xs]) => [k, xs.map(x => ({ f: x.f, p: x.p === "all" ? "all" as const : new Set([...x.p, ...c.credit]) }))])));
-      return { host: c.host, name: c.name, fn: c.fn, line: c.line, fails: [...new Set(e.fails.map(i => i.cls))].sort(), requires: [...new Set(e.reqs.map(r => r.name))].filter(k => !c.credit.includes(k)).sort(), ...(Object.keys(inner).length ? { inner } : {}) };
+      return { host: c.host, name: c.name, fn: c.fn, line: c.line, ...c.at, fails: [...new Set(e.fails.map(i => i.cls))].sort(), requires: [...new Set(e.reqs.map(r => r.name))].filter(k => !c.credit.includes(k)).sort(), ...(Object.keys(inner).length ? { inner } : {}) };
     });
     // the fields a component's summary names: those it reads, and those of a component its whole props are spread on
     const fieldsOf = (G: Region, seen = new Set<Region>()): Set<string> => {

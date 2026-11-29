@@ -4,7 +4,7 @@
 //! after an `await` computed from the same source as read before it (STALE_WRITE_BACK, AC-1e). Solid sees none of them:
 //! a TypeScript body's promises and reads are not visible to it, which is why it asks for `action(function* …)` and lets
 //! a stale read or a lost update through.
-use crate::ast::{IdSet, NodeId};
+use crate::ast::{IdSet, NodeId, Span};
 
 use crate::ast::{Expr, ExprKind, Field, Lit, PathSeg, Stmt, StmtKind, TplPart};
 use indexmap::{IndexMap, IndexSet};
@@ -269,6 +269,9 @@ pub struct Finding {
     pub via: Option<String>,
     /// AC-1h, AC-1d (2026-11-27): where the write or the read is — a called action, an equation read
     pub at: Option<String>,
+    /// spec/99 *Where a diagnostic is* (2026-11-29): the node the finding is about — the read, the write, the call whose
+    /// writes are this run's — where the diagnostic is said (`Span::NONE` for a node a pass made)
+    pub span: Span,
 }
 
 /// AC-1g: a parameter type that names a plain value (an id, a title, a position), not a row: `number`, `string`,
@@ -307,8 +310,8 @@ pub struct RunOpts<'o> {
 /// its own statements as AC-1b reads them: a branch, a `try`, a loop, and the local closures the body calls by name (a
 /// call runs the closure's statements in this run), not other closures and not an inline `action { … }` (its own run,
 /// launched as a call of a declared action is: what it holds is AC-1h's); with its statement's line.
-pub fn held_word(ss: &[Stmt], lines: &crate::ast::LineIndex) -> Option<(&'static str, u32)> {
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut IdSet, lines: &crate::ast::LineIndex) -> Option<(&'static str, u32)> {
+pub fn held_word(ss: &[Stmt], lines: &crate::ast::LineIndex) -> Option<(&'static str, u32, Span)> {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut IdSet, lines: &crate::ast::LineIndex) -> Option<(&'static str, u32, Span)> {
         let mut local = cl.clone();
         for s in ss {
             if let Some(c) = closure_of(s) {
@@ -325,8 +328,8 @@ pub fn held_word(ss: &[Stmt], lines: &crate::ast::LineIndex) -> Option<(&'static
             };
             if let Some(c) = called {
                 if seen.insert(c.id()) {
-                    if let Some((w, at)) = go(fn_parts(c).1, &local, seen, lines) {
-                        return Some((w, if s.span.is_none() { at } else { lines.of(s.span) as u32 }));
+                    if let Some((w, at, sp)) = go(fn_parts(c).1, &local, seen, lines) {
+                        return Some(if s.span.is_none() { (w, at, sp) } else { (w, lines.of(s.span) as u32, s.span) });
                     }
                 }
             }
@@ -341,7 +344,7 @@ pub fn held_word(ss: &[Stmt], lines: &crate::ast::LineIndex) -> Option<(&'static
                 }
             };
             if let Some(w) = w {
-                return Some((w, lines.of(s.span) as u32));
+                return Some((w, lines.of(s.span) as u32, s.span));
             }
             let inner: Vec<&[Stmt]> = match &s.k {
                 StmtKind::Sif { t, f, .. } => vec![t, f],
@@ -476,7 +479,7 @@ type Dep = (String, Path, u32, Option<String>);
 #[derive(Clone)]
 struct State {
     written: IndexMap<String, Vec<Path>>,
-    held: IndexSet<String>,
+    held: IndexMap<String, Span>,
     dead: bool,
     /// AC-1e: the source reads each local's value was computed from
     taint: IndexMap<String, Vec<Dep>>,
@@ -490,7 +493,7 @@ fn merge(ss: &[&State]) -> State {
         s.dead = true;
         return s;
     }
-    let mut out = State { written: IndexMap::new(), held: IndexSet::new(), dead: false, taint: IndexMap::new(), epoch: 0 };
+    let mut out = State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint: IndexMap::new(), epoch: 0 };
     for s in live {
         out.epoch = out.epoch.max(s.epoch);
         for (k, v) in &s.taint {
@@ -499,8 +502,8 @@ fn merge(ss: &[&State]) -> State {
         for (k, v) in &s.written {
             out.written.entry(k.clone()).or_default().extend(v.iter().cloned());
         }
-        for h in &s.held {
-            out.held.insert(h.clone());
+        for (h, sp) in &s.held {
+            out.held.entry(h.clone()).or_insert(*sp);
         }
     }
     out
@@ -539,6 +542,8 @@ struct Walker<'o> {
     seen: HashSet<String>,
     /// where a write of `next` is, when it is not this run's own statement
     next_at: HashMap<String, String>,
+    /// the write of `next`, or the call that makes it
+    next_span: HashMap<String, Span>,
     stale_of: Option<&'o dyn Fn(&str) -> Option<Vec<String>>>,
     eq_deps: Option<&'o dyn Fn(&str) -> Option<Vec<(String, Vec<String>)>>>,
     /// `own_next_writes`: every write computed from its own source, held or not, collected instead of reported
@@ -550,6 +555,7 @@ impl<'o> Walker<'o> {
     fn flush_next(&mut self, held: bool) {
         let next = std::mem::take(&mut self.next);
         let at = std::mem::take(&mut self.next_at);
+        let spans = std::mem::take(&mut self.next_span);
         let via = self.joins.take();
         self.seen.clear();
         if let Some(c) = &mut self.collect {
@@ -561,27 +567,26 @@ impl<'o> Walker<'o> {
         } else if held && !self.inferred {
             for n in next {
                 let a = at.get(&n).cloned();
-                self.report_at(Code::StaleNextRead, n, via.clone(), a);
+                let sp = spans.get(&n).copied().unwrap_or(Span::NONE);
+                self.report_at(Code::StaleNextRead, n, sp, via.clone(), a);
             }
         }
     }
-    fn push_next(&mut self, k: String, at: Option<String>) {
+    fn push_next(&mut self, k: String, sp: Span, at: Option<String>) {
         if !self.next.contains(&k) {
+            self.next_span.insert(k.clone(), sp);
             if let Some(a) = at {
                 self.next_at.insert(k.clone(), a);
             }
             self.next.push(k);
         }
     }
-    fn report(&mut self, code: Code, name: String) {
-        self.report_via(code, name, None);
+    fn report(&mut self, code: Code, name: String, span: Span) {
+        self.report_at(code, name, span, None, None);
     }
-    fn report_via(&mut self, code: Code, name: String, via: Option<String>) {
-        self.report_at(code, name, via, None);
-    }
-    fn report_at(&mut self, code: Code, name: String, via: Option<String>, at: Option<String>) {
+    fn report_at(&mut self, code: Code, name: String, span: Span, via: Option<String>, at: Option<String>) {
         if self.said.insert((code, name.clone())) {
-            self.out.push(Finding { code, name, via, at });
+            self.out.push(Finding { code, name, via, at, span });
         }
     }
     fn read<'a>(&mut self, e: &'a Expr, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[NodeId]) {
@@ -608,7 +613,7 @@ impl<'o> Walker<'o> {
         };
         if let Some(k) = root {
             if st.written.get(&k).is_some_and(|ws| ws.iter().any(|w| overlaps(w, &path))) {
-                self.report(Code::StaleOwnRead, k.clone());
+                self.report(Code::StaleOwnRead, k.clone(), e.span);
             }
             self.seen.insert(k);
             // AC-1h: an equation reads its sources as committed (not AC-1d's: comparing with the value before a write through
@@ -643,7 +648,7 @@ impl<'o> Walker<'o> {
                     if let ExprKind::Id(n) = &f.k {
                         if !sh.contains(n) {
                             for k in self.stale_of.and_then(|g| g(n)).unwrap_or_default() {
-                                self.push_next(k, Some(format!("in {n}, which this run calls")));
+                                self.push_next(k, x.span, Some(format!("in {n}, which this run calls")));
                             }
                         }
                     }
@@ -814,8 +819,8 @@ impl<'o> Walker<'o> {
                     if stmt_await(s) {
                         st.epoch += 1;
                         if self.action {
-                            for h in std::mem::take(&mut st.held) {
-                                self.report(Code::HeldWrite, h);
+                            for (h, sp) in std::mem::take(&mut st.held) {
+                                self.report(Code::HeldWrite, h, sp);
                             }
                             self.flush_next(true);
                         } else {
@@ -861,14 +866,14 @@ impl<'o> Walker<'o> {
                         let mut d = vec![];
                         self.deps(e, &st, &sh, &mut d);
                         if d.iter().any(|(dk, dp, ep, _)| *dk == k && *ep < st.epoch && overlaps(dp, &path)) {
-                            self.report(Code::StaleWriteBack, k.clone());
+                            self.report(Code::StaleWriteBack, k.clone(), s.span);
                             back = true;
                         } else if let Some((_, _, _, thru)) = d.iter().find(|(dk, dp, ep, _)| *dk == k && (self.action || *ep == st.epoch) && overlaps(dp, &path)) {
                             let at = thru.as_ref().map(|t| format!("through {t}"));
-                            self.push_next(k.clone(), at);
+                            self.push_next(k.clone(), s.span, at);
                         }
                     } else if matches!(s.k, StmtKind::Write { .. }) && self.seen.contains(&k) {
-                        self.push_next(k.clone(), None); // AC-1h: a functional write beside a plain read of its source
+                        self.push_next(k.clone(), s.span, None); // AC-1h: a functional write beside a plain read of its source
                     }
                     // AC-1g: the answer takes the server's answer, plain arguments and its own value at the write (the closure's
                     // argument): a row parameter, a local read from any source (before the `await` or after it), or a source
@@ -879,12 +884,12 @@ impl<'o> Walker<'o> {
                         let local = ns.iter().find(|n| sh.contains(*n) && st.taint.get(*n).map_or(false, |t| !t.is_empty()));
                         let hit = local.or_else(|| ns.iter().find(|n| !sh.contains(*n) && self.stateful.map_or(false, |f| f(n))));
                         if let Some(n) = hit {
-                            self.report_via(Code::StaleCapture, k.clone(), Some(n.clone()));
+                            self.report_at(Code::StaleCapture, k.clone(), s.span, Some(n.clone()), None);
                         }
                     }
                     st.written.entry(k.clone()).or_default().push(path);
                     if matches!(s.k, StmtKind::Write { .. }) && self.inferred {
-                        st.held.insert(k);
+                        st.held.entry(k).or_insert(s.span);
                     }
                 }
                 StmtKind::Return(e) => {
@@ -963,7 +968,7 @@ pub fn own_next_writes(stmts: &[Stmt], bound: &[String], opts: &RunOpts) -> Vec<
     run_walk(stmts, false, bound, false, opts, Some(vec![])).1.unwrap_or_default()
 }
 fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts: &RunOpts, collect: Option<Vec<String>>) -> (Vec<Finding>, Option<Vec<String>>) {
-    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect };
+    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), next_span: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect };
     let sh: IndexSet<String> = bound.iter().cloned().collect();
     let mut taint: IndexMap<String, Vec<Dep>> = IndexMap::new();
     for (i, p) in bound.iter().enumerate() {
@@ -973,7 +978,7 @@ fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts
             }
         }
     }
-    w.walk(stmts, State { written: IndexMap::new(), held: IndexSet::new(), dead: false, taint, epoch: 0 }, &sh, &IndexMap::new(), &[]);
+    w.walk(stmts, State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint, epoch: 0 }, &sh, &IndexMap::new(), &[]);
     // a declared action's writes after its last `await` land as it ends — unless it launches an action that waits there:
     // they join that change (AC-1h, D-7; 2026-11-27)
     let held = w.joins.is_some();

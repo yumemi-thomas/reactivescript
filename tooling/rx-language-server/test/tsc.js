@@ -397,7 +397,7 @@ check("...whose types hold: a wrong argument is TypeScript's error on the .rx", 
   const tsc = () => { const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: hv, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
   fs.writeFileSync(path.join(hv, "page.rx"), "import { load } from \"./data.js\"\nexport default component Page() {\n  v = await load()\n  <h1>{v}</h1>\n}\n");
   const bare = tsc();
-  check("a page the host renders with no boundary above it is refused, on the host declaration, as the build refuses it", bare.status !== 0 && /host\.d\.rx:2:1 - error UNHANDLED_FAILURE: a reader of v at page\.rx:4 \(in <Page>\) \(in <JsHost>\)/.test(bare.out), bare.out);
+  check("a page the host renders with no boundary above it is refused, on the host declaration (on the page's name in its tree, spec/99), as the build refuses it", bare.status !== 0 && /host\.d\.rx:2:42 - error UNHANDLED_FAILURE: a reader of v at page\.rx:4 \(in <Page>\) \(in <JsHost>\)/.test(bare.out), bare.out);
   fs.writeFileSync(path.join(hv, "page.rx"), "import { load } from \"./data.js\"\nexport default component Page() {\n  errored fallback(e) { <p>{e.message}</p> } {\n    v = await load()\n    <h1>{v}</h1>\n  }\n}\n");
   const held = tsc();
   check("...and passes with the boundary", held.status === 0, held.out);

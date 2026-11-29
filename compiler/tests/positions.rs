@@ -95,7 +95,7 @@ fn a_lowered_module_maps_each_statement_and_name_to_its_line_and_column() {
 
 /// spec/99 *Where a diagnostic is*: every code the scenarios give, on one program each (`ref/anchors/cases.json`, which
 /// `ref/anchors/run.ts` holds ref/ to), is placed where the file says — its line, and its anchor: the column it starts at,
-/// where it ends, and the text it covers; or no anchor, for a diagnostic placed on its line alone.
+/// where it ends, and the text it covers (every code has one since 2026-11-29's run findings, signatures and R-8).
 #[test]
 fn every_code_is_placed_on_its_anchor() {
     use reactivescript::check::check_modules_hosts;
@@ -123,7 +123,7 @@ fn every_code_is_placed_on_its_anchor() {
         }
     }
     assert!(bad.is_empty(), "{} of {} codes placed elsewhere than ref/anchors/cases.json says:\n{}", bad.len(), cases.len(), bad.join("\n"));
-    assert!(cases.len() >= 80 && cases.iter().filter(|c| !c["col"].is_null()).count() >= 77, "the file holds every code");
+    assert!(cases.len() >= 86 && cases.iter().all(|c| !c["col"].is_null()), "the file holds every code, each on an anchor");
 }
 
 /// rsvelte P4's other half: "no position" is no position — `Span::NONE` is not an empty span at offset 0, which is a place

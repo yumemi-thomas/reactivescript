@@ -53,6 +53,16 @@ pub struct HostView {
     pub file: String,
     pub entry: String,
     pub set: ModuleSet,
+    /// spec/99 *Where a diagnostic is*: the lines from the row's first to the tree's first — the row's text, and what is
+    /// before the tree on that line, is the factory call the declaration was lowered to, so an anchor there is not the
+    /// declaration's
+    pub row_lines: (i64, i64),
+    /// the declaration's lines: an anchor in the tree is moved from the lowered program's offsets to the declaration's,
+    /// whose text the tree's lines are
+    pub lines: crate::ast::LineIndex,
+    /// where the tree starts: in the declaration, and in the lowered program (after the factory call it was put in) — on
+    /// the tree's first line, an offset is moved by their difference
+    pub tree: (u32, u32),
 }
 
 /// MO-14: the name a host declaration has, looked for in the entry's folder and each one above it (the nearest wins).
@@ -918,7 +928,13 @@ fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, confo
     hs.under = through.clone();
     set.under = through.clone();
     hs.through = through;
-    set.host = Some(Box::new(HostView { file, entry: host_entry, set: hs }));
+    let row_lines = ds.iter().find_map(|d| if let JsDecl::Host { span, tree, .. } = d { Some((src[..span.start as usize].matches('\n').count() as i64 + 1, src[..tree.start as usize].matches('\n').count() as i64 + 1)) } else { None }).unwrap_or((0, 0));
+    let lines = crate::ast::LineIndex::new(&src);
+    let tree = ds.iter().find_map(|d| if let JsDecl::Host { span, tree, .. } = d { Some((span.start as usize, tree.start as usize)) } else { None }).map_or((0, 0), |(row, t)| {
+        const CALL: &str = "JsHostView = jsHostFactory(";
+        (t as u32, rx.find(CALL).map_or(u32::MAX, |i| (i + CALL.len() + src[row..t].matches('\n').count()) as u32))
+    });
+    set.host = Some(Box::new(HostView { file, entry: host_entry, set: hs, row_lines, lines, tree }));
     set.hosted = hosted;
     set.placed = placed;
     Ok(set)

@@ -4,6 +4,7 @@
 // as read before it (STALE_WRITE_BACK, AC-1e), and a write into an answer after an `await` of anything but the server's (STALE_CAPTURE, AC-1g). Solid sees none of them: a TypeScript body's promises and reads are not
 // visible to it, which is why it asks for `action(function* …)` and lets a stale read or a lost update through.
 import type { Expr, Stmt } from "./ast.ts";
+import { spanOf } from "./ast.ts";
 import { freeNames, show, subExprs } from "./check.ts";
 
 export type Trigger = "optimistic" | "affects" | "write+await";
@@ -92,17 +93,18 @@ export const actionWaits = (ss: Stmt[]): boolean => ss.some(s => stmtAwait(s) ||
 /** AC-1i: the first word of a body that makes its change outlive the call — an \`await\`, \`refresh\`, \`affects\`, a guess —
  *  in its own statements as AC-1b reads them: a branch, a \`try\`, a loop, and the local closures the body calls by name (a
  *  call runs the closure's statements in this run), not other closures and not an inline \`action { … }\` (its own run,
- *  launched as a call of a declared action is: what it holds is AC-1h's); with its statement's line. */
-export const heldWord = (stmts: Stmt[]): { word: string; line?: number } | undefined => {
+ *  launched as a call of a declared action is: what it holds is AC-1h's); with its statement's line and span (the call's, for a
+ *  closure's word). */
+export const heldWord = (stmts: Stmt[]): { word: string; line?: number; sp?: [number, number] } | undefined => {
   const seen = new Set<Fn>();
-  const go = (ss: Stmt[], cl: Closures): { word: string; line?: number } | undefined => {
+  const go = (ss: Stmt[], cl: Closures): { word: string; line?: number; sp?: [number, number] } | undefined => {
     const local = new Map(cl);
     for (const s of ss) {
       const c = closureOf(s); if (c) { local.set((s as { name: string }).name, c); continue; } else if (s.k === "let") local.delete(s.name);
       const called = (s.k === "expr" || s.k === "let") ? calledClosure(s.e, local) : null;
-      if (called && !seen.has(called)) { seen.add(called); const r = go(called.stmts!, local); if (r) return { word: r.word, line: (s as { line?: number }).line || r.line }; }
+      if (called && !seen.has(called)) { seen.add(called); const r = go(called.stmts!, local); if (r) return (s as { line?: number }).line ? { word: r.word, line: (s as { line?: number }).line, sp: spanOf(s) } : r; }
       const w = stmtAwait(s) ? "await" : s.k === "refresh" ? "refresh" : s.k === "affects" ? "affects" : s.k === "optimistic" ? "guess" : undefined;
-      if (w) return { word: w, line: (s as { line?: number }).line };
+      if (w) return { word: w, line: (s as { line?: number }).line, sp: spanOf(s) };
       const inner = s.k === "sif" ? [s.t, s.f] : s.k === "for" ? [s.body] : s.k === "try" ? [s.body, s.handler ?? [], s.fin ?? []] : [];
       for (const b of inner) { const r = go(b, local); if (r) return r; }
     }
@@ -150,7 +152,9 @@ export function actionJoins(stmts: Stmt[], outlasting: (n: string) => boolean): 
 }
 export const triggerText = (t: Trigger): string => t === "write+await" ? "it writes and awaits" : `it has \`${t === "optimistic" ? "guess" : t}\``;
 
-export type Finding = { code: "HELD_WRITE" | "STALE_OWN_READ" | "STALE_WRITE_BACK" | "STALE_CAPTURE" | "STALE_NEXT_READ"; name: string; via?: string; /** AC-1h, AC-1d (2026-11-27): where the write or the read is — a called action, an equation read */ at?: string };
+export type Finding = { code: "HELD_WRITE" | "STALE_OWN_READ" | "STALE_WRITE_BACK" | "STALE_CAPTURE" | "STALE_NEXT_READ"; name: string; via?: string; /** AC-1h, AC-1d (2026-11-27): where the write or the read is — a called action, an equation read */ at?: string;
+  /** spec/99 *Where a diagnostic is* (2026-11-29): the node the finding is about — the read, the write, the call whose writes are this run's — where the diagnostic is said */
+  sp?: [number, number] };
 /** A parameter type that names a plain value (an id, a title, a position), not a row: `number`, `string`, `boolean`, literals, `null`. */
 export const scalarType = (t?: string): boolean => !!t && t.split("|").every(m => /^\s*(number|string|boolean|null|undefined|"[^"]*"|'[^']*'|-?\d+(\.\d+)?)\s*$/.test(m));
 export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; stateful?: (name: string) => boolean; isAction?: (name: string) => boolean;
@@ -163,13 +167,13 @@ export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: strin
 type Path = string[];                                                   // keys from the source; "*" a computed key
 type Dep = { k: string; path: Path; epoch: number; thru?: string };     // AC-1e: a source read, and the awaits passed when it was read; thru: the equation it was read through
 // taint: the source reads each local's value was computed from; epoch: the awaits passed on this path (the most, after a merge)
-type State = { written: Map<string, Path[]>; held: Set<string>; dead: boolean; taint: Map<string, Dep[]>; epoch: number };
-const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Set(s.held), dead: s.dead, taint: new Map([...s.taint].map(([k, v]) => [k, [...v]])), epoch: s.epoch });
+type State = { written: Map<string, Path[]>; held: Map<string, [number, number] | undefined>; dead: boolean; taint: Map<string, Dep[]>; epoch: number };
+const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Map(s.held), dead: s.dead, taint: new Map([...s.taint].map(([k, v]) => [k, [...v]])), epoch: s.epoch });
 const merge = (...ss: State[]): State => {
   const live = ss.filter(s => !s.dead); if (!live.length) return { ...clone(ss[0]), dead: true };
-  const out: State = { written: new Map(), held: new Set(), dead: false, taint: new Map(), epoch: 0 };
+  const out: State = { written: new Map(), held: new Map(), dead: false, taint: new Map(), epoch: 0 };
   for (const s of live) {
-    for (const [k, v] of s.written) out.written.set(k, [...(out.written.get(k) ?? []), ...v]); s.held.forEach(h => out.held.add(h));
+    for (const [k, v] of s.written) out.written.set(k, [...(out.written.get(k) ?? []), ...v]); s.held.forEach((sp, h) => { if (!out.held.has(h)) out.held.set(h, sp); });
     for (const [k, v] of s.taint) out.taint.set(k, [...(out.taint.get(k) ?? []), ...v]); out.epoch = Math.max(out.epoch, s.epoch);
   }
   return out;
@@ -209,15 +213,16 @@ export function exprDeps(e: Expr, out: { k: string; path: string[] }[] = []): { 
 }
 export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = [], inferred = false, opts: RunOpts = {}): Finding[] {
   const out: Finding[] = []; const said = new Set<string>();
-  const report = (code: Finding["code"], name: string, via?: string, at?: string) => { const k = code + name; if (!said.has(k)) { said.add(k); out.push({ code, name, ...(via ? { via } : {}), ...(at ? { at } : {}) }); } };
+  const report = (code: Finding["code"], name: string, sp: [number, number] | undefined, via?: string, at?: string) => { const k = code + name; if (!said.has(k)) { said.add(k); out.push({ code, name, ...(via ? { via } : {}), ...(at ? { at } : {}), ...(sp ? { sp } : {}) }); } };
   const key = (name: string, ctx?: boolean) => (ctx ? "use " : "") + name;
   // AC-1h: plain writes computed from their own source, in a change that is held — a declared action's body before an
   // `await`, or a plain run's stretch that calls an action by name (it joins that action's change, AC-1). An inferred
   // action's are HELD_WRITE already.
   let next: string[] = []; let joins: string | null = null; let seen = new Set<string>(); const localActions = new Set<string>();   // seen: sources this change read plainly (a functional write beside one still leaves that read stale)
   const nextAt = new Map<string, string>();                                                    // where a write of `next` is, when it is not this run's own statement
-  const flushNext = (held: boolean) => { if (opts.collect) opts.collect.push(...next.filter(n => !opts.collect!.includes(n))); else if (held && !inferred) next.forEach(n => report("STALE_NEXT_READ", n, joins ?? undefined, nextAt.get(n))); next = []; joins = null; seen = new Set(); nextAt.clear(); };
-  const pushNext = (k: string, at?: string) => { if (!next.includes(k)) { next.push(k); if (at) nextAt.set(k, at); } };
+  const nextSp = new Map<string, [number, number] | undefined>();                              // the write of `next`, or the call that makes it
+  const flushNext = (held: boolean) => { if (opts.collect) opts.collect.push(...next.filter(n => !opts.collect!.includes(n))); else if (held && !inferred) next.forEach(n => report("STALE_NEXT_READ", n, nextSp.get(n), joins ?? undefined, nextAt.get(n))); next = []; joins = null; seen = new Set(); nextAt.clear(); nextSp.clear(); };
+  const pushNext = (k: string, sp: [number, number] | undefined, at?: string) => { if (!next.includes(k)) { next.push(k); nextSp.set(k, sp); if (at) nextAt.set(k, at); } };
   const walk = (ss: Stmt[], st: State, shadow: Set<string>, cl: Closures, depth: Set<Fn>): State => {
     const sh = new Set(shadow); const local = new Map(cl);
     const read = (e: Expr): void => {
@@ -225,7 +230,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
       while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(x.i.k === "lit" && typeof x.i.v === "string" ? x.i.v : "*"); read(x.i); } x = x.o; }
       if ((x.k === "id" && !sh.has(x.name)) || x.k === "use") {
         const k = key(x.name, x.k === "use"); const ws = st.written.get(k);
-        if (ws?.some(w => overlaps(w, path))) report("STALE_OWN_READ", k);
+        if (ws?.some(w => overlaps(w, path))) report("STALE_OWN_READ", k, spanOf(e));
         seen.add(k);
         if (x.k === "id") for (const d of opts.eqDeps?.(x.name) ?? []) seen.add(d.k);   // AC-1h: an equation reads its sources as committed (not AC-1d's: comparing with the value before a write through an equation is common and right — kobalte's collapsible, radio)
         return;
@@ -237,7 +242,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           const c = calledClosure(x, local);
           if (!c && x.f.k === "id" && !joins && ((!sh.has(x.f.name) && opts.isAction?.(x.f.name)) || localActions.has(x.f.name))) joins = x.f.name;
           x.args.forEach(read);
-          if (!c && x.f.k === "id" && !sh.has(x.f.name)) for (const k of opts.staleOf?.(x.f.name) ?? []) pushNext(k, `in ${x.f.name}, which this run calls`);   // AC-1h (2026-11-27): its writes are this run's
+          if (!c && x.f.k === "id" && !sh.has(x.f.name)) for (const k of opts.staleOf?.(x.f.name) ?? []) pushNext(k, spanOf(x), `in ${x.f.name}, which this run calls`);   // AC-1h (2026-11-27): its writes are this run's
           if (c) { if (!depth.has(c)) { const inner = new Set(sh); c.params.forEach(p => inner.add(p)); const after = walk(c.stmts!, { ...clone(st), dead: false }, inner, local, new Set([...depth, c])); st.written = after.written; st.held = after.held; st.epoch = after.epoch; } return; }
           read(x.f); return;
         }
@@ -269,7 +274,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     // AC-1g: the locals and parameters a write's value names, closures included (a functional write's closure runs at the
     // write, but a local it names was fixed before it) — with each one's taint.
     const caps = (e: Expr): { via: string; d: Dep }[] => { const ns = new Set<string>(); freeNames(e, new Set(), ns); return [...ns].filter(n => sh.has(n)).flatMap(n => (st.taint.get(n) ?? []).map(d => ({ via: n, d }))); };
-    const onAwait = () => { if (action) { st.held.forEach(h => report("HELD_WRITE", h)); st.held.clear(); flushNext(true); } else { st.written.clear(); flushNext(!!joins); } };
+    const onAwait = () => { if (action) { st.held.forEach((sp, h) => report("HELD_WRITE", h, sp)); st.held.clear(); flushNext(true); } else { st.written.clear(); flushNext(!!joins); } };
     for (const s of ss) {
       if (st.dead) break;
       switch (s.k) {
@@ -286,17 +291,17 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           const k = key(s.target.name, s.target.ctx);
           const wpath = s.target.path.map(p => typeof p === "string" ? p : p.k === "lit" && typeof p.v === "string" ? p.v : "*");
           const back = s.k === "write" && s.e.k !== "fn" && deps(s.e).some(d => d.k === k && d.epoch < st.epoch && overlaps(d.path, wpath));
-          if (back) report("STALE_WRITE_BACK", k);
-          else if (s.k === "write" && (s.e.k === "fn" ? seen.has(k) : deps(s.e).some(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)))) { const d = s.e.k === "fn" ? undefined : deps(s.e).find(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)); pushNext(k, d?.thru ? `through ${d.thru}` : undefined); }
+          if (back) report("STALE_WRITE_BACK", k, spanOf(s));
+          else if (s.k === "write" && (s.e.k === "fn" ? seen.has(k) : deps(s.e).some(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)))) { const d = s.e.k === "fn" ? undefined : deps(s.e).find(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)); pushNext(k, spanOf(s), d?.thru ? `through ${d.thru}` : undefined); }
           else if (s.k === "write" && st.epoch > 0 && !s.target.ctx && opts.answered?.(s.target.name)) {
             // the answer takes the server's answer, plain arguments and its own value at the write (the closure's argument):
             // a row parameter, a local read from any source (before the `await` or after it), or another source read here is not the server's
             const c = caps(s.e)[0]?.via; const ns = new Set<string>(); freeNames(s.e, new Set(), ns);
             const o = c ?? [...ns].find(n => !sh.has(n) && !!opts.stateful?.(n));
-            if (o) report("STALE_CAPTURE", k, o);
+            if (o) report("STALE_CAPTURE", k, spanOf(s), o);
           }
           st.written.set(k, [...(st.written.get(k) ?? []), wpath]);
-          if (s.k === "write" && inferred) st.held.add(k);
+          if (s.k === "write" && inferred && !st.held.has(k)) st.held.set(k, spanOf(s));
           break;
         }
         case "return": if (s.e) read(s.e); st.dead = true; break;
@@ -322,7 +327,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     return st;
   };
   const taint0 = new Map<string, Dep[]>(); bound.forEach((p, i) => { const t = opts.ptypes?.[i]; if (t && !scalarType(t)) taint0.set(p, [{ k: "param " + p, path: [], epoch: 0 }]); });
-  walk(stmts, { written: new Map(), held: new Set(), dead: false, taint: taint0, epoch: 0 }, new Set(bound), new Map(), new Set());
+  walk(stmts, { written: new Map(), held: new Map(), dead: false, taint: taint0, epoch: 0 }, new Set(bound), new Map(), new Set());
   flushNext(!!joins);                                                  // a declared action's writes after its last `await` land as it ends — unless it launches an action that waits there: they join that change (AC-1h, D-7; 2026-11-27)
   return out.filter(f => f.code !== "STALE_NEXT_READ" || !said.has("HELD_WRITE" + f.name));
 }

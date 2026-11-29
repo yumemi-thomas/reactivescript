@@ -116,6 +116,8 @@ pub struct Hosted {
     /// the places those components themselves apply a host (a routed layout's `<Toaster />`), from their own root, with
     /// what H uses and provides above them
     pub inner: IndexMap<String, Vec<HostSite>>,
+    /// spec/99 *Where a diagnostic is*: the call's anchor on `line`, in this run (a printed signature has none)
+    pub at: Option<crate::ast::At>,
 }
 #[derive(Debug, Clone)]
 pub struct SigParam {
@@ -773,7 +775,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             let mut fails = classes_of(m.get(4).map(|x| x.as_str()).unwrap_or(""));
             fails.sort();
             let requires = m.get(5).map(|x| x.as_str()).unwrap_or("").split(',').map(crate::parse::js_trim).filter(|k| !k.is_empty()).map(|k| abs_key(file, k)).collect();
-            hosted.push(Hosted { host, name, r#fn: m[2].to_string(), line: m[3].parse().unwrap_or(1), fails, requires, inner });
+            hosted.push(Hosted { host, name, r#fn: m[2].to_string(), line: m[3].parse().unwrap_or(1), fails, requires, inner, at: None });
             continue;
         }
         if let Some(m) = T_TYPE.captures(&s) {

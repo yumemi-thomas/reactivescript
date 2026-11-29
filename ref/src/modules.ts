@@ -3,7 +3,7 @@
 import { PRELUDE_FILES } from "./names.ts";
 import { parseProgram, parseDeclarations, ParseError, fieldName, isViewType, splitTop, closes, type JsDecl } from "./parse.ts";
 import type { Decl, Expr, Markup, Stmt, Program } from "./ast.ts";
-import { astJson, instantiates, namesOnly, spanOf, spanned, specAt } from "./ast.ts";
+import { astJson, instantiates, namesOnly, spanOf, spanned, specAt, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModSig } from "./check.ts";
 import { parseSignature, SignatureError } from "./signature.ts";
@@ -12,7 +12,7 @@ import { scoped } from "./scope.ts";
 export type ModuleSet = { entry: string; /** CP-4c: loaded for the scenario runners, where `fetch` and `fail` are the scenario prelude's: the check and the build read the one mark */ conformance: boolean; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string>; printed?: Set<string>; host?: HostView; hosted?: Set<string>; placed?: Set<string>; through?: Set<string>; under?: Set<string> };   // under: MO-14h, in the program's set and the host's — the JS components the declaration says the host renders through, for a fn's `renders(H)`   // through: MO-14f, in the host's own set — the JS components the host renders through, `declaration#Name`   // MO-14: host, the JS host's view above this program (its declaration, and the program that stands for it); hosted: the modules it imports; placed: the components it places, `path#Name`
 /** MO-14: a host declaration found above a program — `file`, the `host.d.rx`; `entry`, the module that stands for the
  *  host's view in the checker (never written: the declaration lowered onto a factory's words); `set`, that program. */
-export type HostView = { file: string; entry: string; set: ModuleSet };   // printed: MO-13a, the signatures a JS import's marked `.d.rx` gave, by `.rx` path   // declarationIds: SV-5a, `packageRelative`   // declarations: MO-8, by `.d.rx` path; signatures: MO-9, by `.rx` path
+export type HostView = { file: string; entry: string; set: ModuleSet; /** spec/99 *Where a diagnostic is*: the lines from the row's first to the tree's first — the row's text, and what is before the tree on that line, is the factory call the declaration was lowered to, so an anchor there is not the declaration's — and the tree's first column in the lowered program and in the declaration (an anchor on that line is moved by their difference) */ rowLines: [number, number]; treeCols: [number, number] };   // printed: MO-13a, the signatures a JS import's marked `.d.rx` gave, by `.rx` path   // declarationIds: SV-5a, `packageRelative`   // declarations: MO-8, by `.d.rx` path; signatures: MO-9, by `.rx` path
 
 export const isRx = (from: string) => /\.rx$/.test(from);
 
@@ -209,7 +209,7 @@ export function loadModules(entry: string, read: (path: string) => string | unde
     const to = joinPath(file, d.from); hosted.add(to); for (const n of d.names) if (named.has(n.alias)) placed.add(`${to}#${n.name}`);
   }
   hs.hosted = hosted; hs.placed = placed; hs.through = through; hs.under = through;
-  set.host = { file, entry: hostEntry, set: hs }; set.hosted = hosted; set.placed = placed; set.under = through;
+  set.host = { file, entry: hostEntry, set: hs, rowLines: [src.slice(0, host.span[0]).split("\n").length, src.slice(0, host.span[1]).split("\n").length], treeCols: (() => { const CALL = "JsHostView = jsHostFactory("; const g = lowered.rx.indexOf(CALL) + CALL.length + src.slice(host.span[0], host.span[1]).split("\n").length - 1; return [positions(lowered.rx)(g).col, positions(src)(host.span[1]).col] as [number, number]; })() }; set.hosted = hosted; set.placed = placed; set.under = through;
   return set;
 }
 function loadProgram(entry: string, read: (path: string) => string | undefined, conformance: boolean): ModuleSet {

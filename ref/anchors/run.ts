@@ -31,16 +31,18 @@ if (process.argv.includes("--write")) {
   const by = new Map<string, Case>();
   const disk = (p: string) => existsSync(p) && statSync(p).isFile() ? readFileSync(p, "utf8") : undefined;
   const sdir = join(root, "scenarios");
-  const take = (from: string, entry: string, read0: (p: string) => string | undefined, conformance: boolean, spa = false, whole = false, hosts: string[] = []) => {
+  const extra: Case[] = [];
+  const take = (from: string, entry: string, read0: (p: string) => string | undefined, conformance: boolean, spa = false, whole = false, hosts: string[] = [], only?: string) => {
     const files: Record<string, string> = {};
     const read = (p: string) => { const s = read0(p); if (s !== undefined) files[p] = s; return s; };
     let r; try { const set = loadModules(entry, read, conformance); r = checkModules(set, spa, whole, hosts.map(h => joinPath(entry, h))); } catch { return; }
     for (const [d, advice] of [...r.diags.map(d => [d, false] as const), ...r.advice.map(d => [d, true] as const)]) {
-      const was = by.get(d.code);
+      const was = only ? undefined : by.get(d.code);
+      if (only && (d.code !== only || extra.some(x => x.from === from))) continue;
       if (was && (was.col !== null || d.col === undefined)) continue;   // an anchored one where the scenarios have one
       const rel = (p: string) => p.startsWith(root) ? p.slice(root.length) : p;   // the repository's own files, by their path in it
       const file = rel(d.file ?? entry);
-      by.set(d.code, { code: d.code, from, entry: rel(entry), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [rel(k), v])), conformance, ...(spa ? { spa } : {}), ...(whole ? { whole } : {}), ...(hosts.length ? { hosts } : {}), ...(advice ? { advice } : {}), file, line: d.line, col: d.col ?? null, end: d.end ? [d.end.line, d.end.col] : null, text: covered(files[d.file ?? entry] ?? "", d) });
+      (only ? (c: Case) => extra.push(c) : (c: Case) => by.set(d.code, c))({ code: d.code, from, entry: rel(entry), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [rel(k), v])), conformance, ...(spa ? { spa } : {}), ...(whole ? { whole } : {}), ...(hosts.length ? { hosts } : {}), ...(advice ? { advice } : {}), file, line: d.line, col: d.col ?? null, end: d.end ? [d.end.line, d.end.col] : null, text: covered(files[d.file ?? entry] ?? "", d) });
     }
   };
   for (const f of readdirSync(sdir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md").sort()) {
@@ -53,10 +55,20 @@ if (process.argv.includes("--write")) {
   const own: [string, Record<string, string>][] = [
     ["FN_SHOWN", { "main.rx": "fn f() => 1\nexport default component App() {\n  <p>{f}</p>\n}\n" }],
     ["TOP_LEVEL_MARKUP", { "main.rx": "source n := 0\n<p>{n}</p>\n" }],
+    // R-8 (04, S-guard-1): a handler's snapshot of a first load, outside the regions that show it — no scenario's program has one
+    ["UNGUARDED_SNAPSHOT", { "main.rx": "import { fetchLabels, addOne } from \"./api.js\"\nexport default component App() {\n  source id := 1\n  source input := \"\"\n  labels = await fetchLabels(id)\n  shown = labels.filter(l => l != \"\")\n  loading fallback { <p>loading</p> } {\n    errored fallback(e) { <p>failed</p> } { <ul>{for l in shown { <li>{l}</li> }}</ul> }\n  }\n  <button onClick={() => { if (!shown.some(l => l == input)) { addOne(input) } }}>add</button>\n}\n", "api.d.rx": "export pure fn fetchLabels(id: number): Promise<string[]>\nexport fn addOne(t: string): Promise<void>\n" }],
     ["GUESS_AFTER_AWAIT", { "main.rx": "import { save } from \"./api.js\"\nexport default component App() {\n  source n := \"\"\n  source shown = n\n  <button onClick={() => {\n    try { await save(\"a\"); guess shown := \"a\" } catch (e) { n := \"\" }\n  }}>{shown}</button>\n}\n", "api.d.rx": "export fn save(k: string): Promise<void>\n" }],
   ];
   for (const [code, files] of own) if (!by.has(code)) take(`written for ${code}`, "main.rx", p => files[p], false);
-  const cases = [...by.values()].sort((a, b) => a.code < b.code ? -1 : 1);
+  // each way a diagnostic is judged from what a signature or a tree gives (spec/99 *Where a diagnostic is*), besides the
+  // first program of its code: a component given to a JS fn (MO-11s), a factory's values at its application (MO-11f), a
+  // component a JS component is given as a prop (MO-11c), a host's view (MO-14c), a call of a fn that `renders(H)` (MO-11u)
+  for (const [name, i, code] of [["S-module-16", 0, "CONTEXT_NOT_FOUND"], ["S-module-6", 1, "CONTEXT_NOT_FOUND"], ["S-module-5", 4, "CONTEXT_NOT_FOUND"], ["S-module-37", 0, "UNHANDLED_FAILURE"], ["S-module-22", 2, "CONTEXT_NOT_FOUND"]] as const) {
+    const sc = parseScenario(name, readFileSync(join(sdir, `${name}.md`), "utf8"), sdir); const rj = sc.rejected[i];
+    const read = (p: string) => p === sc.entry ? rj.program : sc.modules.get(p) ?? disk(p);
+    take(`${sc.name} ${rj.rule} #${i}`, sc.entry, read, !rj.app, rj.spa, rj.whole, rj.hosts, code);
+  }
+  const cases = [...[...by.values()].sort((a, b) => a.code < b.code ? -1 : 1), ...extra];
   writeFileSync(out, JSON.stringify(cases, null, 1) + "\n");
   console.log(`${cases.length} codes recorded, ${cases.filter(c => c.col !== null).length} with an anchor: ${out}`);
   process.exit(0);

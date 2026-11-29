@@ -2464,6 +2464,8 @@ struct VTree {
     tag: String,
     /// Where its name is written.
     at: usize,
+    /// spec/99 *Where a diagnostic is*: what it is placed on when it is placed on itself — its name where it is given
+    sp: Span,
     kids: Vec<VTree>,
 }
 const JS_GLOBALS: &str = "Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert";
@@ -2755,7 +2757,7 @@ pub struct Checker<'a> {
     value_ids: IdSet,
     /// MO-11u: the calls of `renders(H)` fns that were given components (H's key, its name, the fn, the root the
     /// components were applied under, the line, what H itself uses and provides)
-    hosted_calls: Vec<(String, String, String, RId, i64, Vec<String>)>,
+    hosted_calls: Vec<(String, String, String, RId, i64, Vec<String>, Option<At>)>,
     /// MO-11u: each application of a component a fn `renders(…)` beneath (its key, its root, its children's region)
     host_sites: Vec<(String, RId, RId)>,
     /// MO-11u: what the walk found of them, resolved (the module's signature)
@@ -2870,7 +2872,7 @@ pub struct Checker<'a> {
     /// the branch of `if props.f` where it is
     asked: HashMap<RId, String>,
     /// MO-11i: the components a factory's records nest others in — by name and line: its region, and the record's field
-    nested: IndexMap<(String, i64), (RId, String, usize)>,
+    nested: IndexMap<(String, i64), (RId, String, usize, Span)>,
     /// MO-6g: the children's region of a component that is not known, and the component whose view applies it (ref/mutants
     /// M1): it may render that component's children, inside it, where nothing escapes
     opaque_kids: Vec<(RId, RId)>,
@@ -3121,6 +3123,19 @@ fn check_modules_judged(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String
         let at = |mut d: Diagnostic| {
             if d.file.as_deref().unwrap_or(&host.entry) == host.entry {
                 d.file = Some(host.file.clone());
+                // spec/99: an anchor on the row's lines is on the lowered text, not the declaration's; below them, the lines
+                // are the declaration's own text, at other offsets
+                if let (Some(a), Some(p)) = (d.at, host.set.programs.get(&host.entry)) {
+                    let start = |ends: &[u32], l: usize| if l < 2 { 0 } else { ends.get(l - 2).map_or(u32::MAX, |e| e + 1) };
+                    let tree_line = host.row_lines.1 as usize;
+                    // an offset of the lowered program as the declaration's: its imports and its tree are the declaration's
+                    // text on the declaration's lines (None: the factory call's text)
+                    let to = |o: u32| -> Option<u32> {
+                        let l = p.lines.line(o);
+                        if l > tree_line || l < host.row_lines.0 as usize { Some(o - start(p.lines.ends(), l) + start(host.lines.ends(), l)) } else if l == tree_line && o >= host.tree.1 { Some(o - host.tree.1 + host.tree.0) } else { None }
+                    };
+                    d.at = to(a.span.start).zip(to(a.span.end)).and_then(|(s, e)| At::of(&host.lines, Span { start: s, end: e }));
+                }
             }
             d
         };
@@ -3249,7 +3264,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                             "a component given to {f}() can fail with {cls} where it renders, and no errored boundary above {above} discharges {cls} — {wh}: put <{n}> under `errored fallback(e{}) {{ … }} {{ … }}`, or catch it inside the component",
                             if cls == "Error" { String::new() } else { format!(": {cls}") }
                         ),
-                        file: file.clone(), at: None });
+                        file: file.clone(), at: h.at });
                 }
             }
             for k in &h.requires {
@@ -3262,7 +3277,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                         rule: if spa { "CN-3d" } else { "SV-7b" }.into(),
                         line: h.line as i64,
                         msg: format!("a reader in a component given to {f}() can have no value yet, and no `loading` region above {above} holds it — {wh}: put <{n}> under `loading fallback {{ … }} {{ … }}`, or the reader under one inside the component"),
-                        file: file.clone(), at: None });
+                        file: file.clone(), at: h.at });
                 } else {
                     let decl = k.split('#').next().unwrap_or("").split('/').last().unwrap_or("");
                     out.push(Diagnostic {
@@ -3270,7 +3285,7 @@ pub fn judge_hosted(sigs: &[&ModSig], extra: &[IndexMap<String, Vec<HostSite>>],
                         rule: "RG-7b".into(),
                         line: h.line as i64,
                         msg: format!("a component given to {f}() uses {} (declared in {decl}), and no provision of it is above {above} — {wh}: provide it above <{n}>, or give the component the value as a prop", key_name(k)),
-                        file: file.clone(), at: None });
+                        file: file.clone(), at: h.at });
                 }
             }
         }
@@ -3542,6 +3557,19 @@ impl<'a> Checker<'a> {
     fn set_line(&mut self, line: i64) {
         self.line = line;
         self.at = Span::NONE;
+    }
+    /// A diagnostic said after the walk about `sp` (a record's node): said on `sp`'s line and anchored on it; with no node,
+    /// on `line` and `at` (the run's, the record's). Moves the line — for what a record carries, not the walk's node
+    /// (ref/'s `onNode`).
+    fn on_node(&mut self, sp: Span, line: i64, at: Span) {
+        let t = self.trimmed(sp);
+        if t.is_none() {
+            self.line = line;
+            self.at = at;
+        } else {
+            self.line = self.lines.of(t) as i64;
+            self.at = sp;
+        }
     }
     fn region(&mut self, parent: Option<RId>, kind: &'static str, component: bool, name: Option<String>) -> RId {
         let id = self.seq;
@@ -5318,7 +5346,7 @@ impl<'a> Checker<'a> {
                                 self.js_given(f, args, Some(fs), env); // B3
                                 self.mark_callbacks(args, fs);
                                 if self.unplaced_fn(fs) {
-                                    self.unplaced(args, env, Some(fs)); // MO-11s, MO-11u
+                                    self.unplaced(e, args, env, Some(fs)); // MO-11s, MO-11u
                                 }
                                 self.snapshot_args(e, fs, env);
                                 // RG-7b, MO-12b: a hook reads its context where it is called
@@ -5457,10 +5485,11 @@ impl<'a> Checker<'a> {
                 if let Some(ret) = ret {
                     // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's
                     // do, so nothing would hold a change, and its body is checked as a handler's run
-                    if let Some((w, at)) = held_word(body, &self.lines) {
+                    if let Some((w, at, sp)) = held_word(body, &self.lines) {
                         let line0 = self.line;
                         if at > 0 {
                             self.set_line(at as i64);
+                            self.at = sp; // spec/99 *Where a diagnostic is*: the statement of the word (the call, for a closure's)
                         }
                         self.err("ACTION_ANSWER_HELD", "AC-1i", format!("action {name} declares what it answers (`: {ret}`), so it answers at the call and never waits; `{w}` would make its change outlive the call, and the answer would come before its writes settle: leave the result out (a caller then gets a promise, which settles with the change), or move the waiting part to an action the caller launches after it"));
                         self.set_line(line0);
@@ -9111,7 +9140,7 @@ impl<'a> Checker<'a> {
                     }
                     self.model.call(s, kind.map(|k| k.as_str()).unwrap_or(""));
                     if let Some(s) = s.filter(|&s| self.unplaced_fn(s)) {
-                        self.unplaced(args, env, Some(s)); // MO-11s, MO-11u
+                        self.unplaced(e, args, env, Some(s)); // MO-11s, MO-11u
                     }
                 }
                 self.expr(f, env, ctx, None);
@@ -9258,8 +9287,10 @@ impl<'a> Checker<'a> {
             let scoped = actions_in.is_some();
             run_findings(stmts, action, bound, inferred, &RunOpts { ptypes, answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None }, is_action: if scoped { Some(&is_action) } else { None }, stale_of: if scoped { Some(&stale_of) } else { None }, eq_deps: if scoped { Some(&eq_deps) } else { None } })
         };
+        let (line0, at0) = (self.line, self.at);
         for f in found {
             let n = &f.name;
+            self.on_node(f.span, line0, at0); // spec/99 *Where a diagnostic is* (2026-11-29): on the read, the write or the call it is about, on its line
             match f.code {
                 Code::StaleCapture => {
                     let v = f.via.clone().unwrap_or_default();
@@ -9278,6 +9309,8 @@ impl<'a> Checker<'a> {
                 Code::StaleWriteBack => self.err("STALE_WRITE_BACK", "AC-1e", format!("{n} := … after an `await` is computed from {n} as it was read before that `await`: whatever changed {n} in between (another action, a reload) is overwritten — write functionally (`{n} := v => …`, W-6), which applies to {n} as it stands at the write, or guess it (`guess`, AC-3) and let the answer replace the guess")),
             }
         }
+        self.line = line0;
+        self.at = at0;
         // AC-3 (2026-11-22): a guess lives over the hold of what its action waits for
         if action {
             let g = crate::infer::guess_facts(stmts, &|n| matches!(self.lang(env, n), Some(Lang::Log | Lang::OnSettled | Lang::OnFlush)), &self.lines);
@@ -10303,9 +10336,10 @@ impl<'a> Checker<'a> {
                                 }
                             }
                             for (_, v, _) in &values {
-                                self.apply_tree(v, m.line(&self.lines), kenv);
+                                self.apply_tree(v, m.line(&self.lines), None, kenv); // spec/99: a value on its name where it is given
                             }
-                            self.apply_factory(s.unwrap(), kids, m.line(&self.lines));
+                            let app = self.tag_at(m);
+                            self.apply_factory(s.unwrap(), kids, m.line(&self.lines), app);
                         } else if !standin && self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|h| self.syms[h].kind == SymKind::Import) {
                             // an undeclared JS component: the program means it, its declaration is missing — its children
                             // are checked as under a component that provides nothing, as a draft declaration with no word says
@@ -10686,7 +10720,7 @@ impl<'a> Checker<'a> {
             let prop = sig.props.get(&a.name);
             if (prop.is_some_and(|p| p.component) || views.is_some_and(|v| v.contains(&a.name))) && is_comp(&a.e) {
                 if let ExprKind::Id(n) = &a.e.k {
-                    out.push((Some(i), VTree { tag: n.clone(), at: 0, kids: vec![] }, a.e.id()));
+                    out.push((Some(i), VTree { tag: n.clone(), at: 0, sp: a.e.span, kids: vec![] }, a.e.id()));
                 }
                 continue;
             }
@@ -10698,7 +10732,7 @@ impl<'a> Checker<'a> {
             // MO-11c (2026-11-25): … or the name of an equation bound to such a literal, read as the literal
             if let Some(t) = self.named_lit_at(&a.e, env) {
                 for (at, n) in &self.named_lits[&t].ids {
-                    out.push((None, VTree { tag: n.clone(), at: 0, kids: vec![] }, *at));
+                    out.push((None, VTree { tag: n.clone(), at: 0, sp: a.e.span, kids: vec![] }, *at));
                 }
                 continue;
             }
@@ -10707,7 +10741,7 @@ impl<'a> Checker<'a> {
             }
             fn walk(e: &Expr, is_comp: &dyn Fn(&Expr) -> bool, out: &mut Vec<(Option<usize>, VTree, NodeId)>) {
                 match &e.k {
-                    ExprKind::Id(n) if is_comp(e) => out.push((None, VTree { tag: n.clone(), at: 0, kids: vec![] }, e.id())),
+                    ExprKind::Id(n) if is_comp(e) => out.push((None, VTree { tag: n.clone(), at: 0, sp: e.span, kids: vec![] }, e.id())),
                     ExprKind::Rec(fields) => {
                         for f in fields {
                             if let Field::Kv { v, .. } = f {
@@ -10733,14 +10767,14 @@ impl<'a> Checker<'a> {
     /// at all) — as values in its arguments, their record and array literals and
     /// the JS calls among them — are checked as the most cautious placement allows: applied under a root of their own, at
     /// any time, so nothing above the call (errored, loading, provide) is credited to them.
-    fn unplaced(&mut self, args: &'a [Expr], env: EId, f: Option<SId>) {
+    fn unplaced(&mut self, call: &'a Expr, args: &'a [Expr], env: EId, f: Option<SId>) {
         let mut out = self.given(args, env, true);
         // MO-14h: a component the host's view places is rendered where the view says (MO-14d). The fn's row says beneath
         // an application of H; where the declaration says the host renders through H, the view says where beneath it —
         // the component is checked there, in the host's view, and not side by side with the others here
         if let Some((key, _, _)) = f.and_then(|f| self.syms[f].renders_in.as_ref()) {
             if self.opts.under.contains(key) {
-                out.retain(|n| !self.lookup(env, n).and_then(|s| self.syms[s].comp_region).and_then(|r| self.regions[r].key.as_ref()).is_some_and(|k| self.opts.placed.contains(k)));
+                out.retain(|(n, _)| !self.lookup(env, n).and_then(|s| self.syms[s].comp_region).and_then(|r| self.regions[r].key.as_ref()).is_some_and(|k| self.opts.placed.contains(k)));
             }
         }
         if out.is_empty() {
@@ -10752,20 +10786,24 @@ impl<'a> Checker<'a> {
             // MO-6g (ref/mutants M1): where a stand-in renders what it is given is not known — nothing escapes that root
             self.regions[r].opaque = f.is_some_and(|f| self.made_of_standin(f, 0));
             let at = self.env(Some(env), r);
-            for n in out {
-                self.apply_tree(&VTree { tag: n, at: 0, kids: vec![] }, Some(line), at);
+            // spec/99: each value is applied on its name in the call (its line)
+            for (n, sp) in out {
+                self.apply_tree(&VTree { tag: n, at: 0, sp, kids: vec![] }, Some(line), None, at);
             }
+            self.set_line(line as i64);
             return;
         };
         // MO-11u: `renders(H)` — the components are rendered later, beneath an application of H. They are applied under a
         // root that stands for H's children; what they let out of it is judged at every application of H in the program
         let root = self.region(None, "root", true, Some(name.clone()));
         let at = self.env(Some(env), root);
-        for n in out {
-            self.apply_tree(&VTree { tag: n, at: 0, kids: vec![] }, Some(line), at);
+        for (n, sp) in out {
+            self.apply_tree(&VTree { tag: n, at: 0, sp, kids: vec![] }, Some(line), None, at);
         }
+        self.set_line(line as i64);
         let fname = self.syms[f.unwrap()].name.clone();
-        self.hosted_calls.push((key, name, fname, root, line as i64, credit));
+        let place = self.place(call.span); // spec/99: a renders(H) call's finding is the call's
+        self.hosted_calls.push((key, name, fname, root, line as i64, credit, place));
     }
     /// MO-11u: an application of a component a fn `renders(…)` beneath — its children's region is where that fn's
     /// components render
@@ -10782,14 +10820,14 @@ impl<'a> Checker<'a> {
     /// MO-11r: the components among a call's arguments, each a value there — anywhere inside their record and array
     /// literals, and the arguments of the JS calls among them: for a factory (MO-11f) those that hand on what they are
     /// given (MO-11g); for a fn that renders them itself (MO-11s, MO-11u) any, but a component a call inside has taken.
-    fn given(&mut self, args: &'a [Expr], env: EId, any: bool) -> Vec<String> {
-        fn walk<'a>(c: &mut Checker<'a>, e: &'a Expr, env: EId, any: bool, out: &mut Vec<String>) {
+    fn given(&mut self, args: &'a [Expr], env: EId, any: bool) -> Vec<(String, Span)> {
+        fn walk<'a>(c: &mut Checker<'a>, e: &'a Expr, env: EId, any: bool, out: &mut Vec<(String, Span)>) {
             match &e.k {
                 ExprKind::Id(n) => {
                     // a value is applied by its tag, so it is capitalised as one
                     if is_upper_tag(n) && c.lookup(env, n).is_some_and(|t| c.syms[t].kind == SymKind::Comp) && !(any && c.value_ids.contains(&(e.id()))) {
                         c.value_ids.insert(e.id());
-                        out.push(n.clone());
+                        out.push((n.clone(), e.span));
                     }
                 }
                 ExprKind::Rec(fields) => fields.iter().for_each(|f| {
@@ -10820,19 +10858,21 @@ impl<'a> Checker<'a> {
             return v.clone();
         }
         let (args, fenv) = self.syms[s].factory.unwrap();
-        let out = self.given(args, fenv, false);
+        let out: Vec<String> = self.given(args, fenv, false).into_iter().map(|(n, _)| n).collect();
         self.factory_values.insert(s, out.clone());
         out
     }
     /// MO-11c: `<C />` for a component value, as `markup` applies a component with no attributes and no children.
-    fn apply_value(&mut self, tag: &str, line: Option<usize>, env: EId) {
+    /// `at`: what it is placed on (spec/99 *Where a diagnostic is*).
+    fn apply_value(&mut self, tag: &str, line: Option<usize>, at: Span, env: EId) {
         if let Some(l) = line {
             self.set_line(l as i64);
+            self.at = at;
         }
         let region = self.reg(env);
         let Some(s) = self.lookup(env, tag) else { return };
         let Some(cr) = self.syms[s].comp_region else { return };
-        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at: Span::NONE, tag: tag.to_string(), args: vec![], passed: vec![] });
+        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at, tag: tag.to_string(), args: vec![], passed: vec![] });
         let kids = self.region(Some(region), "children", false, Some(tag.to_string()));
         self.regions[kids].kids = Some((cr, region));
         self.note_host_site(cr, kids); // MO-11u
@@ -10841,7 +10881,7 @@ impl<'a> Checker<'a> {
                 self.expects_view(tag, (f != "children").then_some(&f));
             }
         }
-        self.apply_factory(s, kids, line);
+        self.apply_factory(s, kids, line, at);
     }
     /// Whether a spread may give that field: a value there is no view, and is shown as one. Where neither the record as it is
     /// written nor a type says it does not, it may. `path`: what of `e` is spread, the last step first.
@@ -10900,7 +10940,9 @@ impl<'a> Checker<'a> {
         self.err("VIEW_FN_EXPECTED", "RG-4c", format!("<{tag}> shows its {what} with what it knows, as one view with one parameter: write {it} as `{{view {name}(s) {{ … }}}}`, `s.x` for what it passes as `x`"));
     }
     /// MO-11f: what a factory was given, applied among the children of its component's application, named where it was called.
-    fn apply_factory(&mut self, s: SId, kids: RId, line: Option<usize>) {
+    /// `app`: the application's tag — a factory's value is rendered where its component is applied; in a host's view,
+    /// applied by no text, on its name in the declaration's tree (spec/99 *Where a diagnostic is*).
+    fn apply_factory(&mut self, s: SId, kids: RId, line: Option<usize>, app: Span) {
         let Some((_, fenv)) = self.syms[s].factory else { return };
         if !self.expanding[0].insert(s) {
             return;
@@ -10908,8 +10950,9 @@ impl<'a> Checker<'a> {
         let trees = self.factory_tree(s);
         let fe = self.env(Some(fenv), kids);
         let word = std::mem::replace(&mut self.nesting_word, self.syms[s].nests.as_ref().map(|n| n.0.clone()));
+        let place = if self.opts.file.as_deref().is_some_and(|f| f.ends_with(".host.rx")) { None } else { Some(app) };
         for t in &trees {
-            self.apply_tree(t, line, fe);
+            self.apply_tree(t, line, place, fe);
         }
         self.nesting_word = word;
         self.expanding[0].remove(&s);
@@ -10928,20 +10971,28 @@ impl<'a> Checker<'a> {
         self.comp_syms.insert(w, ws);
         self.syms[made].exported_as = Some(ws);
         // its view is `<Router />`: the made component applied, with no arguments and no children
-        self.apply_value(name, Some(line as usize), wenv);
+        self.apply_value(name, Some(line as usize), Span::NONE, wenv);
     }
     /// MO-11i: `apply_value` for a component value with the values nested in it, applied among its children.
-    fn apply_tree(&mut self, t: &VTree, line: Option<usize>, env: EId) {
+    /// `app`: what the value is placed on — `Some`, that (a factory's application's tag) on `line`; `None`, its own name
+    /// where it is given, on that name's line (spec/99 *Where a diagnostic is*).
+    fn apply_tree(&mut self, t: &VTree, line: Option<usize>, app: Option<Span>, env: EId) {
+        let (pl, at) = match app {
+            Some(sp) => (line, sp),
+            None if !t.sp.is_none() => (Some(self.lines.of(self.trimmed(t.sp))), t.sp),
+            None => (line, Span::NONE),
+        };
         if t.kids.is_empty() {
-            return self.apply_value(&t.tag, line, env);
+            return self.apply_value(&t.tag, pl, at, env);
         }
-        if let Some(l) = line {
+        if let Some(l) = pl {
             self.set_line(l as i64);
+            self.at = at;
         }
         let region = self.reg(env);
         let Some(s) = self.lookup(env, &t.tag) else { return };
         let Some(cr) = self.syms[s].comp_region else { return };
-        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at: Span::NONE, tag: t.tag.clone(), args: vec![], passed: vec![] });
+        self.apps.push(AppRec { comp: cr, site: region, line: self.line, at, tag: t.tag.clone(), args: vec![], passed: vec![] });
         let kids = self.region(Some(region), "children", false, Some(t.tag.clone()));
         self.regions[kids].kids = Some((cr, region));
         self.note_host_site(cr, kids); // MO-11u
@@ -10952,13 +11003,13 @@ impl<'a> Checker<'a> {
         }
         let kenv = self.env(Some(env), kids);
         if let Some(w) = self.nesting_word.clone() {
-            let n = self.nested.entry((t.tag.clone(), self.line)).or_insert((cr, w, t.at));
+            let n = self.nested.entry((t.tag.clone(), self.line)).or_insert((cr, w, t.at, at));
             n.2 = n.2.min(t.at);
         }
         for k in &t.kids {
-            self.apply_tree(k, line, kenv);
+            self.apply_tree(k, line, app, kenv);
         }
-        self.apply_factory(s, kids, line);
+        self.apply_factory(s, kids, pl, at);
     }
     /// MO-11f, MO-11i: what a factory was given, as a tree: each component value, and with `nests(kids in inside)`, a
     /// record's `kids` entries nested under its `inside` component.
@@ -10967,14 +11018,14 @@ impl<'a> Checker<'a> {
         let (args, fenv) = self.syms[s].factory.unwrap();
         let nests = self.syms[s].nests.clone();
         fn walk<'a>(c: &Checker<'a>, e: &'a Expr, fenv: EId, nests: &Option<(String, String)>) -> Vec<VTree> {
-            let value = |e: &Expr| -> Option<(String, usize)> {
+            let value = |e: &Expr| -> Option<(String, usize, Span)> {
                 match &e.k {
-                    ExprKind::Id(n) if c.value_ids.contains(&(e.id())) => Some((n.clone(), e.span.start as usize)),
+                    ExprKind::Id(n) if c.value_ids.contains(&(e.id())) => Some((n.clone(), e.span.start as usize, e.span)),
                     _ => None,
                 }
             };
-            if let Some((tag, at)) = value(e) {
-                return vec![VTree { tag, at, kids: vec![] }];
+            if let Some((tag, at, sp)) = value(e) {
+                return vec![VTree { tag, at, sp, kids: vec![] }];
             }
             match &e.k {
                 ExprKind::Arr(items) => items.iter().filter(|x| !matches!(x.k, ExprKind::Spread(_))).flat_map(|x| walk(c, x, fenv, nests)).collect(),
@@ -10989,14 +11040,14 @@ impl<'a> Checker<'a> {
                         None => (None, None),
                     };
                     let host_tag = host.and_then(|h| if let Field::Kv { v, .. } = &fields[h] { value(v) } else { None });
-                    let Some((tag, at)) = host_tag else {
+                    let Some((tag, at, sp)) = host_tag else {
                         return fields.iter().flat_map(|x| if let Field::Kv { v, .. } = x { walk(c, v, fenv, nests) } else { vec![] }).collect();
                     };
                     let nested = match kids {
                         Some(k) => if let Field::Kv { v, .. } = &fields[k] { walk(c, v, fenv, nests) } else { vec![] },
                         None => vec![],
                     };
-                    let mut out = vec![VTree { tag, at, kids: nested }];
+                    let mut out = vec![VTree { tag, at, sp, kids: nested }];
                     for (i, x) in fields.iter().enumerate() {
                         if Some(i) == host || Some(i) == kids {
                             continue;
@@ -11989,22 +12040,22 @@ impl<'a> Checker<'a> {
             self.ahead_walk(Node::E(e), env, false, &[], &mut ahead, &mut always, &mut plain, &mut bases);
             let Some(ahead) = ahead else { continue };
             let mut found = None;
-            for t in plain {
+            for (t, sp) in plain {
                 if always.contains(&t) {
                     continue;
                 }
                 if let Some(why) = self.hold_of(t, &mut hold) {
-                    found = Some((t, why));
+                    found = Some((t, why, sp));
                     break;
                 }
             }
-            let Some((t, why)) = found else { continue };
+            let Some((t, why, sp)) = found else { continue };
             let n = self.syms[t].name.clone();
             let (subj, short) = match &name {
                 Some(q) => (format!("the equation {q}"), q.clone()),
                 None => ("this reader".to_string(), "it".to_string()),
             };
-            self.set_line(line);
+            self.on_node(sp, line, Span::NONE); // spec/99 *Where a diagnostic is* (2026-11-29): on the plain read
             self.advise(
                 "PROBE_BESIDE_HELD_READ",
                 "R-11",
@@ -12017,7 +12068,7 @@ impl<'a> Checker<'a> {
     /// R-11: what a computation reads ahead (the first probe, or an equation computed from one), the names it probes where
     /// it is always evaluated, and the equations and sources it reads plainly, in the order of the walk.
     #[allow(clippy::too_many_arguments)]
-    fn ahead_walk(&mut self, n: Node<'a>, env: EId, cond: bool, guards: &[SId], ahead: &mut Option<String>, always: &mut HashSet<SId>, plain: &mut Vec<SId>, bases: &mut HashMap<SId, Vec<SId>>) {
+    fn ahead_walk(&mut self, n: Node<'a>, env: EId, cond: bool, guards: &[SId], ahead: &mut Option<String>, always: &mut HashSet<SId>, plain: &mut Vec<(SId, Span)>, bases: &mut HashMap<SId, Vec<SId>>) {
         if let Node::E(x) = n {
             match &x.k {
                 ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Peek(_) => return,
@@ -12045,8 +12096,8 @@ impl<'a> Checker<'a> {
                         }
                         return;
                     }
-                    if !plain.contains(&t) && !(!guards.is_empty() && self.guarded(t, guards, bases)) {
-                        plain.push(t);
+                    if !plain.iter().any(|p| p.0 == t) && !(!guards.is_empty() && self.guarded(t, guards, bases)) {
+                        plain.push((t, x.span));
                     }
                     return;
                 }
@@ -12968,11 +13019,12 @@ impl<'a> Checker<'a> {
         // (by line, then where it is written: a tree is met in whatever order it is asked for)
         let mut nested: Vec<_> = self.nested.clone().into_iter().collect();
         nested.sort_by_key(|n| (n.0 .1, n.1 .2));
-        for ((name, line), (c, word, _)) in nested {
+        for ((name, line), (c, word, _, at)) in nested {
             if self.pf(c, "children").iter().any(|p| p.term.is_none()) {
                 continue;
             }
             self.set_line(line);
+            self.at = at;
             let hint = if hosted_view { " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" } else { "" };
             self.err("NESTED_NOT_RENDERED", "MO-11i", format!("{name} is given the components under its record's `{word}`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, `{{props.children}}` in {name}'s view{hint}"));
         }
@@ -13034,7 +13086,7 @@ impl<'a> Checker<'a> {
         }
         // MO-11u: where the components a fn `renders(H)` is given are rendered, and what they let out of H's children
         self.hosts = self.sites_record(None);
-        for (host, name, fname, root, line, credit) in self.hosted_calls.clone() {
+        for (host, name, fname, root, line, credit, at) in self.hosted_calls.clone() {
             let e = self.esc(Some(root));
             let mut fails: Vec<String> = e.fails.iter().map(|i| i.cls.clone()).collect::<IndexSet<_>>().into_iter().collect();
             fails.sort();
@@ -13063,7 +13115,7 @@ impl<'a> Checker<'a> {
                 })
                 .collect();
             let inner = sort_sites(inner);
-            self.hosted.push(Hosted { host, name, r#fn: fname, line: line as usize, fails, requires, inner });
+            self.hosted.push(Hosted { host, name, r#fn: fname, line: line as usize, fails, requires, inner, at });
         }
     }
     /// MO-11u: every application of a component a fn `renders(…)` beneath, as seen from the root of the component it is

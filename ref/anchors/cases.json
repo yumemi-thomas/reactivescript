@@ -9,9 +9,12 @@
   "conformance": true,
   "file": "main.rx",
   "line": 5,
-  "col": null,
-  "end": null,
-  "text": null
+  "col": 5,
+  "end": [
+   5,
+   43
+  ],
+  "text": "let r = await fetch(t) catch (e) => \"\""
  },
  {
   "code": "ACTION_CALLED_IN_OWNED_SCOPE",
@@ -50,22 +53,23 @@
  },
  {
   "code": "ASYNC_OUTSIDE_LOADING_BOUNDARY",
-  "from": "S-module-36 ASYNC_OUTSIDE_LOADING_BOUNDARY #1",
+  "from": "S-module-22 ASYNC_OUTSIDE_LOADING_BOUNDARY #8",
   "entry": "main.rx",
   "files": {
-   "main.rx": "import { createJson } from \"./fetch.js\"\nexport default component App() {\n  user = createJson(\"/user\")\n  errored fallback(e) { <p>failed</p> } { <p>hello {user.name}</p> }\n}\n",
-   "fetch.d.rx": "// the whole result is an accessor: reading it waits for the answer (it suspends into the nearest loading region) and\n// throws the request's error (into the nearest errored one)\nexport pure fn createJson(url: string): pending fails(Error) ref { name: string }\n"
+   "main.rx": "import { createRootRoute, createRoute, createRouter, RouterProvider, useParams } from \"./tsr.js\"\nimport { fetchPerson, NotFound } from \"./people.js\"\ncomponent Person() {\n  params = useParams({ from: \"/people/$id\" })\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\nrootRoute = createRootRoute({})\npersonRoute = createRoute({ getParentRoute: () => rootRoute, path: \"/people/$id\", component: Person })\nrouter = createRouter({ routeTree: peek rootRoute.addChildren([personRoute]) })\nexport default component App() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <RouterProvider router={router} /> }\n}\n",
+   "tsr.d.rx": "// @tanstack/solid-router's code-based routes: a route is a value made of a component, the provider renders them\nexport context router\nexport pure fn createRootRoute(options: { component?: Component }): any renders(RouterProvider)\nexport pure fn createRoute(options: { getParentRoute: () => any; path: string; component: Component }): any renders(RouterProvider)\nexport pure fn createRouter(options: { routeTree: any }): any instantiates\nexport component RouterProvider(props: { router: any }) provides(router)\nexport component Outlet(props: {}) uses(router)\nexport component Link(props: { to: string; children?: View }) uses(router)\nexport pure fn useParams(opts: { from: string }): ref any uses(router)\n",
+   "people.d.rx": "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n"
   },
   "conformance": true,
   "spa": true,
   "file": "main.rx",
-  "line": 4,
-  "col": 53,
+  "line": 9,
+  "col": 15,
   "end": [
-   4,
-   62
+   9,
+   103
   ],
-  "text": "user.name"
+  "text": "createRoute({ getParentRoute: () => rootRoute, path: \"/people/$id\", component: Person })"
  },
  {
   "code": "ASYNC_STORE_SETTER",
@@ -532,13 +536,13 @@
   },
   "conformance": true,
   "file": "main.rx",
-  "line": 3,
-  "col": 20,
+  "line": 4,
+  "col": 5,
   "end": [
-   7,
-   4
+   4,
+   23
   ],
-  "text": "() => {\n    status := \"saving\"\n    let r = await fetch(\"save\") catch (e) => e.message\n    status := r\n  }"
+  "text": "status := \"saving\""
  },
  {
   "code": "HOOK_CALLBACK",
@@ -745,10 +749,13 @@
   },
   "conformance": true,
   "file": "host.d.rx",
-  "line": 6,
-  "col": null,
-  "end": null,
-  "text": null
+  "line": 7,
+  "col": 14,
+  "end": [
+   7,
+   17
+  ],
+  "text": "App"
  },
  {
   "code": "NOT_AN_ERROR_CLASS",
@@ -830,9 +837,12 @@
   "advice": true,
   "file": "main.rx",
   "line": 5,
-  "col": null,
-  "end": null,
-  "text": null
+  "col": 40,
+  "end": [
+   5,
+   41
+  ],
+  "text": "k"
  },
  {
   "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
@@ -1104,13 +1114,13 @@
   },
   "conformance": true,
   "file": "main.rx",
-  "line": 3,
-  "col": 10,
+  "line": 5,
+  "col": 5,
   "end": [
-   3,
-   14
+   5,
+   29
   ],
-  "text": "keep"
+  "text": "rows := v => [...v, row]"
  },
  {
   "code": "STALE_NEXT_READ",
@@ -1122,12 +1132,12 @@
   "conformance": true,
   "file": "main.rx",
   "line": 12,
-  "col": 20,
+  "col": 45,
   "end": [
    12,
-   64
+   53
   ],
-  "text": "() => { let n = seq + 1; seq := n; note(n) }"
+  "text": "seq := n"
  },
  {
   "code": "STALE_OWN_READ",
@@ -1139,12 +1149,12 @@
   "conformance": true,
   "file": "main.rx",
   "line": 4,
-  "col": 20,
+  "col": 56,
   "end": [
    4,
-   63
+   61
   ],
-  "text": "() => { count := count + 1; seen := count }"
+  "text": "count"
  },
  {
   "code": "STALE_WRITE_BACK",
@@ -1155,13 +1165,13 @@
   },
   "conformance": true,
   "file": "main.rx",
-  "line": 3,
-  "col": 10,
+  "line": 6,
+  "col": 5,
   "end": [
-   3,
-   13
+   6,
+   22
   ],
-  "text": "add"
+  "text": "log := before + x"
  },
  {
   "code": "STYLE_PLACEMENT",
@@ -1247,6 +1257,24 @@
    20
   ],
   "text": "placeOrder"
+ },
+ {
+  "code": "UNGUARDED_SNAPSHOT",
+  "from": "written for UNGUARDED_SNAPSHOT",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { fetchLabels, addOne } from \"./api.js\"\nexport default component App() {\n  source id := 1\n  source input := \"\"\n  labels = await fetchLabels(id)\n  shown = labels.filter(l => l != \"\")\n  loading fallback { <p>loading</p> } {\n    errored fallback(e) { <p>failed</p> } { <ul>{for l in shown { <li>{l}</li> }}</ul> }\n  }\n  <button onClick={() => { if (!shown.some(l => l == input)) { addOne(input) } }}>add</button>\n}\n",
+   "api.d.rx": "export pure fn fetchLabels(id: number): Promise<string[]>\nexport fn addOne(t: string): Promise<void>\n"
+  },
+  "conformance": false,
+  "file": "main.rx",
+  "line": 10,
+  "col": 20,
+  "end": [
+   10,
+   81
+  ],
+  "text": "() => { if (!shown.some(l => l == input)) { addOne(input) } }"
  },
  {
   "code": "UNHANDLED_FAILURE",
@@ -1386,5 +1414,103 @@
    41
   ],
   "text": "selected := 3"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-16 CONTEXT_NOT_FOUND #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createTable, flexRender } from \"./table.js\"\nimport { accent, ThemedCell } from \"./cells.rx\"\nexport default component App() {\n  provide accent = \"hot\"\n  table = createTable({ data: [], columns: [{ key: \"name\", cell: ThemedCell }] })\n  <p>{table.rows.length}</p>\n}\n",
+   "table.d.rx": "// a headless table: column definitions carry cell components, and the app renders each cell with flexRender\nexport pure fn createTable(ref options: { data: any[]; columns: { key: string; cell: Component }[] }): any instantiates\nexport pure fn flexRender(comp: any, props: any): any\n",
+   "cells.rx": "import pure { fetch } from \"./prelude\"\nexport context accent: string\nexport component NameCell(props: { value: string; tone: string }) {\n  <b class={props.tone}>{props.value}</b>\n}\nexport component ThemedCell(props: { value: string }) {\n  <b class={use accent}>{props.value}</b>\n}\nexport component NoteCell(props: { value: string }) {\n  note = await fetch(`note:${props.value}`)\n  errored fallback(e) { <i>no note</i> } {\n    loading fallback { <i>…</i> } { <i>{note}</i> }\n  }\n}\nexport component BareNoteCell(props: { value: string }) {\n  note = await fetch(`note:${props.value}`)\n  <i>{note}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 66,
+  "end": [
+   5,
+   76
+  ],
+  "text": "ThemedCell"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-6 CONTEXT_NOT_FOUND #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createRouter } from \"@solidjs/router\"\nimport { theme, Swatch } from \"./theme.rx\"\ncomponent Layout(props) {\n  provide theme = \"dark\"\n  <main>{props.children}</main>\n}\nRouter = createRouter({ routes: [{ path: \"/\", component: Layout, children: [{ path: \"/\", component: Swatch }] }] })\nexport default component App() {\n  <Router />\n}\n",
+   "node_modules/@solidjs/router/package.json": "{ \"name\": \"@solidjs/router\", \"types\": \"./dist/index.d.ts\", \"exports\": { \".\": { \"solid\": \"./dist/index.jsx\", \"default\": \"./dist/index.js\" } } }\n",
+   "node_modules/@solidjs/router/dist/index.d.rx": "// what @solidjs/router 2.0 would ship beside dist/index.jsx (MO-10c); an app without it re-exports the router from a local module\nexport type Params = Record<string, string>\nexport type RouteDefinition = { path?: string; component?: any; children?: RouteDefinition[] }\nexport pure fn createRouter(config: { routes: RouteDefinition[] }): Component\nexport pure fn useParams(): Params instantiates\nexport pure fn useNavigate(): (to: string) => void instantiates\n",
+   "theme.rx": "export context theme: string\nexport component Swatch() {\n  <i>{use theme}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 9,
+  "col": 4,
+  "end": [
+   9,
+   10
+  ],
+  "text": "Router"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-5 CONTEXT_NOT_FOUND #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { Shell } from \"@demo/ui\"\nimport { theme, Swatch } from \"./theme.rx\"\nexport default component App() {\n  <Shell header={Swatch} />\n}\n",
+   "node_modules/@demo/ui/package.json": "{ \"name\": \"@demo/ui\", \"types\": \"./dist/index.d.ts\", \"exports\": { \".\": { \"solid\": \"./dist/index.jsx\", \"default\": \"./dist/index.js\" } } }\n",
+   "node_modules/@demo/ui/dist/index.d.rx": "// a Solid component library, declared beside the file its import resolves to (MO-10c)\nexport component Shell(props: {\n  header?: Component      // a field per line, as in TypeScript\n  children?: View\n}) shape(roots div; closes-p; children-at div)\nexport component Link(props: { href: string; children?: View }) shape(roots a; a; children-at a)\nexport component Divider(props: { mark: \",\" | \";\" | \"}\"; pages?: Component[] })\nexport pure fn pageList(): Component[]\nexport pure fn pick(): Component<{}> | Array<number>\n",
+   "theme.rx": "export context theme: string\nexport component Swatch() {\n  <i>{use theme}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 18,
+  "end": [
+   4,
+   24
+  ],
+  "text": "Swatch"
+ },
+ {
+  "code": "UNHANDLED_FAILURE",
+  "from": "S-module-37 UNHANDLED_FAILURE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { NotFound } from \"./people.js\"\nexport component Layout(props: { children?: View }) {\n  <nav><a href=\"/\">Home</a></nav>\n  loading fallback { <p>loading…</p> } { <main>{props.children}</main> }\n}\n",
+   "people.d.rx": "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n",
+   "host.d.rx": "// what the file router does with them: every one under its provider, the pages among the layout's children\nimport { Layout } from \"./main.rx\"\nimport { Home, Person } from \"./pages.rx\"\nexport context router from \"./router.js\"\nexport default component provides(router) nests(children in component) = {\n  component: Layout,\n  children: [{ component: Home }, { component: Person }]\n}\n",
+   "pages.rx": "// two route files' pages: neither has a region of its own, nor a router above it in `.rx`\nimport { useParams } from \"./router.js\"\nimport { fetchPerson } from \"./people.js\"\nexport component Home() {\n  <h1>People</h1>\n}\nexport component Person() {\n  params = useParams()\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\n",
+   "router.d.rx": "// a router in rows: its context, and a hook that reads it\nexport context router\nexport pure fn useParams(): { id: string } instantiates uses(router)\n"
+  },
+  "conformance": true,
+  "file": "host.d.rx",
+  "line": 7,
+  "col": 48,
+  "end": [
+   7,
+   54
+  ],
+  "text": "Person"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-22 CONTEXT_NOT_FOUND #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { Toaster, toast } from \"./sonner.js\"\ncontext accent: string\ncomponent Saved() {\n  <b class={use accent}>saved</b>\n}\ncomponent Editor() {\n  provide accent = \"dark\"\n  <button onClick={() => { toast(Saved) }}>save</button>\n}\nexport default component App() {\n  <Editor />\n  <Toaster />\n}\n",
+   "sonner.d.rx": "// solid-sonner: toast() is given a message or a component, <Toaster> renders them\nexport component Toaster(props: {})\nexport fn toast(message: string | Component): number renders(Toaster)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 8,
+  "col": 28,
+  "end": [
+   8,
+   40
+  ],
+  "text": "toast(Saved)"
  }
 ]
