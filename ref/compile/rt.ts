@@ -7,6 +7,7 @@
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
+import { leaves, plainAt } from "./leaves.ts";
 import { getObserver } from "@solidjs/signals";
 import { Show, For, Loading, Errored, DEV } from "solid-js";
 import {
@@ -96,13 +97,13 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
+  const put = (v: unknown) => { leaves(v); if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = v(d); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    edit(d => { const r = leaves(v(d)); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store);
   };
 };
@@ -317,7 +318,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
     source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
       void name;
-      if (plainData(init)) {
+      if (plainData(leaves(init))) {
         const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
         const w: Writer = {
           set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),
@@ -373,7 +374,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
         return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
       }
       if (mode.structured) {
-        const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {}); rooted(store); rooted(store);
+        const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, leaves(v)); } }, {}); rooted(store); rooted(store);
         const get = () => store; storeAccs.add(get);
         return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: (keys, v) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; }), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
       }
@@ -398,7 +399,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     lendState: (v: unknown, to: string): unknown => lent(v, to, true),
     deferred: (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc,
     /** `x key k = e` (ST-4): a keyed projection. */
-    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => unkeyed(fn())) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; },   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
+    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(unkeyed(fn()))) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; },   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
     /** `x = draft(pre x -> seed) { … }` (ST-3). */
     draft: (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); return acc; },   // `affects` takes the projection (as a store's accessor)
     /** `pre y` of another node (C-2): a companion memo carrying (current, previous), owned where `y` is declared. */
@@ -591,17 +592,17 @@ export type App = ReturnType<typeof createApp>;
 
 /** A path write `x.a.b := v` as a store setter's mutation. */
 // W-6: a path target applies an updater to the path's value (`xs[i].title := t => `${t}!``), as a root write and a guess do
-const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; });
+const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });
 /** A guess through an optimistic store's setter: per key, or whole — a whole guess is the setter's return, which Solid
  *  diffs shallowly against the view as guesses. */
-const guessInto = (setStore: (f: (d: any) => unknown) => void) => (v: unknown, keys: (string | number)[] = []) => setStore((d: any) => { if (keys.length === 0) return typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v; let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; });
+const guessInto = (setStore: (f: (d: any) => unknown) => void) => (v: unknown, keys: (string | number)[] = []) => setStore((d: any) => { if (keys.length === 0) return leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v); let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });
 
 /** A keyed answer is returned from the derive, and Solid reconciles it by key at any depth (ST-4a): a row whose key is
  *  still there keeps its object and takes the new leaves, so an equal answer changes nothing (#51, #64). Any other
  *  answer is assigned to the draft. */
 function landDraft(draft: any, v: unknown, key: string | undefined): unknown {
-  if (key && v && typeof v === "object") return v;
-  assignDraft(draft, v);
+  if (key && v && typeof v === "object") return leaves(v);
+  assignDraft(draft, leaves(v));
   return undefined;
 }
 /** A store draft becomes `v`: keys `v` lacks are removed, the rest assigned (an array's length follows). */

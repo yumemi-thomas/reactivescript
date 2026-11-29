@@ -3,6 +3,7 @@
 // This is the compiler's back half, run as an interpreter: every form maps to the primitive
 // its rule names (ST-1, ST-4c, ST-6c, AC-3 …). Unsupported shapes throw `Unsupported`.
 import { standing } from "../compile/standing.ts";
+import { leaves, plainAt } from "../compile/leaves.ts";
 import { inPrelude, language, builtin } from "../src/names.ts";
 import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
@@ -43,8 +44,8 @@ function boundaryRead(f: () => unknown, match: (err: unknown) => boolean, alt: (
  *  still there keeps its object and takes the new leaves, so an equal answer changes nothing (#51, #64). Any other
  *  answer is assigned to the draft. */
 function landDraft(draft: any, v: unknown, key: string | undefined): unknown {
-  if (key && v && typeof v === "object") return v;
-  assignDraft(draft, v);
+  if (key && v && typeof v === "object") return leaves(v);
+  assignDraft(draft, leaves(v));
   return undefined;
 }
 /** A store draft becomes `v`: keys `v` lacks are removed, the rest assigned (an array's length follows). */
@@ -166,13 +167,13 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
+  const put = (v: unknown) => { leaves(v); if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = v(d); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    edit(d => { const r = leaves(v(d)); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store);
   };
 };
@@ -445,7 +446,7 @@ export class Oracle {
             else { const st = standing(compute as (p: unknown) => unknown); const [get, set0] = createSignal(st.compute as any, this.loadingValue(d.init, scope) as any); const set = (v: unknown) => { st.wrote(); return (set0 as any)(v); }; scope.vars.set(d.name, { k: "sig", get, set: set as any, question: true, optimistic: false, reset: st.reset } as any); }   // ST-5 (2026-11-27): a write stands until the question's value changes
           } else {
             const init = untrack(() => this.ev(d.init, scope));
-            if (plainData(init)) {                // ST-1: structured → createStore; the root slot is a signal so the whole value can be replaced
+            if (plainData(leaves(init))) {                // ST-1: structured → createStore; the root slot is a signal so the whole value can be replaced
               const [store, setStore] = createStore(init as any); rooted(store as object); if (d.key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
               const key = d.key, w = { set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),   // ST-2a: a root write is reconciled per path; ST-4a: a keyed one by its key (compile/keyed.ts); W-6: a function is the updater
                 f => setStore((key !== undefined ? (dr: unknown) => { const r = f(dr); if (r === undefined || r === dr || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(dr); } : f) as any)), setPath: setStore };
@@ -490,7 +491,7 @@ export class Oracle {
           }
           if (d.key) {                                                  // ST-4: a keyed projection
             const compute = this.computeOf(d.name, d.e, scope);
-            const src = createMemo(() => unkeyed(compute(undefined)) as any, this.loadingValue(d.e, scope) as any);   // the answer (sync, or the tail await's) is a memo; the projection reconciles it by key (found by S-ai2-search)
+            const src = createMemo(() => leaves(unkeyed(compute(undefined))) as any, this.loadingValue(d.e, scope) as any);   // the answer (sync, or the tail await's) is a memo; the projection reconciles it by key (found by S-ai2-search)
             const proj = createProjection(() => src() as any, [] as any, { key: d.key } as any); rooted(proj as object);
             scope.vars.set(d.name, { k: "memo", get: () => proj, truth: src, proj: true } as any);   // AC-4: `refresh` re-asks the memo under the projection (S-keyed-refresh)
             break;
@@ -741,11 +742,11 @@ export class Oracle {
           const path = s.target.path.map(p => typeof p === "string" ? p : String(untrack(() => this.ev(p, scope, env))));
           if (s.k === "optimistic") {
             if (!b.setGuess) throw new Error(`a guess on ${s.target.name}, which the oracle did not mark as guessed`);
-            b.setGuess((d: any) => { if (path.length === 0) return typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v; /* a whole guess is the setter\'s return, which Solid diffs shallowly against the view as guesses */ let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; });   // W-6 per key
+            b.setGuess((d: any) => { if (path.length === 0) return leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v); /* a whole guess is the setter\'s return, which Solid diffs shallowly against the view as guesses */ let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });   // W-6 per key
             return;
           }
           if (path.length === 0) b.set(v);
-          else b.setPath((d: any) => { let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; });   // W-6: a functional write to a path applies its function to the path's value (it stored the function)
+          else b.setPath((d: any) => { let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });   // W-6: a functional write to a path applies its function to the path's value (it stored the function)
           return;
         }
         throw new Error(`W-1: write to non-source ${s.target.name}`);

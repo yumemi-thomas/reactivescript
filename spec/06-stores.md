@@ -39,9 +39,32 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   compared two Dates as two empty records and showed no change (the
   review's programs 2 and 3); it agrees now. One runtime, so both emitters
   and the oracle's lowering hold the same test (`plainData`,
-  `ref/compile/rt-web.ts`, `rt.ts`, `ref/oracle/lower.ts`). Inside a
-  record or a list such an object was already a leaf (Solid does not wrap
-  it). `scenarios/S-date-source.md`.
+  `ref/compile/rt-web.ts`, `rt.ts`, `ref/oracle/lower.ts`).
+  `scenarios/S-date-source.md`.
+  *Inside a record or a list too (2026-11-30, from the third review's
+  R3-4).* The paragraph above ended "inside a record or a list such an
+  object was already a leaf (Solid does not wrap it)", which is true of a
+  Date, a Map and a Set and false of an instance of a class: Solid's
+  `isWrappable` takes any object whose tag is `[object Object]`
+  (`tests/store/markraw-class.test.ts`: `isWrappable(new Plain())` is
+  true). So one value behaved in two ways — at the root of a source a
+  value replaced whole, in a field of a record a store's proxy whose
+  fields were written by path — and a class with a private field
+  (`#cents`), read through that proxy, threw as the page mounted ("Cannot
+  read private member … from an object whose class did not declare it":
+  N3's crash, one level down). The rule is made true rather than
+  reworded: every value a store of `.rx` is given — a source's first
+  value, a write, what an updater answers, a path's new value, a
+  question's answer, a guess, a keyed projection's rows — is read once
+  for objects that are no record and no list, and each is marked a leaf
+  (Solid's `markRaw`, per value: every store then serves it as it is;
+  `ref/compile/leaves.ts`, in both runtimes and the oracle's lowering). A
+  path write into such a value is the runtime's refusal, as at the root
+  ("a path write to an atomic value"). What was read once is not read
+  again, so a list written back with one row replaced costs one look at
+  each row. `runtime/test.mjs` (a class with a private field in a field of
+  a record: read, replaced by a path write and by an updater, refused a
+  path into it); in Chromium, the review's `rt/private-field`.
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two

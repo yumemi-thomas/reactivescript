@@ -6,6 +6,7 @@
 // to the client as it is; anything else that reaches a boundary — a panic, or a JS rejection of plain `Error` — goes as
 // Solid's generic error (SV-5).
 import { primsSolid } from "./prims-solid.ts";
+import { leaves } from "./leaves.ts";
 import { Portal as WebPortal } from "@solidjs/web";
 import { getObserver, DEV } from "solid-js";
 import { provideRequestEvent } from "@solidjs/web/storage";
@@ -263,7 +264,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     // ---- declarations: the same primitives, from the server build. Writes do not happen on the server (SV-2). ----
     source(name: string, init: unknown, guessed = false, _key?: string): [Acc, Writer] {   // guessed: the client's optimistic layer over the writable (AC-3), so the owner trees (and hydration keys) match
       void name;
-      if (typeof init === "object" && init !== null) { const [store] = createStore(init as any); const [get] = createSignal<unknown>(store); if (guessed) { const [view] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); return ro(() => view); } return ro(get as Acc); }
+      if (typeof init === "object" && init !== null) { const [store] = createStore(leaves(init) as any); const [get] = createSignal<unknown>(store); if (guessed) { const [view] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); return ro(() => view); } return ro(get as Acc); }
       const get: Acc = typeof init === "function" ? () => init : createSignal(init)[0] as Acc;   // Solid's createSignal(f) is a derived signal, which takes an id of its own: a source that begins as a function is a plain one on both sides
       if (guessed) { const [view] = createOptimistic(() => (get as Acc)()); return ro(view as Acc); } return ro(get as Acc);
     },
@@ -296,7 +297,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     deferred: (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc,
     // a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
     // it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)
-    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => fn()) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; },
+    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(fn())) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; },
     draft: (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); return () => p; },
     pre: (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: get(), prev: st ? st.cur : undefined })); return () => (m() as { prev: unknown }).prev; },
     kept: (v: unknown): unknown => v,   // nothing is written here (SV-2): a kept value stays what it was
@@ -618,8 +619,8 @@ const moduleRootId = (name: string | undefined, n: number) => name === undefined
  *  still there keeps its object and takes the new leaves, so an equal answer changes nothing (#51, #64). Any other
  *  answer is assigned to the draft. */
 function landDraft(draft: any, v: unknown, key: string | undefined): unknown {
-  if (key && v && typeof v === "object") return v;
-  assignDraft(draft, v);
+  if (key && v && typeof v === "object") return leaves(v);
+  assignDraft(draft, leaves(v));
   return undefined;
 }
 /** A store draft becomes `v`: keys `v` lacks are removed, the rest assigned (an array's length follows). */

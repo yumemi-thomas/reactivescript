@@ -407,5 +407,28 @@ console.log(JSON.stringify(out));`;
       check("a failure thrown later by what the primitive made reaches the boundary above the caller", o.first === "fine" && o.later === "caught: later", j([o.first, o.later]));
     } else check("…and on the server's build the region's end runs them too", j(o.rerunDisposed) === j(["made 0", "cleanup 0"]) && o.first === "fine", j([o.rerunDisposed, o.first]));
   }
+  // 06 ST-1 (2026-11-30, the third review's R3-4): an instance of a class in a field of a record a source holds is a
+  // value, as it is at the root — read through its own methods (a private field too: Solid's store wrapped it, and the
+  // getter threw as the page mounted), replaced whole, and with no path `.rx` writes
+  const leaf = `import { createRoot, flush } from "solid-js";
+import { createApp } from "@reactivescript/runtime";
+class Money { #cents; constructor(c = 0) { this.#cents = c; } get cents() { return this.#cents; } plus(c) { return new Money(this.#cents + c); } }
+class Counter { n = 0; }
+const app = createApp({}); const out = {};
+createRoot(() => {
+  const [line, w] = app.source("line", { name: "tea", price: new Money(100), rows: [{ c: new Counter() }] });
+  try { out.read = line().price.cents; } catch (e) { out.read = String(e.message); }
+  out.same = line().rows[0].c instanceof Counter;
+  w.path(["price"], line().price.plus(50)); flush();
+  try { out.after = line().price.cents; } catch (e) { out.after = String(e.message); }
+  w.set(v => ({ ...v, price: new Money(7) })); flush();
+  try { out.written = line().price.cents; } catch (e) { out.written = String(e.message); }
+  try { w.path(["rows", 0, "c", "n"], 5); flush(); out.path = "written"; } catch (e) { out.path = String(e.message); }
+});
+console.log(JSON.stringify(out));`;
+  {
+    const o = JSON.parse(execFileSync(process.execPath, ["--conditions=browser", "--input-type=module", "-e", leaf], { cwd: tmp }).toString().trim());
+    check("an instance of a class in a field of a record source is a value: read by its own methods, replaced whole, no path written into it (06 ST-1)", o.read === 100 && o.same === true && o.after === 150 && o.written === 7 && /a path write to an atomic value/.test(o.path), JSON.stringify(o));
+  }
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 process.exit(fail ? 1 : 0);
