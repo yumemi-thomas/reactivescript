@@ -5,7 +5,6 @@
 //! The port keeps the reference's structure — a walk that records readers, applications, actions and provisions, lazy row
 //! and failure thunks over symbols, and a resolution over the application tree after the walk — so that its verdicts,
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
-use crate::ast::{IdMap, IdSet, NodeId};
 
 use crate::parse::JsTrim;
 use crate::ast::*;
@@ -1152,9 +1151,6 @@ fn strip_pre(n: &str) -> &str {
 /// returns (its parameters give nothing by themselves: the call that hands them a value is where they are named). Names
 /// bound inside (`bound`) give nothing; a closure's own locals (`locals`) give what their values do. `use c` is written
 /// `use:c`, for the checks that must know a value came from where they cannot look.
-/// A name bound around a node of a module's tree (`scope_facts`): the line of the declaration or the `let` that binds it; -1
-/// for a parameter, props, a loop's variable, a caught error, a draft's `d`. An import binds nothing here.
-type Bound = (String, i64);
 /// MO-11c, MO-10i: how many times each binding is mentioned as an expression of its own (an `id`, a `pre`), and where it
 /// is written as a call's whole argument — `f(x)` gives `x → (f, 0)`. By binding (`name@line`: a declaration or a
 /// `let`), not by spelling: a sibling component's local of the same name is another binding. Read off every node of the
@@ -1164,247 +1160,32 @@ pub(crate) struct ScopeFacts {
     pub(crate) mentions: HashMap<String, usize>,
     pub(crate) arg_calls: HashMap<String, Vec<(String, usize)>>,
 }
-/// MO-11c, MO-10i: the facts read off a module's tree with the names bound around each node (as `ref/src/scope.ts` reads
-/// them), innermost last: a block's declarations are bound in all of it (a component may be applied above its
-/// declaration), a statement list's `let`s in all of the list, a parameter, props, a loop's variable, a caught error and a
-/// draft's `d` with no line. An import binds nothing here.
+/// MO-11c, MO-10i: the facts read off a module's tree with the names bound around each node (`ast::Scope`, as
+/// `ref/src/scope.ts` reads them). A parameter, props, a loop's variable, a caught error and a draft's `d` have no line,
+/// and are no binding here.
 pub(crate) fn scope_facts(decls: &[Decl], view: &[Markup]) -> ScopeFacts {
-    struct W {
-        bound: Vec<Bound>,
-        out: ScopeFacts,
-    }
-    fn declared(ds: &[Decl]) -> Vec<Bound> {
-        ds.iter().filter(|d| !matches!(d, Decl::Import { .. } | Decl::Provide { .. })).filter_map(|d| Some((d.name()?.to_string(), d.line() as i64))).collect()
-    }
-    fn lets(ss: &[Stmt]) -> Vec<Bound> {
-        ss.iter().filter_map(|s| if let StmtKind::Let { name, .. } = &s.k { Some((name.clone(), s.line as i64)) } else { None }).collect()
-    }
-    fn ps<'a>(xs: impl IntoIterator<Item = &'a String>) -> Vec<Bound> {
-        xs.into_iter().map(|n| (n.trim_start_matches("...").to_string(), -1)).collect()
-    }
-    impl W {
-        fn binding(&self, name: &str) -> Option<String> {
-            self.bound.iter().rev().find(|b| b.0 == name).filter(|b| b.1 >= 0).map(|b| format!("{name}@{}", b.1))
-        }
-        fn with(&mut self, more: Vec<Bound>, go: impl FnOnce(&mut Self)) {
-            let n = self.bound.len();
-            self.bound.extend(more);
-            go(self);
-            self.bound.truncate(n);
-        }
-        fn block(&mut self, more: Vec<Bound>, ds: &[Decl], rest: impl FnOnce(&mut Self)) {
-            let mut b = more;
-            b.extend(declared(ds));
-            self.with(b, |w| {
-                w.decls(ds);
-                rest(w);
-            });
-        }
-        fn opt(&mut self, e: &Option<Box<Expr>>) {
-            if let Some(e) = e {
-                self.expr(e);
+    let mut out = ScopeFacts::default();
+    let binding = |scope: &crate::scope::Scope, name: &str| scope.line_of(name).filter(|l| *l >= 0).map(|l| format!("{name}@{l}"));
+    crate::scope::visit(decls, view, &mut |e: &Expr, scope: &crate::scope::Scope| match &e.k {
+        ExprKind::Id(n) | ExprKind::Pre { name: n, .. } => {
+            if let Some(b) = binding(scope, n) {
+                *out.mentions.entry(b).or_default() += 1;
             }
         }
-        fn expr(&mut self, e: &Expr) {
-            match &e.k {
-                ExprKind::Id(n) | ExprKind::Pre { name: n, .. } => {
-                    if let Some(b) = self.binding(n) {
-                        *self.out.mentions.entry(b).or_default() += 1;
-                    }
-                }
-                ExprKind::Call { f, args, .. } => {
-                    if let ExprKind::Id(fname) = &f.k {
-                        for (i, a) in args.iter().enumerate() {
-                            if let ExprKind::Id(an) = &a.k {
-                                if let Some(b) = self.binding(an) {
-                                    self.out.arg_calls.entry(b).or_default().push((fname.clone(), i));
-                                }
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
-            match &e.k {
-                ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
-                ExprKind::Bin { l, r, .. } => {
-                    self.expr(l);
-                    self.expr(r);
-                }
-                ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) | ExprKind::Member { o: e, .. } => self.expr(e),
-                ExprKind::Pre { init, .. } => self.opt(init),
-                ExprKind::Await { e, init, .. } => {
-                    self.expr(e);
-                    self.opt(init);
-                }
-                ExprKind::If { c, t, f } => {
-                    self.expr(c);
-                    self.expr(t);
-                    self.expr(f);
-                }
-                ExprKind::Tpl(parts) => parts.iter().for_each(|p| {
-                    if let TplPart::Expr(e) = p {
-                        self.expr(e);
-                    }
-                }),
-                ExprKind::Index { o, i, .. } => {
-                    self.expr(o);
-                    self.expr(i);
-                }
-                ExprKind::Call { f, args, .. } => {
-                    self.expr(f);
-                    args.iter().for_each(|a| self.expr(a));
-                }
-                ExprKind::Arr(items) => items.iter().for_each(|x| self.expr(x)),
-                ExprKind::Rec(fields) => fields.iter().for_each(|x| match x {
-                    Field::Kv { v, .. } => self.expr(v),
-                    Field::Spread(e) => self.expr(e),
-                }),
-                ExprKind::Fn { params, body, stmts, .. } => {
-                    self.with(ps(params), |w| w.expr(body));
-                    if let Some(ss) = stmts {
-                        let mut b = ps(params);
-                        b.extend(lets(ss));
-                        self.with(b, |w| w.stmts(ss));
-                    }
-                }
-                ExprKind::Draft { seed, body } => {
-                    self.expr(seed);
-                    let mut b = vec![("d".to_string(), -1)];
-                    b.extend(lets(body));
-                    self.with(b, |w| w.stmts(body));
-                }
-                ExprKind::Catch { e, name, alt, .. } => {
-                    self.expr(e);
-                    self.with(ps(name.iter()), |w| w.expr(alt));
-                }
-                ExprKind::ServerFn { params, body, .. } => {
-                    let mut b = ps(params);
-                    b.extend(lets(body));
-                    self.with(b, |w| w.stmts(body));
-                }
-            }
-        }
-        /// a statement list whose `let`s the caller has bound
-        fn stmts(&mut self, ss: &[Stmt]) {
-            for s in ss {
-                match &s.k {
-                    StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
-                        for p in &target.path {
-                            if let PathSeg::Expr(x) = p {
-                                self.expr(x);
-                            }
-                        }
-                        self.expr(e);
-                    }
-                    StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) => self.expr(e),
-                    StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
-                    StmtKind::Action(body) => self.with(lets(body), |w| w.stmts(body)),
-                    StmtKind::Sif { c, t, f } => {
-                        self.expr(c);
-                        self.with(lets(t), |w| w.stmts(t));
-                        self.with(lets(f), |w| w.stmts(f));
-                    }
-                    StmtKind::For { name, e, body } => {
-                        self.expr(e);
-                        let mut b = ps([name]);
-                        b.extend(lets(body));
-                        self.with(b, |w| w.stmts(body));
-                    }
-                    StmtKind::Return(e) => {
-                        if let Some(e) = e {
-                            self.expr(e);
-                        }
-                    }
-                    StmtKind::Try { body, catch_name, handler, fin, .. } => {
-                        self.with(lets(body), |w| w.stmts(body));
-                        if let Some(h) = handler {
-                            let mut b = ps(catch_name.iter());
-                            b.extend(lets(h));
-                            self.with(b, |w| w.stmts(h));
-                        }
-                        if let Some(h) = fin {
-                            self.with(lets(h), |w| w.stmts(h));
+        ExprKind::Call { f, args, .. } => {
+            if let ExprKind::Id(fname) = &f.k {
+                for (i, a) in args.iter().enumerate() {
+                    if let ExprKind::Id(an) = &a.k {
+                        if let Some(b) = binding(scope, an) {
+                            out.arg_calls.entry(b).or_default().push((fname.clone(), i));
                         }
                     }
                 }
             }
         }
-        fn decls(&mut self, ds: &[Decl]) {
-            for d in ds {
-                match d {
-                    Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => self.expr(e),
-                    Decl::Import { .. } | Decl::TypeDecl { .. } => {}
-                    Decl::Error { params, msg, .. } => {
-                        if let Some(m) = msg {
-                            self.with(ps(params), |w| w.expr(m));
-                        }
-                    }
-                    Decl::Effect { inputs, body, .. } => {
-                        inputs.iter().for_each(|i| self.expr(i));
-                        self.with(lets(body), |w| w.stmts(body));
-                    }
-                    Decl::Fn { params, decls, tail, .. } => {
-                        let names: Vec<String> = params.iter().map(|p| p.name.clone()).collect();
-                        self.block(ps(&names), decls, |w| w.expr(tail));
-                    }
-                    Decl::Component { props, decls, view, .. } => self.block(ps([props]), decls, |w| w.markups(view)),
-                    Decl::Action { params, body, .. } | Decl::Server { params, body, .. } => {
-                        let mut b = ps(params);
-                        b.extend(lets(body));
-                        self.with(b, |w| w.stmts(body));
-                    }
-                    Decl::Context { dflt, .. } => {
-                        if let Some(e) = dflt {
-                            self.expr(e);
-                        }
-                    }
-                }
-            }
-        }
-        fn markups(&mut self, ms: &[Markup]) {
-            for m in ms {
-                match &m.kind {
-                    MarkupKind::El { attrs, children, .. } => {
-                        attrs.iter().for_each(|a| self.expr(&a.e));
-                        self.markups(children);
-                    }
-                    MarkupKind::Read(e) => self.expr(e),
-                    MarkupKind::Text(_) | MarkupKind::Style(_) => {}
-                    MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
-                        self.expr(c);
-                        self.block(vec![], t_decls, |w| w.markups(t));
-                        self.block(vec![], f_decls, |w| w.markups(f));
-                    }
-                    MarkupKind::Mfor { name, xs, decls, body } => {
-                        self.expr(xs);
-                        self.block(ps([name]), decls, |w| w.markups(body));
-                    }
-                    MarkupKind::Mview { params, decls, body, .. } => self.block(ps(params), decls, |w| w.markups(body)),
-                    MarkupKind::Loading { on, fallback, decls, body } => {
-                        if let Some(e) = on {
-                            self.expr(e);
-                        }
-                        self.markups(fallback);
-                        self.block(vec![], decls, |w| w.markups(body));
-                    }
-                    MarkupKind::Errored { fallback, decls, body, err_name, .. } => {
-                        self.with(ps(err_name.iter()), |w| w.markups(fallback));
-                        self.block(vec![], decls, |w| w.markups(body));
-                    }
-                    MarkupKind::Portal { to, decls, body } => {
-                        if let Some(e) = to {
-                            self.expr(e);
-                        }
-                        self.block(vec![], decls, |w| w.markups(body));
-                    }
-                }
-            }
-        }
-    }
-    let mut w = W { bound: vec![], out: ScopeFacts::default() };
-    w.block(vec![], decls, |w| w.markups(view));
-    w.out
+        _ => {}
+    });
+    out
 }
 /// MO-11c (2026-11-25): an equation bound to a record or array literal with components in it, read as that literal where
 /// it is given, by name, to a JS component's prop whose type holds components.
@@ -4349,7 +4130,7 @@ impl<'a> Checker<'a> {
                 if self.syms[s].io {
                     continue;
                 }
-                let hit = free_calls(params, body).into_iter().find(|n| match self.lookup(env, n) {
+                let hit = crate::scope::free_calls(params, body).into_iter().find(|n| match self.lookup(env, n) {
                     Some(t) => self.syms[t].io,
                     None => self.lang(env, n) == Some(Lang::Log),
                 });

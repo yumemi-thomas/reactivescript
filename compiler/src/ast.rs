@@ -78,20 +78,20 @@ impl NodeId {
 /// a subtree to change it (emit's lowered copy of a fn, the loader's rewritten attribute) makes nodes no fact is about yet
 /// (oxc's `clone_in`; nothing here needs a copy that keeps them).
 #[derive(Debug)]
-pub struct Own(NodeId);
-impl Own {
+pub struct OwnId(NodeId);
+impl OwnId {
     pub fn new() -> Self {
-        Own(NodeId::fresh())
+        OwnId(NodeId::fresh())
     }
 }
-impl Default for Own {
+impl Default for OwnId {
     fn default() -> Self {
-        Own::new()
+        OwnId::new()
     }
 }
-impl Clone for Own {
+impl Clone for OwnId {
     fn clone(&self) -> Self {
-        Own::new()
+        OwnId::new()
     }
 }
 /// Side tables keyed by node.
@@ -103,7 +103,7 @@ pub type IdMap<V> = rustc_hash::FxHashMap<NodeId, V>;
 pub struct Expr {
     pub k: ExprKind,
     pub span: Span,
-    pub nid: Own,
+    pub nid: OwnId,
 }
 /// Two expressions are the same when they are written the same, wherever: the span is left out (as `to_json` leaves it
 /// out), a statement's line in them is not (as it keeps it).
@@ -117,11 +117,11 @@ impl Expr {
         self.nid.0
     }
     pub fn new(k: ExprKind, span: Span) -> Self {
-        Expr { k, span, nid: Own::new() }
+        Expr { k, span, nid: OwnId::new() }
     }
     /// An expression the compiler made: no source.
     pub fn made(k: ExprKind) -> Self {
-        Expr { k, span: Span::NONE, nid: Own::new() }
+        Expr { k, span: Span::NONE, nid: OwnId::new() }
     }
 }
 
@@ -276,8 +276,8 @@ pub struct Through {
 
 #[derive(Debug, Clone)]
 pub enum Decl {
-    Source { name: String, init: Expr, line: usize, span: Span, nid: Own, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
-    Eq { name: String, e: Expr, line: usize, span: Span, nid: Own, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
+    Source { name: String, init: Expr, line: usize, span: Span, nid: OwnId, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
+    Eq { name: String, e: Expr, line: usize, span: Span, nid: OwnId, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
     Import {
         /// MO-6d: `import * as Select from "m"` — the namespace's name; `names` are then the members the module names,
         /// `Select.Item`, each bound as `Select$Item`
@@ -287,7 +287,7 @@ pub enum Decl {
         pure: bool,
         side: Option<Side>,
         line: usize,
-        span: Span, nid: Own,
+        span: Span, nid: OwnId,
         fails: Option<Vec<String>>,
         /// an `.rx` import's module key (MO-1, set by the loader)
         resolved: Option<String>,
@@ -306,17 +306,17 @@ pub enum Decl {
         /// module its code reaches them through, and each alias's name there (set by the loader)
         through: Option<Through>,
     },
-    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, nid: Own, exported: bool },
-    TypeDecl { name: String, line: usize, span: Span, nid: Own, text: String, exported: bool },
-    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span, nid: Own },
+    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, nid: OwnId, exported: bool },
+    TypeDecl { name: String, line: usize, span: Span, nid: OwnId, text: String, exported: bool },
+    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId },
     /// `tparams`: `<T>`, as text (07 §2); `named`: it declares only names for values (E-9b, set by the loader)
-    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, nid: Own, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
+    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, nid: OwnId, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
     /// `tparams`: `<T>`, as text (07 §2)
-    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, nid: Own, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
-    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: Own, exported: bool },
-    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: Own, exported: bool },
-    Provide { name: String, e: Expr, line: usize, span: Span, nid: Own },
-    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, nid: Own, exported: bool },
+    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, nid: OwnId, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
+    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId, exported: bool },
+    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId, exported: bool },
+    Provide { name: String, e: Expr, line: usize, span: Span, nid: OwnId },
+    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, nid: OwnId, exported: bool },
 }
 impl Decl {
     pub fn line(&self) -> usize {
@@ -453,14 +453,14 @@ pub struct Attr {
     pub e: Expr,
     /// the attribute's name
     pub span: Span,
-    pub nid: Own,
+    pub nid: OwnId,
 }
 impl Attr {
     pub fn id(&self) -> NodeId {
         self.nid.0
     }
     pub fn new(name: String, e: Expr, span: Span) -> Self {
-        Attr { name, e, span, nid: Own::new() }
+        Attr { name, e, span, nid: OwnId::new() }
     }
 }
 
@@ -488,14 +488,14 @@ pub struct Markup {
     pub kind: MarkupKind,
     pub line: Option<usize>,
     pub span: Span,
-    pub nid: Own,
+    pub nid: OwnId,
 }
 impl Markup {
     pub fn id(&self) -> NodeId {
         self.nid.0
     }
     pub fn new(kind: MarkupKind, line: Option<usize>, span: Span) -> Self {
-        Markup { kind, line, span, nid: Own::new() }
+        Markup { kind, line, span, nid: OwnId::new() }
     }
 }
 
@@ -747,80 +747,6 @@ pub fn own_use(e: &Expr, name: &str) -> bool {
     any_node(Node::E(e), &|n| matches!(n, Node::E(Expr { k: ExprKind::Use(u), .. }) if u == name))
 }
 
-// ---------------------------------------------------------------- every expression of a program, with its scope, to change in place
-
-/// Calls `f` on every expression of the program, each before the expressions inside it (as `f` left it), with the names
-/// bound around it: a block's declarations (for the whole block), parameters, props, a loop's variable, a caught error,
-/// a draft's `d`, a statement list's `let`s. An import binds nothing here: `bound` holds what stands between a mention
-/// and the module's imports. What the loader uses to name a method by its declaration's row (09 MO-8t).
-pub fn exprs_mut(p: &mut Program, f: &mut dyn FnMut(&mut Expr, &[String])) {
-    let mut w = Scoped { f, d: &mut |_| {}, bound: vec![], text: None };
-    w.block(&mut p.decls, |w| w.markups(&mut p.view));
-}
-/// MO-6d: a namespace import, `import * as Select from "m"`, is the named imports of the members the module names: each
-/// `Select.Item` — a tag's first part, or a type's in a type's text — is the name `Select$Item`, imported as `Item`. The
-/// namespace itself is no value. `ref/src/parse.ts` `namespaces`.
-pub fn namespaces(p: &mut Program) {
-    let nss: Vec<String> = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
-    if nss.is_empty() {
-        return;
-    }
-    let res: Vec<(String, regex::Regex)> = nss.iter().map(|n| (n.clone(), regex::Regex::new(&format!(r"(^|[^\w$.]){}\.([A-Za-z_$][\w$]*)", regex::escape(n))).unwrap())).collect();
-    let found = std::cell::RefCell::new(std::collections::BTreeSet::<(String, String)>::new());
-    let ty = |t: &mut String| {
-        for (ns, re) in &res {
-            if t.contains(&format!("{ns}.")) {
-                *t = re.replace_all(t, |c: &regex::Captures| {
-                    found.borrow_mut().insert((ns.clone(), c[2].to_string()));
-                    format!("{}{ns}${}", &c[1], &c[2])
-                }).into_owned();
-            }
-        }
-    };
-    let mut text = |t: &mut String, tag: bool| {
-        if !tag {
-            return ty(t);
-        }
-        let Some(i) = t.find('.') else { return };
-        if !nss.iter().any(|n| *n == t[..i]) {
-            return;
-        }
-        let rest = t[i + 1..].to_string();
-        found.borrow_mut().insert((t[..i].to_string(), rest.split('.').next().unwrap_or("").to_string()));
-        *t = format!("{}${rest}", &t[..i]);
-    };
-    let mut f = |e: &mut Expr, _: &[String]| match &mut e.k {
-        ExprKind::Call { targs: Some(t), .. } => ty(t),
-        ExprKind::Fn { ptypes, .. } => ptypes.iter_mut().flatten().for_each(&ty),
-        ExprKind::ServerFn { ptypes, ret, .. } => ptypes.iter_mut().flatten().chain(ret.iter_mut()).for_each(&ty),
-        _ => {}
-    };
-    let mut w = Scoped { f: &mut f, d: &mut |_| {}, bound: vec![], text: Some(&mut text) };
-    w.block(&mut p.decls, |w| w.markups(&mut p.view));
-    let found = found.into_inner();
-    for d in &mut p.decls {
-        if let Decl::Import { ns: Some(ns), names, .. } = d {
-            *names = found.iter().filter(|(n, _)| n == ns).map(|(_, m)| ImportName { name: m.clone(), alias: format!("{ns}${m}") }).collect();
-        }
-    }
-}
-/// Every fn the program declares, in whatever block.
-pub fn fns_mut(p: &mut Program, d: &mut dyn FnMut(&mut Decl)) {
-    let mut w = Scoped { f: &mut |_, _| {}, d, bound: vec![], text: None };
-    w.block(&mut p.decls, |w| w.markups(&mut p.view));
-}
-/// E-9b: a body that only names values — plain equations, and nothing in it that waits, remembers, reads a context or
-/// makes anything. Whether one of them is a call that instantiates is the loader's to see (`modules::name_locals`).
-pub fn names_only(d: &Decl) -> bool {
-    let Decl::Fn { params, decls, tail, .. } = d else { return false };
-    if decls.is_empty() || params.iter().any(|p| p.r#ref) || !decls.iter().all(|d| matches!(d, Decl::Eq { deferred: false, key: None, .. } | Decl::TypeDecl { .. })) || std::iter::once(tail).chain(decls.iter().filter_map(|d| if let Decl::Eq { e, .. } = d { Some(e) } else { None })).any(|e| reads_context(Node::E(e))) {
-        return false;
-    }
-    let mut ok = true;
-    let mut f = |e: &mut Expr, _: &[String]| ok &= !matches!(e.k, ExprKind::Await { .. } | ExprKind::Pre { .. } | ExprKind::Use(_) | ExprKind::Draft { .. } | ExprKind::ServerFn { .. } | ExprKind::StyleMap { .. });
-    Scoped { f: &mut f, d: &mut |_| {}, bound: vec![], text: None }.decls(&mut [d.clone()]);
-    ok
-}
 /// E-9b: how the names of a fn's body are read from its result: the ones reached, a name after those it reads, each with
 /// whether it is read in one place and not in a closure, so that its expression can stand there (E-3: it is then evaluated
 /// when that place is, as in the one-line form). The others are shared: evaluated at most once for a call.
@@ -860,242 +786,6 @@ pub fn locals_of<'a>(decls: &'a [Decl], tail: &'a Expr) -> Vec<(&'a str, &'a Exp
     w.go(Node::E(tail), false);
     w.order.iter().map(|n| (*n, w.eqs[n], w.seen[n] == 1 && !w.held.contains(n))).collect()
 }
-/// The names a body calls that nothing in it binds, its parameters included.
-pub fn free_calls(params: &[String], body: &[Stmt]) -> Vec<String> {
-    let mut out = vec![];
-    let mut f = |e: &mut Expr, bound: &[String]| {
-        if let ExprKind::Call { f, .. } = &e.k {
-            if let ExprKind::Id(n) = &f.k {
-                if !bound.contains(n) {
-                    out.push(n.clone());
-                }
-            }
-        }
-    };
-    Scoped { f: &mut f, d: &mut |_| {}, bound: vec![], text: None }.with(params, |w| w.stmts(&mut body.to_vec()));
-    out
-}
-struct Scoped<'f> {
-    f: &'f mut dyn FnMut(&mut Expr, &[String]),
-    d: &'f mut dyn FnMut(&mut Decl),
-    bound: Vec<String>,
-    /// every type's text of a declaration or a statement (`false`), and every tag (`true`): what `namespaces` changes
-    text: Option<&'f mut dyn FnMut(&mut String, bool)>,
-}
-impl Scoped<'_> {
-    fn ty<'t>(&mut self, ts: impl IntoIterator<Item = &'t mut String>) {
-        if let Some(f) = self.text.as_mut() {
-            ts.into_iter().for_each(|t| f(t, false));
-        }
-    }
-    fn with<'n>(&mut self, names: impl IntoIterator<Item = &'n String>, go: impl FnOnce(&mut Self)) {
-        let n = self.bound.len();
-        self.bound.extend(names.into_iter().map(|x| x.trim_start_matches("...").to_string()));
-        go(self);
-        self.bound.truncate(n);
-    }
-    /// A block: its declarations' names are bound in all of it (a component may be applied above its declaration).
-    fn block(&mut self, ds: &mut [Decl], rest: impl FnOnce(&mut Self)) {
-        let names: Vec<String> = ds.iter().filter(|d| !matches!(d, Decl::Import { .. } | Decl::Provide { .. })).filter_map(|d| d.name().map(str::to_string)).collect();
-        self.with(&names, |w| {
-            w.decls(ds);
-            rest(w);
-        });
-    }
-    fn opt(&mut self, e: &mut Option<Box<Expr>>) {
-        if let Some(e) = e {
-            self.expr(e);
-        }
-    }
-    fn expr(&mut self, e: &mut Expr) {
-        (self.f)(e, &self.bound);
-        match &mut e.k {
-            ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
-            ExprKind::Bin { l, r, .. } => {
-                self.expr(l);
-                self.expr(r);
-            }
-            ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) | ExprKind::Member { o: e, .. } => self.expr(e),
-            ExprKind::Pre { init, .. } => self.opt(init),
-            ExprKind::Await { e, init, .. } => {
-                self.expr(e);
-                self.opt(init);
-            }
-            ExprKind::If { c, t, f } => {
-                self.expr(c);
-                self.expr(t);
-                self.expr(f);
-            }
-            ExprKind::Tpl(parts) => parts.iter_mut().for_each(|p| {
-                if let TplPart::Expr(e) = p {
-                    self.expr(e);
-                }
-            }),
-            ExprKind::Index { o, i, .. } => {
-                self.expr(o);
-                self.expr(i);
-            }
-            ExprKind::Call { f, args, .. } => {
-                self.expr(f);
-                args.iter_mut().for_each(|a| self.expr(a));
-            }
-            ExprKind::Arr(items) => items.iter_mut().for_each(|x| self.expr(x)),
-            ExprKind::Rec(fields) => fields.iter_mut().for_each(|x| match x {
-                Field::Kv { v, .. } => self.expr(v),
-                Field::Spread(e) => self.expr(e),
-            }),
-            ExprKind::Fn { params, body, stmts, .. } => self.with(&*params, |w| {
-                w.expr(body);
-                if let Some(ss) = stmts {
-                    w.stmts(ss);
-                }
-            }),
-            ExprKind::Draft { seed, body } => {
-                self.expr(seed);
-                self.with(&["d".to_string()], |w| w.stmts(body));
-            }
-            ExprKind::Catch { e, name, alt, .. } => {
-                self.expr(e);
-                self.with(name.iter(), |w| w.expr(alt));
-            }
-            ExprKind::ServerFn { params, body, .. } => self.with(&*params, |w| w.stmts(body)),
-        }
-    }
-    fn target(&mut self, t: &mut Target) {
-        for s in &mut t.path {
-            if let PathSeg::Expr(e) = s {
-                self.expr(e);
-            }
-        }
-    }
-    fn stmts(&mut self, ss: &mut [Stmt]) {
-        let lets: Vec<String> = ss.iter().filter_map(|s| if let StmtKind::Let { name, .. } = &s.k { Some(name.clone()) } else { None }).collect();
-        self.with(&lets, |w| {
-            for s in ss {
-                match &mut s.k {
-                    StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
-                        w.target(target);
-                        w.expr(e);
-                    }
-                    StmtKind::Let { e, ty, .. } => {
-                        w.ty(ty.iter_mut());
-                        w.expr(e)
-                    }
-                    StmtKind::Expr(e) | StmtKind::Throw(e) => w.expr(e),
-                    StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
-                    StmtKind::Action(body) => w.stmts(body),
-                    StmtKind::Sif { c, t, f } => {
-                        w.expr(c);
-                        w.stmts(t);
-                        w.stmts(f);
-                    }
-                    StmtKind::For { name, e, body } => {
-                        w.expr(e);
-                        w.with([&*name], |w| w.stmts(body));
-                    }
-                    StmtKind::Return(e) => {
-                        if let Some(e) = e {
-                            w.expr(e);
-                        }
-                    }
-                    StmtKind::Try { body, catch_name, handler, fin, .. } => {
-                        w.stmts(body);
-                        if let Some(h) = handler {
-                            w.with(catch_name.iter(), |w| w.stmts(h));
-                        }
-                        if let Some(h) = fin {
-                            w.stmts(h);
-                        }
-                    }
-                }
-            }
-        });
-    }
-    fn decls(&mut self, ds: &mut [Decl]) {
-        for d in ds {
-            if self.text.is_some() {
-                match d {
-                    Decl::Source { ty, .. } | Decl::Eq { ty, .. } | Decl::Context { ty, .. } => self.ty(ty.iter_mut()),
-                    Decl::TypeDecl { text, .. } => self.ty([text]),
-                    Decl::Error { ptypes, .. } => self.ty(ptypes.iter_mut().flatten()),
-                    Decl::Action { ptypes, ret, .. } => self.ty(ptypes.iter_mut().flatten().chain(ret.iter_mut())),
-                    Decl::Server { ptypes, ret, .. } => self.ty(ptypes.iter_mut().flatten().chain(ret.iter_mut())),
-                    Decl::Fn { params, ret, tparams, .. } => self.ty(params.iter_mut().filter_map(|p| p.ty.as_mut()).chain(ret.iter_mut()).chain(tparams.iter_mut())),
-                    Decl::Component { props_type, tparams, .. } => self.ty(props_type.iter_mut().chain(tparams.iter_mut())),
-                    Decl::Import { .. } | Decl::Effect { .. } | Decl::Provide { .. } => {}
-                }
-            }
-            match d {
-                Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => self.expr(e),
-                Decl::Import { .. } | Decl::TypeDecl { .. } => {}
-                Decl::Error { params, msg, .. } => {
-                    if let Some(m) = msg {
-                        self.with(&*params, |w| w.expr(m));
-                    }
-                }
-                Decl::Effect { inputs, body, .. } => {
-                    inputs.iter_mut().for_each(|i| self.expr(i));
-                    self.stmts(body);
-                }
-                Decl::Fn { params, decls, tail, .. } => {
-                    let ps: Vec<String> = params.iter().map(|p| p.name.clone()).collect();
-                    self.with(&ps, |w| w.block(decls, |w| w.expr(tail)));
-                    (self.d)(d);
-                }
-                Decl::Component { props, decls, view, .. } => self.with([&*props], |w| w.block(decls, |w| w.markups(view))),
-                Decl::Action { params, body, .. } | Decl::Server { params, body, .. } => self.with(&*params, |w| w.stmts(body)),
-                Decl::Context { dflt, .. } => {
-                    if let Some(e) = dflt {
-                        self.expr(e);
-                    }
-                }
-            }
-        }
-    }
-    fn markups(&mut self, ms: &mut [Markup]) {
-        for m in ms {
-            match &mut m.kind {
-                MarkupKind::El { tag, attrs, children } => {
-                    if let Some(f) = self.text.as_mut() {
-                        f(tag, true);
-                    }
-                    attrs.iter_mut().for_each(|a| self.expr(&mut a.e));
-                    self.markups(children);
-                }
-                MarkupKind::Read(e) => self.expr(e),
-                MarkupKind::Text(_) | MarkupKind::Style(_) => {}
-                MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
-                    self.expr(c);
-                    self.block(t_decls, |w| w.markups(t));
-                    self.block(f_decls, |w| w.markups(f));
-                }
-                MarkupKind::Mfor { name, xs, decls, body } => {
-                    self.expr(xs);
-                    self.with([&*name], |w| w.block(decls, |w| w.markups(body)));
-                }
-                MarkupKind::Mview { params, decls, body, .. } => self.with(&*params, |w| w.block(decls, |w| w.markups(body))),
-                MarkupKind::Loading { on, fallback, decls, body } => {
-                    if let Some(e) = on {
-                        self.expr(e);
-                    }
-                    self.markups(fallback);
-                    self.block(decls, |w| w.markups(body));
-                }
-                MarkupKind::Errored { fallback, decls, body, err_name, .. } => {
-                    self.with(err_name.iter(), |w| w.markups(fallback));
-                    self.block(decls, |w| w.markups(body));
-                }
-                MarkupKind::Portal { to, decls, body } => {
-                    if let Some(e) = to {
-                        self.expr(e);
-                    }
-                    self.block(decls, |w| w.markups(body));
-                }
-            }
-        }
-    }
-}
-
 fn obj(pairs: Vec<(&str, Option<Value>)>) -> Value {
     let mut m = Map::new();
     for (k, v) in pairs {
@@ -1445,7 +1135,7 @@ impl Program {
 }
 
 /// A context read anywhere in it (`use c`, RG-7b).
-fn reads_context(n: Node) -> bool {
+pub(crate) fn reads_context(n: Node) -> bool {
     matches!(n, Node::E(Expr { k: ExprKind::Use(_), .. }))
         || matches!(n, Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) if target.is_ctx())
         || children(n, true).into_iter().any(reads_context)

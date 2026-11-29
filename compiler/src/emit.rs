@@ -1763,7 +1763,7 @@ impl<'p> Gen<'p> {
             let mut d2 = d.clone();
             let Decl::Fn { decls, tail, line, span, .. } = &mut d2 else { unreachable!() };
             let t = std::mem::replace(tail, Expr::new(ExprKind::Id("result$".into()), tail.span));
-            decls.push(Decl::Eq { name: "result$".into(), e: t, line: *line, span: *span, nid: crate::ast::Own::new(), deferred: false, key: None, ty: None, exported: false });
+            decls.push(Decl::Eq { name: "result$".into(), e: t, line: *line, span: *span, nid: crate::ast::OwnId::new(), deferred: false, key: None, ty: None, exported: false });
             let d2 = std::rc::Rc::new(d2);
             self.made.push(d2.clone()); // its expressions are known by their places while the program is lowered
             // 14 DEV-2: the copy's declarations are the original's, with their keys

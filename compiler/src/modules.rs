@@ -708,8 +708,8 @@ pub fn kids_values(p: &mut Program) {
 }
 pub fn name_locals(p: &mut Program, imported: &dyn Fn(&Decl, &str) -> bool) {
     let mut can = false;
-    crate::ast::fns_mut(p, &mut |d| {
-        let n = crate::ast::names_only(d);
+    crate::scope::fns_mut(p, &mut |d| {
+        let n = crate::scope::names_only(d);
         can |= n;
         if let Decl::Fn { named, .. } = d {
             *named = n;
@@ -721,7 +721,7 @@ pub fn name_locals(p: &mut Program, imported: &dyn Fn(&Decl, &str) -> bool) {
     let made: Vec<String> = p.decls.iter().flat_map(|d| if let Decl::Import { names, .. } = d { names.iter().filter(|n| imported(d, &n.name)).map(|n| n.alias.clone()).collect() } else { vec![] }).collect();
     loop {
         let mut inst: HashSet<String> = made.iter().cloned().collect();
-        crate::ast::fns_mut(p, &mut |d| {
+        crate::scope::fns_mut(p, &mut |d| {
             if let Decl::Fn { name, params, decls, tail, named, .. } = d {
                 if crate::ast::instantiates(params, decls, tail, *named) {
                     inst.insert(name.clone());
@@ -729,7 +729,7 @@ pub fn name_locals(p: &mut Program, imported: &dyn Fn(&Decl, &str) -> bool) {
             }
         });
         let mut again = false;
-        crate::ast::fns_mut(p, &mut |d| {
+        crate::scope::fns_mut(p, &mut |d| {
             if let Decl::Fn { decls, named, .. } = d {
                 if *named && decls.iter().any(|d| matches!(d, Decl::Eq { e: Expr { k: ExprKind::Call { f, .. }, .. }, .. } if matches!(&f.k, ExprKind::Id(n) if inst.contains(n)))) {
                     *named = false;
@@ -774,16 +774,29 @@ pub fn name_methods(p: &mut Program, declarations: &IndexMap<String, Vec<JsDecl>
             _ => None,
         }
     }
-    crate::ast::exprs_mut(p, &mut |e: &mut Expr, bound: &[String]| {
+    // found with the scope, then changed by id: a member named is not walked into (its parts are no longer there)
+    let mut named: IdMap<String> = IdMap::default();
+    crate::scope::visit(&p.decls, &p.view, &mut |e: &Expr, scope: &crate::scope::Scope| {
         if !matches!(e.k, ExprKind::Member { .. }) {
             return;
         }
         if let Some(n) = chain(e) {
-            if names.contains(&n) && !bound.iter().any(|b| Some(b.as_str()) == n.split('.').next()) {
-                e.k = ExprKind::Id(n);
+            if names.contains(&n) && !n.split('.').next().is_some_and(|b| scope.binds(b)) {
+                named.insert(e.id(), n);
             }
         }
     });
+    struct Name(IdMap<String>);
+    impl crate::scope::VisitMut for Name {
+        fn expr(&mut self, e: &mut Expr) {
+            if let Some(n) = self.0.remove(&e.id()) {
+                e.k = ExprKind::Id(n);
+            }
+        }
+    }
+    if !named.is_empty() {
+        crate::scope::visit_mut(p, &mut Name(named));
+    }
 }
 
 /// Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or `None` when there is none.
@@ -976,7 +989,7 @@ pub fn given_on(set: &mut ModuleSet) {
                                                 added.push(view(f, format!("{props}.{f}")));
                                                 has.insert(f.clone());
                                             }
-                                            out.push(crate::ast::Attr { name: a.name, e: Expr::new(ExprKind::Omit { e: Box::new(a.e), keys: fs }, crate::ast::Span::NONE), span: a.span, nid: crate::ast::Own::new() });
+                                            out.push(crate::ast::Attr { name: a.name, e: Expr::new(ExprKind::Omit { e: Box::new(a.e), keys: fs }, crate::ast::Span::NONE), span: a.span, nid: crate::ast::OwnId::new() });
                                             continue;
                                         }
                                     }

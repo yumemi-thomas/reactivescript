@@ -755,7 +755,7 @@ direction. Lowest first:
 | rank | modules | from |
 |---|---|---|
 | 0 | `ast` | 02 §1 |
-| 1 | `names`, `content`, `lex` | CP-4, SV-7d, 07 §3b (the literals read as JavaScript reads them) |
+| 1 | `names`, `content`, `lex`, `scope` | CP-4, SV-7d, 07 §3b (the literals read as JavaScript reads them), `ref/src/scope.ts` (the scoped visitor) |
 | 2 | `parse` | 07 |
 | 3 | `spans` | CP-8 (what parse's spans promise) |
 | 4 | `signature` | MO-3, MO-9 |

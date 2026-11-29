@@ -529,7 +529,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
 
 pub fn parse_program(src: &str) -> R<Program> {
     let mut p = parse_program_as_written(&line_ends(src))?;
-    crate::ast::namespaces(&mut p); // MO-6d
+    crate::scope::namespaces(&mut p); // MO-6d
     Ok(p)
 }
 fn parse_program_as_written(src: &str) -> R<Program> {
@@ -636,7 +636,7 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
         _ => (vec![], Some(false)),
     };
     let mut p = Program { decls, view, legacy_view, names: leaves(&c) };
-    crate::ast::namespaces(&mut p); // MO-6d
+    crate::scope::namespaces(&mut p); // MO-6d
     (p, c.errors)
 }
 /// On to the next line that starts at column 0 with something other than a closing brace (where a declaration may).
@@ -3559,13 +3559,13 @@ fn parse_destructuring_decl(c: &mut Cursor) -> R<Vec<Decl>> {
     if !is_path(&base) {
         c.temps += 1;
         let t = format!("$${}", c.temps);
-        out.push(Decl::Eq { name: t.clone(), e: base, line, span: Span::new(start, c.i), nid: crate::ast::Own::new(), deferred: false, key: None, ty: None, exported: false });
+        out.push(Decl::Eq { name: t.clone(), e: base, line, span: Span::new(start, c.i), nid: crate::ast::OwnId::new(), deferred: false, key: None, ty: None, exported: false });
         base = Expr::new(ExprKind::Id(t), Span::NONE);
     }
     let mut names = vec![];
     expand_pattern(&pat, base, &mut names, false);
     for (name, e, line, span) in names {
-        out.push(Decl::Eq { name, e, line, span, nid: crate::ast::Own::new(), deferred: false, key: None, ty: None, exported: false });
+        out.push(Decl::Eq { name, e, line, span, nid: crate::ast::OwnId::new(), deferred: false, key: None, ty: None, exported: false });
     }
     Ok(out)
 }
@@ -3635,7 +3635,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if !from.ends_with(".rx") {
                 return c.fail(&format!("export {{ … }} from {}: a re-export names an .rx module — what a JavaScript module exports is declared by a declaration file, and imported", serde_json::to_string(&from).unwrap_or_default()));
             }
-            return Ok(Decl::Import { ns: None, names, from, pure: false, side: None, line, span: Span::NONE, nid: crate::ast::Own::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: true, through: None });
+            return Ok(Decl::Import { ns: None, names, from, pure: false, side: None, line, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: true, through: None });
         }
         let mut d = parse_decl(c)?;
         if matches!(d, Decl::Import { .. } | Decl::Effect { .. } | Decl::Provide { .. }) {
@@ -3655,7 +3655,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if from.ends_with(".rx") {
                 return c.fail(&format!("import \"{}\": an .rx module is imported for what it exports, `import {{ … }} from \"{}\"`", from, from));
             }
-            return Ok(Decl::Import { ns: None, names: vec![], from, pure: false, side: None, line, span: Span::NONE, nid: crate::ast::Own::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None });
+            return Ok(Decl::Import { ns: None, names: vec![], from, pure: false, side: None, line, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None });
         }
         let side = if IMPORT_SIDE.is_match(c.rest()) {
             if c.keyword("server") {
@@ -3724,7 +3724,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let save = c.i;
         c.ws(false);
         let prelude = crate::names::is_prelude(&from);
-        let mk = |fails| Decl::Import { ns, names, from, pure, side, line, span: Span::NONE, nid: crate::ast::Own::new(), fails, resolved: None, prelude, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None };
+        let mk = |fails| Decl::Import { ns, names, from, pure, side, line, span: Span::NONE, nid: crate::ast::OwnId::new(), fails, resolved: None, prelude, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None };
         if c.keyword("fails") {
             c.ws(true);
             let fails = parse_classes(c)?.unwrap_or_else(|| vec!["Error".to_string()]);
@@ -3758,10 +3758,10 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if c.eat("=>") {
             c.ws(true);
             let msg = parse_expr(c)?;
-            return Ok(Decl::Error { name, params, ptypes, msg: Some(msg), line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+            return Ok(Decl::Error { name, params, ptypes, msg: Some(msg), line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
         }
         c.i = save;
-        return Ok(Decl::Error { name, params, ptypes, msg: None, line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+        return Ok(Decl::Error { name, params, ptypes, msg: None, line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
     }
     if TYPE_DECL.is_match(c.rest()) {
         let t0 = c.i;
@@ -3779,7 +3779,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.i = closes(c.src, c.i - 1).unwrap_or(c.src.len());
         }
         c.leaf(Span::new(t0, c.i)); // (the projection copies it whole)
-        return Ok(Decl::TypeDecl { name, line, span: Span::NONE, nid: crate::ast::Own::new(), text: c.src[t0..c.i].to_string(), exported: false });
+        return Ok(Decl::TypeDecl { name, line, span: Span::NONE, nid: crate::ast::OwnId::new(), text: c.src[t0..c.i].to_string(), exported: false });
     }
     if c.keyword("source") {
         c.ws(true);
@@ -3795,12 +3795,12 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if c.eat(":=") {
             c.ws(true);
             let init = parse_expr(c)?;
-            return Ok(Decl::Source { name, init, line, span: Span::NONE, nid: crate::ast::Own::new(), question: false, ty, exported: false, key });
+            return Ok(Decl::Source { name, init, line, span: Span::NONE, nid: crate::ast::OwnId::new(), question: false, ty, exported: false, key });
         }
         c.expect("=")?;
         c.ws(true);
         let init = parse_expr(c)?;
-        return Ok(Decl::Source { name, init, line, span: Span::NONE, nid: crate::ast::Own::new(), question: true, ty, exported: false, key });
+        return Ok(Decl::Source { name, init, line, span: Span::NONE, nid: crate::ast::OwnId::new(), question: true, ty, exported: false, key });
     }
     if c.keyword("effect") {
         c.ws(true);
@@ -3818,7 +3818,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect(")")?;
         c.ws(true);
         let body = parse_block(c)?;
-        return Ok(Decl::Effect { inputs, body, line, span: Span::NONE, nid: crate::ast::Own::new() });
+        return Ok(Decl::Effect { inputs, body, line, span: Span::NONE, nid: crate::ast::OwnId::new() });
     }
     if c.keyword("deferred") {
         c.ws(true);
@@ -3828,7 +3828,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect("=")?;
         c.ws(true);
         let e = parse_expr(c)?;
-        return Ok(Decl::Eq { name, e, line, span: Span::NONE, nid: crate::ast::Own::new(), deferred: true, key: None, ty, exported: false });
+        return Ok(Decl::Eq { name, e, line, span: Span::NONE, nid: crate::ast::OwnId::new(), deferred: true, key: None, ty, exported: false });
     }
     if c.keyword("action") {
         c.ws(true);
@@ -3856,7 +3856,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let ret = opt_type(c, true)?; // AC-1i: `action add(t: string): number { … }` answers at the call
         c.ws(true);
         let body = parse_block(c)?;
-        return Ok(Decl::Action { name, params, ptypes, required, ret, body, line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+        return Ok(Decl::Action { name, params, ptypes, required, ret, body, line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
     }
     if SERVER_DECL.is_match(c.rest()) {
         c.keyword("server");
@@ -3875,7 +3875,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let ret = opt_type(c, true)?;
         c.ws(true);
         let body = parse_block(c)?;
-        return Ok(Decl::Server { name, params, ptypes, ret, body, line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+        return Ok(Decl::Server { name, params, ptypes, ret, body, line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
     }
     if c.keyword("context") {
         c.ws(true);
@@ -3896,10 +3896,10 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.bump();
             c.ws(true);
             let dflt = parse_expr(c)?;
-            return Ok(Decl::Context { name, ty, source, dflt: Some(dflt), line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+            return Ok(Decl::Context { name, ty, source, dflt: Some(dflt), line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
         }
         c.i = save;
-        return Ok(Decl::Context { name, ty, source, dflt: None, line, span: Span::NONE, nid: crate::ast::Own::new(), exported: false });
+        return Ok(Decl::Context { name, ty, source, dflt: None, line, span: Span::NONE, nid: crate::ast::OwnId::new(), exported: false });
     }
     if c.keyword("provide") {
         c.ws(true);
@@ -3908,7 +3908,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect("=")?;
         c.ws(true);
         let e = parse_expr(c)?;
-        return Ok(Decl::Provide { name, e, line, span: Span::NONE, nid: crate::ast::Own::new() });
+        return Ok(Decl::Provide { name, e, line, span: Span::NONE, nid: crate::ast::OwnId::new() });
     }
     if c.keyword("fn") {
         c.ws(true);
@@ -3947,7 +3947,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if c.eat("=>") {
             c.ws(true);
             let tail = parse_expr(c)?;
-            return Ok(Decl::Fn { name, params, decls: vec![], tail, line, span: Span::NONE, nid: crate::ast::Own::new(), ret, exported: false, tparams, named: false });
+            return Ok(Decl::Fn { name, params, decls: vec![], tail, line, span: Span::NONE, nid: crate::ast::OwnId::new(), ret, exported: false, tparams, named: false });
         }
         c.expect("{")?;
         let mut decls = vec![];
@@ -3964,7 +3964,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let tail = parse_expr(c)?;
         c.ws(true);
         c.expect("}")?;
-        return Ok(Decl::Fn { name, params, decls, tail, line, span: Span::NONE, nid: crate::ast::Own::new(), ret, exported: false, tparams, named: false });
+        return Ok(Decl::Fn { name, params, decls, tail, line, span: Span::NONE, nid: crate::ast::OwnId::new(), ret, exported: false, tparams, named: false });
     }
     if c.keyword("component") {
         c.ws(true);
@@ -3987,10 +3987,10 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if let Some(sig) = &sig {
             let mut names = vec![];
             expand_pattern(sig, Expr::new(ExprKind::Id(props.clone()), Span::NONE), &mut names, false);
-            let pre: Vec<Decl> = names.into_iter().map(|(name, e, line, span)| Decl::Eq { name, e, line, span, nid: crate::ast::Own::new(), deferred: false, key: None, ty: None, exported: false }).collect();
+            let pre: Vec<Decl> = names.into_iter().map(|(name, e, line, span)| Decl::Eq { name, e, line, span, nid: crate::ast::OwnId::new(), deferred: false, key: None, ty: None, exported: false }).collect();
             decls.splice(0..0, pre);
         }
-        return Ok(Decl::Component { name, props, decls, view, line, span: Span::NONE, nid: crate::ast::Own::new(), props_type, no_props, exported: false, is_default: false, tparams, kids_value: false });
+        return Ok(Decl::Component { name, props, decls, view, line, span: Span::NONE, nid: crate::ast::OwnId::new(), props_type, no_props, exported: false, is_default: false, tparams, kids_value: false });
     }
     let save = c.i;
     let name = c.ident();
@@ -4014,7 +4014,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.bump();
         c.ws(true);
         let e = parse_seq(c)?;
-        return Ok(Decl::Eq { name: c.binds(name.unwrap()), e, line, span: Span::NONE, nid: crate::ast::Own::new(), deferred: false, key, ty, exported: false });
+        return Ok(Decl::Eq { name: c.binds(name.unwrap()), e, line, span: Span::NONE, nid: crate::ast::OwnId::new(), deferred: false, key, ty, exported: false });
     }
     c.i = save;
     if c.peek_ident().is_some() && WRITE_AHEAD.is_match(c.rest()) {
