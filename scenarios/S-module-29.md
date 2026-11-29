@@ -9,7 +9,7 @@ Rules: MO-8d, MO-11a, MO-11q, MO-10g, TY-4b.
 // A kit's select and one of its parts. Each takes the type of the options it is given: the value it holds and what
 // its callback is called with are that type (UI SDK's `Select<T>`, a table's `Row<TData>`).
 export component Picker<Option>(props: { value?: Option; options: Option[]; onPick?: handler (v: Option) => void })
-export component Chooser<Option>(props: { options: Option[]; onPick?: (v: Option) => void })
+export component Chooser<Option>(props: { options: Option[]; onPick?: pure (v: Option) => void })
 export component Kit.Row<T extends { id: string }>(props: { row: T; label: (row: T) => string })
 ```
 
@@ -72,5 +72,5 @@ export default component App() {
 ```
 
 The type parameters change nothing the checker reads: `Chooser`'s `onPick`
-is not marked `handler`, so its closure is a pure function (MO-10g), as it
-would be on a row with no type parameters.
+is marked `pure`, so its closure is a pure function (MO-10g), as it would
+be on a row with no type parameters.

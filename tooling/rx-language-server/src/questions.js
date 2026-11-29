@@ -67,8 +67,9 @@ function ask(lines, factsOf, more = {}) {
     const because = w => w ? `. Not proven: ${w.why.split(", which is not proven: ").pop().replace(/^(?:[\w$]+: )+(?=[a-z])/, "")}${w.file && more.at ? ` (${more.at(w)})` : ""}` : unread();
     const q = [], said = k => seen.find(s => s.ask === k), list = ns => ns.map(n => `\`${n}\``).join(", ");
     if (row.kind === "component") {
-      const open = x.props.filter(p => p.function && !p.handler && !p.render && !p.component && !p.components && acts(p.type));
-      handlers(open.map(p => ({ label: p.name, index: 0, field: p.name })));
+      // MO-10g (2026-11-29): a component's prop typed to answer nothing is a handler with no word (08 CN-3b: the library
+      // calls it, and Solid's run-time checks are the backstop there), and one typed to answer a value is pure (SC-4b):
+      // no word is missing from a component's row for a closure the program writes to be accepted, so nothing is asked
     } else {
       // ---- pure, instantiates: the call itself
       const makes = !!f?.pure?.makes;

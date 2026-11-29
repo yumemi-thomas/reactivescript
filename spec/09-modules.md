@@ -375,7 +375,7 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   | --- | --- | --- |
   | the kind of fn | before `fn` | `pure`, `server`, `client` (12 SF-5) |
   | a parameter | before its name, as in `.rx` | `ref`, `...` (rest); `draft` on one the fn changes in place, and on a callback's parameter (MO-10i) |
-  | a value read | before its type | `ref` (an accessor), with `pending` and `fails(E)` before it where the accessor waits or fails (MO-10l); `catches(E)` on a prop; `handler` on a function type (MO-10g) |
+  | a value read | before its type | `ref` (an accessor), with `pending` and `fails(E)` before it where the accessor waits or fails (MO-10l); `catches(E)` on a prop; `handler` on a function type, and `pure` on a component prop's (MO-10g) |
   | what calling it, or rendering it, does | after the signature | `rejects(E)`, `instantiates`, `uses(c)`, `provides(c)`, `nests(children in component)`, `renders(H)` (MO-11u), `shape(…)`, a component's `fails(E)` |
   | a pin | a comment line | `//@ for <package> <range>` |
 
@@ -937,35 +937,56 @@ export component Search(props: { start: boolean, q: string }) {
   void })`). A closure written there, in the call's arguments, is imperative
   scope (W-1, IO-2) and no part of the call's value. Everywhere else a closure
   made in reactive scope is pure (SC-3), and a statement-bodied one is
-  `REACTIVE_WRITE_IN_OWNED_SCOPE`: a function type without the word is the
-  pure function that is safe however the library calls it.
-  On a declared component, a prop typed as a function is what the declaration
-  says, whatever its name. The name's reading (SC-4, `on…`) is kept for a prop
-  the declaration does not type as a function or does not name, for `.rx`
-  components and for elements. `ref` is a handler on an element (07 §4),
-  whatever it is passed; on a component it is a prop as any other.
+  `REACTIVE_WRITE_IN_OWNED_SCOPE`: a fn's parameter typed as a function without
+  the word is the pure function that is safe however the library calls it (a
+  comparator, a query's `queryFn`, a primitive's compute).
+  *A declared component's props (revised 2026-11-29).* On a declared JS
+  component a prop typed as a function is what the declaration says, whatever
+  its name, and with no word it is a **handler** unless its type answers a
+  value:
+
+  | the prop's type | what a closure, an action or a handler given there is |
+  | --- | --- |
+  | `handler (…) => …` | a handler's: imperative scope |
+  | `(…) => void` (or `undefined`, `Promise<void>`, `any`, `unknown`), no word | a handler's: imperative scope |
+  | `(…) => T`, a value, no word | pure: a function the component calls for what it answers (SC-4b, as an `.rx` component's) |
+  | `pure (…) => …` | pure: the library calls it while it computes (a render, a memo), whatever it answers |
+
+  Why: a component's callback props are the library's to call, an edge outside
+  the static graph (08 CN-3b), where Solid's run-time checks are the backstop —
+  a write in an owned scope is its `REACTIVE_WRITE_IN_OWNED_SCOPE`, an action
+  called there its `ACTION_CALLED_IN_OWNED_SCOPE`, both thrown in a development
+  build. Until 2026-11-29 the default pointed the other way (a function prop
+  with no word was pure), and a value and its `onChange` — the shape of every
+  UI kit — could not be written against a drafted declaration: no rule the
+  tools run proves when a library calls a prop (Kobalte 2.0.0's `Tabs` calls
+  `onChange` from an effect's apply function and from its event handlers,
+  through `merge` and `omit`), so the controlled Dialog, Checkbox, TextField
+  and Tabs of Kobalte's docs were refused until a copy of each drafted row,
+  with `handler` added, was vendored into the project's `rx-types/` (the final
+  review, F2; newcomer test 2, entry 3). The new default asks a word of the
+  rare prop the library calls while it computes and answers nothing (a
+  measure, a layout callback) — `pure` — and none of the common one. A fn's
+  parameter keeps the pure default: what a primitive is given is most often
+  its compute (`createMemo`'s shape), and a fn is called where the program
+  stands, inside the graph. `rx-declare` writes no `pure` (no rule it runs
+  proves that a library calls a prop while it computes) and asks no question
+  of a component's function prop. `pure` before a function type anywhere else
+  (a fn's parameter, deeper in a prop's type) is `PARSE`.
+  The name's reading (SC-4, `on…`) is kept for a prop the declaration does not
+  type as a function or does not name, for `.rx` components and for elements.
+  `ref` is a handler on an element (07 §4), whatever it is passed; on a
+  component it is a prop as any other.
   *An action there too (2026-11-29).* An action — or what holds one: a
   record of actions, a handler prop handed on — given to a JS component's
-  prop its declaration types as a function without `handler` is
-  `REACTIVE_WRITE_IN_OWNED_SCOPE`, as a statement closure there is: the
-  library may call it while it computes, and Solid refuses an action
-  called in an owned scope (`ACTION_CALLED_IN_OWNED_SCOPE`,
-  `core/action.ts`) as it refuses the write. Until then the closure was
-  refused and the action accepted — one mistake with two answers (newcomer
-  test 2, entry 3: Kobalte's `Tabs onChange`). Over the benchmark's good
-  programs and the coverage suite (48 tasks, both checkers) the rule
-  refused none. Both diagnostics name the declaration that types the prop,
-  the word, and where to write it: in the project's own `rx-types/` when the
-  declaration is a draft (`node_modules/.rx-types` is written again). *Not
-  written by a tool:* a `handler` for such a prop is a person's word where
-  the code does not prove it. Kobalte 2.0.0's `Tabs` calls `onChange` from
-  its selection's setter, which runs from its event handlers and from the
-  apply function of a `createEffect` that selects the first enabled tab;
-  DESIGN.md (`compiler/words`) does not count an effect's second function
-  as a place without an owner (`flush()` in an owned scope runs it there),
-  and the props reach the setter through `merge` and `omit`, which the
-  reading does not follow (16 false `provides` when it tried). So no rule
-  that is sound proves it, and the drafted row stays without the word.
+  prop that is pure by the table above is `REACTIVE_WRITE_IN_OWNED_SCOPE`, as
+  a statement closure there is: the library calls it while it computes, and
+  Solid refuses an action called in an owned scope
+  (`ACTION_CALLED_IN_OWNED_SCOPE`, `core/action.ts`) as it refuses the write.
+  Both diagnostics name the declaration that types the prop and the word that
+  says otherwise (`handler`), and where to write it: in the project's own
+  `rx-types/` when the declaration is a draft (`node_modules/.rx-types` is
+  written again).
 - **MO-10i (A library's drafts).** Some libraries hand a callback a value to
   change in place (Solid's store setter). A declaration marks that callback's
   parameter `draft`, on a fn's parameter or on a function part of its result:
@@ -1623,7 +1644,7 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
 | `NOT_EXPORTED`, `MODULE_NOT_FOUND` | S | MO-6a, MO-9a; MO-8b (a declared JS module), MO-12a, MO-12e (a context), MO-14f (a host's import from JavaScript) |
 | `IO_IN_REACTIVE`, `IO_IN_FN`, `ACTION_CALLED_IN_OWNED_SCOPE` on a JS call | S | MO-10b, MO-8t, MO-13b |
 | `INSTANTIATION_NOT_BOUND`, `SNAPSHOT_ARGUMENT`, `SNAPSHOT_KEPT` on a primitive | S | MO-10a, MO-10b, MO-10k |
-| `REACTIVE_WRITE_IN_OWNED_SCOPE` in an unmarked callback | S | MO-10g |
+| `REACTIVE_WRITE_IN_OWNED_SCOPE` in a pure callback (a fn's unmarked parameter, a component's prop marked `pure` or typed to answer a value) | S | MO-10g |
 | `RESULT_AS_VALUE` | S | MO-10f, MO-10l |
 | `DRAFT_ESCAPES`, `MUTATION_IN_PLACE` | S | MO-10i |
 | `UNKNOWN_COMPONENT` | S | MO-8k, MO-11a, MO-11q |
@@ -1645,7 +1666,7 @@ the archive.
 | --- | --- | --- |
 | **MO-8p** | several rows of one fn's name (overloads) | one row (MO-8b); a call is typed by the library's own overloads |
 | **MO-10h** | `signal` on a parameter | a signal made in a module of the app's own (MO-10c) |
-| **MO-10j** | `tracked` before a function type | no word: an unmarked function type is pure (MO-10g) |
+| **MO-10j** | `tracked` before a function type | no word on a fn's parameter: an unmarked function type is pure; `pure` on a component's prop (MO-10g, 2026-11-29) |
 | **MO-11l** | `renders` alone | no word (MO-11s), or `renders(H)` (MO-11u) |
 | **MO-11n** | `renders(root, …)` | no word (MO-11s) |
 | **MO-11o** | `renders(later)`, `carries`, a prop's `renders T`, `RENDERS_ESCAPES`, `keeps(…)` | a factory (MO-11f, MO-11i) or `renders(H)` |

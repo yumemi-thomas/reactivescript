@@ -292,7 +292,7 @@ export type JsDecl =
   | { kind: "value"; name: string; line: number; type?: string };   // MO-8g: a value the module exports (`export const pageSearch: Schema`)   // MO-12a: a JS context (Solid's createContext), named by uses(…) and provides(…)
 /** MO-11a: a declared JS component's prop — its TypeScript type, what the component discharges for it, and whether it takes a
  *  component value (MO-11c: its type is `Component`). */
-export type JsProp = { name: string; optional: boolean; type?: string; catches?: string[] | "*"; component: boolean; components?: boolean; render?: boolean; callback?: boolean; pure?: boolean; view?: boolean };   // components: MO-11c (2026-11-24), its type holds a `Component` inside a record or an array (`builtins: { Heading?: Component }`): each component in the literal given to it is applied there   // view: MO-11t, it takes a view (typed `View`, not `children`): a component given to it by name is applied there   // render: MO-11k, a function giving a View; callback: MO-10g, any other function
+export type JsProp = { name: string; optional: boolean; type?: string; catches?: string[] | "*"; component: boolean; components?: boolean; render?: boolean; callback?: boolean; pure?: boolean; pureWord?: boolean; view?: boolean };   // components: MO-11c (2026-11-24), its type holds a `Component` inside a record or an array (`builtins: { Heading?: Component }`): each component in the literal given to it is applied there   // view: MO-11t, it takes a view (typed `View`, not `children`): a component given to it by name is applied there   // render: MO-11k, a function giving a View; callback: MO-10g, any other function
 // ---- MO-8x (2026-11-28): the file's own type aliases, followed wherever a row's type is read ----------------------------
 // An `export type N<P = D> = body` of a declaration file is a shorter spelling of its body: every row's type text is read
 // with each reference to one written out in its place (its type arguments put in for its parameters), before any reader
@@ -555,6 +555,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     const partDrafts = draftParts(ret);
     for (const t of [...ptypes, ret]) if (t && TRACKED_WORD.test(maskedStrings(t))) c.fail(gone("tracked"));
     for (const t of [...ptypes, ret]) if (t && HANDLER_MISPLACED.test(maskedStrings(t))) c.fail(`\`handler\` on fn ${name}: it goes before a function type, one the library calls later, outside any computation (MO-10g)`);
+    for (const t of [...ptypes, ret]) if (t && PURE_MISPLACED.test(maskedStrings(t))) c.fail(`\`pure\` on fn ${name}: a fn's callback is a pure function already unless it says \`handler\` — \`pure\` before a function type is a JS component's prop's word (MO-10g)`);
     for (const t of ptypes) if (t && PENDING_MISPLACED.test(maskedStrings(t))) c.fail(`\`pending\` and \`fails(…)\` on fn ${name}: they go before a \`ref\` part of the result, and say how it is read (MO-10l)`);
     const cbs = callbacks(ptypes);   // MO-10g: before the word is taken out — only a function type marked `handler` is a callback
     for (let i = 0; i < ptypes.length; i++) ptypes[i] = stripHandler(stripDraft(ptypes[i])); ret = stripHandler(stripDraft(ret));
@@ -731,7 +732,7 @@ const GONE: [string, string][] = [
   ["renders(later)", "`renders(later)` is not a word of a declaration, nor is `renders` before a prop's type (MO-8r, withdrawn 2026-11-23: one library wrote them): a tree of components a library renders later is given to a factory — a fn of the app's own JavaScript that takes the tree as records and hands back the component that renders it, declared `Component provides(…) nests(children in component)` (MO-11f, MO-11i) — or is built in JavaScript, in a module that imports the `.rx` pages (11 CP-4d). With no word, a component given to a fn is checked under a root of its own (MO-11s); where the library renders what the fn is given beneath a component of its own, the row names that component, `renders(RouterProvider)` (MO-11u)"],
   ["nests(under)", "`nests(component under parent)` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a tree is written as records, each one's children in a field — `nests(children in component)` on the factory that is given them (MO-11i), which a few lines of the app's own JavaScript make of a library that links a child to its parent"],
   ["outlet", "`outlet` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a layout renders its pages as `props.children`, which a factory declared `nests(children in component)` gives it (MO-11i) — the app's own module passes the library's outlet as the layout's children. Leave the word out: the component is then one that renders nothing of the app's"],
-  ["tracked", "`tracked` is not a word of a declaration: a function type without `handler` is a pure function already, however the library calls it (MO-10g) — leave the word out"],
+  ["tracked", "`tracked` is not a word of a declaration: a fn's parameter typed as a function without `handler` is a pure function already, however the library calls it, and a component's prop the library calls while it computes says `pure` (MO-10g)"],
   ["renders(root)", "`renders(root, …)` is not a word of a declaration: a component given to a fn that says nothing of where it renders it is already checked under a root of its own (MO-11s) — leave the word out"],
   ["holds", "`holds` on a field is now `pending`, the row `.rx` reads it with (MO-8i)"],
 ];
@@ -747,6 +748,10 @@ const RENDERS_HOST = "renders(H): H is a component this file declares, named as 
 /** MO-10g: `handler` before a function type — the library calls it later, outside any computation (an event, a mutation's
  *  `onSuccess`), so a closure passed there is a handler's: imperative scope. The word is the .d.rx's, not TypeScript's. */
 const HANDLER_MISPLACED = new RegExp(`${TYPE_AT}handler\\s+[A-Za-z_$0-9{\\["'\`]`);
+/** MO-10g (2026-11-29): `pure` before a function type is a JS component's prop's word — the library calls it while it
+ *  computes. Anywhere else in a type (a fn's parameter, deeper in a prop's type) it is refused: a fn's callback is pure
+ *  unless it says `handler` already. */
+const PURE_MISPLACED = new RegExp(`${TYPE_AT}pure\\s+(?=\\()`);
 /** `t` without what `re` finds outside its string literals: a word of the type's own text (`"handler (x)"`) is not the `.d.rx`'s. */
 const cutWords = (t: string | undefined, re: RegExp) => { if (t === undefined) return t; let out = ""; let at = 0; for (const m of maskedStrings(t).matchAll(re)) { out += t.slice(at, m.index); at = m.index + m[0].length; } return out + t.slice(at); };
 const stripHandler = (t: string | undefined) => cutWords(t, new RegExp(`${TYPE_AT}handler\\s+(?=\\()`, "g"));
@@ -784,7 +789,9 @@ function propFields(c: Cursor, al: Aliases, props: JsProp[]): void {
     if (type && /^renders\s+/.test(type)) c.fail(gone("renders(later)"));   // MO-11o, withdrawn (MO-8r, 2026-11-23): `router: renders any`
     if (type && TRACKED_WORD.test(maskedStrings(type))) c.fail(gone("tracked"));
     let handler = false; if (type && /^handler\s+/.test(type)) { handler = true; type = type.replace(/^handler\s+/, "") || undefined; if (!type || !fnType(type)) c.fail(`\`handler\` on prop ${fname}: it goes before a function type, one the library calls later, outside any computation (MO-10g)`); }
-    props.push({ name: fname, optional, ...(type ? { type } : {}), ...(catches ? { catches } : {}),  component: !!type && isComponentType(type), ...(type && holdsComponent(type) ? { components: true } : {}), ...(fname !== "children" && type && isViewType(type) ? { view: true } : {}), ...(type && /=>\s*View\s*$/.test(type) ? { render: true } : type && handler && !isComponentType(type) && fnType(type) ? { callback: true } : type && !isComponentType(type) && fnType(type) ? { pure: true } : {}) });   // pure: MO-10g, a function type without `handler`: the declaration decides, whatever the prop's name
+    let pureWord = false; if (!handler && type && /^pure\s+/.test(type)) { pureWord = true; type = type.replace(/^pure\s+/, "") || undefined; if (!type || !fnType(type)) c.fail(`\`pure\` on prop ${fname}: it goes before a function type, one the library calls while it computes — a render, a memo — so a closure given there only computes (MO-10g)`); }
+    if (type && PURE_MISPLACED.test(maskedStrings(type))) c.fail(`\`pure\` on prop ${fname}: it goes first, before the prop's function type (MO-10g)`);
+    props.push({ name: fname, optional, ...(type ? { type } : {}), ...(catches ? { catches } : {}),  component: !!type && isComponentType(type), ...(type && holdsComponent(type) ? { components: true } : {}), ...(fname !== "children" && type && isViewType(type) ? { view: true } : {}), ...(type && /=>\s*View\s*$/.test(type) ? { render: true } : type && handler && !isComponentType(type) && fnType(type) ? { callback: true } : type && !isComponentType(type) && fnType(type) ? { pure: true, ...(pureWord ? { pureWord: true } : {}) } : {}) });   // pure: MO-10g, a function type without `handler` (pureWord: marked `pure`) — the checker reads it (`jsPropHandles`), whatever the prop's name
     c.ws(false); if (!c.eat(";") && !c.eat(",") && c.peek() !== "\n") { c.ws(); c.expect("}"); break; }   // a newline separates fields too, as in TypeScript
   }
 }

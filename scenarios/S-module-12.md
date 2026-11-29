@@ -17,10 +17,12 @@ export pure fn useQuery(ref options: { queryKey: any[]; queryFn: () => Promise<s
 
 ```rx
 -- module: ./ui.d.rx
-// a JS component whose prop `valueChange` is a callback (any name, not only on*), said with `handler`
-export component Slider(props: { value: number; valueChange: handler (v: number) => void; label: string })
-// a JS component that calls `format` as it renders: no word, pure
-export component Gauge(props: { value: number; format: (v: number) => string })
+// a JS component whose prop `valueChange` is a callback (any name, not only on*), said with `handler`; `commit`, typed to
+// answer nothing, is one with no word (2026-11-29: a JS component's function prop is the library's to call, 08 CN-3b)
+export component Slider(props: { value: number; valueChange: handler (v: number) => void; commit?: (v: number) => void; label: string })
+// a JS component that calls `format` as it renders: typed to answer a value, pure (SC-4b); `measure` answers nothing and
+// is called as it lays out, said with `pure`
+export component Gauge(props: { value: number; format: (v: number) => string; measure?: pure (w: number) => void })
 ```
 
 ```rx
@@ -60,15 +62,19 @@ export default component App() {
   todos = useQuery({ queryKey: ["todos", level], queryFn: () => fetchTodos() })
   <button onClick={() => { add.mutate("milk") }}>add</button>
   <p>{saved} {idle}</p>
-  <Slider value={level} valueChange={v => { level := v }} label="level" />
+  <Slider value={level} valueChange={v => { level := v }} commit={v => { saved := v }} label="level" />
   <Gauge value={level} format={v => `${v} of 10`} />
 }
 ```
 
 Accepted: `onSuccess` and `run` are declared function types, so their
 closures write sources as a handler's would; so is `Slider`'s `valueChange`,
-a JS component's prop declared as a function, whatever its name.
-`queryFn` and `format` carry no word: their closures are expressions, pure,
+a JS component's prop declared as a function, whatever its name. `commit`
+carries no word and answers nothing: a JS component's function prop is a
+handler unless its declaration says otherwise (2026-11-29, MO-10g, 08
+CN-3b: the library calls it, and Solid's run-time checks are the backstop
+there). `queryFn` (a fn's parameter, not a prop) and `format` (typed to
+answer a value, SC-4b) carry no word: their closures are expressions, pure,
 as a reactive scope's must be.
 
 ## Rejected variants
@@ -180,3 +186,16 @@ export default component App() {
 ```
 
 …and so is one taken out of a record that holds it.
+
+```rx
+-- reject: REACTIVE_WRITE_IN_OWNED_SCOPE
+import { Gauge } from "./ui.js"
+export default component App() {
+  source width := 0
+  <Gauge value={3} format={v => `${v}`} measure={w => { width := w }} />
+}
+```
+
+`measure` answers nothing, and its declaration says `pure`: the library
+calls it while it computes, so a closure there only computes (MO-10g,
+2026-11-29). Without the word it would be a handler, as `commit` is.

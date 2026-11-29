@@ -4605,11 +4605,11 @@ impl<'a> Checker<'a> {
                 if !views.is_empty() {
                     c.view_props.insert(r, views);
                 }
-                let callbacks: HashSet<String> = xprops.iter().filter(|p| p.callback).map(|p| p.name.clone()).collect();
+                let callbacks: HashSet<String> = xprops.iter().filter(|p| js_prop_handles(p)).map(|p| p.name.clone()).collect();
                 if !callbacks.is_empty() {
                     c.callback_props.insert(r, callbacks);
                 }
-                let pures: HashSet<String> = xprops.iter().filter(|p| p.pure).map(|p| p.name.clone()).collect();
+                let pures: HashSet<String> = xprops.iter().filter(|p| p.pure && !js_prop_handles(p)).map(|p| p.name.clone()).collect();
                 if !pures.is_empty() {
                     c.pure_props.insert(r, pures);
                 }
@@ -15122,11 +15122,17 @@ fn plain_tag(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_lowercase()) && t.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// MO-10g (2026-11-29): what a write or an action given to a JS component's prop typed a function without `handler` is
-/// told: the word, where to write it, and why. `ref/src/check.ts` `handlerMissing`.
+/// MO-10g (2026-11-29): a declared JS component's function-typed prop is a handler — the library's to call, outside the
+/// static graph (08 CN-3b) — unless its declaration says `pure`, or types it to answer a value (SC-4b: a function called
+/// for what it answers). `handler` says it outright. `ref/src/check.ts` `jsPropHandles`.
+fn js_prop_handles(p: &crate::parse::JsProp) -> bool {
+    p.callback || (p.pure && !p.pure_word && !ty_answers_value(p.ty.as_deref()))
+}
+/// MO-10g (2026-11-29): what a write or an action given to a JS component's prop the library calls while it computes is
+/// told: why the prop is one, and the word that says otherwise. `ref/src/check.ts` `handlerMissing`.
 fn handler_missing(tag: &str, prop: &str, file: &str, drafted: bool) -> String {
     let copy = if drafted { ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" } else { "" };
-    format!("to <{tag} {prop}>, which {file} types as a function without `handler`: one the library may call while it computes, where a write or an action is refused (SC-3; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls `{prop}` only from an event or after one, as the DOM calls a handler, say so in the declaration — `{prop}: handler (…) => …`{copy} (MO-10g)")
+    format!("to <{tag} {prop}>, which {file} marks `pure` or types as a function that answers a value: one the library calls while it computes, where a write or an action is refused (SC-3, SC-4b; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls `{prop}` only from an event or after one, as the DOM calls a handler, say so in the declaration — `{prop}: handler (…) => …`{copy} (MO-10g)")
 }
 
 /// RG-7b, MO-14 (2026-11-29): what CONTEXT_NOT_FOUND adds where no host declaration is above the module — a page a router

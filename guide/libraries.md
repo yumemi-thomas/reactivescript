@@ -234,9 +234,12 @@ What the compiler catches:
   `onSuccess: () => { saved := saved + 1 }` may write sources, as an `onClick` may. A function type without the word
   is pure: the library might call it while it computes (a comparator, a mapper), so a statement closure there is
   refused (`REACTIVE_WRITE_IN_OWNED_SCOPE`). The word is the declaration's promise; `rx-verify` checks it by running.
-  The same holds for a JS component's props, whatever their names: `onChange: handler (v: string) => void` takes a
-  writing closure, `onChange: (v: string) => void` does not. Only a prop the declaration leaves untyped (or does not
-  name) is read by its name, an `on…` one as an event handler.
+  A JS component's props are the other way round, whatever their names: one typed to answer nothing
+  (`onChange: (v: string) => void`, the controlled component's half) is a handler with no word — the library calls
+  it, and Solid's run-time checks are the backstop there — while one typed to answer a value (`format: (v: number) =>
+  string`) is pure, and the rare one the library calls while it computes and that answers nothing says `pure`
+  (`measure: pure (w: number) => void`). Only a prop the declaration leaves untyped (or does not name) is read by its
+  name, an `on…` one as an event handler.
 - **A function the library calls inside its own computation takes no word.** TanStack Query runs `queryFn` while it
   computes `data`: `queryFn: () => Promise<any>`, a function type without `handler`, is already what that needs — a
   closure there is a pure one, as anywhere in reactive scope (no writes; its reads are tracked by the library).

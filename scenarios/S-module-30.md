@@ -10,7 +10,7 @@ Rules: MO-8o, MO-8d, MO-11a, MO-11b, MO-10g, TY-4b.
 // `import("@ui-sdk/solid/select").SelectProps<Option>`). Only a field that carries a word is written again.
 export type PickerProps<O> = { value?: O; options: O[]; onPick?: (v: O) => void; label?: string }
 export component Picker<Option>(props: PickerProps<Option> & { onPick?: handler (v: Option) => void })
-export component Lister<Option>(props: PickerProps<Option> & { onPick?: (v: Option) => void })
+export component Lister<Option>(props: PickerProps<Option> & { onPick?: pure (v: Option) => void })
 export component Plain(props: PickerProps<string>)
 ```
 
@@ -64,5 +64,5 @@ export default component App() {
 ```
 
 The record is read as a record of props always was: `Lister`'s `onPick` is
-a function type with no `handler`, so its closure is a pure function
+a function type marked `pure`, so its closure is a pure function
 (MO-10g).

@@ -884,6 +884,7 @@ re!(RENDER_TYPE, r"=>\s*View\s*$");
 re!(DRAFT_PARAM, r"^draft\s+[A-Za-z_$]");
 re!(TRACKED_WORD, r"\btracked\s+\(");
 re!(HANDLER_WORD, r"\bhandler\s+");
+re!(PURE_TYPE_WORD, r"\bpure\s+\(");
 re!(DRAFT_WORD, r"\bdraft\s+([A-Za-z_$][\w$]*\s*[?:,)])");
 re!(CTX_WORD, r"(^|[^A-Za-z0-9_$])(uses\(|provides\(|nests\(|under\(|joins\(|methods\(|calls\()");
 // a word that can be a type's name is a row word after a type alone
@@ -990,8 +991,11 @@ pub struct JsProp {
     pub render: bool,
     /// MO-10g: any other function (a callback, checked as a handler)
     pub callback: bool,
-    /// MO-10g: a function type without `handler`: pure, whatever the prop's name
+    /// MO-10g: a function type without `handler`, whatever the prop's name: a handler where it answers nothing, pure where
+    /// it answers a value or says `pure` (the checker's `js_prop_handles`)
     pub pure: bool,
+    /// MO-10g (2026-11-29): marked `pure` — the library calls it while it computes
+    pub pure_word: bool,
     /// MO-11t: it takes a view (its type is `View`, and it is not `children`): a component given to it by name is applied
     /// there, with no arguments
     pub view: bool,
@@ -1198,6 +1202,13 @@ fn strip_handler(t: &str) -> String {
 fn is_handler(t: &str) -> bool {
     t.strip_prefix("handler").is_some_and(|r| r.starts_with(js_ws) && js_trim(r).starts_with('('))
 }
+/// MO-10g (2026-11-29): `pure` before a function type is a JS component's prop's word — the library calls it while it
+/// computes. Anywhere else in a type (a fn's parameter, deeper in a prop's type) it is refused: a fn's callback is pure
+/// unless it says `handler` already.
+fn pure_misplaced(t: &str) -> bool {
+    let m = masked_strings(t);
+    PURE_TYPE_WORD.find_iter(&m).any(|x| type_at(&m, x.start()))
+}
 /// `tracked` was a word before a function type (a callback the library calls inside a computation of its own). A function
 /// type without `handler` is a pure function already (MO-10g), which is all the checker read of it: the word is refused,
 /// so that a row written with it is not read by the prop's name instead.
@@ -1220,7 +1231,7 @@ const GONE: [(&str, &str); 12] = [
     ("renders(later)", "`renders(later)` is not a word of a declaration, nor is `renders` before a prop's type (MO-8r, withdrawn 2026-11-23: one library wrote them): a tree of components a library renders later is given to a factory — a fn of the app's own JavaScript that takes the tree as records and hands back the component that renders it, declared `Component provides(…) nests(children in component)` (MO-11f, MO-11i) — or is built in JavaScript, in a module that imports the `.rx` pages (11 CP-4d). With no word, a component given to a fn is checked under a root of its own (MO-11s); where the library renders what the fn is given beneath a component of its own, the row names that component, `renders(RouterProvider)` (MO-11u)"),
     ("nests(under)", "`nests(component under parent)` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a tree is written as records, each one's children in a field — `nests(children in component)` on the factory that is given them (MO-11i), which a few lines of the app's own JavaScript make of a library that links a child to its parent"),
     ("outlet", "`outlet` is not a word of a declaration (MO-8r, withdrawn 2026-11-23: one library wrote it): a layout renders its pages as `props.children`, which a factory declared `nests(children in component)` gives it (MO-11i) — the app's own module passes the library's outlet as the layout's children. Leave the word out: the component is then one that renders nothing of the app's"),
-    ("tracked", "`tracked` is not a word of a declaration: a function type without `handler` is a pure function already, however the library calls it (MO-10g) — leave the word out"),
+    ("tracked", "`tracked` is not a word of a declaration: a fn's parameter typed as a function without `handler` is a pure function already, however the library calls it, and a component's prop the library calls while it computes says `pure` (MO-10g)"),
     ("renders(root)", "`renders(root, …)` is not a word of a declaration: a component given to a fn that says nothing of where it renders it is already checked under a root of its own (MO-11s) — leave the word out"),
     ("holds", "`holds` on a field is now `pending`, the row `.rx` reads it with (MO-8i)"),
 ];
@@ -2063,13 +2074,29 @@ fn prop_fields(c: &mut Cursor, al: &Aliases, props: &mut Vec<JsProp>) -> R<()> {
                 ty = Some(rest.to_string());
             }
         }
+        // MO-10g (2026-11-29): `format: pure (v: number) => string` — called while the library computes (a render, a memo)
+        let mut pure_word = false;
+        if let Some(t) = ty.clone() {
+            if let Some(rest) = t.strip_prefix("pure").filter(|r| !handler && r.starts_with(js_ws)) {
+                pure_word = true;
+                let rest = js_trim(rest);
+                if !is_fn_type(rest) {
+                    return c.fail(&format!("`pure` on prop {}: it goes before a function type, one the library calls while it computes — a render, a memo — so a closure given there only computes (MO-10g)", fname));
+                }
+                ty = Some(rest.to_string());
+            }
+        }
+        if ty.as_deref().is_some_and(pure_misplaced) {
+            return c.fail(&format!("`pure` on prop {}: it goes first, before the prop's function type (MO-10g)", fname));
+        }
         let component = ty.as_deref().is_some_and(is_component_type);
         let render = ty.as_deref().is_some_and(|t| RENDER_TYPE.is_match(t));
         let callback = handler && !render && !component && ty.as_deref().is_some_and(is_fn_type);
         let pure = !callback && !render && !component && ty.as_deref().is_some_and(is_fn_type);
         let view = fname != "children" && ty.as_deref().is_some_and(is_view_type);
         let components = ty.as_deref().is_some_and(|t| holds_component(t, false, 0));
-        props.push(JsProp { name: fname, optional, ty, catches, component, components, render, callback, pure, view });
+        let pure_word = pure && pure_word;
+        props.push(JsProp { name: fname, optional, ty, catches, component, components, render, callback, pure, pure_word, view });
         // a newline separates fields too, as in TypeScript
         c.ws(false);
         if !c.eat(";") && !c.eat(",") && c.peek() != '\n' {
@@ -3058,6 +3085,11 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         for t in ptypes.iter().flatten().chain(ret.iter()) {
             if handler_misplaced(t) {
                 return c.fail(&format!("`handler` on fn {}: it goes before a function type, one the library calls later, outside any computation (MO-10g)", name));
+            }
+        }
+        for t in ptypes.iter().flatten().chain(ret.iter()) {
+            if pure_misplaced(t) {
+                return c.fail(&format!("`pure` on fn {}: a fn's callback is a pure function already unless it says `handler` — `pure` before a function type is a JS component's prop's word (MO-10g)", name));
             }
         }
         if ptypes.iter().flatten().any(|t| pending_misplaced(t)) {
@@ -5630,6 +5662,17 @@ mod recovering {
         assert!(check.contains("const __check_asArray: __decl_asArray = __real.asArray;"), "{check}");
     }
 
+    /// MO-10g (2026-11-29): `pure` before a component prop's function type — the library calls it while it computes; on a
+    /// fn's parameter, or deeper in a prop's type, it is refused (`ref/units.ts` a_pure_prop_is_a_component_word)
+    #[test]
+    fn a_pure_prop_is_a_component_word() {
+        let decls = parse_declarations("export component G(props: { measure?: pure (w: number) => void; commit?: (v: number) => void })\n").expect("parses");
+        let JsDecl::Comp { props, .. } = &decls[0] else { panic!("a component") };
+        assert_eq!(props.iter().map(|p| (p.name.as_str(), p.callback, p.pure, p.pure_word, p.ty.as_deref())).collect::<Vec<_>>(), [("measure", false, true, true, Some("(w: number) => void")), ("commit", false, true, false, Some("(v: number) => void"))]);
+        for bad in ["export fn f(cmp: pure (a: number) => number): number\n", "export component H(props: { o: { f: pure () => void } })\n", "export component K(props: { n: pure number })\n"] {
+            assert!(parse_declarations(bad).is_err_and(|e| e.0.contains("`pure`")), "{bad}");
+        }
+    }
     /// MO-8o: `props: Kit.SelectProps<Option> & { … }` — the props are the type the library declares, TypeScript's
     /// text, and the record after `&` its fields that carry words; a record alone is read as it was
     #[test]

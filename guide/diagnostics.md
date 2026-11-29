@@ -288,33 +288,35 @@ export default component App() {
 }
 ```
 
-A library's component is called as its declaration says (MO-10g). A prop typed as a function without `handler` is one
-the library may call while it computes, so neither a closure that writes nor an action may go there — Solid refuses
-both at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`, `ACTION_CALLED_IN_OWNED_SCOPE`). The message names the declaration.
-A drafted declaration (under `node_modules/.rx-types`) holds `handler` only where the library's code proves it; where
-you know the library calls the prop only from an event or after one — a controlled component's `onChange` — copy the
-row into your project's `rx-types/` and write the word there (`npx rx-verify rx-types/<package>.d.rx` holds it):
+A library's component is called as its declaration says (MO-10g). A prop typed as a function that answers nothing
+(`onChange?: (value: string) => void`) is a handler with no word: the library calls it, as the DOM calls `onClick`, and
+Solid's run-time checks are the backstop there. A prop typed to answer a value (`format: (v: number) => string`), or
+marked `pure`, is one the library calls while it computes, so neither a closure that writes nor an action may go there —
+Solid refuses both at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`, `ACTION_CALLED_IN_OWNED_SCOPE`). The message names the
+declaration. Where you know the library calls such a prop only from an event or after one, write `handler` on it — in a
+copy of the row in your project's `rx-types/` when the declaration is a draft (`npx rx-verify rx-types/<package>.d.rx`
+holds it):
 
 ```rx before
--- module: ./tabs.d.rx
-export component Tabs(props: { value: string; onChange?: (value: string) => void; children?: View })
+-- module: ./picker.d.rx
+export component Picker(props: { value: string; onPick?: (value: string) => boolean; children?: View })
 -- main
-import { Tabs } from "./tabs.js"
+import { Picker } from "./picker.js"
 export default component App() {
-  source tab := "a"
-  action pick(v: string) { tab := v }
-  <Tabs value={tab} onChange={pick}>{tab}</Tabs>
+  source picked := "a"
+  action pick(v: string): boolean { picked := v; true }
+  <Picker value={picked} onPick={pick}>{picked}</Picker>
 }
 ```
 
 ```rx after
--- module: ./tabs.d.rx
-export component Tabs(props: { value: string; onChange?: handler (value: string) => void; children?: View })
+-- module: ./picker.d.rx
+export component Picker(props: { value: string; onPick?: handler (value: string) => boolean; children?: View })
 -- main
-import { Tabs } from "./tabs.js"
+import { Picker } from "./picker.js"
 export default component App() {
-  source tab := "a"
-  <Tabs value={tab} onChange={(v) => { tab := v }}>{tab}</Tabs>
+  source picked := "a"
+  <Picker value={picked} onPick={(v) => { picked := v; true }}>{picked}</Picker>
 }
 ```
 

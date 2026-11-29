@@ -443,6 +443,14 @@ export const units: [string, () => void][] = [
     const fails = (host: string) => { try { loadModules("/app/src/routes/person.rx", outlet(host)); return ""; } catch (e) { return (e as { code?: string }).code ?? "?"; } };
     deepStrictEqual([fails(THROUGH.replace("{ Outlet }", "{ Inlet }")), fails(THROUGH.replace("\"./router.js\"\nexport", "\"./nowhere.js\"\nexport")), fails(THROUGH)], ["NOT_EXPORTED", "NOT_EXPORTED", ""]);
   }],
+  ["a_pure_prop_is_a_component_word", () => {   // MO-10g (2026-11-29): the crate's unit of the same name
+    const d = parseDeclarations("export component G(props: { measure?: pure (w: number) => void; commit?: (v: number) => void })\n")[0];
+    deepStrictEqual(d.kind === "comp" ? d.props.map(p => [p.name, !!p.callback, !!p.pure, !!p.pureWord, p.type]) : [], [["measure", false, true, true, "(w: number) => void"], ["commit", false, true, false, "(v: number) => void"]]);
+    for (const bad of ["export fn f(cmp: pure (a: number) => number): number\n", "export component H(props: { o: { f: pure () => void } })\n", "export component K(props: { n: pure number })\n"]) {
+      let m = ""; try { parseDeclarations(bad); } catch (e) { m = (e as Error).message; }
+      deepStrictEqual([bad, m.includes("`pure`")], [bad, true]);
+    }
+  }],
   ["a_control_form_inside_an_element_without_braces_says_so", () => {   // newcomer test 2, entry 5: `expected '}' near 'class="error">App er'`
     const said = (src: string) => { try { parseProgram(src); return "ok"; } catch (e) { return (e as Error).message; } };
     const inMain = (kids: string) => `export default component App() {\n  <main>\n    ${kids}\n  </main>\n}\n`;

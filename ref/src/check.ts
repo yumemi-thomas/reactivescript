@@ -1765,7 +1765,7 @@ class Checker {
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
         const gives = jsKeys(x.provides);   // MO-12c: provided to everything it renders
         const sig: CompSig = { js: true, own: x.fails.map(cls => ({ cls, what: `${alias}'s root`, at: file })), requires: jsKeys(x.uses), props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: x.content };   // MO-11b: an undeclared prop is read too; MO-12b: what it uses itself
-        for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.components ? { components: true } : {}), ...(p.render ? { render: true, ...(p.optional ? { renderOptional: true } : {}) } : {}), ...(p.callback ? { callback: true } : {}), ...(p.pure ? { pure: true } : {}) };
+        for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.components ? { components: true } : {}), ...(p.render ? { render: true, ...(p.optional ? { renderOptional: true } : {}) } : {}), ...(jsPropHandles(p) ? { callback: true } : {}), ...(p.pure && !jsPropHandles(p) ? { pure: true } : {}) };
         const r = this.region(null, "imported", { component: true, name: alias }); r.sig = sig; r.js = true; this.jsDecl.set(r, { file: file!, drafted: generated !== undefined });
         if (decls.some(y => y.kind === "fn" && y.renders === x.name)) r.hostKey = `${d.declared}#${x.name}`;   // MO-11u: its applications are where a fn's components render
         { const vp = x.props.filter(p => p.view).map(p => p.name); if (vp.length) this.viewProps.set(r, new Set(vp)); }   // MO-11t: the props that take a view
@@ -5187,9 +5187,15 @@ function plainTag(t: string): boolean { return /^[a-z][a-z0-9-]*$/.test(t); }
  *  router renders is applied by no `.rx` module, so nothing says what is above it until `host.d.rx` does (newcomer test
  *  2, entry 6: the provision was there, around `<Router />`). The crate's `UNHOSTED`. */
 const UNHOSTED = " — if JavaScript renders this component (a router's page), nothing here says what is above it: a host declaration does, `host.d.rx` beside the routes (09 MO-14), derived by `npx rx-declare --host --routes <routes folder> <root .rx>` once the router's own module has a declaration (`npx rx-declare ./src/router.ts --out src/router.d.rx`)";
-/** MO-10g (2026-11-29): what a write or an action given to a JS component's prop typed a function without `handler` is
- *  told: the word, where to write it, and why. The crate's `handler_missing`. */
+/** MO-10g (2026-11-29): a declared JS component's function-typed prop is a handler — the library's to call, outside the
+ *  static graph (08 CN-3b) — unless its declaration says `pure`, or types it to answer a value (SC-4b: a function called
+ *  for what it answers, a formatter, a render's helper). `handler` says it outright. The crate's `js_prop_handles`. */
+export function jsPropHandles(p: { callback?: boolean; pure?: boolean; pureWord?: boolean; type?: string }): boolean {
+  return !!p.callback || (!!p.pure && !p.pureWord && !tyAnswersValue(p.type));
+}
+/** MO-10g (2026-11-29): what a write or an action given to a JS component's prop the library calls while it computes is
+ *  told: why the prop is one, and the word that says otherwise. The crate's `handler_missing`. */
 function handlerMissing(tag: string, prop: string, file: string, drafted: boolean): string {
   const copy = drafted ? ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" : "";
-  return `to <${tag} ${prop}>, which ${file} types as a function without \`handler\`: one the library may call while it computes, where a write or an action is refused (SC-3; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls \`${prop}\` only from an event or after one, as the DOM calls a handler, say so in the declaration — \`${prop}: handler (…) => …\`${copy} (MO-10g)`;
+  return `to <${tag} ${prop}>, which ${file} marks \`pure\` or types as a function that answers a value: one the library calls while it computes, where a write or an action is refused (SC-3, SC-4b; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls \`${prop}\` only from an event or after one, as the DOM calls a handler, say so in the declaration — \`${prop}: handler (…) => …\`${copy} (MO-10g)`;
 }
