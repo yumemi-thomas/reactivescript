@@ -107,7 +107,10 @@ pub fn store(files: &[String], read: &dyn Fn(&str) -> Option<String>, prelude: O
             }
             None => (String::new(), vec![]),
         };
-        out.insert(file.clone(), json!({ "source": source, "text": text, "extension": ".tsx", "mappings": segs }));
+        // (`generated`: the helper text the projection writes by design, which no segment maps — not the protocol's, read
+        // by ref/srcmap)
+        let generated: Vec<[u32; 2]> = projected.as_ref().map(|p| p.generated.iter().map(|&(g, n)| [g, n]).collect()).unwrap_or_default();
+        out.insert(file.clone(), json!({ "source": source, "text": text, "extension": ".tsx", "mappings": segs, "generated": generated }));
     }
     let t = total;
     json!({ "files": out, "flattened": { "mappings": t.mappings, "mappingsNested": t.mappings_nested, "mappingsNotText": t.mappings_not_text, "ranges": t.ranges, "rangesEmpty": t.ranges_empty, "rangePieces": t.range_pieces } })
@@ -218,6 +221,7 @@ mod tests {
             of: vec![],
             ranges: vec![crate::project::Range { gen: 10, glen: 7, src: 5, len: 5 }],
             drift: 0,
+            generated: vec![],
         };
         let (s, f) = segments(&p, src);
         assert_eq!(s, vec![[10, 1, 5, 5, 1], [11, 1, 5, 1, 0], [12, 3, 5, 5, 1], [15, 1, 9, 1, 0], [16, 1, 5, 5, 1]]);

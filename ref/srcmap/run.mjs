@@ -305,7 +305,7 @@ if (only.includes("app")) {
 }
 
 // ---- lane project: the TSX projection's identifiers against its mappings and ranges (byte offsets, UTF-8)
-function checkProjection(code, rxText, mappings, ranges, unit) {
+function checkProjection(code, rxText, mappings, ranges, unit, generated = []) {
   const res = { ok: 0, exact: 0, missing: 0, wrong: 0, ranged: 0, byKind: {}, causes: {}, examples: [] };
   if (!decls.has(rxText)) decls.set(rxText, declared(rxText));
   const d = decls.get(rxText); if (!d) { res.skip = "ref/'s parser refuses the module's text"; return res; }
@@ -320,17 +320,11 @@ function checkProjection(code, rxText, mappings, ranges, unit) {
     else if (id.role === "attr") { if (base !== "children" && word(base).test(rxText)) kind = "attr"; }
     else if (d.names.has(base)) kind = d.names.get(base);
     if (!kind) continue;
-    // by design: the prelude's names, imported once in the projection's first line from the prelude an editor writes
-    // (`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module
-    if (id.parent === "ImportSpecifier" && posOf(starts, id.start)[0] === 0 && /^import \* as __ from /.test(code)) { res.bydesign = (res.bydesign ?? 0) + 1; continue; }
-    // …and the entry's mount, `<App />` at its end (MO-1c): unmapped so that what TypeScript says of mounting it (a route
-    // page's component wants the props its router gives) is placed nowhere, and dropped
-    { const [gl0] = posOf(starts, id.start); if (gl0 >= outLines.length - 4 && /^\s*<[A-Z][\w$]*\s*\/>\s*$/.test(outLines[gl0])) { res.bydesign = (res.bydesign ?? 0) + 1; continue; } }
     const a = byteAt(id.start), b = a + Buffer.byteLength(id.name);
     const k = (res.byKind[kind] ??= { ok: 0, exact: 0, missing: 0, wrong: 0, ranged: 0 });
     const [gl, gc] = posOf(starts, id.start);
     const ol = outLines[gl];
-    const pcause = what => what === "wrong" ? "P9" : /^\s*<\/[\w.$]+>\s*$/.test(ol) || code.lastIndexOf("</" + id.name, id.start) === id.start - 2 ? "P1" : /^\s*<[A-Z][\w$]*\s*\/>\s*$/.test(ol) && gl >= outLines.length - 4 ? "P2" : /type __w_/.test(ol) && /typeof\s*$/.test(ol.slice(0, gc)) ? "P3" : /catch \(__e\)|\(\([\w$]+(?:: [\w$]+)?\) => \($/.test(ol) ? "P4" : /^\s*(?:import\b|export\s*\{)/.test(ol) ? "P5" : /^\s*(?:export\s+)?type ([\w$]+) = \1\$;/.test(ol) ? "P6" : "P0";
+    const pcause = what => what === "wrong" ? "P9" : /^\s*<\/[\w.$]+>\s*$/.test(ol) || code.lastIndexOf("</" + id.name, id.start) === id.start - 2 ? "P1" : /^\s*<[A-Z][\w$]*\s*\/>\s*$/.test(ol) && gl >= outLines.length - 4 ? "P2" : /type __w_/.test(ol) && /typeof\s*$/.test(ol.slice(0, gc)) ? "P3" : /catch \(__e\)|= __e as |\(\(?[\w$]+(?:: [^)]*)?\) => (?:\(|<|$)/.test(ol) ? "P4" : /^\s*(?:import\b|export\s*\{)/.test(ol) ? "P5" : /^\s*(?:export\s+)?type ([\w$]+) = \1\$;/.test(ol) ? "P6" : "P0";
     const fail = (what, detail) => { const c = pcause(what); res[what]++; k[what]++; res.causes[c] = (res.causes[c] ?? 0) + 1; if (verbose || res.examples.length < 4) res.examples.push(`${what} ${c} ${kind} ${id.name} at ${gl + 1}:${gc + 1}${detail ? ` ${detail}` : ""} — ${ol.trim().slice(0, 100)}`); };
     const m = mappings.find(([g, , len]) => g <= a && b <= g + len);
     if (m) {
@@ -339,7 +333,16 @@ function checkProjection(code, rxText, mappings, ranges, unit) {
       continue;
     }
     const rg = ranges.find(([g, gl2]) => g <= a && b <= g + gl2);
-    if (rg && word(base).test(src.subarray(rg[2], rg[2] + rg[3]).toString())) { res.ok++; res.ranged++; k.ok++; k.ranged++; continue; }
+    // (a namespace's member, `Select$Root` after the loader, is held by a range onto `Select.Root` as the `.rx` writes it,
+    // or onto the `Select` an `import * as Select` binds)
+    const rt = rg && src.subarray(rg[2], rg[2] + rg[3]).toString();
+    if (rg && (word(base).test(rt) || base.includes("$") && (new RegExp(`(?<![\\w$])${base.replace(/\$/g, "\\.")}(?![\\w$])`).test(rt) || rt === base.split("$")[0]))) { res.ok++; res.ranged++; k.ok++; k.ranged++; continue; }
+    // by design: what the projection says it writes with no place in the `.rx` (its `generated` spans, project.rs
+    // `Place::design`) — the prelude's imports (where the `.rx` imports a prelude name from its own prelude module), the
+    // entry's mount `<App />` (MO-1c: unmapped so that what TypeScript says of mounting it, a route page's component that
+    // wants the props its router gives, is placed nowhere and dropped), a slot bound again after an `await` (TY-2a), and
+    // what the loader made, which has no span (CP-8a: a destructured component's `props`, a render prop it forwards)
+    if (generated.some(([g, n]) => g <= a && b <= g + n)) { res.bydesign = (res.bydesign ?? 0) + 1; continue; }
     fail("missing", rg ? "(in a range whose .rx text does not hold it)" : "");
   }
   return res;
@@ -361,7 +364,7 @@ if (only.includes("project")) {
       if (f.rx.endsWith(".d.rx")) { T("project").signatures = (T("project").signatures ?? 0) + 1; continue; }   // a signature's projection: not a program (not measured here)
       const unit = `project ${a.id} ${relative(repo, f.path)}`;
       own.unverified += f.unverified ?? 0; own.misplaced += f.misplaced?.length ?? 0; own.mappings += f.mappings.length;
-      const res = checkProjection(f.code, q.files[f.rx] ?? "", f.mappings, f.ranges ?? [], unit);
+      const res = checkProjection(f.code, q.files[f.rx] ?? "", f.mappings, f.ranges ?? [], unit, f.generated ?? []);
       if (f.unverified || f.misplaced?.length) res.examples.unshift(`the crate's own check: ${f.unverified} unverified, ${f.misplaced?.length ?? 0} misplaced`);
       account("project", unit, res);
       if (f.unverified || f.misplaced?.length) Object.assign((got[unit] ??= { missing: 0, wrong: 0, causes: {}, builds: [], examples: res.examples }), { unverified: f.unverified, misplaced: f.misplaced?.length ?? 0 });
@@ -383,7 +386,7 @@ if (only.includes("store")) {
       // mapping (the same text on both sides), 1 a range (mapper.rs)
       const segs = f.mappings ?? [];
       const ms = segs.filter(x => x[4] === 0).map(([g, gl, o]) => [g, o, gl]), rs = segs.filter(x => x[4] === 1).map(([g, gl, o, ol]) => [g, gl, o, ol]);
-      const res = checkProjection(f.text, f.source ?? readFileSync(path, "utf8"), ms, rs, `store ${p}`);
+      const res = checkProjection(f.text, f.source ?? readFileSync(path, "utf8"), ms, rs, `store ${p}`, f.generated ?? []);
       account("store", `store ${p}`, res);
     }
   }
@@ -464,7 +467,7 @@ for (const line of report) console.log(line);
 const pct = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : "—";
 const UNIT = { maps: "module × target × build", app: "module × target × build", project: "projected file", store: "module", runtime: "case" };
 for (const [lane, t] of Object.entries(totals)) {
-  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.bydesign ? `; ${t.bydesign} by design (${lane === "maps" || lane === "app" ? "Solid's SSR props hoisting, at no position" : "the prelude's names in the projection's first line, the entry's mount"})` : ""}${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
+  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.bydesign ? `; ${t.bydesign} by design (${lane === "maps" || lane === "app" ? "Solid's SSR props hoisting, at no position" : "what the projection marks generated: the prelude's imports, the entry's mount, a slot bound again after an await, what the loader made"})` : ""}${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
   for (const [k, c] of Object.entries(t.byKind).sort((a, b) => (b[1].ok + b[1].wrong + b[1].missing) - (a[1].ok + a[1].wrong + a[1].missing)))
     console.log(`  ${k.padEnd(10)} ${String(c.ok + c.wrong + c.missing).padStart(7)}  ok ${String(c.ok).padStart(7)}  wrong ${String(c.wrong).padStart(6)}  missing ${String(c.missing).padStart(6)}`);
   if (Object.keys(t.causes).length) console.log(`  by cause (README): ${Object.entries(t.causes).sort().map(([c, n]) => `${c} ${n}`).join(", ")}`);

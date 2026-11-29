@@ -41,6 +41,8 @@ pub struct Projected {
     pub ranges: Vec<Range>,
     /// nodes of the tree whose printed extent was not read back (`tsx::Printed::drift`): 0
     pub drift: usize,
+    /// `(start, length)` of the helper text the projection writes by design with no place in the `.rx` (`Place::design`)
+    pub generated: Vec<(u32, u32)>,
 }
 
 /// A written type, without its row words (`pending T` → `T`, 04 CN-4a) or a context's `source` (RG-7c).
@@ -85,6 +87,12 @@ pub fn projected_path(rx: &str) -> String {
     format!("{rx}.tsx")
 }
 
+/// A declared name written again: the same leaf, as a node of its own (placed by it; it was found once, in its
+/// declaration's text).
+fn again(p: Place) -> Place {
+    Place { copy: p.copy.map(|c| crate::tsx::Copy { of: Of { node: Span { start: c.src, end: c.src + c.len }, found: false }, ..c }), ..Place::GEN }
+}
+
 /// For each line of a projection, the `.rx` line of what starts first on it (a mapping or a range), else the line's before.
 fn line_table(p: &crate::tsx::Printed, lines: &LineIndex) -> Vec<usize> {
     // (a line is what `str::lines` counts: none after the last line end)
@@ -119,22 +127,22 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
         let alloc = oxc_allocator::Allocator::default();
         let t = Tsx::new(&alloc);
-        let mut pr = Proj { t: &t, set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p) };
+        let mut pr = Proj { t: &t, set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p), depth: 0 };
         let body = pr.module(p);
         let printed = t.print(body);
         let lines = line_table(&printed, &p.lines);
-        out.push(Projected { path: projected_path(path), code: printed.code, lines, rx: path.clone(), mappings: printed.mappings, of: printed.of, ranges: printed.ranges, drift: printed.drift });
+        out.push(Projected { path: projected_path(path), code: printed.code, lines, rx: path.clone(), mappings: printed.mappings, of: printed.of, ranges: printed.ranges, drift: printed.drift, generated: printed.generated });
     }
     for (rx, sig) in &set.signatures {
-        out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], of: vec![], ranges: vec![], drift: 0 });
+        out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], of: vec![], ranges: vec![], drift: 0, generated: vec![] });
     }
     for (dts, decls) in &set.declarations {
         let path = types_path_of(dts).unwrap_or_else(|| dts.strip_suffix(".d.rx").map(|s| format!("{s}.d.ts")).unwrap_or(dts.clone()));
-        out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], of: vec![], ranges: vec![], drift: 0 });
+        out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], of: vec![], ranges: vec![], drift: 0, generated: vec![] });
     }
     for (m, names) in js_stubs {
         let code = names.iter().map(|n| if n == "default" { "declare const __d: any; export default __d;".to_string() } else { format!("export declare const {n}: any;") }).collect::<Vec<_>>().join("\n");
-        out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], of: vec![], ranges: vec![], drift: 0 });
+        out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], of: vec![], ranges: vec![], drift: 0, generated: vec![] });
     }
     out
 }
@@ -463,6 +471,8 @@ struct Proj<'s, 'a> {
     /// binds itself (its parameters, its locals, anywhere in it)
     held: HashSet<String>,
     bound: HashSet<String>,
+    /// how deep in markup the children being written are (their layout: one a line)
+    depth: usize,
 }
 
 type Ex<'a> = Expression<'a>;
@@ -509,6 +519,23 @@ impl<'s, 'a> Proj<'s, 'a> {
     fn ann(&self, t: &Option<String>, within: Span, from: &mut usize) -> Option<TSType<'a>> {
         type_text(t).map(|x| self.ty(&x, within, from))
     }
+    /// Error classes as the type of what is caught (`A | B`, `Error` when none is written), each class found in `within`
+    /// from `*from` on.
+    fn classes(&self, classes: &Option<Vec<String>>, within: Span, from: &mut usize) -> TSType<'a> {
+        let Some(cs) = classes else { return self.gen_ty("Error") };
+        let mut text = String::new();
+        let mut pieces = vec![];
+        for (i, c) in cs.iter().enumerate() {
+            if i > 0 {
+                text.push_str(" | ");
+            }
+            if let Some(cp) = self.name(c, within, from).copy {
+                pieces.push((text.len() as u32, cp));
+            }
+            text.push_str(c);
+        }
+        self.t.raw_type(&text, Place::GEN, &pieces)
+    }
     /// The projection's own type text.
     fn gen_ty(&self, text: &str) -> TSType<'a> {
         self.t.raw_type(text, Place::GEN, &[])
@@ -547,8 +574,11 @@ impl<'s, 'a> Proj<'s, 'a> {
         let mut body = self.decls(&p.decls, true);
         if !p.view.is_empty() {
             let v = self.markup(&p.view);
+            // MO-1c: the mounted view of the module's default component maps nowhere, by design: what TypeScript says of the
+            // mount (a route page's component wants the props its router gives) is no error of the `.rx`, and an error with
+            // no place is dropped
             let d = t.var_decl(t.gen(), VariableDeclarationKind::Const, t.bind("__view", Place::GEN), None, Some(v), false);
-            body.push(t.exported(true, t.gen(), Declaration::VariableDeclaration(t.boxed(d))));
+            body.push(t.exported(true, t.key(Place::DESIGN), Declaration::VariableDeclaration(t.boxed(d))));
         }
         if p.decls.iter().any(|d| matches!(d, Decl::Component { is_default: true, .. })) {
             // CP-4a: what JS imports from an entry
@@ -559,23 +589,29 @@ impl<'s, 'a> Proj<'s, 'a> {
         let rel = self.prelude.map(|p| p.to_string()).unwrap_or_else(|| self.rel("__prelude.ts"));
         let mut head = vec![];
         let ns = ImportDeclarationSpecifier::new_import_namespace_specifier(t.gen(), t.bind("__", Place::GEN), &t.b);
-        head.push(self.import(vec![ns], &rel, Place::GEN, ImportOrExportKind::Value));
+        // the prelude's imports: by design (where the `.rx` imports a prelude name, from its own prelude module, it is
+        // imported here from the prelude an editor writes)
+        head.push(self.import_as(Place::DESIGN, vec![ns], &rel, Place::GEN, ImportOrExportKind::Value));
         let ts = types.iter().map(|n| self.import_name(n, n, Place::GEN, Place::GEN)).collect();
-        head.push(self.import(ts, &rel, Place::GEN, ImportOrExportKind::Type));
+        head.push(self.import_as(Place::DESIGN, ts, &rel, Place::GEN, ImportOrExportKind::Type));
         if !self.used.is_empty() {
             let us = self.used.iter().map(|u| match u.split_once(" as ") {
                 Some((n, a)) => self.import_name(n, a, Place::GEN, Place::GEN),
                 None => self.import_name(u, u, Place::GEN, Place::GEN),
             });
             let us: Vec<_> = us.collect();
-            head.push(self.import(us, &rel, Place::GEN, ImportOrExportKind::Value));
+            head.push(self.import_as(Place::DESIGN, us, &rel, Place::GEN, ImportOrExportKind::Value));
         }
         head.extend(body);
         head
     }
     fn import(&self, specs: Vec<ImportDeclarationSpecifier<'a>>, from: &str, at: Place, kind: ImportOrExportKind) -> St<'a> {
+        self.import_as(Place::GEN, specs, from, at, kind)
+    }
+    /// An import statement that is `whole` (the prelude's, `Place::DESIGN`).
+    fn import_as(&self, whole: Place, specs: Vec<ImportDeclarationSpecifier<'a>>, from: &str, at: Place, kind: ImportOrExportKind) -> St<'a> {
         let t = self.t;
-        Statement::new_import_declaration(t.gen(), Some(t.vec(specs)), t.string(from, at), None, None::<ArenaBox<'a, WithClause<'a>>>, kind, &t.b)
+        Statement::new_import_declaration(t.key(whole), Some(t.vec(specs)), t.string(from, at), None, None::<ArenaBox<'a, WithClause<'a>>>, kind, &t.b)
     }
     fn import_name(&self, name: &str, alias: &str, n: Place, a: Place) -> ImportDeclarationSpecifier<'a> {
         let t = self.t;
@@ -632,7 +668,8 @@ impl<'s, 'a> Proj<'s, 'a> {
         out.iter()
             .map(|n| {
                 let v = t.call_helper("now", Some(t.targs(vec![self.gen_ty(&format!("__w_{n}"))])), vec![]);
-                t.var(t.gen(), VariableDeclarationKind::Const, t.bind(n, Place::GEN), None, Some(v), false)
+                // (by design: the slot bound again has no one place in the `.rx`)
+                t.var(t.key(Place::DESIGN), VariableDeclarationKind::Const, t.bind(n, Place::GEN), None, Some(v), false)
             })
             .collect()
     }
@@ -691,7 +728,8 @@ impl<'s, 'a> Proj<'s, 'a> {
                     let e = if ex(d) { "export " } else { "" };
                     let fields = params.iter().enumerate().map(|(i, n)| format!("declare {n}: {};", ptypes.get(i).and_then(|t| t.as_deref()).unwrap_or("any"))).collect::<Vec<_>>().join(" ");
                     out.push(t.raw_stmt(&format!("{e}class {name}$ extends Error {{ {fields} }}"), Place::GEN, None));
-                    let nm = self.bind(name, sp, &mut at);
+                    let np = self.name(name, sp, &mut at);
+                    let nm = t.bind(name, np);
                     let ps = self.params(params, ptypes, None, sp, &mut at);
                     let made = || t.raw(&format!("new {name}$()"), Place::GEN);
                     let f = match msg {
@@ -704,7 +742,8 @@ impl<'s, 'a> Proj<'s, 'a> {
                     };
                     let decl = t.var_decl(t.gen(), VariableDeclarationKind::Const, nm, None, Some(f), false);
                     out.push(t.exported(ex(d), t.gen(), Declaration::VariableDeclaration(t.boxed(decl))));
-                    out.push(t.raw_stmt(&format!("{e}type {name} = {name}$"), Place::GEN, None));
+                    // the type the class is known by: the declared name again, onto its leaf (as `type __w_x`)
+                    out.push(t.raw_stmt(&format!("{e}type {name} = {name}$"), Place::GEN, again(np).copy.map(|c| ((e.len() + 5) as u32, c))));
                 }
                 Decl::Context { name, ty, dflt, .. } => {
                     let nm = self.bind(name, sp, &mut at);
@@ -762,7 +801,9 @@ impl<'s, 'a> Proj<'s, 'a> {
                         out.push(t.exported(ex(d), t.gen(), Declaration::FunctionDeclaration(t.boxed(f))));
                         continue;
                     }
-                    let pn = self.bind(props, sp, &mut at);
+                    let pp = self.name(props, sp, &mut at);
+                    // (props the `.rx` destructures, `component Card({ title })`, are named by the loader: by design)
+                    let pn = t.bind(props, if pp.copy.is_none() { Place::DESIGN } else { pp });
                     let pt = match props_type {
                         // MO-10f: a field's row words (`data: pending fails(Error) T`) are `.rx`'s, not TypeScript's: the
                         // type is written without them, each piece between them mapped where it is
@@ -799,7 +840,8 @@ impl<'s, 'a> Proj<'s, 'a> {
                     out.push(t.exported(ex(d), t.gen(), Declaration::FunctionDeclaration(t.boxed(f))));
                 }
                 Decl::Action { name, params, ptypes, body, .. } | Decl::Server { name, params, ptypes, body, .. } => {
-                    let nm = self.bind(name, sp, &mut at);
+                    let np = self.name(name, sp, &mut at);
+                    let nm = t.bind(name, np);
                     let required = match d {
                         Decl::Action { required, .. } => *required,
                         _ => None,
@@ -821,7 +863,8 @@ impl<'s, 'a> Proj<'s, 'a> {
                     out.push(t.exported(ex(d), t.gen(), Declaration::FunctionDeclaration(t.boxed(f))));
                     if matches!(d, Decl::Server { .. }) {
                         // SF-6a, statically where the types are known
-                        let w = t.call_helper("wire", None, vec![t.id(name, Place::GEN), t.bool_(true)]);
+                        // (the declared name again, onto its leaf)
+                        let w = t.call_helper("wire", None, vec![t.id(name, again(np)), t.bool_(true)]);
                         out.push(t.expr_stmt(t.gen(), w));
                     }
                 }
@@ -909,8 +952,7 @@ impl<'s, 'a> Proj<'s, 'a> {
     /// `type __w_x = typeof x`: the declared name again, onto its leaf (placed by it, a node of its own).
     fn alias(&self, name: &str, declared: Place) -> St<'a> {
         let t = self.t;
-        let again = Place { copy: declared.copy.map(|c| crate::tsx::Copy { of: Of { node: Span { start: c.src, end: c.src + c.len }, found: false }, ..c }), ..Place::GEN };
-        let q = t.type_of(t.id_ref(name, again));
+        let q = t.type_of(t.id_ref(name, again(declared)));
         Statement::from(t.type_alias(t.gen(), t.bind(&format!("__w_{name}"), Place::GEN), q))
     }
 
@@ -977,7 +1019,14 @@ impl<'s, 'a> Proj<'s, 'a> {
                     (*n, p, p)
                 } else {
                     let a = self.name(&n.name, sp, &mut at);
-                    (*n, a, self.name(&n.alias, sp, &mut at))
+                    let mut b = self.name(&n.alias, sp, &mut at);
+                    // MO-11q: `Select$Root` is a member of `import * as Select`: a range onto the namespace's name
+                    if let (None, Some((head, _))) = (b.copy, n.alias.split_once('$')) {
+                        if let Some(h) = self.find(head, sp, sp.start as usize) {
+                            b = Place::atom(Span { start: h as u32, end: (h + head.len()) as u32 });
+                        }
+                    }
+                    (*n, a, b)
                 }
             })
             .collect();
@@ -1005,13 +1054,18 @@ impl<'s, 'a> Proj<'s, 'a> {
         if *reexport {
             // MO-6e: a re-export's names again, each onto the leaf its import maps it to; one a plain import binds as well
             // is written as it is
-            let again = |p: Place| Place { copy: p.copy.map(|c| crate::tsx::Copy { of: Of { node: Span { start: c.src, end: c.src + c.len }, found: false }, ..c }), ..Place::GEN };
+            let mut from = at;
             let specs: Vec<ExportSpecifier<'a>> = rest
                 .iter()
                 .map(|n| {
                     let mapped = parts.iter().find(|(m, _, _)| m.alias == n.alias);
                     let (lp, ep) = match mapped {
                         Some((_, a, b)) if n.name != "default" => (again(*a), again(*b)),
+                        // a name a plain import binds as well is mapped here, in the re-export's own text
+                        None if plain.contains(&n.alias) && n.name == n.alias => {
+                            let p = self.name(&n.name, sp, &mut from);
+                            (p, p)
+                        }
                         _ => (Place::GEN, Place::GEN),
                     };
                     let local = ModuleExportName::IdentifierName(t.name(&n.name, lp));
@@ -1192,14 +1246,16 @@ impl<'s, 'a> Proj<'s, 'a> {
                     let left = ForStatementLeft::new_variable_declaration(t.gen(), VariableDeclarationKind::Const, t.vec([d]), false, &t.b);
                     out.push(Statement::new_for_of_statement(t.gen(), false, left, v, t.block(ss), &t.b));
                 }
-                StmtKind::Try { body, catch_name, catch_classes, handler, fin, .. } => {
+                StmtKind::Try { body, catch_name, catch_classes, handler, fin, catch_at } => {
                     let b = self.stmts(body);
                     let h = handler.as_ref().map(|h| {
                         let mut hs = vec![];
                         if let Some(n) = catch_name {
-                            let cls = catch_classes.as_ref().map(|c| c.join(" | ")).unwrap_or("Error".into());
-                            let v = t.as_(t.gen(), t.id("__e", Place::GEN), self.gen_ty(&cls));
-                            hs.push(t.var(t.gen(), VariableDeclarationKind::Const, t.bind(n, Place::GEN), None, Some(v), false));
+                            let mut from = *catch_at as usize;
+                            let v = t.as_(t.gen(), t.id("__e", Place::GEN), self.classes(catch_classes, sp, &mut from));
+                            // the caught error's name where it is written (CP-8a, the parser's `catch_at`)
+                            let at = (*catch_at as usize).checked_sub(0).filter(|&a| a != 0 && self.src.get(a..a + n.len()) == Some(n.as_str()));
+                            hs.push(t.var(t.gen(), VariableDeclarationKind::Const, t.bind(n, Place::copy(n, at, Of { node: sp, found: false })), None, Some(v), false));
                         }
                         hs.extend(self.stmts(h));
                         let param = CatchParameter::new(t.gen(), BindingPattern::BindingIdentifier(t.boxed(t.bind("__e", Place::GEN))), None, &t.b);
@@ -1242,7 +1298,12 @@ impl<'s, 'a> Proj<'s, 'a> {
     /// The expression, and a range onto its `.rx` span.
     fn expr(&mut self, e: &Expr, imp: bool, me: Option<&str>) -> Ex<'a> {
         let x = self.expr_text(e, imp, me);
-        self.t.set_atom(x.span(), e.span);
+        if e.span.is_none() {
+            // a node the loader made has no span (CP-8a): its text is the compiler's, by design
+            self.t.set_design(x.span());
+        } else {
+            self.t.set_atom(x.span(), e.span);
+        }
         x
     }
     fn expr_text(&mut self, e: &Expr, imp: bool, me: Option<&str>) -> Ex<'a> {
@@ -1316,8 +1377,14 @@ impl<'s, 'a> Proj<'s, 'a> {
             ExprKind::Catch { e: x, name, classes, alt } => {
                 let v = go!(x);
                 let a = go!(alt);
-                let cls = classes.as_ref().map(|c| c.join(" | ")).unwrap_or("Error".into());
-                let p = t.param(t.bind(name.as_deref().unwrap_or("__e"), Place::GEN), false, Some(self.gen_ty(&cls)));
+                // the caught error's name and its classes, found in the expression's own text
+                let mut from = sp.start as usize;
+                let np = match name {
+                    Some(n) => self.name(n, sp, &mut from),
+                    None => Place::GEN,
+                };
+                let cls = self.classes(classes, sp, &mut from);
+                let p = t.param(t.bind(name.as_deref().unwrap_or("__e"), np), false, Some(cls));
                 let f = t.arrow(t.gen(), false, vec![p], a);
                 t.call_helper("caught", None, vec![v, f])
             }
@@ -1527,11 +1594,30 @@ impl<'s, 'a> Proj<'s, 'a> {
         if ms.is_empty() {
             return self.t.null();
         }
-        let mut kids = vec![];
-        for m in ms {
-            kids.extend(self.child(m));
-        }
+        let kids = self.children(ms.iter());
         self.t.fragment(kids)
+    }
+    /// Markup's children, each on a line of its own: white space with a line break, which JSX drops (a layout, for a
+    /// reader and for the line table, `line_table`).
+    fn children<'m>(&mut self, ms: impl Iterator<Item = &'m Markup>) -> Vec<JSXChild<'a>> {
+        self.depth += 1;
+        let mut out = vec![];
+        for m in ms {
+            for c in self.child(m) {
+                out.push(self.layout(self.depth));
+                out.push(c);
+            }
+        }
+        self.depth -= 1;
+        if !out.is_empty() {
+            out.push(self.layout(self.depth));
+        }
+        out
+    }
+    fn layout(&self, depth: usize) -> JSXChild<'a> {
+        let t = self.t;
+        let text = t.s(&format!("\n{}", "  ".repeat(depth + 1)));
+        JSXChild::new_text(t.gen(), text, Some(text.into()), &t.b)
     }
     fn region(&mut self, decls: &[Decl], view: &[Markup]) -> Ex<'a> {
         if decls.is_empty() {
@@ -1569,13 +1655,27 @@ impl<'s, 'a> Proj<'s, 'a> {
             }
             MarkupKind::El { tag, attrs, children } => {
                 if tag.is_empty() {
-                    let mut kids = vec![];
-                    for c in children {
-                        kids.extend(self.child(c));
-                    }
+                    let kids = self.children(children.iter());
                     return vec![self.frag_child(kids)];
                 }
-                let tag_at = (!sp.is_none() && sp.text(self.src)[1..].starts_with(tag.as_str())).then_some(sp.start as usize + 1);
+                let made = self.element_of(m, tag, attrs, children);
+                // markup the loader made (a render prop it forwards) has no span (CP-8a): the compiler's, by design
+                if sp.is_none() {
+                    for c in &made {
+                        t.set_design(c.span());
+                    }
+                }
+                made
+            }
+            _ => self.child_other(m),
+        }
+    }
+    fn element_of(&mut self, m: &Markup, tag: &str, attrs: &[Attr], children: &[Markup]) -> Vec<JSXChild<'a>> {
+        let t = self.t;
+        let sp = m.span;
+        {
+            {
+                let tag_at = (!sp.is_none() && sp.text(self.src)[1..].starts_with(tag)).then_some(sp.start as usize + 1);
                 let mut a: Vec<JSXAttributeItem<'a>> = vec![];
                 for at in attrs {
                     // 07 §4: a spread, as JSX's
@@ -1585,7 +1685,9 @@ impl<'s, 'a> Proj<'s, 'a> {
                         continue;
                     }
                     let name_at = (!at.span.is_none() && at.span.text(self.src) == at.name).then_some(at.span.start as usize);
-                    let name = self.attr_name(&at.name, Place::copy(&at.name, name_at, Of { node: at.span, found: false }));
+                    // (an attribute the loader adds has no span, CP-8a: the compiler's, by design)
+                    let np = if at.span.is_none() { Place::DESIGN } else { Place::copy(&at.name, name_at, Of { node: at.span, found: false }) };
+                    let name = self.attr_name(&at.name, np);
                     // MO-11t: a component given by name to a prop typed `View` is the component applied, which is what
                     // the library's type takes (an element) and what types its props (it is given none)
                     if let Some(n) = self.views.given(tag, &at.name, &at.e) {
@@ -1619,27 +1721,46 @@ impl<'s, 'a> Proj<'s, 'a> {
                     let held = t.call_helper("use", None, vec![t.raw(u, Place::copy(u, tag_at.map(|x| x + 4), Of { node: sp, found: false }))]);
                     return vec![self.contain(t.call(t.gen(), f, None, vec![Argument::from(held)]), Place::GEN)];
                 }
-                let tag_p = Place::copy(tag, tag_at, Of { node: sp, found: false });
+                let mut tag_p = Place::copy(tag, tag_at, Of { node: sp, found: false });
                 let close_at = self.src.get(..sp.end as usize).filter(|s| !sp.is_none() && s.ends_with(&format!("</{tag}>"))).map(|_| sp.end as usize - tag.len() - 1);
-                let close_p = Place::copy(tag, close_at, Of { node: sp, found: false });
+                let mut close_p = Place::copy(tag, close_at, Of { node: sp, found: false });
+                // MO-11q: a namespace's member, `Select.Root` in the `.rx`, is `Select$Root` after the loader — not the same
+                // text, so a range onto the member as written (an error on the tag, a prop it lacks, is placed there)
+                if tag_at.is_none() && tag.contains('$') && !sp.is_none() {
+                    let dotted = tag.replace('$', ".");
+                    let text = sp.text(self.src);
+                    if text[1..].starts_with(dotted.as_str()) {
+                        tag_p = Place::atom(Span { start: sp.start + 1, end: sp.start + 1 + dotted.len() as u32 });
+                    }
+                    if close_at.is_none() && text.ends_with(&format!("</{dotted}>")) {
+                        let at = sp.end - dotted.len() as u32 - 1;
+                        close_p = Place::atom(Span { start: at, end: at + dotted.len() as u32 });
+                    }
+                }
                 // MO-11k: named render props are attributes
                 let named: Vec<&Markup> = children.iter().filter(|c| matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
                 for v in &named {
                     let MarkupKind::Mview { prop: Some(p), params, decls, body } = &v.kind else { continue };
+                    // the prop's name where the render prop writes it
+                    let pp = self.name(p, v.span, &mut (v.span.start as usize));
                     let f = self.render_fn(params, v.span, decls, body);
                     let x = JSXAttributeValue::new_expression_container(t.gen(), JSXExpression::from(f), &t.b);
-                    a.push(JSXAttributeItem::new_attribute(t.gen(), self.attr_name(p, Place::GEN), Some(x), &t.b));
+                    a.push(JSXAttributeItem::new_attribute(t.gen(), self.attr_name(p, pp), Some(x), &t.b));
                 }
                 let kids: Vec<&Markup> = children.iter().filter(|c| !matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
                 if kids.is_empty() {
                     return vec![self.element_child(tag, tag_p, a, None)];
                 }
-                let mut cs = vec![];
-                for c in kids {
-                    cs.extend(self.child(c));
-                }
+                let cs = self.children(kids.into_iter());
                 vec![self.element_child(tag, tag_p, a, Some((cs, close_p)))]
             }
+        }
+    }
+    fn child_other(&mut self, m: &Markup) -> Vec<JSXChild<'a>> {
+        let t = self.t;
+        let sp = m.span;
+        match &m.kind {
+            MarkupKind::Text(_) | MarkupKind::Style(_) | MarkupKind::Read(_) | MarkupKind::El { .. } => unreachable!(),
             MarkupKind::Mif { c, t: th, t_decls, f, f_decls } => {
                 let v = self.expr(c, false, None);
                 let a = self.region(t_decls, th);
@@ -1682,8 +1803,14 @@ impl<'s, 'a> Proj<'s, 'a> {
                 out
             }
             MarkupKind::Errored { fallback, decls, body, err_name, classes } => {
-                let cls = classes.as_ref().map(|c| c.join(" | ")).unwrap_or("Error".into());
-                let p = t.param(t.bind(err_name.as_deref().unwrap_or("__err"), Place::GEN), false, Some(self.gen_ty(&cls)));
+                // the error's name and its classes where the `errored` writes them
+                let mut from = sp.start as usize;
+                let np = match err_name {
+                    Some(n) => self.name(n, sp, &mut from),
+                    None => Place::GEN,
+                };
+                let cls = self.classes(classes, sp, &mut from);
+                let p = t.param(t.bind(err_name.as_deref().unwrap_or("__err"), np), false, Some(cls));
                 let fb = self.markup(fallback);
                 let f = t.arrow(t.gen(), false, vec![p], fb);
                 let none = Expression::new_ts_non_null_expression(t.gen(), t.null(), &t.b);

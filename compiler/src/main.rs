@@ -207,6 +207,15 @@ fn projection_json(j: &mut Json, set: &reactivescript::modules::ModuleSet, prelu
         j.end();
         j.f_int("unverified", bad);
         j.f_int("drift", p.drift);
+        j.key("generated");
+        j.arr();
+        for (g, n) in &p.generated {
+            j.arr();
+            j.int(g);
+            j.int(n);
+            j.end();
+        }
+        j.end();
         j.f_int("names", n);
         j.f_int("ambiguous", amb);
         j.f_int("own_ambiguous", own);

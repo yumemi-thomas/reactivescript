@@ -73,9 +73,14 @@ pub struct Place {
     pub atom: Option<RxSpan>,
     /// the node's printed text is raw (`raw`, `raw_type`): its twin in the parse is whatever the text is
     pub raw: bool,
+    /// helper text the projection writes on purpose with no place in the `.rx` (the prelude's imports, the entry's mount, a
+    /// slot bound again after an `await`): listed as such (`Printed::generated`), so a check of the names in a projection
+    /// tells it from a name left unmapped
+    pub design: bool,
 }
 impl Place {
-    pub const GEN: Place = Place { copy: None, atom: None, raw: false };
+    pub const GEN: Place = Place { copy: None, atom: None, raw: false, design: false };
+    pub const DESIGN: Place = Place { copy: None, atom: None, raw: false, design: true };
     pub fn atom(sp: RxSpan) -> Place {
         Place { atom: (!sp.is_none()).then_some(sp), ..Place::GEN }
     }
@@ -127,6 +132,14 @@ impl<'a> Tsx<'a> {
                 None => p.atom = Some(sp),
                 Some(a) if a != sp => self.atoms.borrow_mut().push((k, sp)),
                 Some(_) => {}
+            }
+        }
+    }
+    /// Marks a node already built as written by design with no place in the `.rx` (`Place::design`).
+    pub fn set_design(&self, node: Span) {
+        if node.start % 3 == 0 {
+            if let Some(p) = self.places.borrow_mut().get_mut((node.start / 3) as usize) {
+                p.design = true;
             }
         }
     }
@@ -406,7 +419,7 @@ impl<'a> Tsx<'a> {
         // each node's printed extent, from a parse of the print walked beside the tree built
         let raw: Vec<bool> = places.iter().map(|p| p.raw).collect();
         let (ext, wrap, drift) = extents(self.alloc, &program, &code, &raw);
-        let mut out = Printed { code: String::new(), mappings: vec![], of: vec![], ranges: vec![], drift, starts_off: 0 };
+        let mut out = Printed { code: String::new(), mappings: vec![], of: vec![], ranges: vec![], drift, starts_off: 0, generated: vec![] };
         let start_of = |k: usize| -> Option<u32> {
             if starts[k] != u32::MAX {
                 Some(starts[k])
@@ -426,6 +439,9 @@ impl<'a> Tsx<'a> {
                 if e.start != *s {
                     out.starts_off += 1;
                 }
+            }
+            if let (true, Some(e)) = (p.design, ext[k]) {
+                out.generated.push((e.start, e.end - e.start));
             }
             if let Some(a) = p.atom {
                 let e = ext[k].or_else(|| start_of(k).map(|s| Span::new(s, s)));
@@ -468,6 +484,8 @@ pub struct Printed {
     pub drift: usize,
     /// nodes whose start the printer's map and the parse disagree on
     pub starts_off: usize,
+    /// `(start, length)` of the helper text written by design with no place in the `.rx` (`Place::design`)
+    pub generated: Vec<(u32, u32)>,
 }
 
 /// The nodes of a program in the visitor's order: their type and span, `raw` ones whole.
