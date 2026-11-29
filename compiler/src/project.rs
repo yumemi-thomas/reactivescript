@@ -181,13 +181,14 @@ pub fn names_misplaced(p: &Projected, prog: &Program, src: &str) -> NameCheck {
     let mut placed: HashSet<(u32, u32, u32)> = HashSet::new();
     // CP-8a: a found name is in a leaf of its node (`Program::names`), and every own leaf of a node that holds a word the
     // projection found for that node is where one of them was placed (a name put on a later leaf leaves its own unmapped)
-    let nodes_ = &nodes;
-    let own = |of: Span| prog.names.iter().filter(move |l| of.start <= l.start && l.end <= of.end && !in_child(nodes_, of, l.start, l.end));
+    // (each node's own leaves once: `Program::names` is sorted by start, so a node's are a run of it — scanning every leaf
+    // for every mapping made `rxc project` quadratic in the module, 3.6 s on 43,805 lines)
+    let mut owns: HashMap<(u32, u32), Vec<Span>> = HashMap::new();
     let mut words: HashMap<(u32, u32), Vec<(String, Mapping)>> = HashMap::new();
     for (m, &Of { node: of, found }) in p.mappings.iter().zip(&p.of) {
         let (a, b) = (m.src, m.src + m.len);
         let inside = !of.is_none() && of.start <= a && b <= of.end;
-        let in_leaf = !found || own(of).any(|l| l.start <= a && b <= l.end);
+        let in_leaf = !found || own(&mut owns, prog, &nodes, of).iter().any(|l| l.start <= a && b <= l.end);
         if !inside || !in_leaf || in_child(&nodes, of, a, b) || (found && !placed.insert((of.start, of.end, a))) {
             out.misplaced.push(*m);
         }
@@ -208,13 +209,21 @@ pub fn names_misplaced(p: &Projected, prog: &Program, src: &str) -> NameCheck {
     for ((s, e), ws) in &words {
         let of = Span { start: *s, end: *e };
         // a name is a whole leaf: each own leaf that is the same name is one the projection placed a name on
-        for (w, m) in ws.iter().filter(|(_, m)| own(of).any(|l| l.start == m.src && l.end == m.src + m.len)) {
-            if let Some(l) = own(of).find(|l| l.text(src) == w && !ws.iter().any(|(_, x)| x.src == l.start)) {
+        let leaves = own(&mut owns, prog, &nodes, of);
+        for (w, m) in ws.iter().filter(|(_, m)| leaves.iter().any(|l| l.start == m.src && l.end == m.src + m.len)) {
+            if let Some(l) = leaves.iter().find(|l| l.text(src) == w && !ws.iter().any(|(_, x)| x.src == l.start)) {
                 out.misplaced.push(Mapping { gen: m.gen, src: l.start, len: m.len });
             }
         }
     }
     out
+}
+/// The leaves of `of` that are its own (in no node within it), once per node.
+fn own<'c>(cache: &'c mut HashMap<(u32, u32), Vec<Span>>, prog: &Program, nodes: &[Span], of: Span) -> &'c [Span] {
+    cache.entry((of.start, of.end)).or_insert_with(|| {
+        let lo = prog.names.partition_point(|l| l.start < of.start);
+        prog.names[lo..].iter().take_while(|l| l.start <= of.end).filter(|l| l.end <= of.end && !in_child(nodes, of, l.start, l.end)).copied().collect()
+    })
 }
 /// Every span of a program's syntax tree (`spans::walk`), sorted by start, the longest first.
 fn tree_nodes(prog: &Program) -> Vec<Span> {
