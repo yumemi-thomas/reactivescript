@@ -3726,7 +3726,8 @@ class Checker {
               }
               this.markup([...m.children.filter(x => !apart.has(x)), ...this.throughChildren(m, s, env), ...values.values()], new Env(env, kids));
               if (s.factory && !this.expanding.markup.has(s)) { this.expanding.markup.add(s); this.markup(this.factoryTree(s, m.line), new Env(s.factory.env, kids)); this.expanding.markup.delete(s); }   // MO-11f: named where the factory was called
-            } else { const at = this.region(env.region, "children", { name: m.tag }); at.opaque = true; if (env.region.component) this.opaqueKids.push({ kids: at, comp: env.region.component }); this.markup(m.children, new Env(env, at)); }   // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known either: the mistake is said once, at the tag or the import
+            } else if (!standin && head?.kind === "import") this.markup(m.children, env);   // an undeclared JS component: the program means it, its declaration is missing — its children are checked as under a component that provides nothing, as a draft declaration with no word says
+            else { const at = this.region(env.region, "children", { name: m.tag }); at.opaque = true; if (env.region.component) this.opaqueKids.push({ kids: at, comp: env.region.component }); this.markup(m.children, new Env(env, at)); }   // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known either: the mistake is said once, at the tag or the import
             break;
           }
           { const c = this.shows(m.tag, env); if (c) { this.showView(m, c.comp, c.view, env); break; } }

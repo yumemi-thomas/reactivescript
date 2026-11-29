@@ -250,7 +250,7 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   reported with the first.
 
   *Beneath a component that is not known (2026-11-29, ref/mutants M1, M2).*
-  What a stand-in component — or a tag that names no component, which is
+  What a stand-in component — or a tag bound to no component, which is
   `UNKNOWN_COMPONENT` once — provides, catches and renders is not known, so
   nothing beneath it is said to escape it: its children are checked in a
   region that discharges every failure and provides every context (they
@@ -263,7 +263,15 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   from `""`), so the host view's nesting is not `NESTED_NOT_RENDERED` (M1).
   The children are still checked — a read, a write, an `UNBOUND` beneath it
   is reported as anywhere — only what the unknown component would have
-  supplied is not asked. `ref/mutants/findings.json` M1, M2 (both checkers;
+  supplied is not asked. A JS import used as a component with no
+  declaration (`UNKNOWN_COMPONENT`, which says where its declaration goes)
+  is not such a component: the program means it, and its children are
+  checked as under a component that provides nothing — what the draft
+  declaration `rx-declare` writes for it says too, so the draft refuses
+  nothing the bare import is accepted for (MO-8l; `bench/generated.mjs`
+  found 12 uses of `query-forward`, `query-mutation` and
+  `cover-wardic-gestures` that the first cut, which made it opaque too,
+  refused only with the draft). `ref/mutants/findings.json` M1, M2 (both checkers;
   each fails on the checkers before this paragraph); `ref/mutants`'s list
   of failures is empty. *Not covered:* a stand-in's type is `any` to the
   checker as to TypeScript, so what the importer does with it is checked
@@ -911,7 +919,18 @@ export component Search(props: { start: boolean, q: string }) {
      (a value written to a path, the callback's result, an argument of the
      draft's own method), and what an operator makes a primitive of. A local
      bound to a read is a copy, so its paths are not written
-     (`WRITE_TO_NON_SOURCE`).
+     (`WRITE_TO_NON_SOURCE`). *Kept (revisited 2026-11-29):* `let t =
+     d.items.find(…); t.done := true` stays refused — its message gives the
+     two forms that write the place (`let i = d.items.findIndex(…);
+     d.items[i].done := …`, and `for (const t of d.items) { if (…) { t.done
+     := … } }`). Accepting it would make a `let` bound to a draft's read a
+     place, as a loop's turn is, and not a copy: the checker would hold such
+     a local to rule 1 (no closure names it), refuse its reassignment (a
+     local written `:=` later is no place), and both emitters would stop
+     copying it and copy each read of it instead — the copy rule's one
+     guarantee (no value `.rx` holds outlives the callback as the library's
+     object) proven per local where it is now true by construction, for a
+     shape the two forms above already write.
   3. *The function that hands it is called by its own name, with the callback
      written in the call.* That name is not passed, stored or renamed; a
      result holding one is read a part at a time. The argument is a closure

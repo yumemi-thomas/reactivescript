@@ -10129,10 +10129,14 @@ impl<'a> Checker<'a> {
                                 self.apply_tree(v, m.line, kenv);
                             }
                             self.apply_factory(s.unwrap(), kids, m.line);
+                        } else if !standin && self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|h| self.syms[h].kind == SymKind::Import) {
+                            // an undeclared JS component: the program means it, its declaration is missing — its children
+                            // are checked as under a component that provides nothing, as a draft declaration with no word says
+                            self.markup(children, env, false);
                         } else {
-                            // MO-6g (ref/mutants M2): what a component that is not known provides and catches is not known
-                            // either — its children are checked in a region that discharges every failure and provides
-                            // every context, so the mistake is said once, at the tag or the import
+                            // MO-6g (ref/mutants M2): what a component that is not known — a stand-in, or a tag bound to no
+                            // component — provides and catches is not known either: its children are checked in a region
+                            // that discharges every failure and provides every context, so the mistake is said once
                             let at = self.region(Some(region), "children", false, Some(tag.clone()));
                             self.regions[at].opaque = true;
                             if let Some(c) = self.regions[region].component {

@@ -23,6 +23,20 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   `x.a.b := v` mutates in place and notifies `(x.a, b)`; readers of `x`
   alone are not notified. Several path writes in one imperative run are one
   change (W-3).
+
+  *One identity across writes — kept (revisited 2026-11-29).* A structured
+  source is one object for its life: a path write changes what it holds,
+  and a root write with an equal-by-paths value keeps it. A library that
+  sees change by identity (TanStack Table's `data`, a Select comparing its
+  options) is given a fresh list where it is called, `data: [...rows]`
+  (guide/libraries.md, *A store has one identity*). Not closed: a fresh
+  identity on each write is a root replacement, which notifies every reader
+  of the root and gives up ST-2's per-key tracking — the reason a
+  structured value is a store; and which libraries compare identity is
+  each library's own rule, not the language's to enforce (08 CN-8). The
+  benchmark's red for it (Kobalte's Select reading a store row in an
+  effect callback, which Solid's development build warns of) left with
+  Kobalte's tasks (23395991).
 - **ST-2b (Equation results).** A structured equation result is compared per
   path with its previous value (E-6): equal → cut, keep old identity;
   otherwise the root changed. With a key (ST-4) the result is reconciled
