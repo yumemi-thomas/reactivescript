@@ -49,10 +49,10 @@ Bins:
 | `ASYNC_OUTSIDE_LOADING_BOUNDARY`  | S/R | H: a pending reader with no armed boundary on its path; S only in a client-only build, for a first load (08 CN-3d) |
 | `EFFECT_WRITES_OWN_SOURCE`        | S   | C-3: an error (ruled 2026-10-23), over the apply's run — its statements, an action of the module, a closure it calls, a store's setter (2026-11-29); closures the apply creates and does not call are exempt. C-3b (2026-11-29): effects that feed each other, the cycle named |
 | `EFFECT_RELAY_TEAR`               | –   | advisory (below): C-3a, an apply's own write of a source declared beside the effect, computed from reactive values |
-| `ASYNC_WATERFALL`                 | S   | R-pending: `await` whose inputs depend on another `await`          |
+| `ASYNC_WATERFALL`                 | –   | advisory (below): an `await` of a question that reads nothing another `await` answered |
 | `SILENT_HOLD` (structural form)   | S/R | H-9: a write whose cone contains no probe; timing form stays R     |
-| `HUGE_FAN_IN`, `WIDE_SCOPE_DEPS`  | S   | counts on the static graph                                         |
-| `HUGE_FAN_OUT`                    | S/R | static within module                                               |
+| `HUGE_FAN_IN`, `WIDE_SCOPE_DEPS`  | –   | advisory (below), not built: counts on the static graph           |
+| `HUGE_FAN_OUT`                    | –   | advisory (below), not built                                        |
 | `DYNAMIC_ASYNC_COMPONENT`         | S   | R-pending on a component-typed value                               |
 | `LONG_HOLD`                       | R   | timing                                                             |
 | `FALLBACK_FLASH`                  | R   | timing                                                             |
@@ -171,9 +171,9 @@ two are compared as the diagnostics are. Since 2026-11-29 the editor shows
 it too: `rxc serve`'s `analyze` answers an `advice` list beside its
 `diagnostics` (the native binary and the WebAssembly build alike), and the
 language server publishes each as information (LSP severity 3), on its
-statement, never as an error; rx-tsc reads the diagnostics only, so advice
-fails no run there either (`tooling/rx-language-server/test/run.js`, whose check
-fails on the server before this change). `ASYNC_WATERFALL`: in one
+statement, never as an error (`tooling/rx-language-server/test/run.js`,
+whose check fails on the server before this change); rx-tsc prints it as a
+warning, and fails no run on it unless the project asks (below). `ASYNC_WATERFALL`: in one
 imperative run, an `await` of a question written after another's,
 reading nothing bound since that one — the second waits for the first
 for nothing; ask both and await them together, or make each an equation,
@@ -233,8 +233,8 @@ typed the same), so an error would refuse correct programs on a type's
 word. Both now reach a CI as warnings, and one that wants them refused
 says so.
 
-Under CN-1a there is no warning tier, so an S row is a compile error or it
-is not a diagnostic. `ASYNC_WATERFALL`, `HUGE_FAN_IN`, `HUGE_FAN_OUT`,
+Under CN-1a no diagnostic is a warning (advice is, where a surface prints
+it, above), so an S row is a compile error or it is not a diagnostic. `ASYNC_WATERFALL`, `HUGE_FAN_IN`, `HUGE_FAN_OUT`,
 `WIDE_SCOPE_DEPS`, `SILENT_HOLD` (structural) and `UNTRACKED_ASYNC_HANDLER` (structural half) are **not errors** — they
 are performance and shape advice about correct programs — and move to a
 separate advisory tool that reads the same static graph and never fails a

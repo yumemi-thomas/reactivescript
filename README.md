@@ -22,7 +22,14 @@ them things the compiler refuses, the way Rust refuses a borrow, so the
 program that runs is one where those mistakes cannot happen
 ([spec/08](spec/08-constraints.md), [spec/99](spec/99-diagnostics.md)).
 
-The checks are static: none of them becomes a run-time check. A `.rx`
+The checks are static, and no static check is replaced by a run-time one
+([spec/08](spec/08-constraints.md) CN-3b). Where only a run can know, a
+development build adds two of its own beside Solid's: a keyed list given two
+rows with one key that a run computed is named on the console (`DUPLICATE_KEY`'s
+data half, [spec/06](spec/06-stores.md) ST-4d), and a value lent to a
+JavaScript function refuses to be changed (MO-10i); a production build has
+neither. A JavaScript component's callbacks are the library's to call, and
+Solid's own run-time checks are the backstop there. A `.rx`
 program compiles to ordinary Solid 2.0 code over a small runtime of Solid's
 own primitives ([spec/11](spec/11-compiler.md)). In three places a rule is
 kept by construction instead of by refusal, and there the compiled code does

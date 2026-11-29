@@ -13,13 +13,17 @@ runtime check.
 ## CN-1 — Severity
 
 - **CN-1a (Errors only).** Bins U (unwritable) and S (static) in
-  `99-diagnostics.md` are compile errors. There is no warning tier. Bin R
+  `99-diagnostics.md` are compile errors: no diagnostic is a warning. Bin R
   is not a constraint: it is the runtime's attribution report (timing,
   holds, waterfalls) and never fails a build. (Ruled 2026-10-22.) Advice
   about a correct program (99, the advisory rows) is neither: the checker
-  lists it apart from its diagnostics (`advice`), it is printed, and it
-  never fails a check or a build (2026-11-22: `ASYNC_WATERFALL` over an
-  imperative run is the first).
+  lists it apart from its diagnostics (`advice`), and every surface says it
+  — `rxc check` as `advice`, the language server as information, `rx-tsc`
+  as a `warning` after the errors (since 2026-11-29, 99) — and it fails no
+  check and no build unless the project asks (`--rx-fail-on-advice`)
+  (2026-11-22: `ASYNC_WATERFALL` over an imperative run is the first). The
+  only warnings are advice's; read again 2026-11-29 (the final review, F8:
+  this rule said "there is no warning tier" after rx-tsc had one).
 - **CN-1b (Diagnostics keep Solid's names).** A static error carries the
   code the dev runtime would have raised for the same shape, so a reader
   who knows one knows the other.
@@ -34,7 +38,7 @@ runtime check.
 | no instantaneous cycle | C-1 | the static input graph (CN-3) |
 | a reactive value never escapes its region; a closure capturing a region-local name does not outlive the region | O-1..O-5, SC-3 | escape analysis over closures: a region is a lifetime |
 | a value parameter given a reactive argument | E-10 | static |
-| an unkeyed `for` over records whose values change | ST-4b | static shape check |
+| an unkeyed `for` over records an own `map` makes anew (not over a question's answer, ruled 2026-11-29) | ST-4b | static shape check |
 | exported rows: a component's props and an exported equation carry their rows in their types | RG-4, R-14 | emitted in `.d.rx`; checked at the import (CN-4) |
 | every failure a reader can see is discharged above it; an action catches what its body can fail with | R-f-5, R-f-6 | the `fails` row over the static application tree (CN-6) |
 | a value that must stay where the checker can see what is done with it: a prop typed with held fields, a JS result with a `ref` part that waits or fails, a library's draft, a primitive's instance (a JS result's held plain fields, a `renders` value and a value that carries components, `renders(later)`, were three more until 2026-11-23, 09 MO-8r) | 09 MO-10f, MO-10l, MO-10i; E-10, E-5a | rules on where a name is written, "may hold" by mention, and a closed set of operations for each kind (CN-7); names are followed through what is written, nothing about JS is inferred |
@@ -60,6 +64,17 @@ runtime check.
   the runtime's existing checks (the disposed-read error, the cycle error)
   are the backstop there. The compiler never replaces a failed static
   check inside `.rx` with a runtime check; the two have disjoint domains.
+  Where only a run can know — JavaScript's code, data a run computes — a
+  development build adds reports of its own beside Solid's, none of them
+  standing in for a static check: a value lent to a JS fn refuses to be
+  changed (`__rt.lend`, `__rt.lendState`, 09 MO-10i), and a keyed list
+  given two rows with one key that a run computed is named on the console
+  (`DUPLICATE_KEY`'s data half, 06 ST-4d); a production build has
+  neither (read again 2026-11-29, the final review, F8: the README said no
+  check becomes a run-time one). A JS component's callback prop is the
+  library's to call (09 MO-10g, 2026-11-29: a handler unless its type
+  answers a value or the declaration says `pure`), so a write there in an
+  owned scope is Solid's own run-time error.
 - **CN-3c (Pending is not a constraint).** A reader whose expression
   carries `pending` need not be under a `loading` region: with SSR the
   held mount is the correct behaviour and only an SPA would want to know.
