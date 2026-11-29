@@ -26,7 +26,8 @@ use oxc_ast::builder::AstBuilder;
 use oxc_ast::{AstKind, AstType};
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType, Span};
-use std::cell::RefCell;
+use rustc_hash::FxHashMap;
+use std::cell::{Cell, RefCell};
 
 /// One mapping: `len` bytes at `gen` in the projection are the same text as `len` bytes at `src` in the `.rx`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,6 +89,10 @@ impl Place {
     pub fn copy(text: &str, src: Option<usize>, of: Of) -> Place {
         Place { copy: src.map(|s| Copy { lead: 0, src: s as u32, len: text.len() as u32, of }), ..Place::GEN }
     }
+    /// Nothing of the `.rx`: a helper (kept for no node).
+    fn is_gen(&self) -> bool {
+        self.copy.is_none() && self.atom.is_none() && !self.raw && !self.design
+    }
     pub fn with_atom(mut self, sp: RxSpan) -> Place {
         if !sp.is_none() {
             self.atom = Some(sp);
@@ -96,11 +101,13 @@ impl Place {
     }
 }
 
-/// The builder: oxc's, and the places of the nodes built so far.
+/// The builder: oxc's, and the places of the nodes built so far — of those that are something of the `.rx` (most nodes
+/// are helpers, and keep nothing but their key).
 pub struct Tsx<'a> {
     pub b: AstBuilder<'a>,
     alloc: &'a Allocator,
-    places: RefCell<Vec<Place>>,
+    next: Cell<u32>,
+    places: RefCell<FxHashMap<u32, Place>>,
     /// copies inside one raw node's text (a props type written in pieces): `(key, offset in its text, copy)`
     pieces: RefCell<Vec<(u32, u32, Copy)>>,
     /// a node's ranges after its first (`latest x` is `x`'s node, written for both)
@@ -109,17 +116,22 @@ pub struct Tsx<'a> {
 
 impl<'a> Tsx<'a> {
     pub fn new(alloc: &'a Allocator) -> Self {
-        Tsx { b: AstBuilder::new(alloc), alloc, places: RefCell::new(vec![]), pieces: RefCell::new(vec![]), atoms: RefCell::new(vec![]) }
+        Tsx { b: AstBuilder::new(alloc), alloc, next: Cell::new(0), places: RefCell::new(FxHashMap::default()), pieces: RefCell::new(vec![]), atoms: RefCell::new(vec![]) }
     }
     /// A span of its own for a node that is `p`.
     pub fn key(&self, p: Place) -> Span {
-        let mut ps = self.places.borrow_mut();
-        let k = ps.len() as u32;
-        ps.push(p);
+        let k = self.next.get();
+        self.next.set(k + 1);
+        if !p.is_gen() {
+            self.places.borrow_mut().insert(k, p);
+        }
         Span::new(3 * k, 3 * k + 2)
     }
+    /// The projection's own node: a key, empty, so the printer's map has no token for it (most nodes are helpers; a range
+    /// added to one later, `set_atom`, is read from the walk, which reads every node).
     pub fn gen(&self) -> Span {
-        self.key(Place::GEN)
+        let s = self.key(Place::GEN);
+        Span::new(s.start, s.start)
     }
     /// Adds a range onto `sp` to a node already built (what an expression is written as; a node written for two, both).
     pub fn set_atom(&self, node: Span, sp: RxSpan) {
@@ -127,7 +139,9 @@ impl<'a> Tsx<'a> {
             return;
         }
         let k = node.start / 3;
-        if let Some(p) = self.places.borrow_mut().get_mut(k as usize) {
+        {
+            let mut ps = self.places.borrow_mut();
+            let p = ps.entry(k).or_insert(Place::GEN);
             match p.atom {
                 None => p.atom = Some(sp),
                 Some(a) if a != sp => self.atoms.borrow_mut().push((k, sp)),
@@ -138,9 +152,7 @@ impl<'a> Tsx<'a> {
     /// Marks a node already built as written by design with no place in the `.rx` (`Place::design`).
     pub fn set_design(&self, node: Span) {
         if node.start % 3 == 0 {
-            if let Some(p) = self.places.borrow_mut().get_mut((node.start / 3) as usize) {
-                p.design = true;
-            }
+            self.places.borrow_mut().entry(node.start / 3).or_insert(Place::GEN).design = true;
         }
     }
     pub fn s(&self, x: &str) -> &'a str {
@@ -302,10 +314,13 @@ impl<'a> Tsx<'a> {
                     ChainElement::PrivateFieldExpression(x) => Expression::PrivateFieldExpression(x),
                 };
                 // the chain's range is the link's it held
-                let (from, to) = ((c.span.start / 3) as usize, (x.span().start / 3) as usize);
+                let (from, to) = (c.span.start / 3, x.span().start / 3);
                 let mut ps = self.places.borrow_mut();
-                if let (Some(a), true) = (ps.get(from).and_then(|p| p.atom), ps.get(to).is_some_and(|p| p.atom.is_none())) {
-                    ps[to].atom = Some(a);
+                if let Some(a) = ps.get(&from).and_then(|p| p.atom) {
+                    let p = ps.entry(to).or_insert(Place::GEN);
+                    if p.atom.is_none() {
+                        p.atom = Some(a);
+                    }
                 }
                 (x, true)
             }
@@ -387,7 +402,7 @@ impl<'a> Tsx<'a> {
     // ---- printing ----
     /// The program of `body`, printed, with its mappings and ranges.
     pub fn print(&self, body: Vec<Statement<'a>>) -> Printed {
-        let n = self.places.borrow().len() as u32;
+        let n = self.next.get();
         let source_text = self.s(&" ".repeat(3 * n as usize + 3));
         let program = Program::new(Span::new(0, 3 * n + 2), SourceType::tsx(), source_text, self.vec([]), None, self.vec([]), self.vec(body), &self.b);
         let options = oxc_codegen::CodegenOptions {
@@ -400,8 +415,10 @@ impl<'a> Tsx<'a> {
         let printed = oxc_codegen::Codegen::new().with_options(options).build(&program);
         let code = printed.code;
         let places = self.places.borrow();
+        let mut keys: Vec<u32> = places.keys().copied().collect();
+        keys.sort_unstable();
         // where each node's text starts, from the printer's map
-        let mut starts: Vec<u32> = vec![u32::MAX; places.len()];
+        let mut starts: FxHashMap<u32, u32> = FxHashMap::default();
         if let Some(map) = &printed.map {
             let mut at = Cursor::new(&code);
             for t in map.get_tokens() {
@@ -410,59 +427,53 @@ impl<'a> Tsx<'a> {
                     continue;
                 }
                 let Some(g) = at.seek(t.get_dst_line(), t.get_dst_col()) else { continue };
-                let k = (col / 3) as usize;
-                if k < starts.len() && starts[k] == u32::MAX {
-                    starts[k] = g;
+                let k = col / 3;
+                if places.contains_key(&k) {
+                    starts.entry(k).or_insert(g);
                 }
             }
         }
         // each node's printed extent, from a parse of the print walked beside the tree built
-        let raw: Vec<bool> = places.iter().map(|p| p.raw).collect();
-        let (ext, wrap, drift) = extents(self.alloc, &program, &code, &raw);
+        let (ext, wrap, drift) = extents(&program, &code, &places);
         let mut out = Printed { code: String::new(), mappings: vec![], of: vec![], ranges: vec![], drift, starts_off: 0, generated: vec![] };
-        let start_of = |k: usize| -> Option<u32> {
-            if starts[k] != u32::MAX {
-                Some(starts[k])
-            } else {
-                ext[k].map(|e| e.start)
-            }
-        };
-        for (k, p) in places.iter().enumerate() {
+        let start_of = |k: u32| -> Option<u32> { starts.get(&k).copied().or_else(|| ext.get(&k).map(|e| e.start)) };
+        for &k in &keys {
+            let p = &places[&k];
             if let Some(c) = p.copy {
                 if let Some(s) = start_of(k) {
                     out.mappings.push(Mapping { gen: s.saturating_sub(c.lead), src: c.src, len: c.len });
                     out.of.push(c.of);
                 }
             }
-            if let (Some(e), Some(s)) = (ext[k], starts.get(k).filter(|&&s| s != u32::MAX)) {
+            if let (Some(e), Some(s)) = (ext.get(&k), starts.get(&k)) {
                 // the printer's map and the parse agree on where a node starts (a parenthesis aside)
                 if e.start != *s {
                     out.starts_off += 1;
                 }
             }
-            if let (true, Some(e)) = (p.design, ext[k]) {
+            if let (true, Some(e)) = (p.design, ext.get(&k)) {
                 out.generated.push((e.start, e.end - e.start));
             }
             if let Some(a) = p.atom {
-                let e = ext[k].or_else(|| start_of(k).map(|s| Span::new(s, s)));
+                let e = ext.get(&k).copied().or_else(|| start_of(k).map(|s| Span::new(s, s)));
                 if let Some(e) = e.filter(|e| e.end > e.start) {
                     out.ranges.push(Range { gen: e.start, glen: e.end - e.start, src: a.start, len: a.end - a.start });
-                    if let Some(w) = wrap[k] {
+                    if let Some(w) = wrap.get(&k) {
                         out.ranges.push(Range { gen: w.start, glen: w.end - w.start, src: a.start, len: a.end - a.start });
                     }
                 }
             }
         }
         for &(k, a) in self.atoms.borrow().iter() {
-            if let Some(e) = ext[k as usize].filter(|e| e.end > e.start) {
+            if let Some(e) = ext.get(&k).filter(|e| e.end > e.start) {
                 out.ranges.push(Range { gen: e.start, glen: e.end - e.start, src: a.start, len: a.end - a.start });
-                if let Some(w) = wrap[k as usize] {
+                if let Some(w) = wrap.get(&k) {
                     out.ranges.push(Range { gen: w.start, glen: w.end - w.start, src: a.start, len: a.end - a.start });
                 }
             }
         }
         for &(k, o, c) in self.pieces.borrow().iter() {
-            if let Some(s) = start_of(k as usize) {
+            if let Some(s) = start_of(k) {
                 out.mappings.push(Mapping { gen: s + o, src: c.src, len: c.len });
                 out.of.push(c.of);
             }
@@ -516,12 +527,13 @@ impl<'a> Visit<'a> for Walk<'_> {
 
 /// For each node built (by key): its printed extent, and the parentheses the printer put around it; and how many nodes
 /// the two walks did not agree on.
-fn extents<'a>(alloc: &'a Allocator, built: &Program<'a>, code: &str, raw: &[bool]) -> (Vec<Option<Span>>, Vec<Option<Span>>, usize) {
-    let n = raw.len();
-    let mut ext = vec![None; n];
-    let mut wrap = vec![None; n];
-    let code = alloc.alloc_str(code);
-    let parsed = oxc_parser::Parser::new(alloc, code, SourceType::tsx()).with_options(oxc_parser::ParseOptions { preserve_parens: true, ..Default::default() }).parse();
+type Spans = FxHashMap<u32, Span>;
+fn extents<'a>(built: &Program<'a>, code: &str, places: &FxHashMap<u32, Place>) -> (Spans, Spans, usize) {
+    let mut ext = Spans::default();
+    let mut wrap = Spans::default();
+    // (an arena of its own, dropped with the parse once its positions are read)
+    let alloc = Allocator::default();
+    let parsed = oxc_parser::Parser::new(&alloc, code, SourceType::tsx()).with_options(oxc_parser::ParseOptions { preserve_parens: true, ..Default::default() }).parse();
     // (a print the parser recovers from is walked: TypeScript reads it so too, `await` in a function that is not async)
     if parsed.panicked || !parsed.diagnostics.is_empty() && std::env::var_os("RX_DEBUG_PROJ").is_some() {
         if std::env::var_os("RX_DEBUG_PROJ").is_some() {
@@ -531,69 +543,100 @@ fn extents<'a>(alloc: &'a Allocator, built: &Program<'a>, code: &str, raw: &[boo
             }
         }
         if parsed.panicked {
-            return (ext, wrap, n);
+            return (ext, wrap, places.len());
         }
     }
     // a raw node: a type reference or a type parameter whose name is raw, or a raw identifier
     let raw_keys: std::collections::HashMap<u32, u32> = {
-        let mut w = RawNames { raw, keys: Default::default() };
+        let mut w = RawNames { places, keys: Default::default() };
         w.visit_program(built);
         w.keys
     };
     let is_raw = |s: Span| raw_keys.contains_key(&s.start);
     let mut b = Walk { out: vec![], raw: Some(&is_raw), skip: 0 };
     b.visit_program(built);
-    let mut p = Walk { out: vec![], raw: None, skip: 0 };
-    p.visit_program(&parsed.program);
-    let (bs, ps) = (b.out, p.out);
-    let mut j = 0;
-    let mut drift = 0;
-    for (i, &(ty, key, raw)) in bs.iter().enumerate() {
-        let mut paren: Option<Span> = None;
-        // the printer's `;` after a statement written as text that ends in `}` (an interface, a class)
-        while j < ps.len() && ps[j].0 == AstType::EmptyStatement && ty != AstType::EmptyStatement {
-            j += 1;
+    let mut z = Zip { bs: &b.out, i: 0, paren: None, raw_in: None, drift: false, places, raw_keys: &raw_keys, ext: &mut ext, wrap: &mut wrap, code };
+    z.visit_program(&parsed.program);
+    let drift = if z.drift || z.i < b.out.len() { b.out.len() - z.i } else { 0 };
+    (ext, wrap, drift)
+}
+
+/// The parse of the print, walked node for node beside the tree built (`bs`, in the same visitor's order): each built node's
+/// twin gives its extent, a parenthesis the printer added gives the range around the node after it, a raw node's twin is
+/// taken whole, and the printer's `;` after a statement written as text (an interface, a class) is no node of the tree.
+struct Zip<'z> {
+    bs: &'z [(AstType, Span, bool)],
+    i: usize,
+    paren: Option<Span>,
+    /// the twin of a raw node, whose nodes are skipped
+    raw_in: Option<Span>,
+    drift: bool,
+    places: &'z FxHashMap<u32, Place>,
+    raw_keys: &'z std::collections::HashMap<u32, u32>,
+    ext: &'z mut Spans,
+    wrap: &'z mut Spans,
+    code: &'z str,
+}
+impl<'a> Visit<'a> for Zip<'_> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        if self.drift {
+            return;
         }
-        while j < ps.len() && matches!(ps[j].0, AstType::ParenthesizedExpression | AstType::TSParenthesizedType) && !raw {
-            paren.get_or_insert(ps[j].1);
-            j += 1;
+        let (ty, span) = (kind.ty(), kind.span());
+        if let Some(r) = self.raw_in {
+            if span.start >= r.start && span.end <= r.end {
+                return;
+            }
+            self.raw_in = None;
         }
-        if j >= ps.len() || (!raw && ps[j].0 != ty) {
+        let Some(&(bty, key, raw)) = self.bs.get(self.i) else {
+            self.drift = true;
+            return;
+        };
+        if ty == AstType::EmptyStatement && bty != AstType::EmptyStatement {
+            return;
+        }
+        if !raw && matches!(ty, AstType::ParenthesizedExpression | AstType::TSParenthesizedType) {
+            self.paren.get_or_insert(span);
+            return;
+        }
+        if !raw && ty != bty {
             if std::env::var_os("RX_DEBUG_PROJ").is_some() {
-                eprintln!("DRIFT at built #{i} {:?} vs parsed {:?} at {:?}: {:?}", ty, ps.get(j).map(|p| p.0), ps.get(j).map(|p| p.1), ps.get(j).map(|p| &code[p.1.start as usize..(p.1.end as usize).min(p.1.start as usize + 60)]));
+                eprintln!("DRIFT at built #{} {:?} vs parsed {:?} at {:?}: {:?}", self.i, bty, ty, span, self.code.get(span.start as usize..(span.end as usize).min(span.start as usize + 60)));
             }
-            drift = bs.len() - i;
-            break;
+            self.drift = true;
+            return;
         }
-        let k = (key.start / 3) as usize;
-        let span = ps[j].1;
-        if k < n && key.start % 3 == 0 && key.end == key.start + 2 {
-            ext[k] = Some(span);
-            wrap[k] = paren;
+        let k = key.start / 3;
+        if key.start % 3 == 0 && (key.end == key.start + 2 || key.end == key.start) {
+            if self.places.contains_key(&k) {
+                self.ext.insert(k, span);
+                if let Some(p) = self.paren {
+                    self.wrap.insert(k, p);
+                }
+            }
             // the raw name inside a raw type: the type's extent
-            if let Some(&inner) = raw_keys.get(&key.start) {
-                ext[(inner / 3) as usize] = Some(span);
+            if let Some(&inner) = self.raw_keys.get(&key.start) {
+                self.ext.insert(inner / 3, span);
             }
         }
-        j += 1;
+        self.paren = None;
+        self.i += 1;
         if raw {
-            while j < ps.len() && ps[j].1.start >= span.start && ps[j].1.end <= span.end {
-                j += 1;
-            }
+            self.raw_in = Some(span);
         }
     }
-    (ext, wrap, drift)
 }
 
 /// The nodes whose text is raw, by span start, each with the key of the raw name in it: a raw identifier (itself), and
 /// the type reference or type parameter list around a raw name (its twin in the parse is the type the text is).
 struct RawNames<'r> {
-    raw: &'r [bool],
+    places: &'r FxHashMap<u32, Place>,
     keys: std::collections::HashMap<u32, u32>,
 }
 impl RawNames<'_> {
     fn is(&self, s: Span) -> bool {
-        s.start % 3 == 0 && self.raw.get((s.start / 3) as usize).copied().unwrap_or(false)
+        s.start % 3 == 0 && self.places.get(&(s.start / 3)).is_some_and(|p| p.raw)
     }
 }
 impl<'a> Visit<'a> for RawNames<'_> {

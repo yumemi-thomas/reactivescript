@@ -143,4 +143,27 @@ fn no_position_is_not_offset_zero_and_a_column_is_the_editors() {
         assert_eq!((l, c as usize - 1), ed.line_col(i), "offset {i}");
     }
     assert_eq!(ix.line_col(t.find('a').unwrap() as u32), (2, 4), "😀 is two UTF-16 units");
+
+/// CP-8c: a projection printed by oxc (tsx.rs) keeps every promise of its mappings over a program that writes most kinds of
+/// node — each the same text on both sides, each name the occurrence the tree says, every node's printed extent read back —
+/// and a range covers what the printer puts around an expression, its parentheses included, from where the error would be.
+#[test]
+fn a_projection_maps_each_piece_it_copies_and_ranges_what_it_wraps() {
+    let src = "type Row = { id: number; title: string }\nerror Gone(id: number) => `gone ${id}`\nfn total(rs: Row[], by: number): number => rs.length * by + 1\nexport default component App() {\n  source rows: Row[] := []\n  source picked: number | null := null\n  count = total(rows, 2)\n  label = picked == null ? \"none\" : `#${picked}`\n  action add(t: string) {\n    try { rows := [...rows, { id: count, title: t }] } catch (e: Gone) { picked := e.id }\n  }\n  <ul>{for r in rows { <li onClick={() => { picked := r.id }}>{r.title}</li> }}</ul>\n  <p>{label} {(count + 1) * 2}</p>\n  <button onClick={() => add(\"x\")}>add</button>\n}\n";
+    let set = reactivescript::modules::load_modules("main.rx", &|p: &str| (p == "main.rx").then(|| src.to_string())).expect("loads");
+    let main = reactivescript::project::project_modules(&set).into_iter().find(|p| p.rx == "main.rx").unwrap();
+    assert_eq!(main.drift, 0, "every node's printed extent read back");
+    assert_eq!(reactivescript::project::unverified(&main, src), vec![], "{}", main.code);
+    assert!(reactivescript::project::names_misplaced(&main, &set.programs["main.rx"], src).misplaced.is_empty());
+    assert!(main.mappings.len() >= 40, "{} mappings", main.mappings.len());
+    // a member's mapping holds its dot, so a position just after it is mapped
+    let dot = main.code.find(".title").unwrap() as u32;
+    assert!(main.mappings.iter().any(|m| m.gen == dot && m.len == 6), "{}", main.code);
+    // the caught error's class is the import's text
+    let cls = main.code.find("as Gone").unwrap() as u32 + 3;
+    assert!(main.mappings.iter().any(|m| m.gen == cls && &src[m.src as usize..(m.src + m.len) as usize] == "Gone"));
+    // `(count + 1) * 2`: the printer's parentheses are in a range onto `count + 1`, from the parenthesis
+    let open = main.code.find("(count + 1)").unwrap() as u32;
+    let inner = src.find("count + 1").unwrap() as u32;
+    assert!(main.ranges.iter().any(|r| r.gen == open && r.glen == 11 && r.src == inner && r.len == 9), "{:?}", main.ranges.iter().filter(|r| r.src == inner).collect::<Vec<_>>());
 }
