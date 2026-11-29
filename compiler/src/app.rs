@@ -150,7 +150,8 @@ pub fn check_past_broken(entry: &str, read: &dyn Fn(&str) -> Option<String>, spa
     let set = crate::modules::load_modules_recovering(entry, read)?;
     // a module is broken where the strict parse refuses it (some refusals, a form's word bound as a name, are made after the
     // parse an editor's makes) or where the editor's parse noted an error
-    let strict: Vec<(&String, Option<crate::parse::ParseError>)> = set.order.iter().map(|p| (p, set.sources.get(p).and_then(|src| crate::parse::parse_program(src).err()))).collect();
+    // (the loader parsed each module strictly first: its refusal is kept)
+    let strict: Vec<(&String, Option<crate::parse::ParseError>)> = set.order.iter().map(|p| (p, set.strict_errors.get(p).cloned())).collect();
     let paths: Vec<&String> = strict.iter().filter(|(p, e)| e.is_some() || set.parse_errors.iter().any(|x| x.2.as_deref() == Some(p.as_str()))).map(|(p, _)| *p).collect();
     let broken = strict
         .iter()

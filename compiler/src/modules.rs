@@ -29,6 +29,9 @@ pub struct ModuleSet {
     pub sources: HashMap<String, String>,
     /// an editor's load (CP-8e): what the parse recovered from, each with its file
     pub parse_errors: Vec<ParseError>,
+    /// an editor's load: where the language's (strict) parse refuses a module, its error, by path (CP-8f: the module is
+    /// broken, `app::check_past_broken`); a module it accepts is not parsed again
+    pub strict_errors: HashMap<String, ParseError>,
     /// MO-14: the JS host's view above this program — its declaration, and the program that stands for it
     pub host: Option<Box<HostView>>,
     /// MO-14f: in the host's own set — the JS components the host renders through, `declaration#Name`
@@ -181,6 +184,7 @@ struct Loader<'r> {
     state: HashMap<String, State>,
     recover: bool,
     parse_errors: Vec<ParseError>,
+    strict_errors: HashMap<String, ParseError>,
 }
 
 /// MO-10c: the file a package import resolves to, as a bundler finds it — `node_modules` up from the importer, the
@@ -462,9 +466,17 @@ impl Loader<'_> {
         // the tree — spans, ranges, the projection — reads the same text at the same offsets
         let src = crate::parse::line_ends(&src).into_owned();
         let mut p = if self.recover {
-            let (p, errs) = crate::parse::parse_program_recovering(&src);
-            self.parse_errors.extend(errs.into_iter().map(|e| ParseError(e.0, e.1, Some(path.to_string()), e.3)));
-            p
+            // one parse where the language's accepts the module: the editor's parse of it is the same tree (CP-8e, which
+            // `rxc conform` holds on every program); a module it refuses is parsed again, recovering
+            match parse_program(&src) {
+                Ok(p) => p,
+                Err(e) => {
+                    self.strict_errors.insert(path.to_string(), e);
+                    let (p, errs) = crate::parse::parse_program_recovering(&src);
+                    self.parse_errors.extend(errs.into_iter().map(|e| ParseError(e.0, e.1, Some(path.to_string()), e.3)));
+                    p
+                }
+            }
         } else {
             parse_program(&src).map_err(|e| ParseError(format!("{}: {}", path, e.0), e.1, Some(path.to_string()), e.3))?
         };
@@ -1043,9 +1055,9 @@ pub fn given_on(set: &mut ModuleSet) {
     }
 }
 fn load_program(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, conformance: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
+    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![], strict_errors: HashMap::new() };
     l.visit(entry, &[])?;
-    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
+    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, strict_errors: l.strict_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
     given_on(&mut set); // L2/B4
     Ok(set)
 }
