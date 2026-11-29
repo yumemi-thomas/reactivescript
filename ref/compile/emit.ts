@@ -3,7 +3,7 @@
 // Lexical scopes become JS scopes: every region is a JS function, every declaration a `const`. Names are mangled
 // (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The decisions are the
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
-import { inPrelude, language, scalar } from "../src/names.ts";
+import { inPrelude, language, scalar, builtin } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
 import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "../src/ast.ts";
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
@@ -724,6 +724,7 @@ class Gen {
       case "index": return `${arrowed(e.o, rawGo(e.o))}${e.opt ? "?.[" : "["}${rawGo(e.i)}]`;                                 // a key is a primitive
       case "stylemap": return this.classMap(e.css, e.line);                                  // 07 CSS-5
       case "call": {
+        if (e.make) return `new ${this.expr(e.f, env, { ...sub, callee: true })}(${e.args.map(go).join(", ")})`;   // 10 SV-7a: \`new Date(…)\`
         if (e.f.k === "id" && language(e.f.name, env.lookup(e.f.name)) === "until" && e.args[0]?.k === "fn") { const p = e.args[0]; return `__rt.until(() => ${this.expr(p.body, env, { imp: false, dyn: ctx.dyn })})`; }   // AC-6: Solid's until; the predicate is reactive scope
         if (e.f.k === "id" && !ctx.dyn && ["onSettled", "onFlush"].includes(language(e.f.name, env.lookup(e.f.name))!)) return `__rt.${e.f.name}(${e.args.map(go).join(", ")})`;   // EF-7, EF-8: Solid's own
         // MO-10i: the closures this call hands a library's draft
@@ -772,6 +773,7 @@ class Gen {
   private ref(name: string, env: Env, ctx: Ctx): string {
     if (ctx.effect && /^\$\d+$/.test(name)) return `$p[${name.slice(1)}]`;
     const b = env.lookup(name);
+    if (!b && builtin(name, false)) return name;                                                // 10 SV-7a: a built-in is JavaScript's own, by its name
     if (!b) {
       const l = language(name, false, this.mods?.set.conformance); const own = l === "fn" || (l === "log" && (ctx.imp || ctx.dyn)) ? `__B.${name}` : ctx.dyn && (l === "onSettled" || l === "onFlush") ? `__rt.${name}` : null;
       if (ctx.dyn) return `__rt.dget(${J(name)}${own ? `, ${!ctx.imp}, ${own}` : ctx.imp ? "" : ", true"})`;   // a scenario's row names what the program binds, else the language's function

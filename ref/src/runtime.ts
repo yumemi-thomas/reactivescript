@@ -1,6 +1,6 @@
 // Reference runtime: spec/02-core §4 (instants), 03 (regions), 04 (rows), 05 (holds: two versions of state).
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
-import { inPrelude, language } from "./names.ts";
+import { inPrelude, language, builtin } from "./names.ts";
 import { classMap } from "./style.ts";
 import { isRegexLit } from "./parse.ts";
 import { nonTailAwaits } from "./awaits.ts";
@@ -221,7 +221,7 @@ export class Runtime {
   }
 
   private logFn = Object.assign((...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); }, { io: true });
-  private langFn(name: string): unknown { const l = language(name, false); return l === "fn" ? BUILTINS[name] : l === "log" ? this.logFn : undefined; }
+  private langFn(name: string): unknown { const l = language(name, false); return l === "fn" ? BUILTINS[name] : l === "log" ? this.logFn : builtin(name, false) ? (globalThis as Record<string, unknown>)[name] : undefined; }   // 10 SV-7a: a built-in is JavaScript's own
   // ---- declarations (E-1, E-4, E-7, EF-1) ----
   declare(decls: Decl[], region: Region) {
     for (const d of decls) {
@@ -1148,6 +1148,7 @@ export class Runtime {
         if (typeof f !== "function") throw new RuleError("TYPE", "call of non-function");
         if ((f as { io?: boolean }).io && this.demandMode) throw new RuleError("IO-2", "io function called in reactive scope");
         if (f === BUILTINS.fetch) return this.flight(String(args[0]));
+        if (e.make) return Reflect.construct(f as new (...a: unknown[]) => unknown, args);   // 10 SV-7a: `new Date(…)`
         return (f as (...a: unknown[]) => unknown).apply(self, args);
       }
     }

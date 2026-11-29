@@ -12,7 +12,7 @@ use crate::content::{carried_by, misnested, misnested_inside, Shape, P_CLOSERS, 
 use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
-use crate::names::{harness_reason, language, scalar, Lang};
+use crate::names::{builtin, builtin_member_missing, harness_reason, language, scalar, Lang};
 use crate::parse::{closes, js_trim, split_top, type_words, JsDecl, Part, Shape as FShape, Words};
 use crate::signature::{Catch, CompSig, ExportSig, HostSite, Hosted, ModSig, Own, PropSig, SigParam, ViewSig, HOLD};
 use indexmap::{IndexMap, IndexSet};
@@ -2867,6 +2867,9 @@ pub struct Checker<'a> {
     whole_ok: IdSet,
     /// MO-10i: names written as what a call calls
     callee_ids: IdSet,
+    /// 10 SV-7a: built-ins written as what a call calls; `builtin_made`, after `new`, with whether the call has arguments
+    builtin_callees: IdSet,
+    builtin_made: IdMap<bool>,
     /// MO-8l: what a `ref` attribute is, or lists: a call there runs as the element is made, under the region's owner
     ref_calls: IdSet,
     /// MO-10k: a closure literal's other arguments in the call it is given to (its parameters may be any of them)
@@ -3414,6 +3417,8 @@ impl<'a> Checker<'a> {
             taint_cut: 0,
             whole_ok: Default::default(),
             callee_ids: Default::default(),
+            builtin_callees: Default::default(),
+            builtin_made: Default::default(),
             ref_calls: Default::default(),
             fn_srcs: Default::default(),
             fn_seq: 0,
@@ -9041,7 +9046,56 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+    /// 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
+    /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
+    /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
+    fn builtin_use(&mut self, e: &'a Expr, env: EId, ctx: Ctx) -> bool {
+        let io = |c: &mut Self, what: String| {
+            if ctx.imperative {
+                return;
+            }
+            if ctx.in_fn {
+                c.err("IO_IN_FN", "R-io-2", format!("{what} is io ({IO_WHY}); a fn is pure by definition"));
+            } else {
+                c.err("IO_IN_REACTIVE", "IO-2", format!("{what} is io ({IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source"));
+            }
+        };
+        match &e.k {
+            ExprKind::Member { o, p, .. } => {
+                let ExprKind::Id(g) = &o.k else { return false };
+                let Some(b) = builtin(g, self.lookup(env, g).is_some()) else { return false };
+                match b.members.iter().find(|m| m.0 == p.as_str()) {
+                    None => self.err("UNBOUND", "SV-7a", builtin_member_missing(g, p)),
+                    Some((_, true)) => io(self, format!("{g}.{p}")),
+                    Some(_) => {}
+                }
+                true
+            }
+            ExprKind::Id(g) => {
+                let Some(b) = builtin(g, self.lookup(env, g).is_some()) else { return false };
+                if self.builtin_callees.contains(&e.id()) {
+                    match self.builtin_made.get(&e.id()) {
+                        Some(false) => io(self, format!("new {g}()")),
+                        Some(true) => {}
+                        None if b.call == Some(true) => io(self, format!("{g}()")),
+                        None if b.call.is_none() => {
+                            let first: Vec<&str> = b.members.iter().take(6).map(|m| m.0).collect();
+                            self.err("UNBOUND", "SV-7a", format!("{g} is a built-in namespace, not a function: call one of its members — {}… (10 SV-7a)", first.join(", ")));
+                        }
+                        None => {}
+                    }
+                } else if !b.value {
+                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in read through its members (`{g}.{}`), not a value of its own (10 SV-7a)", b.members.first().map(|m| m.0).unwrap_or_default()));
+                }
+                true
+            }
+            _ => false,
+        }
+    }
     fn expr_k(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
+        if matches!(e.k, ExprKind::Member { .. } | ExprKind::Id(_)) && self.builtin_use(e, env, ctx) {
+            return;
+        }
         match &e.k {
             ExprKind::Lit(_) => {}
             ExprKind::Id(name) if self.value_ids.contains(&(e.id())) => self.escape_comp(name, env),
@@ -9272,7 +9326,19 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
-            ExprKind::Call { f, args, .. } => {
+            ExprKind::Call { f, args, make, .. } => {
+                // 10 SV-7a
+                if let ExprKind::Id(g) = &f.k {
+                    if builtin(g, self.lookup(env, g).is_some()).is_some() {
+                        self.builtin_callees.insert(f.id());
+                        if *make {
+                            self.builtin_made.insert(f.id(), !args.is_empty());
+                        }
+                    }
+                }
+                if *make && !matches!(&f.k, ExprKind::Id(g) if builtin(g, self.lookup(env, g).is_some()).is_some_and(|b| b.make)) {
+                    self.err("UNBOUND", "SV-7a", format!("new {}(…): `new` makes a built-in that is made so, `new Date(…)` (10 SV-7a) — an instance of another class is made in a `.js` module, by a function the program imports", show(f)));
+                }
                 self.ref_called(f, env);
                 self.call_marks(f, args, env);
                 // MO-8j (2026-11-26): an action or an io value given by name to what calls it while the call runs is called
@@ -15122,6 +15188,8 @@ fn plain_tag(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_lowercase()) && t.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// 10 SV-7a: why an io built-in is one.
+const IO_WHY: &str = "it reads the clock, chance or the console: 10 SV-7a";
 /// MO-10g (2026-11-29): a declared JS component's function-typed prop is a handler — the library's to call, outside the
 /// static graph (08 CN-3b) — unless its declaration says `pure`, or types it to answer a value (SC-4b: a function called
 /// for what it answers). `handler` says it outright. `ref/src/check.ts` `jsPropHandles`.

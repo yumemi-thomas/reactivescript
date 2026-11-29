@@ -226,7 +226,8 @@ pub enum ExprKind {
     Member { o: Box<Expr>, p: String, opt: bool },
     Index { o: Box<Expr>, i: Box<Expr>, opt: bool },
     /// targs: TypeScript type arguments written at the call (`makeStore<Todos>(…)`, 07 §3), types only
-    Call { f: Box<Expr>, args: Vec<Expr>, targs: Option<String> },
+    /// `make`: `new Date(…)` (10 SV-7a), a built-in that says it is made
+    Call { f: Box<Expr>, args: Vec<Expr>, targs: Option<String>, make: bool },
     Arr(Vec<Expr>),
     Rec(Vec<Field>),
     /// `stmts`: a statement-bodied arrow (imperative scope, 07 §5)

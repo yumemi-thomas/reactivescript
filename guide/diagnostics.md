@@ -1838,8 +1838,28 @@ export default component App() {
 ### UNBOUND
 
 The name is not declared where it is read. A component sees its declaration site, not its caller (RG-7a): pass the
-value as a prop, provide it in a context, or import it. JavaScript's globals (`Math`, `JSON`, `document`) are not in scope:
-export what you use of one from a `.js` module, and import that.
+value as a prop, provide it in a context, or import it. Of JavaScript's globals, a closed list is bound (10 SV-7a): `Math`,
+`Number`, `String`, `Boolean`, `JSON`, `Array.isArray`/`from`/`of`, `Object.keys` and its other reading statics,
+`parseInt`, `parseFloat`, `isNaN`, `isFinite`, `Date` and `console` — the clock, `Math.random` and `console` only in a
+handler or an action. Anything else (`document`, `setTimeout`, `Object.assign`, `new Map()`) is exported from a `.js`
+module and imported.
+
+```rx before
+export default component App() {
+  source items := [3, 1]
+  merged = Object.assign({}, { n: items.length })
+  <p>{merged.n}</p>
+}
+```
+
+```rx after
+export default component App() {
+  source items := [3, 1]
+  base = { m: 0 }
+  merged = { ...base, n: items.length }
+  <p>{Math.max(items[0], items[1])} {merged.n}</p>
+}
+```
 
 ```rx before
 component Row(props) { <p>{caption}</p> }

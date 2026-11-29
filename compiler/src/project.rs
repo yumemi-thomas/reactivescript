@@ -1321,7 +1321,13 @@ impl<'s> Proj<'s> {
                 }
             }
             ExprKind::StyleMap { css, .. } => t.raw(&class_map(css), Place::GEN),
-            ExprKind::Call { f, args, targs } => {
+            ExprKind::Call { f, args, make: true, .. } => {
+                // 10 SV-7a: `new Date(…)`
+                let fc = go!(f);
+                let a: Vec<tx::Arg> = args.iter().map(|a| self.arg(a, imp, me)).collect();
+                t.new_(t.gen(), fc, a)
+            }
+            ExprKind::Call { f, args, targs, .. } => {
                 // MO-10a: a `ref` argument is an accessor
                 let refs: Vec<bool> = match &f.k {
                     ExprKind::Id(g) => self.ref_fns.get(g).map(|d| if let JsDecl::Fn { refs, .. } = d { refs.clone() } else { vec![] }).unwrap_or_default(),

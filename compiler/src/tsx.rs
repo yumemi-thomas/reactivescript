@@ -135,6 +135,8 @@ pub enum Ex {
     Member(K, Box<Ex>, Name, bool),
     Computed(K, Box<Ex>, Box<Ex>, bool),
     Call(K, Box<Ex>, Option<Vec<Ty>>, Vec<Arg>),
+    /// `new f(args)`: 10 SV-7a's `new Date(…)`
+    New(K, Box<Ex>, Vec<Arg>),
     Arrow(K, Box<Arrow>),
     Array(K, Vec<Arg>),
     Object(K, Vec<Prop>),
@@ -262,6 +264,7 @@ impl Ex {
             | Ex::Member(k, ..)
             | Ex::Computed(k, ..)
             | Ex::Call(k, ..)
+            | Ex::New(k, ..)
             | Ex::Arrow(k, _)
             | Ex::Array(k, _)
             | Ex::Object(k, _)
@@ -431,6 +434,10 @@ impl Tsx {
     }
     pub fn call(&self, k: K, f: Ex, targs: Option<Vec<Ty>>, args: Vec<Arg>) -> Ex {
         Ex::Call(k, Box::new(f), targs, args)
+    }
+    /// `new f(args)` (10 SV-7a).
+    pub fn new_(&self, k: K, f: Ex, args: Vec<Arg>) -> Ex {
+        Ex::New(k, Box::new(f), args)
     }
     /// A call of a helper: `__.name<targs>(args)`.
     pub fn call_helper(&self, name: &str, targs: Option<Vec<Ty>>, args: Vec<Ex>) -> Ex {
@@ -1161,7 +1168,7 @@ impl Printer<'_> {
     /// `x` where it binds with `prec`, in the parentheses that takes.
     fn ex(&mut self, x: &Ex, prec: Prec) {
         let wrap = match x {
-            Ex::Call(..) => prec >= Prec::New,
+            Ex::Call(..) | Ex::New(..) => prec >= Prec::New,
             Ex::Arrow(..) => prec >= Prec::Assign,
             Ex::Object(..) => self.start_of_stmt == self.len() || self.start_of_arrow == self.len(),
             Ex::Unary(..) | Ex::Await(..) => prec >= Prec::Prefix,
@@ -1212,6 +1219,17 @@ impl Printer<'_> {
                 self.b(b'[');
                 self.ex(i, Prec::Lowest);
                 self.b(b']');
+            }
+            Ex::New(_, f, args) => {
+                if is_statement {
+                    self.start_of_stmt = self.len();
+                }
+                self.space_before_ident();
+                self.s("new ");
+                self.ex(f, Prec::New);
+                self.b(b'(');
+                self.args(args);
+                self.b(b')');
             }
             Ex::Call(_, f, ta, args) => {
                 if is_statement {

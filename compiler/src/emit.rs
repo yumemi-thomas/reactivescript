@@ -11,7 +11,7 @@ use crate::ast::{any_node, children, has_await, own_use, program_nodes, uses_now
 use crate::check::unwrap_server;
 use crate::js::*;
 use crate::modules::{defaulted, given, shown, shown_in, takes_view, type_only, types_of, views_of, Given, ModuleSet, Types};
-use crate::names::{in_prelude, language, scalar, Lang};
+use crate::names::{builtin, in_prelude, language, scalar, Lang};
 use crate::parse::{JsDecl, Part, Shape as FShape};
 use crate::signature::ExportSig;
 use indexmap::{IndexMap, IndexSet};
@@ -2257,6 +2257,15 @@ impl<'p> Gen<'p> {
             }
             // 07 CSS-5
             ExprKind::StyleMap { css } => self.class_map(css, self.lines.of(e.span))?,
+            ExprKind::Call { f, args, make: true, .. } => {
+                // 10 SV-7a: `new Date(…)`
+                let fx = self.expr(f, env, &sub)?;
+                let mut xs = vec![];
+                for a in args {
+                    xs.push(self.expr(a, env, &sub)?);
+                }
+                E::New(Box::new(fx), xs)
+            }
             ExprKind::Call { f, args, .. } => {
                 // AC-6: Solid's until; the predicate is reactive scope
                 if let (ExprKind::Id(n), Some(Expr { k: ExprKind::Fn { body, .. }, .. })) = (&f.k, args.first()) {
@@ -2445,6 +2454,10 @@ impl<'p> Gen<'p> {
             return Ok(E::Index(Box::new(id("$p")), Box::new(E::Num(name[1..].parse::<f64>().unwrap())), false));
         }
         let Some(b) = self.lookup(env, name) else {
+            // 10 SV-7a: a built-in is JavaScript's own, by its name
+            if builtin(name, false).is_some() {
+                return Ok(id(name));
+            }
             let own = match language(name, false, self.set.conformance) {
                 Some(Lang::Fn) => Some(dot(id("__B"), name)),
                 Some(Lang::Log) if ctx.imp || ctx.dynamic => Some(dot(id("__B"), name)),

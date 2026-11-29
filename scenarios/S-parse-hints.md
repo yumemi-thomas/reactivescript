@@ -132,7 +132,7 @@ export default component App() {
 }
 ```
 
-A default is no assignment, and a global is no caller's name:
+A default is no assignment, and a global is no caller's name (`Math` is one of the built-ins `.rx` binds, 10 SV-7a; `document` is not):
 
 ```
 -- reject: PARSE
@@ -146,7 +146,7 @@ export default component App() {
 -- reject: UNBOUND
 export default component App() {
   source n := 1.5
-  <p>{Math.round(n)}</p>
+  <p>{document.title} {Math.round(n)}</p>
 }
 ```
 

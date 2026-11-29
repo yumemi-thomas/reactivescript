@@ -23,3 +23,37 @@ export const inPrelude = (d: Extract<Decl, { k: "import" }>, name: string, confo
  *  itself (a file, or a declaration, of that name): then it is that module's. */
 export const isPrelude = (from: string): boolean => from.startsWith(".") && from.endsWith("/prelude");
 export const PRELUDE_FILES = [".js", ".ts", ".jsx", ".tsx", ".mjs", ".mts", "/index.js", "/index.ts"];
+
+/** 10 SV-7a (revised 2026-11-29): JavaScript's built-ins `.rx` binds, a closed list — each the built-in's own where
+ *  nothing binds the name. A member is `pure` (it only computes, the same on the server and the client) or `io` (it reads
+ *  the clock, chance or the console: called from imperative scope only, IO-2). `call`: the name called itself (`Number(x)`,
+ *  `Date()`); `value`: the name may stand as a value (`xs.map(Number)`) — a namespace (`Math`, `JSON`) is read only through
+ *  its members; `make`: `new Name(…)`, io with no arguments (`new Date()`, the clock), pure with some. Not bound: what
+ *  changes what it is given (`Object.assign`, `Object.freeze`, `Object.defineProperty`, …: W-1a's in-place mutation, out of
+ *  the checker's sight), what waits or schedules (`setTimeout`, `Promise`: a `.js` module's, imported `io`), and the page's
+ *  own objects (`document`, `window`, `localStorage`: client-only, SV-7). The crate's `names::BUILTINS`. */
+export type Builtin = { call?: "pure" | "io"; value?: boolean; make?: true; members: Record<string, "pure" | "io"> };
+const pureAll = (s: string): Record<string, "pure" | "io"> => Object.fromEntries(s.split(" ").map(m => [m, "pure" as const]));
+export const BUILTINS_JS: Record<string, Builtin> = {
+  Math: { members: { ...pureAll("abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 floor fround hypot imul log log10 log1p log2 max min pow round sign sin sinh sqrt tan tanh trunc E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2"), random: "io" } },
+  Number: { call: "pure", value: true, members: pureAll("isFinite isInteger isNaN isSafeInteger parseFloat parseInt EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NaN NEGATIVE_INFINITY POSITIVE_INFINITY") },
+  String: { call: "pure", value: true, members: pureAll("fromCharCode fromCodePoint raw") },
+  Boolean: { call: "pure", value: true, members: {} },
+  JSON: { members: pureAll("parse stringify") },
+  Array: { members: pureAll("isArray from of") },
+  Object: { members: pureAll("keys values entries fromEntries is hasOwn groupBy getOwnPropertyNames getPrototypeOf isFrozen isSealed isExtensible") },
+  parseInt: { call: "pure", value: true, members: {} },
+  parseFloat: { call: "pure", value: true, members: {} },
+  isNaN: { call: "pure", value: true, members: {} },
+  isFinite: { call: "pure", value: true, members: {} },
+  Date: { call: "io", make: true, members: { now: "io", parse: "pure", UTC: "pure" } },
+  console: { members: Object.fromEntries("log info warn error debug trace table dir group groupEnd time timeEnd count assert".split(" ").map(m => [m, "io" as const])) },
+};
+/** SV-7a: the built-in `name` is where it is mentioned, or nothing where something binds it. */
+export const builtin = (name: string, bound: unknown): Builtin | undefined => bound || !Object.hasOwn(BUILTINS_JS, name) ? undefined : BUILTINS_JS[name];
+/** SV-7a: what UNBOUND says of a member of a built-in that is not bound (`Object.assign`, `Math.foo`). */
+export function builtinMemberMissing(name: string, member: string): string {
+  const b = BUILTINS_JS[name];
+  const why = name === "Object" && ["assign", "freeze", "seal", "preventExtensions", "defineProperty", "defineProperties", "setPrototypeOf"].includes(member) ? `: it changes the object it is given, which \`.rx\` writes only with \`:=\` (W-1a) — make a new one (\`{ ...a, ...b }\`)` : "";
+  return `${name}.${member} is not one of the built-ins \`.rx\` binds${why} — ${name}'s are ${Object.keys(b.members).join(", ")} (10 SV-7a); anything else is exported from a \`.js\` module and imported`;
+}

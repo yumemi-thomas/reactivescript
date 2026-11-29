@@ -3,7 +3,7 @@
 // This is the compiler's back half, run as an interpreter: every form maps to the primitive
 // its rule names (ST-1, ST-4c, ST-6c, AC-3 …). Unsupported shapes throw `Unsupported`.
 import { standing } from "../compile/standing.ts";
-import { inPrelude, language } from "../src/names.ts";
+import { inPrelude, language, builtin } from "../src/names.ts";
 import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
@@ -346,7 +346,7 @@ export class Oracle {
   forget(key: string) { this.flights.delete(key); }
 
   private logFn = (...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); };
-  private langFn(name: string): unknown { const l = language(name, false); return l === "fn" ? BUILTINS[name] : l === "log" ? this.logFn : undefined; }
+  private langFn(name: string): unknown { const l = language(name, false); return l === "fn" ? BUILTINS[name] : l === "log" ? this.logFn : builtin(name, false) ? (globalThis as Record<string, unknown>)[name] : undefined; }   // 10 SV-7a: a built-in is JavaScript's own
   private lang(name: string, scope: Scope, env?: Map<string, unknown>) { return language(name, env?.has(name) || scope.lookup(name)); }
   /** RG-4c: a view the component was given, made where it is read (as the compiled module's). */
   /** RG-4c: whether a view was given, asked without making it: the argument is read as it was written, and while it
@@ -694,6 +694,7 @@ export class Oracle {
         if (f === BUILTINS.fetch) { const fl = this.flight(String(args[0])); return process.env.ORACLE_PROMISES ? fl.first : fl; }
         while (Array.isArray(f) && f.length === 1 && isView(f) && typeof f[0] === "function") f = f[0]();   // RG-4c, a function prop: the children are one closure, as JSX passes it
         if (typeof f !== "function") throw new Error("call of non-function");
+        if (e.make) return Reflect.construct(f, args);   // 10 SV-7a: `new Date(…)`
         return f.apply(self, args);
       }
       case "draft": throw new Unsupported("draft outside an equation");

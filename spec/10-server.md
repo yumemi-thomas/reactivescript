@@ -410,12 +410,47 @@ The ideal SV-3c points at: nothing the program can say computes one thing
 on the server and another in the browser. What is left is assertions an
 author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
 
-- **SV-7a (Inside `.rx`).** Already so: there are no globals (`Math`,
-  `Date` and `window` are `UNBOUND` until imported), reactive scope has no
-  io (R-io-3), and every answer the mount used is the server's (SV-3b). So
-  an equation is a function of its inputs, and its inputs — initializers,
-  props, provisions, answers — are the same on both sides. The only way out
-  of the language is an import.
+- **SV-7a (Inside `.rx`) — revised 2026-11-29.** Reactive scope has no io
+  (R-io-3), and every answer the mount used is the server's (SV-3b). So an
+  equation is a function of its inputs, and its inputs — initializers,
+  props, provisions, answers — are the same on both sides. The way out of
+  the language is an import, and a closed list of JavaScript's built-ins,
+  each a row with the words an import of it would carry (`names.ts`
+  `BUILTINS_JS`, the crate's `names::BUILTINS`, one table each stage reads):
+
+  | built-in | pure | io (imperative scope only, IO-2) |
+  | --- | --- | --- |
+  | `Math` | every function and constant | `Math.random` |
+  | `Number`, `String`, `Boolean` | called (`Number(s)`), as values (`xs.map(Number)`), `Number.isFinite`, `Number.parseFloat`, the constants, `String.fromCharCode`, `String.raw` | — |
+  | `parseInt`, `parseFloat`, `isNaN`, `isFinite` | called, and as values | — |
+  | `JSON` | `parse`, `stringify` | — |
+  | `Array` | `isArray`, `from`, `of` | — |
+  | `Object` | `keys`, `values`, `entries`, `fromEntries`, `is`, `hasOwn`, `groupBy`, `getOwnPropertyNames`, `getPrototypeOf`, `isFrozen`, `isSealed`, `isExtensible` | — |
+  | `Date` | `new Date(…)` given a moment, `Date.parse`, `Date.UTC` | `Date.now()`, `Date()`, `new Date()` |
+  | `console` | — | every method (`log`, `warn`, `error`, …) |
+
+  A name is the built-in only where nothing binds it (an import or a
+  declaration of the name is that binding, 09 MO-1d). A namespace (`Math`,
+  `JSON`, `Object`, `Array`, `Date`, `console`) is read through its members,
+  not as a value; a member not on the list is `UNBOUND` and names the list;
+  an io member in reactive scope is `IO_IN_REACTIVE` (`IO_IN_FN` in a fn's
+  body). `new` makes `Date` alone (`new Map()`, a class of the program's:
+  `UNBOUND`). Not bound: what changes what it is given (`Object.assign`,
+  `Object.freeze`, `Object.defineProperty`, `Object.setPrototypeOf`: an
+  in-place change W-1a cannot see — `{ ...a, ...b }` makes a new one); what
+  waits or schedules (`setTimeout`, `Promise`, `fetch`: a `.js` module's,
+  imported `io`, where a disposer can be kept, EF-2); and the page's own
+  objects (`window`, `document`, `localStorage`: client-only, SV-7b's
+  business). The projection reads them as TypeScript's own declarations
+  (the program's `lib`), and the emitters write them as they are named.
+  *Why (the final review, F5).* Until 2026-11-29 there were no globals at
+  all, every built-in `UNBOUND` until a `.js` module exported it: a file
+  per project and a detour per helper (newcomer test 1 met it three
+  times), preventing no Solid mistake. `Math.round` and `JSON.stringify`
+  compute the same on both sides, so they create no SSR question; the
+  clock, chance and the console are exactly what R-io-3 keeps out of
+  reactive scope, so they are io, as an import of them would be.
+  S-builtins.
 - **SV-7b (Client questions).** An equation that awaits `client` JS (12
   SF-5b) is not asked on the server. Its reader shows what holds it there:
   under a `loading` region, the fallback; with a first paint (`-> v`, R-7),

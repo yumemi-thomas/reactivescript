@@ -1755,6 +1755,14 @@ function parsePrimary(c: Cursor): Expr {
   }
   if (ch === "/") { const v = readRegex(c); return ex(start, { k: "lit", v }, c); }                  // 07 §3b
   if (c.eat("(")) { c.ws(); const e = parseSeq(c); c.ws(); c.expect(")"); c.parened.add(e); return e; }
+  if (c.keyword("new")) {                                             // 10 SV-7a (2026-11-29): `new Date(…)`, a built-in that says it is made so
+    c.ws(); const ns = c.i; const name = c.ident() ?? c.fail("`new Name(…)`: a built-in that is made, `new Date(…)` (10 SV-7a)");
+    const f = ex(ns, { k: "id", name }, c); c.ws(false);
+    if (!c.startsWith("(")) c.fail(`\`new ${name}\` is written with its arguments, \`new ${name}(…)\` (10 SV-7a)`);
+    c.i++; c.ws(); const args: Expr[] = [];
+    while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    c.expect(")"); return ex(start, { k: "call", f, args, make: true }, c);
+  }
   if (c.eat("[")) {
     c.ws(); const items: Expr[] = [];
     while (!c.startsWith("]")) { const s0 = c.i; if (c.eat("...")) { c.ws(); items.push(ex(s0, { k: "spread", e: parseExpr(c) }, c)); } else items.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }

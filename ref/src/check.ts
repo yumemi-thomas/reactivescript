@@ -2,7 +2,7 @@
 // Every diagnostic is an error (CN-1a). Codes keep Solid's names where one exists (CN-1b); `rule`
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
-import { HARNESS, language, scalar, listOf } from "./names.ts";
+import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, SPANS, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
@@ -290,6 +290,8 @@ const siteKeyOf = (x: HostSite) => { const ck = (c: Catch) => c === "all" ? "*" 
 const joinCatch = (a: Catch, b: Catch): Catch => a === "all" || b === "all" ? "all" : new Set([...a, ...b]);
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
+/** SV-7a: why an io built-in is one. */
+const IO_WHY = "it reads the clock, chance or the console: 10 SV-7a";
 const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert".split(" "));
 /** A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`. */
 const oneLine = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean).reduce((a, b) => a === "" ? b : a + (/[{([<|&,;:>]$/.test(a) || /^[})\]>|&]/.test(b) ? " " : "; ") + b, "");
@@ -3603,8 +3605,33 @@ class Checker {
     }
     this.exprK(e, env, ctx, field);
   }
+  /** 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
+   *  A member not on the list is UNBOUND; an io one (the clock, chance, the console) is called from imperative scope only
+   *  (IO-2), and a namespace is read only through its members. True where `e` was one (nothing more to walk of it). The
+   *  crate's `builtin_use`. */
+  private builtinUse(e: Expr, env: Env, ctx: Ctx): boolean {
+    const io = (what: string) => { if (ctx.scope === "imperative") return; if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${what} is io (${IO_WHY}); a fn is pure by definition`); else this.err("IO_IN_REACTIVE", "IO-2", `${what} is io (${IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source`); };
+    if (e.k === "member" && e.o.k === "id") {
+      const b = builtin(e.o.name, env.lookup(e.o.name)); if (!b) return false;
+      const m = Object.hasOwn(b.members, e.p) ? b.members[e.p] : undefined;
+      if (m === undefined) this.err("UNBOUND", "SV-7a", builtinMemberMissing(e.o.name, e.p));
+      else if (m === "io") io(`${e.o.name}.${e.p}`);
+      return true;
+    }
+    if (e.k === "id") {
+      const b = builtin(e.name, env.lookup(e.name)); if (!b) return false;
+      if (this.builtinCallees.has(e)) { if (b.call === "io" && !this.builtinMade.has(e)) io(`${e.name}()`); else if (this.builtinMade.has(e)) { if (!this.builtinMade.get(e)) io(`new ${e.name}()`); } else if (b.call === undefined) this.err("UNBOUND", "SV-7a", `${e.name} is a built-in namespace, not a function: call one of its members — ${Object.keys(b.members).slice(0, 6).join(", ")}… (10 SV-7a)`); }
+      else if (!b.value) this.err("UNBOUND", "SV-7a", `${e.name} is a built-in read through its members (\`${e.name}.${Object.keys(b.members)[0]}\`), not a value of its own (10 SV-7a)`);
+      return true;
+    }
+    return false;
+  }
+  /** SV-7a: built-ins written as what a call calls; `builtinMade`: written after `new`, with whether the call has arguments. */
+  private builtinCallees = new WeakSet<Expr>();
+  private builtinMade = new WeakMap<Expr, boolean>();
   private exprK(e: Expr, env: Env, ctx: Ctx, field?: string): void {
     const go = (x: Expr) => this.expr(x, env, ctx);
+    if ((e.k === "member" || e.k === "id") && this.builtinUse(e, env, ctx)) return;
     switch (e.k) {
       case "lit": return;
       case "id": { { const c = env.lookup(e.name); if (c?.kind === "comp" && c.compRegion?.key) this.escapes.add(c.compRegion.key); }   /* E-5a: a component as a value is applied by JS */ if (this.valueIds.has(e)) return; const s = this.resolve(e.name, env, ctx); if (s) this.draftHere(s, e.name); if (s?.updater && !this.updaterOk.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, \`setStore(${e.name})\` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one`);   /* MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else */ if (s?.drafts?.length && !this.calleeIds.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} hands its callback a library's draft: it is called by this name, with the callback written in the call (\`${e.name}((d) => { … })\`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action`);   /* MO-10i: such a function is called by its own name, where the callback is written */ if (s) this.wholeUse(e, env); if (s) this.model.read(s, ctx.scope === "imperative", false, field); if (s?.kind === "comp" && !(field !== undefined && s.factory)) this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.name} used as a value: apply it in a view, or pass it where JS takes one: a JS component's prop typed \`Component\` or \`View\` (or, where its type holds components, the record or the array written there), or a JS fn's arguments (MO-11c, MO-11t, MO-11f, MO-11s)`);   /* MO-11m: a made component's properties (`Router.paths`) are values */ if (s?.kind === "context") this.err("CONTEXT_AS_VALUE", "RG-7", `context ${e.name} used as a value: read the nearest provision with \`use ${e.name}\``); return; }
@@ -3657,6 +3684,8 @@ class Checker {
       case "arr": for (const x of e.items) if (x.k === "fn" && x.stmts) this.callbackFns.add(x); e.items.forEach(go); return;
       case "rec": for (const f of e.fields) if (!("spread" in f) && f.v.k === "fn" && f.v.stmts) this.callbackFns.add(f.v); for (const f of e.fields) go("spread" in f ? f.spread : f.v); return;
       case "call": {
+        if (e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))) { this.builtinCallees.add(e.f); if (e.make) this.builtinMade.set(e.f, e.args.length > 0); }   // SV-7a
+        if (e.make && !(e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))?.make)) this.err("UNBOUND", "SV-7a", `new ${show(e.f)}(…): \`new\` makes a built-in that is made so, \`new Date(…)\` (10 SV-7a) — an instance of another class is made in a \`.js\` module, by a function the program imports`);
         this.refCalled(e, env);
         this.callMarks(e.f, e.args, env);
         // MO-8j (2026-11-26): an action or an io value given by name to what calls it while the call runs is called here,

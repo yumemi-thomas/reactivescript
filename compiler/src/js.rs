@@ -16,6 +16,8 @@ pub enum E {
     Null,
     /// `f(args)`; an argument may be `E::Spread`
     Call(Box<E>, Vec<E>),
+    /// `new f(args)`: 10 SV-7a's `new Date(…)`
+    New(Box<E>, Vec<E>),
     /// `o.p`, `o?.p`
     Member(Box<E>, String, bool),
     /// `o[i]`, `o?.[i]`

@@ -375,11 +375,12 @@ pub fn expr(j: &mut Json, e: &Expr) {
             e_(j, "i", i);
             j.f_flag("opt", *opt);
         }
-        ExprKind::Call { f, args, targs } => {
+        ExprKind::Call { f, args, targs, make } => {
             e_(j, "f", f);
             j.key("args");
             exprs(j, args);
             j.f_ostr("targs", targs.as_deref());
+            j.f_flag("make", *make);
         }
         ExprKind::Arr(items) => {
             j.key("items");

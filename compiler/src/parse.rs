@@ -3601,7 +3601,7 @@ fn expand_pattern(pat: &Pat, base: Expr, out: &mut Vec<(String, Expr, Span)>, sn
             }
             if let Some(r) = rest {
                 let f = syn(ExprKind::Member { o: Box::new(base.clone()), p: "slice".into(), opt: false });
-                expand_pattern(r, syn(ExprKind::Call { f: Box::new(f), args: vec![syn(ExprKind::Lit(Lit::Num(items.len() as f64)))], targs: None }), out, snap);
+                expand_pattern(r, syn(ExprKind::Call { f: Box::new(f), args: vec![syn(ExprKind::Lit(Lit::Num(items.len() as f64)))], targs: None, make: false }), out, snap);
             }
         }
     }
@@ -4820,7 +4820,7 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
                 c.ws(true);
             }
             c.expect(")")?;
-            e = Expr::new(ExprKind::Call { f: Box::new(e), args, targs: targs.take() }, Span::new(start, c.i));
+            e = Expr::new(ExprKind::Call { f: Box::new(e), args, targs: targs.take(), make: false }, Span::new(start, c.i));
         } else {
             return Ok(e);
         }
@@ -4953,6 +4953,30 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.expect(")")?;
         c.parened.insert((e.span.start, e.span.end));
         return Ok(e);
+    }
+    // 10 SV-7a (2026-11-29): `new Date(…)`, a built-in that says it is made so
+    if c.keyword("new") {
+        c.ws(true);
+        let ns = c.i;
+        let Some(name) = c.ident() else { return c.fail("`new Name(…)`: a built-in that is made, `new Date(…)` (10 SV-7a)") };
+        let f = ex(ns, ExprKind::Id(name.clone()), c);
+        c.ws(false);
+        if !c.starts_with("(") {
+            return c.fail(&format!("`new {name}` is written with its arguments, `new {name}(…)` (10 SV-7a)"));
+        }
+        c.bump();
+        c.ws(true);
+        let mut args = vec![];
+        while !c.starts_with(")") {
+            args.push(parse_expr(c)?);
+            c.ws(true);
+            if !c.eat(",") {
+                break;
+            }
+            c.ws(true);
+        }
+        c.expect(")")?;
+        return Ok(ex(start, ExprKind::Call { f: Box::new(f), args, targs: None, make: true }, c));
     }
     if c.eat("[") {
         c.ws(true);
