@@ -33,10 +33,31 @@ process.argv = process.argv.filter(a => a !== "--rx-strict");
 // module no other imports), the loaded modules as the whole program — with `--rx-hosts <file>`, a JSON list of the modules
 // a JS host imports with ?rx-lib (what the Vite front end found). TypeScript's own check is the same either way.
 const wholeFlag = process.argv.includes("--rx-whole-program");
+// 99, the advisory rows (2026-11-29): the crate's advice is printed as warnings after its errors — it never changes the
+// exit status unless `--rx-fail-on-advice` (or `"reactivescript": { "failOnAdvice": true }` in the tsconfig) is given, as
+// a linter's warnings are made errors in a CI that wants them. Until then rx-tsc dropped it: a CI never saw an effect
+// that derives state, a dropped disposer or a waterfall, which the editor and `rxc check` said (newcomer test 2, entry 4).
+const adviceFlag = process.argv.includes("--rx-fail-on-advice");
+process.argv = process.argv.filter(a => a !== "--rx-fail-on-advice");
 let hostList = [];
 { const at = process.argv.indexOf("--rx-hosts");
   if (at >= 0) { inputs?.ignore(process.argv[at + 1]); try { hostList = JSON.parse(require("node:fs").readFileSync(process.argv[at + 1], "utf8")); } catch (e) { process.stderr.write(`rx-tsc: --rx-hosts ${process.argv[at + 1]}: ${e.message}\n`); process.exit(2); } process.argv.splice(at, 2); } }
 process.argv = process.argv.filter(a => a !== "--rx-whole-program");
+
+/** A `"reactivescript"` setting of the tsconfig: its own, or the nearest one up its `extends` (TypeScript merges only what
+ *  it knows, so a shared base that sets it would otherwise be passed over in silence). */
+function settingOf(checker, file, key, seen = new Set()) {
+  if (!file || seen.has(file)) return undefined; seen.add(file);
+  let config; try { config = checker.api.readConfigFile(file).config; } catch { /* none */ } if (!config) return undefined;
+  if (config.reactivescript?.[key] !== undefined) return !!config.reactivescript[key];
+  for (const ext of [].concat(config.extends ?? []).reverse()) {   // a later entry overrides an earlier one, as tsc's
+    let base;
+    if (ext.startsWith(".") || path.isAbsolute(ext)) { base = path.resolve(path.dirname(file), ext); if (!isFile(base)) base += ".json"; }
+    else { try { base = require.resolve(ext, { paths: [path.dirname(file)] }); } catch { try { base = require.resolve(ext + ".json", { paths: [path.dirname(file)] }); } catch {} } }
+    const found = settingOf(checker, base, key, seen); if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
 /** The crate's rows, and what is held of the declarations (MO-8f, MO-8j, MO-14g, TY-6), after TypeScript's: how many. */
 function crateReport(checker, cfg, parsed, options, entryImports = 0) {
@@ -84,13 +105,27 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
       if (own.length) crateDiags.push({ file: host, diagnostics: own });
     }
   }
+  const where = d => d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : d.line ? `${d.line}:1` : "1:1";
   for (const { file, diagnostics } of crateDiags) {
     for (const d of diagnostics) {
       errors++;
       codes.add(d.code);
-      const where = d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : d.line ? `${d.line}:1` : "1:1";
-      process.stdout.write(`${path.relative(process.cwd(), file)}:${where} - error ${d.code}: ${d.message} (${d.rule})\n`);
+      process.stdout.write(`${path.relative(process.cwd(), file)}:${where(d)} - error ${d.code}: ${d.message} (${d.rule})\n`);
     }
+  }
+  // the advisory rows, per module as the editor has them (a whole-program run checks the same modules)
+  const failOnAdvice = adviceFlag || !!settingOf(checker, cfg, "failOnAdvice");
+  let advised = 0;
+  const adviceCodes = new Set();
+  for (const { file, result } of analyses()) for (const d of result.advice ?? []) {
+    advised++;
+    adviceCodes.add(d.code);
+    if (failOnAdvice) { errors++; codes.add(d.code); }
+    process.stdout.write(`${path.relative(process.cwd(), file)}:${where(d)} - ${failOnAdvice ? "error" : "warning"} ${d.code}: ${d.message} (${d.rule})\n`);
+  }
+  if (advised && !failOnAdvice) {
+    process.stdout.write(`\nFound ${advised} ReactiveScript warning${advised === 1 ? "" : "s"} (advice: the exit status is unchanged; --rx-fail-on-advice makes them errors).\n`);
+    for (const c of adviceCodes) process.stdout.write(`${c}: why, and the fix — ${guideUrl(c)}\n`);
   }
   // TY-1d: what a folder's listing counts for the gate — the files this project's program can hold
   if (parsed) inputs?.takes([".ts", ".tsx", ".mts", ".cts", ".rx", ...(options.allowJs ? [".js", ".jsx", ".mjs", ".cjs"] : []), ...(options.resolveJsonModule ? [".json"] : [])]);
@@ -117,19 +152,7 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   // MO-8j, TY-7: strict declarations
   // the setting is the tsconfig's own, or the nearest one up its `extends` (TypeScript merges only what it knows, so a
   // shared base that sets it would otherwise be passed over in silence)
-  const strictOf = (file, seen = new Set()) => {
-    if (!file || seen.has(file)) return undefined; seen.add(file);
-    let config; try { config = checker.api.readConfigFile(file).config; } catch { /* none */ } if (!config) return undefined;
-    if (config.reactivescript?.strict !== undefined) return !!config.reactivescript.strict;
-    for (const ext of [].concat(config.extends ?? []).reverse()) {   // a later entry overrides an earlier one, as tsc's
-      let base;
-      if (ext.startsWith(".") || path.isAbsolute(ext)) { base = path.resolve(path.dirname(file), ext); if (!isFile(base)) base += ".json"; }
-      else { try { base = require.resolve(ext, { paths: [path.dirname(file)] }); } catch { try { base = require.resolve(ext + ".json", { paths: [path.dirname(file)] }); } catch {} } }
-      const found = strictOf(base, seen); if (found !== undefined) return found;
-    }
-    return undefined;
-  };
-  const strict = strictFlag || !!strictOf(cfg);
+  const strict = strictFlag || !!settingOf(checker, cfg, "strict");
   // MO-14e: the host declarations the program's modules are under (`host.d.rx`, found from each one's folder upward) are
   // declarations the program is checked by: their pages are credited what they say, so strict mode asks for their record too
   const hostDecls = new Set(analyses().flatMap(a => a.result.host ? [path.resolve(a.result.host)] : []));
@@ -158,10 +181,29 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   return errors;
 }
 
+const HELP = `rx-tsc: a project type-checked with its .rx modules in the program (tsrs, TypeScript 7), and the
+ReactiveScript checker's errors and advice for each .rx module. It takes tsc's own arguments (--noEmit, -p <dir>,
+--watch, --declaration, --pretty, …); tsc's --help lists those. Its own:
+
+  --rx-fail-on-advice   advice (printed as warnings: ASYNC_WATERFALL, SNAPSHOT_IN_EFFECT, EFFECT_RELAY_TEAR,
+                        DISPOSER_DROPPED, …) fails the run as an error does; without it the exit status is unchanged.
+                        In the tsconfig: "reactivescript": { "failOnAdvice": true }
+  --rx-strict           every row of a declaration the program imports must be verified by rx-verify (TY-7).
+                        In the tsconfig: "reactivescript": { "strict": true }
+  --rx-spa              the project is built for the client alone (Solid's hydratable: false).
+                        In the tsconfig: "reactivescript": { "spa": true }
+  --rx-whole-program    each program checked from its entry, as a wholeProgram build does (--rx-hosts <file>: the
+                        modules a JS host imports with ?rx-lib)
+  --rx-inputs <file>    write every file the run read (the Vite front end's production gate)
+  --version, -v         rx-tsc's version, and the checker's
+
+Exit status: 0 clean (warnings allowed), 1 ReactiveScript errors, 2 TypeScript errors or a module not checked.
+`;
 const argv = process.argv.slice(2);
 const usage = m => { process.stderr.write(`rx-tsc: ${m}\n`); process.exit(2); };
 if (argv.includes("--version") || argv.includes("-v")) { process.stdout.write(`Version ${versionText()}\n`); process.exit(0); }
-for (const f of ["-b", "--build", "--init", "--showConfig", "--lsp", "--help", "-h", "--all", "--locale"]) if (argv.includes(f)) usage(`${f} is not one of rx-tsc's: run the project's own tsc for it`);
+if (argv.includes("--help") || argv.includes("-h")) { process.stdout.write(HELP); process.exit(0); }
+for (const f of ["-b", "--build", "--init", "--showConfig", "--lsp", "--all", "--locale"]) if (argv.includes(f)) usage(`${f} is not one of rx-tsc's: run the project's own tsc for it`);
 
 /** 11 CP-4d: a JavaScript module that imports an `.rx` module with no query gets the program's entry from the build — its
  *  one export the default, which mounts the program — while TypeScript reads the module's projection, every export of

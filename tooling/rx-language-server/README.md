@@ -77,7 +77,10 @@ npx rx-tsc --noEmit
 
 After TypeScript's errors it prints the crate's diagnostics for every `.rx`
 module in the program (parse errors, else the checker's, with their rules),
-and exits non-zero if there are any. It also checks each `.d.rx` beside a JS module against that module's real
+and exits non-zero if there are any. Then the checker's advice (spec/99, the advisory rows: `ASYNC_WATERFALL`,
+`SNAPSHOT_IN_EFFECT`, `EFFECT_RELAY_TEAR`, `DISPOSER_DROPPED`, …), each as a `warning` on its line, which leaves the
+exit status as it is; `--rx-fail-on-advice` (or `"reactivescript": { "failOnAdvice": true }` in the tsconfig) makes
+each an error, for a CI that wants them refused. `rx-tsc --help` lists its own flags. It also checks each `.d.rx` beside a JS module against that module's real
 types (spec/13 TY-6), reporting `DECLARATION_MISMATCH` on the declaration's line. A module that does not parse has no
 projection, so TypeScript alone would pass it.
 

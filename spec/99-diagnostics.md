@@ -215,6 +215,24 @@ count` with `count` computed from `cart`: read only where `cart` is not
 held). Once per computation, on its line. S-posture-1,
 `guide/diagnostics.md`.)
 
+*Where advice is said (2026-11-29).* Every surface that reports the
+checker says its advice: `rxc check` as `advice`, the language server as
+information, and `rx-tsc` as a `warning` on its line, after the errors —
+the exit status unchanged, unless `--rx-fail-on-advice` (or the
+tsconfig's `"reactivescript": { "failOnAdvice": true }`) makes each an
+error. Until then `rx-tsc`, the one a CI runs, dropped it, and a CI never
+saw an effect that derives state, a dropped disposer or a waterfall
+(newcomer test 2, entry 4). Two rows were read again for that test, and
+stay advice: `EFFECT_RELAY_TEAR` — commit f333b5d3 (2026-11-22) made it an
+error, and 7068a057 (2026-11-24) returned it to this ruling (02 C-3a: an
+apply's write is also how a source is synced into one a JS module owns,
+which the checker cannot tell from a relay); and `DISPOSER_DROPPED` (02
+EF-5a) — its evidence is a declared `() => void`, which does not say that
+the function undoes anything (a follow-up the caller need not take is
+typed the same), so an error would refuse correct programs on a type's
+word. Both now reach a CI as warnings, and one that wants them refused
+says so.
+
 Under CN-1a there is no warning tier, so an S row is a compile error or it
 is not a diagnostic. `ASYNC_WATERFALL`, `HUGE_FAN_IN`, `HUGE_FAN_OUT`,
 `WIDE_SCOPE_DEPS`, `SILENT_HOLD` (structural) and `UNTRACKED_ASYNC_HANDLER` (structural half) are **not errors** — they

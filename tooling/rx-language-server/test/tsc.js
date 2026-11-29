@@ -51,6 +51,8 @@ function run(...edits) {
   return { status: r.status, out: r.stdout + r.stderr };
 }
 
+// what a run printed besides its warnings (advice, which never changes the exit status): nothing, for a clean program
+const bare = out => out.replace(/^.* - warning [A-Z_]+: .*\n/gm, "").replace(/\nFound \d+ ReactiveScript warnings? \(advice[^\n]*\n(?:[A-Z_]+: why, and the fix — [^\n]*\n)*/, "").trim() === "";
 let pass = 0, fail = 0;
 function check(name, ok, got) {
   if (ok) pass++; else fail++;
@@ -58,7 +60,7 @@ function check(name, ok, got) {
 }
 
 const clean = run();
-check("the shop passes", clean.status === 0 && clean.out.trim() === "", clean);
+check("the shop passes", clean.status === 0 && bare(clean.out), clean);
 
 const type = run({ file: "cart.rx", text: t => t.replace("qtyOf(p.id)", 'qtyOf("x")') });
 const typeLine = original["cart.rx"].slice(0, original["cart.rx"].indexOf("qtyOf(p.id)")).split("\n").length;
@@ -71,7 +73,7 @@ const carried = body => `context item: (o: { v: string }) => View\ncomponent Par
 const lacks = run({ file: "carried.rx", text: () => carried("<use.item />") + "export component Root(p: { item: (o: { v: string }) => View; children?: View }) {\n  provide item = p.item\n  <ul>{p.children}<Part /></ul>\n}\n" });
 check("<use.item /> without the argument its context's type asks for fails, at its tag", lacks.status !== 0 && /carried\.rx\(3,8\): error TS2322/.test(lacks.out), lacks);
 const optional = run({ file: "carried.rx", text: () => carried('<use.item v="a" />') + "export component Root(p: { item?: (o: { v: string }) => View; children?: View }) {\n  provide item = p.item\n  <ul>{p.children}<Part /></ul>\n}\n" });
-check("a view the component may not have been given is provided to a context as it is", optional.status === 0 && optional.out.trim() === "", optional);
+check("a view the component may not have been given is provided to a context as it is", optional.status === 0 && bare(optional.out), optional);
 const other = run({ file: "carried.rx", text: () => carried('<use.item v="a" />') + "export component Root(p: { item?: (o: { v: number }) => View; children?: View }) {\n  provide item = p.item\n  <ul>{p.children}<Part /></ul>\n}\n" });
 check("...and one of another type is refused, on its line", other.status !== 0 && /carried\.rx\(6,\d+\): error TS2345/.test(other.out), other);
 
@@ -81,7 +83,7 @@ const keep = w => `component Keep<T>(props: { v: T; go: boolean }) {\n  source v
 const bareT = run({ file: "keep.rx", text: () => keep("value := props.v") });
 check("a bare T written to a source is TS2345, with what to write", bareT.status !== 0 && /keep\.rx\(3,\d+\): error TS2345: .*W-6: .*`x := \(\) => v`/.test(bareT.out), bareT);
 const fnT = run({ file: "keep.rx", text: () => keep("value := () => props.v") });
-check("...and `() => v` passes", fnT.status === 0 && fnT.out.trim() === "", fnT);
+check("...and `() => v` passes", fnT.status === 0 && bare(fnT.out), fnT);
 const atPath = run({ file: "keep.rx", text: () => "export component P() {\n  source s := { f: (x: number) => x }\n  <p onClick={() => { s.f := (x: number) => x * 2 }}>{s.f(3)}</p>\n}\n" });
 check("a function written to a path is TS2345, with what to write", atPath.status !== 0 && /keep\.rx\(3,\d+\): error TS2345: .*W-6: /.test(atPath.out), atPath);
 
@@ -90,6 +92,22 @@ check("a parse error fails (no projection, so TypeScript alone would pass it)", 
 
 const write = run({ file: "main.rx", text: t => t + "\naction wipe() { products := [] }\n" });
 check("a checker error fails, with its rule", write.status !== 0 && /main\.rx:\d+:\d+ - error WRITE_TO_NON_SOURCE: .*\(MO-2\)/.test(write.out), write);
+
+// 99, the advisory rows: advice is printed as a warning on its line, and the exit status is unchanged; --rx-fail-on-advice
+// (or the tsconfig's "reactivescript": { "failOnAdvice": true }) makes it an error (newcomer test 2, entry 4: it was dropped)
+const RELAY = "export component Relay() {\n  source a := 1\n  source b := 0\n  effect (a) { b := $0 * 2 }\n  <button onClick={() => { a := a + 1 }}>{b}</button>\n}\n";
+const advised = run({ file: "relay.rx", text: () => RELAY });
+check("advice is printed as a warning, placed, with its rule, and the run passes", advised.status === 0 && /relay\.rx:4:\d+ - warning EFFECT_RELAY_TEAR: .*\(C-3a\)/.test(advised.out) && /Found \d+ ReactiveScript warnings? \(advice: the exit status is unchanged/.test(advised.out) && bare(advised.out), advised);
+{
+  const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), "--rx-fail-on-advice"], { cwd: ws, encoding: "utf8" });
+  check("--rx-fail-on-advice: the same advice fails the run, as an error", r.status === 1 && /relay\.rx:4:\d+ - error EFFECT_RELAY_TEAR/.test(r.stdout), { status: r.status, out: r.stdout + r.stderr });
+  const t = JSON.parse(fs.readFileSync(path.join(ws, "tsconfig.json"), "utf8"));
+  fs.writeFileSync(path.join(ws, "tsconfig.json"), JSON.stringify({ ...t, reactivescript: { failOnAdvice: true } }));
+  const c = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: ws, encoding: "utf8" });
+  check("...and so does the tsconfig's \"reactivescript\": { \"failOnAdvice\": true }", c.status === 1 && /error EFFECT_RELAY_TEAR/.test(c.stdout), { status: c.status, out: c.stdout + c.stderr });
+  const h = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), "--help"], { cwd: ws, encoding: "utf8" });
+  check("--help lists rx-tsc's own flags", h.status === 0 && /--rx-fail-on-advice/.test(h.stdout) && /--rx-strict/.test(h.stdout), { status: h.status, out: h.stdout + h.stderr });
+}
 
 // 11 CP-8h: a module saved with a byte-order mark, CRLF or lone `\r` line ends is checked as it is saved with `\n`: a type
 // error and a checker error on the same line and column (a column on the first line does not count the mark)
@@ -160,7 +178,7 @@ const overRows = {
 };
 const overRun = rows => { fs.writeFileSync(path.join(over, "picker.d.rx"), Object.values({ ...overRows, ...rows }).join("\n") + "\n"); const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: over, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
 const overGood = overRun({});
-check("a props' record whose fields are the library's props, narrowed or the same, passes: a generic prop, a prop of one member of a union under a conditional, any name where the props are open (MO-8o)", overGood.status === 0 && overGood.out.trim() === "", overGood);
+check("a props' record whose fields are the library's props, narrowed or the same, passes: a generic prop, a prop of one member of a union under a conditional, any name where the props are open (MO-8o)", overGood.status === 0 && bare(overGood.out), overGood);
 const overType = overRun({ Picker: overRows.Picker.replace("{ onPick?: handler (v: Option) => void }", "{ onPick?: handler (v: Option) => void; label?: number }") });
 check("a field given another type than the library's fails, naming the prop and both types (DECLARATION_MISMATCH)",
   overType.status !== 0 && /picker\.d\.rx:1:1 - error DECLARATION_MISMATCH: Picker: `label` is written `number` in the record after the props' type, and the library's type for that prop does not take it[^]*Type 'number' is not assignable to type 'string/.test(overType.out) && !/onPick/.test(overType.out), overType);
@@ -213,7 +231,7 @@ fs.writeFileSync(path.join(pk, "tsconfig.json"), JSON.stringify({ compilerOption
 const appRx = 'import { twice } from "plain-kit"\nimport { half } from "typed-kit"\nexport default component App() {\n  a = twice(2)\n  b = half(4)\n  <p>{a} {b}</p>\n}\n';
 const pkRun = (app, decls = {}) => { fs.writeFileSync(path.join(pk, "main.rx"), app); for (const [f, t] of Object.entries(decls)) fs.writeFileSync(path.join(pk, "rx-types", f), t); const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: pk, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
 const pkOk = pkRun(appRx);
-check("rx-types: a JS-only package and a typed one, declared by the project, pass (MO-8k)", pkOk.status === 0 && pkOk.out.trim() === "", pkOk);
+check("rx-types: a JS-only package and a typed one, declared by the project, pass (MO-8k)", pkOk.status === 0 && bare(pkOk.out), pkOk);
 const pkType = pkRun(appRx.replace("twice(2)", 'twice("2")'));
 check("rx-types: a package with no types of its own is typed by its rx-types declaration (TS2345 on the .rx)", pkType.status !== 0 && /main\.rx\(4,\d+\): error TS2345/.test(pkType.out), pkType);
 const pkMismatch = pkRun(appRx, { "typed-kit.d.rx": "export pure fn half(n: string): number\n" });
@@ -232,7 +250,7 @@ fs.writeFileSync(path.join(esm, "old.d.rx"), "export pure fn half(n: number): nu
 const esmApp = 'import { twice } from "./lib.mjs"\nimport { half } from "./old.cjs"\nexport default component App() {\n  a = twice(2)\n  b = half(4)\n  <p>{a} {b}</p>\n}\n';
 const esmRun = app => { fs.writeFileSync(path.join(esm, "main.rx"), app); const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: esm, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
 const esmOk = esmRun(esmApp);
-check("a .mjs and a .cjs module typed by the .d.rx beside them pass (no TS7016: lib.d.mts, old.d.cts, TY-4b)", esmOk.status === 0 && esmOk.out.trim() === "", esmOk);
+check("a .mjs and a .cjs module typed by the .d.rx beside them pass (no TS7016: lib.d.mts, old.d.cts, TY-4b)", esmOk.status === 0 && bare(esmOk.out), esmOk);
 const esmBad = esmRun(esmApp.replace("twice(2)", 'twice("2")').replace("half(4)", 'half("4")'));
 check("...and are typed by it (TS2345 on the .rx, for each)", esmBad.status !== 0 && /main\.rx\(4,\d+\): error TS2345/.test(esmBad.out) && /main\.rx\(5,\d+\): error TS2345/.test(esmBad.out), esmBad);
 // MO-8 (revised after review): `./old.cjs` is also declared by `old.cjs.d.rx` (its whole name), which wins over `old.d.rx`;
@@ -243,12 +261,12 @@ fs.writeFileSync(path.join(esm, "view.jsx"), "export const third = n => n / 3;\n
 fs.writeFileSync(path.join(esm, "view.jsx.d.rx"), "export pure fn third(n: number): number\n");
 const named = 'import { half } from "./old.cjs"\nimport { third } from "./view.jsx"\nexport default component App() {\n  b = half(4)\n  c = third(3)\n  <p>{b} {c}</p>\n}\n';
 const namedOk = esmRun(named);
-check("old.cjs.d.rx and view.jsx.d.rx declare ./old.cjs and ./view.jsx (no TS7016)", namedOk.status === 0 && namedOk.out.trim() === "", namedOk);
+check("old.cjs.d.rx and view.jsx.d.rx declare ./old.cjs and ./view.jsx (no TS7016)", namedOk.status === 0 && bare(namedOk.out), namedOk);
 const namedBad = esmRun(named.replace("half(4)", 'half("4")').replace("third(3)", 'third("3")'));
 check("...and type them (TS2345 on the .rx, for each)", namedBad.status !== 0 && /main\.rx\(4,\d+\): error TS2345/.test(namedBad.out) && /main\.rx\(5,\d+\): error TS2345/.test(namedBad.out), namedBad);
 fs.writeFileSync(path.join(esm, "old.d.rx"), "export pure fn half(n: string): number\n");
 const both = esmRun(named);
-check("old.cjs.d.rx wins over old.d.rx beside it", both.status === 0 && both.out.trim() === "", both);
+check("old.cjs.d.rx wins over old.d.rx beside it", both.status === 0 && bare(both.out), both);
 const { declarationOf, jsOf } = require("../src/beside.js");
 check("the boundary check and rx-verify pair them alike (old.cjs.d.rx ↔ old.cjs, view.jsx.d.rx ↔ view.jsx, old.d.rx declares nothing then)",
   declarationOf(path.join(esm, "old.cjs")) === path.join(esm, "old.cjs.d.rx") && jsOf(path.join(esm, "old.cjs.d.rx")) === path.join(esm, "old.cjs") && jsOf(path.join(esm, "view.jsx.d.rx")) === path.join(esm, "view.jsx") && jsOf(path.join(esm, "old.d.rx")) === undefined && jsOf(path.join(esm, "lib.d.rx")) === path.join(esm, "lib.mjs"), null);
@@ -265,10 +283,10 @@ check("the boundary check and rx-verify pair them alike (old.cjs.d.rx ↔ old.cj
   check("with no declaration, ./calc.tsx is io: called in reactive scope it is refused (R-io-4)", undeclared.status !== 0 && /IO_IN_REACTIVE/.test(undeclared.out), undeclared);
   fs.writeFileSync(path.join(esm, "calc.d.rx"), "export pure fn twice(n: number): number\n");
   const stem = esmRun(tsxApp);
-  check("calc.d.rx declares ./calc.tsx for the checker, as it does for the tooling", stem.status === 0 && stem.out.trim() === "" && declarationOf(path.join(esm, "calc.tsx")) === path.join(esm, "calc.d.rx") && jsOf(path.join(esm, "calc.d.rx")) === path.join(esm, "calc.tsx"), stem);
+  check("calc.d.rx declares ./calc.tsx for the checker, as it does for the tooling", stem.status === 0 && bare(stem.out) && declarationOf(path.join(esm, "calc.tsx")) === path.join(esm, "calc.d.rx") && jsOf(path.join(esm, "calc.d.rx")) === path.join(esm, "calc.tsx"), stem);
   fs.writeFileSync(path.join(esm, "calc.tsx.d.rx"), "export pure fn twice(n: number): number\n"); fs.writeFileSync(path.join(esm, "calc.d.rx"), "export fn twice(n: number): number\n");
   const whole = esmRun(tsxApp);
-  check("calc.tsx.d.rx, the file's whole name, wins over calc.d.rx for both", whole.status === 0 && whole.out.trim() === "" && declarationOf(path.join(esm, "calc.tsx")) === path.join(esm, "calc.tsx.d.rx") && jsOf(path.join(esm, "calc.tsx.d.rx")) === path.join(esm, "calc.tsx") && jsOf(path.join(esm, "calc.d.rx")) === undefined, whole);
+  check("calc.tsx.d.rx, the file's whole name, wins over calc.d.rx for both", whole.status === 0 && bare(whole.out) && declarationOf(path.join(esm, "calc.tsx")) === path.join(esm, "calc.tsx.d.rx") && jsOf(path.join(esm, "calc.tsx.d.rx")) === path.join(esm, "calc.tsx") && jsOf(path.join(esm, "calc.d.rx")) === undefined, whole);
 }
 fs.rmSync(esm, { recursive: true });
 
@@ -320,10 +338,10 @@ fs.rmSync(nest, { recursive: true });
 // the README's entry, as written: a compiled entry's default export is `main(__rt)` (spec/11 CP-4a)
 const readme = fs.readFileSync(path.join(repo, "README.md"), "utf8").match(/```js\n\/\/ src\/main\.js\n([^]*?)```/)[1].replace("./app.rx", "./main.rx");
 const entry = run({ file: "entry.ts", text: () => readme });
-check("the README's entry type-checks (the projection's default is the app's main)", entry.status === 0 && entry.out.trim() === "", entry);
+check("the README's entry type-checks (the projection's default is the app's main)", entry.status === 0 && bare(entry.out), entry);
 
 const server = run({ file: "entry.ts", text: () => 'import { createApp } from "@reactivescript/runtime/server";\nimport main from "./main.rx";\nconst app = createApp();\napp.stream(main(app), { write() {}, end() {} });\n' });
-check("so does the server's (`app.stream(main(app), sink)`)", server.status === 0 && server.out.trim() === "", server);
+check("so does the server's (`app.stream(main(app), sink)`)", server.status === 0 && bare(server.out), server);
 
 const uncalled = run({ file: "entry.ts", text: () => readme.replace("main(app)", "main") });
 check("the default is typed: mounting `main` uncalled fails", uncalled.status !== 0 && /entry\.ts\(\d+,\d+\): error TS2345/.test(uncalled.out), uncalled);
@@ -335,7 +353,7 @@ const decl = run(
   { file: "names.ts", text: () => "export const shout = (s: string): string => s.toUpperCase();\n" },
   { file: "main.rx", text: t => t.replace('import { Row, Panel } from "./ui.rx"', 'import { Row, Panel } from "./ui.rx"\nimport { shout } from "./names"').replace('title="The shop"', 'title={shout("The shop")}') },
 );
-check("a .d.rx in include passes", decl.status === 0 && decl.out.trim() === "", decl);
+check("a .d.rx in include passes", decl.status === 0 && bare(decl.out), decl);
 
 // MO-13a, MO-13d: a printed signature (`//@ signature`) beside a compiled .rx module is no JS module's declaration —
 // nothing is held against the JavaScript's types (TY-6) — and its import is typed by the module's projection, `kit.rx.d.ts`
@@ -348,7 +366,7 @@ const kit = (use) => [
   { file: "main.rx", text: t => t.replace('import { Row, Panel } from "./ui.rx"', 'import { Row, Panel } from "./ui.rx"\nimport { hits, double } from "./kit.js"').replace('title="The shop"', `title={\`The shop \${${use}}\`}`) },
 ];
 const printedOk = run(...kit("double(hits)"));
-check("a printed signature in include: read as the .rx module's, typed by its projection's .d.ts", printedOk.status === 0 && printedOk.out.trim() === "", printedOk);
+check("a printed signature in include: read as the .rx module's, typed by its projection's .d.ts", printedOk.status === 0 && bare(printedOk.out), printedOk);
 const printedBad = run(...kit('double("x")'));
 check("...whose types hold: a wrong argument is TypeScript's error on the .rx", printedBad.status !== 0 && /main\.rx\(\d+,\d+\): error TS2345/.test(printedBad.out) && !/DECLARATION_MISMATCH|PARSE/.test(printedBad.out), printedBad);
 

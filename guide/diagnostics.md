@@ -1,7 +1,11 @@
 # .rx diagnostics: every code and its fix
 
-`rxc check` and the editor report a diagnostic as `file:line:column: error CODE [rule] message`. The message already
-says what to do. This page says why, with a program that gets the code and the same program fixed, one section per
+`rxc check` and the editor report a diagnostic as `file:line:column: error CODE [rule] message`, and `rx-tsc` as
+`file:line:column - error CODE: message (rule)`. The message already says what to do. Some codes are advice about a
+program that is correct as written (an effect that derives state, a dropped disposer, a waterfall): `rxc check` prints
+them as `advice`, the editor as information, and `rx-tsc` as `warning` — the exit status unchanged, unless it is run
+with `--rx-fail-on-advice` (or `"reactivescript": { "failOnAdvice": true }` in the tsconfig), which makes each an
+error, for a CI that wants none. This page says why, with a program that gets the code and the same program fixed, one section per
 code. Codes keep Solid 2.0's names where Solid has the same check at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`,
 `ASYNC_STORE_SETTER`, …), so a compile error here and a dev-mode warning from Solid mean the same thing.
 
