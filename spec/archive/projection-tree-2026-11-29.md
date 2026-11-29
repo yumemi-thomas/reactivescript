@@ -159,7 +159,7 @@ UNMEASURED. (Why `rxc project` u600 takes 3.5 s in both: not looked into; it is 
 ## Structure
 
 `scripts/structure.json`: project.rs 1,983 → 1,859 (the text builder gone, the declaration-file functions moved out; the
-tree builder is longer than the strings it replaces), `tsx.rs` 683 and `dts.rs` 389 new (rank 11 beside `oxc`, in
+tree builder is longer than the strings it replaces), `tsx.rs` 726 (683 when first recorded, raised by hand after the trims: the sparse places and the walk as it is visited) and `dts.rs` 389 new (rank 11 beside `oxc`, in
 `LAYERS` and spec/11 CP-9's table); no new edge.
 
 ## Left
