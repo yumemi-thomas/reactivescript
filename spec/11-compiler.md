@@ -591,10 +591,26 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   that gave each statement the line it ends on passed the check — the
   2026-11-28 review's plant B — and was caught only where `ref/` disagreed.)
 - **CP-8c (the projection).** The crate projects a checked program as
-  `ref/types/project.ts` does, text for text (`ref/crate.ts --project`), and
-  records mappings: a piece of the projection that is a piece of the `.rx`,
+  `ref/types/project.ts` does — the same program, not the same text
+  (2026-11-29): the crate builds the projection as an `oxc_ast` tree and
+  prints it with oxc's codegen (`compiler/src/tsx.rs`), so its spacing,
+  quoting and parentheses are the printer's, and `ref/crate.ts --project`
+  holds the two to one TypeScript syntax tree, as oxc's parser reads each,
+  with positions, quoting, the parentheses a printer adds and JSX layout set
+  aside (it held them text for text until then; a `.d.rx`'s declaration and
+  a module's stub are still compared as text). It records mappings: a piece
+  of the projection that is a piece of the `.rx`,
   the same text on both sides — every name, member, literal, written type,
-  tag and attribute the projection copies. `rxc project app.rx` prints the
+  tag and attribute the projection copies. Each node of the tree carries
+  what it is of the `.rx` (a mapping, a range, or nothing); where a node's
+  text starts is read from the printer's source map, where it ends and the
+  parentheses the printer put around it from oxc's parse of the print,
+  walked beside the tree built (a node the two do not agree on is
+  `drift`, and `ref/crate.ts --project` refuses any). Helper text the
+  projection writes by design with no place in the `.rx` — the prelude's
+  imports, the entry's mount (MO-1c), a slot bound again after an `await`
+  (TY-2a), what the loader made (no span, CP-8a) — is listed as
+  `generated`. `rxc project app.rx` prints the
   files, their mappings (`[generated, source, length]`) and the prelude;
   `RX_CRATE=1 npm --prefix ref run types` checks the scenarios on it.
   A name, a literal or a member is placed by its node's span. A declared
@@ -609,11 +625,12 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   holds — so `ref/crate.ts --project` also checks each mapping against the
   tree (`names_misplaced`): inside the node it is the text of, in no node
   within it, and no two of a node's names on one place. The projection
-  writes a range too for what it puts around an expression: the
-  expression inside the parentheses it adds (`(a + b)`, `((x) => y)`,
-  `({ … })`), a `ref` argument's accessor (`() => (a)`), a record's key,
-  which it quotes — the node TypeScript reports on, so an error starts
-  where it does in the `.rx`.
+  writes a range too for what it puts around an expression: each
+  expression's printed text, and with the parentheses its printer adds
+  (`(a + b) * c`, `() => ({ … })`), a `ref` argument's accessor
+  (`() => (a)`), a record's key, which it quotes, a namespace's member as
+  the `.rx` writes it (`Select.Root` for `Select$Root`, MO-11q) — the node
+  TypeScript reports on, so an error starts where it does in the `.rx`.
 - **CP-8d (diagnostics).** `rxc check --json` gives each diagnostic and
   parse error a range, as an editor and an agent read it: 1-based lines,
   0-based columns in UTF-16 code units (LSP's), and byte offsets. The

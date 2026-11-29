@@ -46,10 +46,14 @@ its lines.
 
 **Not counted, by design** (each lane's summary says how many): in maps and app, the names Solid's SSR props hoisting
 declares again inside a getter it moves (`const v$x = this[_m$]`: Solid writes them at no position, `ssr/props.rs`, so no
-map of ours can place them); in project and store, the prelude's names imported once in a projection's first line
-(`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module, and the entry's mount
-`<App />` (P2: unmapped on purpose, so that what TypeScript says of mounting a component that wants props — a route page's
-— is placed nowhere and dropped).
+map of ours can place them); in project and store, a name inside what the projection itself lists as `generated`
+(2026-11-29: it was guessed from the layout, the projection's first line and its last four): helper text it writes on
+purpose with no place in the `.rx` — the prelude's imports (`import { len } from "./__prelude.ts"`, where the `.rx` imports
+them from its own prelude module), the entry's mount `<App />` (P2: unmapped on purpose, so that what TypeScript says of
+mounting a component that wants props — a route page's — is placed nowhere and dropped), a slot bound again after an
+`await` (TY-2a, `const x = __.now<__w_x>()`), and what the loader made, which has no span (CP-8a: a destructured
+component's `props` and its equations, a render prop it forwards). A name in such text that a mapping or a range holds is
+counted as that.
 
 ## The lanes
 
@@ -62,7 +66,8 @@ map of ours can place them); in project and store, the prelude's names imported 
 | `runtime` | `cases/`: each program is built by `rxc app --dev`, written with its map, run in Node with `--enable-source-maps` (`drive.mjs` on the server runtime, `drive-web.mjs` on the browser runtime over ref/'s string renderer), and the first `.rx` frame of the stack of what it throws or reports must be the line `case.json` names | 9 cases | case |
 
 In `project` and `store` a name is ok inside a mapping whose `.rx` text is that name, or inside a range whose `.rx` text
-holds it (`ranged`). The crate's own checks of each mapping (`project.rs` `unverified`: the same text on both sides;
+holds it (`ranged`; a namespace's member, `Select$Root`, inside a range onto `Select.Root` as written or onto the
+`Select` its `import * as Select` binds). The crate's own checks of each mapping (`project.rs` `unverified`: the same text on both sides;
 `names_misplaced`: the occurrence the syntax tree says) are read from its answer and must stay 0; what this lane adds is the
 identifiers no mapping covers.
 
@@ -72,22 +77,25 @@ that now passes fails the run: `--record` after a change that moves a count, and
 
 ## On this tree
 
-917 programs, 218 modules of `examples/` and `bench/` (tree `40a4eac5` and the positions work on it, 2026-11-29); 374
-units fail, all listed (2,239 before).
+919 programs, 219 modules of `examples/` and `bench/` (the projection as an oxc tree, 2026-11-29); 185 units fail, all
+listed (374 before it, 2,239 before the positions work).
 
 | lane | checked | identifiers | ok | of them on the column | wrong | missing | by design |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| maps | 5,010 module × target × build | 151,730 | 150,708 (99.3%) | 60,691 | 514 | 508 | 3,866 |
-| app | 1,494 | 110,645 | 110,212 (99.6%) | 64,616 | 256 | 177 | 2,339 |
-| project | 1,259 projected files (328 `.d.rx` projections not measured) | 46,796 | 46,380 (99.1%; 287 in a range) | — | 0 | 416 | 1,006 |
-| store | 215 modules (3 not measured: ref/'s parser refuses them) | 24,009 | 23,957 (99.8%; 156 in a range) | — | 0 | 52 | 127 |
+| maps | 5,016 module × target × build | 152,014 | 150,989 (99.3%) | 60,787 | 516 | 509 | 3,892 |
+| app | 1,500 | 110,929 | 110,490 (99.6%) | 64,712 | 258 | 181 | 2,365 |
+| project | 1,260 projected files (329 `.d.rx` projections not measured) | 46,809 | 46,807 (100.0%; 379 in a range) | — | 0 | 2 | 1,057 |
+| store | 216 modules (3 not measured: ref/'s parser refuses them) | 24,062 | 24,061 (100.0%; 157 in a range) | — | 0 | 1 | 138 |
 | runtime | 9 cases | 9 frames | 9 | — | 0 | 0 | — |
 
 Before the positions work (`03457f88`, the same rule but for what is by design, which counted as missing): maps 100,059
 ok of 159,196 (62.9%; on the column 7,062), 10,797 wrong, 48,340 missing; app 71,063 of 114,197 (62.2%; 6,156), 9,581,
 33,553; project 44,507 of 47,764 (93.2%), 3,257 missing; store 22,965 of 24,142 (95.1%), 1,177 missing; runtime 4 of 9.
 
-The crate's own projection checks: 67,884 mappings, 0 unverified, 0 misplaced.
+Before the projection as an oxc tree, on the same 919 programs (e3e787b3's rxc and run.mjs): project 46,443 ok of 46,859
+(99.1%; 289 in a range), 416 missing, 1,007 by design; store 24,020 of 24,072, 52 missing, 128 by design.
+
+The crate's own projection checks: 67,858 mappings (67,251 before), 0 unverified, 0 misplaced.
 
 By kind (maps lane, ok / wrong / missing; `run.mjs` prints every lane's): source 40,058 (40,058 / 0 / 0), param 20,217
 (20,193 / 24 / 0), eq 18,266 (18,254 / 6 / 6), component 18,202 (17,974 / 85 / 143), import 14,940 (14,572 / 202 / 166),
@@ -177,8 +185,16 @@ misplaced); what they leave out:
 - **Fixed (2026-11-29):** P3 (the alias names the source's declared name again, `Code::again`), P5's re-exports (`export { … } from`),
   P1 after named render props; P5's prelude names and P2 are by design (above). P2 was mapped onto the default component's name for a while
   on 2026-11-29 and gave TypeScript's error about mounting a route page's component (it wants the props its router
-  gives) a place in the `.rx`: `rx-tsc`'s `?rx-page` test failed. The mount stays unmapped, so that error is dropped. Left: P4 155 / 33, P0 126 / 13, P5 52 (the
-  re-export of a name a plain import binds too, and a JS module's import with no declaration), P6 45 / 6, P1 38.
+  gives) a place in the `.rx`: `rx-tsc`'s `?rx-page` test failed. The mount stays unmapped, so that error is dropped.
+- **Fixed with the projection as an oxc tree (2026-11-29, `spec/archive/projection-tree-2026-11-29.md`), 416 / 52
+  missing → 2 / 1 on the same 919 programs:** the projection lists its by-design text (`generated`, above), which
+  srcmap guessed from the layout; mapped, being the `.rx`'s text: a typed catch's name and classes (P4: `const e = __e as
+  Conflict`), an `errored`'s and a `catch` expression's name and classes, a named render prop's name (P4: `item={(r) =>`),
+  an error's type alias (P6), a server fn's name in its `__.wire`, a re-export's name a plain import binds too (P5); a
+  range for a namespace's member (P0, P1, P5: `<Select$Root>`, `</Select$Root>`, its import alias), which had none, so an
+  error on such a tag was dropped; what the loader made is by design (P0: `const shown = __.eq(props.children, true)`).
+  Left: P4 2 / 1 — a render prop the loader makes from `renderItem={use item}`, whose prop's name was in an attribute it
+  removed.
 
 The runtime cases (`cases/`, each with its `case.json`; `got` on 2026-11-29, after the positions work):
 
@@ -225,3 +241,11 @@ plants behind `PLANT`, the list recorded on the same tree; the copy removed afte
 - `PLANT=stmt` (each statement placed where it ends): 17 differences (15 units, both column counts; maps wrong 514 →
   572); positions.rs fails at an action's first write (5:16 for 5:2).
 - No plant: 0 differences, and positions.rs passes.
+
+For the projection as an oxc tree (2026-11-29; a copy of `compiler/` at the change, `tsx.rs` with a plant behind `PLANT`,
+the list recorded on the same tree; the copy removed after):
+
+- `PLANT=span` (every 13th node of the projection's tree read with its neighbour's place: a wrong span in the tree):
+  1,190 differences (project: wrong 0 → 1,536, missing 2 → 4,677; store: missing 1 → 3,186); the crate's own checks
+  see it too (`ref/crate.ts --project` 56 of 886 programs, 7,682 mappings that do not hold, 52 misplaced in 40 files), and
+  `compiler/tests/positions.rs` fails (171 nodes drift). No plant: 0 differences.

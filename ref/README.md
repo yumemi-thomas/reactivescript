@@ -56,8 +56,11 @@ for each target and must write the same JavaScript (needs cargo and Solid at
 SOLID_NEXT); with `RX_CRATE=1`, `npm run compiled` and `npm run ssr` run the
 scenarios on the crate's lowering (`compile/lowered.ts`). The plain run also
 checks the crate's spans (CP-8b). With `-- --project`, both project every
-accepted program to TSX (`types/project.ts`) and must write the same files,
-and each of the crate's mappings onto `.rx` must join the same text (CP-8c);
+accepted program to TSX (`types/project.ts`) and must write the same program
+(the syntax tree oxc reads from each, positions, quoting, a printer's
+parentheses and JSX layout set aside: the crate prints an oxc tree; the other
+files the same text), and each of the crate's mappings onto `.rx` must join the
+same text (CP-8c);
 `RX_CRATE=1 npm run types` checks the types scenarios on the crate's
 projection.
 

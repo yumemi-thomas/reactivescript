@@ -301,6 +301,9 @@ read them. (3) 1 day. Not counted: the editor.
 
 ## 2. The projection as a tree (reject for now)
 
+*Done on 2026-11-29, after the positions work: [`projection-tree-2026-11-29.md`](projection-tree-2026-11-29.md) — an oxc
+tree printed by oxc's codegen, parity as the same program, no verdict moved.*
+
 **What there is.** `project.rs` builds its TSX with a small rope, `Code { s, m, r }`: text, mappings and ranges are
 appended together, so an offset is right by construction, and `unverified()` checks that each mapping joins the same text
 on both sides. In its production code (1,727 lines): **178 `format!`/`push_str`** (173 and 5; the brief's 144 is stale),

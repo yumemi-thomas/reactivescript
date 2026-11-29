@@ -19,7 +19,9 @@ CP-1d). Both give the same answers as the reference.
 | `emit.rs`, `awaits.rs` | `ref/compile/emit.ts`, `awaits.ts` | the lowering: `__rt` calls around JSX views, and each target through Solid |
 | `js.rs`, `oxc.rs` | | the lowered module as a tree, then as an Oxc program (spans: spec/11 CP-1c) |
 | `spans.rs` | | what the AST's spans promise (spec/11 CP-8b), and a diagnostic's range (CP-8d) |
-| `project.rs`, `prelude.ts` | `ref/types/project.ts` | the TSX projection TypeScript checks (spec/13 TY-1), with mappings onto `.rx` (CP-8c) |
+| `project.rs`, `prelude.ts` | `ref/types/project.ts` | the TSX projection TypeScript checks (spec/13 TY-1), with mappings onto `.rx` (CP-8c), as an oxc tree |
+| `tsx.rs` | | the projection's tree printed by oxc's codegen, and what each printed piece is of the `.rx` read back (CP-8c) |
+| `dts.rs` | `ref/types/project.ts` | a `.d.rx` as TypeScript: its `.d.ts` (TY-4b) and the boundary check (TY-6) |
 
 The Solid pin (`solidjs-compiler` in `Cargo.toml`) must be the commit in
 `ref/SOLID_NEXT`.
@@ -38,7 +40,7 @@ target/release/rxc app ../examples/todo.rx       # the same as JSON, imports by 
 target/release/rxc check --spa ../examples/todo.rx   # a client-only build: a first load nothing holds is an error (08 CN-3d); also compile, app
 target/release/rxc check --whole-program ../examples/todo.rx   # the modules loaded are the whole program: a kept peek of a prop or provision is decided by every application and provision (E-5a)
 npm --prefix ../ref run crate                    # CP-5: the crate against ref/ on every program
-npm --prefix ../ref run crate -- --project       # … and the TSX projection, text for text, every mapping checked
+npm --prefix ../ref run crate -- --project       # … and the TSX projection, the same program (an oxc tree, printed), every mapping checked
 RX_CRATE=1 npm --prefix ../ref run types         # the types scenarios, on the crate's projection
 npm --prefix ../ref run crate -- --lower         # … and the lowered JavaScript, for every target, and its source maps
 RX_CRATE=1 npm --prefix ../ref run compiled      # the scenarios, run on the crate's output
