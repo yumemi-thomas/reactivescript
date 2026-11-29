@@ -143,6 +143,7 @@ fn no_position_is_not_offset_zero_and_a_column_is_the_editors() {
         assert_eq!((l, c as usize - 1), ed.line_col(i), "offset {i}");
     }
     assert_eq!(ix.line_col(t.find('a').unwrap() as u32), (2, 4), "😀 is two UTF-16 units");
+}
 
 /// CP-8c: a projection printed by oxc (tsx.rs) keeps every promise of its mappings over a program that writes most kinds of
 /// node — each the same text on both sides, each name the occurrence the tree says, every node's printed extent read back —
