@@ -3,8 +3,11 @@
 //            fn, an action, a let, a loop's name, an import, a parameter, a component's props, a prop at its use —
 //            also renamed: v$x, V$X, w$x, …) maps, through the module's source map, onto a `.rx` line where that name
 //            occurs. `missing`: no mapping before it on its output line; `wrong`: the line it maps to does not hold
-//            the name. The crate's maps carry lines only (emit.rs lower_view: each token at its line's indentation), so
-//            the column is not held: `exact` counts the identifiers that also land on the name's own column.
+//            the name. The crate's maps carry lines and columns (emit.rs lower_view: each token at the place of what it
+//            is lowered from, 2026-11-29); the rule holds the line, and `exact` counts the identifiers that also land on
+//            the name's own column. Not counted, by design: the names Solid's SSR props hoisting declares again inside
+//            a getter it moves (`const v$x = this[_m$]`, written at no position: ssr/props.rs), and the keys of Solid's
+//            own components (`Show`, `For`, `Errored`, …: the lowering of `if`, `for`, `errored`, not a `.rx` application).
 //            Lanes: `rxc lower` (maps: true, as ref/crate.ts --lower asks) over every scenario's tables, accepted
 //            programs, examples/ and bench/tasks/*/src, and `rxc app` over examples/ and bench/tasks/*/src; each for the
 //            universal, dom and ssr targets, as a production and as a development build (14 DEV-1).
@@ -126,6 +129,9 @@ function declared(text) {
 const PREFIX = /^(?:v|V|w|c|g|p|r|a|i|n|sf|up)\$(?=[A-Za-z_])/;
 const baseOf = id => id.replace(PREFIX, "");
 const word = n => new RegExp(`(?<![\\w$])${n.replace(/\$/g, "\\$")}(?![\\w$])`);
+// a line holds a name: as it is, or as a namespace's member is written (`Select$Root` is `Select.Root`, MO-6d) — and the
+// `import * as Select` that binds the member holds it too
+const holds = (n, line) => word(n).test(line) || (n.includes("$") && (new RegExp(`(?<![\\w$])${n.replace(/\$/g, "\\.")}(?![\\w$])`).test(line) || (/^\s*import\b/.test(line) && word(n.split("$")[0]).test(line))));
 
 // ---- the identifiers of a JS or TSX text that name something: references and bindings, a member's name only under a
 // component's props (`v$props.title`: a prop), an object's key only in a component's application (`V$Row({ go })`)
@@ -144,6 +150,8 @@ function identifiers(code, lang) {
       else if (parent?.type === "ImportSpecifier" && key === "imported") role = "imported";
       else if (/^(MethodDefinition|PropertyDefinition|TSPropertySignature|TSMethodSignature|LabeledStatement|BreakStatement|ContinueStatement|JSXAttribute|JSXNamespacedName|TSQualifiedName)$/.test(parent?.type ?? "") && key !== "value") role = parent?.type === "JSXAttribute" ? "attr" : "skip";
       if (/^Function/.test(parent?.type ?? "") && key === "params" && /^V\$/.test(parent.id?.name ?? "")) role = `param-of:${parent.id.name.slice(2)}`;
+      // Solid's SSR props hoisting: a captured name declared again in the getter it moves, `const v$x = this[_m$]`
+      if (parent?.type === "VariableDeclarator" && key === "id" && parent.init?.type === "MemberExpression" && parent.init.object?.type === "ThisExpression" && /^_m\$/.test(parent.init.property?.name ?? "")) role = "hoisted";
       if (role !== "skip") ids.push({ name: n.name, start: n.start, end: n.end, role, parent: parent?.type });
       return;
     }
@@ -156,7 +164,8 @@ function identifiers(code, lang) {
     if (Array.isArray(n)) { n.forEach(findApps); return; } if (!n || typeof n !== "object") return;
     if (n.type === "CallExpression") {
       const callee = n.callee?.name ?? "";
-      const obj = /createComponent$/.test(callee) ? n.arguments?.[1] : /^V\$/.test(callee) ? n.arguments?.[0] : null;
+      // a component the module names (`V$Row`, a JS import's `w$Select`), not Solid's own (`Show`, `For`: a control form's lowering)
+      const obj = /createComponent$/.test(callee) && PREFIX.test(n.arguments?.[0]?.name ?? "") ? n.arguments?.[1] : /^V\$/.test(callee) ? n.arguments?.[0] : null;
       if (obj?.type === "ObjectExpression") apps.push([obj.start, obj.end]);
     }
     for (const [k, v] of Object.entries(n)) if (k !== "type" && typeof v === "object") findApps(v);
@@ -210,14 +219,15 @@ function checkModule(code, mapJson) {
     else if (id.role.startsWith("param-of:") && d.noProps.has(id.role.slice(9))) continue;   // the props a component that takes none is given: no .rx name
     else if (PREFIX.test(id.name) && d.names.has(base)) kind = d.names.get(base);   // a .rx name is always renamed in the output; a plain one is Solid's or the runtime's (`({ e, t, a }, _p$)`)
     if (!kind) continue;
+    if (id.role === "hoisted") { res.bydesign = (res.bydesign ?? 0) + 1; continue; }
     const [gl, gc] = posOf(starts, id.start);
     const row = segs[gl] ?? []; let seg = null; for (const s of row) if (s[1] <= gc) seg = s; else break;
     const k = (res.byKind[kind] ??= { ok: 0, exact: 0, missing: 0, wrong: 0 });
     const fail = (what, cause, detail) => { res[what]++; k[what]++; res.causes[cause] = (res.causes[cause] ?? 0) + 1; if (verbose || res.examples.length < 4) res.examples.push(`${what} ${cause} ${kind} ${id.name} at ${gl + 1}:${gc + 1}${detail ? ` ${detail}` : ""} — ${outLines[gl].trim().slice(0, 100)}`); };
     if (!seg || seg[2] < 0) { fail("missing", /^\s*import\b/.test(outLines[gl]) ? "F3" : "F1"); continue; }
     const line = rxLines[seg[3]] ?? "";
-    if (!word(base).test(line)) {
-      const at = rxLines.map((l, i) => word(base).test(l) ? i + 1 : 0).filter(Boolean);
+    if (!holds(base, line)) {
+      const at = rxLines.map((l, i) => holds(base, l) ? i + 1 : 0).filter(Boolean);
       fail("wrong", /^\s*[<{]/.test(line) && !HEADER.test(line) ? "F4" : HEADER.test(line) || at.some(l => l > seg[3] + 1) ? "F2" : "F5", `→ .rx ${seg[3] + 1} (${JSON.stringify(line.trim().slice(0, 60))}); ${base} is on ${at.slice(0, 5).join(", ") || "no line"}`);
       continue;
     }
@@ -240,7 +250,7 @@ function account(lane, unit, res, build = "") {
   if (res.skip) { t.skipped = (t.skipped ?? 0) + 1; return; }
   t.units++;
   if (res.error) { t.errors++; (got[unit] ??= { missing: 0, wrong: 0, causes: {}, builds: [], examples: [] }).error = res.error; return; }
-  for (const w of ["ok", "exact", "missing", "wrong", "ranged"]) if (res[w] !== undefined) t[w] = (t[w] ?? 0) + res[w];
+  for (const w of ["ok", "exact", "missing", "wrong", "ranged", "bydesign"]) if (res[w] !== undefined) t[w] = (t[w] ?? 0) + res[w];
   t.ids += res.ok + res.missing + res.wrong;
   for (const [kind, c] of Object.entries(res.byKind)) { const b = (t.byKind[kind] ??= { ok: 0, exact: 0, missing: 0, wrong: 0 }); for (const w in c) b[w] = (b[w] ?? 0) + c[w]; }
   for (const [c, n] of Object.entries(res.causes ?? {})) t.causes[c] = (t.causes[c] ?? 0) + n;
@@ -310,6 +320,9 @@ function checkProjection(code, rxText, mappings, ranges, unit) {
     else if (id.role === "attr") { if (base !== "children" && word(base).test(rxText)) kind = "attr"; }
     else if (d.names.has(base)) kind = d.names.get(base);
     if (!kind) continue;
+    // by design: the prelude's names, imported once in the projection's first line from the prelude an editor writes
+    // (`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module
+    if (id.parent === "ImportSpecifier" && posOf(starts, id.start)[0] === 0 && /^import \* as __ from /.test(code)) { res.bydesign = (res.bydesign ?? 0) + 1; continue; }
     const a = byteAt(id.start), b = a + Buffer.byteLength(id.name);
     const k = (res.byKind[kind] ??= { ok: 0, exact: 0, missing: 0, wrong: 0, ranged: 0 });
     const [gl, gc] = posOf(starts, id.start);
@@ -428,8 +441,11 @@ console.log("ref/compile (ref/'s compiler): UNMEASURED — it emits no source ma
 
 // ---- the verdict against the list: a unit's counts (and error) must be the listed ones
 const lane0 = u => u.split(" ")[0];
+// the columns: in maps and app, the identifiers on their line but not at their column, a lane's count (`<lane> #columns`)
+// held like a unit's — a map that loses its columns fails as one that loses its lines (2026-11-29: the maps carry columns)
+if (!filter) for (const lane of ["maps", "app"]) if (lanesRun.has(lane) && totals[lane]) got[`${lane} #columns`] = { missing: 0, wrong: 0, columns: totals[lane].ok - totals[lane].exact, causes: { F0: totals[lane].ok - totals[lane].exact }, examples: [] };
 const inLane = u => lanesRun.has(u.split(" ")[0]) && (!filter || u.includes(filter));
-const sig = g => g.error ? `error` : `missing ${g.missing}, wrong ${g.wrong}${g.frame ? ` (at ${g.frame})` : ""}${g.unverified || g.misplaced ? `, crate unverified ${g.unverified ?? 0}, misplaced ${g.misplaced ?? 0}` : ""}`;
+const sig = g => g.error ? `error` : `missing ${g.missing}, wrong ${g.wrong}${g.columns !== undefined ? `, off their column ${g.columns}` : ""}${g.frame ? ` (at ${g.frame})` : ""}${g.unverified || g.misplaced ? `, crate unverified ${g.unverified ?? 0}, misplaced ${g.misplaced ?? 0}` : ""}`;
 let failures = 0; const report = [];
 const causeList = g => Object.entries(g.causes ?? {}).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(", ");
 for (const u of Object.keys(got).sort()) {
@@ -445,7 +461,7 @@ for (const line of report) console.log(line);
 const pct = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : "—";
 const UNIT = { maps: "module × target × build", app: "module × target × build", project: "projected file", store: "module", runtime: "case" };
 for (const [lane, t] of Object.entries(totals)) {
-  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
+  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.bydesign ? `; ${t.bydesign} by design (${lane === "maps" || lane === "app" ? "Solid's SSR props hoisting, at no position" : "the prelude's names in the projection's first line"})` : ""}${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
   for (const [k, c] of Object.entries(t.byKind).sort((a, b) => (b[1].ok + b[1].wrong + b[1].missing) - (a[1].ok + a[1].wrong + a[1].missing)))
     console.log(`  ${k.padEnd(10)} ${String(c.ok + c.wrong + c.missing).padStart(7)}  ok ${String(c.ok).padStart(7)}  wrong ${String(c.wrong).padStart(6)}  missing ${String(c.missing).padStart(6)}`);
   if (Object.keys(t.causes).length) console.log(`  by cause (README): ${Object.entries(t.causes).sort().map(([c, n]) => `${c} ${n}`).join(", ")}`);
@@ -456,7 +472,7 @@ console.log(`\nsrcmap: ${reqs.length} programs (${appModules.length} modules of 
 if (record) {
   const next = {};
   for (const [u, g] of Object.entries(expected)) if (!inLane(u)) next[u] = g;
-  for (const [u, g] of Object.entries(got)) next[u] = { ...(g.error ? { error: g.error.slice(0, 200) } : {}), missing: g.missing, wrong: g.wrong, ...(g.frame ? { frame: g.frame } : {}), ...(g.unverified ? { unverified: g.unverified } : {}), ...(g.misplaced ? { misplaced: g.misplaced } : {}), cause: expected[u]?.cause && sig(expected[u]) === sig(g) ? expected[u].cause : causeList(g) || (g.error ? "an error" : lane0(u) === "runtime" ? "F2" : "") };
+  for (const [u, g] of Object.entries(got)) next[u] = { ...(g.error ? { error: g.error.slice(0, 200) } : {}), missing: g.missing, wrong: g.wrong, ...(g.columns !== undefined ? { columns: g.columns } : {}), ...(g.frame ? { frame: g.frame } : {}), ...(g.unverified ? { unverified: g.unverified } : {}), ...(g.misplaced ? { misplaced: g.misplaced } : {}), cause: expected[u]?.cause && sig(expected[u]) === sig(g) ? expected[u].cause : causeList(g) || (g.error ? "an error" : lane0(u) === "runtime" ? "F2" : "") };
   writeFileSync(listPath, JSON.stringify(Object.fromEntries(Object.entries(next).sort()), null, 0).replace(/^\{/, "{\n").replace(/\},"/g, '},\n"').replace(/\}\}$/, "}\n}") + "\n");
   console.log(`recorded ${Object.keys(next).length} units to ${relative(repo, listPath)}`);
   process.exit(0);

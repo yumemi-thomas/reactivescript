@@ -106,6 +106,16 @@ impl Code {
     fn at(self, text: &str, src: Option<usize>, of: Span) -> Self {
         self.at_of(text, src, Of { node: of, found: false })
     }
+    /// A name this text already maps (a declared name), written again: mapped onto the same leaf, as a node of its own
+    /// (it was found once, in its declaration's text; here it is placed by that leaf).
+    fn again(&self) -> Self {
+        let mut c = Code::of(&self.s);
+        for m in &self.m {
+            c.m.push(*m);
+            c.o.push(Of { node: Span { start: m.src, end: m.src + m.len }, found: false });
+        }
+        c
+    }
     fn at_of(mut self, text: &str, src: Option<usize>, of: Of) -> Self {
         if let Some(src) = src {
             self.m.push(Mapping { gen: self.s.len() as u32, src: src as u32, len: text.len() as u32 });
@@ -893,8 +903,8 @@ impl Proj<'_> {
                         Some(t) => Code::of(&format!("__.typed<{t}>(")).c(self.expr(init, false, None)).t(")"),
                         None => Code::of("__.src(").c(self.expr(init, false, None)).t(")"),
                     };
-                    let alias = if self.written.contains(name) || self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), self.dline(d));
+                    let alias = if self.written.contains(name) || self.held.contains(name) { Code::of(&format!(" type __w_{name} = typeof ")).c(nm.again()).t(";") } else { Code::new() };
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).c(alias), self.dline(d));
                 }
                 Decl::Eq { name, e, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -912,8 +922,8 @@ impl Proj<'_> {
                     }
                     let whole = matches!(x, Some(crate::parse::Shape::Part(crate::parse::Part::Ref)));
                     let v = Code::of("__.eq(").c(self.expr(e, false, Some(name))).t(if whole { "(), true)" } else { ", true)" });   // R-1: no promise without `await`
-                    let alias = if self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), self.dline(d));
+                    let alias = if self.held.contains(name) { Code::of(&format!(" type __w_{name} = typeof ")).c(nm.again()).t(";") } else { Code::new() };
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).c(alias), self.dline(d));
                 }
                 Decl::Provide { name, e, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -1008,6 +1018,8 @@ impl Proj<'_> {
                 }
             })
             .collect();
+        // MO-6e: a re-export's names again, each onto the leaf its import maps it to
+        let again_parts: Vec<Code> = parts.iter().map(Code::again).collect();
         let mut c = Code::of(ind).t("import ");
         let has_parts = !parts.is_empty();
         if let Some(def) = def {
@@ -1019,7 +1031,15 @@ impl Proj<'_> {
         // MO-13d: an import whose declaration is a printed signature is typed as the .rx module the signature stands for
         // (TY-4c: `x.rx.d.ts`, beside it), so its specifier is that module's, and maps nowhere
         // MO-6e: a package's entry, as TypeScript reads it
-        let again = reexport.then(|| format!("{ind}export {{ {} }} from ", rest.iter().map(|n| if n.name == n.alias { n.name.clone() } else { format!("{} as {}", n.name, n.alias) }).collect::<Vec<_>>().join(", ")));
+        let again = reexport.then(|| {
+            // the names `mine` holds are mapped; one a plain import binds as well is written as it is
+            let mine_names: HashSet<&str> = mine.iter().map(|n| n.alias.as_str()).collect();
+            let mut ap = again_parts.into_iter();
+            let xs: Vec<Code> = rest.iter().map(|n| {
+                if mine_names.contains(n.alias.as_str()) && n.name != "default" { ap.next().unwrap_or_default() } else if n.name == n.alias { Code::of(&n.name) } else { Code::of(&format!("{} as {}", n.name, n.alias)) }
+            }).collect();
+            Code::of(&format!("{ind}export {{ ")).c(Code::join(xs, ", ")).t(" } from ")
+        });
         let bound = !mine.is_empty();
         if let (Some(r), false) = (resolved, crate::modules::is_rx(from)) {
             let spec = js_str(&crate::modules::relative_module(&self.path, r));
@@ -1028,7 +1048,7 @@ impl Proj<'_> {
                 self.w.emit(c, self.dline(d));
             }
             if let Some(a) = again {
-                self.w.emit(Code::of(&a).t(&spec).t(";"), self.dline(d));
+                self.w.emit(a.t(&spec).t(";"), self.dline(d));
             }
             return;
         }
@@ -1039,7 +1059,7 @@ impl Proj<'_> {
             self.w.emit(c, self.dline(d));
         }
         if let Some(a) = again {
-            self.w.emit(Code::of(&a).t(&q).t(";"), self.dline(d));
+            self.w.emit(a.t(&q).t(";"), self.dline(d));
         }
     }
     /// MO-6g: the names of an import that it cannot give — from `""`, from an `.rx` module that is not there or does not
@@ -1205,7 +1225,7 @@ impl Proj<'_> {
                     self.stmts(body, &format!("{ind}  "));
                     self.w.emit(Code::of(&format!("{ind}}}")), 0);
                 }
-                StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                StmtKind::Try { body, catch_name, catch_classes, handler, fin, .. } => {
                     self.w.emit(Code::of(&format!("{ind}try {{")), 0);
                     self.stmts(body, &format!("{ind}  "));
                     if let Some(h) = handler {
@@ -1463,6 +1483,10 @@ impl Proj<'_> {
                     return;
                 }
                 let tag_at = (!sp.is_none() && sp.text(self.src)[1..].starts_with(tag.as_str())).then_some(sp.start as usize + 1);
+                // MO-1c: the mounted view of a module's default component is that component, applied where it is declared:
+                // its tag is the component's name, found in its declaration's text
+                let mount = !sp.is_none() && !sp.text(self.src).starts_with('<');
+                let tag_at = if mount { self.find(tag, sp, sp.start as usize) } else { tag_at };
                 let mut a = Code::new();
                 for at in attrs {
                     // 07 §4: a spread, as JSX's
@@ -1496,7 +1520,12 @@ impl Proj<'_> {
                     self.w.emit(Code::of(&format!("{ind}{{((V$) => <")).c(name).c(a).t(" />)(__.use(").at(u, tag_at.map(|x| x + 4), sp).t("))}"), line);
                     return;
                 }
-                let open = Code::of(&format!("{ind}<")).at(tag, tag_at, sp).c(a);
+                // (the mount's tag is the declared name again, placed by its leaf: the declaration maps it first)
+                let tag_of = match (mount, tag_at) {
+                    (true, Some(t)) => Of { node: Span { start: t as u32, end: (t + tag.len()) as u32 }, found: false },
+                    _ => Of { node: sp, found: false },
+                };
+                let open = Code::of(&format!("{ind}<")).at_of(tag, tag_at, tag_of).c(a);
                 // MO-11k: named render props are attributes
                 let named: Vec<&Markup> = children.iter().filter(|c| matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
                 if !named.is_empty() {
@@ -1528,7 +1557,8 @@ impl Proj<'_> {
                     for c in kids {
                         self.child(c, &i2);
                     }
-                    self.w.emit(Code::of(&format!("{ind}</{tag}>")), line);
+                    let close_at = self.src.get(..sp.end as usize).filter(|s| !sp.is_none() && s.ends_with(&format!("</{tag}>"))).map(|_| sp.end as usize - tag.len() - 1);
+                    self.w.emit(Code::of(&format!("{ind}</")).at(tag, close_at, sp).t(">"), line);
                     return;
                 }
                 if children.is_empty() {
