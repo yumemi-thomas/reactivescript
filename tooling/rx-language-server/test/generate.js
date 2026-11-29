@@ -98,6 +98,28 @@ check("and kept while they stand", status(ensureDeclarations(path.join(ws, "main
 fs.writeFileSync(typesFile, typesBefore); fs.rmSync(path.join(ws, "node_modules/kit-ui/parts"), { recursive: true });
 ensureDeclarations(path.join(ws, "main.rx"));
 
+// one run of a tool that looks at the disk once and ends (rx-tsc: src/generate.js `aRun`): what a package's types hash
+// to is asked once for the package, not once for each module that imports it — so a change of them is the next run's to
+// see, or this one's after `forget()` (rx-tsc --watch, between two checks). The editor's server is no such run.
+{
+  const G = require("../src/generate.js"), C = require("../src/checker.js"), main = path.join(ws, "main.rx");
+  let resolves = 0; const resolve = C.Checker.prototype.resolve; C.Checker.prototype.resolve = function (...a) { resolves++; return resolve.apply(this, a); };
+  try {
+    G.aRun();
+    const one = ensureDeclarations(main), asked = resolves, two = ensureDeclarations(main);
+    check("in one run of rx-tsc a draft's freshness is asked once: a second module that imports the package asks tsrs nothing", status(one, "kit-ui") === "current" && status(two, "kit-ui") === "current" && asked > 0 && resolves === asked, { one, two, asked, resolves });
+    fs.writeFileSync(typesFile, typesBefore + "export declare function muchLater(): number;\n");
+    const within = ensureDeclarations(main);
+    G.forget();
+    const after = ensureDeclarations(main);
+    check("...the types changed meanwhile are the next look's: redrafted once the run forgets what it read (--watch), as a new run does", status(within, "kit-ui") === "current" && status(after, "kit-ui") === "written" && /^export fn muchLater\(\): number/m.test(fs.readFileSync(gen, "utf8")), { within, after });
+    G.aRun(false);
+    fs.writeFileSync(typesFile, typesBefore);
+    const editor = ensureDeclarations(main);
+    check("...and where the process is no single run (the editor's server) every ask reads the disk: redrafted at once", status(editor, "kit-ui") === "written" && !/muchLater/.test(fs.readFileSync(gen, "utf8")), editor);
+  } finally { C.Checker.prototype.resolve = resolve; G.aRun(false); }
+}
+
 // a draft is written under node_modules/.rx-types and nowhere else: an import whose path climbs out of its package
 // would put one beside a source file (read as that module's declaration, MO-8a) or outside the project
 fs.mkdirSync(path.join(ws, "src"), { recursive: true });
@@ -212,6 +234,13 @@ fs.rmSync(path.join(ws, "node_modules/.rx-types"), { recursive: true, force: tru
   check("a specifier two siblings resolve to two installed copies is drafted for each (MO-8l)", both.filter(r => r.spec === "shared-kit" && r.status === "written").length === 2 && /shared-kit@1\.0\.0/.test(lt) && /fn one\(/.test(lt) && /shared-kit@2\.0\.0/.test(rt) && /fn two\(/.test(rt), { both, lt, rt });
   const again = ensureDeclarations(path.join(wsp, "main.rx"));
   check("...and each is current on the next run", again.filter(r => r.spec === "shared-kit" && r.status === "current").length === 2, again);
+  // …and in one run of rx-tsc (`aRun`), where a package's freshness is asked once: once for each installed copy, each
+  // its own — a draft the run wrote stands for the next run
+  { const G = require("../src/generate.js"), n = rs => ["written", "current"].map(st => rs.filter(r => r.spec === "shared-kit" && r.status === st).length).join();
+    fs.rmSync(left); fs.rmSync(right);
+    let inRun, sameRun; G.aRun(); try { inRun = ensureDeclarations(path.join(wsp, "main.rx")); sameRun = ensureDeclarations(path.join(wsp, "main.rx")); } finally { G.aRun(false); }
+    const next = ensureDeclarations(path.join(wsp, "main.rx"));
+    check("...in one run of rx-tsc too: each copy's freshness is asked once and is its own, so what the run drafted is current to the next run", n(inRun) === "2,0" && n(sameRun) === "0,2" && n(next) === "0,2", { inRun, sameRun, next }); }
 }
 
 (async () => {

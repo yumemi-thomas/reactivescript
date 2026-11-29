@@ -68,7 +68,9 @@ function packageImportSites(entry, text) {
 function typesStamp(spec, from) {
   try {
     const { checker } = require("./checker.js"), ck = checker(path.dirname(from));
-    const resolve = (name, file) => ck.resolve(name, path.dirname(file), { module: 99, moduleResolution: 100, allowJs: false })?.resolvedFileName;
+    // (a name is resolved once from a folder: a library's files import the same few names from the same few folders)
+    const asked = new Map();
+    const resolve = (name, file) => { const k = `${path.dirname(file)}\0${name}`; if (!asked.has(k)) asked.set(k, ck.resolve(name, path.dirname(file), { module: 99, moduleResolution: 100, allowJs: false })?.resolvedFileName); return asked.get(k); };
     const entry = resolve(spec, from);
     if (!entry) return "";
     const h = crypto.createHash("sha256");
@@ -88,6 +90,15 @@ function typesStamp(spec, from) {
     return h.digest("hex").slice(0, 12);
   } catch { return ""; }
 }
+
+/** One run of a tool that reads the disk once and ends (rx-tsc; not the editor's server, which outlives an install and
+ *  an edit of a linked package): what a package's types hash to is asked once for an installed copy and a subpath, not
+ *  once for each module that imports it — every module of a program asked again, with a second checker's process for
+ *  each folder its modules are in (an app of 8 modules: 57–66 ms of its type check). `aRun()` says the process is one;
+ *  `forget()`, that the disk may have changed (rx-tsc --watch, between two checks). */
+let stamps = null;
+const aRun = (on = true) => { stamps = on ? stamps ?? new Map() : null; };
+const forget = () => { stamps?.clear(); };
 
 /** Whether `spec` names a file of its own under `.rx-types/`: a package name and plain path segments. One with `.` or
  *  `..` segments (`kit/../../src/x`), an empty one or a backslash would put the draft elsewhere: beside a source file,
@@ -152,7 +163,8 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
     const file = path.join(home, ...spec.split("/")) + ".d.rx";
     // a draft is written under .rx-types/ and nowhere else
     if (!plainSpec(spec) || !file.startsWith(home + path.sep)) { out.push({ spec, file: null, status: "failed", reason: `${spec} is not a package path a draft can be written for (MO-8l)` }); continue; }
-    const stamp = typesStamp(spec, from);
+    let stamp;
+    if (stamps?.has(key)) stamp = stamps.get(key); else { stamp = typesStamp(spec, from); stamps?.set(key, stamp); }
     if (found && path.resolve(found) === file) {
       const head = GENERATED.exec(fs.readFileSync(file, "utf8"));
       if (head && head[1] === pkg && head[2] === version && Number(head[3]) === FORMAT && (head[4] ?? "") === stamp) { out.push({ spec, file, status: "current" }); continue; }
@@ -219,4 +231,4 @@ function unsaidNote(pkg, drafts, importers = []) {
   return `${pkg} is declared by ${files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: \`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
 }
 
-module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, pkgOf, isProjects, GENERATED_ANY };
+module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, pkgOf, isProjects, GENERATED_ANY, aRun, forget };

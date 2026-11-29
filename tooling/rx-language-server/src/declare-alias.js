@@ -14,8 +14,20 @@
 "use strict";
 
 const WORD = /(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\()/;
-const ROW_END = /^\s+(?:(?:rejects|uses|provides|nests|renders)\(|instantiates\b)/;
-const LEAD = /^(?:(?:handler|ref|io|pending)\s+|(?:fails|catches)\([^)]*\)\s*)/;
+// (both asked at a place of the row, not of a copy of the rest of it: a row of a large library is thousands of characters,
+// and a copy for each character made a draft's factoring quadratic in its rows' length)
+const ROW_END = /\s+(?:(?:rejects|uses|provides|nests|renders)\(|instantiates\b)/y;
+const LEAD = /(?:(?:handler|ref|io|pending)\s+|(?:fails|catches)\([^)]*\)\s*)/y;
+const at = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
+const SPACE = /\s/, NAME_START = /[A-Za-z_$]/, NAME_PART = /[\w$]/;
+/** The name a `:` at `i` follows — `([A-Za-z_$][\w$]*)\s*\??\s*$` of the row up to it, read from the `:` backwards. */
+function keyBefore(line, i) {
+  let e = i; while (e > 0 && SPACE.test(line[e - 1])) e--;
+  if (line[e - 1] === "?") { e--; while (e > 0 && SPACE.test(line[e - 1])) e--; }
+  let s = e; while (s > 0 && NAME_PART.test(line[s - 1])) s--;
+  while (s < e && !NAME_START.test(line[s])) s++;   // (a name does not begin with a digit: the first place one may)
+  return s < e ? line.slice(s, e) : "";
+}
 const MIN_SAVED = 40;   // characters an alias must save, its own row counted
 const MIN_TEXT = 16;    // a shorter text is said as well where it stands
 
@@ -39,16 +51,15 @@ function spans(line) {
   for (let i = 0; i < line.length; i = tokenEnd(line, i)) {
     if (line[i] !== ":") continue;
     let s = i + 1; while (line[s] === " ") s++;
-    for (let m; (m = LEAD.exec(line.slice(s)));) s += m[0].length;
+    for (let m; (m = at(LEAD, line, s)) && m[0].length;) s += m[0].length;
     let d = 0, e = s;
     while (e < line.length) {
       const ch = line[e];
-      if (d === 0 && (";,)}]".includes(ch) || ROW_END.test(line.slice(e)))) break;
+      if (d === 0 && (";,)}]".includes(ch) || at(ROW_END, line, e))) break;
       d += nests(line, e); if (d < 0) break; e = tokenEnd(line, e);
     }
     while (e > s && line[e - 1] === " ") e--;
-    const key = /([A-Za-z_$][\w$]*)\s*\??\s*$/.exec(line.slice(0, i))?.[1] ?? "";
-    if (e > s) out.push({ start: s, end: e, key: line[i - 1] === ")" ? "" : key });
+    if (e > s) out.push({ start: s, end: e, key: line[i - 1] === ")" ? "" : keyBefore(line, i) });
   }
   return out;
 }
@@ -61,26 +72,36 @@ function tparams(line) {
 const pascal = k => k ? k[0].toUpperCase() + k.slice(1) : "";
 const isRow = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const)\s/.test(l);
 
-/** The occurrences of each candidate: a text alone, and a text with one hole. */
-function candidates(rows) {
+/** What one row gives the candidates, in the order it gives them: `plain`, `[text, span]`; `holed`, `[template, span,
+ *  hole]`. A row's own: read off its text alone. */
+function ofRow(line) {
+  const plain = [], holed = [];
+  if (!isRow(line)) return { plain, holed };
+  const own = [...tparams(line)], ss = spans(line);
+  // (a row that declares no type parameter names none: its words are not read for that)
+  const namesOwn = own.length ? t => { const w = words(t); return own.some(n => w.has(n)); } : () => false;
+  for (const sp of ss) {
+    const text = line.slice(sp.start, sp.end);
+    if (text.length < MIN_TEXT || WORD.test(maskStrings(text)) || /^[\w$.]+$/.test(text)) continue;
+    if (!namesOwn(text)) plain.push([text, sp]);
+    // one type inside it, after a `:`, as its parameter (the rest naming no type parameter of the row)
+    for (const h of ss) {
+      if (h === sp || h.start < sp.start || h.end > sp.end) continue;
+      const tpl = line.slice(sp.start, h.start) + "\u0000" + line.slice(h.end, sp.end);
+      if (namesOwn(tpl.replace("\u0000", " "))) continue;
+      holed.push([tpl, sp, line.slice(h.start, h.end)]);
+    }
+  }
+  return { plain, holed };
+}
+/** The occurrences of each candidate: a text alone, and a text with one hole. `seen`: what each row's text gave before
+ *  (a round of `factor` rewrites the rows its alias stands in and reads every row again: the others give what they gave). */
+function candidates(rows, seen = new Map()) {
   const plain = new Map(), holed = new Map();
   rows.forEach((line, r) => {
-    if (!isRow(line)) return;
-    const own = tparams(line), ss = spans(line);
-    for (const sp of ss) {
-      const text = line.slice(sp.start, sp.end);
-      if (text.length < MIN_TEXT || WORD.test(maskStrings(text)) || /^[\w$.]+$/.test(text)) continue;
-      const free = words(text);
-      if (![...own].some(n => free.has(n))) { const g = plain.get(text) ?? []; g.push({ r, ...sp }); plain.set(text, g); }
-      // one type inside it, after a `:`, as its parameter (the rest naming no type parameter of the row)
-      for (const h of ss) {
-        if (h === sp || h.start < sp.start || h.end > sp.end) continue;
-        const tpl = line.slice(sp.start, h.start) + "\u0000" + line.slice(h.end, sp.end);
-        const rest = words(tpl.replace("\u0000", " "));
-        if ([...own].some(n => rest.has(n))) continue;
-        const g = holed.get(tpl) ?? []; g.push({ r, ...sp, hole: line.slice(h.start, h.end) }); holed.set(tpl, g);
-      }
-    }
+    let c = seen.get(line); if (!c) seen.set(line, c = ofRow(line));
+    for (const [text, sp] of c.plain) { const g = plain.get(text) ?? []; g.push({ r, ...sp }); plain.set(text, g); }
+    for (const [tpl, sp, hole] of c.holed) { const g = holed.get(tpl) ?? []; g.push({ r, ...sp, hole }); holed.set(tpl, g); }
   });
   return { plain, holed };
 }
@@ -95,11 +116,11 @@ function disjoint(occ) {
  * @param {string[]} rows the draft's lines after its head (rows, their TODO lines, comments)
  * @param {{ hints?: Map<string, string>, taken: Set<string>, limit?: number }} opts `hints`: a text TypeScript printed
  *   from an alias of the library's → that alias's name; `taken`: every name the draft already uses; `limit`: the first so
- *   many aliases (the choices are the same, in the same order)
+ *   many aliases (the choices are the same, in the same order); `seen`: what `candidates` keeps of each row's text
  * @returns {{ rows: string[], aliases: { name: string, params: string[], body: string, uses: number }[] }}
  */
 function factor(rows, opts) {
-  rows = [...rows]; const aliases = []; const taken = new Set(opts.taken);
+  rows = [...rows]; const aliases = []; const taken = new Set(opts.taken), seen = opts.seen ?? new Map();
   for (const l of rows) for (const w of names(l)) taken.add(w);
   const nameFor = (texts, keys, generic) => {
     const hinted = new Set(texts.map(t => opts.hints?.get(t)).filter(Boolean));
@@ -109,7 +130,7 @@ function factor(rows, opts) {
     return fresh(`${pascal(key ?? "") || "Shared"}${generic ? "Of" : "Type"}`);
   };
   for (let round = 0; round < 200 && aliases.length < (opts.limit ?? Infinity); round++) {
-    const { plain, holed } = candidates(rows);
+    const { plain, holed } = candidates(rows, seen);
     let best;
     for (const [text, occ0] of plain) {
       const occ = disjoint(occ0); if (occ.length < 2) continue;
@@ -156,7 +177,8 @@ function reading(text, file) {
  */
 function factorDraft(head, rows, { hints, file, check, why = [] }) {
   const taken = new Set(); for (const l of [...head, ...rows]) for (const w of names(l)) taken.add(w);
-  const f = factor(rows, { hints, taken });
+  const seen = new Map();   // (the rows are factored again below, to as many aliases as hold: the same rounds, the same rows)
+  const f = factor(rows, { hints, taken, seen });
   if (!f.aliases.length) return undefined;
   const text = [...head, ...rows].join("\n") + "\n";
   let want; try { want = reading(text, file); } catch (e) { why.push(`the crate did not read the draft: ${e.message}`); return undefined; }
@@ -165,7 +187,7 @@ function factorDraft(head, rows, { hints, file, check, why = [] }) {
   // the aliases the crate reads the rows by as before: all of them, else as many as hold, the last one found dropped first
   let aliases = f.aliases;
   for (;;) {
-    const fr = factor(rows, { hints, taken, limit: aliases.length }).rows;
+    const fr = factor(rows, { hints, taken, limit: aliases.length, seen }).rows;
     const t = build(fr, aliases);
     let same; try { same = reading(t, file) === want; } catch { same = false; }
     if (same && t.length >= text.length) { why.push("the aliases make the draft no shorter"); return undefined; }

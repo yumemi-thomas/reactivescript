@@ -20,3 +20,14 @@ export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-was
  * `pick` (11 CP-4d): a route-only module of the entry, its exported records of these names alone (`?pick=route`).
  */
 export declare function app(entry: string, target?: string | undefined | null, moduleName?: string | undefined | null, spa?: boolean | undefined | null, library?: boolean | undefined | null, whole?: boolean | undefined | null, hosts?: Array<string> | undefined | null, unchecked?: boolean | undefined | null, devRoot?: string | undefined | null, pick?: Array<string> | undefined | null): string
+
+/** Which build this is (lib.rs `BUILD`). */
+export declare function build(): string
+
+/**
+ * `rxc serve`'s requests (serve.rs) in process, for the language server's tools (tooling/rx-language-server/src/rxc.js),
+ * in place of its WebAssembly build where this build is that one's twin (`build`): `params` and the answer are JSON
+ * text, and `read` is the host's reader of files, the one the WebAssembly build is given (`rx_read`: a file's bytes, or
+ * null) — so a file is read, recorded and refused exactly as it is there. A panic is an error thrown, as a trap is.
+ */
+export declare function serve(method: string, params: string, read: (arg: string) => Buffer | null): string

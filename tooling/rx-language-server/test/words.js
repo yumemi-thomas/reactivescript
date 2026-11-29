@@ -33,6 +33,16 @@ console.log("a package: a word holds under every host that can load it, and a ho
   });
   ok("the same under each host, and no data: pure; pure in the browser's build and not in the server's: not", pure("two", "same", "differs") === "true,false", pure("two", "same", "differs"));
   ok("an export through `export *` and a renaming `export { … } from` is followed", pure("two", "half", "renamed") === "true,true");
+  // one file under every host, whose import is another module under each: what the name is, is the host's (an import is
+  // followed once for a host — compiler/words/src/graph.rs `symbol` — never once for all of them)
+  put("perhost", { exports: { ".": { types: "./index.d.ts", browser: "./web.js", node: "./node.js", default: "./web.js" } } }, { "index.d.ts": "export declare const f: (n: number) => number;\n", "web.js": "export const f = n => n + 1;\n", "node.js": "export const f = n => { globalThis.seen = n; return n + 1; };\n" });
+  put("perhost2", { exports: { ".": { types: "./index.d.ts", browser: "./web.js", node: "./node.js", default: "./web.js" } } }, { "index.d.ts": "export declare const g: (n: number) => number;\n", "web.js": "export const g = n => { globalThis.seen = n; return n + 1; };\n", "node.js": "export const g = n => n + 1;\n" });
+  put("overit", { exports: { ".": { types: "./index.d.ts", default: "./index.js" } } }, { "index.d.ts": d, "index.js": 'import { f } from "perhost";\nimport { g } from "perhost2";\nimport { half } from "./local.js";\nexport const same = n => { half(n); };\nexport const differs = n => { f(n); };\nexport const twice = n => { g(half(n)); };\n', "local.js": "export const half = n => n / 2;\n" });
+  // …and a module's own: the first name of one module is not the first name of another
+  put("twomods", { exports: { ".": { types: "./index.d.ts", default: "./index.js" } } }, { "index.d.ts": d, "index.js": 'import { f } from "./a.js";\nexport const same = n => { f(n); };\nexport { differs } from "./other.js";\n', "other.js": 'import { g } from "./b.js";\nexport const differs = n => { g(n); };\n', "a.js": "export const f = n => n + 1;\n", "b.js": "export const g = n => { globalThis.seen = n; };\n" });
+  ok("...nor is the first import of one module the first import of another: each is what its own module imports", pure("twomods", "same", "differs") === "true,false" && pure("twomods", "differs", "same") === "false,true", pure("twomods", "same", "differs"));
+  // (each answers nothing: a fn that answers data is refused wherever its code is another under another host, whatever it calls)
+  ok("a name imported from a package that is another file under another host is that host's: pure where every host's is, not where the server's writes, nor where the browser's does (whichever host is asked first)", pure("overit", "same", "differs", "twice") === "true,false,false", pure("overit", "same", "differs", "twice"));
   ok("a subpath; a call of what nobody here knows is code that is not read", pure("two/one", "alone", "viaOther") === "true,false");
   ok("a package with no ES module has no words", /no ES module/.test(pure("kit/cjs", "mystery")));
   put("loadscjs", { exports: { ".": { types: "./index.d.ts", default: "./index.js" } } }, { "index.d.ts": d, "index.js": 'import "kit/cjs";\nexport const twice = n => n * 2;\n' });

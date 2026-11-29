@@ -2,6 +2,12 @@
 //! that they give the same answers on every program (CP-5); the resolved model between check and lower (CP-6); and the
 //! lowered modules handed to Solid's `solidjs-compiler` as Oxc programs (CP-1).
 
+/// This build of the crate, by what it was made from (build.rs `build_id`): the crate's version and a hash of its sources
+/// and its lock. Two builds that say the same — the WebAssembly one the language server carries and the Node-API one
+/// beside the compiler — answer every request alike, and only then does the second answer for the first (`serve`'s
+/// `build` request; the text is found in a build's file as it stands here, between `rx-build-id=` and `;`).
+pub const BUILD: &str = concat!("rx-build-id=", env!("CARGO_PKG_VERSION"), "+", env!("RX_BUILD_HASH"), ";");
+
 pub mod app;
 pub mod ast;
 pub mod awaits;

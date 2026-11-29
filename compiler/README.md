@@ -63,6 +63,14 @@ setup works with. Its `/vite` export (`vite.mjs`) is ReactiveScript's front end 
 Solid's Vite plugin, which loads it on its own: an app installs the package
 and keeps `solid()` as it is (spec/11 CP-7, decision 7).
 
+Beside `app` (what the front end asks) the package answers `rxc serve`'s
+requests in process (`serve(method, params, read)`: JSON text in and out, the
+host's reader of files) and says which build it is (`build()`: the crate's
+version and a hash of its sources and its lock, `build.rs`). The language
+server's tools ask it in place of their own WebAssembly build of the crate
+where the two say the same build, and only then
+(`tooling/rx-language-server/src/rxc.js`, `native`).
+
 ```sh
 npm ci && npm run build      # compiler.<platform>.node and its loader, index.js
 npm test                     # the binding compiles a program for every target

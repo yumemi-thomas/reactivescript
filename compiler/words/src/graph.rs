@@ -253,7 +253,11 @@ pub struct Modules<'a, 'r> {
     /// Boxes that are never taken out, so that a reference to one stands as long as this does (`get`).
     #[allow(clippy::vec_box)]
     all: RefCell<Vec<Box<Module<'a>>>>,
-    places: RefCell<HashMap<(usize, usize, String), Found>>,
+    /// Where a specifier is found, by the host and the module that writes it, then by its text (asked by the text as it
+    /// stands in the module: no copy of it is made to ask).
+    places: RefCell<HashMap<(usize, usize), HashMap<String, Found>>>,
+    /// What an import is (`symbol`, asked with nothing seen before it), by the host, the module and the name.
+    tops: RefCell<HashMap<(usize, usize, SymbolId), Origin<'a>>>,
     /// Hosts besides the nine, each with a number of its own.
     others: RefCell<Vec<Host>>,
     pub scans: RefCell<HashMap<(usize, usize), std::rc::Rc<super::dispatch::Scan>>>,
@@ -265,7 +269,7 @@ pub struct Modules<'a, 'r> {
 pub enum Origin<'a> { Symbol(usize, SymbolId), Default(usize, &'a ExportDefaultDeclarationKind<'a>), Ns(usize), Solid(&'a str), SolidNs, Unknown(String), Never }
 
 impl<'a, 'r> Modules<'a, 'r> {
-    pub fn new(alloc: &'a Allocator, res: Resolver<'r>) -> Self { Modules { alloc, res: RefCell::new(res), by_path: Default::default(), all: Default::default(), places: Default::default(), others: Default::default(), scans: Default::default(), relative: Default::default() } }
+    pub fn new(alloc: &'a Allocator, res: Resolver<'r>) -> Self { Modules { alloc, res: RefCell::new(res), by_path: Default::default(), all: Default::default(), places: Default::default(), tops: Default::default(), others: Default::default(), scans: Default::default(), relative: Default::default() } }
     pub fn get(&self, i: usize) -> &Module<'a> {
         let p: *const Module<'a> = &*self.all.borrow()[i];
         // SAFETY: a module is boxed when it is read and dropped with `self`; nothing takes one out or writes it.
@@ -329,11 +333,10 @@ impl<'a, 'r> Modules<'a, 'r> {
         Ok(out)
     }
     pub fn find(&self, h: Host, hi: usize, spec: &str, from: usize) -> Found {
-        let k = (hi, from, spec.to_string());
-        if let Some(f) = self.places.borrow().get(&k) { return f.clone(); }
+        if let Some(f) = self.places.borrow().get(&(hi, from)).and_then(|m| m.get(spec)) { return f.clone(); }
         let dir = dirname(&self.get(from).path).to_string();
         let f = self.res.borrow_mut().resolve(h, spec, &dir);
-        self.places.borrow_mut().insert(k, f.clone());
+        self.places.borrow_mut().entry((hi, from)).or_default().insert(spec.to_string(), f.clone());
         f
     }
     /// The module a specifier loads, as an index.
@@ -403,6 +406,14 @@ impl<'a, 'r> Modules<'a, 'r> {
     /// What a module's name is: itself, or what it imports.
     pub fn symbol(&self, h: Host, hi: usize, mi: usize, s: SymbolId, seen: &mut Vec<(usize, String)>) -> Origin<'a> {
         let m = self.get(mi);
-        match m.imports.get(&s) { Some(i) => self.imported(h, hi, mi, i.spec, i.name, seen), None => Origin::Symbol(mi, s) }
+        let Some(i) = m.imports.get(&s) else { return Origin::Symbol(mi, s) };
+        // an import asked about with nothing seen before it is one thing under a host, whenever it is asked: what follows
+        // a parameter to its callers asks it of every import of every module of the package, for each parameter (a
+        // library of 300 modules: 2.5 of the 5 s its words took)
+        if !seen.is_empty() { return self.imported(h, hi, mi, i.spec, i.name, seen); }
+        if let Some(o) = self.tops.borrow().get(&(hi, mi, s)) { return o.clone(); }
+        let o = self.imported(h, hi, mi, i.spec, i.name, seen);
+        self.tops.borrow_mut().insert((hi, mi, s), o.clone());
+        o
     }
 }

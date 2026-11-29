@@ -9,6 +9,8 @@ pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<Strin
     match method {
         "analyze" => analyze(params, disk),
         "prelude" => crate::json::quote(crate::project::PRELUDE),
+        // which build answers (lib.rs `BUILD`)
+        "build" => crate::json::quote(crate::BUILD),
         "boundary" => boundary(params, disk).to_string(),
         "declaration" => declaration(params, disk).to_string(),
         // MO-8k: where a package import's declaration is found from `file` (null: none of the four places has one)
@@ -17,6 +19,11 @@ pub fn request(method: &str, params: &Value, disk: &dyn Fn(&str) -> Option<Strin
         "lookup" => crate::modules::declaration_for(params["file"].as_str().unwrap_or(""), params["spec"].as_str().unwrap_or(""), disk).map_or("null".into(), |f| crate::json::quote(&f)),
         _ => "{\"error\":\"unknown method\"}".into(),
     }
+}
+
+/// `request`, its parameters as JSON text (the Node-API build's `serve`: node.rs).
+pub fn request_text(method: &str, params: &str, disk: &dyn Fn(&str) -> Option<String>) -> String {
+    request(method, &serde_json::from_str(params).unwrap_or(Value::Null), disk)
 }
 
 /// A diagnostic as an editor is given one: `{file, line, code, rule, message, range}` (a parse error's `line` after its

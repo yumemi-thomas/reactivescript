@@ -5,8 +5,9 @@ const { spawnSync } = require("node:child_process");
 const { posix, rel, code, componentsOf } = require("./common.js");
 
 /** A routes directory, scanned by the project's own filesystem-routing: every `.rx` file a page (its default
- *  component), nested by that package's `buildRouteTree`. In a child process: the package is an ES module, and this
- *  is asked synchronously (a build's compile). */
+ *  component), nested by that package's `buildRouteTree`. Off this thread: the package is an ES module whose scan is
+ *  asynchronous, and this is asked synchronously (a build's compile) — in a thread of this process (`scanInThread`),
+ *  else in a child process, as it always was. */
 function readDirectory(source) {
   // the scan below is the package's convention. A config that gives the plugin its own would be answered with a tree
   // the router does not have, in silence: refused, with the source that reads the router itself
@@ -16,11 +17,41 @@ function readDirectory(source) {
 const r = new PageFileSystemRouter({ dir: ${JSON.stringify(source)}, extensions: ["rx"], toRoute: (src, router) => ({ path: router.toPath(src), page: true, src }) });
 const strip = n => ({ path: n.path, id: n.id, src: n.src, children: (n.children ?? []).map(strip) });
 console.log(JSON.stringify(buildRouteTree((await r.getRoutes()).filter(x => x.page)).map(strip)));`;
-  const r = scanned(scanKey(source, script), () => spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: path.dirname(source), encoding: "utf8" }));
+  const r = scanned(scanKey(source, script), () => scanInThread(source) ?? spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: path.dirname(source), encoding: "utf8" }));
   if (r.status !== 0) return { kind: "filesystem-routing", nodes: [], through: [], imports: [], problems: [`${source}: a routes directory is read with the project's filesystem-routing, which did not run: ${String(r.stderr).trim().split("\n").pop()?.slice(0, 200)}`] };
   const problems = [];
   const node = n => { const file = path.resolve(n.src); const c = componentsOf(file); if (!c.dflt) problems.push(`${posix(path.relative(source, file))} is a route file with no default component`); return { file, name: c.dflt, route: file, id: n.id, path: n.path, children: n.children.map(node) }; };
   return { kind: "filesystem-routing", nodes: JSON.parse(r.stdout.trim().split("\n").pop()).map(node), through: [], imports: ["virtual:file-routes"], problems };
+}
+
+/** The scan of `readDirectory`'s script in a thread of this process, waited for here: what the child process prints
+ *  (`{ status: 0, stdout }`), without a process to start — 44 ms of a type check of 250, most of them Node's own
+ *  start. The package is imported as the script imports it (from the directory's folder), in a thread of its own: no
+ *  module of it is loaded here, and what it prints is not this tool's output. undefined — the thread could not be
+ *  started, did not answer in 30 s, or the scan threw: the child process is asked, and says what it always said.
+ *  RX_ROUTES_THREAD=0: always the child process. */
+function scanInThread(source) {
+  if (process.env.RX_ROUTES_THREAD === "0") return undefined;
+  let worker;
+  try {
+    const { Worker, MessageChannel, receiveMessageOnPort } = require("node:worker_threads");
+    const flag = new Int32Array(new SharedArrayBuffer(4)), { port1, port2 } = new MessageChannel();
+    const code = `const { workerData: d } = require("node:worker_threads"), vm = require("node:vm");
+const load = vm.compileFunction("return import(spec)", ["spec"], { filename: d.base, importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
+(async () => {
+  const { PageFileSystemRouter, buildRouteTree } = await load("filesystem-routing");
+  const r = new PageFileSystemRouter({ dir: d.source, extensions: ["rx"], toRoute: (src, router) => ({ path: router.toPath(src), page: true, src }) });
+  const strip = n => ({ path: n.path, id: n.id, src: n.src, children: (n.children ?? []).map(strip) });
+  return JSON.stringify(buildRouteTree((await r.getRoutes()).filter(x => x.page)).map(strip));
+})().then(text => d.port.postMessage({ text }), () => d.port.postMessage({})).finally(() => { Atomics.store(d.flag, 0, 1); Atomics.notify(d.flag, 0); });`;
+    // (a name the script imports is resolved from `base`, a file of the directory's folder: where the child process stands)
+    worker = new Worker(code, { eval: true, workerData: { source, base: path.join(path.dirname(source), "[rx-routes].cjs"), flag, port: port2 }, transferList: [port2], stdout: true, stderr: true });
+    worker.unref();
+    if (Atomics.wait(flag, 0, 0, 30000) === "timed-out") return undefined;
+    const text = receiveMessageOnPort(port1)?.message?.text;
+    return typeof text === "string" ? { status: 0, stdout: text + "\n", stderr: "" } : undefined;
+  } catch { return undefined; }
+  finally { try { worker?.terminate(); } catch { /* gone */ } }
 }
 
 /** What a scan of a routes directory answers from, all of it: the script (the directory, the convention asked), the
@@ -101,4 +132,4 @@ console.log(JSON.stringify(buildRouteTree(flat).map(strip)));`;
   return { kind: "filesystem-routing", nodes: JSON.parse(r.stdout.trim().split("\n").pop()).map(node), through: [], imports: ["virtual:file-routes"], problems };
 }
 
-module.exports = { takes: () => true, read: (source, text) => text === undefined ? readDirectory(source) : readRouter(source), scanKey, scanned };
+module.exports = { takes: () => true, read: (source, text) => text === undefined ? readDirectory(source) : readRouter(source), scanKey, scanned, scanInThread };

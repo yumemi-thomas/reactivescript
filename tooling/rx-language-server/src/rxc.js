@@ -1,6 +1,8 @@
 // The crate's side of the server: `rxc serve`'s requests (spec/11 CP-8e). Volar asks for a file's virtual code
 // synchronously, so the requests are synchronous calls: into the crate's WebAssembly build, loaded in process (one build
-// for every platform), or, when $RXC names a binary, a short `rxc serve` run per request.
+// for every platform), or, when $RXC names a binary, a short `rxc serve` run per request. Where the compiler's Node-API
+// build is installed too and is the WebAssembly build's twin — the same sources, the same lock (`native`) — it answers
+// in its place: no build to compile as a tool starts, and the platform's own code.
 const { spawnSync } = require("node:child_process");
 const { existsSync, mkdirSync, writeFileSync, readFileSync, realpathSync, statSync } = require("node:fs");
 const path = require("node:path");
@@ -51,6 +53,14 @@ function compiled(bytes) {
   try { return new WebAssembly.Module(bytes); } finally { try { v8?.setFlagsFromString("--wasm-lazy-compilation"); } catch { /* as it was set */ } }
 }
 
+/** What a build of the crate is given for a file it asks for (`rx_read`, the one reader of both builds): its bytes, or
+ *  null where there is none. */
+function fileFor(f) {
+  if (f[0] === "\x01") { const l = listing(f.slice(1)); return l === undefined ? null : Buffer.from(l.join("\n")); }   // a package's files
+  if (f[0] === "\0") { try { return Buffer.from(realpathSync(f.slice(1))); } catch { return null; } }   // a path's real one (compiler/words/src/resolve.rs)
+  try { if (!statSync(f).isFile()) return null; return readFileSync(f); } catch { return null; }
+}
+
 /** A crate in process, over `src/wasm.rs`'s ABI (compiler/words's is the same). */
 function loadWasm(file, whole = false) {
   let x;
@@ -63,12 +73,7 @@ function loadWasm(file, whole = false) {
     return p;
   };
   const env = {
-    rx_read(ptr, len) {
-      const f = dec.decode(new Uint8Array(x.memory.buffer, ptr, len));
-      if (f[0] === "\x01") { const l = listing(f.slice(1)); return l === undefined ? 0 : put(enc.encode(l.join("\n"))); }   // a package's files
-      if (f[0] === "\0") { try { return put(enc.encode(realpathSync(f.slice(1)))); } catch { return 0; } }   // a path's real one (compiler/words/src/resolve.rs)
-      try { if (!statSync(f).isFile()) return 0; return put(readFileSync(f)); } catch { return 0; }
-    },
+    rx_read(ptr, len) { const b = fileFor(dec.decode(new Uint8Array(x.memory.buffer, ptr, len))); return b === null ? 0 : put(b); },
   };
   x = new WebAssembly.Instance(whole ? compiled(readFileSync(file)) : new WebAssembly.Module(readFileSync(file)), { env }).exports;
   return (method, params) => {
@@ -91,6 +96,47 @@ function viaProcess(method, params) {
   return JSON.parse(line).result;
 }
 
+/** Which build a file of the crate is (compiler/src/lib.rs `BUILD`: its version and a hash of what it was made from),
+ *  read off its bytes — no build is compiled or loaded to be asked. undefined: a build from before it said. */
+function buildOf(bytes) {
+  const i = bytes.indexOf("rx-build-id="); if (i < 0) return undefined;
+  const j = bytes.indexOf(";", i); return j < 0 || j - i > 200 ? undefined : bytes.toString("latin1", i, j + 1);
+}
+/** The compiler's Node-API build (compiler/src/node.rs `serve`), where there is one to answer in the WebAssembly build's
+ *  place: this repository's, else the `@reactivescript/compiler` the project (the working directory) or this package
+ *  resolves. RX_NATIVE=0: none; RX_NATIVE=<its index.js>: that one. */
+function nativePath() {
+  const v = process.env.RX_NATIVE;
+  if (v === "0") return undefined;
+  if (v && v !== "1") return v;
+  const own = path.join(repo, "compiler/index.js");
+  if (existsSync(own) && existsSync(path.join(repo, "compiler/Cargo.toml")) && existsSync(path.join(repo, "tooling/rx-language-server/package.json"))) return own;
+  try { return require.resolve("@reactivescript/compiler", { paths: [process.cwd(), __dirname] }); } catch { return undefined; }
+}
+/** The Node-API build, if it is the WebAssembly build's twin: both say the same `BUILD`. It is another file than the
+ *  build this package carries, installed and built apart, and a compiler from another commit beside this language
+ *  server would answer with another checker — a wrong verdict, in silence. So it answers only where the two were made
+ *  from the same sources and the same lock; any other (an older or a newer compiler, one with no `serve`, none for this
+ *  platform but its WASI build, one that does not load) leaves the WebAssembly build to answer, as before. Asked once a
+ *  process. */
+let twin;
+function native() {
+  if (twin !== undefined) return twin;
+  twin = null;
+  try {
+    const at = nativePath(), file = wasmPath(); if (!at || !file) return twin;
+    const build = buildOf(readFileSync(file)); if (!build) return twin;
+    const b = require(at);
+    // (the platform's own binary: where the compiler loads its WASI build — no binary fits — that is a WebAssembly build
+    // too, a larger one with threads to start, and this package's own answers as it did)
+    if (b.__napiBindingTarget === "native" && typeof b.serve === "function" && typeof b.build === "function" && b.build() === build) twin = b;
+  } catch { /* the WebAssembly build answers */ }
+  return twin;
+}
+/** Which build answers a request here: "rxc" ($RXC, or no WebAssembly build), "native" or "wasm" (`rx-tsc --version`
+ *  does not say it: the answers are the same by construction; a test asks). */
+const engine = () => process.env.RXC || !wasmPath() ? "rxc" : native() ? "native" : "wasm";
+
 let wasm, reader;
 /** RX_TRACE=<file>: each request and its answer, a line each (what a result of a tool depended on: scripts/lib/cache.mjs). */
 function ask(method, params) {
@@ -109,6 +155,12 @@ function answer(method, params) {
     try { return (reader ??= loadWasm(wordsPath()))(method, params); } catch (e) { reader = undefined; throw e; }
   }
   if (process.env.RXC || !wasmPath()) return viaProcess(method, params);
+  const n = native();
+  if (n) {
+    // (a panic there is thrown here, as a trap is: the build is not asked again, and the request is the WebAssembly
+    // build's, which answers or fails as it always did)
+    try { return JSON.parse(n.serve(method, JSON.stringify(params), fileFor)); } catch { twin = null; }
+  }
   try {
     return (wasm ??= loadWasm(wasmPath(), true))(method, params);
   } catch (e) {
@@ -191,4 +243,4 @@ function character(text, line, column) {
   return column + (line === 1 && text.charCodeAt(0) === 0xfeff ? 1 : 0);
 }
 
-module.exports = { character, ask, analyze, checkProgram, preludeFor, boundary, declaration, lookup, rows, wasmPath, wordsPath };
+module.exports = { character, ask, analyze, checkProgram, preludeFor, boundary, declaration, lookup, rows, wasmPath, wordsPath, engine, buildOf };

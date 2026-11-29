@@ -17,6 +17,7 @@ const inputs = (() => {
 })();
 const fs = require("node:fs");
 const { analysis, analyses, isModule, guideUrl } = require("../src/index.js");
+require("../src/generate.js").aRun();   // one look at the disk: a draft's freshness is asked once a package, not once a module
 const { checkBoundaries } = require("../src/boundary.js");
 const { Checker, overlay, readConfig, diagnosticsOf, isFile } = require("../src/program.js");
 const { plain, versionText } = require("../src/checker.js");
@@ -297,5 +298,5 @@ else {
   let seen = stamp();
   const say = () => process.stdout.write(`[${new Date().toLocaleTimeString()}] Watching for file changes.\n`);
   say();
-  setInterval(() => { const now = stamp(); if (now === seen) return; analysis.forget(); require("../src/declarations.js").forget(); try { last = run(); } catch (e) { process.stderr.write(`rx-tsc: ${e.stack ?? e}\n`); } seen = stamp(); say(); }, 500);
+  setInterval(() => { const now = stamp(); if (now === seen) return; analysis.forget(); require("../src/declarations.js").forget(); require("../src/generate.js").forget(); try { last = run(); } catch (e) { process.stderr.write(`rx-tsc: ${e.stack ?? e}\n`); } seen = stamp(); say(); }, 500);
 }

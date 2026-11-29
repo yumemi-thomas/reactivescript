@@ -16,3 +16,19 @@ pub fn app(entry: String, target: Option<String>, module_name: Option<String>, s
     let target = crate::app::target(target.as_deref().unwrap_or("dom"));
     crate::app::app_full(&entry, target, module_name.as_deref().unwrap_or("@solidjs/web"), spa.unwrap_or(false), library.unwrap_or(false), whole.unwrap_or(false), &hosts.unwrap_or_default(), unchecked.unwrap_or(false), dev_root.as_deref(), &pick.unwrap_or_default())
 }
+
+/// `rxc serve`'s requests (serve.rs) in process, for the language server's tools (tooling/rx-language-server/src/rxc.js),
+/// in place of its WebAssembly build where this build is that one's twin (`build`): `params` and the answer are JSON
+/// text, and `read` is the host's reader of files, the one the WebAssembly build is given (`rx_read`: a file's bytes, or
+/// null) — so a file is read, recorded and refused exactly as it is there. A panic is an error thrown, as a trap is.
+#[napi]
+pub fn serve(method: String, params: String, read: napi::bindgen_prelude::Function<String, Option<napi::bindgen_prelude::BufferSlice>>) -> napi::Result<String> {
+    let disk = |p: &str| read.call(p.to_string()).ok().flatten().map(|b| String::from_utf8_lossy(&b).into_owned());
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::serve::request_text(&method, &params, &disk))).map_err(|_| napi::Error::from_reason("the crate panicked (its message is above)"))
+}
+
+/// Which build this is (lib.rs `BUILD`).
+#[napi]
+pub fn build() -> String {
+    crate::BUILD.to_string()
+}

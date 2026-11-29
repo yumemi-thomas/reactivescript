@@ -24,13 +24,20 @@ function open(spec, from, more = {}) {
   const ts = api(), ck = checkerOf(from), options = { ...OPTIONS, ...more };
   const entry = path.join(from, "__rx_declare__.ts"), code = `import * as __m from ${JSON.stringify(spec)};\nexport { __m };\n`;
   const made = ck.program({ roots: [entry], files: new Map([[entry, code]]), options });
-  const opened = [made];
+  const opened = [made], resolved = new Map();
   const p = wrap(ts, made.program);
   const sf = made.program.getSourceFile(entry), imp = sf.statements[0];
   return {
     ts, ...p, imp, sf, entry, options, mod: p.checker.getSymbolAtLocation(imp.moduleSpecifier),
-    /** Where the library's own module resolves a name: from a file of the library first, then from the draft's folder. */
-    resolve: (s, lib) => (lib && bare(s) && ck.resolve(s, path.dirname(lib), options)) || ck.resolve(s, from, options),
+    /** Where the library's own module resolves a name: from a file of the library first, then from the draft's folder.
+     *  Asked once of tsrs for a name and a place: a draft asks it for each name tsrs wrote of each type it prints (a
+     *  library of schemas asked 54,000 times for a dozen names, 6 of the draft's 8 s), and nothing a draft does between
+     *  two of its questions moves what a name resolves to — the program is one, made before the first. */
+    resolve: (s, lib) => {
+      const k = `${lib ? path.dirname(lib) : ""}\0${s}`;
+      if (!resolved.has(k)) resolved.set(k, (lib && bare(s) && ck.resolve(s, path.dirname(lib), options)) || ck.resolve(s, from, options));
+      return resolved.get(k);
+    },
     /** A program of its own over files (a package's other modules). */
     other: files => { const m = ck.program({ roots: files, options }); opened.push(m); return wrap(ts, m.program); },
     dispose: () => { for (const m of opened.slice(1)) m.dispose(); try { kept?.dispose(); } catch { /* its process was closed */ } kept = made; },
@@ -91,6 +98,7 @@ function wrap(ts, program) {
   }
   const memo = (f, key = x => x.id) => { const m = new Map(); return (x, ...a) => { const k = key(x, ...a); if (!m.has(k)) m.set(k, f(x, ...a)); return m.get(k); }; };
   const nodeKey = n => n;
+  const nodeIds = new Map(), idOf = n => n === undefined || n === null ? "" : nodeIds.get(n) ?? (nodeIds.set(n, nodeIds.size + 1), nodeIds.get(n));
   const texts = memo((t, at, flags) => ch.typeToString(t.raw, at, flags), (t, at, flags) => `${t.id}:${flags ?? ""}:${at ? 1 : 0}`);
   const checker = {
     getNonNullableType: memo(t => ty(ch.getNonNullableType(t.raw))),
@@ -120,7 +128,8 @@ function wrap(ts, program) {
     isTypeAssignableTo: memo((a, b) => ch.isTypeAssignableTo(a.raw, b.raw), (a, b) => `${a.id}:${b.id}`),
     typeToString: (t, at, flags) => texts(t, at, flags),
     typeToTypeNode: memo((t, at, flags) => quiet(() => ch.typeToTypeNode(t.raw, at, flags)), (t, at, flags) => `${t.id}:${flags}:${at ? 1 : 0}`),
-    resolveName: (name, at, flags) => sy(quiet(() => ch.resolveName(name, flags, at, false))),
+    // (asked once for a name at a place: a name's meaning there is the program's, which does not change)
+    resolveName: memo((name, at, flags) => sy(quiet(() => ch.resolveName(name, flags, at, false))), (name, at, flags) => `${idOf(at)}:${flags}:${name}`),
     wrap: { ty, sy, sg },
   };
   const names = () => program.getSourceFileNames();

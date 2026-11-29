@@ -11,7 +11,17 @@ errors, else the checker's, each with its rule) are a service of their own.
 - `src/rxc.js` asks the crate for a file's analysis, with the editor's unsaved
   text as overlays: its WebAssembly build in process (`src/wasm.rs`; one build
   for every platform, about a millisecond a file once loaded), or, when `RXC`
-  names a binary, `rxc serve` as a process per request. It writes the
+  names a binary, `rxc serve` as a process per request. Where the compiler's
+  Node-API build is installed as well (`@reactivescript/compiler`, which an app
+  built with Vite has) and is that WebAssembly build's twin, it answers in its
+  place (`serve` in `compiler/src/node.rs`): nothing to compile as a tool
+  starts. Twin: both builds say the same `rx-build-id` — the crate's version
+  and a hash of its sources and its lock, written into each by
+  `compiler/build.rs` and read off the WebAssembly build's file. A compiler of
+  another commit, of another platform, or from before `serve` is not asked: the
+  WebAssembly build answers, as it always did (`test/native.js` holds both
+  the sameness of the answers and each way of not being the twin).
+  `RX_NATIVE=0` leaves the Node-API build out. It writes the
   projection's prelude to `node_modules/.reactivescript/prelude.d.ts`.
 - `src/index.js` is the language plugin (exact mappings carry every feature;
   ranges only place type errors) and the diagnostics service.

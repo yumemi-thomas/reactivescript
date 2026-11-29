@@ -421,6 +421,59 @@ check("the draft parses and passes rx-tsc against the module's own types (TY-6)"
   check("a scan is run once a key, again for another key, every time with no key, and a scan that failed is run again", [a, b, c, d, e].map(r => r.stdout).join() === "[1],[1],[2],[3],[4]" && f.stderr === "no 5" && g.stderr === "no 6", JSON.stringify([a, b, c, d, e, f, g]));
 }
 
+// …and the scan itself is asked in a thread of this process (src/routes/filesystem.js `scanInThread`: no process to
+// start), which answers what the child process answers; where the thread has no answer the child process is asked, and
+// says what it always said
+{
+  const F = require("../src/routes/filesystem.js");
+  const app = path.join(ws, "threadapp"), dir = path.join(app, "src/routes"), pkg = path.join(app, "node_modules/filesystem-routing");
+  fs.mkdirSync(path.join(dir, "users"), { recursive: true }); fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "filesystem-routing", version: "0.0.1", type: "module", exports: "./index.js" }));
+  // a stand-in for the package: an ES module whose scan is asynchronous, and which prints as it runs
+  const stand = fails => fs.writeFileSync(path.join(pkg, "index.js"), `import { readdir } from "node:fs/promises";
+import path from "node:path";
+console.log("scanning");
+export class PageFileSystemRouter {
+  constructor(o) { this.o = o; }
+  toPath(src) { return "/" + path.relative(this.o.dir, src).replace(/\\.rx$/, "").replace(/(^|\\/)index$/, "").replace(/\\[(\\w+)\\]/g, ":$1"); }
+  async getRoutes() { ${fails ? 'throw new Error("the scan failed, and says so");' : ""} const out = []; for (const e of await readdir(this.o.dir, { recursive: true })) if (e.endsWith(".rx")) out.push(this.o.toRoute(path.join(this.o.dir, e), this)); return out.sort((a, b) => a.path < b.path ? -1 : 1); }
+}
+export const buildRouteTree = routes => routes.map(r => ({ ...r, id: r.path, children: [] }));
+`);
+  for (const f of ["index.rx", "about.rx", "users/[id].rx"]) fs.writeFileSync(path.join(dir, f), "export default component Page() {\n  <p />\n}\n");
+  const ask = env => { const r = spawnSync(process.execPath, ["-e", `const F = require(${JSON.stringify(path.join(__dirname, "../src/routes/filesystem.js"))}); const t = F.read(${JSON.stringify(dir)}); process.stdout.write(JSON.stringify({ thread: !!F.scanInThread(${JSON.stringify(dir)}), tree: t }));`], { cwd: ws, encoding: "utf8", env: { ...process.env, ...env } }); let j; try { j = JSON.parse(r.stdout); } catch { j = { error: r.stdout + r.stderr }; } return j; };
+  stand(false);
+  const thread = ask({}), child = ask({ RX_ROUTES_THREAD: "0" });
+  check("a routes directory scanned in a thread of this process gives the tree the child process gives — the package's own, three routes — and what the package prints is not the tool's output", thread.thread === true && child.thread === false && JSON.stringify(thread.tree) === JSON.stringify(child.tree) && thread.tree?.nodes?.length === 3 && thread.tree.nodes.map(n => n.path).join() === "/,/about,/users/:id" && thread.tree.problems.length === 0, { thread, child });
+  stand(true);
+  const threadFails = ask({}), childFails = ask({ RX_ROUTES_THREAD: "0" });
+  check("...and a scan that fails is the child process's to say, with the package's own last word, whichever was asked first", threadFails.thread === false && JSON.stringify(threadFails.tree) === JSON.stringify(childFails.tree) && /which did not run: .*the scan failed, and says so|which did not run/.test(threadFails.tree?.problems?.[0] ?? "") && threadFails.tree.nodes.length === 0, { threadFails, childFails });
+}
+
+// 09 MO-8x: the factoring of a draft's repeated types reads a row once, and again only when a round rewrote it
+// (src/declare-alias.js): held to the factoring as it was first written (test/alias-reference.js), on rows made to hold
+// what it must not trip on — strings with `:` and brackets in them, names that end in digits, `?:`, words before a type,
+// a row's own type parameters, what follows a signature
+{
+  const A = require("../src/declare-alias.js"), REF = require("./alias-reference.js");
+  let seed = 20261130; const rnd = n => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; }, pick = xs => xs[rnd(xs.length)];   // (mulberry32: the same rows every run)
+  const leafs = ["string", "number", "boolean | undefined", "Record<string, any>", "import(\"kit\").Placement", "{ open: boolean }", "{ open: boolean; side: \"top\" | \"a:b\" }", "Array<{ id: number; label: string }>", "(e: Event) => void", "\"a) => b\" | 'c: d'", "T", "S[]", "Kit.Thing<number>", "[x: number, y: number]", "() => (() => void)", "`t${string}`", "(props: Record<string, any>, state: { open: boolean }) => View", "(props: Record<string, any>, state: { checked: boolean; disabled: boolean }) => View"];
+  const names = ["render", "onChange", "value2", "x9", "$el", "state", "children", "as", "item_3", "ref", "3d", "0", "2 xl"];
+  // (the long ones often, so that a text stands in several rows — alone, and but for one type inside it)
+  const long = ["(props: Record<string, any>, state: { open: boolean }) => View", "(props: Record<string, any>, state: { checked: boolean; disabled: boolean }) => View", "{ id: number; label: string; side: \"top\" | \"a:b\"; at: [x: number, y: number] }", "import(\"kit\").Options<{ open: boolean }> & { placement: import(\"kit\").Placement }", "(value: T, state: { open: boolean; index: number }) => View", "Array<{ item: S; index: number; key: string }>"];
+  const field = d => `${pick(names)}${rnd(3) ? "" : "?"}: ${rnd(6) ? "" : pick(["handler ", "ref ", "io ", "pending ", "fails(Error) "])}${d > 0 && !rnd(3) ? `{ ${Array.from({ length: 1 + rnd(3) }, () => field(d - 1)).join("; ")} }` : rnd(2) ? pick(long) : pick(leafs)}`;
+  const row = i => { const g = rnd(4) ? "" : pick(["<T>", "<T, S extends string>", "<const S>"]); const kind = rnd(3) ? "fn" : "component"; const params = Array.from({ length: rnd(4) }, () => field(2)).join(", "); return `export ${rnd(5) ? "" : "pure "}${kind} ${kind === "fn" ? "use" : "Part"}${i}${g}(${kind === "component" && params ? `props: { ${params.replace(/, /g, "; ")} }` : params})${kind === "fn" && rnd(2) ? `: ${pick(leafs)}` : ""}${rnd(5) ? "" : pick([" instantiates", " uses(theme)", " provides(theme, other)", " rejects(Error)"])}`; };
+  let sets = 0, same = 0, aliases = 0, first;
+  for (let k = 0; k < 150; k++) {
+    const rows = [...Array.from({ length: 4 + rnd(24) }, (_, i) => row(i)), "// a comment: (not a row)", "// TODO use1: \"pure\""];
+    const hints = new Map([["(props: Record<string, any>, state: { open: boolean }) => View", "RenderProp"]]), taken = new Set(["View", "Kit"]);
+    const a = JSON.stringify(A.factor(rows, { hints, taken })), b = JSON.stringify(REF.factor(rows, { hints, taken })), c = JSON.stringify(rows.map(r => A.spans(r))), d = JSON.stringify(rows.map(r => REF.spans(r)));
+    sets++; if (a === b && c === d) same++; else first ??= { rows, a: a.slice(0, 600), b: b.slice(0, 600) };
+    aliases += JSON.parse(b).aliases.length;
+  }
+  check(`the factoring gives what it gave as first written: ${sets} sets of rows, the same rows, the same aliases in the same order, the same places read (${aliases} aliases made in all)`, same === sets && aliases > 300, first ?? { sets, same, aliases });
+}
+
 // 09 MO-14g: `rx-declare --host --routes`, the whole declaration derived from the router's own tree — and held to it
 {
   const app = path.join(ws, "routesapp"); fs.mkdirSync(path.join(app, "src/routes"), { recursive: true }); fs.mkdirSync(path.join(app, "src/pages"), { recursive: true });
