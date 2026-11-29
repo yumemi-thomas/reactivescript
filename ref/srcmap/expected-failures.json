@@ -54,7 +54,7 @@
 "app examples/tanstack/pages.rx examples/tanstack/pages.rx":{"missing":0,"wrong":2,"cause":"F2 2"},
 "app examples/virtual/main.rx examples/virtual/main.rx":{"missing":0,"wrong":24,"cause":"F4 24"},
 "app examples/wardic/src/main.rx examples/wardic/src/main.rx":{"missing":2,"wrong":0,"cause":"F1 2"},
-"maps #columns":{"missing":0,"wrong":0,"columns":89981,"cause":"F0 89981"},
+"maps #columns":{"missing":0,"wrong":0,"columns":90017,"cause":"F0 90017"},
 "maps S-ai2-search Frames m2.mjs":{"missing":0,"wrong":24,"cause":"F2 14, F4 10"},
 "maps S-ai2-settings Frames m3.mjs":{"missing":0,"wrong":2,"cause":"F4 2"},
 "maps S-ai2-settings Frames main.mjs":{"missing":1,"wrong":9,"cause":"F2 9, F1 1"},
