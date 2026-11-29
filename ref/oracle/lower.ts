@@ -158,17 +158,21 @@ const signalOf = (init: unknown): [() => unknown, (v: unknown) => void] => {
   const get = () => box().v; boxOf.set(get, box);
   return [get, v => { set(b => ({ v: typeof v === "function" ? v(b.v) : v })); }];
 };
+/** ST-1 (2026-11-29, the second review’s N3): what a store holds — a record or a list, Solid’s own `isWrappable`. Anything else
+ *  (a Date, a Map, a Set, an instance of a class) is a value like a number: held in the signal slot as it is, and
+ *  replaced whole. A store’s root is a proxy, and a method of such an object called on one throws ("this is not a Date object"). */
+const plainData = (v: unknown): v is object => { if (v === null || typeof v !== "object") return false; if (Array.isArray(v)) return true; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 /** W-6 for a source whose first value was an array or a record (ST-1: a store behind a signal slot): an updater is given the
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { if (typeof v === "object" && v !== null) { replace(v); set(() => store); } else set(() => v); };
+  const put = (v: unknown) => { if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = v(d); if (r === undefined || (typeof r === "object" && r !== null)) return r; other = { v: r }; });
+    edit(d => { const r = v(d); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store);
   };
 };
@@ -441,7 +445,7 @@ export class Oracle {
             else { const st = standing(compute as (p: unknown) => unknown); const [get, set0] = createSignal(st.compute as any, this.loadingValue(d.init, scope) as any); const set = (v: unknown) => { st.wrote(); return (set0 as any)(v); }; scope.vars.set(d.name, { k: "sig", get, set: set as any, question: true, optimistic: false, reset: st.reset } as any); }   // ST-5 (2026-11-27): a write stands until the question's value changes
           } else {
             const init = untrack(() => this.ev(d.init, scope));
-            if (typeof init === "object" && init !== null) {                // ST-1: structured → createStore; the root slot is a signal so the whole value can be replaced
+            if (plainData(init)) {                // ST-1: structured → createStore; the root slot is a signal so the whole value can be replaced
               const [store, setStore] = createStore(init as any); rooted(store as object); if (d.key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
               const key = d.key, w = { set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),   // ST-2a: a root write is reconciled per path; ST-4a: a keyed one by its key (compile/keyed.ts); W-6: a function is the updater
                 f => setStore((key !== undefined ? (dr: unknown) => { const r = f(dr); if (r === undefined || r === dr || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(dr); } : f) as any)), setPath: setStore };

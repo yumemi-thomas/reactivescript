@@ -88,17 +88,21 @@ const signalOf = (init: unknown): [Acc, (v: unknown) => void] => {
   const get = () => box().v; boxOf.set(get, box);
   return [get, v => { set(b => ({ v: typeof v === "function" ? v(b.v) : v })); }];
 };
+/** ST-1 (2026-11-29, the second review’s N3): what a store holds — a record or a list, Solid’s own `isWrappable`. Anything else
+ *  (a Date, a Map, a Set, an instance of a class) is a value like a number: held in the signal slot as it is, and
+ *  replaced whole. A store’s root is a proxy, and a method of such an object called on one throws ("this is not a Date object"). */
+const plainData = (v: unknown): v is object => { if (v === null || typeof v !== "object") return false; if (Array.isArray(v)) return true; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 /** W-6 for a source whose first value was an array or a record (ST-1: a store behind a signal slot): an updater is given the
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { if (typeof v === "object" && v !== null) { replace(v); set(() => store); } else set(() => v); };
+  const put = (v: unknown) => { if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = v(d); if (r === undefined || (typeof r === "object" && r !== null)) return r; other = { v: r }; });
+    edit(d => { const r = v(d); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store);
   };
 };
@@ -313,7 +317,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
     source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
       void name;
-      if (typeof init === "object" && init !== null) {
+      if (plainData(init)) {
         const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
         const w: Writer = {
           set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),

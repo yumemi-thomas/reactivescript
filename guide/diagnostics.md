@@ -393,6 +393,14 @@ or reversed view of a list, `toSorted`, `toReversed` and `toSpliced` give a copy
 says the value is a list: a type (`items: string[]`), a list written out, a call that answers one. An object's own `push`
 (`router.push("/a")`) is its method. A list the code made itself (`let xs = [...rows]`) is its own to change.
 
+Its rows are not. What JavaScript hands out of a list is still the row the source holds: the parameter of a
+`forEach` or `map` callback, what `find` and `at` answer, an item of a filtered or spread copy. So "copy, change,
+write back" works only with a copy of what is changed: `[...todos]` is a new list of the same rows, and a push to
+`copy[0].tags` changes the source's own row, which the write of `copy` then tells nobody about. Write the row's path
+(an updater, W-6), or copy the part that changes. A source whose shape nothing says (`source cfg := JSON.parse(…)`,
+`any`) is treated as a list where an Array's mutating method is called on it: type the source. And a source that
+holds a Date holds it as a value: write another Date, its `set…` methods are refused.
+
 ```rx before
 export default component App() {
   source rows := [1]
@@ -404,6 +412,20 @@ export default component App() {
 export default component App() {
   source rows := [1]
   <button onClick={() => { rows := rs => [...rs, 2] }}>{len(rows)}</button>
+}
+```
+
+```rx before
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { let copy = [...todos]; copy[0].tags.push("x"); todos := copy }}>{todos[0].tags.length}</button>
+}
+```
+
+```rx after
+export default component App() {
+  source todos := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { todos[0].tags := v => [...v, "x"] }}>{todos[0].tags.length}</button>
 }
 ```
 
@@ -823,7 +845,12 @@ export default component App() {
 ### EFFECT_WRITES_OWN_SOURCE
 
 An effect that writes what it reads runs again from its own write: a loop across instants (C-3). Derive the value as an
-equation, as a source with a question (ST-5), or write it from the event that changes the inputs.
+equation, as a source with a question (ST-5), or write it from the event that changes the inputs. The write is counted
+wherever the block's run makes it — its own statement, an action or a closure it calls (under any name, in a record, as
+the callback of `forEach`), a store's setter — and `refresh x` in an effect on `x` is the same loop. What is read and
+written is a path: `effect (form.q) { form.page := 1 }` reads one field and writes another, and is accepted. Two effects
+that feed each other are one loop (C-3b), unless a step settles: a constant that is the only thing effects write there
+changes its place once (`effect (text) { open := true }` beside `effect (open) { text := "" }`).
 
 ```rx before
 export default component App() {

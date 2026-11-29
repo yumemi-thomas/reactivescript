@@ -14,6 +14,34 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   value is an object or array is structured; there is no separate store
   primitive. Atomic lowers to `createSignal`/`createMemo`, structured to
   `createStore`/`createProjection`.
+  *A record or a list, and nothing else (2026-11-29, from the second
+  review's N3).* "An object" was read as any object: `source d := new
+  Date(0)` (bound since 10 SV-7a) was checked, passed the interpreter, and
+  failed at mount on the oracle and both emitters — "this is not a Date
+  object": the runtime made a store of whatever object a source began
+  with, a store's root is a proxy, and a method of a Date called on a
+  proxy throws. Structured is what Solid's store wraps (its
+  `isWrappable`): a record — an object whose prototype is `Object`'s, or
+  none — and an Array. Anything else JavaScript made — a Date, a Map, a
+  Set, an instance of a class — is **atomic**: a value like a number,
+  held in the source's signal as it is, in the first value and in every
+  write (a source that begins as a record and is written a Date holds the
+  Date in its slot, and the reverse). It is read through its own methods
+  and fields (`d.getUTCFullYear()`), which track the source and nothing
+  inside the object; it is changed only by writing another value (`d :=
+  new Date(…)`): a path write to it is refused by the runtime ("a path
+  write to an atomic source"; its type refuses the field first), and its
+  methods that change it in place are `MUTATION_IN_PLACE` (02 W-1a) — on
+  a Date the language made as on one a type names. Two such values are
+  equal when they are the same object (E-6: a record and a list compare
+  by their contents, per path): `d := new Date(0)` over a Date of the
+  same moment is a change, as it is to Solid's signal. The interpreter
+  compared two Dates as two empty records and showed no change (the
+  review's programs 2 and 3); it agrees now. One runtime, so both emitters
+  and the oracle's lowering hold the same test (`plainData`,
+  `ref/compile/rt-web.ts`, `rt.ts`, `ref/oracle/lower.ts`). Inside a
+  record or a list such an object was already a leaf (Solid does not wrap
+  it). `scenarios/S-date-source.md`.
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two

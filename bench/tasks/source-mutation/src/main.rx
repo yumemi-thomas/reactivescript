@@ -1,4 +1,4 @@
-// A list held in a source, added to and sorted for display.
+// A list held in a source, added to and sorted for display; and the moment of the last change, a Date held in a source.
 type Item = { id: number; name: string }
 
 component Sorted(props: { items: Item[] }) {
@@ -8,7 +8,9 @@ component Sorted(props: { items: Item[] }) {
 
 export default component App() {
   source rows: Item[] := [{ id: 1, name: "pear" }, { id: 2, name: "apple" }]
+  source stamp := new Date(0)
   <p class="count">{len(rows)} rows</p>
   <Sorted items={rows} />
-  <button class="add" onClick={() => { rows := rs => [...rs, { id: len(rs) + 1, name: "fig" }] }}>add</button>
+  <button class="add" onClick={() => { rows := rs => [...rs, { id: len(rs) + 1, name: "fig" }]; stamp := new Date(Date.UTC(2001, 0, 1)) }}>add</button>
+  <p class="stamp">{stamp.getUTCFullYear()}</p>
 }

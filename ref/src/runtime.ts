@@ -43,9 +43,12 @@ function guessedAt(n: { guessPaths: Path[] }, diff: Set<Path>): boolean {
 /** Leaf paths at which `a` and `b` differ (E-6 per path). */
 /** ST-5: a copy of an answer's arrays and records, kept beside a value that path writes change in place. */
 function plainCopy(v: unknown): unknown { return Array.isArray(v) ? v.map(plainCopy) : v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainCopy(x)])) : v; }
+const isPlain = (v: object): boolean => { if (Array.isArray(v)) return true; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
 function diffPaths(a: unknown, b: unknown, path: Path, out: Set<Path>) {
   if (Object.is(a, b)) return;
-  if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) {
+  // (2026-11-29, the second review’s N3) a record and a list are their contents; anything else JavaScript made — a Date, a Map, an instance — is
+  // the object it is, as it is to Solid: `new Date(0)` written over `new Date(0)` is a change (the interpreter showed none)
+  if (isObj(a) && isObj(b) && isPlain(a) && isPlain(b) && Array.isArray(a) === Array.isArray(b)) {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
     for (const k of keys) { if ((k in a) !== (k in b)) out.add(join(path, k)); diffPaths(a[k], b[k], join(path, k), out); }   // a field that is there and `undefined` is not one that is not there: `{ ...r }` gives the first and not the second (07 §4)
     if (Array.isArray(a) && Array.isArray(b) && a.length !== b.length) out.add(join(path, "length"));
