@@ -4502,7 +4502,7 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
             // either scope: no statement in it); braces that hold only names are a block that answers nothing there and a
             // record to a reader who meant `({ a })` — refused, with both spellings
             if let Some(m) = NAMES_BODY.find(c.rest()) {
-                let words: Vec<&str> = m.as_str().trim_matches(|ch| ch == '{' || ch == '}').split(|ch: char| ch == ',' || ch.is_whitespace()).filter(|w| !w.is_empty()).collect();
+                let words: Vec<&str> = m.as_str().trim_matches(|ch| ch == '{' || ch == '}').split(|ch: char| ch == ',' || js_ws(ch)).filter(|w| !w.is_empty()).collect(); // JavaScript's white space (U+FEFF among it), as the reference's `\s`
                 if words.is_empty() {
                     c.i += m.as_str().len();
                     return Ok(ex(start, ExprKind::Fn { params, body: Box::new(Expr::made(ExprKind::Lit(Lit::Undefined))), stmts: None, ptypes }, c));

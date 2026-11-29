@@ -185,7 +185,7 @@ export default component App() {
 -- accept
 export default component App() {
   source todos := [{ id: 1, tags: ["a"] }]
-  <button onClick={() => { let out = []; for (const t of todos) { let c = [...t.tags]; c.push("x"); out.push(c) }; for (const r of [[1]]) { r.push(2) } }}>{len(todos)}</button>
+  <button onClick={() => { let out: string[][] = []; for (const t of todos) { let c = [...t.tags]; c.push("x"); out.push(c) }; for (const r of [[1]]) { r.push(2) } }}>{len(todos)}</button>
 }
 ```
 

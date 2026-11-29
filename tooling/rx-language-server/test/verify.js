@@ -97,7 +97,7 @@ check("a hook that throws with no provider holds its uses(…)", /lib\.d\.rx:2 h
 check("a hook that does not is a mismatch", /lib\.d\.rx:3 MISMATCH\s+useClock: declared uses\(theme\), but with no provider it neither throws nor warns/.test(out), out);
 check("an export the module lacks is a mismatch", /lib\.d\.rx:4 MISMATCH\s+useMissing: lib\.mjs exports nothing by that name/.test(out), out);
 check("an error class is checked to be an Error subclass", /lib\.d\.rx:5 held\s+NotFound/.test(out) && /lib\.d\.rx:6 MISMATCH\s+Plain: declared an error/.test(out), out);
-check("a plain field that waits where it is read is a mismatch, with what to write instead", /lib\.d\.rx:7 MISMATCH\s+useLoad: data holds \(its first read is not ready\): a plain field that waits where it is read has no row — hand it out as a function from a module of the app's own, declared `pending ref`/.test(out), out);
+check("a plain field that waits where it is read, and whose row does not say so, is a mismatch, with the word to write (MO-10m)", /lib\.d\.rx:7 MISMATCH\s+useLoad: data holds \(its first read is not ready\), and its row does not say so: declare it `data: pending T` \(MO-10m\)/.test(out), out);
 check("...whichever field it is", /lib\.d\.rx:8 MISMATCH\s+useEager: size holds/.test(out), out);
 check("a hook that reads its context only when used: the probe's run finds it", /lib\.d\.rx:9 held\s+useLater: uses\(theme\) holds/.test(out), out);
 check("a probe whose run throws under its providers too is not evidence", /lib\.d\.rx:10 unverified useWrongly: uses\(theme\) not shown: it fails under ThemeProvider too/.test(out), out);
