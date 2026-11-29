@@ -261,6 +261,18 @@ A component is a function from a props value to a region whose tail is a view.
   nothing else. To expose a value upward, the caller passes a handler (or an
   action) the child calls: a source passed as a prop is read-only in the child
   (O-4). (Solid: `ref` props.)
+- **RG-4e (A function is not shown; 2026-11-29).** `{f}` in markup, where `f`
+  is a `fn` the program declares (in this module or another) or a function of
+  the language (`sum`, `len`, `str`, …), is `FN_SHOWN`: Solid's `insert`
+  calls a function child as an accessor, with no argument, so the web and
+  the server showed what `f()` answers — or threw (`sum` read `undefined`) —
+  where the universal runtime and the interpreter showed something else
+  (ref/mutants F13, `<p>picked {sum}</p>` for `{picked}`). Call it, `{f(x)}`.
+  *Not covered:* a closure bound to a name (`g = (x) => …`, then `{g}`) and a
+  function read from a value (`{props.f}`): no runner's checker knows what a
+  name's value is without its type, which is TypeScript's (TY); rx-tsc
+  reports neither. A component given as a child is a view, not a function
+  (RG-4c).
 
 ### RG-6 Instantiation
 

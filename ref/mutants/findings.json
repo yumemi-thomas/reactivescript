@@ -133,6 +133,34 @@
    "what": "what a type holds is taken as written",
    "src": "type T<K> = K extends string ? { [P in K]?: -1 | readonly string[] } : keyof K\nsource s: T<\"a\"> | null := null\nexport default component App() {\n  <p>{s == null ? \"none\" : \"some\"}</p>\n}\n",
    "want": []
+  },
+  {
+   "id": "F13",
+   "what": "a function of the language shown as a child",
+   "src": "export default component App() {\n  <p>picked {sum}</p>\n}\n",
+   "want": [
+    [
+     2,
+     "FN_SHOWN"
+    ]
+   ]
+  },
+  {
+   "id": "F13b",
+   "what": "a declared fn shown as a child",
+   "src": "fn f(x: number): number => x + 1\nexport default component App() {\n  <p>picked {f}</p>\n}\n",
+   "want": [
+    [
+     3,
+     "FN_SHOWN"
+    ]
+   ]
+  },
+  {
+   "id": "F13c",
+   "what": "a fn called, and a value of the same name in a loop, are shown as they are",
+   "src": "fn f(x: number): number => x + 1\nexport default component App() {\n  <p>{f(1)}</p>\n  <ul>{for sum in [1, 2] { <li>{sum}</li> }}</ul>\n}\n",
+   "want": []
   }
  ]
 }

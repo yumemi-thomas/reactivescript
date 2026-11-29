@@ -56,6 +56,13 @@ try {
   writeFileSync(path.join(tmp, "guess.mjs"), Object.values(JSON.parse(compile(path.join(tmp, "guess.rx"), "ssr")).modules)[0].code);
   const guessed = spawnSync(process.execPath, ["--input-type=module", "-e", `import main from "./guess.mjs";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp(); let html = "";\napp.stream(main(app), { write: s => { html += s; }, end: () => console.log(html) });\n`], { cwd: tmp, encoding: "utf8" });
   check("a guess over a list that is written too, rendered on the server (AC-3)", /<li[^>]*>A<\/li><li[^>]*>B<\/li>/.test(guessed.stdout), (guessed.stderr || guessed.stdout).slice(0, 200));
+  // R-f-5: a keyed list declared at a module's top level that fails from the start is caught by the boundary that reads it,
+  // on the server as on the client (ref/mutants F12: the projection was made at once, and its failure escaped where the
+  // list is declared, beside no boundary — the page threw)
+  writeFileSync(path.join(tmp, "short.rx"), "export error TooShort(q: string) => `too short: ${q}`\nsource q := \"\"\nrows key id = q == \"\" ? throw TooShort(q) : [{ id: 1 }]\nexport default component App() {\n  errored fallback(e: TooShort) { <p>{e.message}</p> } {\n    <ul>{for r in rows { <li>{r.id}</li> }}</ul>\n  }\n}\n");
+  writeFileSync(path.join(tmp, "short.mjs"), Object.values(JSON.parse(compile(path.join(tmp, "short.rx"), "ssr")).modules)[0].code);
+  const short = spawnSync(process.execPath, ["--input-type=module", "-e", `import main from "./short.mjs";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp(); let html = "";\ntry { app.stream(main(app), { write: s => { html += s; }, end: () => console.log(html) }); } catch (e) { console.log("threw " + e.message); }\n`], { cwd: tmp, encoding: "utf8" });
+  check("a keyed list that fails from the start, at a module's top level, is caught by its boundary on the server (R-f-5)", /<p[^>]*>too short: <\/p>/.test(short.stdout), (short.stderr || short.stdout).slice(0, 200));
   // the server warns, once, when a stream's first chunk has markup and no hydration key: the compiled modules render
   // with another copy of Solid than the runtime (a bundler inlined one). Two requests each way: with the one copy
   // nothing is said; with the compiled module on its own solid-js and @solidjs/web the page has no keys, and the

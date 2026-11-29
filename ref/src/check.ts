@@ -38,6 +38,8 @@ const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex"
 /** W-1a: an Array's methods that change it in place. */
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
 /** The function of the language a name is, where it is mentioned (`names.ts`). */
+/** RG-4e: what is said of a function shown as a child (the same words in the crate's check.rs). */
+const fnShown = (n: string) => `${n} is a function, shown as a child: Solid calls a function child as an accessor, with no argument — so \`{${n}}\` would show what \`${n}()\` answers, or fail — call it with what it takes, \`{${n}(…)}\``;
 const lang = (env: Env, name: string) => language(name, env.lookup(name), env.conformance);
 /** MO-8j: the language's methods and functions that call a function they are given while the call runs. */
 const CALLS_NOW = new Set(["map", "filter", "some", "every", "find", "reduce", "forEach", "flatMap", "toSorted", "replace"]);
@@ -3623,7 +3625,9 @@ class Checker {
           if (!viewRoot) this.err("STYLE_PLACEMENT", "CSS-1", "a <style> is written at the top level of a component's view (or the program's): it scopes that whole view, branches and loops included — move it there");
           else if (++styles > 1) this.err("STYLE_PLACEMENT", "CSS-1", "a second <style> in one view: a view has one stylesheet");
           break;
-        case "read": this.readEnv.set(m, env); if (this.throughReads.has(m)) { this.readers.push({ region: env.region, e: m.e, env, line: this.line }); break; }   // MO-14f: no expression of the program's
+        case "read": this.readEnv.set(m, env);
+          if (m.e.k === "id") { const s = env.lookup(m.e.name); if (s ? !!s.fnDecl : lang(env, m.e.name) === "fn") this.err("FN_SHOWN", "RG-4e", fnShown(m.e.name)); }   // RG-4e: a function shown is called by Solid as an accessor, with no argument (ref/mutants F13)
+          if (this.throughReads.has(m)) { this.readers.push({ region: env.region, e: m.e, env, line: this.line }); break; }   // MO-14f: no expression of the program's
           this.comp("reader", env, { at: "{…}" }, () => { const was = this.shownUse; this.shownUse = m.e.k === "use" ? m.e : null; try { this.expr(m.e, env, { scope: "reactive" }); } finally { this.shownUse = was; } }); this.keep(m.e, env); this.readers.push({ region: env.region, e: m.e, env, line: this.line }); break;
         case "el": {
           for (const a of m.attrs) if (a.name === "ref") for (const x of a.e.k === "arr" ? a.e.items : [a.e]) this.refCalls.add(x);

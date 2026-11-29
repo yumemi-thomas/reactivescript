@@ -44,7 +44,9 @@ if (lane === "ref") {
       for (const t of ["universal", "dom", "ssr"] as const) for (const [name, code] of lowerViews(c.files, t)) (out[name] ??= {})[t] = code;
       r.lower = { entry: c.entry, css: c.css, files: out };
     } catch (e) { r.lower = e instanceof CompileError ? { compileError: (e as Error).message } : { error: msg(e) }; }
-    if (r.rxOnly) { try { const rt = new Runtime(set); rt.step([]); r.interp = { kind: "ok" }; } catch (e) { r.interp = { kind: "threw", msg: msg(e) }; } }
+    // a failure nothing catches is shown by the interpreter as `#error` where it is read (fmt), where Solid's runtimes throw it
+    // out of the read: a frame that holds it is a throw here (README F14: read as clean, so the lanes looked unalike)
+    if (r.rxOnly) { try { const rt = new Runtime(set); const fr = rt.step([]); r.interp = fr.some(f => f.frame.includes("#error")) ? { kind: "threw", msg: `a failure nothing catches, shown as #error: ${fr.map(f => f.frame).join(" | ").slice(0, 200)}` } : { kind: "ok" }; } catch (e) { r.interp = { kind: "threw", msg: msg(e) }; } }
     void STRING_RENDERER;
     return r;
   };
@@ -68,11 +70,15 @@ if (lane === "ref") {
   };
 } else if (lane === "ssr") {
   const { createApp } = await import("../compile/rt-server.ts");
+  const SETTLE = Number(process.env.MUT_SETTLE ?? 300);   // ms after the stream's last write
   run = async (j) => {
     const app = createApp({}) as any;
     try {
       const main = (await import(pathToFileURL(j.entry!).href)).default;
-      await new Promise<void>((resolve, reject) => { try { app.stream(main(app), { write: () => {}, end: () => resolve() }); } catch (e) { reject(e); } });
+      // judged as the other lanes judge a mount, by what it throws: a stream still waiting, past its last write, on a flight
+      // the harness never answers (an import of a module that is not there, README H1) has rendered what it will — universal
+      // and dom mount, flush and go on without waiting for it either
+      await new Promise<void>((resolve, reject) => { let quiet: ReturnType<typeof setTimeout> | undefined; try { app.stream(main(app), { write: () => { clearTimeout(quiet); quiet = setTimeout(resolve, SETTLE); }, end: () => { clearTimeout(quiet); resolve(); } }); } catch (e) { reject(e); } });
       return { kind: "ok" };
     } catch (e) { return { kind: "threw", msg: msg(e) }; }
   };

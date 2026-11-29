@@ -288,7 +288,9 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     copy: (v: unknown): unknown => copyOf(v, new Map()),
     lend: (v: unknown, to: string): unknown => lent(copyOf(v, new Map()), to),
     deferred: (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc,
-    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => fn()) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); return () => p; },
+    // a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
+    // it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)
+    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => fn()) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; },
     draft: (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); return () => p; },
     pre: (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: get(), prev: st ? st.cur : undefined })); return () => (m() as { prev: unknown }).prev; },
     kept: (v: unknown): unknown => v,   // nothing is written here (SV-2): a kept value stays what it was

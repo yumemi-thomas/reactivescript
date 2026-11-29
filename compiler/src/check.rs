@@ -2996,6 +2996,10 @@ pub struct Checked {
     pub models: IndexMap<String, crate::model::Model>,
 }
 /// CN-4b / MO-3: check every module of a program, dependencies first, each against its imports' signatures only.
+/// RG-4e: what is said of a function shown as a child (the same words in `ref/src/check.ts`).
+fn fn_shown(n: &str) -> String {
+    format!("{n} is a function, shown as a child: Solid calls a function child as an accessor, with no argument — so `{{{n}}}` would show what `{n}()` answers, or fail — call it with what it takes, `{{{n}(…)}}`")
+}
 pub fn check_modules(set: &ModuleSet, spa: bool) -> Checked {
     check_modules_with(set, spa, false)
 }
@@ -9809,6 +9813,16 @@ impl<'a> Checker<'a> {
                 }
                 MarkupKind::Read(e) => {
                     self.read_env.insert(m.id(), env);
+                    if let ExprKind::Id(n) = &e.k {
+                        // RG-4e: a function shown is called by Solid as an accessor, with no argument (ref/mutants F13)
+                        let shown_fn = match self.lookup(env, n) {
+                            Some(s) => self.syms[s].fn_decl.is_some(),
+                            None => self.lang(env, n) == Some(Lang::Fn),
+                        };
+                        if shown_fn {
+                            self.err("FN_SHOWN", "RG-4e", fn_shown(n));
+                        }
+                    }
                     let was = std::mem::replace(&mut self.shown_use, matches!(e.k, ExprKind::Use(_)).then_some(e.id()));
                     self.comp("reader", env, None, Some("{…}".into()), |c| c.expr(e, env, Ctx::reactive(), None));
                     self.shown_use = was;
