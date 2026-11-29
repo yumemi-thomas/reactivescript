@@ -581,10 +581,12 @@ impl Loader<'_> {
         // SV-5a: a module's own identity, as a declaration's: what its error classes are sent to the client as
         let id = package_relative(path, &*self.read);
         for d in &p.decls {
-            let Decl::Error { name, .. } = d else { continue };
+            let Decl::Error { name, line, .. } = d else { continue };
             let key = format!("{id}#{name}");
-            if let Some(other) = self.wire_ids.get(&key) {
-                return Err(ParseError(format!("{path}: the error class {name} would be sent to the client as \"{key}\", and so would the one {other} declares: neither is in a package with a name, so nothing tells them apart — give the package.json above one of them a \"name\" (SV-5a)"), None, Some(path.to_string()), "DUPLICATE_WIRE_ID"));
+            // one module that declares a class twice is the checker's DUPLICATE_DECLARATION, at its line (ref/mutants F4)
+            if let Some(other) = self.wire_ids.get(&key).filter(|o| *o != path) {
+                let at = src.split_inclusive('\n').take(line.saturating_sub(1)).map(str::len).sum::<usize>();
+                return Err(ParseError(format!("{path}: the error class {name} would be sent to the client as \"{key}\", and so would the one {other} declares: neither is in a package with a name, so nothing tells them apart — give the package.json above one of them a \"name\" (SV-5a)"), Some(at), Some(path.to_string()), "DUPLICATE_WIRE_ID"));
             }
             self.wire_ids.insert(key, path.to_string());
         }

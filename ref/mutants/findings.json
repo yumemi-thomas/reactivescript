@@ -1,0 +1,138 @@
+{
+ "README": "ref/mutants/README.md, Fixed: each finding's program and what both checkers say of it — the crate's compiler/tests/mutants.rs and ref/units.ts (the_findings_of_the_mutants) read this file. A parse error is [line, \"PARSE\"]: the strict parse's, and the editor's (recovering) parse notes one on the same line.",
+ "cases": [
+  {
+   "id": "F1",
+   "what": "an attribute written `name:=`",
+   "src": "export default component App() {\n  <p class:=\"x\">a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F1b",
+   "what": "a namespace with no name after it",
+   "src": "export default component App() {\n  <p on:>a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F2",
+   "what": "markup after a component's closing brace: refused whole, its reads not asked",
+   "src": "export default component App() {\n  source n := 0\n}\n  <p>{n}</p>\n",
+   "want": [
+    [
+     4,
+     "TOP_LEVEL_MARKUP"
+    ]
+   ]
+  },
+  {
+   "id": "F3",
+   "what": "a declaration cut at the end of its line, a declaration on the next",
+   "src": "export error NotFound(id: number) =>\n\nexport source selected: number | null := null\nexport default component App() {\n  <p>{selected}</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F4",
+   "what": "an error class declared twice in one module",
+   "src": "export error Gone(id: number) => \"a\"\nexport error Gone(id: number) => \"b\"\nexport default component App() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "DUPLICATE_DECLARATION"
+    ]
+   ]
+  },
+  {
+   "id": "F6",
+   "what": "a parameter list missing its comma",
+   "src": "action setQty(id: number n: number) {\n  if (n < 0) return\n}\nexport default component App() {\n  <button onClick={() => { setQty(1, 2) }}>a</button>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F9",
+   "what": "a component named with a small letter",
+   "src": "export default component this() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F9b",
+   "what": "a component named with a small letter, applied",
+   "src": "component foo() {\n  <p>a</p>\n}\nexport default component App() {\n  <foo />\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F10",
+   "what": "`let x` twice in one block",
+   "src": "source n := 0\naction bump() {\n  let x = n\n  let x = n + 1\n  n := x\n}\nexport default component App() {\n  <button onClick={() => { bump() }}>{n}</button>\n}\n",
+   "want": [
+    [
+     4,
+     "DUPLICATE_DECLARATION"
+    ]
+   ]
+  },
+  {
+   "id": "F10b",
+   "what": "`let x` in two blocks is two names",
+   "src": "source n := 0\naction bump(v: number) {\n  if (v > 0) {\n    let x = v\n    n := x\n  } else {\n    let x = v + 1\n    n := x\n  }\n}\nexport default component App() {\n  <button onClick={() => { bump(1) }}>{n}</button>\n}\n",
+   "want": []
+  },
+  {
+   "id": "F11",
+   "what": "a write to a function of the language",
+   "src": "export default component App() {\n  source t := \"\"\n  <input value={t} onInput={(e) => { len := e.target.value }} />\n}\n",
+   "want": [
+    [
+     3,
+     "WRITE_TO_NON_SOURCE"
+    ]
+   ]
+  },
+  {
+   "id": "T1",
+   "what": "an operator of values in a type",
+   "src": "type T = \"a\" ?? \"b\"\nexport default component App() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "T2",
+   "what": "what a type holds is taken as written",
+   "src": "type T<K> = K extends string ? { [P in K]?: -1 | readonly string[] } : keyof K\nsource s: T<\"a\"> | null := null\nexport default component App() {\n  <p>{s == null ? \"none\" : \"some\"}</p>\n}\n",
+   "want": []
+  }
+ ]
+}

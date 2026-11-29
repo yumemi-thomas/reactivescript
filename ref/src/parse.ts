@@ -73,6 +73,7 @@ const jsLineEnd = (c: string) => c === "\n" || c === "\r" || c === " " || c ==
 
 class Cursor {
   i = 0;
+  rows = false;                        // a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), read off it after, so it is not held to typeTextError
   typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
   pendingStmts: Stmt[] = [];
   parened = new WeakSet<Expr>();       // 07 §3: the expressions written in parentheses — `(a || b) ?? c` and `(-a) ** b` are JavaScript's, `a || b ?? c` and `-a ** b` refused as it refuses them           // a destructuring `let` (07 §5) is several statements: the rest of them, after the first
@@ -172,7 +173,38 @@ function parseType(c: Cursor, braceStops = false, arrows = false): string {
     if (depth === 0 && (c.startsWith("//") || (c.startsWith("=>") && !arrows) || c.startsWith(":=") || (ch === "=" && !c.startsWith("=>")) || ch === "," || ch === ")" || ch === ";" || ch === "\n" || (braceStops && ch === "{"))) break;
     depth += nests(c.src, c.i); c.i = tokenEnd(c.src, c.i);
   }
-  const t = c.src.slice(start, c.i).trim(); if (!t) c.fail("type"); return t;
+  const t = c.src.slice(start, c.i).trim(); if (!t) c.fail("type");
+  const bad = c.rows ? undefined : typeTextError(t);
+  if (bad) { c.i = start + (c.src.slice(start, c.i).length - c.src.slice(start, c.i).trimStart().length) + bad[0]; c.fail(bad[1]); }
+  return t;
+}
+/** 07 §2 (2026-11-29): what no type can hold — an operator of values, or a `:` at the type's top level that no `?` began (a
+ *  parameter list missing its comma). The offset of the token refused, and why; the crate's parse.rs `type_text_error`. */
+function typeTextError(t: string): [number, string] | undefined {
+  const word = (ch: string) => /[A-Za-z0-9_$]/.test(ch) || ch.charCodeAt(0) >= 0x80;
+  let i = 0, depth = 0, asked = 0; let lastWord: number | undefined;
+  while (i < t.length) {
+    const ch = t[i];
+    if (/\s/.test(ch) && ch.charCodeAt(0) < 0x80) { i++; continue; }
+    if (ch === "/" && (t[i + 1] === "/" || t[i + 1] === "*")) { i = tokenEnd(t, i); continue; }
+    if (word(ch)) { const w0 = i; while (i < t.length && word(t[i])) i++; if (depth === 0) lastWord = w0; continue; }
+    if (ch !== '"' && ch !== "'" && ch !== "`") {
+      const op = ["===", "!==", "??", "&&", "||", "==", "!=", "<<", "**"].find(o => t.startsWith(o, i));
+      const next = t.slice(i + 1).trimStart();
+      const signed = (ch === "+" || ch === "-") && (/^[0-9]/.test(next) || next.startsWith("readonly") || next.startsWith("?"));
+      const one = "!*/%^~@#".includes(ch) || ((ch === "+" || ch === "-") && !signed) ? ch : undefined;
+      if (op ?? one) return [i, `type: \`${op ?? one}\` is an operator of values, and no part of a type — a union is \`A | B\`, an intersection \`A & B\`, a choice \`T extends U ? A : B\` (types are TypeScript's, 07 §2)`];
+      if ("([{<".includes(ch)) depth++;
+      else if (")]}>".includes(ch)) depth--;
+      else if (ch === "?" && depth === 0) asked++;
+      else if (ch === ":" && depth === 0) {
+        if (asked > 0) asked--;
+        else { const at = lastWord ?? i; return [at, `type: \`${t.slice(0, i).trim()}\` — a \`:\` outside braces, as a parameter or a field is written: a \`,\` missing before \`${t.slice(at, i).trim()}\`?`]; }
+      }
+    }
+    i = tokenEnd(t, i);
+  }
+  return undefined;
 }
 /** `x: T key k = …` (ST-4): the type ends where the key begins (found by the type layer: the key was read as type text). */
 function splitKey(type: string | undefined): { type?: string; key?: string } { const m = type ? /^([\s\S]*?)\s+key\s+([A-Za-z_$][\w$]*)$/.exec(type) : null; return m ? { type: m[1], key: m[2] } : { type }; }
@@ -382,7 +414,7 @@ function aliasParams(tp: string): [string, string | undefined][] {
 /** The aliases a declaration file declares, each checked whole. */
 export function collectAliases(src: string): Aliases {
   src = lineEnds(src);
-  const al: Aliases = new Map(); const order: [string, number][] = []; const c = new Cursor(src);
+  const al: Aliases = new Map(); const order: [string, number][] = []; const c = new Cursor(src); c.rows = true;
   for (let i = 0, depth = 0; i < src.length;) {
     if (depth === 0 && src.startsWith("export", i) && (i === 0 || !wordCh(src[i - 1]))) {
       c.i = i;
@@ -401,7 +433,7 @@ export function collectAliases(src: string): Aliases {
 
 export function parseDeclarations(src: string): JsDecl[] {
   src = lineEnds(src);
-  const c = new Cursor(src); const out: JsDecl[] = [];
+  const c = new Cursor(src); c.rows = true; const out: JsDecl[] = [];
   const al = collectAliases(src);   // MO-8x
   const hosts: [string, string, number][] = [];   // MO-11u: each `renders(H)` — the fn, H, and where the word's `(` is
   const members: [string, number][] = [];   // MO-8t: each fn named as a method (`toaster.show`), and where its name ends
@@ -718,7 +750,7 @@ function propsOf(c: Cursor, al: Aliases, props: JsProp[]): string | undefined {
   let pt: string | undefined;
   if (!c.startsWith("{") || !closesProps(c.src, c.i)) {
     const t = propsTypeOf(c), x = expanded(c, al, t);
-    if (x !== t && c.peek() === ")") { const s = new Cursor(`${x})`); try { return propsOf(s, al, props); } catch (e) { return c.fail(`the props, as the file's types write them out: ${(e as Error).message}`); } }
+    if (x !== t && c.peek() === ")") { const s = new Cursor(`${x})`); s.rows = true; try { return propsOf(s, al, props); } catch (e) { return c.fail(`the props, as the file's types write them out: ${(e as Error).message}`); } }
     pt = x;
   }
   if (c.eat("{")) propFields(c, al, props);
@@ -1065,7 +1097,9 @@ function parseDecl(c: Cursor): Decl {
     return { k: "fn", name, params, decls, tail, line, ret, ...(tparams ? { tparams } : {}) };
   }
   if (c.keyword("component")) {
-    c.ws(); const name = c.ident() ?? c.fail("component name"); c.ws(); const tparams = typeParams(c); c.ws(); c.expect("("); c.ws();   // 07 §2: `component List<T>(…)`
+    c.ws(); const n0 = c.i; const name = c.ident() ?? c.fail("component name");
+    if (!/^[A-Z]/.test(name)) { c.i = n0; c.fail(lowerComponent(name)); }   // RG-4a: a tag that begins with a small letter is an element — `<this>`, `<foo>` rendered one in silence (ref/mutants F9)
+    c.ws(); const tparams = typeParams(c); c.ws(); c.expect("("); c.ws();   // 07 §2: `component List<T>(…)`
     const sig = c.peek() === "{" ? parsePattern(c) : null;           // RG-4b: `component C({ a, b })` — each name a projection of props
     const noneDeclared = !sig && c.peek() === ")";
     const props = sig || c.peek() === ")" ? "props" : (c.bound("props name")); const propsType = optType(c); c.ws(); c.expect(")"); c.ws(); c.expect("{");   // `component C()`: no props (found by S-ai2-tracker)
@@ -1420,7 +1454,7 @@ function readRegex(c: Cursor): RegexLit {
   try { new RegExp(regex, flags); } catch { c.i = at; c.fail("JavaScript refuses this regular expression: its pattern or its flags (07 §3b)"); }
   return { regex, flags };
 }
-/** 07 §3a: the escape at the cursor (a `\`) of a quoted string or a template, cooked as JavaScript's strict mode (an ES
+/** 07 §3a: the escape at the cursor (a ``) of a quoted string or a template, cooked as JavaScript's strict mode (an ES
  *  module) cooks it; the cursor is left past it. What JavaScript refuses is refused, at the backslash: a legacy octal
  *  escape (`\01`, `\7`), `\8` and `\9`, an `\x` or `\u` without its hex digits, a code point past U+10FFFF — and a lone
  *  surrogate (`"\uD800"`), which no string of the compiler holds (a pair is one code point). */
@@ -1722,6 +1756,9 @@ function parsePrimary(c: Cursor): Expr {
   if (c.keyword("false")) return { k: "lit", v: false };
   if (c.keyword("undefined")) return { k: "lit", v: undefined };
   if (c.keyword("null")) return { k: "lit", v: null };
+  if ((c.i === 0 || c.src[c.i - 1] === "\n") && looksLikeDecl(c)) {   // 07 §3: a line break ends a declaration, so the expression it needs is not there — the next line is a declaration of its own (`export error E(id) =>` at the end of its line); said where it is missing, as the crate's parses say it (ref/mutants F3)
+    c.i = c.src.slice(0, c.i).trimEnd().length; c.fail("expression (a line break ends a declaration, 07 §3: the next line is a declaration of its own)");
+  }
   const id = c.ident();
   if (id) return { k: "id", name: id };
   c.fail("expression");
@@ -1849,6 +1886,17 @@ function looksLikeDecl(c: Cursor) {
     (() => { const id = c.ident(); c.ws(false); if (!id || KEYWORDS.has(id)) return false; if (c.peek() === ":" && c.peek(1) !== "=") return true; const ok = (c.peek() === "=" && c.peek(1) !== "=") || /^key\s+[A-Za-z_$][\w$]*\s*=[^=>]/.test(c.src.slice(c.i)); return ok; })();
   c.i = save; return r;
 }
+/** A component declared with a small letter (the same words in the crate's parse.rs). */
+function lowerComponent(name: string): string {
+  const cap = name[0].toUpperCase() + name.slice(1);
+  return `component name: a component's name begins with a capital, \`component ${cap}(…)\` — a tag that begins with a small letter is an element (RG-4a), so \`<${name}>\` would not apply it`;
+}
+/** An attribute's name that ends at its `:`, and what to write instead (the same words in the crate's parse.rs). */
+function attrNamespace(name: string, thenEq: boolean): string {
+  const bare = name.replace(/:+$/, "");
+  return thenEq && name.endsWith(":") ? `attr: an attribute is given its value with \`=\`, not \`:=\` — \`${bare}=…\` (\`${name}\` names no attribute: a namespaced one is \`on:click\`, \`prop:value\`)`
+    : `attr: \`${name}\` names no attribute — a namespaced one has a name after its \`:\`, \`on:click\`, \`prop:value\``;
+}
 function parseElement(c: Cursor): Markup {
   c.expect("<");
   if (c.eat(">")) return { k: "el", tag: "", attrs: [], children: parseMarkup(c, "") };   // fragment `<>…</>`
@@ -1868,7 +1916,9 @@ function parseElement(c: Cursor): Markup {
       c.eat("{"); c.ws(); if (!c.eat("...")) c.fail("attr: an attribute in braces is a spread, `{...props}`"); c.ws();
       attrs.push({ name: "...", e: parseExpr(c) }); c.ws(); c.expect("}"); continue;
     }
-    const name = c.tagName() ?? c.fail("attr"); c.ws(false);
+    const a0 = c.i; const name = c.tagName() ?? c.fail("attr");
+    if (name.endsWith(":") || name.includes("::")) { const eq = c.peek() === "="; c.i = a0; c.fail(attrNamespace(name, eq)); }   // JSX's namespaced name has a part after its `:` (ref/mutants F1: `class:="x"` was read as an attribute `class:`)
+    c.ws(false);
     if (!c.eat("=")) { attrs.push({ name, e: { k: "lit", v: true } }); continue; }   // boolean attribute
     c.ws();
     if (c.eat("{")) { c.ws(); attrs.push({ name, e: parseExpr(c) }); c.ws(); c.expect("}"); }

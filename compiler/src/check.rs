@@ -3512,7 +3512,8 @@ impl<'a> Checker<'a> {
         }
         // MO-14d: a hosted module's default component is rendered by the host, where its declaration says
         // MO-1c: the runtime mounts the entry's default component, and no other module's
-        let view: &'a [Markup] = if self.opts.hosted || self.opts.dependency { &[] } else { &p.view };
+        // markup at the top level is refused whole (TOP_LEVEL_MARKUP): what it reads is not asked, as no view of a component
+        let view: &'a [Markup] = if self.opts.hosted || self.opts.dependency || p.legacy_view == Some(true) { &[] } else { &p.view };
         provides_in(&p.decls, view, &mut self.provided, &mut self.action_names);
         self.block(&p.decls, view, root, Ctx::reactive());
         self.later.push(Later::Content { ms: view, env: root, anc: vec![] });
@@ -9097,6 +9098,10 @@ impl<'a> Checker<'a> {
                 StmtKind::Let { name, e, .. } => {
                     let updater = self.updater_positions(name, s.line as i64, e, env); // MO-10i: a named draft callback
                     self.expr(e, env, ctx, None);
+                    if self.envs[env].vars.contains_key(name) {
+                        // JavaScript's `let` is one name per block (ref/mutants F10: both emitters wrote two `let v$x`)
+                        self.err("DUPLICATE_DECLARATION", "E-7", format!("{name} is declared twice in one block: a `let` names one value — give the second another name"));
+                    }
                     let captures = self.stored(e, env, &mut HashSet::new(), false);
                     let ret = self.stored(e, env, &mut HashSet::new(), true);
                     let mut sym = Sym::new(SymKind::Value, name, region, self.line);
@@ -9185,6 +9190,10 @@ impl<'a> Checker<'a> {
                         }
                     } else {
                         tsym = self.resolve(&target.name, env, ctx);
+                        if tsym.is_none() && matches!(self.lang(env, &target.name), Some(Lang::Fn | Lang::Log)) {
+                            // ref/mutants F11: the compilers refused it (`len is not a source`), the checker said nothing
+                            self.err("WRITE_TO_NON_SOURCE", "W-1", format!("{} is a function of the language: only sources are written — declare a source of another name, `source {}2 := …`", target.name, target.name));
+                        }
                         // R-io-3f
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {
                             self.src_writes.entry(t).or_default().push((&target.path[..], e, env));

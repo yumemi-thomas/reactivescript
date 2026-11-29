@@ -746,7 +746,7 @@ class Gen {
         { const a = this.asks(e, env, false); if (a) return a; if (e.op === "&&") { const l = this.asks(e.l, env, true); if (l) return `(${l} ? ${go(e.r)} : ${go(e.l)})`; } }   // RG-4c: asked, not made; one that was not given is the nothing it is
         if (e.op !== "??" && e.op !== "||" && e.op !== "&&") { this.raw.add(e.l); this.raw.add(e.r); }   // MO-10i: an operator that makes a primitive keeps nothing of what it reads
         if (e.op === "==") return `__rt.eq(${go(e.l)}, ${go(e.r)})`;
-        if (e.op === "!=") return `!__rt.eq(${go(e.l)}, ${go(e.r)})`;
+        if (e.op === "!=") return `(!__rt.eq(${go(e.l)}, ${go(e.r)}))`;   // parenthesised as any operator is: `(a != b).m()` negates the comparison, not the call (ref/mutants F7)
         const side = (x: Expr) => x.k === "fn" ? `(${go(x)})` : go(x);   // an arrow is no operand of JavaScript's without its parentheses (`a ?? ((e) => 0)`)
         return `(${side(e.l)} ${e.op} ${side(e.r)})`;
       }

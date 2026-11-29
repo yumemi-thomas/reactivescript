@@ -962,7 +962,7 @@ class Checker {
     if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
     // MO-1c: the runtime mounts the entry's default component, and no other module's — a dependency's is applied where an
     // importer applies it. MO-14d: a hosted module's is rendered by the host, where its declaration says
-    const view = this.opts.hosted || this.opts.dependency ? [] : p.view;
+    const view = this.opts.hosted || this.opts.dependency || p.legacyView ? [] : p.view;   // markup at the top level is refused whole (TOP_LEVEL_MARKUP): what it reads is not asked, as no view of a component
     providesIn(p.decls, view, this.provided, this.actionNames);
     this.block(p.decls, view, root, { scope: "reactive" });
     this.later.push(() => this.contentCheck(view, root, []));
@@ -3384,6 +3384,7 @@ class Checker {
         case "let": {
           const updater = this.updaterPositions(s.name, s.line ?? -1, s.e, env);                           // MO-10i: a named draft callback
           this.expr(s.e, env, ctx);
+          if (env.vars.has(s.name)) this.err("DUPLICATE_DECLARATION", "E-7", `${s.name} is declared twice in one block: a \`let\` names one value — give the second another name`);   // JavaScript's let is one name per block (ref/mutants F10: both emitters wrote two `let v$x`)
           const sym: Sym = { kind: "value", name: s.name, region: env.region, line: this.line, captures: this.stored(s.e, env), retCaptures: this.stored(s.e, env, new Set(), true), val: { e: s.e, env }, ...(updater ? { updater } : {}) };   // MO-10k
           env.vars.set(s.name, sym);
           break;
@@ -3420,6 +3421,7 @@ class Checker {
           }
           else {
             target = this.resolve(s.target.name, env, ctx);
+            if (!target && (lang(env, s.target.name) === "fn" || lang(env, s.target.name) === "log")) this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is a function of the language: only sources are written — declare a source of another name, \`source ${s.target.name}2 := …\``);   // ref/mutants F11: the compilers refused it (`len is not a source`), the checker said nothing
             if (target?.kind === "source") { let ws = this.srcWrites.get(target); if (!ws) this.srcWrites.set(target, (ws = [])); ws.push({ path: s.target.path, e: s.e, env }); }   // R-io-3f
             if (ctx.inAction && s.k === "write" && target?.kind === "source") this.actionWritten.add(target);   // R-11: an action holds its writes until its body returns
             if (target?.jsDraft && s.k === "write" && s.target.path.length) {                  // MO-10i: a path of a library's draft: the library's write, not a source's

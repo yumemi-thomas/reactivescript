@@ -2,7 +2,7 @@
 // Run by run.ts after the scenarios; exits non-zero on the first failure.
 import { deepStrictEqual } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -741,6 +741,15 @@ export const units: [string, () => void][] = [
   ["nested_components_of_a_line_are_reported_as_written", () => {                       // MO-11i (proposals/bugs/39): a line's, where each is written — not by name, nor as a tree is met
     const set = loadModules("/main.rx", files({ "/main.rx": "import { createRouter } from \"./r.js\"\ncomponent Z() { <b>z</b> }\ncomponent A() { <b>a</b> }\ncomponent M() { <b>m</b> }\ncomponent End() { <b>end</b> }\nQ = createRouter({ routes: [{ component: M, children: [{ component: End }] }] })\nR = createRouter({ routes: [{ component: Z, children: [{ component: M, children: [{ component: End }] }] }, { children: [{ component: End }], component: A }] })\nexport default component App() { <main><Q /><R /></main> }", "/r.d.rx": "export pure fn createRouter(config: { routes: any[] }): Component nests(children in component)" }));
     deepStrictEqual(checkModules(set).diags.map(d => [d.line, d.code, d.msg.split(" ")[0]]), [[8, "NESTED_NOT_RENDERED", "M"], [8, "NESTED_NOT_RENDERED", "Z"], [8, "NESTED_NOT_RENDERED", "A"]]);
+  }],
+  ["the_findings_of_the_mutants", () => {                                                 // ref/mutants/findings.json: each fixed finding's program and what the checker says of it; the crate's compiler/tests/mutants.rs reads the same file
+    const file = JSON.parse(readFileSync(fileURLToPath(new URL("./mutants/findings.json", import.meta.url)), "utf8")) as { cases: { id: string; what: string; src: string; want: [number, string][] }[] };
+    for (const c of file.cases) {
+      let got: [number, string][];
+      try { got = checkModules(loadModules("/main.rx", files({ "/main.rx": c.src }))).diags.map(d => [d.line, d.code]); }
+      catch (e) { got = [[Number(/line (\d+):/.exec((e as Error).message)?.[1] ?? 0), (e as { code?: string }).code ?? "PARSE"]]; }
+      deepStrictEqual(got, c.want, `${c.id}: ${c.what}`);
+    }
   }],
   ["line_ends_and_a_byte_order_mark", () => {                                            // 11 CP-8h: saved with a mark, CRLF or lone `\r`, the program saved with `\n`
     const src = "// a module\nsource count := 0\ndoubled = count * 2\naction inc() {\n  count := count + 1\n}\nexport default component App() {\n  <p onClick={inc}>{doubled}</p>\n}\n";

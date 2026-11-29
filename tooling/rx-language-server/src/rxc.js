@@ -141,6 +141,7 @@ const preludes = new Map();
 function preludeFor(file) {
   let dir = path.dirname(file);
   while (!existsSync(path.join(dir, "node_modules")) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  if (!existsSync(path.join(dir, "node_modules"))) throw new Error(`there is no node_modules folder above ${file}: its projection imports the prelude, which imports @solidjs/web, so it is checked beside the app's installed packages — install them (npm install)`);
   const at = path.join(dir, "node_modules", ".reactivescript", "prelude");
   if (!preludes.has(at)) {
     const text = ask("prelude", {});

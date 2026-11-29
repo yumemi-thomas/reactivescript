@@ -164,6 +164,9 @@ pub struct Cursor<'a> {
     /// 07 §3: the spans of the expressions written in parentheses — `(a || b) ?? c` and `(-a) ** b` are JavaScript's,
     /// `a || b ?? c` and `-a ** b` are refused as it refuses them
     parened: std::collections::HashSet<(u32, u32)>,
+    /// a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), which are read off it
+    /// after, so it is not held to `type_text_error`
+    rows: bool,
 }
 enum Known {
     /// not yet read
@@ -174,7 +177,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![], parened: std::collections::HashSet::new() }
+        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![], parened: std::collections::HashSet::new(), rows: false }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -388,8 +391,67 @@ fn parse_type(c: &mut Cursor, brace_stops: bool, arrows: bool) -> R<String> {
         return c.fail("type");
     }
     let lead = c.src[start..c.i].len() - c.src[start..c.i].js_trim_start().len();
+    if let Some((at, msg)) = type_text_error(&t).filter(|_| !c.rows) {
+        c.i = start + lead + at;
+        return c.fail(&msg);
+    }
     c.leaf(Span::new(start + lead, start + lead + t.len()));
     Ok(t)
+}
+/// 07 §2 (2026-11-29): a type is TypeScript's text, checked by TypeScript — but what no type can hold is refused where it is
+/// written, as the expression's parse refuses what no expression holds: an operator of values (`??`, `&&`, `||`, `==`, `!`,
+/// `+`, `*`, …: `type T = "a" ?? "b"` was accepted by both checkers and compiled), and a `:` at the type's top level that no
+/// `?` began (`(id: number n: number)`, a parameter list missing its comma, read as one parameter of type `number n:
+/// number`). Not a parse of types: brackets, members, generics and the words a type holds (`ref T`, `pending fails(E) T`,
+/// `handler (e: T) => void`, TypeScript's `keyof`, `extends`, …) are taken as written. The offset of the token refused, and
+/// why. The same in `ref/src/parse.ts`.
+pub(crate) fn type_text_error(t: &str) -> Option<(usize, String)> {
+    let b = t.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80;
+    let (mut i, mut depth, mut asked) = (0usize, 0i64, 0usize);
+    let mut last_word: Option<usize> = None; // where the last word at the top began
+    while i < b.len() {
+        let ch = b[i];
+        if (ch as char).is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if ch == b'/' && matches!(b.get(i + 1), Some(b'/' | b'*')) {
+            i = token_end(t, i);
+            continue;
+        }
+        if word(ch) {
+            let w0 = i;
+            while i < b.len() && word(b[i]) {
+                i += 1;
+            }
+            if depth == 0 {
+                last_word = Some(w0);
+            }
+            continue;
+        }
+        if !matches!(ch, b'"' | b'\'' | b'`') {
+            let op = ["===", "!==", "??", "&&", "||", "==", "!=", "<<", "**"].iter().find(|o| t[i..].starts_with(**o)).copied();
+            let next = t[i + 1..].trim_start();
+            let signed = matches!(ch, b'+' | b'-') && (next.starts_with(|c: char| c.is_ascii_digit()) || next.starts_with("readonly") || next.starts_with('?'));
+            if let Some(op) = op.or_else(|| (matches!(ch, b'!' | b'*' | b'/' | b'%' | b'^' | b'~' | b'@' | b'#') || (matches!(ch, b'+' | b'-') && !signed)).then(|| &t[i..i + 1])) {
+                return Some((i, format!("type: `{op}` is an operator of values, and no part of a type — a union is `A | B`, an intersection `A & B`, a choice `T extends U ? A : B` (types are TypeScript's, 07 §2)")));
+            }
+            match ch {
+                b'(' | b'[' | b'{' | b'<' => depth += 1,
+                b')' | b']' | b'}' | b'>' => depth -= 1,
+                b'?' if depth == 0 => asked += 1,
+                b':' if depth == 0 && asked > 0 => asked -= 1,
+                b':' if depth == 0 => {
+                    let at = last_word.unwrap_or(i);
+                    return Some((at, format!("type: `{}` — a `:` outside braces, as a parameter or a field is written: a `,` missing before `{}`?", js_trim(&t[..i]), js_trim(&t[at..i]))));
+                }
+                _ => {}
+            }
+        }
+        i = token_end(t, i);
+    }
+    None
 }
 /// JavaScript's `trim`, `trimStart`, `trimEnd`.
 pub trait JsTrim {
@@ -601,10 +663,12 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
             let (at, n) = (c.i, c.errors.len());
             match parse_markup(&mut c, Close::Top) {
                 Ok(view) if !view.is_empty() => {
+                    // the strict parse reads it too: the checker refuses it (TOP_LEVEL_MARKUP), not the parse — one verdict
+                    // on every surface (ref/mutants F2: `rxc check` said PARSE where `rxc app` and `ref/` said TOP_LEVEL_MARKUP)
                     let names = leaves(&c);
-                    let mut errors = c.errors;
-                    errors.push(ParseError("line 1: markup at a module's top level (MO-1c)".into(), Some(at), None, "PARSE"));
-                    return (Program { decls, view, legacy_view: Some(true), names }, errors);
+                    let mut p = Program { decls, view, legacy_view: Some(true), names };
+                    crate::scope::namespaces(&mut p); // MO-6d
+                    return (p, c.errors);
                 }
                 Ok(_) => break,
                 Err(e) => {
@@ -1919,6 +1983,7 @@ fn props_of(c: &mut Cursor, al: &Aliases, props: &mut Vec<JsProp>) -> R<Option<S
         if x != t && c.peek() == ')' {
             let src = format!("{x})");
             let mut s = Cursor::new(&src);
+            s.rows = true;
             return props_of(&mut s, al, props).or_else(|e| c.fail(&format!("the props, as the file's types write them out: {}", e.0)));
         }
         pt = Some(x);
@@ -2471,6 +2536,7 @@ pub fn collect_aliases(src: &str) -> R<Aliases> {
     let mut al = Aliases::default();
     let mut order: Vec<(String, usize)> = vec![];
     let mut c = Cursor::new(src);
+    c.rows = true;
     let b = src.as_bytes();
     let (mut i, mut depth) = (0usize, 0i64);
     while i < b.len() {
@@ -2522,6 +2588,7 @@ pub fn collect_aliases(src: &str) -> R<Aliases> {
 pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
     let src = &*line_ends(src);
     let mut c = Cursor::new(src);
+    c.rows = true;
     let mut out = vec![];
     let mut starts = vec![];
     let mut fns: HashSet<String> = HashSet::new();
@@ -3968,7 +4035,13 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     }
     if c.keyword("component") {
         c.ws(true);
+        let n0 = c.i;
         let name = c.ident_or("component name")?;
+        if !name.starts_with(|ch: char| ch.is_ascii_uppercase()) {
+            // RG-4a: a tag that begins with a small letter is an element — `<this>`, `<foo>` rendered one in silence (ref/mutants F9)
+            c.i = n0;
+            return c.fail(&lower_component(&name));
+        }
         c.ws(true);
         let tparams = type_params(c); // 07 §2: `component List<T>(…)`
         c.ws(true);
@@ -4910,8 +4983,18 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
     if c.keyword("null") {
         return Ok(ex(start, ExprKind::Lit(Lit::Null), c));
     }
-    if c.recover && (c.i == 0 || c.src.as_bytes()[c.i - 1] == b'\n') && looks_like_decl(c) {
-        c.note("expression");
+    if (c.i == 0 || c.src.as_bytes()[c.i - 1] == b'\n') && looks_like_decl(c) {
+        // 07 §3: a line break ends a declaration, so the expression it needs is not there — the next line is a declaration
+        // of its own (`export error E(id) =>` at the end of its line). Said where it is missing, by every parse (ref/mutants
+        // F3: the strict parse read `export` as a name, the editor's refused the next line)
+        let at = c.i;
+        c.i = c.src[..at].trim_end_matches(js_ws).len();
+        let msg = "expression (a line break ends a declaration, 07 §3: the next line is a declaration of its own)";
+        if !c.recover {
+            return c.fail(msg);
+        }
+        c.note(msg);
+        c.i = at;
         return Ok(ex(start, ExprKind::Id(String::new()), c));
     }
     if let Some(id) = c.ident() {
@@ -5271,6 +5354,21 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
     c.i = save;
     r
 }
+/// A component declared with a small letter (the same words in `ref/src/parse.ts`).
+fn lower_component(name: &str) -> String {
+    let mut cap = name.chars();
+    let cap: String = cap.next().map(|f| f.to_uppercase().chain(cap).collect()).unwrap_or_default();
+    format!("component name: a component's name begins with a capital, `component {cap}(…)` — a tag that begins with a small letter is an element (RG-4a), so `<{name}>` would not apply it")
+}
+/// An attribute's name that ends at its `:`, and what to write instead (the same words in `ref/src/parse.ts`).
+fn attr_namespace(name: &str, then_eq: bool) -> String {
+    let bare = name.trim_end_matches(':');
+    if then_eq && name.ends_with(':') {
+        format!("attr: an attribute is given its value with `=`, not `:=` — `{bare}=…` (`{name}` names no attribute: a namespaced one is `on:click`, `prop:value`)")
+    } else {
+        format!("attr: `{name}` names no attribute — a namespaced one has a name after its `:`, `on:click`, `prop:value`")
+    }
+}
 fn parse_element(c: &mut Cursor) -> R<Markup> {
     c.expect("<")?;
     let mk = |kind| Markup::new(kind, None, Span::NONE);
@@ -5320,6 +5418,11 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
             continue;
         }
         let Some(name) = c.tag_name() else { return c.fail("attr") };
+        if name.ends_with(':') || name.contains("::") {
+            // JSX's namespaced name has a part after its `:` (ref/mutants F1: `class:="x"` was read as an attribute `class:`)
+            c.i = a0;
+            return c.fail(&attr_namespace(&name, c.src[a0 + name.len()..].starts_with('=')));
+        }
         let span = Span::new(a0, c.i);
         c.ws(false);
         if !c.eat("=") {

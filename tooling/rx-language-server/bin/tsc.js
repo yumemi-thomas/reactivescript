@@ -225,7 +225,11 @@ function run() {
     const bad = found.filter(d => d.category === 1).length;
     for (const e of entryImports) process.stdout.write(`${path.relative(process.cwd(), e.file)}:${e.line}:${e.column} - error ENTRY_NAMED_IMPORT: ${e.message} (CP-4d)\n`);
     const rx = crateReport(checker, cfg, parsed, options, entryImports.length);
-    return { status: bad ? (options.noEmit || emitted ? 2 : 1) : rx ? 1 : 0, watch, files, cfg };
+    // a module whose analysis failed was checked by nothing: said, and a failure of the run, never a clean one (ref/mutants:
+    // a program with no node_modules above it printed the stack and exited 0)
+    const broke = analyses().filter(a => a.result.error);
+    for (const a of broke) process.stderr.write(`rx-tsc: ${path.relative(process.cwd(), a.file)}: not checked — its analysis failed: ${a.result.error}\n`);
+    return { status: broke.length ? 2 : bad ? (options.noEmit || emitted ? 2 : 1) : rx ? 1 : 0, watch, files, cfg };
   } finally { checker.close(); }
 }
 
