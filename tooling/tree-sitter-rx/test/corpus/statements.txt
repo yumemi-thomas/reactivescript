@@ -406,3 +406,82 @@ action addAll(xs: number[]) {
               (binary_expression
                 (identifier)
                 (identifier)))))))))
+
+========================================
+A local written again, a switch and as
+========================================
+
+action pick(e: Event) {
+  let n = 0
+  for (const x of xs) { n := n + x }
+  switch (kind) {
+    case "a":
+    case "b":
+      kind := "c"
+      break
+    default:
+      kind := (e.target as HTMLInputElement).value
+  }
+  at := new Date(n).getTime()
+}
+
+---
+
+(program
+  (action_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (type_identifier))))
+    (statement_block
+      (lexical_declaration
+        (variable_declarator
+          (identifier)
+          (number)))
+      (for_in_statement
+        (identifier)
+        (identifier)
+        (statement_block
+          (write_statement
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier)))))
+      (switch_statement
+        (parenthesized_expression
+          (identifier))
+        (switch_body
+          (switch_case
+            (string
+              (string_fragment)))
+          (switch_case
+            (string
+              (string_fragment))
+            (write_statement
+              (identifier)
+              (string
+                (string_fragment)))
+            (break_statement))
+          (switch_default
+            (write_statement
+              (identifier)
+              (member_expression
+                (parenthesized_expression
+                  (as_expression
+                    (member_expression
+                      (identifier)
+                      (property_identifier))
+                    (type_identifier)))
+                (property_identifier))))))
+      (write_statement
+        (identifier)
+        (call_expression
+          (member_expression
+            (new_expression
+              (identifier)
+              (arguments
+                (identifier)))
+            (property_identifier))
+          (arguments))))))

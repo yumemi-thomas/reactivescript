@@ -188,6 +188,9 @@ pub struct Expr {
     pub k: ExprKind,
     pub span: Span,
     pub nid: OwnId,
+    /// 07 §2 (2026-11-29): `e as T`, TypeScript's, written in imperative code — the type (several `as`, in order), read by
+    /// the projection alone; everything else reads `e`
+    pub cast: Option<String>,
 }
 /// Two expressions are the same when they are written the same, wherever: the span is left out (as the printed tree
 /// leaves it out, `json::expr`), a statement's line in them is not (as it keeps it).
@@ -201,11 +204,11 @@ impl Expr {
         self.nid.0
     }
     pub fn new(k: ExprKind, span: Span) -> Self {
-        Expr { k, span, nid: OwnId::new() }
+        Expr { k, span, nid: OwnId::new(), cast: None }
     }
     /// An expression the compiler made: no source.
     pub fn made(k: ExprKind) -> Self {
-        Expr { k, span: Span::NONE, nid: OwnId::new() }
+        Expr { k, span: Span::NONE, nid: OwnId::new(), cast: None }
     }
 }
 

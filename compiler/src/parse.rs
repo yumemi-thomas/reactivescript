@@ -129,6 +129,119 @@ fn leaf(c: &mut Cursor) -> R<Expr> {
 fn ex(start: usize, k: ExprKind, c: &Cursor) -> Expr {
     Expr::new(k, Span::new(start, c.i))
 }
+re!(SWITCH_AHEAD, r"^switch\s*\(");
+re!(CASE_LABEL, r"^(case\b|default\s*:)");
+re!(BREAK_AHEAD, r"^break\b");
+/// 07 §5: a `switch`'s clauses, after its `{`: each run of labels with the statements after them. `ref/src/parse.ts`'s loop.
+fn switch_groups(c: &mut Cursor) -> R<Vec<(Vec<Expr>, bool, Vec<Stmt>)>> {
+    let mut groups = vec![];
+    let (mut tests, mut dflt, mut dflts) = (vec![], false, 0);
+    while !c.starts_with("}") {
+        if c.keyword("case") {
+            c.ws(true);
+            tests.push(parse_expr(c)?);
+            c.ws(true);
+        } else if c.keyword("default") {
+            dflts += 1;
+            if dflts > 1 {
+                return c.fail("a `switch` has one `default` (07 §5)");
+            }
+            dflt = true;
+            c.ws(true);
+        } else {
+            return c.fail("`case …:` or `default:` — the clauses of a `switch` (07 §5)");
+        }
+        c.expect(":")?;
+        c.ws(true);
+        let mut body = vec![];
+        let mut broke = false;
+        fn read(c: &mut Cursor, body: &mut Vec<Stmt>, broke: &mut bool, braced: bool) -> R<()> {
+            let ends = |c: &Cursor| c.starts_with("}") || (!braced && CASE_LABEL.is_match(c.rest()));
+            while !ends(c) {
+                if BREAK_AHEAD.is_match(c.rest()) {
+                    c.keyword("break");
+                    c.ws(false);
+                    c.eat(";");
+                    c.ws(true);
+                    if !ends(c) {
+                        return c.fail("`break` ends a case, as its last statement: a `switch` of .rx has no other jump (07 §5)");
+                    }
+                    *broke = true;
+                    return Ok(());
+                }
+                body.push(parse_stmt(c)?);
+                body.append(&mut c.pending);
+                c.ws(true);
+                c.eat(";");
+                c.ws(true);
+            }
+            Ok(())
+        }
+        // a case's statements in braces, `case "a": { … }`
+        if c.peek() == '{' {
+            c.i += 1;
+            c.ws(true);
+            read(c, &mut body, &mut broke, true)?;
+            c.expect("}")?;
+            c.ws(true);
+            c.eat(";");
+            c.ws(true);
+        }
+        if !broke {
+            read(c, &mut body, &mut broke, false)?;
+        }
+        if !body.is_empty() && !broke && !matches!(body.last().map(|b| &b.k), Some(StmtKind::Return(_) | StmtKind::Throw(_))) && !c.starts_with("}") {
+            return c.fail("this case runs on into the next, as JavaScript's does: end it with `break` (or `return`, `throw`) — a `switch` of .rx goes on only from an empty case (`case \"a\": case \"b\": …`) (07 §5)");
+        }
+        if !body.is_empty() || broke || c.starts_with("}") {
+            groups.push((std::mem::take(&mut tests), dflt, body));
+            dflt = false;
+        }
+    }
+    Ok(groups)
+}
+/// 07 §5 (2026-11-29): a `switch`, as the statements it is — what it compares (a path as it is, anything else bound once to
+/// `$$n`, as a destructuring's value is), then `if (d == a || d == b) { … } else if … else { default }`: `==` is `===`, as a
+/// case's comparison is (E-6), the first case that matches runs, and `default` is the `else`, wherever it is written.
+/// `ref/src/parse.ts` `switchStmts`, step for step.
+fn switch_stmts(c: &mut Cursor, start: usize, e: Expr, groups: Vec<(Vec<Expr>, bool, Vec<Stmt>)>) -> R<Stmt> {
+    let mut out = vec![];
+    let base = if is_path(&e) {
+        e
+    } else {
+        c.temps += 1;
+        let t = format!("$${}", c.temps);
+        out.push(st(start, StmtKind::Let { name: t.clone(), e, ty: None }, c));
+        Expr::new(ExprKind::Id(t), Span::NONE)
+    };
+    // the comparisons are the compiler's, with no span of their own (CP-8a: what it compares is at the head, each case's
+    // value at its label)
+    let cond = |ts: Vec<Expr>| -> Expr {
+        let mut it = ts.into_iter().map(|t| Expr::new(ExprKind::Bin { op: "==".into(), l: Box::new(base.clone()), r: Box::new(t) }, Span::NONE));
+        let first = it.next().expect("a group has a test");
+        it.fold(first, |l, r| Expr::new(ExprKind::Bin { op: "||".into(), l: Box::new(l), r: Box::new(r) }, Span::NONE))
+    };
+    let mut groups = groups;
+    let d = groups.iter().position(|g| g.1);
+    let mut tail: Vec<Stmt> = match d {
+        Some(i) => std::mem::take(&mut groups[i].2),
+        None => vec![],
+    };
+    for (tests, dflt, body) in groups.into_iter().rev() {
+        if dflt || tests.is_empty() {
+            continue;
+        }
+        tail = vec![st(start, StmtKind::Sif { c: cond(tests), t: body, f: tail }, c)];
+    }
+    out.extend(tail);
+    if out.is_empty() {
+        // a `switch` with no case: what it compares, read
+        out.push(st(start, StmtKind::Expr(base), c));
+    }
+    let first = out.remove(0);
+    c.pending.extend(out);
+    Ok(first)
+}
 /// A statement from `start` to where the cursor is.
 fn st(start: usize, k: StmtKind, c: &Cursor) -> Stmt {
     Stmt { k, span: Span::new(start, c.i) }
@@ -167,6 +280,8 @@ pub struct Cursor<'a> {
     /// a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), which are read off it
     /// after, so it is not held to `type_text_error`
     rows: bool,
+    /// 07 §2 (2026-11-29): inside a statement block of imperative scope (> 0), where `e as T` is written
+    stmt_depth: i32,
 }
 enum Known {
     /// not yet read
@@ -177,7 +292,7 @@ enum Known {
 }
 impl<'a> Cursor<'a> {
     pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![], parened: std::collections::HashSet::new(), rows: false }
+        Cursor { src, i: bom_len(src), lines: crate::spans::Lines::new(src), recover: false, errors: vec![], pending: vec![], temps: 0, imported: std::collections::HashSet::new(), names: ["props", "true", "false", "null", "undefined"].into_iter().chain(crate::names::NAMES.iter().map(|(n, _)| *n)).map(String::from).collect(), known: Known::No, type_args: false, form_calls: vec![], type_scope: std::collections::HashSet::new(), leaves: vec![], parened: std::collections::HashSet::new(), rows: false, stmt_depth: 0 }
     }
     /// What `fail` would return, recorded instead (`recover`).
     fn note(&mut self, msg: &str) {
@@ -524,6 +639,7 @@ re!(JS_RETURN, r"^return\b");
 re!(NAME_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\s*$");
 re!(ARROW_BEFORE, r"=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$");
 // `e as T`: TypeScript's assertion, which the language does not have (2026-11-27)
+re!(AS_LINE, r#"=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]"#);
 re!(AS_CAST, r#"^as\s+\S|^=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]"#);
 re!(COMPUTED_KEY, r"[{,]\s*\[[^\]\n]+\]\s*:");
 re!(INCR_BEFORE, r"[A-Za-z0-9_$)\]](\+\+|--)\s*$");
@@ -547,6 +663,10 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     if msg.starts_with("W-2") && rest.starts_with(":=") && ARROW_BEFORE.is_match(before) {
         return Some(("REACTIVE_WRITE_IN_OWNED_SCOPE", format!("an arrow that writes takes a braced body, `() => {{ {} := … }}`: an expression-bodied arrow is a pure function (SC-3)", name)));
     }
+    // 07 §5 (2026-11-29): a C-style loop, whose `i = 0` is no write
+    if msg.starts_with("`of`") {
+        return Some(("PARSE", "a count is a loop over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }`, or over what it counts — .rx has no C-style `for (…; …; …)`".into()));
+    }
     if rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>') && IN_PARAMS.is_match(before) {
         return Some(("PARSE", format!("a parameter has no default: give every argument at the call, and say what an absent one means in the body, `{} ?? …` (E-9, AC-1f)", name)));
     }
@@ -554,8 +674,8 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     if (msg.starts_with("field") && rest.starts_with('[')) || COMPUTED_KEY.is_match(line) {
         return Some(("PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn".into()));
     }
-    if AS_CAST.is_match(rest.split('\n').next().unwrap_or("")) {
-        return Some(("PARSE", "`as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
+    if AS_CAST.is_match(rest.split('\n').next().unwrap_or("")) || (msg.starts_with("expected a declaration or markup") && AS_LINE.is_match(line)) {
+        return Some(("PARSE", "`as` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (`(e.target as HTMLInputElement).value`); in reactive scope a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
     }
     // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
     if msg.starts_with("type name") && rest.starts_with('=') && !rest[1..].starts_with('=') {
@@ -4145,6 +4265,14 @@ pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
     c.ws(true);
     c.expect("{")?;
     c.ws(true);
+    c.stmt_depth += 1;
+    let r = parse_block_stmts(c);
+    c.stmt_depth -= 1;
+    let out = r?;
+    c.expect("}")?;
+    Ok(out)
+}
+fn parse_block_stmts(c: &mut Cursor) -> R<Vec<Stmt>> {
     let mut out = vec![];
     while !c.starts_with("}") {
         let at = c.i;
@@ -4157,7 +4285,6 @@ pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
             return c.fail("expression"); // an editor's parse reads a missing expression as an empty one: no statement is there
         }
     }
-    c.expect("}")?;
     Ok(out)
 }
 
@@ -4165,6 +4292,7 @@ pub fn parse_stmts(src: &str) -> R<Vec<Stmt>> {
     let src = &*line_ends(src);
     let mut c = Cursor::new(src);
     c.known = Known::All;
+    c.stmt_depth = 1; // a handler's statements
     let mut out = vec![];
     c.ws(true);
     while !c.eof() {
@@ -4353,6 +4481,24 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         let body = parse_block(c)?;
         return Ok(st(start, StmtKind::For { name, e, body }, c));
     }
+    // 07 §5 (2026-11-29): JavaScript's `switch`, read as the `if … else if …` it is
+    if SWITCH_AHEAD.is_match(c.rest()) && c.keyword("switch") {
+        c.ws(true);
+        c.expect("(")?;
+        c.ws(true);
+        let e = parse_expr(c)?;
+        c.ws(true);
+        c.expect(")")?;
+        c.ws(true);
+        c.expect("{")?;
+        c.ws(true);
+        c.stmt_depth += 1;
+        let groups = switch_groups(c);
+        c.stmt_depth -= 1;
+        let groups = groups?;
+        c.expect("}")?;
+        return switch_stmts(c, start, e, groups);
+    }
     // write?  target := expr
     let save = c.i;
     let mut name = c.ident();
@@ -4463,7 +4609,11 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         c.ws(true);
         c.expect(")")?;
         c.ws(true);
-        let body = parse_block(c)?;
+        // a draft block is reactive scope: no `as` (07 §2)
+        let was = std::mem::replace(&mut c.stmt_depth, -1);
+        let body = parse_block(c);
+        c.stmt_depth = was;
+        let body = body?;
         return Ok(ex(start, ExprKind::Draft { seed: Box::new(seed), body }, c));
     }
     {
@@ -4658,6 +4808,17 @@ fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
                 && !(**o == "<" && c.peek_at(1) == '<')
                 && !(**o == ">" && c.peek_at(1) == '>')
         });
+        // 07 §2 (2026-11-29): `e as T` in imperative scope — TypeScript's, read by the projection alone: the tree holds `e`
+        if op.is_none() && LEVELS[lvl][0] == "<=" && c.stmt_depth > 0 && c.starts_with("as") && c.peek_at(2).is_whitespace() && !c.rest()[2..].trim_start().starts_with('=') {
+            c.i += 2;
+            c.ws(false);
+            let t = parse_as_type(c)?;
+            l.cast = Some(match l.cast.take() {
+                Some(was) => format!("{was} as {t}"),
+                None => t,
+            });
+            continue;
+        }
         // `in` and `instanceof`, words, beside the comparisons
         let op = match op {
             Some(o) => *o,
@@ -4681,6 +4842,76 @@ fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
         };
         l = Expr::new(ExprKind::Bin { op: op.to_string(), l: Box::new(l), r: Box::new(r) }, Span::new(start, c.i));
     }
+}
+/// 07 §2 (2026-11-29): the type after `as` — names with their dots and type arguments, `[]`, unions and intersections of
+/// them, literal types, `const`, a parenthesized type: what TypeScript reads there, up to the first token that is not a
+/// type's. One leaf, as a written type is (CP-8a). `ref/src/parse.ts` `parseAsType`.
+fn parse_as_type(c: &mut Cursor) -> R<String> {
+    let start = c.i;
+    fn fail<T>(c: &Cursor) -> R<T> {
+        c.fail("the type after `as`: a name, `T[]`, `A | B`, a literal type, `const` (07 §2)")
+    }
+    fn word(c: &mut Cursor) -> Option<String> {
+        let m = IDENT.find(c.rest())?;
+        let w = m.as_str().to_string();
+        c.i += w.len();
+        Some(w)
+    }
+    fn atom(c: &mut Cursor) -> R<()> {
+        c.ws(false);
+        let ch = c.peek();
+        if ch == '(' {
+            let Some(end) = closes(c.src, c.i) else { return fail(c) };
+            c.i = end;
+        } else if matches!(ch, '\'' | '"' | '`') {
+            c.i = token_end(c.src, c.i);
+        } else if ch.is_ascii_digit() || ch == '-' {
+            c.i += 1;
+            while c.peek().is_ascii_digit() || c.peek() == '.' {
+                c.i += 1;
+            }
+        } else {
+            let Some(w) = word(c) else { return fail(c) };
+            if matches!(w.as_str(), "keyof" | "typeof" | "readonly") {
+                return atom(c);
+            }
+            while c.peek() == '.' {
+                c.i += 1;
+                if word(c).is_none() {
+                    return fail(c);
+                }
+            }
+        }
+        loop {
+            if c.peek() == '<' {
+                let Some(end) = closes(c.src, c.i) else { return fail(c) };
+                c.i = end;
+                continue;
+            }
+            if c.starts_with("[]") {
+                c.i += 2;
+                continue;
+            }
+            return Ok(());
+        }
+    }
+    atom(c)?;
+    loop {
+        let save = c.i;
+        c.ws(false);
+        if (c.peek() == '|' && c.peek_at(1) != '|') || (c.peek() == '&' && c.peek_at(1) != '&') {
+            c.i += 1;
+            atom(c)?;
+            continue;
+        }
+        c.i = save;
+        break;
+    }
+    let raw = &c.src[start..c.i];
+    let t = js_trim(raw).to_string();
+    let lead = raw.len() - raw.trim_start_matches(js_ws).len();
+    c.leaf(Span::new(start + lead, start + lead + t.len()));
+    Ok(t)
 }
 /// `**`, right to left; JavaScript refuses a unary operator written before its left side without parentheses
 /// (`-a ** b`), and so does .rx.

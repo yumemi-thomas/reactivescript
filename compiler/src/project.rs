@@ -120,7 +120,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         let p = &set.programs[path];
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
         let t = Tsx::new();
-        let mut pr = Proj { t: &t, set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p), depth: 0 };
+        let mut pr = Proj { t: &t, set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p), depth: 0, lets: vec![] };
         let body = pr.module(p);
         let printed = t.print(&body, src.len());
         let lines = line_table(&printed, &p.lines);
@@ -327,6 +327,8 @@ fn held_in(n: Node, inside: bool, out: &mut HashSet<String>) {
 }
 
 struct Proj<'s> {
+    /// W-1c (2026-11-29): the `let`s of the statement lists being written, innermost last — a write of one is the local's
+    lets: Vec<HashSet<String>>,
     t: &'s Tsx,
     set: &'s ModuleSet,
     path: &'s str,
@@ -1055,6 +1057,12 @@ impl<'s> Proj<'s> {
 
     // ---- imperative scope ----
     fn stmts(&mut self, ss: &[Stmt]) -> Vec<St> {
+        self.lets.push(HashSet::new());
+        let out = self.stmts_in(ss);
+        self.lets.pop();
+        out
+    }
+    fn stmts_in(&mut self, ss: &[Stmt]) -> Vec<St> {
         // TY-2a: the statements after one that awaits, in a block of their own (`shadows`)
         let Some(k) = ss.iter().position(|s| has_await(std::slice::from_ref(s))).filter(|k| k + 1 < ss.len()) else { return self.stmts_plain(ss) };
         let mut out = self.stmts_plain(&ss[..=k]);
@@ -1081,6 +1089,15 @@ impl<'s> Proj<'s> {
                     let a = self.ann(ty, sp, &mut at);
                     let v = self.expr(e, true, None);
                     out.push(t.var(here(), VarKind::Let, nm, a, Some(v), false));
+                    if let Some(f) = self.lets.last_mut() {
+                        f.insert(name.clone());
+                    }
+                }
+                // W-1c: a local written again
+                StmtKind::Write { target, e } if !target.is_ctx() && target.path.is_empty() && self.lets.iter().any(|f| f.contains(&target.name)) => {
+                    let tg = self.target(target, sp, &mut at);
+                    let v = self.expr(e, true, None);
+                    out.push(t.expr_stmt(here(), t.assign(t.gen(), tg, v)));
                 }
                 StmtKind::Expr(e) => {
                     let v = self.expr(e, true, None);
@@ -1185,6 +1202,12 @@ impl<'s> Proj<'s> {
             self.t.set_design(x.key());
         } else {
             self.t.set_atom(x.key(), e.span);
+        }
+        // 07 §2 (2026-11-29): `e as T`, TypeScript's — its type is written after the expression
+        if let Some(c) = &e.cast {
+            let mut from = e.span.end as usize;
+            let ty = self.ty(c, Span::new(e.span.end as usize, self.src.len()), &mut from);
+            return self.t.as_(self.t.gen(), x, ty);
         }
         x
     }

@@ -65,10 +65,11 @@ in JS; that holds for destructuring too. Mutation is only `:=` and `guess`. A re
 
 ## Expressions
 
-TypeScript's, minus assignment operators (`=`, `+=`, `++`), `this`, `function`, `async`, `new` on reactive
-values, and `as`: a value has the type it was made with, so give the type where the value is declared
-(`source s: Status := …`, a parameter, a fn's result) or narrow with a fn, `fn asStatus(v: string): Status => v ==
-"open" ? "open" : "closed"`. Nor computed keys (`{ ...u, [r]: 0 }`): a record's keys are names, which paths, rows
+TypeScript's, minus assignment operators (`=`, `+=`, `++`), `this`, `function`, `async`, `new` but for `new
+Date(…)`, and `as` outside imperative code: in an equation or the view a value has the type it was made with, so give
+the type where the value is declared (`source s: Status := …`, a parameter, a fn's result) or narrow with a fn, `fn
+asStatus(v: string): Status => v == "open" ? "open" : "closed"`; in a handler or an action, `(e.target as
+HTMLInputElement).value` is written as in TypeScript. Nor computed keys (`{ ...u, [r]: 0 }`): a record's keys are names, which paths, rows
 and the types follow; write the one entry as a path, `guess unread[r] := 0` or `unread[r] := 0`. An arrow whose body
 is braces is a block when it holds statements and a record otherwise: `its => { ...its, name: n }` is a record (as
 `its => ({ ...its, name: n })`, which reads the same in JavaScript); `() => {}` is the closure that does nothing, and
@@ -142,8 +143,17 @@ effect (count) { log($0) }   // runs after `count` changes; `$0` is its value (a
   it writes, and a loop's turns are one run). `for (const t of d.items) { d.items.push(copy(t)) }` in a store's
   setter doubles the list and ends. The list is read to its end first, so loop over a finite one. In a loop that
   writes a source, write functionally (`total := t => t + x`): a second turn reads what the first wrote.
-- Browser and JS globals (`console`, `document`, `window`) are not in scope. `log(…)` prints in a development build; anything else from
-  JS comes in through an import from a `.js` module.
+- A `let` that holds a primitive is written again with `:=` by its own block's statements: `let s = 0; for (const x of
+  xs) { s := s + x }; total := s` (not from a closure made there, and not a list or a record: make a new one, `let next =
+  [...xs, x]`).
+- `switch` is JavaScript's, with `break` (or `return`, `throw`) ending each case that has statements: a case that would
+  run on into the next is refused, as JavaScript would run it on silently. There is no C-style `for (…; …; …)`: loop over
+  the steps, `for (const i of Array.from({ length: n }, (_, k) => k))`.
+- Of JavaScript's globals, `Math`, `Number`, `String`, `Boolean`, `JSON`, `Array.isArray`/`from`/`of`, `Object.keys` and
+  its other reading statics, `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `Date` and `console` are in scope (10 SV-7a);
+  the clock (`Date.now()`, `new Date()`), `Math.random()` and `console` only in imperative code. `log(…)` prints in a
+  development build. Anything else from JS (`document`, `window`, `setTimeout`) comes in through an import from a `.js`
+  module.
 - Reading a source gives its value at the start of the run: after `x := v`, `x` still reads the old value. Keep the
   new value in a local (`let n = count + 1; count := n`).
 - `await` is a statement: `await save(x)` or `let r = await load(x)`. A handler that writes and awaits is an action,

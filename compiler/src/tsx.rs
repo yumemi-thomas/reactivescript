@@ -137,6 +137,8 @@ pub enum Ex {
     Call(K, Box<Ex>, Option<Vec<Ty>>, Vec<Arg>),
     /// `new f(args)`: 10 SV-7a's `new Date(…)`
     New(K, Box<Ex>, Vec<Arg>),
+    /// `l = r`: 02 W-1c's local written again
+    Assign(K, Box<Ex>, Box<Ex>),
     Arrow(K, Box<Arrow>),
     Array(K, Vec<Arg>),
     Object(K, Vec<Prop>),
@@ -265,6 +267,7 @@ impl Ex {
             | Ex::Computed(k, ..)
             | Ex::Call(k, ..)
             | Ex::New(k, ..)
+            | Ex::Assign(k, ..)
             | Ex::Arrow(k, _)
             | Ex::Array(k, _)
             | Ex::Object(k, _)
@@ -434,6 +437,10 @@ impl Tsx {
     }
     pub fn call(&self, k: K, f: Ex, targs: Option<Vec<Ty>>, args: Vec<Arg>) -> Ex {
         Ex::Call(k, Box::new(f), targs, args)
+    }
+    /// `l = r` (02 W-1c).
+    pub fn assign(&self, k: K, l: Ex, r: Ex) -> Ex {
+        Ex::Assign(k, Box::new(l), Box::new(r))
     }
     /// `new f(args)` (10 SV-7a).
     pub fn new_(&self, k: K, f: Ex, args: Vec<Arg>) -> Ex {
@@ -1169,7 +1176,7 @@ impl Printer<'_> {
     fn ex(&mut self, x: &Ex, prec: Prec) {
         let wrap = match x {
             Ex::Call(..) | Ex::New(..) => prec >= Prec::New,
-            Ex::Arrow(..) => prec >= Prec::Assign,
+            Ex::Arrow(..) | Ex::Assign(..) => prec >= Prec::Assign,
             Ex::Object(..) => self.start_of_stmt == self.len() || self.start_of_arrow == self.len(),
             Ex::Unary(..) | Ex::Await(..) => prec >= Prec::Prefix,
             Ex::Cond(..) => prec >= Prec::Conditional,
@@ -1219,6 +1226,14 @@ impl Printer<'_> {
                 self.b(b'[');
                 self.ex(i, Prec::Lowest);
                 self.b(b']');
+            }
+            Ex::Assign(_, l, r) => {
+                if is_statement {
+                    self.start_of_stmt = self.len();
+                }
+                self.ex(l, Prec::Postfix);
+                self.s(" = ");
+                self.ex(r, Prec::Assign);
             }
             Ex::New(_, f, args) => {
                 if is_statement {

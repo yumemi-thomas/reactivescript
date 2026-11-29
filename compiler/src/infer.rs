@@ -75,9 +75,13 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
         seen: IdSet,
         _p: std::marker::PhantomData<&'a ()>,
     }
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S<'a>) {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S<'a>, lets0: &HashSet<String>) {
         let mut local = cl.clone();
+        let mut lets = lets0.clone();
         for s in ss {
+            if let StmtKind::Let { name, .. } = &s.k {
+                lets.insert(name.clone());
+            }
             if let Some(c) = closure_of(s) {
                 if let StmtKind::Let { name, .. } = &s.k {
                     local.insert(name.clone(), c);
@@ -91,7 +95,7 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
             };
             if let Some(c) = called {
                 if st.seen.insert(c.id()) {
-                    go(fn_parts(c).1, &local, st);
+                    go(fn_parts(c).1, &local, st, &HashSet::new());
                 }
             }
             match &s.k {
@@ -105,24 +109,29 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
                         st.guess = Some(Trigger::Affects);
                     }
                 }
-                StmtKind::Write { .. } => st.write = true,
+                // W-1c: a local written again is no state
+                StmtKind::Write { target, .. } => {
+                    if !local_write(target, &lets) {
+                        st.write = true;
+                    }
+                }
                 StmtKind::Let { .. } | StmtKind::Expr(_) => {
                     if stmt_await(s) {
                         st.wait = true;
                     }
                 }
                 StmtKind::Sif { t, f, .. } => {
-                    go(t, &local, st);
-                    go(f, &local, st);
+                    go(t, &local, st, &lets);
+                    go(f, &local, st, &lets);
                 }
-                StmtKind::For { body, .. } => go(body, &local, st),
+                StmtKind::For { body, .. } => go(body, &local, st, &lets),
                 StmtKind::Try { body, handler, fin, .. } => {
-                    go(body, &local, st);
+                    go(body, &local, st, &lets);
                     if let Some(h) = handler {
-                        go(h, &local, st);
+                        go(h, &local, st, &lets);
                     }
                     if let Some(f) = fin {
-                        go(f, &local, st);
+                        go(f, &local, st, &lets);
                     }
                 }
                 _ => {}
@@ -130,7 +139,7 @@ pub fn inferred_action(stmts: &[Stmt]) -> Option<Trigger> {
         }
     }
     let mut st = S { guess: None, write: false, wait: false, seen: Default::default(), _p: std::marker::PhantomData };
-    go(stmts, &IndexMap::new(), &mut st);
+    go(stmts, &IndexMap::new(), &mut st, &HashSet::new());
     st.guess.or(if st.write && st.wait { Some(Trigger::WriteAwait) } else { None })
 }
 
@@ -168,7 +177,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
         }
         crate::ast::children(n, true).into_iter().any(|c| calls(c, hook))
     }
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S, hook: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S, hook: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex, ls: &HashSet<String>) {
         let mut local = cl.clone();
         let lets: HashSet<&str> = ss.iter().filter_map(|s| match &s.k {
             StmtKind::Let { name, .. } | StmtKind::For { name, .. } => Some(name.as_str()),
@@ -176,6 +185,12 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
             _ => None,
         }).collect();
         let hook: &dyn Fn(&str) -> bool = &|n| !lets.contains(n) && hook(n);
+        // W-1c: the lets a write may be of
+        let mut own = ls.clone();
+        own.extend(ss.iter().filter_map(|s| match &s.k {
+            StmtKind::Let { name, .. } => Some(name.clone()),
+            _ => None,
+        }));
         for s in ss {
             if let Some(c) = closure_of(s) {
                 if let StmtKind::Let { name, .. } = &s.k {
@@ -191,7 +206,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
             };
             if let Some(c) = called {
                 if st.seen.insert(c.id()) {
-                    go(fn_parts(c).1, &local, st, hook, lines);
+                    go(fn_parts(c).1, &local, st, hook, lines, &HashSet::new());
                 }
                 continue;
             }
@@ -206,7 +221,13 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
                         }
                     }
                 }
-                StmtKind::Affects(_) | StmtKind::Refresh(_) | StmtKind::Write { .. } | StmtKind::Action(_) => st.starts = true,
+                StmtKind::Write { target, .. } => {
+                    // W-1c: a local written again starts nothing
+                    if !local_write(target, &own) {
+                        st.starts = true;
+                    }
+                }
+                StmtKind::Affects(_) | StmtKind::Refresh(_) | StmtKind::Action(_) => st.starts = true,
                 StmtKind::Let { e, .. } | StmtKind::Expr(e) if stmt_await(s) => {
                     st.starts = true;
                     if st.awaited.is_none() {
@@ -224,22 +245,22 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
                     if calls(crate::ast::Node::E(c), hook) {
                         st.starts = true;
                     }
-                    go(t, &local, st, hook, lines);
-                    go(f, &local, st, hook, lines);
+                    go(t, &local, st, hook, lines, &own);
+                    go(f, &local, st, hook, lines, &own);
                 }
                 StmtKind::For { e, body, .. } => {
                     if calls(crate::ast::Node::E(e), hook) {
                         st.starts = true;
                     }
-                    go(body, &local, st, hook, lines);
+                    go(body, &local, st, hook, lines, &own);
                 }
                 StmtKind::Try { body, handler, fin, .. } => {
-                    go(body, &local, st, hook, lines);
+                    go(body, &local, st, hook, lines, &own);
                     if let Some(h) = handler {
-                        go(h, &local, st, hook, lines);
+                        go(h, &local, st, hook, lines, &own);
                     }
                     if let Some(f) = fin {
-                        go(f, &local, st, hook, lines);
+                        go(f, &local, st, hook, lines, &own);
                     }
                 }
                 _ => {}
@@ -250,7 +271,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::a
         }
     }
     let mut st = S { first: None, late: None, at: crate::ast::Span::NONE, awaited: None, starts: false, seen: Default::default() };
-    go(stmts, &IndexMap::new(), &mut st, hook, lines);
+    go(stmts, &IndexMap::new(), &mut st, hook, lines, &HashSet::new());
     GuessFacts { holdless: if st.starts { None } else { st.first.clone() }, late: st.late, at: st.at }
 }
 
@@ -850,6 +871,13 @@ impl<'o> Walker<'o> {
                         }
                     }
                 }
+                // W-1c: a local written again — what it may hold now
+                StmtKind::Write { target, e } if !target.is_ctx() && target.path.is_empty() && sh.contains(&target.name) => {
+                    self.read(e, &mut st, &sh, &local, depth);
+                    let mut d = vec![];
+                    self.deps(e, &st, &sh, &mut d);
+                    st.taint.entry(target.name.clone()).or_default().extend(d);
+                }
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     for p in &target.path {
                         if let PathSeg::Expr(p) = p {
@@ -1062,4 +1090,10 @@ pub fn expr_deps(e: &Expr, out: &mut Vec<(String, Vec<String>)>) {
             expr_deps(alt, out);
         }
     }
+}
+
+/// W-1c (2026-11-29): a write of a `let` in `lets` (the block's own locals, and its blocks'), its whole value: a local written
+/// again, no state. `ref/src/infer.ts` `localWrite`.
+pub fn local_write(t: &crate::ast::Target, lets: &HashSet<String>) -> bool {
+    !t.is_ctx() && t.path.is_empty() && lets.contains(&t.name)
 }

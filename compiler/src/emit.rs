@@ -121,6 +121,8 @@ struct Bind {
     /// R-11a: its own declaration, where it is an equation or a source with a question, and the scope it is read in: what
     /// reads it reads ahead if it does
     of: Option<(NodeId, Env)>,
+    /// W-1c (2026-11-29): a `let` of imperative scope, which a write of the whole value assigns
+    let_local: bool,
 }
 /// RG-4c: a component whose children are a view or plain content.
 fn takes_plain(d: &Decl, types: &Types) -> bool {
@@ -132,10 +134,14 @@ fn kids_as_value(d: &Decl, types: &Types) -> bool {
     matches!(d, Decl::Component { props_type, tparams, kids_value, .. } if *kids_value || takes_view(props_type.as_deref(), types, "children", tparams.as_deref()) == Some(false))
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None }
+    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
+}
+/// W-1c: a `let` of imperative scope.
+fn let_val(js: impl Into<String>) -> Bind {
+    Bind { let_local: true, ..val(js) }
 }
 
 struct Frame {
@@ -2553,7 +2559,7 @@ impl<'p> Gen<'p> {
                     param_at: cn.as_ref().and(c).filter(|c| !c.span.is_none()).map(|c| c.span.start),
                 });
                 if let (Some(v), StmtKind::Let { name, .. }) = (&v, &s.k) {
-                    self.set(env, name, val(v.clone()));
+                    self.set(env, name, let_val(v.clone()));
                 }
                 continue;
             }
@@ -2562,7 +2568,7 @@ impl<'p> Gen<'p> {
                     self.updater_closure(name, s.span.start, e, env);
                     let x = self.expr(e, env, &sub)?;
                     out.push(S::Let(mg(name), Some(x)));
-                    self.set(env, name, val(mg(name)));
+                    self.set(env, name, let_val(mg(name)));
                 }
                 StmtKind::Expr(e) => {
                     self.raw.insert(e.id()); // MO-10i: its value is dropped, or is the callback's result
@@ -2580,6 +2586,12 @@ impl<'p> Gen<'p> {
                     out.push(S::Return(x));
                 }
                 StmtKind::Throw(e) => out.push(S::Throw(self.expr(e, env, &sub)?)),
+                // W-1c: a local written again
+                StmtKind::Write { target, e } if !target.is_ctx() && target.path.is_empty() && self.lookup(env, &target.name).is_some_and(|b| b.let_local) => {
+                    let x = self.expr(e, env, &sub)?;
+                    let js = self.lookup(env, &target.name).expect("a local").js;
+                    out.push(sexpr(E::Assign("=", Box::new(id(js)), Box::new(x))));
+                }
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     let optimistic = matches!(&s.k, StmtKind::Optimistic { .. });
                     let mut keys = vec![];

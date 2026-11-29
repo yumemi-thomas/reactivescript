@@ -417,6 +417,9 @@ struct Sym<'a> {
     handed: bool,
     /// MO-10i: the closure whose parameter the draft is (its `fn_stack` id)
     draft_fn: Option<usize>,
+    /// W-1c (2026-11-29): a `let` of imperative scope — the closure it is declared in (its `fn_stack` id, 0 outside one),
+    /// and whether it holds a primitive by its type or its first value
+    let_of: Option<(usize, bool)>,
     /// every equation's expression (E-10: whether it ever changes)
     /// W-1a: what a source or an equation is made from, and the type written on it
     made: Option<(&'a Expr, EId, Option<&'a str>)>,
@@ -524,6 +527,7 @@ impl<'a> Sym<'a> {
             js_draft: false,
             handed: false,
             draft_fn: None,
+            let_of: None,
             made: None,
             eq_expr: None,
             val: None,
@@ -9046,6 +9050,45 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+    /// W-1c (2026-11-29): `n := e` where `n` is a `let` of imperative scope — a local written again, no state. It is written
+    /// by its own block's statements, not from a closure made in it; it holds a primitive, by its type or its first value,
+    /// which TypeScript then holds every write to; and it is written its new value, not an updater (W-6 is a source's).
+    /// `ref/src/check.ts` `localWrite`.
+    fn local_write(&mut self, n: &str, e: &'a Expr, env: EId, ctx: Ctx) {
+        let t = self.lookup(env, n).expect("a local");
+        let (f, scalar) = self.syms[t].let_of.expect("a let");
+        if f != self.fn_stack.last().copied().unwrap_or(0) {
+            self.err("WRITE_TO_NON_SOURCE", "W-1c", format!("{n} is a local of the block around this closure: a local is written by its own block's statements — a loop's body, an `if`'s arm — and not from a closure made there, which may run after the block has ended (`for (const x of xs) {{ {n} := … }}` in the block writes it)"));
+        } else if !scalar {
+            self.err("WRITE_TO_NON_SOURCE", "W-1c", format!("{n} is written again, so it holds a primitive — a number, a string, a boolean — as its type or its first value says (`let {n} = 0`, `let {n}: string | null = null`): a list or a record a local holds may be a source's own, and writing the local another one would hide what changes it — make a new one where it is needed (`let next = [...xs, x]`), or keep it in a source"));
+        } else if matches!(e.k, ExprKind::Fn { .. }) {
+            self.err("WRITE_TO_NON_SOURCE", "W-1c", format!("{n} := (…) => …: a local is written its new value (`{n} := {n} + 1`) — the updater form is a source's (W-6)"));
+        }
+        self.expr(e, env, ctx, None);
+    }
+    /// W-1c (2026-11-29): a `let`'s first value is a primitive, as TypeScript types it: a literal (not `null`), a template, an
+    /// operator that answers one (not `&&`, `||`, `??`), a function of the language that answers one, or a built-in that
+    /// does. `ref/src/check.ts` `scalarInit`.
+    fn scalar_init(&self, e: &Expr, env: EId) -> bool {
+        match &e.k {
+            ExprKind::Lit(l) => !matches!(l, Lit::Null | Lit::Undefined | Lit::Regex(..)),
+            ExprKind::Tpl(_) | ExprKind::Un { .. } => true,
+            ExprKind::Bin { op, .. } => !matches!(op.as_str(), "&&" | "||" | "??"),
+            ExprKind::Call { make: true, .. } => false,
+            ExprKind::Call { f, .. } => match &f.k {
+                ExprKind::Id(g) => {
+                    let bound = self.lookup(env, g).is_some();
+                    scalar(g, bound) || (matches!(g.as_str(), "Number" | "String" | "Boolean" | "parseInt" | "parseFloat" | "isNaN" | "isFinite") && builtin(g, bound).is_some())
+                }
+                ExprKind::Member { o, p, .. } => match &o.k {
+                    ExprKind::Id(g) if builtin(g, self.lookup(env, g).is_some()).is_some() => matches!(g.as_str(), "Math" | "Number" | "String") || ["Date.now", "Date.parse", "Date.UTC", "JSON.stringify", "Array.isArray", "Object.is", "Object.hasOwn", "Object.isFrozen", "Object.isSealed", "Object.isExtensible"].contains(&format!("{g}.{p}").as_str()),
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => false,
+        }
+    }
     /// 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
     /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
     /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
@@ -9838,7 +9881,7 @@ impl<'a> Checker<'a> {
                 }
             }
             match &s.k {
-                StmtKind::Let { name, e, .. } => {
+                StmtKind::Let { name, e, ty } => {
                     let updater = self.updater_positions(name, s.span.start, e, env); // MO-10i: a named draft callback
                     self.expr(e, env, ctx, None);
                     if self.envs[env].vars.contains_key(name) {
@@ -9852,6 +9895,12 @@ impl<'a> Checker<'a> {
                     sym.captures = captures;
                     sym.ret_captures = Some(ret);
                     sym.val = Some((e, env)); // MO-10k
+                    // W-1c
+                    let scalar = match ty {
+                        Some(t) => ty_scalar(t),
+                        None => self.scalar_init(e, env),
+                    };
+                    sym.let_of = Some((self.fn_stack.last().copied().unwrap_or(0), scalar));
                     let id = self.new_sym(sym);
                     self.envs[env].vars.insert(name.clone(), id);
                 }
@@ -9880,6 +9929,10 @@ impl<'a> Checker<'a> {
                     let v = self.new_sym(v);
                     self.envs[lenv].vars.insert(name.clone(), v);
                     self.stmts(body, lenv, ctx);
+                }
+                // W-1c: a local written again
+                StmtKind::Write { target, e } if target.path.is_empty() && !target.is_ctx() && self.lookup(env, &target.name).is_some_and(|t| self.syms[t].let_of.is_some()) => {
+                    self.local_write(&target.name, e, env, ctx);
                 }
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     // ST-4d (2026-11-22): rows written out with two alike keys, where a keyed list is written or guessed —

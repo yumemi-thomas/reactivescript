@@ -10,7 +10,7 @@ import type { Decl, Expr, Markup, Program, Stmt, Target } from "../src/ast.ts";
 import { astJson } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import { isRx, optionalView, relativeModule, ViewProps, type ModuleSet, shown, typesOf } from "../src/modules.ts";
-import { splitTop, members, shapeHasRef, litJs, type JsDecl, type Shape } from "../src/parse.ts";
+import { splitTop, members, shapeHasRef, litJs, CASTS, type JsDecl, type Shape } from "../src/parse.ts";
 import type { ModSig } from "../src/check.ts";
 
 const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
@@ -339,7 +339,10 @@ class Proj {
   }
 
   // ---- imperative scope ----
-  stmts(ss: Stmt[], ind: string): void {
+  /** W-1c (2026-11-29): the `let`s of the statement lists being written, innermost last — a write of one is the local's. */
+  private lets: Set<string>[] = [];
+  stmts(ss: Stmt[], ind: string): void { this.lets.push(new Set()); try { this.stmtsIn(ss, ind); } finally { this.lets.pop(); } }
+  private stmtsIn(ss: Stmt[], ind: string): void {
     const k = ss.findIndex(s => hasAwait([s]));                                  // TY-2a: the statements after one that awaits, in a block of their own (`shadows`)
     if (k < 0 || k + 1 >= ss.length) { this.stmtsPlain(ss, ind); return; }
     this.stmtsPlain(ss.slice(0, k + 1), ind);
@@ -351,11 +354,12 @@ class Proj {
     for (const s of ss) {
       const e = (x: Expr) => this.expr(x, true);
       switch (s.k) {
-        case "let": this.w.emit(`${ind}let ${s.name}${ann(s.type)} = ${e(s.e)};`, 0); break;
+        case "let": this.w.emit(`${ind}let ${s.name}${ann(s.type)} = ${e(s.e)};`, 0); this.lets[this.lets.length - 1]?.add(s.name); break;
         case "expr": this.w.emit(`${ind}${e(s.e)};`, 0); break;
         case "return": this.w.emit(`${ind}return${s.e ? " " + e(s.e) : ""};`, 0); break;
         case "throw": this.w.emit(`${ind}throw ${e(s.e)};`, 0); break;
-        case "write": case "optimistic": this.w.emit(`${ind}__.set${s.target.path.length ? "At" : !s.target.ctx && this.aliased(s.target.name) ? `<__w_${s.target.name}>` : ""}(${this.target(s.target)})(${e(s.e)});`, 0); break;
+        case "write": case "optimistic": if (s.k === "write" && !s.target.ctx && !s.target.path.length && this.lets.some(f => f.has(s.target.name))) { this.w.emit(`${ind}${s.target.name} = ${e(s.e)};`, 0); break; }   // W-1c: a local written again
+          this.w.emit(`${ind}__.set${s.target.path.length ? "At" : !s.target.ctx && this.aliased(s.target.name) ? `<__w_${s.target.name}>` : ""}(${this.target(s.target)})(${e(s.e)});`, 0); break;
         case "refresh": case "affects": this.w.emit(`${ind}void ${s.name};`, 0); break;
         case "action": this.w.emit(`${ind}void (async () => {`, 0); this.stmts(s.body, ind + "  "); this.w.emit(`${ind}})();`, 0); break;
         case "for": this.w.emit(`${ind}for (const ${s.name} of ${e(s.e)}) {`, 0); this.stmts(s.body, ind + "  "); this.w.emit(`${ind}}`, 0); break;
@@ -377,6 +381,10 @@ class Proj {
 
   // ---- expressions: `imp` imperative scope (a real `await`); `self` the equation being defined (its own `pre`) ----
   expr(e: Expr, imp: boolean, self?: string): string {
+    const t = CASTS.get(e); const x = this.exprK(e, imp, self);
+    return t === undefined ? x : `(${x} as ${t})`;   // 07 §2: \`e as T\`, TypeScript's
+  }
+  exprK(e: Expr, imp: boolean, self?: string): string {
     const go = (x: Expr) => this.expr(x, imp, self);
     switch (e.k) {
       case "lit": return litJs(e.v);

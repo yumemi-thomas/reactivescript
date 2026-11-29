@@ -221,6 +221,9 @@ class Flight {
 
 /** E-9b: a name of a fn's body, in a call of it. */
 class Local { read: () => unknown; constructor(read: () => unknown) { this.read = read; } }
+/** W-1c (2026-11-29): a `let` of imperative scope, held in a cell, as the interpreter holds it: a block's map copied (an
+ *  inline action's) still writes the one binding. */
+class Cell extends Local { v: unknown; constructor(v: unknown) { super(() => this.v); this.v = v; } }
 export class Oracle {
   flights = new Map<string, Flight>();
   contexts = new Map<string, ReturnType<typeof createContext<Binding | undefined>>>();
@@ -710,7 +713,7 @@ export class Oracle {
   }
   private stmt(s: Stmt, scope: Scope, env: Map<string, unknown>): unknown {
     switch (s.k) {
-      case "let": env.set(s.name, untrack(() => this.ev(s.e, scope, env))); return;
+      case "let": env.set(s.name, new Cell(untrack(() => this.ev(s.e, scope, env)))); return;
       case "expr": return untrack(() => this.ev(s.e, scope, env));
       case "return": return new Returned(s.e ? untrack(() => this.ev(s.e!, scope, env)) : undefined);
       case "sif": { for (const st of untrack(() => this.ev(s.c, scope, env)) ? s.t : s.f) { const r = this.stmt(st, scope, env); if (r instanceof Returned) return r; } return undefined; }
@@ -725,6 +728,7 @@ export class Oracle {
       case "refresh": { const b = scope.lookup(s.name); if (!b || !("get" in b)) throw new Error("INVALID_REFRESH_TARGET"); (b as { reset?: () => void }).reset?.(); const key = this.lastKey.get(s.name); if (key) this.forget(key); const d = Scope.all.find(x => x.vars.get(s.name) === b); for (const h of (d && this.hoistedByName.get(d)?.get(s.name)) ?? []) refresh(h as any); refresh((b.k === "store" ? (b.truth ?? b.get)() : ((b.k === "sig" || b.k === "memo") && (b as any).truth) || b.get) as any); return; }
       case "affects": { const b = scope.lookup(s.name); if (!b || !("get" in b)) throw new Error("INVALID_AFFECTS_TARGET"); affects((b.k === "store" || (b as { proj?: true }).proj ? b.get() : boxOf.get(b.get) ?? b.get) as any); return; }   // a store binding's get wraps the store: Solid takes the store (#50); so does a keyed equation's or a draft's, a projection (they threw: found checking #4906's affects() ruling)
       case "optimistic": case "write": {
+        if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { (env.get(s.target.name) as Cell).v = untrack(() => this.ev(s.e, scope, env)); return; }   // W-1c: a local written again
         const b = s.target.ctx ? this.provision(s.target.name, scope) : scope.lookup(s.target.name);
         const v = untrack(() => this.ev(s.e, scope, env));          // W-6: a function value is Solid's updater form — the setters take it as is
         if (!b) throw new Error(`unbound ${s.target.name}`);
@@ -809,7 +813,7 @@ export class Oracle {
           let r: unknown;
           try { const v = untrack(() => self.ev(awaited.e, scope, env)); r = v instanceof Flight ? yield v.first : v instanceof Promise ? yield v : v; }
           catch (e) { if (!caught || e instanceof NotReadyError || !isA(e, self.classValues(caught.classes, scope))) throw e; const en = new Map(env); if (caught.name) en.set(caught.name, e); self.imperative++; try { r = untrack(() => self.ev(caught.alt, scope, en)); } finally { self.imperative--; } }
-          if (s.k === "let") env.set(s.name, r);
+          if (s.k === "let") env.set(s.name, new Cell(r));
           continue;
         }
         if (s.k === "sif") { const r = yield* block(untrack(() => self.ev(s.c, scope, env)) ? s.t : s.f, env); if (r) return r; continue; }

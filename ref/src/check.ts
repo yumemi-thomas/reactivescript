@@ -385,6 +385,7 @@ type Sym = {
   jsDraft?: boolean;                   // MO-10i: a callback's parameter the library declares a draft: its paths are written
   handed?: boolean;                    // MO-11k, W-1a: a view lambda's parameter: what the component hands its render prop, the component's own value
   draftFn?: number;                    // MO-10i: the closure whose parameter the draft is (its fnStack id)
+  letOf?: { fn: number; scalar: boolean };   // W-1c (2026-11-29): a `let` of imperative scope — the closure it is declared in (its fnStack id, 0 outside one), and whether it holds a primitive by its type or its first value
   rowKey?: string;                     // ST-4: `xs key id`, the field its rows are keyed by
   draftArgs?: number[];                // MO-10i (2026-11-22): a declared JS fn's parameters marked `draft`: changed in place by the call
   disposer?: string;                   // EF-5a (2026-11-22): a declared JS fn whose result undoes the call (a subscription's disposer): the declared type that says so, `() => void` or `{ unsubscribe: () => void }` (tyUndoes)
@@ -3909,7 +3910,7 @@ class Checker {
           const updater = this.updaterPositions(s.name, s.line ?? -1, s.e, env);                           // MO-10i: a named draft callback
           this.expr(s.e, env, ctx);
           if (env.vars.has(s.name)) this.err("DUPLICATE_DECLARATION", "E-7", `${s.name} is declared twice in one block: a \`let\` names one value — give the second another name`);   // JavaScript's let is one name per block (ref/mutants F10: both emitters wrote two `let v$x`)
-          const sym: Sym = { kind: "value", name: s.name, region: env.region, line: this.line, captures: this.stored(s.e, env), retCaptures: this.stored(s.e, env, new Set(), true), val: { e: s.e, env }, ...(updater ? { updater } : {}) };   // MO-10k
+          const sym: Sym = { kind: "value", name: s.name, region: env.region, line: this.line, captures: this.stored(s.e, env), retCaptures: this.stored(s.e, env, new Set(), true), val: { e: s.e, env }, ...(updater ? { updater } : {}), letOf: { fn: this.fnStack[this.fnStack.length - 1] ?? 0, scalar: s.type !== undefined ? tyScalar(s.type) : scalarInit(s.e, env) } };   // MO-10k; W-1c
           env.vars.set(s.name, sym);
           break;
         }
@@ -3933,6 +3934,7 @@ class Checker {
               if (v !== undefined) this.err("DUPLICATE_KEY", "ST-4d", `${t.name} is keyed by ${t.rowKey}, and two of the rows written here have ${t.rowKey}: ${v} — a key names one row: rows with one key share one identity, so one's state shows for both, or one is dropped. Give each row its own ${t.rowKey}`);
             }
           }
+          if (s.k === "write" && !s.target.path.length && !s.target.ctx && env.lookup(s.target.name)?.letOf) { this.localWrite(s, env.lookup(s.target.name)!, env, ctx); break; }   // W-1c: a local written again
           if (s.e.k === "fn" && !s.target.path.length && env.lookup(s.target.name)?.kind === "source") this.writeFns.set(s.e, { name: s.target.name, env });   // W-1a: a functional write's function is given the slot's value: it answers the next one, and does not change the one it is given
           if (ctx.server) {                                                                  // SF-4: return the value; the action that awaited the call writes it
             this.err("SERVER_WRITE", "SF-4", `a server function writes ${s.target.ctx ? "use " : ""}${s.target.name}: return the value, and write it in the action that awaited the call (\`let r = await f(…); ${s.target.name} := r\`)`);
@@ -4038,6 +4040,18 @@ class Checker {
       }
     };
     walk(e, result); return out;
+  }
+  /** W-1c (2026-11-29): `n := e` where `n` is a `let` of imperative scope — a local written again, no state. It is written
+   *  by its own block's statements (a loop's body, an `if`'s arm), not from a closure made in it; it holds a primitive, by
+   *  its type or its first value, which TypeScript then holds every write to (a primitive holds nothing a source holds, so
+   *  no reading of what it holds — MUTATION_IN_PLACE's, a draft's — has to follow it); and it is written its new value,
+   *  not an updater (W-6 is a source's). The crate's `local_write`. */
+  private localWrite(s: Extract<Stmt, { k: "write" }>, t: Sym, env: Env, ctx: Ctx) {
+    const n = s.target.name;
+    if (t.letOf!.fn !== (this.fnStack[this.fnStack.length - 1] ?? 0)) this.err("WRITE_TO_NON_SOURCE", "W-1c", `${n} is a local of the block around this closure: a local is written by its own block's statements — a loop's body, an \`if\`'s arm — and not from a closure made there, which may run after the block has ended (\`for (const x of xs) { ${n} := … }\` in the block writes it)`);
+    else if (!t.letOf!.scalar) this.err("WRITE_TO_NON_SOURCE", "W-1c", `${n} is written again, so it holds a primitive — a number, a string, a boolean — as its type or its first value says (\`let ${n} = 0\`, \`let ${n}: string | null = null\`): a list or a record a local holds may be a source's own, and writing the local another one would hide what changes it — make a new one where it is needed (\`let next = [...xs, x]\`), or keep it in a source`);
+    else if (s.e.k === "fn") this.err("WRITE_TO_NON_SOURCE", "W-1c", `${n} := (…) => …: a local is written its new value (\`${n} := ${n} + 1\`) — the updater form is a source's (W-6)`);
+    this.expr(s.e, env, ctx);
   }
   private escape(s: Extract<Stmt, { k: "write" | "optimistic" }>, target: Sym | undefined, env: Env) {
     const value = s.e.k === "fn" && !s.e.stmts ? s.e.body : s.e;                          // W-6: `x := f` applies f; f's result is what is stored
@@ -5090,6 +5104,25 @@ function tyItem(t: string, k: number): string | undefined {
 /** W-1a: `Map<…>`, `Set<…>`, `WeakMap<…>`, `WeakSet<…>` or `Date`, alone (with `null`/`undefined`): its name. */
 function tyBuiltin(t: string): string | undefined { const ms = tyMembers(t, true); if (ms.length !== 1) return undefined; const m = /^(Map|Set|WeakMap|WeakSet)</.exec(ms[0]); return m ? m[1] : ms[0] === "Date" ? "Date" : undefined; }
 function tyList(t: string): boolean { const ms = tyMembers(t, true); return ms.length === 1 && (ms[0].endsWith("[]") || /^(Readonly)?Array</.test(ms[0]) || (ms[0].startsWith("[") && ms[0].endsWith("]"))); }
+/** W-1c (2026-11-29): a `let`'s first value is a primitive, as TypeScript types it: a literal (not `null`), a template, an
+ *  operator that answers one (not `&&`, `||`, `??`, which answer an operand), a function of the language that answers one,
+ *  or a built-in that does (`Number(s)`, `Math.max(…)`, `Date.now()`, `JSON.stringify(…)`). The crate's `scalar_init`. */
+export function scalarInit(e: Expr, env: Env): boolean {
+  switch (e.k) {
+    case "lit": return e.v !== null && e.v !== undefined && typeof e.v !== "object";
+    case "tpl": case "un": return true;
+    case "bin": return !["&&", "||", "??"].includes(e.op);
+    case "call": {
+      if (e.make) return false;
+      const f = e.f;
+      if (f.k === "id") return scalar(f.name, env.lookup(f.name)) || ["Number", "String", "Boolean", "parseInt", "parseFloat", "isNaN", "isFinite"].includes(f.name) && !!builtin(f.name, env.lookup(f.name));
+      if (f.k === "member" && f.o.k === "id" && builtin(f.o.name, env.lookup(f.o.name))) return ["Math", "Number", "String"].includes(f.o.name) || SCALAR_STATICS.has(`${f.o.name}.${f.p}`);
+      return false;
+    }
+    default: return false;
+  }
+}
+const SCALAR_STATICS = new Set(["Date.now", "Date.parse", "Date.UTC", "JSON.stringify", "Array.isArray", "Object.is", "Object.hasOwn", "Object.isFrozen", "Object.isSealed", "Object.isExtensible"]);
 /** Whether a declared type is a primitive's — `string`, `number`, `boolean`, `bigint`, `null`, `undefined`, `void`, a
  *  literal, or a union of those: a value of it holds nothing. */
 export function tyScalar(t: string): boolean {

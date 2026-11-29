@@ -792,8 +792,10 @@ module.exports = grammar(tsx, {
     // `fallback: catches(NotFound) (e: Error) => View`, `catches(*)`: a prop called with what the component catches
     catches_type: $ => prec.right(seq('catches', '(', choice('*', optional($._error_classes)), ')', $.type)),
 
+    // `new` begins an expression in .rx (`new Date(…)`, 10 SV-7a): TSX lets it stand as a name too (a construct
+    // signature's), and after `=` or `:=` the name was read, `new Date(1)` broken in two by the semicolon a newline would add
     _reserved_identifier: ($, previous) => choice(
-      previous,
+      ...previous.members.filter((member) => member.value !== 'new'),
       'server',
       'client',
       'error',

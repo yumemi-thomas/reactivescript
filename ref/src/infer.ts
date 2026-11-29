@@ -24,24 +24,25 @@ const calledClosure = (e: Expr, cl: Closures): Fn | null => e.k === "call" && e.
 export function inferredAction(stmts: Stmt[]): Trigger | null {
   let guess: Trigger | null = null, write = false, wait = false;
   const seen = new Set<Fn>();
-  const go = (ss: Stmt[], cl: Closures): void => {
-    const local = new Map(cl);
+  const go = (ss: Stmt[], cl: Closures, lets0: Set<string>): void => {
+    const local = new Map(cl); const lets = new Set(lets0);
     for (const s of ss) {
       const c = closureOf(s); if (c) local.set((s as { name: string }).name, c); else if (s.k === "let") local.delete(s.name);
+      if (s.k === "let") lets.add(s.name);
       const called = (s.k === "expr" || s.k === "let") ? calledClosure(s.e, local) : null;
-      if (called && !seen.has(called)) { seen.add(called); go(called.stmts!, local); }
+      if (called && !seen.has(called)) { seen.add(called); go(called.stmts!, local, new Set()); }
       switch (s.k) {
         case "optimistic": guess ??= "optimistic"; break;
         case "affects": guess ??= "affects"; break;
-        case "write": write = true; break;
+        case "write": if (!localWrite(s, lets)) write = true; break;   // W-1c: a local written again is no state
         case "let": case "expr": if (stmtAwait(s)) wait = true; break;
-        case "sif": go(s.t, local); go(s.f, local); break;
-        case "for": go(s.body, local); break;
-        case "try": go(s.body, local); if (s.handler) go(s.handler, local); if (s.fin) go(s.fin, local); break;
+        case "sif": go(s.t, local, lets); go(s.f, local, lets); break;
+        case "for": go(s.body, local, lets); break;
+        case "try": go(s.body, local, lets); if (s.handler) go(s.handler, local, lets); if (s.fin) go(s.fin, local, lets); break;
       }
     }
   };
-  go(stmts, new Map());
+  go(stmts, new Map(), new Set());
   return guess ?? (write && wait ? "write+await" : null);
 }
 /** AC-3 (2026-11-22): what an action's own statements say of its guesses. `holdless`: it guesses (the first one's target and
@@ -64,26 +65,27 @@ export function guessFacts(stmts: Stmt[], hook: (n: string) => boolean): GuessFa
     if ((n.k === "write" || n.k === "optimistic") && n.target.path.some(seg => typeof seg !== "string" && calls(seg, hook))) return true;
     return subExprs(n as Expr).some(c => calls(c, hook));
   };
-  const go = (ss: Stmt[], cl: Closures, outer: Hook): void => {
-    const local = new Map(cl); const lets = new Set(ss.flatMap(s => s.k === "let" || s.k === "for" ? [s.name] : s.k === "try" && s.catchName ? [s.catchName] : [])); const hook: Hook = n => !lets.has(n) && outer(n);
+  const go = (ss: Stmt[], cl: Closures, outer: Hook, ls: Set<string>): void => {
+    const local = new Map(cl); const lets = new Set(ss.flatMap(s => s.k === "let" || s.k === "for" ? [s.name] : s.k === "try" && s.catchName ? [s.catchName] : [])); const hook: Hook = n => !lets.has(n) && outer(n); const own = new Set([...ls, ...ss.flatMap(s => s.k === "let" ? [s.name] : [])]);   // W-1c: the lets a write may be of
     for (const s of ss) {
       const c = closureOf(s); if (c) { local.set((s as { name: string }).name, c); continue; } else if (s.k === "let") local.delete(s.name);
       const called = (s.k === "expr" || s.k === "let") ? calledClosure(s.e, local) : null;
-      if (called) { if (!seen.has(called)) { seen.add(called); go(called.stmts!, local, hook); } continue; }
+      if (called) { if (!seen.has(called)) { seen.add(called); go(called.stmts!, local, hook, new Set()); } continue; }
       switch (s.k) {
         case "optimistic": if (!first) { first = { name: s.target.name, line: s.line }; at = s; if (awaited !== undefined) late = { name: s.target.name, line: s.line, awaited }; } break;
-        case "affects": case "refresh": case "write": case "action": starts = true; break;
+        case "write": if (!localWrite(s, own)) starts = true; break;   // W-1c: a local written again starts nothing
+        case "affects": case "refresh": case "action": starts = true; break;
         case "let": case "expr":
           if (stmtAwait(s)) { starts = true; if (awaited === undefined) { const q = s.e.k === "catch" ? s.e.e : s.e; awaited = show(q.k === "await" ? q.e : q); } }
           break;
-        case "sif": if (calls(s.c, hook)) starts = true; go(s.t, local, hook); go(s.f, local, hook); break;
-        case "for": if (calls(s.e, hook)) starts = true; go(s.body, local, hook); break;
-        case "try": go(s.body, local, hook); if (s.handler) go(s.handler, local, hook); if (s.fin) go(s.fin, local, hook); break;
+        case "sif": if (calls(s.c, hook)) starts = true; go(s.t, local, hook, own); go(s.f, local, hook, own); break;
+        case "for": if (calls(s.e, hook)) starts = true; go(s.body, local, hook, own); break;
+        case "try": go(s.body, local, hook, own); if (s.handler) go(s.handler, local, hook, own); if (s.fin) go(s.fin, local, hook, own); break;
       }
       if (s.k !== "sif" && s.k !== "for" && s.k !== "try" && s.k !== "action" && calls(s, hook)) starts = true;
     }
   };
-  go(stmts, new Map(), hook);
+  go(stmts, new Map(), hook, new Set());
   return { ...(!starts && first ? { holdless: first } : {}), ...(late ? { late } : {}), ...(at ? { at } : {}) };
 }
 /** AC-1h: whether an action's change can outlast its call — its body (not a closure's) awaits, re-asks, or declares `affects`,
@@ -286,6 +288,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           break;
         }
         case "write": case "optimistic": {
+          if (s.k === "write" && localWrite(s, sh)) { read(s.e); st.taint.set(s.target.name, [...(st.taint.get(s.target.name) ?? []), ...deps(s.e)]); break; }   // W-1c: a local written again — what it may hold now
           for (const p of s.target.path) if (typeof p !== "string") read(p);
           if (s.e.k !== "fn") read(s.e);
           const k = key(s.target.name, s.target.ctx);
@@ -331,4 +334,6 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
   flushNext(!!joins);                                                  // a declared action's writes after its last `await` land as it ends — unless it launches an action that waits there: they join that change (AC-1h, D-7; 2026-11-27)
   return out.filter(f => f.code !== "STALE_NEXT_READ" || !said.has("HELD_WRITE" + f.name));
 }
-
+/** W-1c (2026-11-29): a write of a `let` in `lets` (the block's own locals, and its blocks'), its whole value: a local written
+ *  again, no state. The crate's `infer::local_write`. */
+export function localWrite(s: Extract<Stmt, { k: "write" }>, lets: Set<string>): boolean { return !s.target.ctx && !s.target.path.length && lets.has(s.target.name); }

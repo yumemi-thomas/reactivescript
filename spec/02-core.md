@@ -426,6 +426,24 @@ Function application `f(e…)` covers both language functions and FFI imports;
   declaration (`source x := e`) it is the initializer (E-4). An equation, a `peek`, a function
   parameter, or an imperative local written with `:=` is a plain local, not a
   source.
+- **W-1c (A local written again) — 2026-11-29.** In imperative scope, `n :=
+  e` where `n` is a `let` of the block (or of a block around it, in the same
+  closure) writes the local: the handler's own value, no state — no reader
+  hears of it, no run holds it, and the run's checks (AC-1d's reads after a
+  write, a guess's hold) do not count it. Three conditions, each a
+  `WRITE_TO_NON_SOURCE` that says which: (1) it is written by its own
+  block's statements — a loop's body, an `if`'s arm, a `switch`'s case —
+  and not from a closure made there, which may run after the block has
+  ended; (2) it holds a primitive, as its type (`let n: string | null =
+  null`) or its first value says (a literal, a template, an operator that
+  answers one, a function of the language or a built-in that does), which
+  TypeScript then holds every write to — a list or a record a local holds
+  may be a source's own, and writing the local another would hide what
+  changes it from W-1a's reading, which follows what a name was bound to;
+  (3) it is written its new value, not an updater (W-6 is a source's). A
+  draft block (ST-3) writes only its draft, as before. Before, `let s = 0;
+  for (const x of xs) { s := s + x }` was refused, its message pointing at
+  O-4's actions (the final review, F6). S-handler-locals.
 - **W-1a (Nothing is changed in place) — 2026-11-22.** A write is the
   only change of a value `.rx` holds: it is what tells the readers. An
   Array's method that changes it in place — `push`, `pop`, `shift`,
@@ -461,7 +479,8 @@ Function application `f(e…)` covers both language functions and FFI imports;
   provision or a path of one: `MUTATION_IN_PLACE`. Solid's store wraps
   records and arrays and nothing else (`isWrappable`), so a change inside
   a Map tells no reader even where an array's would have been a dev
-  warning. The language has no `new`: such a value comes from JavaScript,
+  warning. The language makes no Map or Set (`new` makes a `Date` alone,
+  10 SV-7a): such a value comes from JavaScript,
   and the checker knows one by the type written on it — on the source, the
   prop, or the row of the fn that answers it (`export pure fn tags():
   Set<string>`); a value no type says is one is let be, as an array is.

@@ -58,8 +58,8 @@ export component Profile(props: { id: number }) { … }
 - **§1b A name imported from JavaScript and written nowhere** (2026-11-27) is not imported when the module runs, as
   one written only in types is not (TypeScript leaves both out): it may be a type of the module's `.d.ts`, which the
   JS module does not export (`import { fetchIssues, Issue } from "./api.js"` with `Issue` unused failed the bundle,
-  `MISSING_EXPORT`). There is no `as`: an expression carries no type of its own (§2); a parse failure at `as`, and a
-  name `as` that is not declared, say so.
+  `MISSING_EXPORT`). In reactive scope there is no `as`: an expression carries no type of its own (§2); a parse
+  failure at `as` there, and a name `as` that is not declared, say so. In imperative code `e as T` is written (§5).
 - **§1a An import for its effect** (proposed 2026-11-19).
   `import "./styles.css"` or `import "@fontsource/inter"` imports a module
   for what loading it does: a stylesheet a UI kit ships, a polyfill, a
@@ -436,9 +436,11 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   applied to the slot at the instant, so writes to one slot in one instant
   compose (W-6).
 - `let` (or `const`) declares an imperative local; `if (c) { … } else { … }`,
-  `return`, `try { … } catch (e) { … } finally { … }`, `throw e` and
-  expression statements are allowed, and the loop `for (const x of e) { …
-  }` (below; `while`: not yet in `ref/`);
+  `switch` (below), `return`, `try { … } catch (e) { … } finally { … }`,
+  `throw e` and expression statements are allowed, and the loop `for (const
+  x of e) { … }` (below; no C-style `for (…; …; …)`, whose message gives
+  the loop over a count's steps, `for (const i of Array.from({ length: n },
+  (_, k) => k))`; `while`: not yet in `ref/`);
   reads of reactive names are snapshots of σ (H-10, SC-2), and a snapshot of
   a failing value throws (R-f-7). A rejected `await` throws at the `await`;
   a catch inside an action is still the action's change (AC-7).
@@ -447,7 +449,8 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   of the same: a `try` around the `await` whose catch gives `r` (S-await-1).
 - **The loop** (ruled 2026-11-22). `for (const x of e) { … }` runs its
   block once for each value `e` holds when the loop starts, `x` a constant
-  of that turn (`let` is read as `const`: a local is never reassigned). It
+  of that turn (`let` is read as `const`: a loop's variable is never
+  reassigned; a `let` the block declares may be, 02 W-1c). It
   compiles to JavaScript's `for … of` over those values, `for (const x of
   [...e])` (closed 2026-11-22: the emitters looped over `e` itself, which
   JavaScript reads as it goes, so a turn that added to the list it looped
@@ -468,6 +471,30 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   x }` reads `total` after the change wrote it (`STALE_OWN_READ`, AC-1d),
   and `total := t => t + x` composes (W-6). `for x in e` in a view is the
   other form (§4), a region per row. S-surface-10.
+- **A local written again** (2026-11-29, 02 W-1c). `let s = 0; for (const
+  x of xs) { s := s + x }; total := s` — a `let` that holds a primitive is
+  written with `:=` by its own block's statements: the handler's own value,
+  no state (the final review, F6: it was `WRITE_TO_NON_SOURCE`, whose
+  message pointed at O-4's actions). `:=` and not `=`: `=` declares in
+  `.rx`, and `:=` is the one way anything is written.
+- **`switch`** (2026-11-29). JavaScript's: `switch (e) { case a: case b: …
+  break; default: … }`, a case's statements in braces or not. It is read as
+  the `if … else if …` it is — what it compares read once (a path as it is,
+  so TypeScript narrows it in each case; anything else bound to a local
+  first), each case's value compared with `===` (E-6) in order, `default`
+  the `else` wherever it is written — so every stage reads an `if`. There
+  is no fall-through but between empty cases: a case with statements ends
+  with `break`, `return` or `throw`, and a case that would run on into the
+  next is `PARSE` (in JavaScript it runs on, silently); `break` is a case's
+  last statement, and no other jump. S-handler-locals.
+- **`as`** (2026-11-29). `e as T` is written in imperative code — a
+  handler, an action, an effect's apply block, a server function — where
+  a DOM event's target is typed by it (`(e.target as
+  HTMLInputElement).value`): TypeScript's, read by the projection alone,
+  every other stage reading `e`. In reactive scope (an equation, the view,
+  a fn's body, a draft block) it stays a parse error, whose message says
+  where it is written: there a value has the type it was made with (§2),
+  which a type written where it is declared says.
 - An action catches every failure its body can produce (R-f-6): there is
   no one after the body to catch it.
 - An arrow that guesses, declares `affects`, or both writes and awaits is

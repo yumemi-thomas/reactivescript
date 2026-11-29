@@ -151,6 +151,9 @@ function erroredShowing(b: BoundaryItem | null): BoundaryItem | null { for (let 
 // ---------------------------------------------------------------- runtime
 /** E-9b: a name of a fn's body, in a call of it. */
 class Local { read: () => unknown; constructor(read: () => unknown) { this.read = read; } }
+/** W-1c (2026-11-29): a `let` of imperative scope, held in a cell: a loop's turn and an inline action see the block's map
+ *  copied, and a write of the local reaches the one binding through it. */
+class Cell extends Local { v: unknown; constructor(v: unknown) { super(() => this.v); this.v = v; } }
 export class Runtime {
   root: Region;
   effects: EffectRec[] = [];
@@ -1283,7 +1286,7 @@ export class Runtime {
           if (!ok && !(c && isA(v, this.classValues(c.classes, region)))) return raise(v);
           let val = v;
           if (!ok) { const en = new Map(env); if (c!.name) en.set(c!.name, v); val = this.ev(c!.alt, region, en); }
-          if (bind) env.set(bind, val); else run.result = val;
+          if (bind) env.set(bind, new Cell(val)); else run.result = val;
           return true;
         };
         if (run.flight) {                                                  // resuming after `await`
@@ -1311,7 +1314,8 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") env.set(s.name, this.ev(s.e, region, env));
+            if (s.k === "let") env.set(s.name, new Cell(this.ev(s.e, region, env)));
+            else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env);   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }
             else if (s.k === "sif") run.frames.push({ stmts: this.ev(s.c, region, env) ? s.t : s.f, i: 0, kind: "block", env: f.env });

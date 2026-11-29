@@ -14,6 +14,9 @@ function at<T extends object>(n: T, span: [number, number] | undefined): T { if 
 
 const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(/;
 /** `e as T`: TypeScript's assertion, which the language does not have (2026-11-27). */
+/** 07 §2 (2026-11-29): `e as T`, where it is written: the expression's node, and the type (several `as`, in order). */
+export const CASTS = new WeakMap<object, string>();
+const AS_LINE = /=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]/;   // an equation's line that holds one (the failure is at its end)
 const AS_CAST = /^as\s+\S|^=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]/;
 /** What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: `[code, text]`.
  *  `src/parse.rs` `hint` is the same function. */
@@ -30,12 +33,14 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   const name = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*$/.exec((incr ? src.slice(0, i) : before).replace(/[-+*\/%&|?\s]+$/, ""))?.[1] ?? "x";
   if (msg.startsWith("W-2") && rest.startsWith(":=") && /=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$/.test(before))
     return ["REACTIVE_WRITE_IN_OWNED_SCOPE", `an arrow that writes takes a braced body, \`() => { ${name} := … }\`: an expression-bodied arrow is a pure function (SC-3)`];
+  if (msg.startsWith("`of`"))   // 07 §5 (2026-11-29): a C-style loop, whose `i = 0` is no write
+    return ["PARSE", "a count is a loop over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }`, or over what it counts — .rx has no C-style `for (…; …; …)`"];
   if (/^=(?![=>])/.test(rest) && /\b(fn|action)\s+[A-Za-z_$][\w$]*\s*\([^)]*$/.test(before))
     return ["PARSE", `a parameter has no default: give every argument at the call, and say what an absent one means in the body, \`${name} ?? …\` (E-9, AC-1f)`];
   if ((msg.startsWith("field") && rest.startsWith("[")) || /[{,]\s*\[[^\]\n]+\]\s*:/.test(line))   // R2 (2026-11-27): a computed key is a field no rule can name
     return ["PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn"];
-  if (AS_CAST.test(rest.split("\n")[0]))
-    return ["PARSE", "\`as\` is not .rx: a value has the type it was made with — give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
+  if (AS_CAST.test(rest.split("\n")[0]) || (msg.startsWith("expected a declaration or markup") && AS_LINE.test(line)))
+    return ["PARSE", "\`as\` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (\`(e.target as HTMLInputElement).value\`); in reactive scope a value has the type it was made with — give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
   // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
   if (msg.startsWith("type name") && /^=(?!=)/.test(rest))
     return ["TYPE_AS_NAME", "`type` begins a type declaration in .rx (`type T = …`), so it is no value's name: call the value something else, `kind = …` (07 §2)"];
@@ -81,6 +86,7 @@ class Cursor {
   rows = false;                        // a declaration file's rows: a type's text there holds the row's words (`Promise<T> rejects(E)`), read off it after, so it is not held to typeTextError
   typeScope = new Set<string>();       // MO-8x: the type parameters of the row being read, which no alias of the file is
   pendingStmts: Stmt[] = [];
+  stmtDepth = 0;                       // 07 §2 (2026-11-29): inside a statement block of imperative scope (> 0), where `e as T` is written
   parened = new WeakSet<Expr>();       // 07 §3: the expressions written in parentheses — `(a || b) ?? c` and `(-a) ** b` are JavaScript's, `a || b ?? c` and `-a ** b` refused as it refuses them           // a destructuring `let` (07 §5) is several statements: the rest of them, after the first
   imported = new Set<string>();        // the names this module imports so far (a hook's pair is a habit only when it is not one of them)
   temps = 0;                           // `$$n`: the bound value of a destructuring whose right side is not a name (RG-4b)
@@ -1143,7 +1149,10 @@ function parseDeclAt(c: Cursor): Decl {
 export function parseBlock(c: Cursor): Stmt[] {
   c.ws(); c.expect("{"); c.ws();
   const out: Stmt[] = [];
-  while (!c.startsWith("}")) { out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); }
+  c.stmtDepth++;
+  try {
+    while (!c.startsWith("}")) { out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); }
+  } finally { c.stmtDepth--; }
   c.expect("}");
   return out;
 }
@@ -1152,12 +1161,29 @@ export function parseStmts(src: string): Stmt[] {
   src = lineEnds(src);
   const c = new Cursor(src);
   c.known = { has: () => true } as unknown as Set<string>;             // the scope is not in sight: a comparison
+  c.stmtDepth = 1;                                                     // a handler's statements
   const out: Stmt[] = [];
   c.ws();
   while (!c.eof()) { out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); }
   return out;
 }
 
+/** 07 §5 (2026-11-29): a `switch`, as the statements it is — what it compares (a path as it is, anything else bound once to
+ *  `$$n`, as a destructuring's value is), then `if (d == a || d == b) { … } else if … else { default }`: `==` is
+ *  `===`, as a case's comparison is (E-6), the first case that matches runs, and `default` is the `else`, wherever it is
+ *  written. The crate's `switch_stmts`, step for step. */
+function switchStmts(c: Cursor, start: number, e: Expr, groups: { tests: Expr[]; dflt: boolean; body: Stmt[] }[]): Stmt {
+  const out: Stmt[] = []; let base = e;
+  if (!isPath(e)) { const t = `$$${++c.temps}`; out.push(ex(start, { k: "let", name: t, e }, c)); base = { k: "id", name: t }; }
+  const copy = (x: Expr): Expr => { const y: Expr = x.k === "member" ? { ...x, o: copy(x.o) } : { ...x }; return spanned(y, x); };
+  // the comparisons are the compiler's, with no span of their own (CP-8a: what it compares is at the head, each case's value at its label)
+  const cond = (ts: Expr[]): Expr => ts.map((t): Expr => ({ k: "bin", op: "==", l: copy(base), r: t })).reduce((l, r) => ({ k: "bin", op: "||", l, r }));
+  const d = groups.find(g => g.dflt); let tail: Stmt[] = d ? d.body : [];
+  for (const g of [...groups].reverse()) { if (g.dflt || !g.tests.length) continue; const st: Stmt = { k: "sif", c: cond(g.tests), t: g.body, f: tail, line: c.lineAt[start] }; SPANS.set(st, [start, c.i]); tail = [st]; }
+  out.push(...tail);
+  if (!out.length) out.push(ex(start, { k: "expr", e: base === e ? e : { k: "id", name: (base as { name: string }).name } }, c));   // a `switch` with no case: what it compares, read
+  c.pendingStmts.push(...out.slice(1)); return out[0];
+}
 /** A statement, with the line it starts on (2026-11-22): what a diagnostic about one statement of a long body is placed
  *  on — the `await` an advice is about, not the action's first line. A destructuring's names are each on their own line
  *  (the crate's line is its span's start: the name's). */
@@ -1221,7 +1247,35 @@ function parseStmt0(c: Cursor): Stmt {
     c.ws(); const e = parseExpr(c); c.ws(); c.expect(")"); c.ws();
     return { k: "for", name, e, body: parseBlock(c) };
   }
-  // write?  target := expr
+  if (/^switch\s*\(/.test(c.src.slice(c.i)) && c.keyword("switch")) {   // 07 §5 (2026-11-29): JavaScript's `switch`, read as the `if … else if …` it is
+    c.ws(); c.expect("("); c.ws(); const e = parseExpr(c); c.ws(); c.expect(")"); c.ws(); c.expect("{"); c.ws();
+    const groups: { tests: Expr[]; dflt: boolean; body: Stmt[] }[] = []; let tests: Expr[] = [], dflt = false, dflts = 0;
+    const label = () => /^(case\b|default\s*:)/.test(c.src.slice(c.i));
+    c.stmtDepth++;
+    try {
+      while (!c.startsWith("}")) {
+        if (c.keyword("case")) { c.ws(); tests.push(parseExpr(c)); c.ws(); }
+        else if (c.keyword("default")) { if (++dflts > 1) c.fail("a `switch` has one `default` (07 §5)"); dflt = true; c.ws(); }
+        else c.fail("`case …:` or `default:` — the clauses of a `switch` (07 §5)");
+        c.expect(":"); c.ws();
+        const body: Stmt[] = []; let broke = false;
+        const read = (ends: () => boolean): void => {
+          while (!ends()) {
+            if (/^break\b/.test(c.src.slice(c.i))) { c.keyword("break"); c.ws(false); c.eat(";"); c.ws(); if (!ends()) c.fail("`break` ends a case, as its last statement: a `switch` of .rx has no other jump (07 §5)"); broke = true; return; }
+            body.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws();
+          }
+        };
+        if (c.peek() === "{") { c.i++; c.ws(); read(() => c.startsWith("}")); c.expect("}"); c.ws(); c.eat(";"); c.ws(); }   // a case's statements in braces, `case "a": { … }`
+        if (!broke) read(() => c.startsWith("}") || label());
+        const last = body[body.length - 1];
+        if (body.length && !broke && last.k !== "return" && last.k !== "throw" && !c.startsWith("}")) c.fail("this case runs on into the next, as JavaScript's does: end it with `break` (or `return`, `throw`) — a `switch` of .rx goes on only from an empty case (`case \"a\": case \"b\": …`) (07 §5)");
+        if (body.length || broke || c.startsWith("}")) { groups.push({ tests, dflt, body }); tests = []; dflt = false; }
+      }
+    } finally { c.stmtDepth--; }
+    c.expect("}");
+    return switchStmts(c, start, e, groups);
+  }
+  // write?  target := expr  // write?  target := expr
   const save = c.i;
   let name = c.ident();
   let ctx = false;
@@ -1270,7 +1324,8 @@ function parseExprNoCatch(c: Cursor): Expr {
     return /^\s*\{/.test(c.src.slice(i + 1));
   })()) {
     c.keyword("draft"); c.ws(); c.expect("("); c.ws(); const seed = parseExpr(c); c.ws(); c.expect(")"); c.ws();
-    return ex(start, { k: "draft", seed, body: parseBlock(c) }, c);
+    const was = c.stmtDepth; c.stmtDepth = -1; let body: Stmt[]; try { body = parseBlock(c); } finally { c.stmtDepth = was; }   // a draft block is reactive scope: no `as` (07 §2)
+    return ex(start, { k: "draft", seed, body }, c);
   }
   {                                                                   // 07 §3: TS arrow functions, verbatim — `x => e`, `(a, b) => e`
     const save = c.i; const params: string[] = []; const ptypes: (string | undefined)[] = []; let ok = false;
@@ -1344,11 +1399,41 @@ function parseBin(c: Cursor, lvl: number): Expr {
     const op = LEVELS[lvl].find(o => c.startsWith(o) && !(o === "-" && c.peek(1) === ">") && !(o.length === 1 && ["|", "&", "*"].includes(o) && c.peek(1) === o) && !(o === "<" && c.peek(1) === "<") && !(o === ">" && c.peek(1) === ">"));
     const word = !op && LEVELS[lvl][0] === "<=" ? ["instanceof", "in"].find(w => c.startsWith(w) && !/^[A-Za-z0-9_$]$/.test(c.peek(w.length))) : undefined;   // `in` and `instanceof`, words, beside the comparisons
     if (word) { c.i += word.length; c.ws(); l = ex(start, { k: "bin", op: word, l, r: parseBin(c, lvl + 1) }, c); continue; }
+    // 07 §2 (2026-11-29): `e as T` in imperative scope — TypeScript's, read by the projection alone: the tree holds `e`
+    if (LEVELS[lvl][0] === "<=" && c.stmtDepth > 0 && c.startsWith("as") && /^\s/.test(c.peek(2)) && !c.src.slice(c.i + 2).trimStart().startsWith("=")) {
+      c.i += 2; c.ws(false); const t = parseAsType(c); const was = CASTS.get(l); CASTS.set(l, was === undefined ? t : `${was} as ${t}`); continue;
+    }
     if (!op) return l;
     if ((op === "+" || op === "-") && c.peek(1) === op) c.fail(`\`${op}${op}\` after an operand is the update operator, which .rx removes (07 §3) — not two signs, which are \`a ${op} ${op}b\``);
     c.i += op.length; c.ws();
     l = ex(start, { k: "bin", op: OP_ALIAS[op] ?? op, l, r: parseBin(c, lvl + 1) }, c);
   }
+}
+/** 07 §2 (2026-11-29): the type after `as` — names with their dots and type arguments, `[]`, unions and intersections of
+ *  them, literal types, `const`, a parenthesized type: what TypeScript reads there, up to the first token that is not a
+ *  type's (`)`, `,`, `&&`, an operator, a line's end). The crate's `parse_as_type`. */
+function parseAsType(c: Cursor): string {
+  const start = c.i;
+  const fail = () => c.fail("the type after `as`: a name, `T[]`, `A | B`, a literal type, `const` (07 §2)");
+  const atom = (): void => {
+    c.ws(false); const ch = c.peek();
+    if (ch === "(") { const end = closes(c.src, c.i); if (end === undefined) fail(); c.i = end!; }
+    else if (ch === "'" || ch === '"' || ch === "`") c.i = tokenEnd(c.src, c.i);
+    else if (/[0-9-]/.test(ch)) { c.i++; while (/[0-9.]/.test(c.peek())) c.i++; }
+    else {
+      const w = c.ident() ?? fail();
+      if (w === "keyof" || w === "typeof" || w === "readonly") { atom(); return; }
+      while (c.peek() === ".") { c.i++; c.ident() ?? fail(); }
+    }
+    for (;;) {
+      if (c.peek() === "<") { const end = closes(c.src, c.i); if (end === undefined) fail(); c.i = end!; continue; }
+      if (c.startsWith("[]")) { c.i += 2; continue; }
+      return;
+    }
+  };
+  atom();
+  for (;;) { const save = c.i; c.ws(false); if ((c.peek() === "|" && c.peek(1) !== "|") || (c.peek() === "&" && c.peek(1) !== "&")) { c.i++; atom(); continue; } c.i = save; break; }
+  return c.src.slice(start, c.i).trim();
 }
 /** `**`, right to left; JavaScript refuses a unary operator written before its left side without parentheses (`-a ** b`),
  *  and so does .rx. */
