@@ -2891,6 +2891,11 @@ pub struct Checker<'a> {
     pf_memo: HashMap<(RId, String), Vec<PFEntry>>,
     pf_busy: HashSet<(RId, String)>,
     esc_memo: HashMap<Option<RId>, Esc>,
+    /// R-f-5 (`esc`): by component, the indices of its readers' failures, its uses, its applications' held arguments, the
+    /// applications in it and their arguments' failures — each list in its own order (fixed once `resolve_tree` has them)
+    esc_groups: Option<HashMap<Option<RId>, [Vec<usize>; 5]>>,
+    /// R-8 (`prop_snapshot_guards`): the equations and sources that can fail, once asked
+    snap_failing: Option<Vec<SId>>,
     esc_busy: HashSet<Option<RId>>,
     reader_f: Vec<(RId, &'a Expr, i64, Fails)>,
     arg_r: Vec<(usize, String)>,
@@ -3359,6 +3364,8 @@ impl<'a> Checker<'a> {
             pf_memo: HashMap::new(),
             pf_busy: HashSet::new(),
             esc_memo: HashMap::new(),
+            esc_groups: None,
+            snap_failing: None,
             esc_busy: HashSet::new(),
             reader_f: vec![],
             arg_r: vec![],
@@ -11180,7 +11187,8 @@ impl<'a> Checker<'a> {
         let mut done = IdSet::default();
         // values that can be absent or fail: what a value another reads takes its absence or failure from
         let risky: Vec<SId> = (0..self.syms.len()).filter(|&t| matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source)).collect();
-        let risky: Vec<SId> = risky.into_iter().filter(|&t| self.absent(t, &mut HashMap::new(), &mut HashSet::new()) || (self.syms[t].fails_t.is_some() && !self.sym_fails(t).cls.is_empty())).collect();
+        let risky: Vec<SId> = risky.into_iter().filter(|&t| self.absent(t, &mut HashMap::new(), &mut HashSet::new()) || (self.syms[t].fails_t.is_some() && !self.sym_fails_none(t))).collect();
+        self.snap_failing = None;
         for (attrs, h, env, region, line, what, comp) in hs {
             if !done.insert(h.id()) {
                 continue;
@@ -11201,7 +11209,7 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 let absent = self.absent(s, &mut absent_memo, &mut HashSet::new());
-                let failing = !caught && self.syms[s].fails_t.is_some() && !self.sym_fails(s).cls.is_empty();
+                let failing = !caught && self.syms[s].fails_t.is_some() && !self.sym_fails_none(s);
                 if !absent && !failing {
                     continue;
                 }
@@ -11268,8 +11276,11 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let g = self.syms[ps].region;
-            let failing: Vec<SId> = (0..self.syms.len()).filter(|&t| matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source) && self.syms[t].fails_t.is_some()).collect();
-            let failing: Vec<SId> = failing.into_iter().filter(|&t| !self.sym_fails(t).cls.is_empty()).collect();
+            if self.snap_failing.is_none() {
+                let failing: Vec<SId> = (0..self.syms.len()).filter(|&t| matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source) && self.syms[t].fails_t.is_some()).collect();
+                self.snap_failing = Some(failing.into_iter().filter(|&t| !self.sym_fails_none(t)).collect());
+            }
+            let failing = self.snap_failing.clone().unwrap_or_default();
             let sites: Vec<(RId, i64, String, &'a Expr, EId, Vec<(String, &'a Expr, EId)>)> = self.apps.iter().filter(|a| a.comp == g).flat_map(|a| a.args.iter().filter(|(n, _, _)| *n == f).map(move |(_, e, aenv)| (a.site, a.line, a.tag.clone(), *e, *aenv, a.args.clone()))).collect();
             'site: for (site, sline, tag, e, aenv, args) in sites {
                 for &t in &failing {
@@ -12069,6 +12080,16 @@ impl<'a> Checker<'a> {
             }
         }
         f
+    }
+    /// Whether `sym_fails(s)` has no class, without a copy of what it holds.
+    fn sym_fails_none(&mut self, s: SId) -> bool {
+        match &self.syms[s].fails_t {
+            None => true,
+            Some(FailsT::Fixed(x)) => x.is_empty(),
+            Some(FailsT::Expr { cache: Some(c), .. }) => c.cls.is_empty(),
+            Some(FailsT::Expr { busy: true, .. }) => true,
+            Some(FailsT::Expr { .. }) => self.sym_fails(s).cls.is_empty(),
+        }
     }
     fn sym_server_rejects(&mut self, s: SId) -> IndexSet<String> {
         let (body, env) = match &self.syms[s].server_rejects {
@@ -12889,32 +12910,46 @@ impl<'a> Checker<'a> {
             }
         };
         let comp_of = |s: &Self, r: RId| s.regions[r].component;
-        let reader_f: Vec<(RId, &'a Expr, i64, IndexSet<String>)> = self.reader_f.iter().map(|(r, e, l, f)| (*r, *e, *l, f.cls.clone())).collect();
-        for (region, e, line, cls) in reader_f {
-            if comp_of(self, region) != c {
-                continue;
+        if self.esc_groups.is_none() {
+            let mut g: HashMap<Option<RId>, [Vec<usize>; 5]> = HashMap::new();
+            for (i, x) in self.reader_f.iter().enumerate() {
+                g.entry(comp_of(self, x.0)).or_default()[0].push(i);
             }
+            for (i, u) in self.uses.iter().enumerate() {
+                g.entry(comp_of(self, u.region)).or_default()[1].push(i);
+            }
+            for (i, (ai, _)) in self.arg_r.iter().enumerate() {
+                g.entry(comp_of(self, self.apps[*ai].site)).or_default()[2].push(i);
+            }
+            for (ai, a) in self.apps.iter().enumerate() {
+                g.entry(comp_of(self, a.site)).or_default()[3].push(ai);
+            }
+            for (i, (ai, _, _)) in self.arg_f.iter().enumerate() {
+                g.entry(comp_of(self, self.apps[*ai].site)).or_default()[4].push(i);
+            }
+            self.esc_groups = Some(g);
+        }
+        let [g_readers, g_uses, g_arg_r, g_apps, g_arg_f] = self.esc_groups.as_ref().and_then(|g| g.get(&c)).cloned().unwrap_or_default();
+        for i in g_readers {
+            let (region, e, line) = (self.reader_f[i].0, self.reader_f[i].1, self.reader_f[i].2);
+            let cls = self.reader_f[i].3.cls.clone();
             for cl in cls {
                 if self.routes(region).iter().any(|q| esc_f(q, &cl)) {
                     push_f(&mut res, &mut seen, Item { cls: cl, line, what: show(e) });
                 }
             }
         }
-        let uses: Vec<(RId, String, i64, String, bool)> = self.uses.iter().map(|u| (u.region, u.name.clone(), u.line, u.display.clone(), u.above)).collect();
-        for (region, name, line, display, above) in uses {
-            if comp_of(self, region) != c {
-                continue;
-            }
+        for i in g_uses {
+            let u = &self.uses[i];
+            let (region, name, line, display, above) = (u.region, u.name.clone(), u.line, u.display.clone(), u.above);
             if self.routes(region).iter().any(|q| if above { esc_above(q, &name) } else { esc_p(q, &name) }) {
                 let what = if name == HOLD { format!("a reader of {}", display) } else { format!("use {}", display) };
                 push_r(&mut res, &mut seen, Req { name, line, what });
             }
         }
-        for (ai, field) in self.arg_r.clone() {
+        for i in g_arg_r {
+            let (ai, field) = self.arg_r[i].clone();
             let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
-            if comp_of(self, asite) != c {
-                continue;
-            }
             for p in self.pf(acomp, &field) {
                 if p.term.is_none()
                     && self.routes(asite).iter().any(|q| {
@@ -12928,11 +12963,8 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        for ai in 0..self.apps.len() {
+        for ai in g_apps {
             let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
-            if comp_of(self, asite) != c {
-                continue;
-            }
             let e = self.esc(Some(acomp));
             for it in e.fails {
                 if self.routes(asite).iter().any(|q| esc_f(q, &it.cls)) {
@@ -12947,11 +12979,9 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        for (ai, field, f) in self.arg_f.clone() {
+        for i in g_arg_f {
+            let (ai, field, f) = self.arg_f[i].clone();
             let (acomp, asite, aline, atag) = (self.apps[ai].comp, self.apps[ai].site, self.apps[ai].line, self.apps[ai].tag.clone());
-            if comp_of(self, asite) != c {
-                continue;
-            }
             for cl in &f.cls {
                 for p in self.pf(acomp, &field) {
                     if let Some((_, tname)) = &p.term {
