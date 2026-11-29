@@ -513,6 +513,58 @@ Function application `f(e…)` covers both language functions and FFI imports;
   already) names the same place. A turn of a draft's path is MO-10i's (a
   place of that draft, written as it is). `scenarios/S-mutation-loop.md`
   (the program is the written form, on every runner), S-check-3.
+
+  *Rows handed out (2026-11-29, from the second review's N5).* The turn
+  was one spelling of eight: `todos.forEach((t) => { t.tags.push("x") })`,
+  `let t = todos.find(…); t.tags.push("x")`, a loop over `todos.filter(…)`,
+  `todos.at(-1)?.tags.push("x")`, a loop over `Object.values(byId)`,
+  `Array.from(todos)[0].tags.push("x")`, a shallow copy written back
+  (`let copy = [...todos]; copy[0].tags.push("x"); todos := copy`) and a
+  source of what `JSON.parse` answered were accepted, and the five that
+  were run lost the write on all four runners. The rule is now about what
+  JavaScript's own operations hand out, a closed list of built-ins and no
+  library's: (1) the parameter of a function given to one of an Array's
+  calling methods (C-3's list; `reduce`'s second, both of a comparator's)
+  is a row of the receiver, as a turn is; (2) `find`, `findLast` and
+  `at` answer the row itself; (3) `filter`, `slice`, `concat`, `flat`,
+  `toSorted`, `toReversed`, `toSpliced`, `with`, a spread (`[...xs]`,
+  `{ ...o }`), `Array.from(xs)`, `Object.values(o)`, `Object.entries(o)`
+  and `xs.map` whose callback answers a path of its row or a record
+  spread from it (`(t) => ({ ...t })`) answer a new list or record, which
+  is the program's own to change (`let copy = [...xs]; copy.sort()`), of
+  rows that are not: one step below the copy is the state's. A list or a
+  record written out is its items' and its fields' (`{ ...t, tags:
+  [...t.tags] }` has its own `tags`). A local bound to any of these is
+  what it was bound to. What copies all the way down is the program's own
+  (`JSON.parse(JSON.stringify(xs))`, `structuredClone` through a `.js`
+  module, `xs.map((t) => ({ id: t.id, tags: [...t.tags] }))`). The message
+  gives the write: `let i = xs.findIndex(…); xs[i].field := v => [...v,
+  x]` (W-6: an updater of a path).
+
+  *What nothing says the shape of (2026-11-29, N5) — decided.* The rule
+  reads "an array by what the program writes", and a source typed `any`
+  or `unknown`, or untyped with a first value JavaScript answered
+  (`source cfg := JSON.parse(…)`, `source user = await fetchUser()`), says
+  nothing: `cfg.a.push(2)` was accepted and lost. On a path of a
+  **source** (through a row, a turn, a local that names it) whose shape
+  is not said there, an Array's mutating method — and a Date's `set…` —
+  is refused as on a list, with a message that says why and gives the
+  write. The other choice was to keep letting it be, as "a record's own
+  `push`" is: taken for equations, props and declared JS results, where
+  the name routinely holds a JS object with a method of its own
+  (`router = useRouter()`, `router.push("/a")`), and not for a source: a
+  source is the program's data, changed only by a write, and since
+  2026-11-29 (06 ST-1) even an object JavaScript made is held in one as a
+  value replaced whole — so a method that changes what a source holds
+  where it stands is lost whatever the object is, and the name that says
+  otherwise is an equation (`api = makeApi()`), or a type on the source
+  (`source q: Queue := …`: a type that is no list is let be, and is
+  TypeScript's to hold the calls to). A Map's and a Set's method names
+  (`set`, `add`, `delete`, `clear`) are not refused on what nothing
+  says is one: they are common words of library objects. Not covered,
+  as before: a prop or an equation typed `any`, and a fn of another
+  module. `scenarios/S-mutation-rows.md` (the program is the written
+  forms, on every runner; each rejected variant was accepted before).
 - **W-2 (No writes in reactive scope).** Reactive scope has no statement
   position; a bare `x := e` there (without `source`) is a parse error, not a
   semantic one.

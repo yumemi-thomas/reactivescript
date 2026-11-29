@@ -66,6 +66,9 @@ const DRAFT_METHODS: &[&str] = &[
 ];
 const DRAFT_CALLBACKS: &[&str] = &["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"];
 /// W-1a: an Array's methods that change it in place.
+/// W-1a (2026-11-29, N5): an Array's methods that answer a row of it, and those that answer a new list of its rows.
+const ROW_PICKS: &[&str] = &["find", "findLast", "at"];
+const ROW_COPIES: &[&str] = &["filter", "slice", "concat", "flat", "toSorted", "toReversed", "toSpliced", "with"];
 const ARRAY_MUTATORS: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
 /// W-1a (2026-11-29): the methods that change a Map, a Set or a Date in place (and a WeakMap's, a WeakSet's).
 fn builtin_mutators(kind: &str) -> &'static [&'static str] {
@@ -3196,6 +3199,8 @@ pub struct Checker<'a> {
     closure_memo: HashMap<SId, IndexSet<String>>,
     /// W2: the closures a calling method hands an item of a list: the parameter, what it runs over
     item_of: IdMap<(usize, &'a Expr, EId)>,
+    /// W-1a (N5): a closure's parameters that an Array's calling method hands a row of what it runs over (`call_marks`)
+    row_fns: IdMap<(&'static [usize], &'a Expr, EId)>,
     /// MO-6e: what each imported name of a block is, and whether it is given on
     imported_as: HashMap<(EId, String), (String, bool)>,
     /// R-io-3d: a closure among a call's arguments: the one parameter (or all) that may be handed the others
@@ -3769,6 +3774,7 @@ impl<'a> Checker<'a> {
             parts_memo: HashMap::new(),
             closure_memo: HashMap::new(),
             item_of: Default::default(),
+            row_fns: Default::default(),
             imported_as: HashMap::new(),
             handed_of: Default::default(),
             gives_memo: Default::default(),
@@ -8168,6 +8174,22 @@ impl<'a> Checker<'a> {
                 self.fn_srcs.insert(f.id(), args.iter().map(|x| (x, env)).collect());
             }
         }
+        // W-1a (2026-11-29, N5): a closure given to one of an Array's own methods that call it with the rows (`forEach`, `map`,
+        // `find`, … — `reduce`'s second parameter, both of a comparator's) is handed the row itself, as a loop's turn is
+        if let ExprKind::Member { o, p, .. } = &f.k {
+            if DRAFT_CALLBACKS.contains(&p.as_str()) && !self.draft_chain(o, env) {
+                for a in args {
+                    if matches!(a.k, ExprKind::Fn { .. }) {
+                        let ks: &'static [usize] = match p.as_str() {
+                            "reduce" | "reduceRight" => &[1],
+                            "sort" | "toSorted" => &[0, 1],
+                            _ => &[0],
+                        };
+                        self.row_fns.insert(a.id(), (ks, o, env));
+                    }
+                }
+            }
+        }
         // W2 (2026-11-26): a closure given to one of the language's methods that call now is handed an item of what the
         // method runs over (the second parameter of `reduce`'s): its parameter holds what an item holds
         let method: Option<&str> = match &f.k {
@@ -8314,6 +8336,8 @@ impl<'a> Checker<'a> {
                     Field::Kv { key, v } if key == k => Some(v),
                     _ => None,
                 }).is_some_and(|v| self.is_list(v, env, &steps[1..], depth + 1)),
+                // N5: a record read by a computed key, or through `Object.values`: a field of it
+                Some(TStep::Elem) => fields.iter().any(|f| matches!(f, Field::Kv { v, .. } if self.is_list(v, env, &steps[1..], depth + 1))),
                 _ => false,
             },
             ExprKind::Member { o, p, .. } => down(o, env, TStep::Field(p.clone())),
@@ -8330,11 +8354,44 @@ impl<'a> Checker<'a> {
                     Some(own) => steps.is_empty() || (own && args.first().is_some_and(go)),
                     None => false,
                 },
-                ExprKind::Member { o, p, .. } => match p.as_str() {
+                ExprKind::Member { o, p, .. } => {
+                    // N5: `Array.from(xs)`, `Object.values(o)`: a list, of what they were given
+                    if let ExprKind::Id(on) = &o.k {
+                        if crate::names::builtin(on, self.lookup(env, on).is_some()).is_some() {
+                            return args.first().is_some_and(|a| !matches!(a.k, ExprKind::Spread(_)) && ((on == "Array" && p == "from" && args.len() == 1) || (on == "Object" && p == "values")) && (steps.is_empty() || go(a)));
+                        }
+                    }
+                    // N5: the row itself
+                    if ROW_PICKS.contains(&p.as_str()) {
+                        return down(o, env, TStep::Elem);
+                    }
+                    // N5: an item of what `map` answers, where its callback answers a path of the row, or a record spread from it
+                    if p == "map" && matches!(steps.first(), Some(TStep::Elem)) {
+                        if let Some(ExprKind::Fn { params, body, stmts: None, .. }) = args.first().map(|a| &a.k) {
+                            if let Some(p0) = params.first() {
+                                if let Some((cn, cp)) = static_chain(body) {
+                                    if cn == p0 {
+                                        let ss: Vec<TStep> = std::iter::once(TStep::Elem).chain(cp.into_iter().map(TStep::Field)).chain(steps[1..].iter().cloned()).collect();
+                                        return self.is_list(o, env, &ss, depth + 1);
+                                    }
+                                }
+                                return match (&body.k, steps.get(1)) {
+                                    (ExprKind::Rec(fields), Some(TStep::Field(s1))) => {
+                                        fields.iter().any(|x| matches!(x, Field::Spread(s) if matches!(&s.k, ExprKind::Id(n) if n == p0)))
+                                            && !fields.iter().any(|x| matches!(x, Field::Kv { key, .. } if key == s1))
+                                            && self.is_list(o, env, &[&[TStep::Elem][..], &steps[1..]].concat(), depth + 1)
+                                    }
+                                    _ => false,
+                                };
+                            }
+                        }
+                    }
+                    match p.as_str() {
                     "filter" | "slice" | "concat" | "toSorted" | "toReversed" | "toSpliced" => go(o),
                     "map" | "flatMap" => steps.is_empty() && go(o),
                     _ => false,
-                },
+                    }
+                }
                 _ => false,
             },
             ExprKind::Id(n) => {
@@ -8363,6 +8420,13 @@ impl<'a> Checker<'a> {
             return Some(b);
         }
         match &e.k {
+            // N3: `new Date(…)`, the one the language makes (10 SV-7a)
+            ExprKind::Call { f, make: true, .. } => match &f.k {
+                ExprKind::Id(n) if n == "Date" && crate::names::builtin("Date", self.lookup(env, "Date").is_some()).is_some() => Some("Date"),
+                _ => None,
+            },
+            // N3: a field of a record written out (`ev.at`, of `source ev := { at: new Date(0) }`)
+            ExprKind::Member { .. } | ExprKind::Index { .. } => self.made_part(e, env, 0).and_then(|(x, en)| self.builtin_of(x, en, depth + 1)),
             ExprKind::Peek(x) | ExprKind::Latest(x) => self.builtin_of(x, env, depth + 1),
             ExprKind::Id(n) => {
                 let sy = &self.syms[self.lookup(env, n)?];
@@ -8403,6 +8467,47 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+    /// W-1a (2026-11-29, N3): what a path denotes in what its root was first made from, where that is written out — a field
+    /// of a record, an item of a list — through the locals and equations that name it. A root with a type is its type's.
+    fn made_part<'e>(&'e self, e: &'e Expr, env: EId, depth: usize) -> Option<(&'e Expr, EId)> {
+        if depth > 32 {
+            return None;
+        }
+        let path = |x: &Expr| matches!(x.k, ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. });
+        let part = |v: &'e Expr, en: EId| if path(v) { self.made_part(v, en, depth + 1) } else { Some((v, en)) };
+        match &e.k {
+            ExprKind::Id(n) => {
+                let sy = &self.syms[self.lookup(env, n)?];
+                let (m, men): (&'e Expr, EId) = match sy.made {
+                    Some((x, en, None)) => (x, en),
+                    Some(_) => return None,
+                    None => sy.val?,
+                };
+                part(m, men)
+            }
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => {
+                let (r, renv) = self.made_part(o, env, depth + 1)?;
+                let k = match &e.k {
+                    ExprKind::Member { p, .. } => p.clone(),
+                    ExprKind::Index { i, .. } => lit_key(i)?,
+                    _ => return None,
+                };
+                let v = match &r.k {
+                    ExprKind::Rec(fields) => rec_field(fields, &k)?,
+                    ExprKind::Arr(items) if !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) => {
+                        let n: usize = k.parse().ok()?;
+                        if items.iter().take(n + 1).any(|x| matches!(x.k, ExprKind::Spread(_))) {
+                            return None;
+                        }
+                        items.get(n)?
+                    }
+                    _ => return None,
+                };
+                part(v, renv)
+            }
+            _ => None,
+        }
+    }
     /// W-1a (2026-11-29): `e` is a path of a turn of a loop over a path of a source (`for (const t of todos) { t.tags… }`):
     /// the turn's name, the list as written, and the path below the row (`.tags`) — the place a write of it names.
     fn turn_place(&self, e: &Expr, env: EId) -> Option<(String, String, String)> {
@@ -8432,10 +8537,22 @@ impl<'a> Checker<'a> {
         let ExprKind::Id(ln) = &l.k else { return None };
         (self.lookup(lenv, ln).map(|t| self.syms[t].kind) == Some(SymKind::Source)).then(|| (n.to_string(), show(list)))
     }
+    /// *Rows handed out (2026-11-29, the second review's N5).* `steps`: the path read below `e` (a name, or None where the
+    /// key is computed or a list's). What JavaScript's own row-preserving operations answer is rows of what they were
+    /// given: `find`, `findLast`, `at` answer the row itself; `filter`, `slice`, `concat`, `flat`, `toSorted`, `toReversed`,
+    /// `toSpliced`, `with`, a spread (`[...xs]`, `{ ...o }`), `Array.from(xs)`, `Object.values(o)` and `Object.entries(o)`
+    /// answer a new list or record — the program's own to change — whose items are the state's: one step below the copy is
+    /// a path of it. A list or a record written out is its items' and its fields'.
     fn reactive_place(&self, e: &Expr, env: EId, depth: usize) -> Option<String> {
+        self.reactive_place_at(e, env, depth, &[])
+    }
+    fn reactive_place_at(&self, e: &Expr, env: EId, depth: usize, steps: &[Option<String>]) -> Option<String> {
         if depth > 32 {
             return None;
         }
+        let row = |w: Option<String>| w.map(|w| format!("a row of {}", w.trim_start_matches("a row of ")));
+        let go = |x: &Expr, ss: &[Option<String>]| self.reactive_place_at(x, env, depth + 1, ss);
+        let with = |head: Option<String>| -> Vec<Option<String>> { std::iter::once(head).chain(steps.iter().cloned()).collect() };
         match &e.k {
             ExprKind::Id(n) => {
                 let t = self.lookup(env, n)?;
@@ -8447,9 +8564,10 @@ impl<'a> Checker<'a> {
                     SymKind::Source => Some(format!("the source {n}")),
                     SymKind::Props => Some(format!("a prop of {n}")),
                     SymKind::Eq | SymKind::Value => {
-                        // a row of a view's `for`, or a turn of a loop (W-1a, 2026-11-29): the row itself
+                        // a row of a view's `for`, a turn of a loop (W-1a, 2026-11-29), a row an Array's method hands its
+                        // callback (N5): the row itself
                         if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
-                            return self.reactive_place(list, lenv, depth + 1).map(|w| format!("a row of {}", w.trim_start_matches("a row of ")));
+                            return row(self.reactive_place_at(list, lenv, depth + 1, &with(None)));
                         }
                         if sy.of_fn.is_some_and(|f| self.write_fns.contains_key(&f)) {
                             return Some(format!("the value the write is given ({n})"));
@@ -8460,18 +8578,191 @@ impl<'a> Checker<'a> {
                         let (v, venv) = sy.val?;
                         match (&v.k, sy.kind) {
                             (ExprKind::Fn { .. }, _) => None,
-                            // a local that names a path of reactive state is that state
-                            (ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::Use(_), SymKind::Value) => self.reactive_place(v, venv, depth + 1),
-                            (_, SymKind::Eq) => Some(format!("the equation {n}")),
-                            _ => None,
+                            // a local that names a path of reactive state is that state; one bound to a row `find`
+                            // answered, or to a copy of a list, as that is
+                            (_, SymKind::Value) => self.reactive_place_at(v, venv, depth + 1, steps),
+                            _ => Some(format!("the equation {n}")),
                         }
                     }
                     _ => None,
                 }
             }
-            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => self.reactive_place(o, env, depth + 1),
+            ExprKind::Member { o, p, .. } => go(o, &with(Some(p.clone()))),
+            ExprKind::Index { o, i, .. } => go(o, &with(lit_key(i))),
             ExprKind::Use(n) => Some(format!("the provision {n}")),
+            ExprKind::Peek(x) | ExprKind::Latest(x) => go(x, steps),
+            ExprKind::If { t, f, .. } => go(t, steps).or_else(|| go(f, steps)),
+            ExprKind::Bin { op, l, r } => match op.as_str() {
+                "??" | "||" => go(l, steps).or_else(|| go(r, steps)),
+                "&&" => go(r, steps),
+                _ => None,
+            },
+            ExprKind::Arr(items) => {
+                // (the list itself is new)
+                if steps.is_empty() {
+                    return None;
+                }
+                items.iter().find_map(|x| match &x.k {
+                    ExprKind::Spread(s) => row(go(s, steps)),
+                    _ => go(x, &steps[1..]),
+                })
+            }
+            ExprKind::Rec(fields) => {
+                if steps.is_empty() {
+                    return None;
+                }
+                let k = steps[0].as_deref();
+                let last_spread = fields.iter().rposition(|f| matches!(f, Field::Spread(_)));
+                let own = k.and_then(|k| fields.iter().rposition(|f| matches!(f, Field::Kv { key, .. } if key == k)));
+                if let Some(oi) = own {
+                    if last_spread.is_none_or(|ls| oi > ls) {
+                        if let Field::Kv { v, .. } = &fields[oi] {
+                            return go(v, &steps[1..]);
+                        }
+                    }
+                }
+                fields.iter().enumerate().find_map(|(i, f)| match f {
+                    Field::Spread(s) => go(s, steps),
+                    Field::Kv { v, .. } if k.is_none() || Some(i) == own => go(v, &steps[1..]),
+                    _ => None,
+                })
+            }
+            ExprKind::Call { f, args, .. } => {
+                let ExprKind::Member { o, p: m, .. } = &f.k else { return None };
+                // SV-7a: a built-in's static that hands the rows out
+                if let ExprKind::Id(on) = &o.k {
+                    if crate::names::builtin(on, self.lookup(env, on).is_some()).is_some() {
+                        let a = args.first()?;
+                        if matches!(a.k, ExprKind::Spread(_)) || steps.is_empty() {
+                            return None;
+                        }
+                        if (on == "Array" && m == "from" && args.len() == 1) || (on == "Object" && m == "values") {
+                            return row(go(a, steps));
+                        }
+                        if on == "Object" && m == "entries" {
+                            return if steps.len() > 1 { row(go(a, &steps[1..])) } else { None };
+                        }
+                        return None;
+                    }
+                }
+                if ROW_PICKS.contains(&m.as_str()) {
+                    return row(go(o, &with(None)));
+                }
+                if ROW_COPIES.contains(&m.as_str()) {
+                    if steps.is_empty() {
+                        return None;
+                    }
+                    let more: &[Expr] = if m == "concat" { args } else { &[] };
+                    return std::iter::once(&**o).chain(more.iter()).find_map(|x| {
+                        row(go(
+                            match &x.k {
+                                ExprKind::Spread(s) => s,
+                                _ => x,
+                            },
+                            steps,
+                        ))
+                    });
+                }
+                // `xs.map((t) => t)`, `xs.map((t) => t.tags)`, `xs.map((t) => ({ ...t }))`: an item of what `map` answers, where
+                // its callback answers a path of the row it is handed, or a record spread from it
+                if m == "map" && !steps.is_empty() {
+                    if let Some(ExprKind::Fn { params, body, stmts: None, .. }) = args.first().map(|a| &a.k) {
+                        if let Some(p0) = params.first() {
+                            if let Some((cn, cp)) = static_chain(body) {
+                                if cn == p0 {
+                                    let ss: Vec<Option<String>> = std::iter::once(None).chain(cp.into_iter().map(Some)).chain(steps[1..].iter().cloned()).collect();
+                                    return row(go(o, &ss));
+                                }
+                            }
+                            if let ExprKind::Rec(fields) = &body.k {
+                                if steps.len() > 1 && fields.iter().any(|x| matches!(x, Field::Spread(s) if matches!(&s.k, ExprKind::Id(n) if n == p0))) && !fields.iter().any(|x| matches!(x, Field::Kv { key, .. } if Some(key) == steps[1].as_ref())) {
+                                    let ss: Vec<Option<String>> = std::iter::once(None).chain(steps[1..].iter().cloned()).collect();
+                                    return row(go(o, &ss));
+                                }
+                            }
+                        }
+                    }
+                }
+                None
+            }
             _ => None,
+        }
+    }
+    /// W-1a (2026-11-29, N5): nothing says what `e` is, and it is a path of a source — its type is not written, or is
+    /// `any` or `unknown` there, and its first value is not written out there (what a JS call answered: `JSON.parse(…)`,
+    /// an `await`). An Array's mutating method (or a Date's) called on it is refused as on a list: a source holds data,
+    /// which only a write changes, and a JS object with a method of that name is an equation's to name.
+    fn unsaid(&self, e: &Expr, env: EId, steps: &[TStep], depth: usize) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        let down = |x: &Expr, en: EId, s: TStep| self.unsaid(x, en, &[&[s][..], steps].concat(), depth + 1);
+        let any = |t: &str| matches!(ty_clean(t), "any" | "unknown");
+        match &e.k {
+            ExprKind::Member { o, p, .. } => down(o, env, TStep::Field(p.clone())),
+            ExprKind::Index { o, i, .. } => match (&i.k, lit_key(i)) {
+                (ExprKind::Lit(Lit::Num(_)), _) | (_, None) => down(o, env, TStep::Elem),
+                (_, Some(k)) => down(o, env, TStep::Field(k)),
+            },
+            ExprKind::Peek(x) | ExprKind::Latest(x) => self.unsaid(x, env, steps, depth + 1),
+            ExprKind::Call { f, .. } => match &f.k {
+                ExprKind::Member { o, p, .. } if ROW_PICKS.contains(&p.as_str()) => down(o, env, TStep::Elem),
+                ExprKind::Member { o, p, .. } if ROW_COPIES.contains(&p.as_str()) => self.unsaid(o, env, steps, depth + 1),
+                _ => false,
+            },
+            ExprKind::Id(n) => {
+                let Some(s) = self.lookup(env, n) else { return false };
+                let sy = &self.syms[s];
+                if sy.foreign.is_some() || sy.ret_ty.is_some() || sy.js_draft {
+                    return false;
+                }
+                if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
+                    return down(list, lenv, TStep::Elem);
+                }
+                if sy.kind == SymKind::Value {
+                    return sy.val.is_some_and(|(x, en)| self.unsaid(x, en, steps, depth + 1));
+                }
+                if sy.kind != SymKind::Source {
+                    return false;
+                }
+                let Some((mx, _, ty)) = sy.made else { return false };
+                let al = |t: String| self.opts.types.get(t.trim()).cloned().unwrap_or(t);
+                if let Some(ty) = ty {
+                    let mut t = ty.to_string();
+                    for st in steps {
+                        t = al(t);
+                        if any(&t) {
+                            return true;
+                        }
+                        match ty_step(&t, st) {
+                            Some(n) => t = n,
+                            None => return false,
+                        }
+                    }
+                    return any(&al(t));
+                }
+                let mut x = mx;
+                for st in steps {
+                    match (&x.k, st) {
+                        (ExprKind::Rec(fields), TStep::Field(k)) => match rec_field(fields, k) {
+                            Some(v) => x = v,
+                            None => return false,
+                        },
+                        (ExprKind::Arr(items), TStep::Elem) => {
+                            if items.is_empty() {
+                                return true;
+                            }
+                            if items.iter().any(|i| matches!(i.k, ExprKind::Spread(_))) {
+                                return false;
+                            }
+                            x = &items[0];
+                        }
+                        _ => break,
+                    }
+                }
+                matches!(x.k, ExprKind::Call { make: false, .. } | ExprKind::Await { .. } | ExprKind::Catch { .. })
+            }
+            _ => false,
         }
     }
     /// MO-10b: a function field whose declared type answers nothing — `() => void`, or a promise of nothing — read off
@@ -10056,23 +10347,28 @@ impl<'a> Checker<'a> {
                 // `rows.push(x)` changes the array every reader holds and tells none of them
                 if let ExprKind::Member { o, p, .. } = &f.k {
                     if ARRAY_MUTATORS.contains(&p.as_str()) && !self.draft_chain(o, env) {
-                        if let Some(what) = self.is_list(o, env, &[], 0).then(|| self.reactive_place(o, env, 0)).flatten() {
+                        let list = self.is_list(o, env, &[], 0);
+                        let what = if list || self.unsaid(o, env, &[], 0) { self.reactive_place(o, env, 0) } else { None };
+                        let upd = match p.as_str() {
+                            "push" => "[...v, x]",
+                            "unshift" => "[x, ...v]",
+                            "pop" => "v.slice(0, -1)",
+                            "shift" => "v.slice(1)",
+                            "sort" => "v.toSorted(…)",
+                            "reverse" => "v.toReversed()",
+                            "splice" => "v.toSpliced(…)",
+                            _ => "…",
+                        };
+                        if let Some(what) = what.as_ref().filter(|_| !list) {
+                            self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) would change {what} in place: nothing says what {} is (no type is written for it, or `any`, and its first value is what JavaScript answered), and `{p}` is the Array method that changes a list where it stands — a source holds data, which a write (`:=`) changes and tells its readers of: write the new value, `{} := v => {upd}`, in the block that declares the source (and type the source: `source x: T := …`). A JavaScript object with a method of this name is named by an equation (`x = make()`), not held in a source", show(f), show(o), show(o)));
+                        } else if let Some(what) = what {
                             let turn = self.turn_place(o, env);
                             let fix = match p.as_str() {
                                 _ if turn.is_some() => {
                                     let (name, list, rest) = turn.unwrap();
-                                    let upd = match p.as_str() {
-                                        "push" => "[...v, x]",
-                                        "unshift" => "[x, ...v]",
-                                        "pop" => "v.slice(0, -1)",
-                                        "shift" => "v.slice(1)",
-                                        "sort" => "v.toSorted(…)",
-                                        "reverse" => "v.toReversed()",
-                                        "splice" => "v.toSpliced(…)",
-                                        _ => "…",
-                                    };
                                     format!("{name} is a turn of a loop over {list}: the row itself, not a copy — write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{rest} := v => {upd}`, in the block that declares the source (or through an action it exports)")
                                 }
+                                _ if what.starts_with("a row of ") => format!("{} is the row itself (what `find` and `at` answer, what a method's callback is handed, and what a copy of the list — a spread, `filter`, `slice`, `Array.from`, `Object.values` — still holds), not a copy: write it at the row's place, `let i = xs.findIndex(…); xs[i].field := v => {upd}` (W-6: an updater of a path), in the block that declares the source (or through an action it exports)", show(o)),
                                 "sort" => format!("`{}.toSorted(…)` gives a sorted copy", show(o)),
                                 "reverse" => format!("`{}.toReversed()` gives a reversed copy", show(o)),
                                 "splice" => format!("`{}.toSpliced(…)` gives a changed copy", show(o)),
@@ -10086,7 +10382,7 @@ impl<'a> Checker<'a> {
                 // from JavaScript, typed) is changed by its methods behind every reader — Solid's store wraps records and
                 // arrays, not them (`isWrappable`). A draft's path has no type the checker reads (a library's draft is its T)
                 if let ExprKind::Member { o, p, .. } = &f.k {
-                    if let Some(b) = self.builtin_of(o, env, 0).filter(|b| builtin_mutators(b).contains(&p.as_str())) {
+                    if let Some(b) = self.builtin_of(o, env, 0).or_else(|| (builtin_mutators("Date").contains(&p.as_str()) && self.unsaid(o, env, &[], 0)).then_some("Date")).filter(|b| builtin_mutators(b).contains(&p.as_str())) {
                         if let Some(what) = self.reactive_place(o, env, 0) {
                             self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: a {b} is changed by its methods, which tell no reader — Solid tracks a store's records and arrays, not what is inside a {b} — write a new value (`x := copied(x, …)`, from a JS fn that answers a new {b}), or hold it as a list or a record", show(f)));
                         }
@@ -10275,9 +10571,13 @@ impl<'a> Checker<'a> {
                 let inner = self.env(Some(env), region);
                 let drafts = self.draft_fns.get(&(e.id())).cloned().unwrap_or_default();
                 let srcs = self.fn_srcs.get(&(e.id())).cloned().unwrap_or_default();
+                let rows = if self.draft_fns.contains_key(&(e.id())) { None } else { self.row_fns.get(&(e.id())).copied() };
                 for (j, p) in params.iter().enumerate() {
                     self.set_value(inner, p, self.line);
                     let s = self.envs[inner].vars[p.as_str()];
+                    if let Some((_, over, oenv)) = rows.filter(|r| r.0.contains(&j)) {
+                        self.syms[s].turn_of = Some((over, oenv)); // W-1a (N5): a row of what the method runs over
+                    }
                     // MO-10k: what the parameter may be given
                     self.syms[s].srcs = srcs.clone();
                     self.syms[s].of_fn = Some(e.id());

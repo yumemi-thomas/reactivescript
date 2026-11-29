@@ -37,6 +37,9 @@ const plainMethod = (m: string) => DRAFT_METHODS.has(m) || DRAFT_CALLBACKS.has(m
 /** W-1a: what a mutating method's change is, written as an updater of the array (`v => …`). */
 const UPDATED: Record<string, string> = { push: "[...v, x]", unshift: "[x, ...v]", pop: "v.slice(0, -1)", shift: "v.slice(1)", sort: "v.toSorted(…)", reverse: "v.toReversed()", splice: "v.toSpliced(…)" };
 const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"]);
+/** W-1a (2026-11-29, N5): an Array's methods that answer a row of it, and those that answer a new list of its rows. */
+const ROW_PICKS = new Set(["find", "findLast", "at"]);
+const ROW_COPIES = new Set(["filter", "slice", "concat", "flat", "toSorted", "toReversed", "toSpliced", "with"]);
 /** W-1a: an Array's methods that change it in place. */
 const ARRAY_MUTATORS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"]);
 /** W-1a (2026-11-29): the methods that change a Map, a Set or a Date in place (and a WeakMap's, a WeakSet's). */
@@ -3075,6 +3078,9 @@ class Checker {
     }
     // MO-10k: a closure written among a call's arguments may be handed any of the others, or what it is called on; one
     // called where it is written, its arguments
+    // W-1a (2026-11-29, N5): a closure given to one of an Array's own methods that call it with the rows (`forEach`, `map`,
+    // `find`, … — `reduce`'s second parameter, both of a comparator's) is handed the row itself, as a loop's turn is
+    if (f.k === "member" && DRAFT_CALLBACKS.has(f.p) && !this.draftChain(f.o, env)) for (const a of args) if (a.k === "fn") this.rowFns.set(a, { ks: f.p === "reduce" || f.p === "reduceRight" ? [1] : f.p === "sort" || f.p === "toSorted" ? [0, 1] : [0], e: f.o, env });
     const recv = f.k === "member" || f.k === "index" ? [f.o] : [];
     args.forEach((a, i) => { if (a.k === "fn") this.fnSrcs.set(a, [...recv, ...args.filter((_, j) => j !== i)].map(x => ({ e: x, env }))); });
     if (f.k === "fn") this.fnSrcs.set(f, args.map(x => ({ e: x, env })));
@@ -3090,6 +3096,8 @@ class Checker {
     else if (!this.opaque(f, env) && !(f.k === "member" && plainMethod(f.p))) for (const a of args) if (a.k === "fn" && !a.stmts) this.handedOf.set(a, { srcs: [...recv, ...args.filter(x => x !== a)].map(x => ({ e: x, env })) });
   }
   private handedOf = new Map<Expr, { only?: number; srcs: { e: Expr; env: Env }[] }>();
+  /** W-1a (N5): a closure's parameters that an Array's calling method hands a row of what it runs over (`callMarks`) */
+  private rowFns = new Map<Expr, { ks: number[]; e: Expr; env: Env }>();
   /** W2: a closure's parameter that a calling method hands an item of a list (`callMarks`) */
   private itemOf = new Map<Expr, { k: number; e: Expr; env: Env }>();
   /** MO-10i: the closures being walked (ids, innermost last) — a library's draft is its callback's alone */
@@ -3211,7 +3219,7 @@ class Checker {
     if (typed(this.declTy(e, env))) return true;
     switch (e.k) {
       case "arr": return !steps.length || (steps[0] === "elem" && e.items.length > 0 && e.items.every(x => x.k === "spread" ? go(x.e) : go(x, env, steps.slice(1))));
-      case "rec": { const s = steps[0]; const f = s !== undefined && typeof s === "object" ? e.fields.findLast(f => !("spread" in f) && f.key === s.field) : undefined; return !!f && !("spread" in f) && go(f.v, env, steps.slice(1)); }
+      case "rec": { const s = steps[0]; if (s === "elem") return e.fields.some(f => !("spread" in f) && go(f.v, env, steps.slice(1)));   /* N5: a record read by a computed key, or through `Object.values`: a field of it */ const f = s !== undefined && typeof s === "object" ? e.fields.findLast(f => !("spread" in f) && f.key === s.field) : undefined; return !!f && !("spread" in f) && go(f.v, env, steps.slice(1)); }
       case "member": return go(e.o, env, [{ field: e.p }, ...steps]);
       case "index": { const k = litKey(e.i); return go(e.o, env, [k === undefined || (e.i.k === "lit" && typeof e.i.v === "number") ? "elem" : { field: k }, ...steps]); }
       case "if": return go(e.t) && go(e.f);
@@ -3220,6 +3228,13 @@ class Checker {
       case "pre": return go({ k: "id", name: e.name });
       case "call":
         { const l = e.f.k === "id" ? listOf(e.f.name, env.lookup(e.f.name)) : undefined; if (l) return !steps.length || (l === "argument" && !!e.args[0] && go(e.args[0])); }
+        if (e.f.k === "member" && e.f.o.k === "id" && builtin(e.f.o.name, env.lookup(e.f.o.name))) { const a = e.args[0]; return !!a && a.k !== "spread" && ((e.f.o.name === "Array" && e.f.p === "from" && e.args.length === 1) || (e.f.o.name === "Object" && e.f.p === "values")) && (!steps.length || go(a)); }   // N5: `Array.from(xs)`, `Object.values(o)`: a list, of what they were given
+        if (e.f.k === "member" && ROW_PICKS.has(e.f.p)) return go(e.f.o, env, ["elem", ...steps]);   // N5: the row itself
+        if (e.f.k === "member" && e.f.p === "map" && steps[0] === "elem" && e.args[0]?.k === "fn" && !e.args[0].stmts && e.args[0].params.length) {   // N5: an item of what `map` answers, where its callback answers a path of the row, or a record spread from it
+          const f = e.args[0], c = staticChain(f.body), s1 = steps[1];
+          if (c && c.name === f.params[0]) return go(e.f.o, env, ["elem", ...c.path.map((p): TStep => ({ field: p })), ...steps.slice(1)]);
+          return f.body.k === "rec" && s1 !== undefined && typeof s1 === "object" && f.body.fields.some(x => "spread" in x && x.spread.k === "id" && x.spread.name === f.params[0]) && !f.body.fields.some(x => !("spread" in x) && x.key === s1.field) && go(e.f.o, env, ["elem", ...steps.slice(1)]);
+        }
         if (e.f.k !== "member" || !["filter", "slice", "concat", "toSorted", "toReversed", "toSpliced", "map", "flatMap"].includes(e.f.p)) return false;
         return e.f.p === "map" || e.f.p === "flatMap" ? !steps.length && go(e.f.o, env, []) : go(e.f.o);
       case "id": {
@@ -3236,12 +3251,25 @@ class Checker {
   private builtinOf(e: Expr, env: Env, depth = 0): string | undefined {
     if (depth > 32) return undefined;
     const t = this.declTy(e, env); const b = t === undefined ? undefined : tyBuiltin(t); if (b) return b;
+    if (e.k === "call" && e.make && e.f.k === "id" && e.f.name === "Date" && builtin("Date", env.lookup("Date"))) return "Date";   // N3: `new Date(…)`, the one the language makes (10 SV-7a)
+    if (e.k === "member" || e.k === "index") { const p = this.madePart(e, env); return p ? this.builtinOf(p.e, p.env, depth + 1) : undefined; }   // N3: a field of a record written out (`ev.at`, of `source ev := { at: new Date(0) }`)
     if (e.k === "peek" || e.k === "latest") return this.builtinOf(e.e, env, depth + 1);
     if (e.k !== "id") return undefined;
     const sy = env.lookup(e.name); if (!sy) return undefined;
     if (sy.made) { const m = sy.made.ty === undefined ? undefined : tyBuiltin(sy.made.ty); return m ?? this.builtinOf(sy.made.e, sy.made.env, depth + 1); }
     if (sy.turnOf) { const lt = this.writtenTy(sy.turnOf.e, sy.turnOf.env); const et = lt === undefined ? undefined : tyStep(this.types.get(lt.trim()) ?? lt, "elem"); return et === undefined ? undefined : tyBuiltin(this.types.get(et.trim()) ?? et); }   // a turn of a loop over a list of them
     return sy.val ? this.builtinOf(sy.val.e, sy.val.env, depth + 1) : undefined;
+  }
+  /** W-1a (2026-11-29, N3): what a path denotes in what its root was first made from, where that is written out — a field
+   *  of a record, an item of a list — through the locals and equations that name it. A root with a type is its type's. */
+  private madePart(e: Expr, env: Env, depth = 0): { e: Expr; env: Env } | undefined {
+    if (depth > 32) return undefined;
+    const path = (x: Expr) => x.k === "id" || x.k === "member" || x.k === "index";
+    if (e.k === "id") { const sy = env.lookup(e.name); const m = sy?.made ? (sy.made.ty === undefined ? sy.made : undefined) : sy?.val; return m ? (path(m.e) ? this.madePart(m.e, m.env, depth + 1) : { e: m.e, env: m.env }) : undefined; }
+    if (e.k !== "member" && e.k !== "index") return undefined;
+    const r = this.madePart(e.o, env, depth + 1), k = e.k === "member" ? e.p : litKey(e.i); if (!r || k === undefined) return undefined;
+    const v = r.e.k === "rec" ? recField(r.e.fields, k) : r.e.k === "arr" && /^\d+$/.test(k) && !r.e.items.slice(0, Number(k) + 1).some(x => x.k === "spread") ? r.e.items[Number(k)] : undefined;
+    return v ? (path(v) ? this.madePart(v, r.env, depth + 1) : { e: v, env: r.env }) : undefined;
   }
   /** W-1a (2026-11-29): `e` is a path of a turn of a loop over a path of a source (`for (const t of todos) { t.tags… }`):
    *  the turn's name, the list as written, and the path below the row (`.tags`) — the place a write of it names. */
@@ -3268,23 +3296,103 @@ class Checker {
     const row = sy.rowOf ?? sy.turnOf; if (row) return step(this.writtenTy(row.e, row.env, depth + 1), "elem");
     return undefined;
   }
-  private reactivePlace(e: Expr, env: Env, depth = 0): string | undefined {
+  /** *Rows handed out (2026-11-29, the second review's N5).* `steps`: the path read below `e` (a name, or null where the
+   *  key is computed or a list's). What JavaScript's own row-preserving operations answer is rows of what they were
+   *  given: `find`, `findLast`, `at` answer the row itself; `filter`, `slice`, `concat`, `flat`, `toSorted`,
+   *  `toReversed`, `toSpliced`, `with`, a spread (`[...xs]`, `{ ...o }`), `Array.from(xs)`, `Object.values(o)` and
+   *  `Object.entries(o)` answer a new list or record — the program's own to change — whose items are the state's:
+   *  one step below the copy is a path of it. A list or a record written out is its items' and its fields'. */
+  private reactivePlace(e: Expr, env: Env, depth = 0, steps: (string | null)[] = []): string | undefined {
     if (depth > 32) return undefined;
-    if (e.k === "member" || e.k === "index") return this.reactivePlace(e.o, env, depth + 1);
-    if (e.k === "use") return `the provision ${e.name}`;
-    if (e.k !== "id") return undefined;
+    const go = (x: Expr, ss = steps, en = env) => this.reactivePlace(x, en, depth + 1, ss);
+    const row = (w: string | undefined) => w === undefined ? undefined : `a row of ${w.replace(/^(a row of )+/, "")}`;
+    switch (e.k) {
+      case "member": return go(e.o, [e.p, ...steps]);
+      case "index": return go(e.o, [litKey(e.i) ?? null, ...steps]);
+      case "use": return `the provision ${e.name}`;
+      case "peek": case "latest": return go(e.e);
+      case "if": return go(e.t) ?? go(e.f);
+      case "bin": return e.op === "??" || e.op === "||" ? go(e.l) ?? go(e.r) : e.op === "&&" ? go(e.r) : undefined;
+      case "arr": {
+        if (!steps.length) return undefined;                                               // the list itself is new
+        for (const x of e.items) { const w = x.k === "spread" ? row(go(x.e)) : go(x, steps.slice(1)); if (w !== undefined) return w; }
+        return undefined;
+      }
+      case "rec": {
+        if (!steps.length) return undefined;
+        const k = steps[0], own = k === null ? undefined : e.fields.findLast(f => !("spread" in f) && f.key === k);
+        if (own && !("spread" in own) && e.fields.indexOf(own) > e.fields.findLastIndex(f => "spread" in f)) return go(own.v, steps.slice(1));
+        for (const f of e.fields) { const w = "spread" in f ? go(f.spread) : k === null || f === own ? go(f.v, steps.slice(1)) : undefined; if (w !== undefined) return w; }
+        return undefined;
+      }
+      case "call": {
+        if (e.f.k !== "member") return undefined;
+        const m = e.f.p, o = e.f.o;
+        if (o.k === "id" && builtin(o.name, env.lookup(o.name))) {                        // SV-7a: a built-in's static that hands the rows out
+          const a = e.args[0]; if (!a || a.k === "spread" || !steps.length) return undefined;
+          if ((o.name === "Array" && m === "from" && e.args.length === 1) || (o.name === "Object" && m === "values")) return row(go(a));
+          if (o.name === "Object" && m === "entries") return steps.length > 1 ? row(go(a, steps.slice(1))) : undefined;
+          return undefined;
+        }
+        if (ROW_PICKS.has(m)) return row(go(o, [null, ...steps]));
+        if (ROW_COPIES.has(m)) { if (!steps.length) return undefined; for (const x of [o, ...(m === "concat" ? e.args : [])]) { const w = row(go(x.k === "spread" ? x.e : x)); if (w !== undefined) return w; } return undefined; }
+        // `xs.map((t) => t)`, `xs.map((t) => t.tags)`, `xs.map((t) => ({ ...t }))`: an item of what `map` answers, where its callback
+        // answers a path of the row it is handed, or a record spread from it
+        if (m === "map" && steps.length && e.args[0]?.k === "fn" && !e.args[0].stmts && e.args[0].params.length) {
+          const f = e.args[0], c = staticChain(f.body);
+          if (c && c.name === f.params[0]) return row(go(o, [null, ...c.path, ...steps.slice(1)]));
+          if (f.body.k === "rec" && steps.length > 1 && f.body.fields.some(x => "spread" in x && x.spread.k === "id" && x.spread.name === f.params[0]) && !f.body.fields.some(x => !("spread" in x) && x.key === steps[1])) return row(go(o, [null, ...steps.slice(1)]));
+        }
+        return undefined;
+      }
+      case "id": break;
+      default: return undefined;
+    }
     const sy = env.lookup(e.name); if (!sy || sy.foreign !== undefined || sy.retTy !== undefined || sy.jsDraft) return undefined;
     if (sy.kind === "source") return `the source ${e.name}`;
     if (sy.kind === "props") return `a prop of ${e.name}`;
     if (sy.kind !== "eq" && sy.kind !== "value") return undefined;
-    const row = sy.rowOf ?? sy.turnOf;   // a row of a view's `for`, or a turn of a loop (W-1a, 2026-11-29): the row itself
-    if (row) { const w = this.reactivePlace(row.e, row.env, depth + 1); return w === undefined ? undefined : `a row of ${w.replace(/^(a row of )+/, "")}`; }
+    const turn = sy.rowOf ?? sy.turnOf;   // a row of a view's `for`, a turn of a loop (W-1a, 2026-11-29), a row an Array's method hands its callback (N5): the row itself
+    if (turn) return row(go(turn.e, [null, ...steps], turn.env));
     if (sy.ofFn && this.writeFns.has(sy.ofFn)) return `the value the write is given (${e.name})`;
     if (sy.handed) return `what the component hands its view (${e.name})`;
     const v = sy.val; if (!v) return undefined;
     if (v.e.k === "fn") return undefined;
-    if (sy.kind === "value") return v.e.k === "id" || v.e.k === "member" || v.e.k === "index" || v.e.k === "use" ? this.reactivePlace(v.e, v.env, depth + 1) : undefined;   // a local that names a path of reactive state is that state
+    if (sy.kind === "value") return go(v.e, steps, v.env);   // a local that names a path of reactive state is that state; one bound to a row `find` answered, or to a copy of a list, as that is
     return `the equation ${e.name}`;
+  }
+  /** W-1a (2026-11-29, N5): nothing says what `e` is, and it is a path of a source — its type is not written, or is
+   *  `any` or `unknown` there, and its first value is not written out there (what a JS call answered: `JSON.parse(…)`,
+   *  an `await`). An Array's mutating method (or a Date's) called on it is refused as on a list: a source holds data,
+   *  which only a write changes, and a JS object with a method of that name is an equation's to name. */
+  private unsaid(e: Expr, env: Env, steps: TStep[] = [], depth = 0): boolean {
+    if (depth > 32) return false;
+    const any = (t: string) => { const c = tyClean(t); return c === "any" || c === "unknown"; };
+    switch (e.k) {
+      case "member": return this.unsaid(e.o, env, [{ field: e.p }, ...steps], depth + 1);
+      case "index": { const k = litKey(e.i); return this.unsaid(e.o, env, [k === undefined || (e.i.k === "lit" && typeof e.i.v === "number") ? "elem" : { field: k }, ...steps], depth + 1); }
+      case "peek": case "latest": return this.unsaid(e.e, env, steps, depth + 1);
+      case "call": return e.f.k === "member" && (ROW_PICKS.has(e.f.p) ? this.unsaid(e.f.o, env, ["elem", ...steps], depth + 1) : ROW_COPIES.has(e.f.p) && this.unsaid(e.f.o, env, steps, depth + 1));
+      case "id": {
+        const sy = env.lookup(e.name); if (!sy || sy.foreign !== undefined || sy.retTy !== undefined || sy.jsDraft) return false;
+        const turn = sy.rowOf ?? sy.turnOf; if (turn) return this.unsaid(turn.e, turn.env, ["elem", ...steps], depth + 1);
+        if (sy.kind === "value") return !!sy.val && this.unsaid(sy.val.e, sy.val.env, steps, depth + 1);
+        if (sy.kind !== "source" || !sy.made) return false;
+        if (sy.made.ty !== undefined) {
+          let t: string | undefined = sy.made.ty;
+          for (const st of steps) { t = this.types.get(t.trim()) ?? t; if (any(t)) return true; t = tyStep(t, st); if (t === undefined) return false; }
+          return any(this.types.get(t.trim()) ?? t);
+        }
+        let x = sy.made.e;
+        for (const st of steps) {
+          if (x.k === "rec" && typeof st === "object") { const v = recField(x.fields, st.field); if (!v) return false; x = v; }
+          else if (x.k === "arr" && st === "elem") { if (!x.items.length) return true; if (x.items.some(i => i.k === "spread")) return false; x = x.items[0]; }
+          else break;
+        }
+        return (x.k === "call" && !x.make) || x.k === "await" || x.k === "catch";
+      }
+      default: return false;
+    }
   }
   /** MO-10b: a function field whose declared type answers nothing — `() => void`, or a promise of nothing — read off a
    *  declared JS result, a component's props or what a context provides: it is called for what it does. */
@@ -3927,11 +4035,13 @@ class Checker {
         // W-1a (2026-11-22): the value of a source, an equation or a prop is changed by a write, never in place:
         // `rows.push(x)` changes the array every reader holds and tells none of them
         if (e.f.k === "member" && ARRAY_MUTATORS.has(e.f.p) && !this.draftChain(e.f.o, env)) {
-          const what = this.isList(e.f.o, env) ? this.reactivePlace(e.f.o, env) : undefined;
-          if (what !== undefined) {
+          const list = this.isList(e.f.o, env), what = list || this.unsaid(e.f.o, env) ? this.reactivePlace(e.f.o, env) : undefined;
+          if (what !== undefined && !list) this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) would change ${what} in place: nothing says what ${show(e.f.o)} is (no type is written for it, or \`any\`, and its first value is what JavaScript answered), and \`${e.f.p}\` is the Array method that changes a list where it stands — a source holds data, which a write (\`:=\`) changes and tells its readers of: write the new value, \`${show(e.f.o)} := v => ${UPDATED[e.f.p] ?? "…"}\`, in the block that declares the source (and type the source: \`source x: T := …\`). A JavaScript object with a method of this name is named by an equation (\`x = make()\`), not held in a source`);
+          else if (what !== undefined) {
             const o = show(e.f.o);
             const turn = this.turnPlace(e.f.o, env);
             const fix = turn ? `${turn.name} is a turn of a loop over ${turn.list}: the row itself, not a copy — write it at the row's place, \`let i = ${turn.list}.findIndex(…); ${turn.list}[i]${turn.rest} := v => ${UPDATED[e.f.p] ?? "…"}\`, in the block that declares the source (or through an action it exports)`
+              : what.startsWith("a row of ") ? `${o} is the row itself (what \`find\` and \`at\` answer, what a method's callback is handed, and what a copy of the list — a spread, \`filter\`, \`slice\`, \`Array.from\`, \`Object.values\` — still holds), not a copy: write it at the row's place, \`let i = xs.findIndex(…); xs[i].field := v => ${UPDATED[e.f.p] ?? "…"}\` (W-6: an updater of a path), in the block that declares the source (or through an action it exports)`
               : e.f.p === "sort" ? `\`${o}.toSorted(…)\` gives a sorted copy` : e.f.p === "reverse" ? `\`${o}.toReversed()\` gives a reversed copy` : e.f.p === "splice" ? `\`${o}.toSpliced(…)\` gives a changed copy` : "write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)";
             this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) changes ${what} in place: the value of a source, an equation or a prop is changed by a write (\`:=\`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; ${fix}`);
           }
@@ -3939,7 +4049,7 @@ class Checker {
         // W-1a (2026-11-29): a Map, a Set or a Date by its declared type (the language has no `new`: such a value comes from
         // JavaScript, typed) is changed by its methods behind every reader — Solid's store wraps records and arrays, not
         // them (`isWrappable`). A draft's path has no type the checker reads (a library's draft is its generic T)
-        if (e.f.k === "member") { const b = this.builtinOf(e.f.o, env); if (b && BUILTIN_MUTATORS[b].includes(e.f.p)) {
+        if (e.f.k === "member") { const b = this.builtinOf(e.f.o, env) ?? (BUILTIN_MUTATORS.Date.includes(e.f.p) && this.unsaid(e.f.o, env) ? "Date" : undefined); if (b && BUILTIN_MUTATORS[b].includes(e.f.p)) {
           const what = this.reactivePlace(e.f.o, env);
           if (what !== undefined) this.err("MUTATION_IN_PLACE", "W-1a", `${show(e.f)}(…) changes ${what} in place: a ${b} is changed by its methods, which tell no reader — Solid tracks a store's records and arrays, not what is inside a ${b} — write a new value (\`x := copied(x, …)\`, from a JS fn that answers a new ${b}), or hold it as a list or a record`);
         } }
@@ -4020,7 +4130,8 @@ class Checker {
       }
       case "fn": {
         const inner = new Env(env, env.region); const drafts = this.draftFns.get(e); const srcs = this.fnSrcs.get(e) ?? [];
-        e.params.forEach((p, j) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line, srcs: [...srcs], ofFn: e, ...(drafts?.includes(j) ? { jsDraft: true, draftFn: this.fnStack[this.fnStack.length - 1] } : {}) }));   // MO-10k: what the parameter may be given; MO-10i
+        const rows = drafts ? undefined : this.rowFns.get(e);
+        e.params.forEach((p, j) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line, srcs: [...srcs], ofFn: e, ...(drafts?.includes(j) ? { jsDraft: true, draftFn: this.fnStack[this.fnStack.length - 1] } : {}), ...(rows?.ks.includes(j) ? { turnOf: { e: rows.e, env: rows.env } } : {}) }));   // MO-10k: what the parameter may be given; MO-10i
         { const it = this.itemOf.get(e); const p = it && e.params[it.k]; if (it && p !== undefined) inner.vars.get(p)!.itemSrc = { e: it.e, env: it.env };   // W2: it holds what an item of the list holds (read once every write is known)
           const h = this.handedOf.get(e); if (h) e.params.forEach((q, j) => { if (!(it && j === it.k) && (h.only === undefined || h.only === j)) inner.vars.get(q)!.mayGet = h.srcs; }); }   // W2: an item of what a calling method runs over
         if (e.stmts) {
