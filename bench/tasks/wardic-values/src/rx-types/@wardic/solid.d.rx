@@ -1,13 +1,15 @@
 //@ for @wardic/solid ^2.0.1
-// As `rx-declare @wardic/solid` drafts them, kept to what the app uses. By hand: `wardic.div` (the draft has `wardic` as
-// a value), the context the provider gives and an element or a value reads, and `pure` on the two primitives.
-export type WardicEnv = import("@wardic/solid").WardicEnv
-export type WardicScaleCorrector = import("@wardic/solid").WardicScaleCorrector
-export type FeaturesProp = import("@wardic/solid").FeaturesProp
+// Wardic: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every type is the
+// package's own, and every export this file does not name is as the draft has it.
+// By hand: the context the provider gives and an element or a value reads; a transform is given its source as an
+// accessor (`ref`); and a cycle is made once, where the component is made (`instantiates`).
+// `wardic.div` is kept as a whole row: the draft has `wardic` as a value (its members are a mapped type over every
+// tag, and no row is drafted for one), and an `extend` row has no row below it to add to. The two types are the ones
+// it names.
+export context wardic
+extend component WardicProvider provides(wardic)
+extend fn createTransform(ref source)
+extend fn createCycle instantiates
+export component wardic.div(props: WardicProps<"div">) uses(wardic)
 export type WardicProps<Tag extends keyof import("@solidjs/web").JSX.IntrinsicElements, C = {  }, P = WardicMotionProps> = import("@wardic/solid").WardicProps<Tag, C, P>
 export type WardicMotionProps = import("@wardic/solid").WardicMotionProps
-export context wardic
-export component WardicProvider(props: { env: WardicEnv; reducedMotion?: import("@wardic/core/ReducedMotion").Config | undefined; appear?: boolean | "explain" | undefined; nonce?: string | undefined; scaleCorrectors?: Readonly<Record<string, WardicScaleCorrector>> | undefined; features?: FeaturesProp | undefined; strict?: boolean | undefined; children?: View }) provides(wardic)
-export fn createTransform<A, B>(ref source: A, fn_: (a: A) => B): ref B
-export fn createCycle<T>(...items: ReadonlyArray<T>): readonly [ref T, (i?: number) => void]
-export component wardic.div(props: WardicProps<"div">) uses(wardic)

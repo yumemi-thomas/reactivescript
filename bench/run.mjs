@@ -28,7 +28,7 @@ import path from "node:path";
 import { runCoverage } from "./coverage.mjs";
 import * as cache from "../scripts/lib/cache.mjs";
 import { heavy } from "../scripts/lib/lock.mjs";
-import { here, ws, given, workspace, stage, loadRef, generate, packageImportSites, shareKeys, reaches, driven, both, rxTsc, edit, Runner, anysWritten, declarations, claimKinds, claimsSaid, compact, draftOf, onEdit, pool, alone, end, longestFirst, prepared, needWords } from "./harness.mjs";
+import { here, ws, given, workspace, stage, shareProbes, loadRef, generate, packageImportSites, shareKeys, reaches, driven, both, rxTsc, edit, Runner, anysWritten, declarations, claimKinds, claimsSaid, compact, draftOf, onEdit, pool, alone, end, longestFirst, prepared, needWords } from "./harness.mjs";
 
 /** The codes of a program that cannot be written: the grammar has no position for it (99, bin U as the parser reports
  *  it, and the habits it names), or a name resolves to nothing. */
@@ -154,6 +154,7 @@ async function runTask(id, entry) {
       } else if (b.verify) {
         // refused by rx-verify: a word of a declaration that only running it can test (`pure` on the server and in a
         // browser's globals, 10 SV-7c), run. `[declaration, what it must say]`
+        if (b.add) shareProbes(dir);   // a declaration the variant adds is run with its package's probe, as one of the task's is
         const c = both(entry, b.spa ?? task.spa, task.host);
         if (c.crate.diagnostics.length || c.ref.diagnostics.length) mark(res.bad, `${b.name} (rx-verify: ${b.verify[1].source})`, false, `not compiled (a checker refuses it, so it is not rx-verify's): ${show(c.crate)} / ${show(c.ref)}`);
         else {

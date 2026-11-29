@@ -118,11 +118,20 @@ function contextsUsed(files, dir) {
       if (spec.startsWith(".")) decl = declBeside(path.resolve(path.dirname(file), spec));
       else { try { decl = lookup(file, spec) ?? undefined; } catch { decl = undefined; } }
       if (!decl || !fs.existsSync(decl)) continue;
+      // the rows as the crate reads them — an `extend` row of a project's declaration as the row it makes (its words
+      // over the draft's row), and an export that file leaves to the declaration below it, there (09 MO-8y); the file's
+      // text alone was read, which saw `export fn … uses(c)` and no `extend fn … uses(c)`: a host derived for an app
+      // whose package declaration holds its words alone provided no context, and was HOST_VIEW_STALE beside the one
+      // derived before
       const uses = new Map(), from = new Map();
-      for (const l of code(fs.readFileSync(decl, "utf8"))) {
-        const c = /^\s*export\s+context\s+([\w$]+)(?:\s+from\s+(["'])(.*?)\2)?/.exec(l); if (c) { from.set(c[1], c[3]); continue; }
-        const r = /^\s*export\s+(?:(?:pure|server|client)\s+)*(?:fn|component)\s+([\w$.]+)/.exec(l); if (!r) continue;
-        const u = [...l.matchAll(/\buses\(([^)]*)\)/g)].flatMap(x => x[1].split(",").map(y => y.trim()).filter(Boolean)); if (u.length) uses.set(r[1], u);
+      for (let at = decl, n = 0; at && n < 4; n++) {
+        let r; try { r = require("./rxc").rows(at); } catch { break; }
+        if (!r || r.error) break;
+        for (const row of r.rows) {
+          if (row.kind === "context") { if (!from.has(row.name)) from.set(row.name, row.facts?.from ?? undefined); continue; }
+          if ((row.kind === "fn" || row.kind === "component") && !uses.has(row.name)) uses.set(row.name, row.facts?.uses ?? []);
+        }
+        at = r.below;
       }
       for (const n of m[1].split(",").map(x => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)) for (const c of uses.get(n) ?? []) {
         if (contexts.has(c)) continue;

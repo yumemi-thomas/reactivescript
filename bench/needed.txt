@@ -1,6 +1,6 @@
 Hand-written words no tool has shown, in the declarations of the tasks and of the coverage entries (bench/needed.mjs): each is the app author's own claim, in the app's own declaration. None is in a generated declaration, which holds only words the code proves.
 
-70 a correct program is refused without (36 pure, 25 instantiates, 5 provides, 3 handler, 1 rejects; by diagnostic: 60 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 3 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE, 1 PARSE, 1 SNAPSHOT_KEPT, 1 IMPORT_ROW_MISMATCH):
+68 a correct program is refused without (35 pure, 24 instantiates, 5 provides, 3 handler, 1 rejects; by diagnostic: 59 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 3 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE, 1 SNAPSHOT_KEPT):
   cover-primitives-analytics/rx-types/@solid-primitives/analytics.d.rx: createAnalytics: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
   cover-primitives-deep/rx-types/@solid-primitives/deep.d.rx: trackDeep: pure — without it: IO_IN_REACTIVE main.rx:7
@@ -14,8 +14,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
   cover-primitives-filesystem/rx-types/@solid-primitives/filesystem.d.rx: makeVirtualFileSystem: pure — without it: IO_IN_REACTIVE main.rx:5
       not proven: it calls .getItem() of a primitive [@solid-primitives/filesystem/dist/adapter-vfs.js:14]
   cover-primitives-flux-store/counter.d.rx: createCounter: instantiates — without it: IO_IN_REACTIVE main.rx:5
-      not proven: no call that needs an owner is made on every path
-  cover-primitives-form/rx-types/@solid-primitives/form.d.rx: createForm: instantiates — without it: PARSE form.d.rx:4, PARSE main.rx:0
       not proven: no call that needs an owner is made on every path
   cover-primitives-input-mask/rx-types/@solid-primitives/input-mask.d.rx: createInputMask: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
@@ -113,8 +111,6 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: a class the module exports, which any importer may change [people.js:9]
   router-provider/src/router.d.rx: AppRouter: provides(router) — without it: CONTEXT_NOT_FOUND host.d.rx:9, CONTEXT_NOT_FOUND host.d.rx:9
       not proven: not read: it loads ../pages.rx?rx-lib, which is not read (bench/.out/ws/tasks/router-provider/src/routes/people.$id.tsx, client dev)
-  router-revalidate/rx-types/@solidjs/router.d.rx: query: pure — without it: IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12, IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12, IMPORT_ROW_MISMATCH api.rx:4, IO_IN_REACTIVE api.rx:7, IO_IN_REACTIVE api.rx:12
-      not proven: it uses Solid's isServerFunction [@solidjs/router/dist/index.js:2005]
   router-revalidate/src/db.d.rx: dbPeople: pure — without it: IO_IN_REACTIVE (app).rx:5, IO_IN_REACTIVE (app).rx:5, IO_IN_REACTIVE (app).rx:5
       not proven: a server fn's row: its code is the server's, and is not read
   router-revalidate/src/db.d.rx: dbPerson: pure — without it: IO_IN_REACTIVE [id].rx:7, IO_IN_REACTIVE [id].rx:7, IO_IN_REACTIVE [id].rx:7
@@ -142,7 +138,19 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
   wardic-motion/rx-types/@wardic/solid.d.rx: ward: instantiates — without it: IO_IN_REACTIVE main.rx:11
       not proven: it is no function written out in the module, under a name nothing writes
 
-3 no program needs (they go):
+4 no correct program needs and a mistake of the task is refused by (4 instantiates; by diagnostic: 4 INSTANTIATION_NOT_BOUND):
+  primitives-sensors/rx-types/@solid-primitives/mouse.d.rx: createMousePosition: instantiates — without it, accepted: INSTANTIATION_NOT_BOUND: a primitive made in a click handler, not where the component is made
+      not proven: no call that needs an owner is made on every path
+  primitives-virtual/rx-types/@solid-primitives/event-listener.d.rx: createEventListener: instantiates — without it, accepted: INSTANTIATION_NOT_BOUND: a listener primitive made in a handler, not where the component is made
+      not proven: no call that needs an owner is made on every path
+  solid-use-primitives/rx-types/solid-use/media-query.d.rx: usePrefersDark: instantiates — without it, accepted: INSTANTIATION_NOT_BOUND: a primitive made in a click handler, not where the component is made
+      not proven: no call that needs an owner is made on every path
+  wardic-values/rx-types/@wardic/solid.d.rx: createCycle: instantiates — without it, accepted: INSTANTIATION_NOT_BOUND: a value made in a handler, not where the component is made
+      not proven: no call that needs an owner is made on every path
+
+4 no program needs (they go):
+  cover-primitives-form/rx-types/@solid-primitives/form.d.rx: createForm: instantiates
+      not proven: no call that needs an owner is made on every path
   cover-solid-codemirror-editor/rx-types/solid-codemirror.d.rx: createCodeMirror: handler(props.onValueChange)
       not proven: not read: it may replace a built-in: the global object goes where it is not followed, and something is written under a name that is computed (bench/.out/ws/node_modules/@codemirror/view/dist/index.js:43)
   router-revalidate/src/db.d.rx: dbPerson: rejects(NotFound)

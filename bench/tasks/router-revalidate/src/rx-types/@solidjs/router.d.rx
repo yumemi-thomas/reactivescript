@@ -1,10 +1,9 @@
 //@ for @solidjs/router ^2.0.1
-// @solidjs/router 2.0 in rows, from rx-declare's draft: the router's context, the hook that reads the matched params, and the data layer.
-export type Params = import("@solidjs/router").Params
+// @solidjs/router 2.0: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
+// type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the router's context, and that the hook that reads the matched params reads it. The data layer is the
+// draft's: `query` wraps a server fn where it is declared (12 SF-1d), and the app says the wrapper is `pure` where it
+// imports it (`import pure { query }`, api.rx — a draft's row lets the import say it, MO-8l; a row here that said it
+// again was a word no program needs).
 export context router
-export fn useParams<T extends Params>(): T uses(router)
-// the data layer: `query` wraps a server fn where it is declared (12 SF-1d: the wrapper is `pure`, called once), and
-// what it answers keeps its own members — `key`, `keyFor(…)` — which `revalidate` takes
-export type CachedFunction<T extends (...args: any) => any> = import("@solidjs/router").CachedFunction<T>
-export pure fn query<T extends (...args: any) => any>(fn_: T, name: string): CachedFunction<T>
-export fn revalidate(key?: string | string[], force?: boolean): void
+extend fn useParams uses(router)

@@ -99,7 +99,7 @@ the refused side first, and rx-verify is run over the drafts of every
 module (`bench/needed.mjs` and spec/archive/generated-words-2026-11-24.md
 say how). A word a person writes is kept apart: one nothing has shown
 stays only where a correct program of the benchmark is refused without it,
-listed in `bench/needed.txt` as that app's own claim.
+or a mistake of its task is accepted without it, listed in `bench/needed.txt` as that app's own claim.
 A library that is not released as the benchmark needs it is used from
 the lockfile all the same, as packed tarballs with the commit they were
 built from (`bench/tasks/router-rx-routes/vendor`): a test that runs

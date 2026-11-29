@@ -221,16 +221,30 @@ runs and how the suite came to be as it is: [archive/HISTORY.md](archive/HISTORY
   classes, never merged: *proven by the generator* (the reading `rx-declare` writes a word from proves it), *held by a
   probe* (a run that fails over a module changed so that the claim is false: rx-verify runs each again that way), and *the
   author's own* (nothing has shown it). The last are hand-written, in the app's own declarations, and stay only where a
-  correct program is refused without them: `bench/needed.txt` lists each with the diagnostic (`bench/needed.mjs`). Until
+  correct program is refused without them, or a mistake of the task is accepted without them (a word no correct program
+  needs is tried against the task's `bad` variants, 2026-11-29: `instantiates` on four primitives is what refuses one
+  made in a handler): `bench/needed.txt` lists each with the diagnostic (`bench/needed.mjs`). Until
   2026-11-24 a claim was one of rx-verify's obligations: an unmarked callback counted, the `pure` of a primitive did not,
   and what a probe showed was not tested.
-- **A package's declaration is read over the draft** (09 MO-8y, 2026-11-29). `query-forward`, `query-mutation` and three
-  coverage entries (`primitives/form`, `primitives/spring`, `ui-sdk/selection`) hold their words alone, as `extend` rows;
-  the other tasks keep the whole rows they had, which are read over the draft as any project's file is. They are kept
-  whole on purpose: an `extend` row needs the draft below it, which exists in an install, and `ref/srcmap` and
-  `ref/mutants` read `bench/tasks/*/src` in place, where there is none — a task whose declarations were `extend` rows is
-  compiled there with its packages undeclared (found by converting fifteen of them: 25 units of srcmap's list "passed",
-  by no longer being read). What every task's declarations come to as words is `bench/seam.mjs`'s third arm.
+- **A package's declaration is read over the draft** (09 MO-8y, 2026-11-29). Every task's declaration of a package
+  (`src/rx-types/<spec>.d.rx`) holds its words alone, as `extend` rows over the draft rx-declare writes below it, with
+  the `export context` rows they name; three coverage entries do (`primitives/form`, `primitives/spring`,
+  `ui-sdk/selection`). A row is kept whole only where an `extend` row cannot say what it adds, and the file says why:
+  `makeEventListener` in `primitives-virtual` (the claim is the row itself — what undoes a call is held to being kept
+  where a person vouches for the row, EF-5a — and it has no word to add), `Toggle` in `ui-sdk-dialog` (a prop's type is
+  narrowed, and an `extend` row writes no type) and `wardic.div` in the two wardic tasks (the draft has no row for it).
+  A file whose rows the draft says word for word is gone (thirteen: the package is then read through its draft alone),
+  and a word a whole row implied is written — `instantiates`, where a person's row said it by a result typed `ref` or
+  `Component` and a draft's row does not (MO-8l). So a task's count of words can rise: an `extend` row names the
+  parameter or the prop its word is on (`(props: { onOpenChange: handler })`: three words, where the whole row cost
+  the one the draft's row lacked).
+- **`ref/srcmap` and `ref/mutants` read the tasks as the benchmark does** (`bench/declared.mjs`). They read
+  `bench/tasks/*/src` and not the staged copies, and in the repository a task's folder has no install above it: a
+  declaration of words had nothing below it there, an `extend` row was refused and the task was compiled with its
+  packages undeclared — which is why fifteen converted tasks were put back on 2026-11-29. Both suites now copy the
+  tasks, link the benchmark's install above the copy and draft each package the tasks import into it (their own
+  drafts: nothing is written into `bench/.out/ws`), and are UNMEASURED without the install or the WebAssembly builds
+  rx-declare reads with.
 - **The seam, measured** (`node bench/seam.mjs [--out file.json] [task …]`): for each task that declares a package by
   hand and needs no build first, the good program under rx-tsc and each one-line mistake under `rxc check`, three ways —
   with its declarations as written, with `rx-types/` taken away (drafts alone), and with each declaration reduced to its

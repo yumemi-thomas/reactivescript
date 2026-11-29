@@ -21,7 +21,7 @@ export default {
     { name: "the list outside its region", edit: ['<Toast.Region><Toast.List class="toasts" /></Toast.Region>', '<Toast.List class="toasts" />'], expect: "CONTEXT_NOT_FOUND" },
     { name: "the app's context provided beside the list, not above it", edit: ["    <Toasts />\n  </Themed>\n", "  </Themed>\n  <Toasts />\n"], expect: "CONTEXT_NOT_FOUND" },
     { name: "a toast whose question can fail, with no errored region above the list", edit: ['errored fallback(e: Offline) { <p class="lost">offline</p> } { <Toast.Region><Toast.List class="toasts" /></Toast.Region> }', '<Toast.Region><Toast.List class="toasts" /></Toast.Region>'], expect: "UNHANDLED_FAILURE" },
-    { name: "the row without the word: a toast under a root of its own reads nothing from above", file: "rx-types/@kobalte/core/toast.d.rx", edit: [" renders(Toast.List)", ""], expect: "CONTEXT_NOT_FOUND" },
+    { name: "the row without the word: a toast under a root of its own reads nothing from above", file: "rx-types/@kobalte/core/toast.d.rx", edit: ["extend fn toaster.show renders(Toast.List)\n", ""], expect: "CONTEXT_NOT_FOUND" },
     { name: "a toast shown while the view computes", edit: ['<p class="last">last toast {shown}</p>', '<p class="last">last toast {toaster.show(Saved)}</p>'], expect: "IO_IN_REACTIVE" },
     { name: "the toasts cleared while the view computes (a method with a row, io)", edit: ['<p class="last">last toast {shown}</p>', '<p class="last">last toast {shown}{toaster.clear()}</p>'], expect: "IO_IN_REACTIVE" },
     { name: "a method called where the handler is given", edit: ["onClick={() => { toaster.clear() }}", "onClick={toaster.clear()}"], expect: "IO_IN_REACTIVE" },

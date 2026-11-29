@@ -470,6 +470,23 @@ check("the draft parses and passes rx-tsc against the module's own types (TY-6)"
   // no entry named: the routes' own imports say what the host must provide
   const bare = declare("--host", "--routes", "src/routeTree.gen.ts");
   check("with no entry, the view provides what the routes' imports are declared to use", /export context router from "\.\/src\/router\.tsx"\nexport default component provides\(router\) nests/.test(bare.stdout), bare.stdout + bare.stderr);
+  // a package a route imports, declared by its words over a draft (09 MO-8y): what an `extend` row says a hook reads
+  {
+    for (const d of ["node_modules/kit", "node_modules/.rx-types", "rx-types"]) fs.mkdirSync(path.join(app, d), { recursive: true });
+    fs.writeFileSync(path.join(app, "node_modules/kit/package.json"), JSON.stringify({ name: "kit", version: "1.0.0", main: "index.js" }));
+    fs.writeFileSync(path.join(app, "node_modules/kit/index.js"), "export const useKit = () => \"k\";\n");
+    fs.writeFileSync(path.join(app, "node_modules/.rx-types/kit.d.rx"), "export fn useKit(): string\n");
+    fs.writeFileSync(path.join(app, "rx-types/kit.d.rx"), "export context kit\nextend fn useKit uses(kit)\n");
+    w("kitpage.rx", "import { useKit } from \"kit\"\nexport default component KitPage() {\n  k = useKit()\n  <h1>{k}</h1>\n}\n");
+    w("kit.json", JSON.stringify([{ file: "./kitpage.rx", path: "/kit" }]));
+    const over = declare("--host", "--routes", "src/kit.json");
+    check("...and what an `extend` row of a package's declaration says a hook reads, over the draft's row (the file's text was read, which has no `export fn … uses(c)`: the view provided nothing)", /export context kit from "kit"\nexport default component provides\(kit\) nests/.test(over.stdout), over.stdout + over.stderr);
+    fs.writeFileSync(path.join(app, "rx-types/kit.d.rx"), "export context kit\nexport fn useKit(): string uses(kit)\n");
+    const whole = declare("--host", "--routes", "src/kit.json");
+    check("...as a row written whole says it", /export context kit from "kit"\nexport default component provides\(kit\) nests/.test(whole.stdout), whole.stdout + whole.stderr);
+    for (const d of ["node_modules/kit", "node_modules/.rx-types", "rx-types"]) fs.rmSync(path.join(app, d), { recursive: true, force: true });
+    for (const f of ["kitpage.rx", "kit.json"]) fs.rmSync(path.join(app, "src", f), { force: true });
+  }
   // a tree in JSON, for a host no reader is written for
   w("routes.json", JSON.stringify([{ file: "./routes/__root.rx", path: "/", children: [{ file: "./pages/about.rx", component: "Team", path: "/team" }] }]));
   const js = declare("--host", "--routes", "src/routes.json");

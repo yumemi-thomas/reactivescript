@@ -1,3 +1,5 @@
 //@ for @solid-primitives/static-store ^1.0.0
-export type StaticStoreSetter<T extends object> = import("@solid-primitives/static-store").StaticStoreSetter<T>
-export pure fn createStaticStore<T extends Record<string, Exclude<unknown, Function>>>(init: T): [T, (...args: Parameters<StaticStoreSetter<T>>) => ReturnType<StaticStoreSetter<T>>]
+// @solid-primitives/static-store: the one word its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: `pure` — it makes a store of what it is given and writes nothing else.
+extend pure fn createStaticStore

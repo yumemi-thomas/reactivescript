@@ -433,7 +433,7 @@ const aloneWith = (browser, args, id, crash, timeout) => new Promise(res => {
 export const compact = o => `{\n${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`;
 /** What rx-verify runs a package's rows with is one file a package (bench/probes/<spec>.probe.mjs), put beside each
  *  declaration of it (`rx-types/<spec>.d.rx`) that has no probe of its own. */
-function shareProbes(dir) {
+export function shareProbes(dir) {
   for (const f of readdirSync(dir, { recursive: true })) {
     const at = f.split(path.sep); const i = at.indexOf("rx-types"); if (i < 0 || !f.endsWith(".d.rx")) continue;
     const probe = path.join(here, "probes", `${at.slice(i + 1).join("/").slice(0, -".d.rx".length)}.probe.mjs`), to = path.join(dir, f.replace(/\.d\.rx$/, ".probe.mjs"));
