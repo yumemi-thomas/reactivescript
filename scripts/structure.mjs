@@ -31,7 +31,7 @@ export const LAYERS = [
   ["check"],                            // 8  the checker, which fills model (08)
   ["devkeys"],                          // 9  development keys (DEV-2)
   ["js"],                               // 10 the lowered module as a tree (CP-1a)
-  ["oxc"],                              // 11 js → oxc_ast::Program (CP-1c)
+  ["oxc", "tsx", "dts"],                // 11 js → oxc_ast::Program (CP-1c); the TSX projection's oxc tree, printed, its positions read back (CP-8c); a .d.rx as TypeScript (TY-4b, TY-6)
   ["emit", "project"],                  // 12 the two back ends: lowering and the TSX projection (CP-1, TY-1)
   ["app", "mapper"],                    // 13 a program for a bundler (CP-4b); the projection as a content mapper serves it (CP-8g)
   ["serve"],                            // 14 the editor's requests (CP-8e)

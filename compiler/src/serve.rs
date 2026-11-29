@@ -302,7 +302,7 @@ pub fn boundary(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value 
     }
     match crate::parse::parse_declarations(&text) {
         Ok(decls) => {
-            let (code, checks, overlay) = crate::project::boundary_checks(&decls, module);
+            let (code, checks, overlay) = crate::dts::boundary_checks(&decls, module);
             let lines = crate::ast::LineIndex::new(&text);
             let mut all: Vec<Value> = checks.iter().map(|(at, row, name)| json!({ "at": at, "line": lines.of(*row), "name": name })).collect();
             // MO-8o: a field of a props' record against the library's type for that prop; `says` is the finding
@@ -532,7 +532,7 @@ pub fn declaration(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Val
         return json!({ "signature": true });
     }
     match crate::parse::parse_declarations(&text) {
-        Ok(decls) => json!({ "code": crate::project::declaration_file(&decls) }),
+        Ok(decls) => json!({ "code": crate::dts::declaration_file(&decls) }),
         Err(e) => json!({ "error": e.0 }),
     }
 }

@@ -5544,10 +5544,10 @@ mod recovering {
         let JsDecl::Comp { props, uses, .. } = &decls[0] else { panic!("a component") };
         assert_eq!(props.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["value", "options", "onPick"]);
         assert_eq!(uses, &["kit".to_string()]);
-        let dts = crate::project::declaration_file(&decls);
+        let dts = crate::dts::declaration_file(&decls);
         assert!(dts.contains("export declare function Picker<Option, G = never>(props: {"), "{dts}");
         assert!(dts.contains("Row: <T extends { id: string }>(props: { row: T; }) => View;"), "{dts}");
-        let (check, _) = crate::project::boundary_file(&decls, "./kit.js");
+        let (check, _) = crate::dts::boundary_file(&decls, "./kit.js");
         assert!(check.contains("type __decl_Picker = <Option, G = never>(props: {"), "{check}");
     }
 
@@ -5557,7 +5557,7 @@ mod recovering {
     fn a_row_with_a_conditional_is_held_as_an_instance() {
         let src = "export pure fn asArray<T>(value: T): (T extends any[] ? T[number] : NonNullable<T>)[]\nexport pure fn pick<const K extends string | number = string>(k: K, f: (x: K extends number ? string : K) => void): void\nexport pure fn same<T extends { id?: string }>(value?: T): T\n";
         let decls = parse_declarations(src).expect("parses");
-        let (check, _) = crate::project::boundary_file(&decls, "./kit.js");
+        let (check, _) = crate::dts::boundary_file(&decls, "./kit.js");
         assert!(check.contains("type __decl_asArray<__Any = unknown> = <T extends __Any>(value: T) => (T extends any[] ? T[number] : NonNullable<T>)[];"), "{check}");
         assert!(check.contains("type __decl_pick<__Any = unknown> = <const K extends (string | number) & __Any>(k: K, f: (x: K extends number ? string : K) => void) => void;"), "{check}");
         assert!(check.contains("type __decl_same = <T extends { id?: string }>(value?: T) => T;"), "{check}");
@@ -5578,10 +5578,10 @@ mod recovering {
         assert_eq!(uses, &["kit".to_string()]);
         let JsDecl::Comp { props, .. } = &decls[2] else { panic!("a component") };
         assert!(props.is_empty());
-        let dts = crate::project::declaration_file(&decls);
+        let dts = crate::dts::declaration_file(&decls);
         assert!(dts.contains("export declare function Picker<Option>(props: { value?: Option; options: Option[]; onPick?: (v: Option) => void; label?: string } & { onPick?: (v: Option) => void; item?: Component; }): View;"), "{dts}");
         assert!(dts.contains("Row: (props: import(\"./kit.js\").RowProps<{ a: \")\" } & { b: 1 }>) => View;"), "{dts}");
-        let (check, _) = crate::project::boundary_file(&decls, "./kit.js");
+        let (check, _) = crate::dts::boundary_file(&decls, "./kit.js");
         assert!(check.contains("type __decl_Picker = <Option>(props: { value?: Option; options: Option[]; onPick?: (v: Option) => void; label?: string } & NoInfer<{ onPick?: (v: Option) => void; item?: Component; }>) => any;"), "{check}");
         assert!(parse_declarations("export component A(props: & { a: string })\n").is_err());
         // a type that begins with a record is a type all the same: the record that closes the props is the last
@@ -5598,7 +5598,7 @@ mod recovering {
         let decls = parse_declarations("export component Group(props: { readonly children?: View; readonly id?: string | undefined; readonly onPick?: handler (v: string) => void; readonly?: boolean; readonly readonly: boolean })\n").expect("parses");
         let JsDecl::Comp { props, .. } = &decls[0] else { panic!("a component") };
         assert_eq!(props.iter().map(|p| (p.name.as_str(), p.optional, p.callback)).collect::<Vec<_>>(), [("children", true, false), ("id", true, false), ("onPick", true, true), ("readonly", true, false), ("readonly", false, false)]);
-        let dts = crate::project::declaration_file(&decls);
+        let dts = crate::dts::declaration_file(&decls);
         assert!(dts.contains("id?: string | undefined;") && dts.contains("onPick?: (v: string) => void;"), "{dts}");
     }
 
@@ -5620,7 +5620,7 @@ mod recovering {
     fn a_props_record_is_held_to_the_props_type() {
         let src = "export component Picker<const Option, G = never, T extends Tag = \"div\", K extends keyof K = any, F extends (a: Option) => void = (a: Option) => void, R extends R[]>(props: import(\"./kit.js\").PickerProps<Option, G, T> & { onPick?: handler (v: Option) => void; item?: Component; slot?: any })\nexport component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n";
         let decls = parse_declarations(src).expect("parses");
-        let (check, checks, overlay) = crate::project::boundary_checks(&decls, "./kit.js");
+        let (check, checks, overlay) = crate::dts::boundary_checks(&decls, "./kit.js");
         let held = "interface Option { readonly __rx_type_parameter: \"Option\"; } type G = never; type T = \"div\"; type K = any; type F = (a: Option) => void; type R = any; ";
         let p = "import(\"./kit.js\").PickerProps<Option, G, T>";
         let lines: Vec<&str> = check.lines().collect();
@@ -5638,7 +5638,7 @@ mod recovering {
         assert!(overlay[1].says.contains("`(v: Option) => void`"), "{}", overlay[1].says);
         // the rows' own checks are as they were: props that are a type alone, or a record alone, have no such line
         assert_eq!(checks.iter().map(|c| (ix.of(c.1), c.2.as_str())).collect::<Vec<_>>(), [(1, "Picker"), (2, "Plain"), (3, "Rec")]);
-        let (plain, _, none) = crate::project::boundary_checks(&parse_declarations("export component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n").expect("parses"), "./kit.js");
+        let (plain, _, none) = crate::dts::boundary_checks(&parse_declarations("export component Plain(props: PlainProps)\nexport component Rec(props: { onPick?: handler () => void })\n").expect("parses"), "./kit.js");
         assert!(none.is_empty() && !plain.contains("__rx_prop"), "{plain}");
     }
 
@@ -5656,9 +5656,9 @@ mod recovering {
         let two = "export fn on(a: number | string): void\nexport fn other(): void\n";
         let decls = parse_declarations(two).expect("parses");
         assert_eq!(decls.iter().map(|d| d.name()).collect::<Vec<_>>(), ["on", "other"]);
-        let dts = crate::project::declaration_file(&decls);
+        let dts = crate::dts::declaration_file(&decls);
         assert_eq!(dts.matches("export declare function on(").count(), 1, "{dts}");
-        let (check, checks) = crate::project::boundary_file(&decls, "./kit.js");
+        let (check, checks) = crate::dts::boundary_file(&decls, "./kit.js");
         assert!(check.contains("const __check_on: __decl_on = __real.on;"), "{check}");
         assert_eq!(checks.iter().map(|c| crate::ast::LineIndex::new(two).of(c.1)).collect::<Vec<_>>(), [1, 2]);
         assert_eq!(checks.iter().map(|c| c.1.text(two)).collect::<Vec<_>>(), ["export fn on(a: number | string): void", "export fn other(): void"]);
@@ -5846,7 +5846,7 @@ mod recovering {
         // a row's methods and siblings are found by name
         let src: String = (0..5_000).map(|i| format!("export const v{i}: number\nexport fn v{i}.go(): void\nexport component K{i}.Row(props: {{}})\n")).collect();
         let (rows, at) = (parse_declarations(&src).expect("parses"), std::time::Instant::now());
-        crate::project::declaration_file(&rows);
+        crate::dts::declaration_file(&rows);
         assert!(at.elapsed().as_secs() < 5, "{:?}", at.elapsed());
     }
 }

@@ -8,6 +8,7 @@ pub mod awaits;
 pub mod check;
 pub mod content;
 pub mod devkeys;
+pub mod dts;
 pub mod emit;
 pub mod infer;
 pub mod js;

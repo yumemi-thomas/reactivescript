@@ -32,6 +32,7 @@
     "check.rs": 14297,
     "content.rs": 163,
     "devkeys.rs": 157,
+    "dts.rs": 389,
     "emit.rs": 3224,
     "infer.rs": 1054,
     "js.rs": 216,
@@ -46,11 +47,12 @@
     "node.rs": 17,
     "oxc.rs": 547,
     "parse.rs": 5702,
-    "project.rs": 1983,
+    "project.rs": 1859,
     "scope.rs": 543,
     "serve.rs": 538,
     "signature.rs": 945,
     "spans.rs": 520,
+    "tsx.rs": 683,
     "wasm.rs": 54
   }
 }

@@ -765,7 +765,7 @@ direction. Lowest first:
 | 8 | `check` | 08 (fills `model`) |
 | 9 | `devkeys` | DEV-2 |
 | 10 | `js` | CP-1a |
-| 11 | `oxc` | CP-1c |
+| 11 | `oxc`, `tsx`, `dts` | CP-1c; CP-8c (the projection's oxc tree, printed, its positions read back); TY-4b, TY-6 (a `.d.rx` as TypeScript) |
 | 12 | `emit`, `project` | CP-1, TY-1 (the two back ends) |
 | 13 | `app` | CP-4b |
 | 14 | `serve` | CP-8e |
