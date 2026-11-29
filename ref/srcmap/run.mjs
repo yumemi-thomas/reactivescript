@@ -323,6 +323,9 @@ function checkProjection(code, rxText, mappings, ranges, unit) {
     // by design: the prelude's names, imported once in the projection's first line from the prelude an editor writes
     // (`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module
     if (id.parent === "ImportSpecifier" && posOf(starts, id.start)[0] === 0 && /^import \* as __ from /.test(code)) { res.bydesign = (res.bydesign ?? 0) + 1; continue; }
+    // …and the entry's mount, `<App />` at its end (MO-1c): unmapped so that what TypeScript says of mounting it (a route
+    // page's component wants the props its router gives) is placed nowhere, and dropped
+    { const [gl0] = posOf(starts, id.start); if (gl0 >= outLines.length - 4 && /^\s*<[A-Z][\w$]*\s*\/>\s*$/.test(outLines[gl0])) { res.bydesign = (res.bydesign ?? 0) + 1; continue; } }
     const a = byteAt(id.start), b = a + Buffer.byteLength(id.name);
     const k = (res.byKind[kind] ??= { ok: 0, exact: 0, missing: 0, wrong: 0, ranged: 0 });
     const [gl, gc] = posOf(starts, id.start);
@@ -461,7 +464,7 @@ for (const line of report) console.log(line);
 const pct = (a, b) => b ? `${(100 * a / b).toFixed(1)}%` : "—";
 const UNIT = { maps: "module × target × build", app: "module × target × build", project: "projected file", store: "module", runtime: "case" };
 for (const [lane, t] of Object.entries(totals)) {
-  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.bydesign ? `; ${t.bydesign} by design (${lane === "maps" || lane === "app" ? "Solid's SSR props hoisting, at no position" : "the prelude's names in the projection's first line"})` : ""}${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
+  console.log(`\n${lane}: ${t.units} checked (${UNIT[lane]}), ${t.errors} not checked (an error); ${t.ids} identifiers: ${t.ok} ok (${pct(t.ok, t.ids)}), ${lane === "maps" || lane === "app" ? `${t.exact} of them also on the name's column, ` : lane === "project" || lane === "store" ? `${t.ranged ?? 0} of them inside a range, ` : ""}${t.wrong} wrong, ${t.missing} missing${t.bydesign ? `; ${t.bydesign} by design (${lane === "maps" || lane === "app" ? "Solid's SSR props hoisting, at no position" : "the prelude's names in the projection's first line, the entry's mount"})` : ""}${t.signatures ? `; ${t.signatures} projections of a .d.rx not measured` : ""}${t.skipped ? `; ${t.skipped} not measured: ref/'s parser (which names the declarations) refuses the module` : ""}`);
   for (const [k, c] of Object.entries(t.byKind).sort((a, b) => (b[1].ok + b[1].wrong + b[1].missing) - (a[1].ok + a[1].wrong + a[1].missing)))
     console.log(`  ${k.padEnd(10)} ${String(c.ok + c.wrong + c.missing).padStart(7)}  ok ${String(c.ok).padStart(7)}  wrong ${String(c.wrong).padStart(6)}  missing ${String(c.missing).padStart(6)}`);
   if (Object.keys(t.causes).length) console.log(`  by cause (README): ${Object.entries(t.causes).sort().map(([c, n]) => `${c} ${n}`).join(", ")}`);

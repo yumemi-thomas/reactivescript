@@ -47,7 +47,9 @@ its lines.
 **Not counted, by design** (each lane's summary says how many): in maps and app, the names Solid's SSR props hoisting
 declares again inside a getter it moves (`const v$x = this[_m$]`: Solid writes them at no position, `ssr/props.rs`, so no
 map of ours can place them); in project and store, the prelude's names imported once in a projection's first line
-(`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module.
+(`import { len } from "./__prelude.ts"`), where the `.rx` imports them from its own prelude module, and the entry's mount
+`<App />` (P2: unmapped on purpose, so that what TypeScript says of mounting a component that wants props — a route page's
+— is placed nowhere and dropped).
 
 ## The lanes
 
@@ -77,8 +79,8 @@ units fail, all listed (2,239 before).
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | maps | 5,010 module × target × build | 151,730 | 150,708 (99.3%) | 60,691 | 514 | 508 | 3,866 |
 | app | 1,494 | 110,645 | 110,212 (99.6%) | 64,616 | 256 | 177 | 2,339 |
-| project | 1,258 projected files (327 `.d.rx` projections not measured) | 47,577 | 47,161 (99.1%; 287 in a range) | — | 0 | 416 | 209 |
-| store | 215 modules (3 not measured: ref/'s parser refuses them) | 24,106 | 24,054 (99.8%; 156 in a range) | — | 0 | 52 | 30 |
+| project | 1,259 projected files (328 `.d.rx` projections not measured) | 46,796 | 46,380 (99.1%; 287 in a range) | — | 0 | 416 | 1,006 |
+| store | 215 modules (3 not measured: ref/'s parser refuses them) | 24,009 | 23,957 (99.8%; 156 in a range) | — | 0 | 52 | 127 |
 | runtime | 9 cases | 9 frames | 9 | — | 0 | 0 | — |
 
 Before the positions work (`03457f88`, the same rule but for what is by design, which counted as missing): maps 100,059
@@ -172,9 +174,10 @@ misplaced); what they leave out:
 - **P1 — a component's closing tag (75 / 4):** `</Root>` is unmapped where `<Root>` is mapped.
 - **P6 — an error type (45 / 6):** `export type NotFound = NotFound$;`.
 - **P0 — other (125 / 13):** `<Select$Listbox />`-style parts, `const shown = __.eq(props.children, true)`.
-- **Fixed (2026-11-29):** P3 (the alias names the source's declared name again, `Code::again`), P2 (the mount's tag is the
-  default component's declared name, MO-1c's view spanned where the component is), P5's re-exports (`export { … } from`),
-  P1 after named render props; P5's prelude names are by design (above). Left: P4 155 / 33, P0 126 / 13, P5 52 (the
+- **Fixed (2026-11-29):** P3 (the alias names the source's declared name again, `Code::again`), P5's re-exports (`export { … } from`),
+  P1 after named render props; P5's prelude names and P2 are by design (above). P2 was mapped onto the default component's name for a while
+  on 2026-11-29 and gave TypeScript's error about mounting a route page's component (it wants the props its router
+  gives) a place in the `.rx`: `rx-tsc`'s `?rx-page` test failed. The mount stays unmapped, so that error is dropped. Left: P4 155 / 33, P0 126 / 13, P5 52 (the
   re-export of a name a plain import binds too, and a JS module's import with no declaration), P6 45 / 6, P1 38.
 
 The runtime cases (`cases/`, each with its `case.json`; `got` on 2026-11-29, after the positions work):

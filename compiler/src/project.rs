@@ -1483,10 +1483,10 @@ impl Proj<'_> {
                     return;
                 }
                 let tag_at = (!sp.is_none() && sp.text(self.src)[1..].starts_with(tag.as_str())).then_some(sp.start as usize + 1);
-                // MO-1c: the mounted view of a module's default component is that component, applied where it is declared:
-                // its tag is the component's name, found in its declaration's text
-                let mount = !sp.is_none() && !sp.text(self.src).starts_with('<');
-                let tag_at = if mount { self.find(tag, sp, sp.start as usize) } else { tag_at };
+                // MO-1c: the mounted view of a module's default component (spanned where the component is) maps nowhere, by
+                // design: what TypeScript says of the mount (a route page's component wants props the router gives it) is
+                // no error of the `.rx`, and an error with no place is dropped
+                let mount = false;
                 let mut a = Code::new();
                 for at in attrs {
                     // 07 §4: a spread, as JSX's

@@ -14,7 +14,7 @@ not done: diagnostics are byte-identical, as asked.
 | stage 1 | `ast::LineIndex` (the line ends 11 CP-8h counts, built once by the parser) is `Program::lines`; no node of the typed tree stores a line. Readers compute it: json.rs (the JSON tree still writes `line`), the checker (`Checker::lines`, per module), the emitter, the projection, the loader, infer.rs, serve.rs |
 | stage 1 | a `.d.rx` row (`JsDecl`, 8 kinds) holds its `Span`, not its line; an import's `(usize, usize)` and a host's `(usize, usize, usize)` offsets are the one `Span` too (the host's tree a second, `tree`) |
 | stage 3 | the lowered module's source map from spans, with columns (below) |
-| projection | the projection maps what it writes again (P1, P2, P3, P5); ref/srcmap holds columns and knows what is unmapped by design |
+| projection | the projection maps what it writes again (P1, P3, P5); ref/srcmap holds columns and knows what is unmapped by design (P2 among it, after a failed attempt below) |
 | records | `scripts/structure.json`, the srcmap list after the rebase onto 40a4eac5 |
 | one parse | an editor's load parses a module once where the strict parse accepts it |
 | containers | a JSX expression container is positioned before what it holds (a quadratic scan in Solid, found by timing) |
@@ -39,7 +39,7 @@ and the emitter's copies stay in their module), and every comparison below would
 **Markup that has no line.** The reference's AST gives text no line; markup a pass makes (the loader's render-prop
 `view`) has none either. So `Markup::line(&lines)` is `None` for text and for `Span::NONE`. The one node that had a line and
 no span — the element a module's default component is shown as (MO-1c), which the parser makes — now has the component's
-span: its line is the component's, as it was, and the projection maps its tag to the component's name (P2).
+span: its line is the component's, as it was. The projection does not map its tag (P2, below).
 
 **A binding's identity.** `scope_facts` keyed a binding `name@line` (MO-10i's draft callbacks, MO-11c's mentions); it is
 `name@offset` now — where the declaration or `let` starts. Two bindings of one name on one line were one key before (a
@@ -83,8 +83,11 @@ application of a `.rx` component (they are the lowering of `if`, `for`, `errored
 held on a line that writes `Select.Root` or imports `Select`.
 
 **The projection.** `type __w_x = typeof x` maps `x` onto the declared name again (`Code::again`: placed by the leaf, so
-names_misplaced, which refuses one name found twice in one node, holds); the entry's mount `<App />` maps its tag onto the
-default component's name; a re-export's names are mapped as its import's; a closing tag after named render props is.
+names_misplaced, which refuses one name found twice in one node, holds); the entry's mount `<App />` stays unmapped — it
+was mapped onto the default component's name at first, and the full CI's `rx-tsc` test of a route page (`?rx-page`)
+failed: TypeScript's error about mounting a component that wants props (the router gives them) then had a place in the
+`.rx` and was reported; unmapped, it is dropped, as before. A re-export's names are mapped as its import's; a closing
+tag after named render props is.
 
 **One parse.** `load_modules_recovering` (what `rxc check` and `rxc serve` read) parsed each module recovering (two
 passes) and `check_past_broken` parsed it again strictly: three parses for a module that parses. The loader parses
@@ -121,12 +124,12 @@ mappings 50,998 → 53,129, all holding.
 |---|---|---|
 | maps (5,010 module × target × build) | 100,059 / 10,797 / 48,340 of 159,196 (62.9%); column 7,062 | 150,711 / 514 / 505 of 151,730 (99.3%); column 60,691; 3,866 by design |
 | app (1,494) | 71,063 / 9,581 / 33,553 of 114,197 (62.2%); column 6,156 | 110,212 / 256 / 177 of 110,645 (99.6%); column 64,616; 2,339 by design |
-| project (1,258 files) | 44,507 / 0 / 3,257 of 47,764 (93.2%) | 47,161 / 0 / 416 of 47,577 (99.1%); 209 by design |
-| store (215 modules) | 22,965 / 0 / 1,177 of 24,142 (95.1%) | 24,054 / 0 / 52 of 24,106 (99.8%); 30 by design |
+| project (1,259 files) | 44,507 / 0 / 3,257 of 47,764 (93.2%) | 46,380 / 0 / 416 of 46,796 (99.1%); 1,006 by design (the prelude's names, the mount) |
+| store (215 modules) | 22,965 / 0 / 1,177 of 24,142 (95.1%) | 23,957 / 0 / 52 of 24,009 (99.8%); 127 by design |
 | runtime (9 cases) | 4 ok, 5 wrong (all F2) | 9 ok |
 
 By cause, maps then app: F1 46,608 / 26,547 → 501 / 173; F2 9,282 / 8,345 → 243 / 67; F3 1,732 / 7,006 → 4 / 4; F4
-1,235 / 1,234 → 267 / 185; F5 280 / 2 → 4 / 4. Project then store: P3 1,784 / 985 → 0, P2 793 / 97 → 0, P5 279 / 39 →
+1,235 / 1,234 → 267 / 185; F5 280 / 2 → 4 / 4. Project then store: P3 1,784 / 985 → 0, P2 793 / 97 → by design, P5 279 / 39 →
 52 / 0, P1 75 / 4 → 38 / 0, P4 155 / 33, P6 45 / 6, P0 126 / 13 (unchanged). Units listed 2,239 → 371. The 5 runtime
 cases that pointed at the wrong line (MO-10i's lent copy refused, server and browser; a helper throwing on an equation's
 third line; in an action's second statement; DUPLICATE_KEY for a handler's second write) now name `main.rx:8`, `:8`, `:7`,
@@ -171,7 +174,7 @@ positions (every expression a node with a span: u600's map has 200,410 segments 
 `scripts/structure.json` raised by hand: ast.rs 900 → 930 (`LineIndex`), spans.rs 496 → 520 (the default component's view
 held where it is), emit.rs 3,075 → 3,224 (places), oxc.rs 462 → 547 (places, the leading name, tags, attributes,
 parameters, the caught name, containers), js.rs 194 → 216 (`E::At`, `E::bare`, `S::Try::param_at`), project.rs 1,892 →
-1,983 (the mappings written again, the mount, re-exports; MO-6g's stand-ins from the rebase). No new edge.
+1,983 (the mappings written again, re-exports; MO-6g's stand-ins from the rebase). No new edge.
 
 ## Left
 
