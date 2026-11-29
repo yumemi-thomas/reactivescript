@@ -58,7 +58,10 @@ export function scopeFacts(tree: unknown): { mentions: Map<string, number>; argC
   scoped(tree, (o, bound) => {
     if ((o.k === "id" || o.k === "pre") && typeof o.name === "string") { const b = bindingOf(o.name, bound); if (b) mentions.set(b, (mentions.get(b) ?? 0) + 1); }
     const f = o.f as N | undefined; const args = o.args as N[] | undefined;
-    if (o.k === "call" && f?.k === "id" && typeof f.name === "string" && Array.isArray(args)) args.forEach((a, i) => { if (a?.k !== "id" || typeof a.name !== "string") return; const b = bindingOf(a.name, bound); if (!b) return; let xs = argCalls.get(b); if (!xs) argCalls.set(b, xs = []); xs.push([f.name!, i]); });
+    // the callee by its name, or a field of a name (`thing.set(up)`, MO-10i: a result's function part, 2026-11-29)
+    const fo = f?.k === "member" ? f.o as N | undefined : undefined;
+    const callee = f?.k === "id" && typeof f.name === "string" ? f.name : fo?.k === "id" && typeof fo.name === "string" && typeof f!.p === "string" ? `${fo.name}.${f!.p}` : undefined;
+    if (o.k === "call" && callee !== undefined && Array.isArray(args)) args.forEach((a, i) => { if (a?.k !== "id" || typeof a.name !== "string") return; const b = bindingOf(a.name, bound); if (!b) return; let xs = argCalls.get(b); if (!xs) argCalls.set(b, xs = []); xs.push([callee, i]); });
   });
   return { mentions, argCalls };
 }

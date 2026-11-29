@@ -2536,7 +2536,9 @@ class Checker {
     if (e.k !== "fn" || !e.params.length) return undefined;
     let found: number[] | undefined;
     for (const [callee, i] of this.argCalls.get(`${name}@${line}`) ?? []) {
-      const ps = env.lookup(callee)?.drafts?.find(([j]) => j === i)?.[1]; if (!ps) continue;
+      const dot = callee.indexOf(".");   // a name's drafts, or a field's of a result whose function parts take them (`thing.set(up)`)
+      const ds = dot < 0 ? env.lookup(callee)?.drafts : ((pd) => pd && Object.prototype.hasOwnProperty.call(pd, callee.slice(dot + 1)) ? pd[callee.slice(dot + 1)] : undefined)(env.lookup(callee.slice(0, dot))?.partDrafts);
+      const ps = ds?.find(([j]) => j === i)?.[1]; if (!ps) continue;
       if (!found) found = ps; else if (JSON.stringify(found) !== JSON.stringify(ps)) return undefined;   // two kinds of callback: neither is assumed
     }
     if (!found) return undefined;

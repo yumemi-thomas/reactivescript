@@ -13,6 +13,8 @@ export fn later(f: handler () => void): void
 // a helper that changes the list it is given in place (2026-11-22): its parameter is a draft's
 export fn moveItem(draft list: any[], from: number, to: number): void
 export fn show(list: any[]): void
+// a store whose setter is a field of what it answers (2026-11-29)
+export pure fn createThing<T>(init: T): { state: T; set: (update: (draft s: T) => T | void) => void }
 ```
 
 A library may hand a callback a value to change in place: Solid 2's store
@@ -246,6 +248,32 @@ component Total() {
 }
 export default component App() {
   <Counter /><Total />
+}
+```
+
+The setter may be a field of what the library answers (`thing.set(bump)`,
+2026-11-29): a named closure given to it there is that callback as it is
+given to a setter named by itself — it was `DRAFT_ESCAPES` (the call was read
+only where its callee is a plain name, the known limit kept since
+2026-11-22), and the closure beside it `REACTIVE_WRITE_IN_OWNED_SCOPE`.
+
+```rx
+-- accept
+import { createThing } from "./store.js"
+export default component App() {
+  thing = createThing<{ done: number }>({ done: 0 })
+  bump = (d) => { d.done := d.done + 1 }
+  <button onClick={() => { thing.set(bump) }}>{thing.state.done}</button>
+}
+```
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { createThing } from "./store.js"
+export default component App() {
+  thing = createThing<{ done: number }>({ done: 0 })
+  bump = (d) => { d.done := d.done + 1 }
+  <button onClick={() => { thing.set(bump); bump(thing.state) }}>{thing.state.done}</button>
 }
 ```
 

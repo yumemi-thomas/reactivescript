@@ -469,7 +469,10 @@ Function application `f(e…)` covers both language functions and FFI imports;
   fn that answers a new Set) or a list or a record held instead. *Not
   covered:* a store's draft (a library's draft is typed by its generic `T`,
   which the checker does not instantiate, and a lambda parameter's type is
-  TypeScript's), and a record's own fields written through a JS method —
+  TypeScript's — and what a library's draft holds is the declaration's
+  word: 09 MO-10i's `draft` says the library hands out plain data, Maps
+  and Sets among it, and a Map's `set` on a draft is a write of the draft),
+  and a record's own fields written through a JS method —
   the language has no `=`, so a field of `.rx` data is changed only by `:=`
   (W-1). `scenarios/S-mutation-builtin.md` (each rejected variant is
   accepted by the checkers before it).

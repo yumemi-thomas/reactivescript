@@ -2018,7 +2018,12 @@ impl<'p> Gen<'p> {
         }
         let mut found: Option<Vec<usize>> = None;
         for (callee, i) in self.arg_calls.get(&format!("{name}@{line}")).cloned().unwrap_or_default() {
-            let Some(ps) = self.lookup(env, &callee).and_then(|b| b.drafts.iter().find(|(j, _)| *j == i).map(|(_, ps)| ps.clone())) else { continue };
+            // a name's drafts, or a field's of a result whose function parts take them (`thing.set(up)`)
+            let drafts = match callee.split_once('.') {
+                None => self.lookup(env, &callee).map(|b| b.drafts.clone()),
+                Some((o, p)) => self.lookup(env, o).and_then(|b| b.part_drafts.iter().find(|(k, _)| k == p).map(|(_, d)| d.clone())),
+            };
+            let Some(ps) = drafts.and_then(|ds| ds.iter().find(|(j, _)| *j == i).map(|(_, ps)| ps.clone())) else { continue };
             match &found {
                 None => found = Some(ps),
                 Some(f) if *f == ps => {}

@@ -918,7 +918,14 @@ export component Search(props: { start: boolean, q: string }) {
      literal, or a *named callback*: a closure bound by an equation or local
      whose name, **by its binding** (a sibling's local of the same name is
      another), is written only as that argument of such calls. Every other use
-     of a draft callback's name is `DRAFT_ESCAPES`.
+     of a draft callback's name is `DRAFT_ESCAPES`. Such a call's callee is the
+     function's own name or a field of a name bound to a result whose part
+     hands the draft (`thing.set(bump)`, with `thing = createThing(…)`;
+     2026-11-29: a named callback was read only where the callee was a plain
+     name — given to `thing.set` it was `DRAFT_ESCAPES`, the known limit kept
+     since 2026-11-22; S-module-25). A deeper path (`a.b.set(bump)`) or a
+     computed key is not such a call, and the closure literal is written
+     there.
   4. *What is called on a draft is a method of plain data, by name:*
 
      | methods | what the call is |

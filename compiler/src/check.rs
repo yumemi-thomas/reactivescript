@@ -1191,7 +1191,16 @@ pub(crate) fn scope_facts(decls: &[Decl], view: &[Markup]) -> ScopeFacts {
             }
         }
         ExprKind::Call { f, args, .. } => {
-            if let ExprKind::Id(fname) = &f.k {
+            // the callee by its name, or a field of a name (`thing.set(up)`, MO-10i: a result's function part, 2026-11-29)
+            let callee = match &f.k {
+                ExprKind::Id(fname) => Some(fname.clone()),
+                ExprKind::Member { o, p, .. } => match &o.k {
+                    ExprKind::Id(on) => Some(format!("{on}.{p}")),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(fname) = callee {
                 for (i, a) in args.iter().enumerate() {
                     if let ExprKind::Id(an) = &a.k {
                         if let Some(b) = binding(scope, an) {
@@ -7087,7 +7096,12 @@ impl<'a> Checker<'a> {
         }
         let mut found: Option<Vec<usize>> = None;
         for (callee, i) in self.scope.arg_calls.get(&format!("{name}@{line}")).cloned().unwrap_or_default() {
-            let Some(ps) = self.lookup(env, &callee).and_then(|t| self.syms[t].drafts.iter().find(|(j, _)| *j == i).map(|(_, ps)| ps.clone())) else { continue };
+            // a name's drafts, or a field's of a result whose function parts take them (`thing.set(up)`)
+            let drafts = match callee.split_once('.') {
+                None => self.lookup(env, &callee).map(|t| self.syms[t].drafts.clone()),
+                Some((o, p)) => self.lookup(env, o).and_then(|t| self.syms[t].part_drafts.iter().find(|(k, _)| k == p).map(|(_, d)| d.clone())),
+            };
+            let Some(ps) = drafts.and_then(|ds| ds.iter().find(|(j, _)| *j == i).map(|(_, ps)| ps.clone())) else { continue };
             match &found {
                 None => found = Some(ps),
                 Some(f) if *f == ps => {}
