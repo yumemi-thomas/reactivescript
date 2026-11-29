@@ -3039,8 +3039,20 @@ impl<'p> Gen<'p> {
             }
             MarkupKind::Mview { prop: Some(_), .. } => return Ok(None), // an attribute of the component it is given to
             MarkupKind::Mview { params, decls, body, .. } => Child::Expr(self.view_fn(params, decls, body, env, false)?),
-            MarkupKind::Mfor { name, xs, decls, body } => {
-                let b = self.region_fn(decls, body, env, Some(mg(name)), None, Some((name.clone(), line)))?;
+            MarkupKind::Mfor { name, index, xs, decls, body } => {
+                // RG-2b: the row's index is Solid's index accessor, read as an equation is
+                let at = match index {
+                    Some(i) => {
+                        let e2 = self.new_env(Some(env));
+                        self.set(e2, i, bind(Kind::Acc, mg(i)));
+                        e2
+                    }
+                    None => env,
+                };
+                let mut b = self.region_fn(decls, body, at, Some(mg(name)), None, Some((name.clone(), line)))?;
+                if let (Some(i), E::Arrow { params, .. }) = (index, &mut b) {
+                    params.push(P::Id(mg(i)));
+                }
                 let each = self.expr(xs, env, &re)?;
                 el(JsxName::Ident("For".into()), vec![("each".into(), AttrValue::Expr(each))], vec![Child::Expr(b)], false)
             }

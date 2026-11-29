@@ -5328,8 +5328,22 @@ fn parse_control(c: &mut Cursor) -> R<Option<Markup>> {
     }
     if c.keyword("for") {
         c.ws(true);
+        // RG-2b (2026-11-29): `for (x, i) in xs` names the row's index as well, an equation (Solid's `<For>` index accessor)
+        let paren = c.eat("(");
+        if paren {
+            c.ws(true);
+        }
         let name = c.bound("for name")?;
         c.ws(true);
+        let mut index = None;
+        if paren {
+            c.expect(",")?;
+            c.ws(true);
+            index = Some(c.bound("for index")?);
+            c.ws(true);
+            c.expect(")")?;
+            c.ws(true);
+        }
         if !c.keyword("in") {
             return c.fail("in");
         }
@@ -5338,7 +5352,7 @@ fn parse_control(c: &mut Cursor) -> R<Option<Markup>> {
         c.ws(true);
         c.expect("{")?;
         let (decls, body) = parse_block_body(c)?;
-        return Ok(mk(MarkupKind::Mfor { name, xs, decls, body }));
+        return Ok(mk(MarkupKind::Mfor { name, index, xs, decls, body }));
     }
     Ok(None)
 }

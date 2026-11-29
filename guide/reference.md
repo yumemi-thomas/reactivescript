@@ -111,6 +111,6 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 ## Collections
 
 - `rows key id = …` or `source xs key id = …` keeps rows' identity by `id` (ST-4); `for r in rows` gives each row
-  its own region. Write one row with `xs[i].field := v` or a functional write (W-6).
+  its own region; `for (r, i) in rows` names its index too, an equation (RG-2b). Write one row with `xs[i].field := v` or a functional write (W-6).
 - `source xs = f(server)` is a client-owned layer over server data: written locally, reset when the server answer
   changes (ST-5). A write on server data guesses on the answers the screen reads (`async.md`, "Guesses go on the answer").

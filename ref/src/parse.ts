@@ -1893,10 +1893,13 @@ function parseControl(c: Cursor): Markup | null {
     c.i = save;
   }
   if (c.keyword("for")) {
-      c.ws(); const name = c.bound("for name"); c.ws();
+      c.ws(); const paren = c.eat("("); if (paren) c.ws();                 // RG-2b (2026-11-29): `for (x, i) in xs`, the row's index too
+      const name = c.bound("for name"); c.ws();
+      let index: string | undefined;
+      if (paren) { c.expect(","); c.ws(); index = c.bound("for index"); c.ws(); c.expect(")"); c.ws(); }
       if (!c.keyword("in")) c.fail("in"); c.ws(); const xs = parseExpr(c); c.ws(); c.expect("{");
       const { decls, body } = parseBlockBody(c);
-      return { k: "mfor", name, xs, decls, body };
+      return { k: "mfor", name, ...(index !== undefined ? { index } : {}), xs, decls, body };
   }
   return null;
 }

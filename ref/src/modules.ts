@@ -1052,7 +1052,7 @@ export function viewUses(d: { props: string; propsType?: string; decls: Decl[]; 
         mk(m.children, sc, at); break;
       }
       case "mif": test(m.c, sc, at); inner(m.tDecls, m.t, sc, at); inner(m.fDecls, m.f, sc, at); break;
-      case "mfor": plain(m.xs, sc, at, "value"); inner(m.decls, m.body, sub(sc, m.name), at); break;
+      case "mfor": plain(m.xs, sc, at, "value"); inner(m.decls, m.body, m.index === undefined ? sub(sc, m.name) : sub(sc, m.name, m.index), at); break;
       case "mview": inner(m.decls, m.body, sub(sc, ...m.params), at); break;
       case "loading": plain(m.on, sc, at, "value"); mk(m.fallback, sc, at); inner(m.decls, m.body, sc, at); break;
       case "errored": mk(m.fallback, sub(sc, m.errName), at); inner(m.decls, m.body, sc, at); break;

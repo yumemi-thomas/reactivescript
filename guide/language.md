@@ -114,6 +114,8 @@ component IssueList(props: { issues: Issue[] }) {
 
 - `{if c { … } else { … }}`, `{for x in xs { … }}`, `{loading … { … }}`, `{errored … { … }}` inside an element;
   the same without the outer braces at a block's top level. Each body may start with its own declarations.
+  `{for (x, i) in xs { … }}` names the row's index too: where the row stands now, a number that follows a move
+  (Solid's `<For>` index), so a keyed row can say which it is (`disabled={i == 0}`) without searching the list.
 - Text follows JSX: line breaks between elements are not text. Write `{" "}` for a space between elements.
 - `{e}` shows a string or a number as its text and, as in JSX, nothing for `undefined`, `null`, `true` and `false`
   (`({story.domain})` is `()` for a story with no domain). `{str(e)}` is the text of any value.

@@ -544,7 +544,8 @@ pub enum MarkupKind {
     /// 07 §6b CSS-1
     Style(String),
     Mif { c: Expr, t: Vec<Markup>, t_decls: Vec<Decl>, f: Vec<Markup>, f_decls: Vec<Decl> },
-    Mfor { name: String, xs: Expr, decls: Vec<Decl>, body: Vec<Markup> },
+    /// RG-2b: `for x in xs`, or `for (x, i) in xs` with the row's index, an equation (2026-11-29)
+    Mfor { name: String, index: Option<String>, xs: Expr, decls: Vec<Decl>, body: Vec<Markup> },
     /// MO-11k: `view (a, b) { … }`, a JS component's render prop
     Mview { prop: Option<String>, params: Vec<String>, decls: Vec<Decl>, body: Vec<Markup> },
     /// H-5/H-6

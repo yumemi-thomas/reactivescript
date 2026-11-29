@@ -245,8 +245,11 @@ impl Spans<'_> {
                 self.decls(decls, at);
                 self.markups(body, at);
             }
-            MarkupKind::Mfor { name, xs, decls, body } => {
+            MarkupKind::Mfor { name, index, xs, decls, body } => {
                 self.word_in(at, name, "the bound name");
+                if let Some(i) = index {
+                    self.word_in(at, i, "the bound index");
+                }
                 self.expr(xs, at);
                 self.decls(decls, at);
                 self.markups(body, at);

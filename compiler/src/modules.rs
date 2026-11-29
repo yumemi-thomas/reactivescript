@@ -1158,7 +1158,7 @@ pub fn type_only(p: &Program, set: &ModuleSet) -> HashSet<String> {
             Node::M(m) => match &m.kind {
                 MarkupKind::Text(_) | MarkupKind::Style(_) => return,
                 MarkupKind::El { tag, attrs, .. } => std::iter::once(tag).chain(attrs.iter().map(|a| &a.name)).for_each(|x| put(x)),
-                MarkupKind::Mfor { name, .. } => put(name),
+                MarkupKind::Mfor { name, index, .. } => std::iter::once(name).chain(index.iter()).for_each(|x| put(x)),
                 MarkupKind::Mview { prop, params, .. } => prop.iter().chain(params).for_each(|x| put(x)),
                 MarkupKind::Errored { err_name, classes, .. } => err_name.iter().chain(classes.iter().flatten()).for_each(|x| put(x)),
                 _ => {}
@@ -2472,9 +2472,10 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
                         self.inner(t_decls, t, sc, at);
                         self.inner(f_decls, f, sc, at);
                     }
-                    MarkupKind::Mfor { name, xs, decls, body } => {
+                    MarkupKind::Mfor { name, index, xs, decls, body } => {
                         self.plain(xs, sc, at, "value");
-                        let s2 = self.sub(sc, &[name.as_str()]);
+                        let names: Vec<&str> = std::iter::once(name.as_str()).chain(index.as_deref()).collect();
+                        let s2 = self.sub(sc, &names);
                         self.inner(decls, body, s2, at);
                     }
                     MarkupKind::Mview { params, decls, body, .. } => {

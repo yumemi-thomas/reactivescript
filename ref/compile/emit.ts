@@ -945,7 +945,8 @@ class Gen {
         return `{${body}}`;
       }
       case "mfor": {
-        const body = this.regionFn(m.decls, m.body, env, ind + 1, mg(m.name), e => { e.vars.set(m.name, { kind: "val", js: mg(m.name) }); return this.dev ? `${pad}  __rt.row(${mg(m.name)});\n` : ""; });   // DEV-8b: in a development build, a row is marked with its item
+        const ix = m.index;   // RG-2b: the row's index is Solid's index accessor, read as an equation is
+        const body = this.regionFn(m.decls, m.body, env, ind + 1, ix === undefined ? mg(m.name) : `${mg(m.name)}, ${mg(ix)}`, e => { e.vars.set(m.name, { kind: "val", js: mg(m.name) }); if (ix !== undefined) e.vars.set(ix, { kind: "acc", js: mg(ix) }); return this.dev ? `${pad}  __rt.row(${mg(m.name)});\n` : ""; });   // DEV-8b: in a development build, a row is marked with its item
         return `<For each={${this.expr(m.xs, env, re)}}>{${body}}</For>`;
       }
       case "loading": {

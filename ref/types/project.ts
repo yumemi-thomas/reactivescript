@@ -56,7 +56,7 @@ export declare function typed<T>(v: T): T;
 /** TY-2a: a source or an equation as a handler reads it after an \`await\`: of its declared type, which no \`if\` narrowed. */
 export declare function now<T>(): T;
 type ElemOf<X> = 0 extends (1 & X) ? any : X extends Iterable<infer U> ? U : X extends ArrayLike<infer U> ? U : any;
-export declare function each<X>(xs: X, f: (x: ElemOf<X>) => JSX.Element): JSX.Element;
+export declare function each<X>(xs: X, f: (x: ElemOf<X>, i: number) => JSX.Element): JSX.Element;   // RG-2b: the row and its index
 /** 12 SF-6a: what crosses the wire — data. \`Bad<T>\` is true where a function or an instance of a class is in it (\`any\`: not
  *  known here; the run-time check stands). A server fn's parameters and result must not be. Read 8 levels deep: a type that
  *  holds itself (a comment's replies are comments) is data as far as that, and the run-time check stands past it. */
@@ -465,7 +465,7 @@ class Proj {
         this.w.emit(`${ind}{((${m.params.join(", ")}) => (`, line); this.region(m.decls, m.body, ind + "  ", line); this.w.emit(`${ind}))}`, line); return;
       }
       case "mfor": {
-        this.w.emit(`${ind}{__.each(${this.expr(m.xs, false)}, (${m.name}) => (`, line); this.region(m.decls, m.body, ind + "  ", line); this.w.emit(`${ind}))}`, line); return;
+        this.w.emit(`${ind}{__.each(${this.expr(m.xs, false)}, (${m.index === undefined ? m.name : `${m.name}, ${m.index}`}) => (`, line); this.region(m.decls, m.body, ind + "  ", line); this.w.emit(`${ind}))}`, line); return;
       }
       case "loading": {
         if (m.on) this.w.emit(`${ind}{void ${this.expr(m.on, false)}}`, line);

@@ -1656,12 +1656,17 @@ impl<'s, 'a> Proj<'s, 'a> {
                 let f = self.render_fn(params, sp, decls, body);
                 vec![self.contain(f, Place::GEN)]
             }
-            MarkupKind::Mfor { name, xs, decls, body } => {
+            MarkupKind::Mfor { name, index, xs, decls, body } => {
                 let mut from = sp.start as usize;
                 let nm = self.bind(name, sp, &mut from);
+                let mut ps = vec![t.param(nm, false, None)];
+                if let Some(i) = index {
+                    let ix = self.bind(i, sp, &mut from);
+                    ps.push(t.param(ix, false, None));
+                }
                 let v = self.expr(xs, false, None);
                 let r = self.region(decls, body);
-                let f = t.arrow(t.gen(), false, vec![t.param(nm, false, None)], r);
+                let f = t.arrow(t.gen(), false, ps, r);
                 vec![self.contain(t.call_helper("each", None, vec![v, f]), Place::GEN)]
             }
             MarkupKind::Loading { on, fallback, decls, body } => {

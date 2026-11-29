@@ -601,8 +601,12 @@ export class Runtime {
           const reuse = pool.get(elem)?.shift();
           if (reuse) { rows.push(reuse); continue; }
           const r = new Region(i.region, this); r.scope.set(i.m.name, { constant: elem });   // RG-2b
+          const row = { elem, region: r } as Row;
+          // RG-2b (2026-11-29): `for (x, i) in xs` — the row's index, an equation: where the row stands among the rows the
+          // collection gives now (read again when it changes)
+          if (i.m.index !== undefined) r.scope.set(i.m.index, this.mkNode("eq", i.m.index, r, rt => { rt.readNode(i.xs); const k = i.inflightRows.indexOf(row); return k >= 0 ? k : i.committedRows.indexOf(row); }));
           this.declare(i.m.decls, r);                                                        // RG-2c
-          rows.push({ elem, region: r, inst: this.instantiate(i.m.body, r) });
+          row.inst = this.instantiate(i.m.body, r); rows.push(row);
         }
         for (const l of pool.values()) for (const r of l) if (!i.committedRows.includes(r)) r.region.dispose();   // uncommitted rows dropped now
         if (rows.length !== i.inflightRows.length || rows.some((r, k) => r !== i.inflightRows[k])) i.rowsOpenedBy = this.instant;
@@ -914,7 +918,7 @@ export class Runtime {
   /** H-7: a reader keeps what it showed while one of the lanes it is in is held or frozen. */
   private laneHeld(n: Node) { return [...n.inLanes].some(l => this.heldLanes.has(l) || this.frozen(l)); }
   /** A tracked read of a reactive node from reactive scope: guesses (H-11), lanes (R-10), serving (D-3), taint. */
-  private readNode(b: Node): unknown {
+  readNode(b: Node): unknown {
       this.track(b, ""); const v = this.pull(b); this.probeReads?.add(b);
       if (this.authoritative && [...b.lanes].some(l => l.hasGuess)) throw NOT_YET;                   // AC-6: a derivation of a guess has no authoritative value until the guess is confirmed (D-31)
       if (b.hasGuess && this.demandMode && !this.committedView && !this.authoritative) {                                     // AC-3 / H-11: the guess is the graph's and the screen's value, display-ahead (a lane with identity b)

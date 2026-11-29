@@ -35,7 +35,7 @@ export function scoped(v: unknown, visit: (node: N, bound: Bound[]) => boolean |
     case "for": return each(["e"]), stmts("body", names([o.name]));
     case "try": return stmts("body"), stmts("handler", names([o.catchName])), stmts("fin");
     case "mif": return each(["c"]), block("tDecls", "t"), block("fDecls", "f");
-    case "mfor": return each(["xs"]), block("decls", "body", names([o.name]));
+    case "mfor": return each(["xs"]), block("decls", "body", names(o.index === undefined ? [o.name] : [o.name, o.index]));
     case "mview": return block("decls", "body", names(o.params));
     case "loading": return each(["on", "fallback"]), block("decls", "body");
     case "errored": return each(["fallback"], names([o.errName])), block("decls", "body");

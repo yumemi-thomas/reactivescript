@@ -4087,6 +4087,7 @@ class Checker {
           if ((src?.mapsRecords && src.eqExpr && ownMap(src.eqExpr.e, src.eqExpr.env)) || (mapsIntoRecords(m.xs) && ownMap(m.xs, env))) this.err("UNSTABLE_LIST_IDENTITY", "ST-4b", `for ${m.name} in …: the rows are rebuilt as fresh records on every change — declare a key (\`x key id = …\`)`);
           const r = this.region(env.region, "for"); const inner = new Env(env, r);
           inner.vars.set(m.name, { kind: "value", name: m.name, region: r, line: this.line, rowOf: { e: m.xs, env } });   // RG-2b: the row binding is a constant
+          if (m.index !== undefined) inner.vars.set(m.index, { kind: "value", name: m.index, region: r, line: this.line });   // RG-2b: the row's index, an equation the row reads; nothing writes it
           this.block(m.decls, m.body, inner, { scope: "reactive" });
           break;
         }

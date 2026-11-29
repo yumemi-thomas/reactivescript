@@ -577,3 +577,37 @@ component App() {
           (member_expression
             (identifier)
             (property_identifier)))))))
+
+========================================
+For with the row's index
+========================================
+
+component A() {
+  <ul>{for (row, i) in rows { <li>{i}</li> }}</ul>
+}
+
+---
+
+(program
+  (component_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (view_block
+      (jsx_element
+        open_tag: (jsx_opening_element
+          name: (identifier))
+        (jsx_expression
+          (for_block
+            name: (identifier)
+            index: (identifier)
+            value: (identifier)
+            body: (view_block
+              (jsx_element
+                open_tag: (jsx_opening_element
+                  name: (identifier))
+                (jsx_expression
+                  (identifier))
+                close_tag: (jsx_closing_element
+                  name: (identifier))))))
+        close_tag: (jsx_closing_element
+          name: (identifier))))))

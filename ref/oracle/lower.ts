@@ -883,7 +883,7 @@ export class Oracle {
       case "mfor": {
         return R.createComponent(For as any, {
           get each() { return self.ev(m.xs, scope); },
-          children: (item: unknown) => { const s2 = new Scope(scope); s2.vars.set(m.name, { k: "const", value: item }); return self.region(m.decls, m.body, s2); },
+          children: (item: unknown, index: () => number) => { const s2 = new Scope(scope); s2.vars.set(m.name, { k: "const", value: item }); if (m.index !== undefined) s2.vars.set(m.index, { k: "memo", get: index }); return self.region(m.decls, m.body, s2); },   // RG-2b: the row's index, For's accessor
         });
       }
       case "portal": {

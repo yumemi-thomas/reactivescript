@@ -517,7 +517,11 @@ module.exports = grammar(tsx, {
 
     for_block: $ => seq(
       'for',
-      field('name', $._binding_name),
+      choice(
+        field('name', $._binding_name),
+        // RG-2b: `for (x, i) in xs`, the row's index beside it
+        seq('(', field('name', $._binding_name), ',', field('index', $._binding_name), ')'),
+      ),
       'in',
       field('value', $.expression),
       field('body', $.view_block),

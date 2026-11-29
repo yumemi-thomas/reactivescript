@@ -200,9 +200,9 @@ impl<'a, 'v, V: Visit<'a>> Walk<'a, 'v, V> {
                     self.block([], t_decls, |w| w.markups(t));
                     self.block([], f_decls, |w| w.markups(f));
                 }
-                MarkupKind::Mfor { name, xs, decls, body } => {
+                MarkupKind::Mfor { name, index, xs, decls, body } => {
                     self.expr(xs);
-                    self.block([param(name)], decls, |w| w.markups(body));
+                    self.block(std::iter::once(param(name)).chain(index.iter().map(|i| param(i))), decls, |w| w.markups(body));
                 }
                 MarkupKind::Mview { params, decls, body, .. } => self.block(params.iter().map(|p| param(p)), decls, |w| w.markups(body)),
                 MarkupKind::Loading { on, fallback, decls, body } => {

@@ -763,9 +763,10 @@ fn markup(j: &mut Json, m: &Markup) {
             ds_(j, "decls", ds);
             ms_(j, "body", body);
         }
-        MarkupKind::Mfor { name, xs, decls: ds, body } => {
+        MarkupKind::Mfor { name, index, xs, decls: ds, body } => {
             j.f_str("k", "mfor");
             j.f_str("name", name);
+            j.f_ostr("index", index.as_deref());
             e_(j, "xs", xs);
             ds_(j, "decls", ds);
             ms_(j, "body", body);

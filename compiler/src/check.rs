@@ -10476,7 +10476,7 @@ impl<'a> Checker<'a> {
                     }
                     self.block(decls, body, inner, Ctx::reactive());
                 }
-                MarkupKind::Mfor { name, xs, decls, body } => {
+                MarkupKind::Mfor { name, index, xs, decls, body } => {
                     self.comp("reader", env, None, Some("for".into()), |c| c.expr(xs, env, Ctx::reactive(), None));
                     self.keep(xs, env);
                     self.readers.push(ReaderRec { region, e: xs, env, line: self.line });
@@ -10490,6 +10490,11 @@ impl<'a> Checker<'a> {
                     row.row_of = Some((xs, env));
                     let s = self.new_sym(row);
                     self.envs[inner].vars.insert(name.clone(), s);
+                    // RG-2b: the row's index is an equation the row reads; nothing writes it
+                    if let Some(i) = index {
+                        let ix = self.new_sym(Sym::new(SymKind::Value, i, r, self.line));
+                        self.envs[inner].vars.insert(i.clone(), ix);
+                    }
                     self.block(decls, body, inner, Ctx::reactive());
                 }
                 MarkupKind::Loading { on, fallback, decls, body } => {
