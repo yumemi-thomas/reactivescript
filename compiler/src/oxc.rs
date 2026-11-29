@@ -443,7 +443,13 @@ impl<'a> Build<'a> {
     }
     fn children(&self, cs: &[Child]) -> ArenaVec<'a, JSXChild<'a>> {
         self.vec(cs.iter().map(|c| match c {
-            Child::Expr(e) => JSXChild::new_expression_container(SPAN, JSXExpression::from(self.expr(e)), &self.b),
+            // a container is spanned just before what it holds: Solid reads the layout between the two for a static
+            // marker (`marker_between`), which is then a byte, not the module up to the expression
+            Child::Expr(e) => {
+                let start = self.open();
+                let x = self.expr(e);
+                JSXChild::new_expression_container(self.close(start), JSXExpression::from(x), &self.b)
+            }
             Child::Text(t) => JSXChild::new_text(SPAN, self.s(t), Some(self.s(t).into()), &self.b),
             Child::Jsx(Jsx::Frag(cs, at)) => self.on_place(*at, || {
                 let start = self.open();
@@ -497,7 +503,11 @@ impl<'a> Build<'a> {
         };
         let value = match v {
             AttrValue::Str(s) => JSXAttributeValue::new_string_literal(SPAN, self.s(s), None, b),
-            AttrValue::Expr(e) => JSXAttributeValue::new_expression_container(SPAN, JSXExpression::from(self.expr(e)), b),
+            AttrValue::Expr(e) => {
+                let start = self.open();
+                let x = self.expr(e);
+                JSXAttributeValue::new_expression_container(self.close(start), JSXExpression::from(x), b)
+            }
         };
         JSXAttributeItem::new_attribute(self.close(start), name, Some(value), b)
     }
