@@ -109,6 +109,9 @@ impl<'a> Diagnostics<'a> {
             if let Some(r) = r {
                 range = Some(range_of(&ranges.lines, r.start as usize, r.end as usize));
             }
+        } else if let Some(a) = d.at {
+            // a file that is no program (a host declaration, MO-14c): its anchor alone, as the checker placed it
+            range = Some(Range { start: (d.line as usize, a.col as usize - 1), end: (a.end_line as usize, a.end_col as usize - 1), offsets: (a.span.start as usize, a.span.end as usize) });
         }
         Diag { file, line: Some(d.line), col: d.at.map(|a| a.col as i64), code: d.code.clone(), rule: d.rule.clone(), message: Some(d.msg.clone()), range, msg: None, line_after: false }
     }

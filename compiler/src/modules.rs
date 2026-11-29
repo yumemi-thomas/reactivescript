@@ -2754,12 +2754,12 @@ mod tests {
         assert_eq!(diags(&app(None, LAYOUT), PERSON, false, false), ["UNHANDLED_FAILURE@person.rx:6", "CONTEXT_NOT_FOUND@person.rx:4"]);
         // the layout's regions hold its pages: without one, the page's failure (or, in a client-only build, its first load) is the host's
         let no_errored = LAYOUT.replace("  errored fallback(e: NotFound) { <p>{e.message}</p> } {\n    loading fallback { <p>loading…</p> } { <main>{props.children}</main> }\n  }\n", "  loading fallback { <p>loading…</p> } { <main>{props.children}</main> }\n");
-        assert_eq!(diags(&app(Some(HOST), &no_errored), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:6"]);
+        assert_eq!(diags(&app(Some(HOST), &no_errored), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
         let no_loading = LAYOUT.replace("loading fallback { <p>loading…</p> } { <main>{props.children}</main> }", "<main>{props.children}</main>");
-        assert_eq!(diags(&app(Some(HOST), &no_loading), PERSON, true, false), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:6"]);
+        assert_eq!(diags(&app(Some(HOST), &no_loading), PERSON, true, false), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:7"]);
         // a page the host renders beside the layout, not in it; a host that provides no router
-        assert_eq!(diags(&app(Some(&HOST.replace("children: [{ component: Home }, { component: Person }] }", "children: [{ component: Home }] }, { component: Person }")), LAYOUT), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:6"]);
-        assert_eq!(diags(&app(Some(&HOST.replace(" provides(router)", "")), LAYOUT), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:6"]);
+        assert_eq!(diags(&app(Some(&HOST.replace("children: [{ component: Home }, { component: Person }] }", "children: [{ component: Home }] }, { component: Person }")), LAYOUT), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+        assert_eq!(diags(&app(Some(&HOST.replace(" provides(router)", "")), LAYOUT), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:7"]);
         // a component the declaration imports and leaves out of its tree is rendered where no one says: in a whole-program
         // build it is checked under a root of its own (CP-4d), as every export of a module a host renders that is not placed
         assert_eq!(diags(&app(Some(HOST), LAYOUT), PERSON, false, true), ["CONTEXT_NOT_FOUND@person.rx:1"]);
@@ -2778,7 +2778,7 @@ mod tests {
         let spread = HOST.replace("nests(children in component) = [", "nests(children in component) =\n\n[");
         assert_eq!(host_program(&spread, &parse_declarations(&spread).unwrap(), "host.d.rx").unwrap().0.split('\n').count(), spread.split('\n').count());
         assert_eq!(spread.split('\n').count(), 11);
-        assert_eq!(diags(&app(Some(&spread.replace(" provides(router)", "")), LAYOUT), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:6"]);
+        assert_eq!(diags(&app(Some(&spread.replace(" provides(router)", "")), LAYOUT), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:9"]);
         assert_eq!(diags(&app(Some(&spread), LAYOUT), PERSON, false, false), none);
         // the view's words are on its own line, as a row's are
         assert!(parse_declarations("export default component\n  provides(router) = []\n").is_err());
@@ -2794,16 +2794,16 @@ mod tests {
             }
             fs
         };
-        assert_eq!(diags(&outlet(HOST, &outlet_layout), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:6"]);
+        assert_eq!(diags(&outlet(HOST, &outlet_layout), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
         // MO-14f: a component of the host's own that the declaration imports from JavaScript is one the host renders
         // through — a layout that applies it renders its pages there, under what the layout has around it
         let through = HOST.replacen("export context", "import { Outlet } from \"./router.js\"\nexport context", 1);
         assert_eq!(diags(&outlet(&through, &outlet_layout), PERSON, false, false), none);
         assert_eq!(diags(&outlet(&through, &outlet_layout), "/app/src/routes/layout.rx", true, false), none);
         let beside = outlet_layout.replace("  errored fallback(e: NotFound) { <p>{e.message}</p> } {\n    loading fallback { <p>loading…</p> } { <main><Outlet /></main> }\n  }\n", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n");
-        assert_eq!(diags(&outlet(&through, &beside), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &beside), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:8"]);
         let unheld = outlet_layout.replace("loading fallback { <p>loading…</p> } { <main><Outlet /></main> }", "<main><Outlet /></main>");
-        assert_eq!(diags(&outlet(&through, &unheld), PERSON, true, false), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &unheld), PERSON, true, false), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:8"]);
         // …and the app's own component, when it is `.rx` and applies the router: the view names it, the host's records its
         // children, and what it has around the router's component holds every page. The router is provided by that
         // component's own row, so a hook above it in the app is still outside the router
@@ -2818,9 +2818,9 @@ mod tests {
         };
         assert_eq!(diags(&entry(UNDER, &main("", HELD)), PERSON, false, false), none);
         assert_eq!(diags(&entry(UNDER, &main("", HELD)), "/app/src/routes/app.rx", true, false), none);
-        assert_eq!(diags(&entry(UNDER, &main("  at = useParams()\n", HELD)), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:6"]);
-        assert_eq!(diags(&entry(UNDER, &main("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <AppRouter /> }\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:6"]);
-        assert_eq!(diags(&entry(&UNDER.replace("import { AppRouter } from \"./router.js\"\n", ""), &main("", HELD)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:5"]);
+        assert_eq!(diags(&entry(UNDER, &main("  at = useParams()\n", HELD)), PERSON, false, false), ["CONTEXT_NOT_FOUND@host.d.rx:7"]);
+        assert_eq!(diags(&entry(UNDER, &main("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <AppRouter /> }\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+        assert_eq!(diags(&entry(&UNDER.replace("import { AppRouter } from \"./router.js\"\n", ""), &main("", HELD)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:6"]);
         // MO-14f (2026-11-25): an `.rx` component between the layout and the host's own — `Layout` applies `<Frame />`,
         // which applies `<Outlet />` — renders the layout's pages there: under what the frame has around the outlet, and
         // what the layout has around the frame. It was NESTED_NOT_RENDERED on the layout
@@ -2831,19 +2831,19 @@ mod tests {
         assert_eq!(diags(&outlet(&through, &via(FRAME, HELD_FRAME)), PERSON, false, false), none);
         assert_eq!(diags(&outlet(&through, &via(FRAME, HELD_FRAME)), "/app/src/routes/layout.rx", true, false), none);
         // the frame beside the layout's region
-        assert_eq!(diags(&outlet(&through, &via(FRAME, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>loading…</p> } { <Frame /> }\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &via(FRAME, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>loading…</p> } { <Frame /> }\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:8"]);
         // the regions are the frame's own
         assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { loading fallback { <p>…</p> } { <main><Outlet /></main> } }\n}\n", "  <Frame />\n")), PERSON, true, false), none);
         // … and beside its outlet they hold nothing
-        assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n}\n", "  <Frame />\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n}\n", "  <Frame />\n")), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:8"]);
         // two components between
         assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  <Inner />\n}\ncomponent Inner() {\n  <main><Outlet /></main>\n}\n", HELD_FRAME)), PERSON, false, false), none);
         // a frame with no outlet renders none
-        assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  <main>no outlet</main>\n}\n", HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  <main>no outlet</main>\n}\n", HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:8"]);
         // a component that renders its own children, given none, is not one the host renders through
-        assert_eq!(diags(&outlet(&through, &via("component Frame(props: { children?: View }) {\n  <main>{props.children}</main>\n}\n", HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
+        assert_eq!(diags(&outlet(&through, &via("component Frame(props: { children?: View }) {\n  <main>{props.children}</main>\n}\n", HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:8"]);
         // … nor is the frame, where the declaration does not import the outlet
-        assert_eq!(diags(&outlet(HOST, &via(FRAME, HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:6"]);
+        assert_eq!(diags(&outlet(HOST, &via(FRAME, HELD_FRAME)), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
         // SV-7d: the pages are placed inside what the frame has around its outlet, as with the outlet written in the layout
         assert_eq!(diags(&outlet(&through, &via("component Frame() {\n  <p><Outlet /></p>\n}\n", HELD_FRAME)), PERSON, false, false), ["CONTENT_MODEL@host.d.rx:7"; 4]);
         assert_eq!(diags(&outlet(&through, &outlet_layout.replace("<main><Outlet /></main>", "<p><Outlet /></p>")), PERSON, false, false).len(), 4);
@@ -2855,10 +2855,10 @@ mod tests {
                 fs
             };
             assert_eq!(diags(&far("import { Outlet } from \"../router.js\"\nexport component Frame() {\n  <main><Outlet /></main>\n}\n"), PERSON, false, false), none);
-            assert_eq!(diags(&far("export component Frame() {\n  <main>none</main>\n}\n"), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
+            assert_eq!(diags(&far("export component Frame() {\n  <main>none</main>\n}\n"), PERSON, false, false), ["NESTED_NOT_RENDERED@host.d.rx:8"]);
             const SHELL: &str = "component Shell() {\n  <div class=\"shell\"><AppRouter /></div>\n}\n";
             assert_eq!(diags(&entry(UNDER, &(main("", &HELD.replace("<AppRouter />", "<Shell />")) + SHELL)), PERSON, false, false), none);
-            assert_eq!(diags(&entry(UNDER, &(main("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <Shell /> }\n") + SHELL)), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:6"]);
+            assert_eq!(diags(&entry(UNDER, &(main("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <Shell /> }\n") + SHELL)), PERSON, false, false), ["UNHANDLED_FAILURE@host.d.rx:7"]);
         }
         // what is imported from JavaScript is a component its module's declaration declares
         let fails = |host: &str| -> &'static str {

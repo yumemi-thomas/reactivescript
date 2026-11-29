@@ -371,11 +371,11 @@ export const units: [string, () => void][] = [
     // with no declaration, a route file's default component is a mounted view, and nothing is above it
     deepStrictEqual(diags(app(null)), ["UNHANDLED_FAILURE@person.rx:6", "CONTEXT_NOT_FOUND@person.rx:4"]);
     // the layout's regions hold its pages: without one, the page's failure (or, in a client-only build, its first load) is the host's
-    deepStrictEqual(diags(app(HOST, LAYOUT.replace(/  errored[^\n]*\n    (loading[^\n]*)\n  \}\n/, "  $1\n"))), ["UNHANDLED_FAILURE@host.d.rx:6"]);
-    deepStrictEqual(diags(app(HOST, LAYOUT.replace(/loading fallback \{ <p>loading…<\/p> \} \{ (<main>\{props\.children\}<\/main>) \}/, "$1")), "/app/src/routes/person.rx", true), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:6"]);
+    deepStrictEqual(diags(app(HOST, LAYOUT.replace(/  errored[^\n]*\n    (loading[^\n]*)\n  \}\n/, "  $1\n"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+    deepStrictEqual(diags(app(HOST, LAYOUT.replace(/loading fallback \{ <p>loading…<\/p> \} \{ (<main>\{props\.children\}<\/main>) \}/, "$1")), "/app/src/routes/person.rx", true), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:7"]);
     // a page the host renders beside the layout, not in it; a host that provides no router
-    deepStrictEqual(diags(app(HOST.replace("children: [{ component: Home }, { component: Person }] }", "children: [{ component: Home }] }, { component: Person }"))), ["UNHANDLED_FAILURE@host.d.rx:6"]);
-    deepStrictEqual(diags(app(HOST.replace(" provides(router)", ""))), ["CONTEXT_NOT_FOUND@host.d.rx:6"]);
+    deepStrictEqual(diags(app(HOST.replace("children: [{ component: Home }, { component: Person }] }", "children: [{ component: Home }] }, { component: Person }"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+    deepStrictEqual(diags(app(HOST.replace(" provides(router)", ""))), ["CONTEXT_NOT_FOUND@host.d.rx:7"]);
     // a component the declaration imports and leaves out of its tree is rendered where no one says: in a whole-program
     // build it is checked under a root of its own (CP-4d), as every export of a module a host renders that is not placed
     deepStrictEqual([diags(app(), "/app/src/routes/person.rx", false, true), diags(app(HOST.replace("{ component: Person }] }", "{ component: Person }, { component: Banner }] }")), "/app/src/routes/person.rx", false, true)], [["CONTEXT_NOT_FOUND@person.rx:1"], []]);
@@ -390,7 +390,7 @@ export const units: [string, () => void][] = [
     deepStrictEqual(low.decl, "export context router from \"./router.js\"\nexport pure fn jsHostFactory(tree: unknown): Component provides(router) nests(children in component)\n");
     // a view written over several lines keeps each line: what it says is on the line it starts on, its tree where it was
     const SPREAD = HOST.replace("nests(children in component) = [", "nests(children in component) =\n\n[");
-    deepStrictEqual([hostProgram(SPREAD, parseDeclarations(SPREAD), "host.d.rx")!.rx.split("\n").length, SPREAD.split("\n").length, diags(app(SPREAD.replace(" provides(router)", ""))), diags(app(SPREAD))], [11, 11, ["CONTEXT_NOT_FOUND@host.d.rx:6"], []]);
+    deepStrictEqual([hostProgram(SPREAD, parseDeclarations(SPREAD), "host.d.rx")!.rx.split("\n").length, SPREAD.split("\n").length, diags(app(SPREAD.replace(" provides(router)", ""))), diags(app(SPREAD))], [11, 11, ["CONTEXT_NOT_FOUND@host.d.rx:9"], []]);
     // the view's words are on its own line, as a row's are
     deepStrictEqual(refused("export default component\n  provides(router) = []\n"), true);
  
@@ -398,13 +398,13 @@ export const units: [string, () => void][] = [
     // (it was accepted, and its pages checked under nothing)
     const OUTLET = LAYOUT.replace("(props: { children?: View })", "()").replace("{props.children}", "<Outlet />").replace("import {", "import { Outlet } from \"../router.js\"\nimport {");
     const outlet = (host = HOST, layout = OUTLET) => { const fs = app(host, layout); return (p: string) => p === "/app/src/router.d.rx" ? fs(p)! + "export component Outlet(props: {}) uses(router)\nexport component AppRouter(props: {}) provides(router)\n" : fs(p); };
-    deepStrictEqual(diags(outlet()), ["NESTED_NOT_RENDERED@host.d.rx:6"]);
+    deepStrictEqual(diags(outlet()), ["NESTED_NOT_RENDERED@host.d.rx:7"]);
     // MO-14f: a component of the host's own that the declaration imports from JavaScript is one the host renders through —
     // a layout that applies it renders its pages there, under what the layout has around it
     const THROUGH = HOST.replace("export context", "import { Outlet } from \"./router.js\"\nexport context");
     deepStrictEqual([diags(outlet(THROUGH)), diags(outlet(THROUGH), "/app/src/routes/layout.rx", true)], [[], []]);
-    deepStrictEqual(diags(outlet(THROUGH, OUTLET.replace(/  errored[^\n]*\n    loading[^\n]*\n  \}\n/, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);
-    deepStrictEqual(diags(outlet(THROUGH, OUTLET.replace(/loading fallback \{ <p>loading…<\/p> \} \{ (<main><Outlet \/><\/main>) \}/, "$1")), "/app/src/routes/person.rx", true), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:7"]);
+    deepStrictEqual(diags(outlet(THROUGH, OUTLET.replace(/  errored[^\n]*\n    loading[^\n]*\n  \}\n/, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n"))), ["UNHANDLED_FAILURE@host.d.rx:8"]);
+    deepStrictEqual(diags(outlet(THROUGH, OUTLET.replace(/loading fallback \{ <p>loading…<\/p> \} \{ (<main><Outlet \/><\/main>) \}/, "$1")), "/app/src/routes/person.rx", true), ["ASYNC_OUTSIDE_LOADING_BOUNDARY@host.d.rx:8"]);
     // …and the app's own component, when it is `.rx` and applies the router: the view names it, the host's records its
     // children, and what it has around the router's component holds every page. The router is provided by that
     // component's own row, so a hook above it in the app is still outside the router
@@ -414,28 +414,28 @@ export const units: [string, () => void][] = [
     const UNDER = "import { App } from \"./routes/app.rx\"\nimport { Layout } from \"./routes/layout.rx\"\nimport { Home } from \"./routes/index.rx\"\nimport { Person } from \"./routes/person.rx\"\nimport { AppRouter } from \"./router.js\"\nexport default component nests(children in component) = [\n  { component: App, children: [{ component: Layout, children: [{ component: Home }, { component: Person }] }] }\n]\n";
     const entry = (host = UNDER, main = ENTRY()) => { const fs = outlet(host, BARE); return (p: string) => p === "/app/src/routes/app.rx" ? main : fs(p); };
     deepStrictEqual([diags(entry()), diags(entry(), "/app/src/routes/app.rx", true)], [[], []]);
-    deepStrictEqual(diags(entry(UNDER, ENTRY("  at = useParams()\n"))), ["CONTEXT_NOT_FOUND@host.d.rx:6"]);
-    deepStrictEqual(diags(entry(UNDER, ENTRY("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <AppRouter /> }\n"))), ["UNHANDLED_FAILURE@host.d.rx:6"]);
-    deepStrictEqual(diags(entry(UNDER.replace("import { AppRouter } from \"./router.js\"\n", ""))), ["NESTED_NOT_RENDERED@host.d.rx:5"]);
+    deepStrictEqual(diags(entry(UNDER, ENTRY("  at = useParams()\n"))), ["CONTEXT_NOT_FOUND@host.d.rx:7"]);
+    deepStrictEqual(diags(entry(UNDER, ENTRY("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <AppRouter /> }\n"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);
+    deepStrictEqual(diags(entry(UNDER.replace("import { AppRouter } from \"./router.js\"\n", ""))), ["NESTED_NOT_RENDERED@host.d.rx:6"]);
     // MO-14f (2026-11-25): an `.rx` component between the layout and the host's own — `Layout` applies `<Frame />`, which
     // applies `<Outlet />` — renders the layout's pages there: under what the frame has around the outlet, and what the
     // layout has around the frame. It was NESTED_NOT_RENDERED on the layout
     const FRAME = "component Frame() {\n  <main><Outlet /></main>\n}\n";
     const VIA = (frame = FRAME, body = "  errored fallback(e: NotFound) { <p>{e.message}</p> } {\n    loading fallback { <p>loading…</p> } { <Frame /> }\n  }\n") => "import { Outlet } from \"../router.js\"\nimport { NotFound } from \"../people.js\"\nexport default component Layout() {\n" + body + "}\n" + frame;
     deepStrictEqual([diags(outlet(THROUGH, VIA())), diags(outlet(THROUGH, VIA()), "/app/src/routes/layout.rx", true)], [[], []]);   // declared below the layout that applies it
-    deepStrictEqual(diags(outlet(THROUGH, VIA(FRAME, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>loading…</p> } { <Frame /> }\n"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);   // the frame beside the layout's region
+    deepStrictEqual(diags(outlet(THROUGH, VIA(FRAME, "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>loading…</p> } { <Frame /> }\n"))), ["UNHANDLED_FAILURE@host.d.rx:8"]);   // the frame beside the layout's region
     deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { loading fallback { <p>…</p> } { <main><Outlet /></main> } }\n}\n", "  <Frame />\n")), "/app/src/routes/person.rx", true), []);   // the regions are the frame's own
-    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n}\n", "  <Frame />\n"))), ["UNHANDLED_FAILURE@host.d.rx:7"]);   // … and beside its outlet they hold nothing
+    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  <main><Outlet /></main>\n}\n", "  <Frame />\n"))), ["UNHANDLED_FAILURE@host.d.rx:8"]);   // … and beside its outlet they hold nothing
     deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  <Inner />\n}\ncomponent Inner() {\n  <main><Outlet /></main>\n}\n"))), []);   // two components between
-    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  <main>no outlet</main>\n}\n"))), ["NESTED_NOT_RENDERED@host.d.rx:7"]);   // a frame with no outlet renders none
-    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame(props: { children?: View }) {\n  <main>{props.children}</main>\n}\n"))), ["NESTED_NOT_RENDERED@host.d.rx:7"]);   // a component that renders its own children, given none, is not one the host renders through
-    deepStrictEqual(diags(outlet(HOST, VIA())), ["NESTED_NOT_RENDERED@host.d.rx:6"]);   // … nor is the frame, where the declaration does not import the outlet
+    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  <main>no outlet</main>\n}\n"))), ["NESTED_NOT_RENDERED@host.d.rx:8"]);   // a frame with no outlet renders none
+    deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame(props: { children?: View }) {\n  <main>{props.children}</main>\n}\n"))), ["NESTED_NOT_RENDERED@host.d.rx:8"]);   // a component that renders its own children, given none, is not one the host renders through
+    deepStrictEqual(diags(outlet(HOST, VIA())), ["NESTED_NOT_RENDERED@host.d.rx:7"]);   // … nor is the frame, where the declaration does not import the outlet
     deepStrictEqual(diags(outlet(THROUGH, VIA("component Frame() {\n  <p><Outlet /></p>\n}\n"))), diags(outlet(THROUGH, OUTLET.replace("<main><Outlet /></main>", "<p><Outlet /></p>"))).map(d => d.replace(/:\d+$/, ":7")));   // SV-7d: the pages are placed inside what the frame has around its outlet, as with the outlet written in the layout
     { // the frame in a module of its own, and the app's own component reaching the router through one
       const far = (frame: string) => { const fs = outlet(THROUGH, "import { Frame } from \"./frame.rx\"\nimport { NotFound } from \"../people.js\"\nexport default component Layout() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } {\n    loading fallback { <p>loading…</p> } { <Frame /> }\n  }\n}\n"); return (p: string) => p === "/app/src/routes/frame.rx" ? frame : fs(p); };
-      deepStrictEqual([diags(far("import { Outlet } from \"../router.js\"\nexport component Frame() {\n  <main><Outlet /></main>\n}\n")), diags(far("export component Frame() {\n  <main>none</main>\n}\n"))], [[], ["NESTED_NOT_RENDERED@host.d.rx:7"]]);
+      deepStrictEqual([diags(far("import { Outlet } from \"../router.js\"\nexport component Frame() {\n  <main><Outlet /></main>\n}\n")), diags(far("export component Frame() {\n  <main>none</main>\n}\n"))], [[], ["NESTED_NOT_RENDERED@host.d.rx:8"]]);
       const SHELL = "component Shell() {\n  <div class=\"shell\"><AppRouter /></div>\n}\n";
-      deepStrictEqual([diags(entry(UNDER, ENTRY("", HELD.replace("<AppRouter />", "<Shell />")) + SHELL)), diags(entry(UNDER, ENTRY("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <Shell /> }\n") + SHELL))], [[], ["UNHANDLED_FAILURE@host.d.rx:6"]]);
+      deepStrictEqual([diags(entry(UNDER, ENTRY("", HELD.replace("<AppRouter />", "<Shell />")) + SHELL)), diags(entry(UNDER, ENTRY("", "  errored fallback(e: NotFound) { <p>{e.message}</p> } { <p>ready</p> }\n  loading fallback { <p>…</p> } { <Shell /> }\n") + SHELL))], [[], ["UNHANDLED_FAILURE@host.d.rx:7"]]);
     }
     // what is imported from JavaScript is a component its module's declaration declares
     const fails = (host: string) => { try { loadModules("/app/src/routes/person.rx", outlet(host)); return ""; } catch (e) { return (e as { code?: string }).code ?? "?"; } };
