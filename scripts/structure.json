@@ -27,7 +27,7 @@
   },
   "sizes": {
     "app.rs": 324,
-    "ast.rs": 900,
+    "ast.rs": 930,
     "awaits.rs": 252,
     "check.rs": 14297,
     "content.rs": 163,
@@ -50,7 +50,7 @@
     "scope.rs": 543,
     "serve.rs": 515,
     "signature.rs": 945,
-    "spans.rs": 496,
+    "spans.rs": 520,
     "wasm.rs": 54
   }
 }

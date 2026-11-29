@@ -1,7 +1,7 @@
 //! What the parser's spans promise (spec/11 CP-8), checked on a parsed program: each span is inside the source and inside
-//! its parent's, a declaration's, a statement's and a markup item's span starts on the line the node records, and a leaf's span is the
-//! text it was parsed from (a name is its name, a member ends with its property). `ref/crate.ts` runs this on every
-//! program; an editor's positions are only as good as these.
+//! its parent's, and a leaf's span is the text it was parsed from (a name is its name, a member ends with its property). `ref/crate.ts` runs this on every
+//! program; an editor's positions are only as good as these. A node's line is its span's (rsvelte P4: no node records
+//! one beside it), so the line checks this held before (CP-8b) hold by construction.
 
 use crate::ast::*;
 
@@ -55,9 +55,6 @@ impl Spans<'_> {
             self.bad(at, format!("a \"{}\" declaration has no span", d.kind()));
             return;
         }
-        if at.line(self.src) != d.line() {
-            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), at.line(self.src)));
-        }
         if let Some(n) = d.name() {
             self.word_in(at, n, "the declared name");
         }
@@ -92,9 +89,6 @@ impl Spans<'_> {
         if !self.inside(at, parent, "statement") {
             self.bad(parent, format!("a {} statement has no span", s.kind()));
             return;
-        }
-        if at.line(self.src) != s.line as usize {
-            self.bad(at, format!("statement on line {}, its span starts on line {}", s.line, at.line(self.src)));
         }
         match &s.k {
             StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
@@ -215,16 +209,7 @@ impl Spans<'_> {
     fn markup(&mut self, m: &Markup, parent: Span) {
         let at = m.span;
         if !self.inside(at, parent, "markup") {
-            // made by the parser: the space between two texts, and a module's view of its default component (MO-1c)
-            if m.line.is_some() && !matches!(m.kind, MarkupKind::El { .. }) {
-                self.bad(parent, "a markup item has no span".into());
-            }
-            return;
-        }
-        if let Some(l) = m.line {
-            if at.line(self.src) != l {
-                self.bad(at, format!("markup on line {l}, its span starts on line {}", at.line(self.src)));
-            }
+            return; // made by a pass
         }
         match &m.kind {
             MarkupKind::El { tag, attrs, children } => {
@@ -294,34 +279,51 @@ fn is_word(c: char) -> bool {
 pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
     let mut s = Spans { src, out: vec![] };
     s.decls(&p.decls, Span::NONE);
-    s.markups(&p.view, Span::NONE);
+    match (p.legacy_view, &p.view[..]) {
+        // MO-1c: the view of a module with a default component is that component, applied — written where it is declared
+        (None, [m]) => {
+            let ok = p.decls.iter().any(|d| matches!(d, Decl::Component { is_default: true, name, .. } if d.span() == m.span && matches!(&m.kind, MarkupKind::El { tag, .. } if tag == name)));
+            if !ok {
+                s.bad(m.span, "the view of a module's default component is not where the component is".into());
+            }
+        }
+        _ => s.markups(&p.view, Span::NONE),
+    }
     p.names.iter().for_each(|&l| _ = s.inside(l, Span::NONE, "a name's span")); // each leaf a range of the source (CP-8a)
     s.out
 }
 
-/// Where a text's lines end, read once: a place's line, and a line's place, without reading from the top.
+/// Where a text's lines end, read once (`LineIndex`), with the text: a place's line and column, and a line's place, without
+/// reading from the top.
 pub struct Lines<'a> {
     src: &'a str,
-    /// each line end's last byte (`line_end_bytes`)
-    ends: Vec<usize>,
+    ix: std::sync::Arc<LineIndex>,
 }
 impl<'a> Lines<'a> {
     pub fn new(src: &'a str) -> Self {
-        Lines { src, ends: line_end_bytes(src.as_bytes()).collect() }
+        Lines { src, ix: std::sync::Arc::new(LineIndex::new(src)) }
+    }
+    /// `src`'s lines, read before (a program's `lines`).
+    pub fn with(src: &'a str, ix: std::sync::Arc<LineIndex>) -> Self {
+        Lines { src, ix }
+    }
+    pub fn index(&self) -> std::sync::Arc<LineIndex> {
+        self.ix.clone()
     }
     /// The 1-based line a byte offset is on.
     pub fn line(&self, at: usize) -> usize {
-        self.ends.partition_point(|&e| e < at) + 1
+        self.ix.line(at as u32)
     }
     /// Where a line starts and where its text ends (before its `\n`, `\r\n` or `\r`, or the end of the text); None when
     /// there are fewer.
     fn range(&self, line: usize) -> Option<(usize, usize)> {
-        (line <= self.ends.len() + 1).then(|| (if line < 2 { 0 } else { self.ends[line - 2] + 1 }, self.end(line)))
+        let ends = self.ix.ends();
+        (line <= ends.len() + 1).then(|| (if line < 2 { 0 } else { ends[line - 2] as usize + 1 }, self.end(line)))
     }
     fn end(&self, line: usize) -> usize {
-        match self.ends.get(line - 1) {
-            Some(&e) if e > 0 && self.src.as_bytes()[e] == b'\n' && self.src.as_bytes()[e - 1] == b'\r' => e - 1,
-            Some(&e) => e,
+        match self.ix.ends().get(line - 1).map(|&e| e as usize) {
+            Some(e) if e > 0 && self.src.as_bytes()[e] == b'\n' && self.src.as_bytes()[e - 1] == b'\r' => e - 1,
+            Some(e) => e,
             None => self.src.len(),
         }
     }
@@ -351,8 +353,8 @@ pub struct Ranges<'a> {
 }
 impl<'a> Ranges<'a> {
     pub fn new(src: &'a str, p: &Program) -> Self {
-        let lines = Lines::new(src);
-        let mut nodes = vec![None; lines.ends.len() + 1];
+        let lines = Lines::with(src, p.lines.clone());
+        let mut nodes = vec![None; lines.ix.count() + 1];
         walk(p, &mut |at: Span| {
             if !at.is_none() && at.start as usize <= src.len() {
                 let line = lines.line(at.start as usize);
@@ -508,9 +510,11 @@ mod tests {
         let r = ranges.of(4).unwrap();
         assert_eq!(r.text(src), "count := count + 1");
         assert_eq!(ranges.lines.line_col(r.start as usize), (4, 2));
-        // a statement's line is held to its span too: one a line off is caught
-        let Decl::Action { body, .. } = &mut p.decls[2] else { panic!() };
-        body[0].line += 1;
-        assert!(check_spans(src, &p).iter().any(|e| e.contains("statement on line 5, its span starts on line 4")), "{:?}", check_spans(src, &p));
+        // a statement's line is its span's (no node stores one): a statement spanned a line late is caught by its text
+        let Decl::Action { body, span, .. } = &mut p.decls[2] else { panic!() };
+        let close = src[..span.end as usize].rfind('}').unwrap();
+        body[0].span = Span::new(close, span.end as usize);
+        assert_eq!(p.line(p.decls[2].span()), 3);
+        assert!(check_spans(src, &p).iter().any(|e| e.contains("(line 5): the written name `count` is not in its text")), "{:?}", check_spans(src, &p));
     }
 }

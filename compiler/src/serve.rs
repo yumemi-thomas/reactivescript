@@ -229,7 +229,7 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> String 
             let Some(i) = chain.iter().position(|m| *m == file) else { continue };
             let Some(next) = chain.get(i + 1) else { continue };
             let line = set.programs.get(&file).and_then(|p| p.decls.iter().find_map(|x| match x {
-                crate::ast::Decl::Import { resolved: Some(r), line, .. } if r == next => Some(*line as i64),
+                crate::ast::Decl::Import { resolved: Some(r), span, .. } if r == next => Some(p.line(*span) as i64),
                 _ => None,
             }));
             let Some(line) = line else { continue };

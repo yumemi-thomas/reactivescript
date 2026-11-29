@@ -218,7 +218,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
     for path in &set.order {
         let p = &set.programs[path];
         let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
-        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p) };
+        let mut pr = Proj { w: W::new(), lines: p.lines.clone(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), views: crate::modules::ViewProps::of(set, &set.programs[path].decls), loose: HashSet::new(), props_of: None, types: crate::modules::types_of(set, path), prelude, written: HashSet::new(), scopes: vec![], held: HashSet::new(), bound: HashSet::new(), nodes: tree_nodes(p) };
         pr.module(p);
         let w = pr.w;
         out.push(Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.clone(), mappings: w.buf.m, of: w.buf.o, ranges: w.buf.r });
@@ -532,6 +532,8 @@ fn held_in(n: Node, inside: bool, out: &mut HashSet<String>) {
 
 struct Proj<'a> {
     w: W,
+    /// the module's lines: a TSX line's `.rx` line is computed from the span of what it projects (rsvelte P4)
+    lines: std::sync::Arc<LineIndex>,
     set: &'a ModuleSet,
     path: &'a str,
     src: &'a str,
@@ -619,17 +621,25 @@ impl Proj<'_> {
         Code::join(ps, ", ")
     }
 
+    /// The line a declaration starts on.
+    fn dline(&self, d: &Decl) -> usize {
+        d.line(&self.lines)
+    }
+    /// The line markup starts on, where it has one.
+    fn mline(&self, m: &Markup) -> Option<usize> {
+        m.line(&self.lines)
+    }
     fn module(&mut self, p: &Program) {
         let saved = std::mem::replace(&mut self.w, W::new());
         self.decls(&p.decls, "", true);
         if !p.view.is_empty() {
-            self.w.emit(Code::of("export const __view = ("), p.view[0].line.unwrap_or(1));
+            self.w.emit(Code::of("export const __view = ("), self.mline(&p.view[0]).unwrap_or(1));
             self.markup(&p.view, "  ");
-            self.w.emit(Code::of(");"), p.view[p.view.len() - 1].line.unwrap_or(1));
+            self.w.emit(Code::of(");"), self.mline(&p.view[p.view.len() - 1]).unwrap_or(1));
         }
-        if let Some(Decl::Component { line, .. }) = p.decls.iter().find(|d| matches!(d, Decl::Component { is_default: true, .. })) {
+        if let Some(d) = p.decls.iter().find(|d| matches!(d, Decl::Component { is_default: true, .. })) {
             // CP-4a: what JS imports from an entry
-            self.w.emit(Code::of("declare const __main: __.Main; export default __main;"), *line);
+            self.w.emit(Code::of("declare const __main: __.Main; export default __main;"), self.dline(d));
         }
         let body = std::mem::replace(&mut self.w, saved);
         let prelude: Vec<String> = self.used.iter().cloned().collect();
@@ -735,11 +745,11 @@ impl Proj<'_> {
             let mut at = sp.start as usize;
             match d {
                 Decl::Import { .. } => self.import_decl(d, ind),
-                Decl::TypeDecl { text, line, .. } => {
+                Decl::TypeDecl { text, .. } => {
                     let c = Code::of(ind).t(ex(d)).c(self.name(text, sp, &mut at));
-                    self.w.emit(c, *line);
+                    self.w.emit(c, self.dline(d));
                 }
-                Decl::Error { name, params, ptypes, msg, line, .. } => {
+                Decl::Error { name, params, ptypes, msg, .. } => {
                     let fields = params.iter().enumerate().map(|(i, n)| format!("declare {n}: {};", ptypes.get(i).and_then(|t| t.as_deref()).unwrap_or("any"))).collect::<Vec<_>>().join(" ");
                     let nm = self.name(name, sp, &mut at);
                     let ps = self.params(params, ptypes, None, sp, &mut at);
@@ -754,9 +764,9 @@ impl Proj<'_> {
                         .t(&format!("): {name}$ => "))
                         .c(body)
                         .t(&format!(";\n{ind}{}type {name} = {name}$;", ex(d)));
-                    self.w.emit(c, *line);
+                    self.w.emit(c, self.dline(d));
                 }
-                Decl::Context { name, ty, dflt, line, .. } => {
+                Decl::Context { name, ty, dflt, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let t = match type_text(ty) {
                         Some(x) => self.ty(&x, sp, &mut at),
@@ -764,7 +774,7 @@ impl Proj<'_> {
                     };
                     let dv = dflt.as_ref().map(|e| Code::of("() => ").c(self.expr(e, false, None))).unwrap_or_default();   // read where a part asks for it
                     let c = Code::of(ind).t(ex(d)).t("const ").c(nm).t(" = __.ctx<").c(t).t(">(").c(dv).t(");");
-                    self.w.emit(c, *line);
+                    self.w.emit(c, self.dline(d));
                 }
                 _ => {}
             }
@@ -773,7 +783,7 @@ impl Proj<'_> {
             let sp = d.span();
             let mut at = sp.start as usize;
             match d {
-                Decl::Fn { name, params, decls, tail, line, ret, tparams, .. } => {
+                Decl::Fn { name, params, decls, tail, ret, tparams, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let nm = match tparams {
                         Some(t) => nm.c(self.ty(t, sp, &mut at)),
@@ -793,16 +803,16 @@ impl Proj<'_> {
                     let head = Code::of(ind).t(ex(d)).t("function ").c(nm).t("(").c(ps).t(")").c(r);
                     if decls.is_empty() {
                         let t = self.expr(tail, false, None);
-                        self.w.emit(head.t(" { return ").c(t).t("; }"), *line);
+                        self.w.emit(head.t(" { return ").c(t).t("; }"), self.dline(d));
                         continue;
                     }
-                    self.w.emit(head.t(" {"), *line);
+                    self.w.emit(head.t(" {"), self.dline(d));
                     self.decls(decls, &format!("{ind}  "), false);
                     let t = self.expr(tail, false, None);
-                    self.w.emit(Code::of(&format!("{ind}  return ")).c(t).t(&format!(";\n{ind}}}")), *line);
+                    self.w.emit(Code::of(&format!("{ind}  return ")).c(t).t(&format!(";\n{ind}}}")), self.dline(d));
                     self.scopes.pop();
                 }
-                Decl::Component { name, props, decls, view, line, props_type, no_props, tparams, .. } => {
+                Decl::Component { name, props, decls, view, props_type, no_props, tparams, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let nm = match tparams {
                         Some(t) => nm.c(self.ty(t, sp, &mut at)),
@@ -810,11 +820,11 @@ impl Proj<'_> {
                     };
                     // TY-3d (2026-11-24): `component C()` declares no props, and takes none — a function of nothing
                     if *no_props {
-                        self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).t("() {"), *line);
+                        self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).t("() {"), self.dline(d));
                         self.decls(decls, &format!("{ind}  "), false);
-                        self.w.emit(Code::of(&format!("{ind}  return (")), *line);
+                        self.w.emit(Code::of(&format!("{ind}  return (")), self.dline(d));
                         self.markup(view, &format!("{ind}    "));
-                        self.w.emit(Code::of(&format!("{ind}  );\n{ind}}}")), *line);
+                        self.w.emit(Code::of(&format!("{ind}  );\n{ind}}}")), self.dline(d));
                         self.scopes.pop();
                         continue;
                     }
@@ -834,19 +844,19 @@ impl Proj<'_> {
                         }
                         None => Code::of(": any"),
                     };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).t("(").c(pn).c(pt).t(") {"), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).t("(").c(pn).c(pt).t(") {"), self.dline(d));
                     let shown = crate::modules::shown(props, props_type.as_deref(), decls, view, &self.types, tparams.as_deref());
                     let was = std::mem::replace(&mut self.loose, shown.iter().filter(|(_, v)| v.mixed || v.optional).map(|(f, _)| format!("{props}.{f}")).collect());
                     let was_props = std::mem::replace(&mut self.props_of, props_type.as_deref().map(|t| (props.clone(), crate::modules::expand_type(t, &crate::modules::without(&self.types, tparams.as_deref()), 0))));
                     self.decls(decls, &format!("{ind}  "), false);
-                    self.w.emit(Code::of(&format!("{ind}  return (")), *line);
+                    self.w.emit(Code::of(&format!("{ind}  return (")), self.dline(d));
                     self.markup(view, &format!("{ind}    "));
-                    self.w.emit(Code::of(&format!("{ind}  );\n{ind}}}")), *line);
+                    self.w.emit(Code::of(&format!("{ind}  );\n{ind}}}")), self.dline(d));
                     self.scopes.pop();
                     self.loose = was;
                     self.props_of = was_props;
                 }
-                Decl::Action { name, params, ptypes, body, line, .. } | Decl::Server { name, params, ptypes, body, line, .. } => {
+                Decl::Action { name, params, ptypes, body, .. } | Decl::Server { name, params, ptypes, body, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let required = match d {
                         Decl::Action { required, .. } => *required,
@@ -859,14 +869,14 @@ impl Proj<'_> {
                         _ => Code::new(),
                     };
                     let kw = if matches!(d, Decl::Action { ret: Some(_), .. }) { "function " } else { "async function " };
-                    self.w.emit(Code::of(ind).t(ex(d)).t(kw).c(nm).t("(").c(ps).t(")").c(r).t(" {"), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t(kw).c(nm).t("(").c(ps).t(")").c(r).t(" {"), self.dline(d));
                     let was = std::mem::replace(&mut self.bound, bound_in(params, body));
                     self.stmts(body, &format!("{ind}  "));
                     self.bound = was;
-                    self.w.emit(Code::of(&format!("{ind}}}")), *line);
+                    self.w.emit(Code::of(&format!("{ind}}}")), self.dline(d));
                     if matches!(d, Decl::Server { .. }) {
                         // SF-6a, statically where the types are known
-                        self.w.emit(Code::of(&format!("{ind}__.wire({name}, true);")), *line);
+                        self.w.emit(Code::of(&format!("{ind}__.wire({name}, true);")), self.dline(d));
                     }
                 }
                 _ => {}
@@ -876,7 +886,7 @@ impl Proj<'_> {
             let sp = d.span();
             let mut at = sp.start as usize;
             match d {
-                Decl::Source { name, init, line, ty, .. } => {
+                Decl::Source { name, init, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let a = self.ann(ty, sp, &mut at);
                     let v = match type_text(ty) {
@@ -884,9 +894,9 @@ impl Proj<'_> {
                         None => Code::of("__.src(").c(self.expr(init, false, None)).t(")"),
                     };
                     let alias = if self.written.contains(name) || self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), self.dline(d));
                 }
-                Decl::Eq { name, e, line, ty, .. } => {
+                Decl::Eq { name, e, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let a = self.ann(ty, sp, &mut at);
                     // MO-10b: a `ref` result is read as its value
@@ -903,9 +913,9 @@ impl Proj<'_> {
                     let whole = matches!(x, Some(crate::parse::Shape::Part(crate::parse::Part::Ref)));
                     let v = Code::of("__.eq(").c(self.expr(e, false, Some(name))).t(if whole { "(), true)" } else { ", true)" });   // R-1: no promise without `await`
                     let alias = if self.held.contains(name) { format!(" type __w_{name} = typeof {name};") } else { String::new() };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&alias), self.dline(d));
                 }
-                Decl::Provide { name, e, line, .. } => {
+                Decl::Provide { name, e, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let v = self.expr(e, false, None);
                     // RG-4c: a view the component may not have been given is provided as it is — the context then holds none,
@@ -916,26 +926,26 @@ impl Proj<'_> {
                         }
                         _ => false,
                     };
-                    self.w.emit(Code::of(&format!("{ind}__.provide{}(", if optional { "Or" } else { "" })).c(nm).t(", ").c(v).t(");"), *line);
+                    self.w.emit(Code::of(&format!("{ind}__.provide{}(", if optional { "Or" } else { "" })).c(nm).t(", ").c(v).t(");"), self.dline(d));
                 }
                 _ => {}
             }
         }
         for d in ds {
-            if let Decl::Effect { inputs, body, line, .. } = d {
-                self.w.emit(Code::of(&format!("{ind}__.effect(() => {{")), *line);
+            if let Decl::Effect { inputs, body, .. } = d {
+                self.w.emit(Code::of(&format!("{ind}__.effect(() => {{")), self.dline(d));
                 for (i, e) in inputs.iter().enumerate() {
                     let v = self.expr(e, false, None);
-                    self.w.emit(Code::of(&format!("{ind}  const ${i} = ")).c(v).t(";"), *line);
+                    self.w.emit(Code::of(&format!("{ind}  const ${i} = ")).c(v).t(";"), self.dline(d));
                 }
                 self.stmts(body, &format!("{ind}  "));
-                self.w.emit(Code::of(&format!("{ind}}});")), *line);
+                self.w.emit(Code::of(&format!("{ind}}});")), self.dline(d));
             }
         }
     }
 
     fn import_decl(&mut self, d: &Decl, ind: &str) {
-        let Decl::Import { names, from, line, resolved, declared, reexport, .. } = d else { return };
+        let Decl::Import { names, from, resolved, declared, reexport, .. } = d else { return };
         let sp = d.span();
         // the prelude's own (`import { log } from "./prelude"`)
         for n in names.iter().filter(|n| in_prelude(d, &n.name, self.set.conformance)) {
@@ -952,7 +962,7 @@ impl Proj<'_> {
             let mut at = sp.start as usize;
             for n in rest.iter().filter(|n| gone.contains(&n.name)) {
                 let c = Code::of(ind).t("declare const ").c(self.name(&n.alias, sp, &mut at)).t(": any;");
-                self.w.emit(c, *line);
+                self.w.emit(c, self.dline(d));
             }
             rest.retain(|n| !gone.contains(&n.name));
             if rest.is_empty() {
@@ -1015,10 +1025,10 @@ impl Proj<'_> {
             let spec = js_str(&crate::modules::relative_module(&self.path, r));
             c = c.t(" from ").t(&spec).t(";");
             if bound {
-                self.w.emit(c, *line);
+                self.w.emit(c, self.dline(d));
             }
             if let Some(a) = again {
-                self.w.emit(Code::of(&a).t(&spec).t(";"), *line);
+                self.w.emit(Code::of(&a).t(&spec).t(";"), self.dline(d));
             }
             return;
         }
@@ -1026,10 +1036,10 @@ impl Proj<'_> {
         let fa = self.find(&q[1..q.len() - 1], sp, at).map(|a| a - 1).filter(|a| self.src[*a..].starts_with(&q));
         c = c.t(" from ").at(&q, fa, sp).t(";");
         if bound {
-            self.w.emit(c, *line);
+            self.w.emit(c, self.dline(d));
         }
         if let Some(a) = again {
-            self.w.emit(Code::of(&a).t(&q).t(";"), *line);
+            self.w.emit(Code::of(&a).t(&q).t(";"), self.dline(d));
         }
     }
     /// MO-6g: the names of an import that it cannot give — from `""`, from an `.rx` module that is not there or does not
@@ -1414,11 +1424,11 @@ impl Proj<'_> {
             self.w.emit(Code::of(&format!("{ind}null")), 0);
             return;
         }
-        self.w.emit(Code::of(&format!("{ind}<>")), ms[0].line.unwrap_or(0));
+        self.w.emit(Code::of(&format!("{ind}<>")), self.mline(&ms[0]).unwrap_or(0));
         for m in ms {
             self.child(m, &format!("{ind}  "));
         }
-        self.w.emit(Code::of(&format!("{ind}</>")), ms[ms.len() - 1].line.unwrap_or(0));
+        self.w.emit(Code::of(&format!("{ind}</>")), self.mline(&ms[ms.len() - 1]).unwrap_or(0));
     }
     fn region(&mut self, decls: &[Decl], view: &[Markup], ind: &str, line: usize) {
         if decls.is_empty() {
@@ -1433,7 +1443,7 @@ impl Proj<'_> {
         self.scopes.pop();
     }
     fn child(&mut self, m: &Markup, ind: &str) {
-        let line = m.line.unwrap_or(0);
+        let line = self.mline(m).unwrap_or(0);
         let sp = m.span;
         let i2 = format!("{ind}  ");
         match &m.kind {
@@ -1494,7 +1504,7 @@ impl Proj<'_> {
                     let i4 = format!("{ind}    ");
                     for v in &named {
                         let MarkupKind::Mview { prop: Some(p), params, decls, body } = &v.kind else { continue };
-                        let vl = v.line.unwrap_or(line);
+                        let vl = self.mline(v).unwrap_or(line);
                         let vsp = v.span;
                         let mut from = vsp.start as usize;
                         let mut c = Code::of(&format!("{ind}  {p}={{(("));

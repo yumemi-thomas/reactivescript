@@ -146,7 +146,7 @@ pub struct GuessFacts {
     pub late: Option<(String, u32, String)>,
 }
 /// `hook`: a name is one of the language's hooks in the run's scope; a name a `let` binds is not.
-pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
+pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> GuessFacts {
     struct S {
         first: Option<(String, u32)>,
         late: Option<(String, u32, String)>,
@@ -165,7 +165,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
         }
         crate::ast::children(n, true).into_iter().any(|c| calls(c, hook))
     }
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S, hook: &dyn Fn(&str) -> bool) {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, st: &mut S, hook: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) {
         let mut local = cl.clone();
         let lets: HashSet<&str> = ss.iter().filter_map(|s| match &s.k {
             StmtKind::Let { name, .. } | StmtKind::For { name, .. } => Some(name.as_str()),
@@ -188,16 +188,17 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
             };
             if let Some(c) = called {
                 if st.seen.insert(c.id()) {
-                    go(fn_parts(c).1, &local, st, hook);
+                    go(fn_parts(c).1, &local, st, hook, lines);
                 }
                 continue;
             }
             match &s.k {
                 StmtKind::Optimistic { target, .. } => {
                     if st.first.is_none() {
-                        st.first = Some((target.name.clone(), s.line));
+                        let line = lines.of(s.span) as u32;
+                        st.first = Some((target.name.clone(), line));
                         if let Some(q) = &st.awaited {
-                            st.late = Some((target.name.clone(), s.line, q.clone()));
+                            st.late = Some((target.name.clone(), line, q.clone()));
                         }
                     }
                 }
@@ -219,22 +220,22 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
                     if calls(crate::ast::Node::E(c), hook) {
                         st.starts = true;
                     }
-                    go(t, &local, st, hook);
-                    go(f, &local, st, hook);
+                    go(t, &local, st, hook, lines);
+                    go(f, &local, st, hook, lines);
                 }
                 StmtKind::For { e, body, .. } => {
                     if calls(crate::ast::Node::E(e), hook) {
                         st.starts = true;
                     }
-                    go(body, &local, st, hook);
+                    go(body, &local, st, hook, lines);
                 }
                 StmtKind::Try { body, handler, fin, .. } => {
-                    go(body, &local, st, hook);
+                    go(body, &local, st, hook, lines);
                     if let Some(h) = handler {
-                        go(h, &local, st, hook);
+                        go(h, &local, st, hook, lines);
                     }
                     if let Some(f) = fin {
-                        go(f, &local, st, hook);
+                        go(f, &local, st, hook, lines);
                     }
                 }
                 _ => {}
@@ -245,7 +246,7 @@ pub fn guess_facts(stmts: &[Stmt], hook: &dyn Fn(&str) -> bool) -> GuessFacts {
         }
     }
     let mut st = S { first: None, late: None, awaited: None, starts: false, seen: Default::default() };
-    go(stmts, &IndexMap::new(), &mut st, hook);
+    go(stmts, &IndexMap::new(), &mut st, hook, lines);
     GuessFacts { holdless: if st.starts { None } else { st.first.clone() }, late: st.late }
 }
 
@@ -302,8 +303,8 @@ pub struct RunOpts<'o> {
 /// its own statements as AC-1b reads them: a branch, a `try`, a loop, and the local closures the body calls by name (a
 /// call runs the closure's statements in this run), not other closures and not an inline `action { … }` (its own run,
 /// launched as a call of a declared action is: what it holds is AC-1h's); with its statement's line.
-pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
-    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut IdSet) -> Option<(&'static str, u32)> {
+pub fn held_word(ss: &[Stmt], lines: &crate::ast::LineIndex) -> Option<(&'static str, u32)> {
+    fn go<'a>(ss: &'a [Stmt], cl: &Closures<'a>, seen: &mut IdSet, lines: &crate::ast::LineIndex) -> Option<(&'static str, u32)> {
         let mut local = cl.clone();
         for s in ss {
             if let Some(c) = closure_of(s) {
@@ -320,8 +321,8 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
             };
             if let Some(c) = called {
                 if seen.insert(c.id()) {
-                    if let Some((w, at)) = go(fn_parts(c).1, &local, seen) {
-                        return Some((w, if s.line > 0 { s.line } else { at }));
+                    if let Some((w, at)) = go(fn_parts(c).1, &local, seen, lines) {
+                        return Some((w, if s.span.is_none() { at } else { lines.of(s.span) as u32 }));
                     }
                 }
             }
@@ -336,7 +337,7 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
                 }
             };
             if let Some(w) = w {
-                return Some((w, s.line));
+                return Some((w, lines.of(s.span) as u32));
             }
             let inner: Vec<&[Stmt]> = match &s.k {
                 StmtKind::Sif { t, f, .. } => vec![t, f],
@@ -345,14 +346,14 @@ pub fn held_word(ss: &[Stmt]) -> Option<(&'static str, u32)> {
                 _ => vec![],
             };
             for b in inner {
-                if let Some(r) = go(b, &local, seen) {
+                if let Some(r) = go(b, &local, seen, lines) {
                     return Some(r);
                 }
             }
         }
         None
     }
-    go(ss, &IndexMap::new(), &mut IdSet::default())
+    go(ss, &IndexMap::new(), &mut IdSet::default(), lines)
 }
 /// AC-1h, AC-1 (D-7): the action a run launches whose change outlasts the call — so the run's own writes join that change
 /// and are held with it: a call by name of an action `outlasting` says outlasts (a declared one that waits, or one that

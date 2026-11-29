@@ -985,7 +985,7 @@ function parseDecl(c: Cursor): Decl {
   c.ws();
   const line = c.line;
   if (c.keyword("export")) { c.ws();
-    if (c.keyword("default")) { c.ws(); const d = parseDecl(c); if (d.k !== "component") c.fail("export default: only a component is a module's default export (the app's entry, MO-1c)"); d.exported = true; d.isDefault = true; return d; }
+    if (c.keyword("default")) { c.ws(); const d = parseDecl(c); if (d.k !== "component") c.fail("export default: only a component is a module's default export (the app's entry, MO-1c)"); d.exported = true; d.isDefault = true; d.line = line; return d; }
     if (c.eat("{")) {   // MO-6e (2026-11-26): `export { a, b as c } from "./m.rx"`, a re-export: what the module names is the declaring module's
       c.ws(); const names: { name: string; alias: string }[] = [];
       while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("export name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.bound("alias"); c.ws(); } c.binds(alias); names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); }
@@ -995,7 +995,8 @@ function parseDecl(c: Cursor): Decl {
       if (!/\.rx$/.test(from.v)) c.fail(`export { … } from ${JSON.stringify(from.v)}: a re-export names an .rx module — what a JavaScript module exports is declared by a declaration file, and imported`);
       return { k: "import", names, from: from.v, pure: false, line, reexport: true };
     }
-    const d = parseDecl(c); if (d.k === "import" || d.k === "effect" || d.k === "provide") c.fail("export of a non-declaration"); (d as { exported?: boolean }).exported = true; return d; }
+    // a declaration starts at its `export` (2026-11-29, rsvelte P4: the crate's line is its span's start)
+    const d = parseDecl(c); if (d.k === "import" || d.k === "effect" || d.k === "provide") c.fail("export of a non-declaration"); (d as { exported?: boolean }).exported = true; d.line = line; return d; }
   if (c.keyword("import")) {                                           // 07 §1: `import pure? { a, b as c } from "m"` / `import X from "m"`
     c.ws();
     if (c.peek() === '"' || c.peek() === "'") {                                         // 07 §1a: `import "./styles.css"`, for its effect (a stylesheet, a polyfill)
@@ -1142,7 +1143,8 @@ export function parseStmts(src: string): Stmt[] {
 }
 
 /** A statement, with the line it starts on (2026-11-22): what a diagnostic about one statement of a long body is placed
- *  on — the `await` an advice is about, not the action's first line. A destructuring's statements share its line. */
+ *  on — the `await` an advice is about, not the action's first line. A destructuring's names are each on their own line
+ *  (the crate's line is its span's start: the name's). */
 function parseStmt(c: Cursor): Stmt {
   c.ws();
   const line = c.line, had = c.pendingStmts.length;
@@ -1172,7 +1174,7 @@ function parseStmt0(c: Cursor): Stmt {
       let base = parseExpr(c); const out: Stmt[] = [];
       if (!isPath(base)) { const t = `$$${++c.temps}`; out.push({ k: "let", name: t, e: base }); base = { k: "id", name: t }; }
       const names: { name: string; e: Expr; line: number }[] = []; expandPattern(pat, base, names, true);
-      for (const n of names) out.push({ k: "let", name: n.name, e: n.e });
+      for (const n of names) out.push({ k: "let", name: n.name, e: n.e, line: n.line });   // each on its name's line, as a destructuring declaration's equations (2026-11-29)
       if (!out.length) c.fail("a destructuring that binds nothing");
       c.pendingStmts.push(...out.slice(1)); return out[0];
     }

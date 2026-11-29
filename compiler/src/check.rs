@@ -1170,8 +1170,8 @@ fn strip_pre(n: &str) -> &str {
 /// bound inside (`bound`) give nothing; a closure's own locals (`locals`) give what their values do. `use c` is written
 /// `use:c`, for the checks that must know a value came from where they cannot look.
 /// MO-11c, MO-10i: how many times each binding is mentioned as an expression of its own (an `id`, a `pre`), and where it
-/// is written as a call's whole argument — `f(x)` gives `x → (f, 0)`. By binding (`name@line`: a declaration or a
-/// `let`), not by spelling: a sibling component's local of the same name is another binding. Read off every node of the
+/// is written as a call's whole argument — `f(x)` gives `x → (f, 0)`. By binding (`name@at`: a declaration or a
+/// `let`, by where it starts — `ref/src/scope.ts` names it by its line), not by spelling: a sibling component's local of the same name is another binding. Read off every node of the
 /// tree, so no mention is missed: a callee, a path, a handler's statement.
 #[derive(Default)]
 pub(crate) struct ScopeFacts {
@@ -1179,11 +1179,11 @@ pub(crate) struct ScopeFacts {
     pub(crate) arg_calls: HashMap<String, Vec<(String, usize)>>,
 }
 /// MO-11c, MO-10i: the facts read off a module's tree with the names bound around each node (`ast::Scope`, as
-/// `ref/src/scope.ts` reads them). A parameter, props, a loop's variable, a caught error and a draft's `d` have no line,
-/// and are no binding here.
+/// `ref/src/scope.ts` reads them). A parameter, props, a loop's variable, a caught error and a draft's `d` have no place
+/// of their own, and are no binding here.
 pub(crate) fn scope_facts(decls: &[Decl], view: &[Markup]) -> ScopeFacts {
     let mut out = ScopeFacts::default();
-    let binding = |scope: &crate::scope::Scope, name: &str| scope.line_of(name).filter(|l| *l >= 0).map(|l| format!("{name}@{l}"));
+    let binding = |scope: &crate::scope::Scope, name: &str| scope.at_of(name).filter(|l| *l >= 0).map(|l| format!("{name}@{l}"));
     crate::scope::visit(decls, view, &mut |e: &Expr, scope: &crate::scope::Scope| match &e.k {
         ExprKind::Id(n) | ExprKind::Pre { name: n, .. } => {
             if let Some(b) = binding(scope, n) {
@@ -1221,6 +1221,8 @@ struct NamedLit {
     ids: Vec<(NodeId, String)>,
     env: EId,
     line: i64,
+    /// where its declaration starts: the binding's identity in `scope_facts`
+    at: u32,
     sites: IdSet,
     exported: bool,
 }
@@ -2718,6 +2720,8 @@ pub struct Opts<'a> {
 }
 
 pub struct Checker<'a> {
+    /// the module's lines: a node's line is computed from its span (rsvelte P4)
+    lines: std::sync::Arc<LineIndex>,
     /// MO-6d: the module's namespaces
     nss: Vec<String>,
     /// SV-7d: the scope a read is written in (a view's parameter, a loop's variable, a block's names)
@@ -3279,6 +3283,7 @@ fn host_exports(sigs: &IndexMap<String, ModSig>, hosts: &[String], spa: bool, pl
 impl<'a> Checker<'a> {
     pub fn new(opts: Opts<'a>) -> Self {
         Checker {
+            lines: Default::default(),
             nss: vec![],
             read_env: Default::default(),
             holds_mode: Cell::new(false),
@@ -3540,6 +3545,7 @@ impl<'a> Checker<'a> {
         }
     }
     pub fn run(&mut self, p: &'a Program) {
+        self.lines = p.lines.clone();
         self.nss = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
         self.scope = scope_facts(&p.decls, &p.view);
         self.through_pre(p);
@@ -3547,7 +3553,7 @@ impl<'a> Checker<'a> {
         let root = self.env(None, r);
         self.root_env = Some(root);
         if p.legacy_view == Some(true) {
-            self.line = p.view.first().and_then(|m| m.line).unwrap_or(1) as i64;
+            self.line = p.view.first().and_then(|m| m.line(&p.lines)).unwrap_or(1) as i64;
             self.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`".into());
         }
         // MO-14d: a hosted module's default component is rendered by the host, where its declaration says
@@ -3579,7 +3585,7 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         // 07 CSS-2a
-        for (line, msg) in style_scope(&p.decls) {
+        for (line, msg) in style_scope(&p.decls, &p.lines) {
             self.line = line;
             self.err("STYLE_SCOPE", "CSS-2a", msg);
         }
@@ -3589,9 +3595,9 @@ impl<'a> Checker<'a> {
     /// the name's by its scope (`scope_facts`: counted over the module's tree, so one the walk does not resolve counts
     /// against it; a sibling component's local of the same name is another binding, and does not).
     fn named_lit_check(&mut self) {
-        let ts: Vec<(String, Vec<String>, i64, bool, usize)> = self.named_lits.values().map(|t| (t.name.clone(), t.ids.iter().map(|x| x.1.clone()).collect(), t.line, t.exported, t.sites.len())).collect();
-        for (name, ids, line, exported, sites) in ts {
-            let n = self.scope.mentions.get(&format!("{name}@{line}")).copied().unwrap_or(0);
+        let ts: Vec<(String, Vec<String>, i64, u32, bool, usize)> = self.named_lits.values().map(|t| (t.name.clone(), t.ids.iter().map(|x| x.1.clone()).collect(), t.line, t.at, t.exported, t.sites.len())).collect();
+        for (name, ids, line, at, exported, sites) in ts {
+            let n = self.scope.mentions.get(&format!("{name}@{at}")).copied().unwrap_or(0);
             if !exported && sites > 0 && n == sites {
                 continue;
             }
@@ -3662,7 +3668,8 @@ impl<'a> Checker<'a> {
     fn is_through(&self, s: SId) -> bool {
         self.syms[s].through || (self.syms[s].kind == SymKind::Comp && self.through_names.contains(&self.syms[s].name) && self.root_env.is_some_and(|r| self.envs[r].vars.get(self.syms[s].name.as_str()) == Some(&s)))
     }
-    fn named_lit_binding(&mut self, made: SId, name: &str, e: &'a Expr, env: EId, line: i64, exported: bool) {
+    fn named_lit_binding(&mut self, made: SId, name: &str, e: &'a Expr, env: EId, at: Span, exported: bool) {
+        let line = self.lines.of(at) as i64;
         fn walk(c: &Checker, e: &Expr, env: EId, out: &mut Vec<(NodeId, String)>) {
             match &e.k {
                 ExprKind::Id(n) => {
@@ -3695,7 +3702,7 @@ impl<'a> Checker<'a> {
         for (at, _) in &ids {
             self.value_ids.insert(*at);
         }
-        self.named_lits.insert(made, NamedLit { name: name.to_string(), ids, env, line, sites: Default::default(), exported });
+        self.named_lits.insert(made, NamedLit { name: name.to_string(), ids, env, line, at: at.start, sites: Default::default(), exported });
     }
     /// The equation a prop's argument names, where it is one read as its literal here: every component in it is the
     /// same component at this place as where it was bound.
@@ -3862,7 +3869,7 @@ impl<'a> Checker<'a> {
         let region = self.reg(env);
         // 1. names (E-7: one declaration per name in a block)
         for d in decls {
-            self.line = d.line() as i64;
+            self.line = self.lines.of(d.span()) as i64;
             if let Decl::Import { names, from, resolved, reexport, .. } = d {
                 // MO-6e (2026-11-27): a module may use a name and give it on — `import { A } from "./a.rx"` beside
                 // `export { A } from "./a.rx"` — where both name one export of one module, under one name: one binding
@@ -3897,7 +3904,8 @@ impl<'a> Checker<'a> {
                 }
             }
             match d {
-                Decl::Import { names, line, from, .. } if from.is_empty() => {
+                Decl::Import { names, from, .. } if from.is_empty() => {
+                    let line = &self.lines.of(d.span());
                     // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
                     for n in names {
                         let mut s = Sym::new(SymKind::Import, &n.alias, region, *line as i64);
@@ -3907,7 +3915,8 @@ impl<'a> Checker<'a> {
                     }
                     continue;
                 }
-                Decl::Import { names, pure, fails, side, line, from, .. } => {
+                Decl::Import { names, pure, fails, side, from, .. } => {
+                    let line = &self.lines.of(d.span());
                     for n in names {
                         let mut s = Sym::new(SymKind::Import, &n.alias, region, *line as i64);
                         s.undeclared = Some(from.clone());
@@ -3929,7 +3938,8 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 Decl::Effect { .. } | Decl::Provide { .. } => continue,
-                Decl::Context { name, ty, source, dflt, line, exported, .. } => {
+                Decl::Context { name, ty, source, dflt, exported, .. } => {
+                    let line = &self.lines.of(d.span());
                     if self.envs[env].vars.contains_key(name) {
                         self.err("DUPLICATE_DECLARATION", "E-7", format!("{} is declared twice in one block", name));
                     }
@@ -3987,7 +3997,7 @@ impl<'a> Checker<'a> {
                 Decl::Error { .. } => SymKind::ErrClass,
                 _ => SymKind::Eq,
             };
-            let mut sym = Sym::new(kind, name, region, d.line() as i64);
+            let mut sym = Sym::new(kind, name, region, self.lines.of(d.span()) as i64);
             let mut server_expr = None;
             match d {
                 Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None, opt: false }).collect()),
@@ -4157,7 +4167,7 @@ impl<'a> Checker<'a> {
         self.cycles(decls, env);
         // 3. each declaration
         for d in decls {
-            self.line = d.line() as i64;
+            self.line = self.lines.of(d.span()) as i64;
             self.decl(d, env, ctx);
         }
         // 4. the view
@@ -4202,7 +4212,8 @@ impl<'a> Checker<'a> {
 
     /// MO-3/MO-4: bind an `.rx` import's names from its module's signature.
     fn import_rx(&mut self, d: &'a Decl, env: EId) {
-        let Decl::Import { names, from, pure, line, fails, resolved, .. } = d else { return };
+        let Decl::Import { names, from, pure, fails, resolved, .. } = d else { return };
+        let line = &self.lines.of(d.span());
         let region = self.reg(env);
         let line = *line as i64;
         let sigs = self.opts.sigs;
@@ -4344,7 +4355,8 @@ impl<'a> Checker<'a> {
     }
     /// MO-8: bind a JS import's names from its declaration file.
     fn import_declared(&mut self, d: &'a Decl, env: EId) {
-        let Decl::Import { names, from, pure, line, fails, side, declared, .. } = d else { return };
+        let Decl::Import { names, from, pure, fails, side, declared, .. } = d else { return };
+        let line = &self.lines.of(d.span());
         let (d_pure, d_side) = (pure, side);
         let region = self.reg(env);
         let line = *line as i64;
@@ -4894,24 +4906,26 @@ impl<'a> Checker<'a> {
         let mut eqs: IndexMap<&str, (&'a Expr, i64)> = IndexMap::new();
         for d in decls {
             match d {
-                Decl::Eq { name, e, line, .. } => {
+                Decl::Eq { name, e, .. } => {
+                    let line = &self.lines.of(d.span());
                     eqs.insert(name, (e, *line as i64));
                 }
-                Decl::Source { name, init, line, question: true, .. } => {
+                Decl::Source { name, init, question: true, .. } => {
+                    let line = &self.lines.of(d.span());
                     eqs.insert(name, (init, *line as i64));
                 }
                 _ => {}
             }
         }
         // RG-7b: a block's provision is the block's own too (`provide c`: a name no equation has)
-        let provs: Vec<(String, &'a Expr, i64)> = decls.iter().filter_map(|d| if let Decl::Provide { name, e, .. } = d { Some((format!("provide {name}"), e, d.line() as i64)) } else { None }).collect();
+        let provs: Vec<(String, &'a Expr, i64)> = decls.iter().filter_map(|d| if let Decl::Provide { name, e, .. } = d { Some((format!("provide {name}"), e, self.lines.of(d.span()) as i64)) } else { None }).collect();
         for (k, e, line) in &provs {
             if !eqs.contains_key(k.as_str()) {
                 eqs.insert(k.as_str(), (e, *line));
             }
         }
         // … and a context's default is computed where the context is declared (`default c`)
-        let dflts: Vec<(String, &'a Expr, i64)> = decls.iter().filter_map(|d| if let Decl::Context { name, dflt: Some(e), line, .. } = d { Some((format!("default {name}"), e, *line as i64)) } else { None }).collect();
+        let dflts: Vec<(String, &'a Expr, i64)> = decls.iter().filter_map(|d| if let Decl::Context { name, dflt: Some(e), .. } = d { Some((format!("default {name}"), e, self.lines.of(d.span()) as i64)) } else { None }).collect();
         for (k, e, line) in &dflts {
             eqs.insert(k.as_str(), (e, *line));
         }
@@ -5093,7 +5107,8 @@ impl<'a> Checker<'a> {
                 }
             }
             Decl::TypeDecl { .. } => {}
-            Decl::Error { params, msg, line, .. } => {
+            Decl::Error { params, msg, .. } => {
+                let line = &self.lines.of(d.span());
                 if let Some(m) = msg {
                     let region = self.reg(env);
                     let inner = self.env(Some(env), region);
@@ -5130,7 +5145,7 @@ impl<'a> Checker<'a> {
                         // the call runs once, here: its failures and holds are a reader's
                         self.readers.push(ReaderRec { region: self.reg(env), e, env, line: self.line });
                         if d.exported() {
-                            self.export_made(made, name, d.line() as i64);
+                            self.export_made(made, name, self.lines.of(d.span()) as i64);
                         }
                     }
                 }
@@ -5146,7 +5161,7 @@ impl<'a> Checker<'a> {
                 if matches!(e.k, ExprKind::Rec(_) | ExprKind::Arr(_)) {
                     if let Some(&made) = self.envs[env].vars.get(name.as_str()) {
                         if self.syms[made].factory.is_none() {
-                            self.named_lit_binding(made, name, e, env, d.line() as i64, d.exported());
+                            self.named_lit_binding(made, name, e, env, d.span(), d.exported());
                         }
                     }
                 }
@@ -5155,7 +5170,7 @@ impl<'a> Checker<'a> {
                     self.whole_ok.insert(e.id());
                 }
                 // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
-                if let Some(ps) = self.updater_positions(name, d.line() as i64, e, env) {
+                if let Some(ps) = self.updater_positions(name, d.span().start, e, env) {
                     if let Some(&made) = self.envs[env].vars.get(name.as_str()) {
                         self.syms[made].updater = Some(ps);
                     }
@@ -5219,7 +5234,7 @@ impl<'a> Checker<'a> {
                 self.comp(kind, env, Some(name.clone()), None, |c| c.expr(e, env, reactive, None));
                 self.keep(e, env);
                 self.row_check(name, ty.as_deref(), env);
-                self.eq_sites.push((name.clone(), e, env, d.line() as i64));
+                self.eq_sites.push((name.clone(), e, env, self.lines.of(d.span()) as i64));
             }
             Decl::Provide { name, e, .. } => {
                 self.comp("provide", env, Some(name.clone()), None, |c| {
@@ -5276,7 +5291,8 @@ impl<'a> Checker<'a> {
                     self.keep(dflt, env);
                 }
             }
-            Decl::Effect { inputs, body, line, .. } => {
+            Decl::Effect { inputs, body, .. } => {
+                let line = &self.lines.of(d.span());
                 for i in inputs {
                     self.effect_ins.push(ReaderRec { region: self.reg(env), e: i, env, line: *line as i64 });
                 }
@@ -5301,7 +5317,8 @@ impl<'a> Checker<'a> {
                 let own = self.own_source_writes(inputs, body, env);
                 self.relay_writes(inputs, body, env, &own);
             }
-            Decl::Action { name, params, ptypes, ret, body, line, .. } => {
+            Decl::Action { name, params, ptypes, ret, body, .. } => {
+                let line = &self.lines.of(d.span());
                 let region = self.reg(env);
                 let inner = self.env(Some(env), region);
                 // R-io-3f: what the module's calls give each parameter
@@ -5316,7 +5333,7 @@ impl<'a> Checker<'a> {
                 if let Some(ret) = ret {
                     // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's
                     // do, so nothing would hold a change, and its body is checked as a handler's run
-                    if let Some((w, at)) = held_word(body) {
+                    if let Some((w, at)) = held_word(body, &self.lines) {
                         let line0 = self.line;
                         if at > 0 {
                             self.line = at as i64;
@@ -5330,7 +5347,8 @@ impl<'a> Checker<'a> {
                 let ptypes: Vec<Option<String>> = ptypes.iter().map(|t| t.as_ref().map(|t| if self.scalar_aliases.contains(t.js_trim()) { "string".to_string() } else { t.clone() })).collect();
                 self.run_checks_with(body, inner, true, params, false, ptypes, true, Some(inner)); // AC-1h (2026-11-27): a declared action that launches one that waits holds its own writes with it
             }
-            Decl::Server { name, params, body, line, .. } => {
+            Decl::Server { name, params, body, .. } => {
+                let line = &self.lines.of(d.span());
                 let region = self.reg(env);
                 let inner = self.env(Some(env), region);
                 for p in params {
@@ -5340,7 +5358,8 @@ impl<'a> Checker<'a> {
                 let s = self.lookup(env, name).unwrap();
                 self.syms[s].server_rejects = Some(ServerRejects::Body { body, env: inner, cache: None });
             }
-            Decl::Fn { name, params, decls, tail, line, named, .. } => {
+            Decl::Fn { name, params, decls, tail, named, .. } => {
+                let line = &self.lines.of(d.span());
                 let region = self.reg(env);
                 let r = if has_region(decls, tail, *named) { self.region(Some(region), "fn", false, Some(name.clone())) } else { region };
                 if r != region {
@@ -5370,7 +5389,8 @@ impl<'a> Checker<'a> {
                 sym.fails_t = Some(FailsT::Expr { e: tail, env: inner, cache: None, busy: false });
                 sym.rows = Some(RowsT::Expr { e: tail, env: inner, cache: None, busy: false });
             }
-            Decl::Component { name, props, decls, view, line, no_props, props_type, tparams, kids_value, .. } => {
+            Decl::Component { name, props, decls, view, no_props, props_type, tparams, kids_value, .. } => {
+                let line = &self.lines.of(d.span());
                 let s = self.lookup(env, name).unwrap();
                 let r = self.syms[s].comp_region.unwrap();
                 let inner = self.env(Some(env), r);
@@ -5390,7 +5410,7 @@ impl<'a> Checker<'a> {
                 self.bind(inner, props, ps);
                 self.syms[s].comp_env = Some(inner);
                 let fields = self.shown_by(s);
-                if let Some((f, at)) = if fields.is_empty() { None } else { other_mention(props, decls, view, &fields, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| matches!(i.view, Some((true, _))))) } {
+                if let Some((f, at)) = if fields.is_empty() { None } else { other_mention(props, decls, view, &fields, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| matches!(i.view, Some((true, _)))), &self.lines) } {
                     let was = std::mem::replace(&mut self.line, if at == 0 { *line as i64 } else { at as i64 });
                     let p = format!("{props}.{f}");
                     self.err("VIEW_FN_MISPLACED", "RG-4c", format!("{name} shows {p} as a view, `<{p} … />`: it is named nowhere else (not read, called, stored, passed or spread; `if {p}` asks for an optional one that takes no plain content, and `{{ {f}: none, ...rest }} = {props}` leaves it out of a rest)"));
@@ -5405,7 +5425,7 @@ impl<'a> Checker<'a> {
                     let s = self.lookup(inner, tag)?;
                     let Some(Decl::Component { props_type, tparams, .. }) = self.syms[s].comp else { return None };
                     takes_view(props_type.as_deref(), &self.opts.types, attr, tparams.as_deref())
-                }, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value);
+                }, &|n| self.lookup(inner, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value, &self.lines);
                 if let Some((f, at, how, of)) = uses.bad.into_iter().next() {
                     let was = std::mem::replace(&mut self.line, if at == 0 { *line as i64 } else { at as i64 });
                     self.err("VIEW_NOT_SHOWN", "RG-4c", crate::modules::view_not_shown(name, props, &f, &how, &of));
@@ -5571,7 +5591,7 @@ impl<'a> Checker<'a> {
     fn relay_walk(&mut self, inputs: &'a [Expr], ins: &IndexSet<String>, own: &HashSet<SId>, ss: &'a [Stmt], env: EId, locals0: &HashSet<String>, derived0: &HashSet<String>, advised: &mut bool) {
         let (mut locals, mut derived) = (locals0.clone(), derived0.clone());
         for st in ss {
-            self.line = st.line as i64;
+            self.line = self.lines.of(st.span) as i64;
             match &st.k {
                 StmtKind::Let { name, e, .. } => {
                     locals.insert(name.clone());
@@ -7089,13 +7109,13 @@ impl<'a> Checker<'a> {
     /// its body is then checked as that callback's, its parameters at those positions the draft's. Read from what is
     /// written (`scope_facts`), before the body is walked; the walk holds the name to it — `call_marks` takes the name at
     /// such a position, and any other use of it is refused where it is written.
-    fn updater_positions(&mut self, name: &str, line: i64, e: &'a Expr, env: EId) -> Option<Vec<usize>> {
+    fn updater_positions(&mut self, name: &str, at: u32, e: &'a Expr, env: EId) -> Option<Vec<usize>> {
         let ExprKind::Fn { params, .. } = &e.k else { return None };
         if params.is_empty() {
             return None;
         }
         let mut found: Option<Vec<usize>> = None;
-        for (callee, i) in self.scope.arg_calls.get(&format!("{name}@{line}")).cloned().unwrap_or_default() {
+        for (callee, i) in self.scope.arg_calls.get(&format!("{name}@{at}")).cloned().unwrap_or_default() {
             // a name's drafts, or a field's of a result whose function parts take them (`thing.set(up)`)
             let drafts = match callee.split_once('.') {
                 None => self.lookup(env, &callee).map(|t| self.syms[t].drafts.clone()),
@@ -9115,7 +9135,7 @@ impl<'a> Checker<'a> {
         }
         // AC-3 (2026-11-22): a guess lives over the hold of what its action waits for
         if action {
-            let g = crate::infer::guess_facts(stmts, &|n| matches!(self.lang(env, n), Some(Lang::Log | Lang::OnSettled | Lang::OnFlush)));
+            let g = crate::infer::guess_facts(stmts, &|n| matches!(self.lang(env, n), Some(Lang::Log | Lang::OnSettled | Lang::OnFlush)), &self.lines);
             let line0 = self.line;
             if let Some((n, line)) = g.holdless {
                 self.line = line as i64;
@@ -9138,7 +9158,7 @@ impl<'a> Checker<'a> {
         // a statement's diagnostics are placed on its own line; what follows the block, where it was
         let line0 = self.line;
         for (at, s) in ss.iter().enumerate() {
-            self.line = s.line as i64;
+            self.line = self.lines.of(s.span) as i64;
             if let StmtKind::Let { e, .. } | StmtKind::Expr(e) = &s.k {
                 let t = if let ExprKind::Catch { e: inner, .. } = &e.k { &**inner } else { e };
                 if let ExprKind::Await { e: q, .. } = &t.k {
@@ -9212,7 +9232,7 @@ impl<'a> Checker<'a> {
             }
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
-                    let updater = self.updater_positions(name, s.line as i64, e, env); // MO-10i: a named draft callback
+                    let updater = self.updater_positions(name, s.span.start, e, env); // MO-10i: a named draft callback
                     self.expr(e, env, ctx, None);
                     if self.envs[env].vars.contains_key(name) {
                         // JavaScript's `let` is one name per block (ref/mutants F10: both emitters wrote two `let v$x`)
@@ -9907,7 +9927,7 @@ impl<'a> Checker<'a> {
     fn markup(&mut self, ms: &'a [Markup], env: EId, view_root: bool) {
         let mut styles = 0;
         for m in ms {
-            if let Some(l) = m.line {
+            if let Some(l) = m.line(&self.lines) {
                 self.line = l as i64;
             }
             let region = self.reg(env);
@@ -10126,9 +10146,9 @@ impl<'a> Checker<'a> {
                                 }
                             }
                             for (_, v, _) in &values {
-                                self.apply_tree(v, m.line, kenv);
+                                self.apply_tree(v, m.line(&self.lines), kenv);
                             }
-                            self.apply_factory(s.unwrap(), kids, m.line);
+                            self.apply_factory(s.unwrap(), kids, m.line(&self.lines));
                         } else if !standin && self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|h| self.syms[h].kind == SymKind::Import) {
                             // an undeclared JS component: the program means it, its declaration is missing — its children
                             // are checked as under a component that provides nothing, as a draft declaration with no word says
@@ -10287,8 +10307,8 @@ impl<'a> Checker<'a> {
                     self.block(decls, body, be, Ctx::reactive());
                     // R-f-4a: DEAD_TYPED_BOUNDARY
                     if let Some(cs) = classes.as_ref().filter(|cs| !cs.is_empty() && !cs.iter().any(|c| c == "Panic") && decls.is_empty()) {
-                        if let Some(inner) = covering_catch_all(body) {
-                            if let Some(l) = m.line {
+                        if let Some(inner) = covering_catch_all(body, &self.lines) {
+                            if let Some(l) = m.line(&self.lines) {
                                 self.line = l as i64;
                             }
                             let at = if inner > 0 { format!(" (line {inner})") } else { String::new() };
@@ -10327,7 +10347,7 @@ impl<'a> Checker<'a> {
         if self.view_placed.insert(c) {
             // RG-4c: a view is placed where it is shown, under whatever name, and where the component it is given on to shows it
             let skip: Vec<String> = self.shown_by(c).keys().cloned().collect();
-            let vu = view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &self.opts.types, &skip, &|_, _| None, &|n| self.lookup(cenv, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value);
+            let vu = view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &self.opts.types, &skip, &|_, _| None, &|n| self.lookup(cenv, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value, &self.lines);
             self.view_places.extend(vu.at);
             self.view_only.extend(vu.only);
             self.view_carried.insert(c, vu.carried);
@@ -11178,7 +11198,7 @@ impl<'a> Checker<'a> {
         let (Some(Decl::Component { view, props, props_type, decls, tparams, kids_value, .. }), Some(cenv)) = (self.syms[c].comp, self.syms[c].comp_env) else { return };
         if self.view_placed.insert(c) {
             let skip: Vec<String> = self.shown_by(c).keys().cloned().collect();
-            let vu = view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &self.opts.types, &skip, &|_, _| None, &|n| self.lookup(cenv, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value);
+            let vu = view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &self.opts.types, &skip, &|_, _| None, &|n| self.lookup(cenv, n).and_then(|s| self.syms[s].ctx.as_ref()).is_some_and(|i| i.view.is_some()), *kids_value, &self.lines);
             self.view_places.extend(vu.at);
             self.view_only.extend(vu.only);
             self.view_carried.insert(c, vu.carried);
@@ -11249,7 +11269,7 @@ impl<'a> Checker<'a> {
     }
     fn content_check(&mut self, ms: &'a [Markup], env: EId, anc: &[String]) {
         for m in ms {
-            if let Some(l) = m.line {
+            if let Some(l) = m.line(&self.lines) {
                 self.line = l as i64;
             }
             match &m.kind {
@@ -11280,7 +11300,7 @@ impl<'a> Checker<'a> {
                     }
                     if is_upper_tag(tag) {
                         self.cur_el = Some(m.id());
-                        self.content_app(tag, attrs, children, &[], m.line, env, anc);
+                        self.content_app(tag, attrs, children, &[], m.line(&self.lines), env, anc);
                         continue;
                     }
                     if self.shows(tag, env).is_some() {
@@ -14409,7 +14429,7 @@ fn view_names(d: &Decl) -> (HashSet<String>, HashSet<String>, bool) {
 /// 07 CSS-2a, STYLE_SCOPE: a component's stylesheet that names a class or an element type its own markup does not have,
 /// and another component of the module does — a rule that styles nothing, since that component is its own view (CSS-2).
 /// Each as `(line, message)`, in the module's order. `ref/src/style.ts` `styleScope`.
-fn style_scope(decls: &[Decl]) -> Vec<(i64, String)> {
+fn style_scope(decls: &[Decl], lines: &LineIndex) -> Vec<(i64, String)> {
     struct C {
         name: String,
         line: i64,
@@ -14418,21 +14438,21 @@ fn style_scope(decls: &[Decl]) -> Vec<(i64, String)> {
         classes: HashSet<String>,
         known: bool,
     }
-    fn collect(ds: &[Decl], out: &mut Vec<C>) {
+    fn collect(ds: &[Decl], lines: &LineIndex, out: &mut Vec<C>) {
         for d in ds {
-            if let Decl::Component { name, view, line, .. } = d {
+            if let Decl::Component { name, view, .. } = d {
                 let st = view.iter().find_map(|m| if let MarkupKind::Style(css) = &m.kind { Some((m, css)) } else { None });
                 let (tags, classes, known) = view_names(d);
-                let line = st.and_then(|(m, _)| m.line).unwrap_or(*line) as i64;
+                let line = st.and_then(|(m, _)| m.line(lines)).unwrap_or(d.line(lines)) as i64;
                 out.push(C { name: name.clone(), line, css: st.map(|(_, css)| css.clone()), tags, classes, known });
             }
             if let Decl::Component { decls, .. } | Decl::Fn { decls, .. } = d {
-                collect(decls, out);
+                collect(decls, lines, out);
             }
         }
     }
     let mut comps = vec![];
-    collect(decls, &mut comps);
+    collect(decls, lines, &mut comps);
     let mut out = vec![];
     for (i, c) in comps.iter().enumerate() {
         let Some(css) = &c.css else { continue };
@@ -14466,15 +14486,15 @@ fn style_scope(decls: &[Decl]) -> Vec<(i64, String)> {
 /// fail, markup that cannot fail, and plain elements with literal attributes around them: the line of the first such
 /// catch-all (0 where it has none), or None where there is none, or anything else stands in the content.
 /// `ref/src/check.ts` `coveringCatchAll`.
-fn covering_catch_all(ms: &[Markup]) -> Option<usize> {
+fn covering_catch_all(ms: &[Markup], lines: &LineIndex) -> Option<usize> {
     let mut inner = None;
     for m in ms {
         if static_markup(std::slice::from_ref(m)) {
             continue;
         }
         match &m.kind {
-            MarkupKind::Errored { classes: None, fallback, .. } if static_markup(fallback) => inner = inner.or(Some(m.line.unwrap_or(0))),
-            MarkupKind::El { tag, attrs, children } if plain_tag(tag) && attrs.iter().all(|a| matches!(a.e.k, ExprKind::Lit(_))) => inner = inner.or(Some(covering_catch_all(children)?)),
+            MarkupKind::Errored { classes: None, fallback, .. } if static_markup(fallback) => inner = inner.or(Some(m.line(lines).unwrap_or(0))),
+            MarkupKind::El { tag, attrs, children } if plain_tag(tag) && attrs.iter().all(|a| matches!(a.e.k, ExprKind::Lit(_))) => inner = inner.or(Some(covering_catch_all(children, lines)?)),
             _ => return None,
         }
     }

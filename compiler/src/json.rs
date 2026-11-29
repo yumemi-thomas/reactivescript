@@ -16,6 +16,8 @@ pub struct Json {
     keyed: bool,
     canonical: bool,
     pretty: bool,
+    /// the program's lines, when a tree is written: each node's `line` is its span's, computed here (rsvelte P4)
+    lines: Option<std::sync::Arc<LineIndex>>,
 }
 struct Frame {
     obj: bool,
@@ -32,13 +34,18 @@ impl Default for Json {
 }
 impl Json {
     pub fn new() -> Self {
-        Json { out: String::new(), stack: vec![], keyed: false, canonical: false, pretty: false }
+        Json { out: String::new(), stack: vec![], keyed: false, canonical: false, pretty: false, lines: None }
     }
     pub fn canonical() -> Self {
         Json { canonical: true, ..Json::new() }
     }
     pub fn pretty() -> Self {
         Json { pretty: true, ..Json::new() }
+    }
+    /// A node's `line`: the line its span starts on (the canonical form drops it, and has no lines to count).
+    fn f_line(&mut self, at: Span) {
+        let l = self.lines.as_ref().map_or(0, |x| x.of(at));
+        self.f_int("line", l);
     }
     pub fn finish(self) -> String {
         self.out
@@ -233,7 +240,7 @@ pub fn quote(s: &str) -> String {
 // ---------------------------------------------------------------- the syntax tree, as ref/'s JSON.stringify writes it
 /// A program's tree (`ref/crate.ts` diffs it node for node).
 pub fn program(p: &Program) -> String {
-    let mut j = Json::new();
+    let mut j = Json { lines: Some(p.lines.clone()), ..Json::new() };
     j.obj();
     j.key("decls");
     decls(&mut j, &p.decls);
@@ -417,9 +424,9 @@ pub fn expr(j: &mut Json, e: &Expr) {
             }
             e_(j, "alt", alt);
         }
-        ExprKind::StyleMap { css, line } => {
+        ExprKind::StyleMap { css } => {
             j.f_str("css", css);
-            j.f_int("line", line);
+            j.f_line(e.span);
         }
         ExprKind::ServerFn { params, ptypes, ret, body } => {
             j.f_strs("params", params);
@@ -497,7 +504,7 @@ fn stmt(j: &mut Json, s: &Stmt) {
             }
         }
     }
-    j.f_int("line", s.line);
+    j.f_line(s.span);
     j.end();
 }
 pub fn decls(j: &mut Json, ds: &[Decl]) {
@@ -521,27 +528,27 @@ fn str_map<'x>(j: &mut Json, k: &str, xs: impl Iterator<Item = (&'x str, &'x str
 pub fn decl(j: &mut Json, d: &Decl) {
     j.obj();
     match d {
-        Decl::Source { name, init, line, question, ty, exported, key, .. } => {
+        Decl::Source { name, init, question, ty, exported, key, .. } => {
             j.f_str("k", "source");
             j.f_str("name", name);
             e_(j, "init", init);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("question", *question);
             j.f_ostr("type", ty.as_deref());
             j.f_ostr("key", key.as_deref());
             j.f_flag("exported", *exported);
         }
-        Decl::Eq { name, e, line, deferred, key, ty, exported, .. } => {
+        Decl::Eq { name, e, deferred, key, ty, exported, .. } => {
             j.f_str("k", "eq");
             j.f_str("name", name);
             e_(j, "e", e);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("deferred", *deferred);
             j.f_ostr("key", key.as_deref());
             j.f_ostr("type", ty.as_deref());
             j.f_flag("exported", *exported);
         }
-        Decl::Import { ns, names, from, pure, side, line, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, prelude, reexport, through, .. } => {
+        Decl::Import { ns, names, from, pure, side, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, prelude, reexport, through, .. } => {
             j.f_flag("reexport", *reexport);
             if let Some(t) = through {
                 j.key("through");
@@ -563,7 +570,7 @@ pub fn decl(j: &mut Json, d: &Decl) {
             j.end();
             j.f_str("from", from);
             j.f_bool("pure", *pure);
-            j.f_int("line", line);
+            j.f_line(d.span());
             if let Some(f) = fails {
                 j.f_strs("fails", f);
             }
@@ -593,31 +600,31 @@ pub fn decl(j: &mut Json, d: &Decl) {
                 str_map(j, "declaredSide", xs.iter().map(|(n, s)| (n.as_str(), s.as_str())));
             }
         }
-        Decl::Error { name, params, ptypes, msg, line, exported, .. } => {
+        Decl::Error { name, params, ptypes, msg, exported, .. } => {
             j.f_str("k", "error");
             j.f_str("name", name);
             j.f_strs("params", params);
             j.key("ptypes");
             ostrs(j, ptypes);
             oe(j, "msg", msg.as_ref());
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("exported", *exported);
         }
-        Decl::TypeDecl { name, line, text, exported, .. } => {
+        Decl::TypeDecl { name, text, exported, .. } => {
             j.f_str("k", "typedecl");
             j.f_str("name", name);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_str("text", text);
             j.f_flag("exported", *exported);
         }
-        Decl::Effect { inputs, body, line, .. } => {
+        Decl::Effect { inputs, body, .. } => {
             j.f_str("k", "effect");
             j.key("inputs");
             exprs(j, inputs);
             ss_(j, "body", body);
-            j.f_int("line", line);
+            j.f_line(d.span());
         }
-        Decl::Fn { name, params, decls: ds, tail, line, ret, exported, tparams, named, .. } => {
+        Decl::Fn { name, params, decls: ds, tail, ret, exported, tparams, named, .. } => {
             j.f_str("k", "fn");
             j.f_str("name", name);
             j.key("params");
@@ -634,13 +641,13 @@ pub fn decl(j: &mut Json, d: &Decl) {
             j.key("decls");
             decls(j, ds);
             e_(j, "tail", tail);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_ostr("ret", ret.as_deref());
             j.f_flag("exported", *exported);
             j.f_ostr("tparams", tparams.as_deref());
             j.f_flag("named", *named);
         }
-        Decl::Component { name, props, decls: ds, view, line, props_type, no_props, exported, is_default, tparams, kids_value, .. } => {
+        Decl::Component { name, props, decls: ds, view, props_type, no_props, exported, is_default, tparams, kids_value, .. } => {
             j.f_flag("kidsValue", *kids_value);
             j.f_str("k", "component");
             j.f_str("name", name);
@@ -649,14 +656,14 @@ pub fn decl(j: &mut Json, d: &Decl) {
             decls(j, ds);
             j.key("view");
             markups(j, view);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_ostr("propsType", props_type.as_deref());
             j.f_flag("noProps", *no_props);
             j.f_flag("exported", *exported);
             j.f_flag("isDefault", *is_default);
             j.f_ostr("tparams", tparams.as_deref());
         }
-        Decl::Action { name, params, ptypes, required, ret, body, line, exported, .. } => {
+        Decl::Action { name, params, ptypes, required, ret, body, exported, .. } => {
             j.f_str("k", "action");
             j.f_str("name", name);
             j.f_strs("params", params);
@@ -667,10 +674,10 @@ pub fn decl(j: &mut Json, d: &Decl) {
             }
             j.f_ostr("ret", ret.as_deref());
             ss_(j, "body", body);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("exported", *exported);
         }
-        Decl::Server { name, params, ptypes, ret, body, line, exported, .. } => {
+        Decl::Server { name, params, ptypes, ret, body, exported, .. } => {
             j.f_str("k", "server");
             j.f_str("name", name);
             j.f_strs("params", params);
@@ -678,22 +685,22 @@ pub fn decl(j: &mut Json, d: &Decl) {
             ostrs(j, ptypes);
             j.f_ostr("ret", ret.as_deref());
             ss_(j, "body", body);
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("exported", *exported);
         }
-        Decl::Provide { name, e, line, .. } => {
+        Decl::Provide { name, e, .. } => {
             j.f_str("k", "provide");
             j.f_str("name", name);
             e_(j, "e", e);
-            j.f_int("line", line);
+            j.f_line(d.span());
         }
-        Decl::Context { name, ty, source, dflt, line, exported, .. } => {
+        Decl::Context { name, ty, source, dflt, exported, .. } => {
             j.f_str("k", "context");
             j.f_str("name", name);
             j.f_ostr("type", ty.as_deref());
             j.f_bool("source", *source);
             oe(j, "dflt", dflt.as_ref());
-            j.f_int("line", line);
+            j.f_line(d.span());
             j.f_flag("exported", *exported);
         }
     }
@@ -787,8 +794,8 @@ fn markup(j: &mut Json, m: &Markup) {
             ms_(j, "body", body);
         }
     }
-    if let Some(l) = m.line {
-        j.f_int("line", l);
+    if !matches!(m.kind, MarkupKind::Text(_)) && !m.span.is_none() {
+        j.f_line(m.span);
     }
     j.end();
 }

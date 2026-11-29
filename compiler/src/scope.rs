@@ -5,8 +5,8 @@
 use crate::ast::*;
 
 // ---------------------------------------------------------------- the scoped visitor
-/// The names bound around a node, innermost last, each with the line of the declaration or the `let` that binds it (-1
-/// for a parameter, props, a loop's variable, a caught error, a draft's `d`). A block's declarations are bound in all of
+/// The names bound around a node, innermost last, each with where the declaration or the `let` that binds it starts (its
+/// span's start, the binding's identity: `ref/src/scope.ts` names it by its line; -1 for a parameter, props, a loop's variable, a caught error, a draft's `d`). A block's declarations are bound in all of
 /// it (a component may be applied above its declaration), a statement list's `let`s in all of the list; an import and a
 /// provision bind nothing here: what is bound stands between a mention and the module's imports. `ref/src/scope.ts`.
 #[derive(Default)]
@@ -14,8 +14,8 @@ pub struct Scope<'a> {
     bound: Vec<(&'a str, i64)>,
 }
 impl<'a> Scope<'a> {
-    /// The innermost binding of `name`: its line, -1 for one with none.
-    pub fn line_of(&self, name: &str) -> Option<i64> {
+    /// The innermost binding of `name`: where it starts, -1 for one with no place of its own.
+    pub fn at_of(&self, name: &str) -> Option<i64> {
         self.bound.iter().rev().find(|b| b.0 == name).map(|b| b.1)
     }
     pub fn binds(&self, name: &str) -> bool {
@@ -47,12 +47,12 @@ impl<'a, 'v, V: Visit<'a>> Walk<'a, 'v, V> {
         self.scope.bound.truncate(n);
     }
     fn lets(ss: &'a [Stmt]) -> impl Iterator<Item = (&'a str, i64)> {
-        ss.iter().filter_map(|s| if let StmtKind::Let { name, .. } = &s.k { Some((name.as_str(), s.line as i64)) } else { None })
+        ss.iter().filter_map(|s| if let StmtKind::Let { name, .. } = &s.k { Some((name.as_str(), s.span.start as i64)) } else { None })
     }
     /// A block, after the names `more` (parameters, props): its declarations, then `rest`, each with every declaration of
     /// the block bound.
     pub fn block(&mut self, more: impl IntoIterator<Item = (&'a str, i64)>, ds: &'a [Decl], rest: impl FnOnce(&mut Self)) {
-        let declared = ds.iter().filter(|d| !matches!(d, Decl::Import { .. } | Decl::Provide { .. })).filter_map(|d| Some((d.name()?, d.line() as i64)));
+        let declared = ds.iter().filter(|d| !matches!(d, Decl::Import { .. } | Decl::Provide { .. })).filter_map(|d| Some((d.name()?, d.span().start as i64)));
         let more: Vec<(&'a str, i64)> = more.into_iter().chain(declared).collect();
         self.with(more, |w| {
             w.decls(ds);

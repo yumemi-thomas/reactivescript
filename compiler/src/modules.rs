@@ -382,7 +382,7 @@ impl Loader<'_> {
         let mut out = vec![];
         for d in std::mem::take(&mut p.decls) {
             let (names, r, through, line) = match &d {
-                Decl::Import { names, resolved: Some(r), through, line, .. } if !self.programs.contains_key(r) && self.state.get(r) != Some(&State::Busy) && self.signatures.get(r).is_some_and(|s| !s.reexports.is_empty()) => (names.clone(), r.clone(), through.clone(), *line),
+                Decl::Import { names, resolved: Some(r), through, span, .. } if !self.programs.contains_key(r) && self.state.get(r) != Some(&State::Busy) && self.signatures.get(r).is_some_and(|s| !s.reexports.is_empty()) => (names.clone(), r.clone(), through.clone(), p.line(*span)),
                 _ => {
                     out.push(d);
                     continue;
@@ -469,8 +469,10 @@ impl Loader<'_> {
             parse_program(&src).map_err(|e| ParseError(format!("{}: {}", path, e.0), e.1, Some(path.to_string()), e.3))?
         };
         self.state.insert(path.to_string(), State::Busy);
+        let lines = p.lines.clone();
         for d in p.decls.iter_mut() {
-            let Decl::Import { from, line, resolved, prelude, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            let line = &lines.of(d.span());
+            let Decl::Import { from, resolved, prelude, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
             if from.is_empty() {
                 // MO-6g: `""` names no module — said at the import, and its names stand in (it was read as a package with no
                 // declaration, and each use of what it imported was refused instead: ref/mutants F5)
@@ -588,7 +590,8 @@ impl Loader<'_> {
         // SV-5a: a module's own identity, as a declaration's: what its error classes are sent to the client as
         let id = package_relative(path, &*self.read);
         for d in &p.decls {
-            let Decl::Error { name, line, .. } = d else { continue };
+            let Decl::Error { name, .. } = d else { continue };
+            let line = p.line(d.span());
             let key = format!("{id}#{name}");
             // one module that declares a class twice is the checker's DUPLICATE_DECLARATION, at its line (ref/mutants F4)
             if let Some(other) = self.wire_ids.get(&key).filter(|o| *o != path) {
@@ -705,12 +708,13 @@ pub fn kids_values(p: &mut Program) {
     }
     program_nodes(p).for_each(|n| walk(n, &mut applied, &mut named));
     let types = Types::new();
+    let lines = p.lines.clone();
     for d in p.decls.iter_mut() {
         if !is(d) {
             continue;
         }
         let Decl::Component { name, props, props_type, tparams, decls, view, kids_value, .. } = d else { continue };
-        if applied.get(name.as_str()) == Some(&true) && !named.contains(name.as_str()) && view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &types, &[], &|_, _| None, &|_| false, false).bad.iter().any(|b| b.0 == "children") {
+        if applied.get(name.as_str()) == Some(&true) && !named.contains(name.as_str()) && view_uses(props, props_type.as_deref(), tparams.as_deref(), decls, view, &types, &[], &|_, _| None, &|_| false, false, &lines).bad.iter().any(|b| b.0 == "children") {
             *kids_value = true;
         }
     }
@@ -874,7 +878,7 @@ fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, confo
     for d in &ds {
         if let JsDecl::Import { names, from, line, .. } = d {
             if !from.ends_with(".rx") {
-                let dts = hs.programs.get(&host_entry).and_then(|p| p.decls.iter().find_map(|x| match x { Decl::Import { from: f, line: l, declared, .. } if f == from && l == line => declared.clone(), _ => None }));
+                let dts = hs.programs.get(&host_entry).and_then(|p| p.decls.iter().find_map(|x| match x { x @ Decl::Import { from: f, declared, .. } if f == from && x.line(&p.lines) == *line => declared.clone(), _ => None }));
                 for (n, _) in names {
                     let found = dts.as_ref().is_some_and(|dts| hs.declarations.get(dts).is_some_and(|ds| ds.iter().any(|x| matches!(x, JsDecl::Comp { name, .. } if name == n))));
                     if !found {
@@ -949,8 +953,8 @@ pub fn given_on(set: &mut ModuleSet) {
         // made by the loader, as the parser makes some: no place of its own in the text (CP-8), read at the element's
         fn view(prop: &str, tag: String) -> Markup {
             let none = crate::ast::Span::NONE;
-            let el = Markup::new(MarkupKind::El { tag, attrs: vec![crate::ast::Attr::new("...".into(), Expr::new(ExprKind::Id("view$".into()), none), none)], children: vec![] }, None, none);
-            Markup::new(MarkupKind::Mview { prop: Some(prop.to_string()), params: vec!["view$".into()], decls: vec![], body: vec![el] }, None, none)
+            let el = Markup::new(MarkupKind::El { tag, attrs: vec![crate::ast::Attr::new("...".into(), Expr::new(ExprKind::Id("view$".into()), none), none)], children: vec![] }, none);
+            Markup::new(MarkupKind::Mview { prop: Some(prop.to_string()), params: vec!["view$".into()], decls: vec![], body: vec![el] }, none)
         }
         struct W<'w> {
             ctxs: &'w HashSet<String>,
@@ -1840,7 +1844,7 @@ pub fn view_type(t: &str) -> Option<(bool, Option<String>)> {
 /// What names a view a component shows (`fields`) anywhere but where it is shown or asked for (`if props.f`, which plain
 /// content as well is not): the field, and its line. A projection that takes it out of a rest
 /// (`{ children: none, ...rest } = props`) and is not named again is none.
-pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &IndexMap<String, Shown>, ctx: &dyn Fn(&str) -> bool) -> Option<(String, usize)> {
+pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &IndexMap<String, Shown>, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize)> {
     use crate::ast::{children, Node};
     fn of<'e>(e: &'e Expr, p: &str, fields: &IndexMap<String, Shown>) -> Option<&'e str> {
         let ExprKind::Member { o, p: f, .. } = &e.k else { return None };
@@ -1853,12 +1857,12 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
             _ => children(n, true).into_iter().any(|c| mentions(c, name)),
         }
     }
-    fn walk(n: Node, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool) -> Option<(String, usize)> {
+    fn walk(n: Node, p: &str, fields: &IndexMap<String, Shown>, line: usize, ctx: &dyn Fn(&str) -> bool, lines: &crate::ast::LineIndex) -> Option<(String, usize)> {
         let line = match n {
-            Node::D(d) => d.line(),
-            Node::S(s) => s.line as usize,
-            Node::M(m) => m.line.unwrap_or(line),
-            Node::E(Expr { k: ExprKind::StyleMap { line, .. }, .. }) => *line,
+            Node::D(d) => d.line(lines),
+            Node::S(s) => lines.of(s.span),
+            Node::M(m) => m.line(lines).unwrap_or(line),
+            Node::E(e @ Expr { k: ExprKind::StyleMap { .. }, .. }) => lines.of(e.span),
             Node::E(_) => line,
         };
         let of_props = |e: &Expr| matches!(&e.k, ExprKind::Id(n) if n == p);
@@ -1878,15 +1882,15 @@ pub fn other_mention(props: &str, decls: &[Decl], view: &[Markup], fields: &Inde
             },
             Node::M(Markup { kind: MarkupKind::Mif { c, .. }, .. }) => {
                 let skip = of(c, p, fields).is_some_and(|g| !fields[g].mixed);
-                return children(n, true).into_iter().skip(usize::from(skip)).find_map(|x| walk(x, p, fields, line, ctx));
+                return children(n, true).into_iter().skip(usize::from(skip)).find_map(|x| walk(x, p, fields, line, ctx, lines));
             }
             _ => {}
         }
-        children(n, true).into_iter().find_map(|x| walk(x, p, fields, line, ctx))
+        children(n, true).into_iter().find_map(|x| walk(x, p, fields, line, ctx, lines))
     }
     let all: Vec<Node> = decls.iter().map(Node::D).chain(view.iter().map(Node::M)).collect();
     let out = |d: &Decl| matches!(d, Decl::Eq { e, name, .. } if of(e, props, fields).is_some() && !all.iter().any(|x| mentions(*x, name)));
-    all.iter().find_map(|n| if matches!(n, Node::D(d) if out(d)) { None } else { walk(*n, props, fields, 0, ctx) })
+    all.iter().find_map(|n| if matches!(n, Node::D(d) if out(d)) { None } else { walk(*n, props, fields, 0, ctx, lines) })
 }
 
 /// RG-4c: what a component does with the views it is given: the props declared `View` where its type is read
@@ -1907,7 +1911,7 @@ pub struct ViewUses {
     /// the provisions of a context that holds a view whose every arm is a view of the component, or nothing: no text
     pub only: IdSet,
 }
-pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, decls: &[Decl], view: &[Markup], types: &Types, skip: &[String], dest: &dyn Fn(&str, &str) -> Option<bool>, ctx: &dyn Fn(&str) -> bool, kids_value: bool) -> ViewUses {
+pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, decls: &[Decl], view: &[Markup], types: &Types, skip: &[String], dest: &dyn Fn(&str, &str) -> Option<bool>, ctx: &dyn Fn(&str) -> bool, kids_value: bool, lines: &crate::ast::LineIndex) -> ViewUses {
     use crate::ast::{Field, MarkupKind, PathSeg, Stmt, StmtKind, TplPart};
     #[derive(Default)]
     struct Sc {
@@ -1918,6 +1922,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         up: Option<usize>,
     }
     struct W<'a> {
+        lines: &'a crate::ast::LineIndex,
         scs: Vec<Sc>,
         out: ViewUses,
         dest: &'a dyn Fn(&str, &str) -> Option<bool>,
@@ -2256,7 +2261,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         fn stmts(&mut self, ss: &[Stmt], up: usize, line: usize, how: &str) {
             let sc = self.sub(up, &[]);
             for s in ss {
-                let at = if s.line > 0 { s.line as usize } else { line };
+                let at = if s.span.is_none() { line } else { self.lines.of(s.span) };
                 match &s.k {
                     StmtKind::Let { name, e, .. } => {
                         self.plain(e, sc, at, how);
@@ -2303,7 +2308,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         }
         fn dk(&mut self, ds: &[Decl], sc: usize, line: usize, how: &str) {
             for x in ds {
-                let at = if x.line() > 0 { x.line() } else { line };
+                let at = if x.span().is_none() { line } else { x.line(self.lines) };
                 match x {
                     // a projection: every arm of what it names
                     Decl::Eq { name, e, .. } => {
@@ -2382,7 +2387,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
         }
         fn mk(&mut self, ms: &[Markup], sc: usize, line: usize) {
             for m in ms {
-                let at = m.line.unwrap_or(line);
+                let at = m.line(self.lines).unwrap_or(line);
                 match &m.kind {
                     MarkupKind::Read(e) => {
                         self.ve(e, sc, at, "value");
@@ -2474,7 +2479,7 @@ pub fn view_uses(props: &str, props_type: Option<&str>, tparams: Option<&str>, d
     let views: std::rc::Rc<HashSet<String>> = views.into();
     let mut root = Sc::default();
     root.names.insert(props.to_string(), Some(Given::Props { less: vec![], views: views.clone() }));
-    let mut w = W { scs: vec![root], out: ViewUses::default(), dest, ctx, loose: loose.then_some(views) };
+    let mut w = W { lines, scs: vec![root], out: ViewUses::default(), dest, ctx, loose: loose.then_some(views) };
     w.inner(decls, view, 0, 0);
     w.out
 }

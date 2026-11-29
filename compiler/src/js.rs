@@ -98,8 +98,9 @@ pub enum S {
     /// `import "src"`, for its effect
     ImportBare(String),
     ExportDefault(Func),
-    /// `s`, lowered from `.rx` line `line` (1-based): no JavaScript of its own, only the position its spans map to (CP-1c)
-    At(usize, Box<S>),
+    /// `s`, lowered from what is written at `.rx` byte offset `at` (a node's span's start): no JavaScript of its own, only
+    /// the position its spans map to (CP-1c; rsvelte P4, the line and column are computed when the map is written)
+    At(u32, Box<S>),
 }
 
 #[derive(Debug, Clone)]
@@ -124,10 +125,10 @@ pub enum Child {
 }
 
 #[derive(Debug, Clone)]
-/// `line`: the `.rx` line of the markup it is lowered from, `None` for a generated one (a view's fragment)
+/// `at`: where the markup it is lowered from was written (its span's start), `None` for a generated one (a view's fragment)
 pub enum Jsx {
-    El { name: JsxName, attrs: Vec<(String, AttrValue)>, children: Vec<Child>, self_closing: bool, line: Option<usize> },
-    Frag(Vec<Child>, Option<usize>),
+    El { name: JsxName, attrs: Vec<(String, AttrValue)>, children: Vec<Child>, self_closing: bool, at: Option<u32> },
+    Frag(Vec<Child>, Option<u32>),
 }
 
 // ---------------------------------------------------------------- constructors, so emit.rs reads like the reference

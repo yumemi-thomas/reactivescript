@@ -254,7 +254,7 @@ fn lower_one(r: &Value) -> String {
         j.obj();
         for (k, target, module_name) in [("universal", Target::Universal, renderer), ("dom", Target::Dom, "@solidjs/web"), ("ssr", Target::Ssr, "@solidjs/web")] {
             j.key(k);
-            match lower_view(module, name, target, module_name, rx) {
+            match lower_view(module, name, target, module_name, rx, &out.lines[name]) {
                 Ok(l) => {
                     if let Some(map) = l.map {
                         m.push((k, map));
@@ -433,7 +433,7 @@ fn main() {
             for (name, module) in &out.files {
                 let path = &out.paths[name];
                 let text = read_disk(path).unwrap_or_default();
-                let l = lower_view(module, name, target, &module_name, Some((path, &text))).unwrap_or_else(|e| {
+                let l = lower_view(module, name, target, &module_name, Some((path, &text)), &out.lines[name]).unwrap_or_else(|e| {
                     eprintln!("{path}: {e}");
                     std::process::exit(1);
                 });

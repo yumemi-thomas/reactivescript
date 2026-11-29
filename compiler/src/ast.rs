@@ -52,6 +52,36 @@ impl Span {
     }
 }
 
+/// Where a text's lines end, read once (rsvelte P4: a position is a byte offset, a `Span`; its line is computed from this
+/// when something is printed or compared, never stored beside it). Built by the parser for each program (`Program::lines`);
+/// owns no text.
+#[derive(Debug, Clone, Default)]
+pub struct LineIndex {
+    /// each line end's last byte (`line_end_bytes`)
+    ends: Vec<u32>,
+}
+impl LineIndex {
+    pub fn new(src: &str) -> Self {
+        LineIndex { ends: line_end_bytes(src.as_bytes()).map(|i| i as u32).collect() }
+    }
+    /// The 1-based line a byte offset is on.
+    pub fn line(&self, at: u32) -> usize {
+        self.ends.partition_point(|&e| e < at) + 1
+    }
+    /// The 1-based line a span starts on.
+    pub fn of(&self, s: Span) -> usize {
+        self.line(s.start)
+    }
+    /// How many line ends the text has.
+    pub fn count(&self) -> usize {
+        self.ends.len()
+    }
+    /// Each line end's last byte.
+    pub fn ends(&self) -> &[u32] {
+        &self.ends
+    }
+}
+
 /// The last byte of each line end of a text, as a position counts them (11 CP-8h, LSP's): `\n`, `\r\n` (its `\n`), and a
 /// `\r` alone. U+2028 and U+2029 are not line ends here (LSP does not count them; TypeScript does).
 pub fn line_end_bytes(b: &[u8]) -> impl Iterator<Item = usize> + '_ {
@@ -159,7 +189,7 @@ pub enum ExprKind {
     /// R-f-4: `e catch (x: A | B) => alt`; classes absent: every failure
     Catch { e: Box<Expr>, name: Option<String>, classes: Option<Vec<String>>, alt: Box<Expr> },
     /// 07 CSS-5
-    StyleMap { css: String, line: usize },
+    StyleMap { css: String },
     /// 12 SF-1d
     ServerFn { params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt> },
 }
@@ -187,9 +217,9 @@ impl Target {
 #[derive(Debug, Clone)]
 pub struct Stmt {
     pub k: StmtKind,
+    /// Where it was written; the line it starts on (`LineIndex::of`) is what a diagnostic about one statement of a long
+    /// body is placed on.
     pub span: Span,
-    /// The line the statement starts on: what a diagnostic about one statement of a long body is placed on.
-    pub line: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -210,7 +240,7 @@ pub enum StmtKind {
 }
 impl PartialEq for Stmt {
     fn eq(&self, other: &Self) -> bool {
-        self.k == other.k && self.line == other.line
+        self.k == other.k && self.span.start == other.span.start
     }
 }
 impl Stmt {
@@ -275,8 +305,8 @@ pub struct Through {
 
 #[derive(Debug, Clone)]
 pub enum Decl {
-    Source { name: String, init: Expr, line: usize, span: Span, nid: OwnId, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
-    Eq { name: String, e: Expr, line: usize, span: Span, nid: OwnId, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
+    Source { name: String, init: Expr, span: Span, nid: OwnId, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
+    Eq { name: String, e: Expr, span: Span, nid: OwnId, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
     Import {
         /// MO-6d: `import * as Select from "m"` — the namespace's name; `names` are then the members the module names,
         /// `Select.Item`, each bound as `Select$Item`
@@ -285,7 +315,6 @@ pub enum Decl {
         from: String,
         pure: bool,
         side: Option<Side>,
-        line: usize,
         span: Span, nid: OwnId,
         fails: Option<Vec<String>>,
         /// an `.rx` import's module key (MO-1, set by the loader)
@@ -305,34 +334,22 @@ pub enum Decl {
         /// module its code reaches them through, and each alias's name there (set by the loader)
         through: Option<Through>,
     },
-    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, nid: OwnId, exported: bool },
-    TypeDecl { name: String, line: usize, span: Span, nid: OwnId, text: String, exported: bool },
-    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId },
+    Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, span: Span, nid: OwnId, exported: bool },
+    TypeDecl { name: String, span: Span, nid: OwnId, text: String, exported: bool },
+    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, span: Span, nid: OwnId },
     /// `tparams`: `<T>`, as text (07 §2); `named`: it declares only names for values (E-9b, set by the loader)
-    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, nid: OwnId, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
+    Fn { name: String, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, span: Span, nid: OwnId, ret: Option<String>, exported: bool, tparams: Option<String>, named: bool },
     /// `tparams`: `<T>`, as text (07 §2)
-    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, nid: OwnId, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
-    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId, exported: bool },
-    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, nid: OwnId, exported: bool },
-    Provide { name: String, e: Expr, line: usize, span: Span, nid: OwnId },
-    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, nid: OwnId, exported: bool },
+    Component { name: String, props: String, decls: Vec<Decl>, view: Vec<Markup>, span: Span, nid: OwnId, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool, tparams: Option<String>, /** RG-4c: children nobody declares, used as a value and given one by every caller (set by the loader) */ kids_value: bool },
+    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, /** AC-1f: how many of them a call must pass, where the last ones may be left out (`by?`) */ required: Option<usize>, /** AC-1i (B10): the value it answers at the call, declared */ ret: Option<String>, body: Vec<Stmt>, span: Span, nid: OwnId, exported: bool },
+    Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, span: Span, nid: OwnId, exported: bool },
+    Provide { name: String, e: Expr, span: Span, nid: OwnId },
+    Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, span: Span, nid: OwnId, exported: bool },
 }
 impl Decl {
-    pub fn line(&self) -> usize {
-        match self {
-            Decl::Source { line, .. }
-            | Decl::Eq { line, .. }
-            | Decl::Import { line, .. }
-            | Decl::Error { line, .. }
-            | Decl::TypeDecl { line, .. }
-            | Decl::Effect { line, .. }
-            | Decl::Fn { line, .. }
-            | Decl::Component { line, .. }
-            | Decl::Action { line, .. }
-            | Decl::Server { line, .. }
-            | Decl::Provide { line, .. }
-            | Decl::Context { line, .. } => *line,
-        }
+    /// The 1-based line it starts on, in the program `lines` indexes.
+    pub fn line(&self, lines: &LineIndex) -> usize {
+        lines.of(self.span())
     }
     /// Where the declaration was written, from its first keyword (`export` included) to its end.
     pub fn span(&self) -> Span {
@@ -485,7 +502,8 @@ pub enum MarkupKind {
 #[derive(Debug, Clone)]
 pub struct Markup {
     pub kind: MarkupKind,
-    pub line: Option<usize>,
+    /// Where it was written. Text has a span and no line (as the reference's AST has none for it); markup a pass makes
+    /// has neither (`Span::NONE`).
     pub span: Span,
     pub nid: OwnId,
 }
@@ -493,8 +511,12 @@ impl Markup {
     pub fn id(&self) -> NodeId {
         self.nid.0
     }
-    pub fn new(kind: MarkupKind, line: Option<usize>, span: Span) -> Self {
-        Markup { kind, line, span, nid: OwnId::new() }
+    pub fn new(kind: MarkupKind, span: Span) -> Self {
+        Markup { kind, span, nid: OwnId::new() }
+    }
+    /// The line it starts on, where it has one: not text, not markup a pass made.
+    pub fn line(&self, lines: &LineIndex) -> Option<usize> {
+        (!matches!(self.kind, MarkupKind::Text(_)) && !self.span.is_none()).then(|| lines.of(self.span))
     }
 }
 
@@ -507,6 +529,14 @@ pub struct Program {
     /// CP-8a: where each leaf the tree keeps as text was written — a declared name, a parameter, a written type, a write's
     /// target, an import's names and path, a record's key — sorted by start; the projection maps them from here
     pub names: Vec<Span>,
+    /// Where the source's lines end: every line of the program is computed from a span through it (rsvelte P4)
+    pub lines: std::sync::Arc<LineIndex>,
+}
+impl Program {
+    /// The 1-based line a span of this program starts on.
+    pub fn line(&self, s: Span) -> usize {
+        self.lines.of(s)
+    }
 }
 
 // ---------------------------------------------------------------- the tree walker
