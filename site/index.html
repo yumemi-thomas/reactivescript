@@ -225,9 +225,9 @@ like.rx:13:3 - error GUESS_WHILE_LOADING: &lt;button&gt; onClick starts `send`, 
   <p>A package can ship its own <code>.d.rx</code> beside its build, and then there's nothing to declare. See <a href="https://github.com/solidjs/reactivescript/blob/main/guide/libraries.md">Using Solid libraries</a>.</p>
 
   <h2 id="install">Install</h2>
-  <p><b>In a Solid app (Vite).</b> Install the compiler and the runtime beside Solid 2.0. Solid's Vite plugin (3.0.0-next.57 or later) finds the compiler and compiles <code>.rx</code> on its own, so <code>vite.config.js</code> stays as it is.</p>
-<pre><code>npm i solid-js@next @solidjs/web@next @solidjs/signals@next @reactivescript/runtime
-npm i -D vite @solidjs/vite-plugin @reactivescript/compiler</code></pre>
+  <p><b>In a Solid app (Vite).</b> Install the compiler and the runtime beside Solid 2.0, naming its version (npm's <code>next</code> tag is an older release candidate). Solid's Vite plugin (3.0.1 or later) finds the compiler and compiles <code>.rx</code> on its own, so <code>vite.config.js</code> stays as it is.</p>
+<pre><code>npm i solid-js@^2.0.4 @solidjs/web@^2.0.4 @reactivescript/runtime
+npm i -D vite @solidjs/vite-plugin@^3.0.1 @reactivescript/compiler</code></pre>
 <pre><span class="fname">src/main.js</span><code><span class="k">import</span> { createApp } <span class="k">from</span> <span class="s">"@reactivescript/runtime"</span>;
 <span class="k">import</span> main <span class="k">from</span> <span class="s">"./app.rx"</span>;
 

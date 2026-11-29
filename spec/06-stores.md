@@ -93,6 +93,15 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   (`filter(rows, …)`) keeps the rows' identity and needs no key of its own;
   an unkeyed `for` over records that are rebuilt on every change (`map`
   into fresh objects) is a diagnostic (`UNSTABLE_LIST_IDENTITY`, bin S).
+  *Read again (newcomer test 2, 2026-11-29), and not a diagnostic:* an
+  unkeyed `for` over a question's answer (`rows = [await load()]`, a list
+  a refetch answers as new objects). An own `map` rebuilds the rows on
+  every change of anything it reads, so their regions never live; an
+  answer is new only when it is asked again, and a row made again then is
+  what a list without a key means (RG-2a) — correct wherever a row holds
+  nothing of its own, and the checker cannot tell a row whose state the
+  user keeps from one that has none. `key` is the fix where it matters
+  (`rows key id = await load()`, ST-4), as `<For keyed>` is Solid's.
 - **ST-4c.** Solid: `createProjection(fn, seed, { key })`, `<For keyed>`.
 - **ST-4d (One row per key) — 2026-11-22.** Rows with one key are one row
   to Solid: the second takes the first's region and its state, or is
@@ -341,6 +350,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   fires on 9 of the 12 round 15 board apps, each time on the traced defect,
   and on 3 October apps that write `x := x.map(…)` after an `await`
   (S-infer-7).
+  *Not under it (newcomer test 2, 2026-11-29):* a read after an `await`
+  into a source with no question (`await save(1); shown := n`). React's
+  stale closure — the value captured when the handler was made — cannot
+  be written: the read is of the committed state when the run reaches it
+  (H-10), not at the click, and what this run holds of its own is AC-1d's
+  (`STALE_OWN_READ`). What AC-1g refuses is narrower: an answer of the
+  server's mixed with what the screen showed.
 - **AC-1h (A held write the next run computes from).** [taken by default
   2026-11-24] A plain value write `x := e`, where `e` is computed from a
   read of `x` in the same change (directly, or through locals bound from

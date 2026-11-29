@@ -142,20 +142,24 @@ TSX projection ([spec/13](spec/13-types.md)). For whole apps, start with
 
 ## Install
 
-ReactiveScript 0.1 is experimental. It follows Solid 2.0's release
-candidates, so expect breaking changes until Solid 2.0 is final.
+ReactiveScript 0.1 is experimental. It runs on Solid 2.0 as the repository
+pins it (`ref/SOLID_NEXT`: solid-js 2.0.4), so expect breaking changes as it
+follows Solid's releases.
 
 **In a Solid app (Vite).** Install the compiler and the runtime beside Solid
-2.0:
+2.0 (the runtime because `main.js` below imports it; an app whose entry is an
+`.rx` page, as in Solid's start mode, lists the compiler alone). Name Solid's
+version: npm's `next` tag is an older release candidate (2.0.0-rc.23 on
+2026-11-29), and `latest` is the release the suites run on:
 
 ```sh
-npm i solid-js@next @solidjs/web@next @solidjs/signals@next @reactivescript/runtime
-npm i -D vite @solidjs/vite-plugin @reactivescript/compiler
+npm i solid-js@^2.0.4 @solidjs/web@^2.0.4 @reactivescript/runtime
+npm i -D vite @solidjs/vite-plugin@^3.0.1 @reactivescript/compiler
 ```
 
 Keep `solid()` in `vite.config.js` as it is. Solid's Vite plugin
-(3.0.0-next.57 or later) finds the compiler and compiles `.rx` on its own
-(spec/11 CP-7).
+(3.0.1 or later, as `bench/tasks/start-mode` installs it) finds the compiler
+and compiles `.rx` on its own (spec/11 CP-7).
 
 ```rx
 // src/app.rx
