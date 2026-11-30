@@ -290,3 +290,15 @@ export default component App() {
 What a rule proves the program's own stays its own through the same forms: a copy all the way down, what a closure
 made, a list of primitives, `reduce`'s own accumulator.
 
+
+```rx
+-- reject: MUTATION_IN_PLACE
+type Row = { id: number; n: number; tags: string[] }
+export default component App() {
+  source todos: Row[] := [{ id: 1, n: 0, tags: ["a"] }]
+  <button onClick={() => { try { throw todos[0] } catch (e) { (e as unknown as Row).tags.push("x") } }}>{len(todos)}</button>
+}
+```
+
+A `catch`'s binding holds whatever its `try` throws (2026-11-30, the fourth review's N4-6): a row thrown and caught is
+still the row.

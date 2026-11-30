@@ -519,6 +519,10 @@ impl<'a> Checker<'a> {
         if !matches!(sy.kind, SymKind::Eq | SymKind::Value) {
             return vec![];
         }
+        // a `catch`'s binding: whatever its `try` throws (N4-6)
+        if let Some((es, tenv)) = sy.thrown.clone() {
+            return self.once(BusyKey::Sym(s), || es.iter().flat_map(|x| self.origins(x, tenv, None, depth + 1, false)).collect());
+        }
         // a row of a view's `for`, a turn of a loop, a row an Array's method hands its callback: the row itself
         if let Some((list, lenv)) = sy.row_of.or(sy.turn_of) {
             return self.once(BusyKey::Sym(s), || o_row(o_down(self.origins(list, lenv, None, depth + 1, false), O_SOME)));

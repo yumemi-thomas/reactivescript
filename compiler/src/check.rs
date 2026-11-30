@@ -355,6 +355,8 @@ struct Sym<'a> {
     row_of: Option<(&'a Expr, EId)>,
     /// W-1a (2026-11-29): a turn of an imperative loop, `for (const t of e)` — the row itself, as `e` holds it
     turn_of: Option<(&'a Expr, EId)>,
+    /// W-1a (2026-11-30, the fourth review's N4-6): a `catch`'s binding — what its `try` throws (`thrown_in`)
+    thrown: Option<(Vec<&'a Expr>, EId)>,
     /// MO-10l: a JS fn's result parts — `ref` items of its tuple, `ref` fields of its record — that wait or fail where
     /// they are read (part, holds, classes); on a binding of its result too. MO-10f: the same of a prop's fields, by the
     /// component's props type
@@ -520,6 +522,7 @@ impl<'a> Sym<'a> {
             standin: false,
             row_of: None,
             turn_of: None,
+            thrown: None,
             held: vec![],
             unwritten: false,
             io_fields: vec![],
@@ -1264,6 +1267,29 @@ enum RwWhen {
     /// the cleanup is (2026-11-30, the fourth review's N4-1)
     Settles,
     Fields(Vec<String>),
+}
+/// W-1a (2026-11-30, the fourth review's N4-6): what a `try` body may throw to its `catch` — each `throw`'s value in it, and
+/// in what it nests (a nested `try`'s body only where nothing catches there). `ref/src/check.ts` `thrownIn`.
+fn thrown_in<'a>(ss: &'a [Stmt], mut out: Vec<&'a Expr>) -> Vec<&'a Expr> {
+    for s in ss {
+        match &s.k {
+            StmtKind::Throw(e) => out.push(e),
+            StmtKind::Sif { t, f, .. } => {
+                out = thrown_in(t, out);
+                out = thrown_in(f, out);
+            }
+            StmtKind::For { body, .. } | StmtKind::Action(body) => out = thrown_in(body, out),
+            StmtKind::Try { body, handler, fin, .. } => {
+                if handler.is_none() {
+                    out = thrown_in(body, out);
+                }
+                out = thrown_in(handler.as_deref().unwrap_or(&[]), out);
+                out = thrown_in(fin.as_deref().unwrap_or(&[]), out);
+            }
+            _ => {}
+        }
+    }
+    out
 }
 /// Two paths meet when one is the other, holds it or is inside it.
 fn paths_meet(a: &[String], b: &[String]) -> bool {
@@ -11406,6 +11432,8 @@ impl<'a> Checker<'a> {
                         let henv = self.env(Some(env), region);
                         if let Some(n) = catch_name {
                             self.set_value(henv, n, self.line);
+                            let s = self.envs[henv].vars[n.as_str()];
+                            self.syms[s].thrown = Some((thrown_in(body, vec![]), env));
                         }
                         self.stmts(h, henv, ctx);
                     }

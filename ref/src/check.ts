@@ -363,6 +363,7 @@ type Sym = {
   serverRejects?: () => Set<string>;   // SF-6b: what a call's promise rejects with — its body's failures, and Error (transit)
   foreign?: Shape;                     // MO-10: a declared JS primitive (a fn) or an instance of one (an equation): what its result is
   rowOf?: { e: Expr; env: Env };       // E-5a: a `for` row's binding — the list it is a row of
+  thrown?: { es: Expr[]; env: Env };  // W-1a (2026-11-30, the fourth review's N4-6): a `catch`'s binding — what its `try` throws
   turnOf?: { e: Expr; env: Env };      // W-1a (2026-11-29): a turn of an imperative loop, `for (const t of e)` — the row itself, as `e` holds it
   viaField?: boolean;                  // RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
   reader?: boolean;                    // MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
@@ -571,6 +572,19 @@ function laterHint(g: Given): string {
   if (s.undeclared !== undefined) { const local = s.undeclared.startsWith("."), out = local ? `${s.undeclared.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${s.undeclared}.d.rx`; return `${head}: ${s.undeclared} has no declaration — \`npx rx-declare ${s.undeclared} --out ${out}\` proves the word from the code (09 MO-8v), or write its row there, \`export fn ${n}(…, f: handler () => void)\`${own}`; }
   if (s.generated !== undefined) return `${head}, which the draft of ${s.generated} could not prove: say so over the draft, in an \`extend fn ${n}(…)\` row of rx-types/${s.generated}.d.rx (09 MO-8y)${own}`;
   return `${head}: its declaration says so, \`f: handler () => void\`${own}`;
+}
+/** W-1a (2026-11-30, the fourth review's N4-6): what a `try` body may throw to its `catch` — each `throw`'s value in it,
+ *  and in what it nests (a nested `try`'s body only where nothing catches there). `throw todos[0]` then `catch (e) {
+ *  e.tags.push(…) }` changed a row in place unseen: the binding held nothing. The crate's `thrown_in`. */
+function thrownIn(ss: Stmt[], out: Expr[] = []): Expr[] {
+  for (const s of ss) switch (s.k) {
+    case "throw": out.push(s.e); break;
+    case "sif": thrownIn(s.t, out); thrownIn(s.f, out); break;
+    case "for": thrownIn(s.body, out); break;
+    case "action": thrownIn(s.body, out); break;
+    case "try": if (!s.handler) thrownIn(s.body, out); thrownIn(s.handler ?? [], out); thrownIn(s.fin ?? [], out); break;
+  }
+  return out;
 }
 /** Two paths meet when one is the other, holds it or is inside it. */
 function pathsMeet(a: string[], b: string[]): boolean { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return false; return true; }
@@ -3768,6 +3782,7 @@ class Checker {
     if (sy.foreign !== undefined || sy.retTy !== undefined || sy.jsDraft) return [];
     if (sy.kind === "source" || sy.kind === "props") return [{ at: [], root: sy, path: [] }];
     if (sy.kind !== "eq" && sy.kind !== "value") return [];
+    if (sy.thrown) { const t = sy.thrown; return once(sy, () => t.es.flatMap(x => this.origins(x, t.env, undefined, depth + 1))); }   // a `catch`'s binding: whatever its `try` throws (N4-6)
     const turn = sy.rowOf ?? sy.turnOf;   // a row of a view's `for`, a turn of a loop, a row an Array's method hands its callback: the row itself
     if (turn) return once(sy, () => oRow(oDown(this.origins(turn.e, turn.env, undefined, depth + 1), O_SOME)));
     if (sy.ofFn && this.writeFns.has(sy.ofFn)) { const w = this.writeFns.get(sy.ofFn)!, t = w.env.lookup(w.name); return t ? [{ at: [], root: t, path: [], as: `the value the write is given (${name})` }] : []; }
@@ -5048,7 +5063,7 @@ class Checker {
         case "try": {
           this.stmts(s.body, env, ctx);
           if (s.catchClasses) for (const n of s.catchClasses) this.errClass(n, env, s);
-          if (s.handler) { const h = new Env(env, env.region); if (s.catchName) h.vars.set(s.catchName, { kind: "value", name: s.catchName, region: env.region, line: this.line }); this.stmts(s.handler, h, ctx); }
+          if (s.handler) { const h = new Env(env, env.region); if (s.catchName) h.vars.set(s.catchName, { kind: "value", name: s.catchName, region: env.region, line: this.line, thrown: { es: thrownIn(s.body), env } }); this.stmts(s.handler, h, ctx); }
           if (s.fin) this.stmts(s.fin, env, ctx);
           break;
         }
