@@ -111,23 +111,88 @@ function copyOf(v: any, seen: Map<object, unknown>): unknown {
   if (proto !== Object.prototype && proto !== null) return v;
   const out: Record<string, unknown> = {}; seen.set(v, out); for (const k of Object.keys(v)) out[k] = copyOf(v[k], seen); return out;
 }
-/** MO-10i (2026-11-22): what a JS fn is lent of a draft: a copy — and in a development build (Solid's `DEV`) one that
- *  refuses to be changed, saying why. A change made to it would be made to the copy, and lost without a word. */
-function lent(v: unknown, to: string, state = false): unknown {
-  if (!DEV || v === null || typeof v !== "object") return v;
-  const refuse = (): never => { throw new Error(state
-    ? `${to}(…) changed what it was given: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`), or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater (MO-10i)`
-    : `${to}(…) changed what it was given: a copy of a draft, so the change would be lost. If ${to} is meant to change the draft in place, declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`), and it is given the draft itself; if it needs a value of its own to change, pass one (\`${to}([...d.items])\`). (MO-10i)`); };
-  const seen = new WeakMap<object, unknown>();
-  const wrap = (x: any): any => {
-    if (x === null || typeof x !== "object") return x;
-    const proto = Object.getPrototypeOf(x);
-    if (!Array.isArray(x) && proto !== Object.prototype && proto !== null) return x;   // a Map, a Set, an iterator, an instance of a class: itself
-    let p = seen.get(x); if (p) return p;
-    p = new Proxy(x, { get: (t, k, r) => wrap(Reflect.get(t, k, r)), set: refuse, deleteProperty: refuse, defineProperty: refuse, setPrototypeOf: refuse });
-    seen.set(x, p); return p;
-  };
-  return wrap(v);
+/** MO-10i (2026-11-30, the fourth review's N4-3): a call of a JS fn whose arguments are lent — a source's value or a
+ *  prop's (`kinds` "s": Solid's plain value of it, `deep` — the store's own objects where nothing was written), a copy
+ *  of a draft ("d"), "-" for an argument given as it is — is the call itself: the fn is given those values, not a guard
+ *  around them, so what it answers is what it was given (`same(row)`, a `find`), and what clones (`structuredClone`,
+ *  `postMessage`, IndexedDB, `history.pushState`) clones them. It used to be given a `Proxy` in a development build, which refused a change and changed what correct
+ *  programs did: a clone threw `DataCloneError`, and a passthrough written back to the state was lost. In a development
+ *  build (Solid's `DEV`) what each lent argument holds is read before the call (arrays, plain records, Maps and Sets,
+ *  `LENT_DEPTH` deep and `LENT_NODES` entries in all: past that, unread) and again when it returns; a change is the
+ *  helper's mistake — it would be lost (Solid drops a change made in place, STORE_WRITE_OUTSIDE_SETTER; a copy's is the
+ *  copy's) — so what was read is put back (the state is as the program's writes left it, as the guard's refusal left
+ *  it) and an error is thrown, naming the fn, the argument, the place, and the write to make instead. A change made
+ *  after the call returns (a value kept, changed by a timer) is not seen. In production, the call. */
+const LENT_DEPTH = 16, LENT_NODES = 10_000;
+type Shot = Map<object, { at: string; was: unknown[] }>;
+const ordinal = (i: number) => ["first", "second", "third", "fourth", "fifth"][i] ?? `${i + 1}th`;
+/** What an object holds, as the check compares it: an array's length and items, a record's own keys and values (an
+ *  accessor's getter, not called), a Map's keys and values, a Set's values; undefined for anything else (a Date, an
+ *  instance of a class: itself, not read). */
+function entriesOf(v: any): unknown[] | undefined {
+  if (Array.isArray(v)) { const out: unknown[] = [v.length]; for (let i = 0; i < v.length; i++) out.push(v[i]); return out; }
+  if (v instanceof Map) { const out: unknown[] = []; for (const [k, x] of v) out.push(k, x); return out; }
+  if (v instanceof Set) return [...v];
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return undefined;
+  const out: unknown[] = [];
+  for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); out.push(k, d && "value" in d ? d.value : d?.get); }
+  return out;
+}
+/** …put back as it was read (an accessor is left as it is). */
+function restore(shot: Shot): void {
+  for (const [v, { was }] of shot) {
+    if (Array.isArray(v)) { v.length = was[0] as number; for (let i = 1; i < was.length; i++) v[i - 1] = was[i]; continue; }
+    if (v instanceof Map) { v.clear(); for (let i = 0; i < was.length; i += 2) v.set(was[i], was[i + 1]); continue; }
+    if (v instanceof Set) { v.clear(); for (const x of was) v.add(x); continue; }
+    const keys = new Set(was.filter((_, i) => i % 2 === 0) as string[]);
+    for (const k of Object.keys(v)) if (!keys.has(k)) delete (v as Record<string, unknown>)[k];
+    for (let i = 0; i < was.length; i += 2) { const k = was[i] as string, d = Object.getOwnPropertyDescriptor(v, k); if (!d || "value" in d) (v as Record<string, unknown>)[k] = was[i + 1]; }
+  }
+}
+function shoot(v: unknown, at: string, shot: Shot, budget: { n: number }, depth: number): void {
+  if (v === null || typeof v !== "object" || shot.has(v) || depth > LENT_DEPTH || budget.n <= 0) return;
+  const was = entriesOf(v); if (!was) return;
+  budget.n -= was.length + 1; shot.set(v, { at, was });
+  const step = (k: unknown) => Array.isArray(v) ? `[${String(k)}]` : v instanceof Map || v instanceof Set ? ".…" : /^[A-Za-z_$][\w$]*$/.test(String(k)) ? `.${String(k)}` : `[${JSON.stringify(k)}]`;
+  if (Array.isArray(v)) for (let i = 1; i < was.length; i++) shoot(was[i], `${at}${step(i - 1)}`, shot, budget, depth + 1);
+  else if (v instanceof Set) for (const x of was) shoot(x, `${at}${step(0)}`, shot, budget, depth + 1);
+  else for (let i = 0; i < was.length; i += 2) { shoot(was[i], `${at}${step(was[i])}`, shot, budget, depth + 1); shoot(was[i + 1], `${at}${step(was[i])}`, shot, budget, depth + 1); }
+}
+const swap = (a: unknown, b: unknown): string => a !== null && typeof a === "object" && b !== null && typeof b === "object" ? "another object put there" : `${brief(a)} → ${brief(b)}`;
+const brief = (x: unknown): string => { if (typeof x === "function") return "a function"; if (x !== null && typeof x === "object") return Array.isArray(x) ? "a list" : "a record"; try { const s = JSON.stringify(x) ?? String(x); return s.length > 40 ? `${s.slice(0, 37)}…` : s; } catch { return String(x); } };
+/** The first change to what was read before the call: where (a path below the argument, "" for itself), and what. */
+function changed(shot: Shot): [string, string] | undefined {
+  for (const [v, { at, was }] of shot) {
+    const now = entriesOf(v)!;
+    if (now.length === was.length && now.every((x, i) => Object.is(x, was[i]))) continue;
+    if (Array.isArray(v)) { if (now[0] !== was[0]) return [at, `its length ${was[0]} → ${now[0]}`]; const i = now.findIndex((x, j) => j > 0 && !Object.is(x, was[j])); return [`${at}[${i - 1}]`, swap(was[i], now[i])]; }
+    if (v instanceof Map || v instanceof Set) return [at, `its entries, ${v instanceof Map ? was.length / 2 : was.length} → ${v.size}`];
+    const keys = (xs: unknown[]) => xs.filter((_, i) => i % 2 === 0) as string[], before = keys(was), after = keys(now);
+    const gone = before.find(k => !after.includes(k)); if (gone !== undefined) return [`${at}.${gone}`, "deleted"];
+    const k = after.find(k => !before.includes(k) || !Object.is(now[after.indexOf(k) * 2 + 1], was[before.indexOf(k) * 2 + 1]))!;
+    return [`${at}.${k}`, before.includes(k) ? swap(was[before.indexOf(k) * 2 + 1], now[after.indexOf(k) * 2 + 1]) : "added"];
+  }
+  return undefined;
+}
+function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
+  // a source's value is Solid's plain value of it (`deep`: `snapshot`'s copy — the store's own objects where nothing was
+  // written, a copy of a part that was — and, in reactive scope, a read of all of it, as a fn that reads it whole needs),
+  // never the store's proxy: what clones refused the proxy in both builds (r4/cost/p07: DataCloneError)
+  for (let i = 0; i < kinds.length && i < args.length; i++) if (kinds[i] === "s") args[i] = deep(args[i]);
+  if (!DEV) return f(...args);
+  const shots: [number, Shot][] = [];
+  for (let i = 0; i < kinds.length && i < args.length; i++) if (kinds[i] !== "-" && args[i] !== null && typeof args[i] === "object") { const shot: Shot = new Map(); shoot(args[i], "", shot, { n: LENT_NODES }, 0); shots.push([i, shot]); }
+  const r = f(...args);
+  for (const [i, shot] of shots) {
+    const c = changed(shot); if (c === undefined) continue;
+    for (const [, s] of shots) restore(s);
+    const what = `${to}(…) changed what it was given — its ${ordinal(i)} argument${c[0] ? `, at ${c[0]}` : ""} (${c[1]})`;
+    throw new Error(kinds[i] === "s"
+      ? `${what}: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`), or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater (MO-10i)`
+      : `${what}: a copy of a draft, so the change would be lost. If ${to} is meant to change the draft in place, declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`), and it is given the draft itself; if it needs a value of its own to change, pass one (\`${to}([...d.items])\`). (MO-10i)`);
+  }
+  return r;
 }
 /** MO-8c, CP-4c: a development build's word, once an import, on a call of `./api` that nothing answers — the app was given no `api`. */
 const unanswered = new Set<string>();
@@ -289,11 +354,8 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     /** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
      *  library's own object, which it may take back when its callback returns (`copyOf`). */
     copy: (v: unknown): unknown => copyOf(v, new Map()),
-    lend: (v: unknown, to: string): unknown => lent(copyOf(v, new Map()), to),
-    /** MO-10i (2026-11-29): a source's value (or a prop's) given to a JS fn whose parameter is not `draft`: itself — it is
-     *  read, not copied — and in a development build behind the same guard, which refuses a change, naming the fn: the
-     *  store's own object reached the helper, and Solid dropped its change in place (newcomer test 2, entry 8). */
-    lendState: (v: unknown, to: string): unknown => lent(v, to, true),
+    /** MO-10i (2026-11-30): a JS fn's call whose arguments are lent — a source's value as it is, a draft's copy (`lentCall`) */
+    lent: lentCall,
     deferred: (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc,
     // a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
     // it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)

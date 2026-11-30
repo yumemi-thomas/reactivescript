@@ -286,8 +286,8 @@ What the compiler catches:
   `export fn moveItem(draft list: any[], from: number, to: number): void`. Then `setBoard((d) => { moveItem(d.columns,
   0, 2) })` hands it the draft itself, and the store follows. Given anything else that is not its own to change — a
   source's list, a prop, the store outside its setter — the call is `MUTATION_IN_PLACE`. A JS function whose parameter
-  is not marked is lent a copy of the draft, to read or to keep; in a development build that copy throws if the
-  function tries to change it, and the error says which word is missing.
+  is not marked is lent a copy of the draft, to read or to keep; in a development build a change it made to it is
+  thrown when it returns, and the error says which word is missing.
 - **What a library's value answers is its declaration's.** A table or a client is declared with the type of what the
   app reads of it: `createTable(…): { getPageCount: () => number; nextPage: () => void; getRowModel: () => { rows:
   { id: string }[] } } instantiates`. A method declared to answer nothing (`nextPage`) is called from a handler, one

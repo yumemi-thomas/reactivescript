@@ -609,6 +609,9 @@ class Gen {
   private kept = new Set<Expr>();   // C-2: a whole store read there is copied
   /** MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`). */
   private lent = new Map<Expr, string>();
+  /** MO-10i (2026-11-30): how each argument of a JS fn's call is lent — "s" a source's value as it is, "d" a draft's copy —
+   *  read where the call is printed (`__rt.lent`) */
+  private lentKind = new Map<Expr, "s" | "d">();
   /** MO-10i: closures written where a JS fn hands their parameters a draft, with those positions. */
   private draftClosures = new Map<Expr, number[]>();
   /** MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name → (callee's
@@ -677,15 +680,15 @@ class Gen {
    *  or consumed by an operator that makes a primitive of it (`raw`). */
   expr(e: Expr, env: Env, ctx: Ctx): string {
     const x0 = this.expr0(e, env, ctx), x = this.kept.has(e) ? `__rt.kept(${x0})` : x0;
-    // MO-10i (2026-11-29): a source's value, or a prop's, given to a JS fn whose parameter is not `draft` is lent as it is,
-    // behind the development build's guard (`__rt.lendState`): the store's own object reached the helper, and Solid
-    // dropped what it changed in place
-    if (!this.raw.has(e) && this.lent.has(e) && this.stateRead(e, env)) return `__rt.lendState(${x}, ${JSON.stringify(this.lent.get(e))})`;
+    // MO-10i (2026-11-29; 2026-11-30, the fourth review's N4-3): a source's value, or a prop's, given to a JS fn whose
+    // parameter is not `draft` is lent as it is — the call is `__rt.lent`, which in a development build reads what it
+    // holds before the call and after: the store's own object reached the helper, and Solid dropped what it changed in place
+    if (!this.raw.has(e) && this.lent.has(e) && this.stateRead(e, env)) { this.lentKind.set(e, "s"); return x; }
     if (this.raw.has(e) || !this.draftChain(e, env)) return x;
-    // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be changed: a
-    // change to it would be lost, MO-10i); its `draft` parameters are given the draft itself (`raw`)
-    const to = this.lent.get(e);
-    return to !== undefined ? `__rt.lend(${x}, ${JSON.stringify(to)})` : `__rt.copy(${x})`;
+    // a JS fn called with a read of a draft is lent a copy (a change to it would be lost: the call says so in a development
+    // build, MO-10i); its `draft` parameters are given the draft itself (`raw`)
+    if (this.lent.has(e)) this.lentKind.set(e, "d");
+    return `__rt.copy(${x})`;
   }
   private expr0(e: Expr, env: Env, ctx: Ctx): string {
     const sub: Ctx = { ...ctx, tail: false };
@@ -741,7 +744,11 @@ class Gen {
         if (e.f.k === "member" && e.f.o.k === "id") this.whole.add(e.f.o);   // MO-10f: a method of a result read by its parts is called on the library's object (its `this`)
         this.raw.add(e.f);
         if (e.f.k === "member") return `${arrowed(e.f.o, rawGo(e.f.o))}${e.f.opt ? "?." : "."}${e.f.p}(${e.args.map(go).join(", ")})`;
-        return `${e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f))}(${e.args.map(go).join(", ")})`;   // an arrow called where it is written keeps its parentheses
+        const callee = e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f)), args = e.args.map(go);
+        // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a development build
+        const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+        if (kinds && e.f.k === "id") return `__rt.lent(${[callee, JSON.stringify(e.f.name), JSON.stringify(kinds), ...args].join(", ")})`;
+        return `${callee}(${args.join(", ")})`;   // an arrow called where it is written keeps its parentheses
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
       case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;

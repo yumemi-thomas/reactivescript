@@ -29,6 +29,8 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export component Run(props: { go: handler () => void })",
   "export fn sink(label: string, x: any): void",
   "export fn reverseIt(list: any[]): void",
+  "export pure fn clone<T>(x: T): T",
+  "export pure fn same<T>(x: T): T",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -39,6 +41,8 @@ export const createFailing = () => { throw new Error("made badly"); };
 export const sunk = {};
 export const sink = (label, x) => { sunk[label] = x; };
 export const reverseIt = list => { list.reverse(); };
+export const clone = x => structuredClone(x);
+export const same = x => x;
 export const Run = props => { props.go(); return ""; };
 // a store whose setter takes its draft back: every object it hands the callback is revoked when the setter returns
 export const createStore = init => {
@@ -60,7 +64,7 @@ export const createLabel = text => { const made = "[" + text + "]"; return () =>
 `);
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 700)}`}`); };
-const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt } from "./lib.js"\n';
+const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `p${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => d.code).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => d.code).join(",") || "accepted"}`;
@@ -116,9 +120,30 @@ refused("a closure in a forEach callback that names the row later", "DRAFT_ESCAP
   if (h) {
     const base = await h.serve(); const page = await h.open(base);
     await page.click(".b"); await new Promise(r => setTimeout(r, 200));
-    check("…changing a source's value in place is an error in a development build, naming the fn and the write to make", h.problems.some(p => /reverseIt\(…\) changed what it was given: the value of a source/.test(p) && /changes only by a write, `:=`/.test(p)), h.problems);
+    check("…changing a source's value in place is an error in a development build, naming the fn and the write to make", h.problems.some(p => /reverseIt\(…\) changed what it was given — its first argument, at \[0\] \(another object put there\): the value of a source/.test(p) && /changes only by a write, `:=`/.test(p)), h.problems);
     check("…and the list is as it was", (await h.text(page, ".b")) === "0,1", await h.text(page, ".b"));
     await h.close();
+  }
+}
+
+{ // MO-10i (2026-11-30, the fourth review's N4-3): what a JS fn is lent is the value itself, in both builds — the guard was a
+  // Proxy in a development build, and a correct program did otherwise there than in production: `structuredClone` of a
+  // source's list threw DataCloneError (r4/cost/p07), and a row a helper answered as it was given (`same(row)`), written
+  // to a second path, was lost (r4/srt/a4h). Each runs in Solid's development build and in its production build, and both
+  // show the same frames
+  const progs = [
+    ["structuredClone of a source's list, changed and written back (r4 p07)", `export default component App() {\n  source todos: { id: number; tags: string[] }[] := [{ id: 1, tags: ["x"] }, { id: 2, tags: [] }]\n  <button class="b" onClick={() => { let next = clone(todos); next[1].tags.push("new"); todos := next }}>{todos.map((t) => t.tags.join("+")).join(" ")}</button>\n}\n`, [".b"], ["x", "x new"]],
+    ["a row a helper answers as it was given, written to a second path after a path write (r4 a4h)", `type R = { n: number }\nexport default component App() {\n  source st: { cur: R; rows: R[] } := { cur: { n: 0 }, rows: [{ n: 0 }] }\n  <div class="b"><button class="bump" onClick={() => { st.rows[0].n := 7 }}>bump</button><button class="pick" onClick={() => { st.cur := same(st.rows[0]) }}>pick</button>{st.cur.n} {st.rows[0].n}</div>\n}\n`, [".bump", ".pick"], ["bumppick0 0", "bumppick0 7", "bumppick7 7"]],
+  ];
+  for (const [name, src, clicks, want] of progs) {
+    const h = accepted(name, src); if (!h) continue;
+    for (const production of [false, true]) {
+      const r = new Runner(dir, path.basename(h.entry), undefined, { production });
+      const base = await r.serve(); const page = await r.open(base); const seen = [await r.text(page, ".b")];
+      for (const c of clicks) { await page.click(c); await new Promise(res => setTimeout(res, 150)); seen.push(await r.text(page, ".b")); }
+      check(`…in Solid's ${production ? "production" : "development"} build: ${want.join(" → ")}, and nothing on the console`, JSON.stringify(seen) === JSON.stringify(want) && !r.problems.length, { seen, problems: r.problems });
+      await r.close();
+    }
   }
 }
 

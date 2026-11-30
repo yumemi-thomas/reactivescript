@@ -523,7 +523,9 @@ const pw = () => createRequire(path.join(ws, "package.json"))("playwright");
 let lent;
 /** What a task's `run` drives the compiled program with. */
 export class Runner {
-  constructor(dir, entry, spa) { this.dir = dir; this.entry = path.join(dir, entry); this.spa = spa; this.checks = []; this.servers = []; this.problems = []; this.asked = []; this.pages = []; }
+  /** `production`: the client bundled with Solid's production build (no `development` condition), to compare a program's
+   *  behaviour in both builds (the fourth review's N4-3). */
+  constructor(dir, entry, spa, { production = false } = {}) { this.dir = dir; this.entry = path.join(dir, entry); this.spa = spa; this.production = production; this.checks = []; this.servers = []; this.problems = []; this.asked = []; this.pages = []; }
   check(name, ok, got) { this.checks.push({ name, ok: !!ok, got: ok ? undefined : typeof got === "string" ? got.slice(0, 600) : JSON.stringify(got)?.slice(0, 600) }); return !!ok; }
   /** The server's render of one URL: `{ html, text, error }` (the stream, to its end; hydration comments dropped from `text`). */
   async ssr(url = "/", { wait = 4000 } = {}) {
@@ -542,13 +544,14 @@ export class Runner {
     process.off("uncaughtException", caught); process.off("unhandledRejection", caught);
     return { html, text: html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!--.*?-->/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), error };
   }
-  /** The client's bundle (the dom build, with Solid's development build, so its dev errors are loud). */
+  /** The client's bundle (the dom build, with Solid's development build, so its dev errors are loud; its production build
+   *  where the runner was made so). */
   async client(hydrate) {
     const built = compile(this.entry, "dom", this.spa, this.asked);
     if (!built.file) throw new Error(JSON.stringify(built).slice(0, 600));
     const entry = built.file + ".entry.mjs";
     writeFileSync(entry, `import main from ${JSON.stringify("./" + path.basename(built.file))};\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp({ root: document.getElementById("app") });\ntry { app.mount(main(app)${hydrate ? ", true" : ""}); } catch (e) { console.error("mount threw: " + (e && e.message)); }\nwindow.__mounted = true;\n`);
-    const b = await timed("bundle", () => bundle(ws, { entry, dir: this.dir, conditions: ["browser", "development"], alias: nodeBuiltins(), plugins: [jsxOfPackages()], ids: true }));
+    const b = await timed("bundle", () => bundle(ws, { entry, dir: this.dir, conditions: this.production ? ["browser"] : ["browser", "development"], alias: nodeBuiltins(), plugins: [jsxOfPackages()], ids: true }));
     // the page's key: what of this repository its bundle holds (the runtime's files; the install and the task's folder are the key's)
     for (const id of b.ids) if (path.isAbsolute(id) && (id.includes(`${path.sep}node_modules${path.sep}@reactivescript${path.sep}runtime${path.sep}`) || !id.startsWith(ws + path.sep))) this.loads(id);
     return b.code;

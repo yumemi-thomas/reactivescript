@@ -462,9 +462,9 @@ by a helper (`setStore(s => { arrayMove(s.items, from, to) })`). A helper's
 declaration says so with `draft` on the parameter it changes: the draft is
 then given to it as it is — no copy — and the call is a write of the
 draft, as `d.items.splice(…)` is. A JS fn whose parameter is not marked
-is lent a copy, as before, and in a development build that copy refuses
-to be changed, saying why (`__rt.lend`): a change made to it would be
-lost.
+is lent a copy, as before, and in a development build a change it made
+to that copy is thrown when it returns, saying why (`__rt.lent`, 2026-11-30):
+a change made to it would be lost.
 
 ```rx
 -- accept
@@ -476,7 +476,7 @@ export default component App() {
 }
 ```
 
-Compiled: `v$moveItem(v$d?.items, 0, 2)` and `v$show(__rt.lend(v$d?.items, "show"))`.
+Compiled: `v$moveItem(v$d?.items, 0, 2)` and `__rt.lent(v$show, "show", "d", __rt.copy(v$d?.items))`.
 
 What such a helper is given is a draft, or a value the code made itself.
 Anything else it would change behind its writes:

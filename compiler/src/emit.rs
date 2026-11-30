@@ -382,8 +382,11 @@ struct Gen<'p> {
     made: Vec<std::rc::Rc<Decl>>,
     /// every declaration of the set, at any depth, by id: what a binding's `of`, `sub` and `FnRef` name
     decl_index: IdMap<&'p Decl>,
-    /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`)
+    /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lent`)
     lent: IdMap<String>,
+    /// MO-10i (2026-11-30): how each argument of a JS fn's call is lent — 's' a source's value as it is, 'd' a draft's
+    /// copy — read where the call is printed (`__rt.lent`)
+    lent_kind: IdMap<char>,
     /// MO-10f (2026-11-28): what is handed whole to JavaScript — an argument of a JS fn or of a JS value's method, a prop of
     /// a JS component, what a JS context is provided: a result read by its parts is the library's own object there, not
     /// the `.rx` view of it whose `ref` parts are values (`to_js`)
@@ -500,6 +503,7 @@ impl<'p> Gen<'p> {
                 ix
             },
             lent: Default::default(),
+            lent_kind: Default::default(),
             whole: Default::default(),
             draft_closures: Default::default(),
             arg_calls: HashMap::new(),
@@ -2120,19 +2124,18 @@ impl<'p> Gen<'p> {
         if self.kept.contains(&(e.id())) {
             x = rtc("kept", vec![x]);
         }
-        // MO-10i (2026-11-29): a source's value, or a prop's, given to a JS fn whose parameter is not `draft` is lent as it
-        // is, behind the development build's guard (`__rt.lendState`): the store's own object reached the helper, and Solid
-        // dropped what it changed in place
-        if !self.raw.contains(&(e.id())) && self.state_read(e, env) {
-            if let Some(to) = self.lent.get(&(e.id())) {
-                return Ok(rtc("lendState", vec![x, str(to.clone())]));
-            }
+        // MO-10i (2026-11-29; 2026-11-30, the fourth review's N4-3): a source's value, or a prop's, given to a JS fn whose
+        // parameter is not `draft` is lent as it is — the call is `__rt.lent`, which in a development build reads what it
+        // holds before the call and after: the store's own object reached the helper, and Solid dropped what it changed in place
+        if !self.raw.contains(&(e.id())) && self.state_read(e, env) && self.lent.contains_key(&(e.id())) {
+            self.lent_kind.insert(e.id(), 's');
+            return Ok(x);
         }
         if !self.raw.contains(&(e.id())) && self.draft_chain(e, env) {
-            // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be
-            // changed: a change to it would be lost, MO-10i); its `draft` parameters are given the draft itself (`raw`)
-            if let Some(to) = self.lent.get(&(e.id())) {
-                return Ok(rtc("lend", vec![x, str(to.clone())]));
+            // a JS fn called with a read of a draft is lent a copy (a change to it would be lost: the call says so in a
+            // development build, MO-10i); its `draft` parameters are given the draft itself (`raw`)
+            if self.lent.contains_key(&(e.id())) {
+                self.lent_kind.insert(e.id(), 'd');
             }
             return Ok(rtc("copy", vec![x]));
         }
@@ -2350,6 +2353,13 @@ impl<'p> Gen<'p> {
                 let mut xs = vec![];
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
+                }
+                // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a
+                // development build. `ref/compile/emit.ts` the same.
+                let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
+                let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
+                if let (false, ExprKind::Id(n)) = (kinds.is_empty(), &f.k) {
+                    return Ok(rtc("lent", [callee, str(n.clone()), str(kinds)].into_iter().chain(xs).collect()));
                 }
                 call(callee, xs)
             }

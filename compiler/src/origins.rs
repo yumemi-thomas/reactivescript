@@ -7,7 +7,7 @@
 //! for every expression — and one no rule names answers "whatever it was made from, anywhere in it" (`o_smear`). What
 //! is the program's own to change is what a rule proves: a list or a record written out, a copy one level deep (the
 //! container), what `JSON.parse` answers, a primitive, and what JavaScript answers (its declaration's; what it was
-//! lent of the state is behind the development build's guard, `__rt.lendState`).
+//! lent of the state is checked by the development build, `__rt.lent`).
 //!
 //! A child of `check` (it reads the checker's own tables); nothing else of the crate names it.
 use super::*;

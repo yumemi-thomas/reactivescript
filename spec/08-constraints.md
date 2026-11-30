@@ -66,8 +66,9 @@ runtime check.
   check inside `.rx` with a runtime check; the two have disjoint domains.
   Where only a run can know — JavaScript's code, data a run computes — a
   development build adds reports of its own beside Solid's, none of them
-  standing in for a static check: a value lent to a JS fn refuses to be
-  changed (`__rt.lend`, `__rt.lendState`, 09 MO-10i), and a keyed list
+  standing in for a static check: a value lent to a JS fn that the fn
+  changed is put back and the change thrown when the call returns
+  (`__rt.lent`, 09 MO-10i), and a keyed list
   given two rows with one key that a run computed is named on the console
   (`DUPLICATE_KEY`'s data half, 06 ST-4d); a production build has
   neither (read again 2026-11-29, the final review, F8: the README said no

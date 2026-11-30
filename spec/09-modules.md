@@ -1264,8 +1264,9 @@ export component Search(props: { start: boolean, q: string }) {
   the code made itself; a source's value, an equation's, a prop, a provision
   and a store read beside its setter are `MUTATION_IN_PLACE` (02 W-1a). Such a
   fn is not `pure` (a parse error). A parameter not marked is lent a copy
-  (`__rt.lend`), which in a development build (Solid's `DEV`) refuses to be
-  changed, naming the fn.
+  (`__rt.copy`, the call `__rt.lent`); in a development build (Solid's
+  `DEV`) a change the fn made to it is thrown when the call returns, naming
+  the fn.
   *A source given to JS (2026-11-29).* That held for a draft only: a
   source's value — or a path of it, or of the props — given to a parameter
   not marked was the store's own object (`__rt.snapshot` in a handler), so
@@ -1283,6 +1284,38 @@ export component Search(props: { start: boolean, q: string }) {
   2026-11-26), so an unmarked parameter is not refused where it is given.
   `compiler/test/confined.mjs` runs it (with the guard taken out, only
   Solid's `STORE_WRITE_OUTSIDE_SETTER` is said).
+  *The guard changed what correct programs did (2026-11-30, from the
+  fourth review's N4-3) — decided.* It was a `Proxy` around what was lent,
+  in a development build only, over the store's own proxy in both: a
+  correct program did otherwise in the two builds and otherwise than plain
+  Solid. `structuredClone(x)` in a helper threw `DataCloneError` (so would
+  `postMessage`, IndexedDB's `put`, `history.pushState`: anything that
+  clones) — in production too, measured: the store's proxy is no more
+  clonable than the guard's — and a row a helper answered as it was given
+  (`same(row)`, any `find`-shaped helper), written to a second path, was
+  lost without a sound. Now the call of a JS fn whose arguments are lent is
+  the runtime's (`__rt.lent(f, "f", kinds, …args)`), and the fn is given
+  plain values: a source's or a prop's value is Solid's `deep(v)` —
+  `snapshot`'s value (the store's own objects where nothing was written
+  since, a copy of a part that was, Solid's documented way to hand a store
+  to code that clones it), which in reactive scope also reads all of it,
+  as a fn that reads it whole needs (the proxy tracked what the fn read;
+  this tracks everything reachable: an equation over a JS fn may run more
+  often, never less) — and a draft's read is a copy, as before. In a
+  development build, what each lent argument holds is read before the call
+  (arrays, plain records, Maps and Sets; 16 deep and 10,000 entries in all
+  — past that it is not read) and again when the call returns; a change is
+  put back (the state is as the program's writes left it) and thrown,
+  naming the fn, the argument, the place and what to write instead (`at
+  [0] (another object put there)`, `at .tags (its length 1 → 2)`). What a
+  fn keeps and changes after it returns (a timer) is not seen: the Proxy
+  saw that, and it is the one loss. In production a change a helper makes
+  lands in Solid's snapshot (the store's own object where it was not
+  written: Solid's contract for `snapshot`, which the checker cannot
+  enforce on JavaScript), where before it was dropped by the store's
+  proxy. `compiler/test/confined.mjs` runs the review's programs (r4
+  `cost/p07`, `srt/a4h`) in Solid's development and production builds:
+  the same frames in both, nothing on the console.
   *Guarantee:* no value `.rx` holds after the callback returns is the
   library's draft or a live part of it, and no `.rx` code names it then.
 - **MO-10k (Confined values).** The rules that keep a value where the checker

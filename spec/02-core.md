@@ -605,8 +605,9 @@ Function application `f(e…)` covers both language functions and FFI imports;
     `split`, `indexOf`, `includes`, …: R-io-3d's closed list);
   - what JavaScript answers is JavaScript's — an import, a declared
     result, a method of one: its declaration's to say (MO-10b), and what
-    it was *lent* of the state is behind the development build's guard
-    (`__rt.lendState`, MO-10i: a change to it throws, naming the fn). That
+    it was *lent* of the state is checked by the development build
+    (`__rt.lent`, MO-10i: a change to it throws when the call returns,
+    naming the fn). That
     is where the static rule ends and the run-time one begins; a fn
     imported from another `.rx` module has no such guard, and what it
     answers holds whatever it was given.

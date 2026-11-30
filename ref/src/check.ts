@@ -3685,7 +3685,7 @@ class Checker {
    *  made from, anywhere in it" (`oSmear`). What is the program's own to change is what a rule proves: a list or a
    *  record written out (its items and fields are what is written there), a copy one level deep (the container),
    *  what `JSON.parse` answers, a primitive, and what JavaScript answers (its declaration's; what it was lent of the
-   *  state is behind the development build's guard, `__rt.lendState`). `ov`: the names of a body read where it is called. */
+   *  state is checked by the development build, `__rt.lent`). `ov`: the names of a body read where it is called. */
   private originBusy = new Map<object, number>();
   private origins(e: Expr, env: Env, ov?: Ov, depth = 0, tok = false): Origin[] {
     if (depth > 48) return oSmear(this.mentioned(e, env, ov, 0, true));

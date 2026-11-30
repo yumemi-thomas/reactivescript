@@ -399,7 +399,7 @@ The check is default-deny: whatever a value was made from the state by — an in
 `Object.entries` pair, a conditional, what a fn or a closure of the module answers, a list the rows were pushed into —
 it is the state's unless it is proven the program's own: a list or a record written out, a copy as deep as what is
 changed, a JSON round trip, a primitive. What JavaScript answers is JavaScript's (a helper that changes what it was
-lent is stopped in a development build).
+lent is said in a development build, when the call returns).
 
 Its rows are not. What JavaScript hands out of a list is still the row the source holds: the parameter of a
 `forEach` or `map` callback, what `find` and `at` answer, an item of a filtered or spread copy. So "copy, change,
