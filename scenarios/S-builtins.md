@@ -106,8 +106,43 @@ export default component App() {
 ```rx
 -- reject: UNBOUND
 export default component App() {
-  <button onClick={() => { setTimeout(() => {}, 10) }}>wait</button>
+  <button onClick={() => { Promise.resolve(1) }}>wait</button>
 }
 ```
 
-What waits or schedules is not a built-in of `.rx`: a `.js` module's, imported.
+`Promise` and `fetch` are not built-ins of `.rx`: a `.js` module's, imported.
+
+The platform's scheduling is (2026-11-30, the fourth review's N4-4): the timers, the frame and idle callbacks, the
+observers, each io, and each says when what it is given runs. A timer's callback runs later, so an effect may re-arm one
+that writes what the effect reads — a clock:
+
+```rx
+-- accept
+export default component App() {
+  source index := 0
+  effect (index) { let t = setTimeout(() => { index := i => (i + 1) % 3 }, 200); return () => { clearTimeout(t) } }
+  <p>{index}</p>
+}
+```
+
+A microtask runs before the page renders again, within the run: the same write there is the loop (it froze the page in
+Chromium, as `onFlush`'s does):
+
+```rx
+-- reject: EFFECT_WRITES_OWN_SOURCE
+export default component App() {
+  source n := 0
+  effect (n) { queueMicrotask(() => { n := n + 1 }) }
+  <p>{n}</p>
+}
+```
+
+An observer is made with `new`, and is io wherever it is made:
+
+```rx
+-- reject: IO_IN_REACTIVE
+export default component App() {
+  watcher = new ResizeObserver(() => {})
+  <p>{watcher ? "on" : "off"}</p>
+}
+```

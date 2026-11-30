@@ -28,11 +28,15 @@ export const PRELUDE_FILES = [".js", ".ts", ".jsx", ".tsx", ".mjs", ".mts", "/in
  *  nothing binds the name. A member is `pure` (it only computes, the same on the server and the client) or `io` (it reads
  *  the clock, chance or the console: called from imperative scope only, IO-2). `call`: the name called itself (`Number(x)`,
  *  `Date()`); `value`: the name may stand as a value (`xs.map(Number)`) — a namespace (`Math`, `JSON`) is read only through
- *  its members; `make`: `new Name(…)`, io with no arguments (`new Date()`, the clock), pure with some. Not bound: what
- *  changes what it is given (`Object.assign`, `Object.freeze`, `Object.defineProperty`, …: W-1a's in-place mutation, out of
- *  the checker's sight), what waits or schedules (`setTimeout`, `Promise`: a `.js` module's, imported `io`), and the page's
- *  own objects (`document`, `window`, `localStorage`: client-only, SV-7). The crate's `names::BUILTINS`. */
-export type Builtin = { call?: "pure" | "io"; value?: boolean; make?: true; members: Record<string, "pure" | "io"> };
+ *  its members; `make`: `new Name(…)`, io with no arguments (`new Date()`, the clock), pure with some — `"io"`: io always.
+ *  The platform's scheduling (2026-11-30, the fourth review's N4-4): the timers, the frame and idle callbacks, the
+ *  observers — io, and what they are given runs when the platform says (`later`: the argument positions that are
+ *  `handler` for C-3 — a later task or frame, the page renders between) or within this flush (`settles`: a microtask, as
+ *  `onFlush`'s callback — part of an apply's run for C-3). Not bound: what changes what it is given (`Object.assign`,
+ *  `Object.freeze`, `Object.defineProperty`, …: W-1a's in-place mutation, out of the checker's sight), `Promise` and
+ *  `fetch` (a `.js` module's, imported `io`), and the page's own objects (`document`, `window`, `localStorage`:
+ *  client-only, SV-7). The crate's `names::BUILTINS`. */
+export type Builtin = { call?: "pure" | "io"; value?: boolean; make?: true | "io"; members: Record<string, "pure" | "io">; later?: number[]; settles?: number[] };
 const pureAll = (s: string): Record<string, "pure" | "io"> => Object.fromEntries(s.split(" ").map(m => [m, "pure" as const]));
 export const BUILTINS_JS: Record<string, Builtin> = {
   Math: { members: { ...pureAll("abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 floor fround hypot imul log log10 log1p log2 max min pow round sign sin sinh sqrt tan tanh trunc E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2"), random: "io" } },
@@ -48,7 +52,27 @@ export const BUILTINS_JS: Record<string, Builtin> = {
   isFinite: { call: "pure", value: true, members: {} },
   Date: { call: "io", make: true, members: { now: "io", parse: "pure", UTC: "pure" } },
   console: { members: Object.fromEntries("log info warn error debug trace table dir group groupEnd time timeEnd count assert".split(" ").map(m => [m, "io" as const])) },
+  setTimeout: { call: "io", members: {}, later: [0] },
+  setInterval: { call: "io", members: {}, later: [0] },
+  clearTimeout: { call: "io", members: {} },
+  clearInterval: { call: "io", members: {} },
+  requestAnimationFrame: { call: "io", members: {}, later: [0] },
+  cancelAnimationFrame: { call: "io", members: {} },
+  requestIdleCallback: { call: "io", members: {}, later: [0] },
+  cancelIdleCallback: { call: "io", members: {} },
+  queueMicrotask: { call: "io", members: {}, settles: [0] },
+  IntersectionObserver: { make: "io", members: {}, later: [0] },
+  ResizeObserver: { make: "io", members: {}, later: [0] },
+  PerformanceObserver: { make: "io", members: {}, later: [0] },
+  MutationObserver: { make: "io", members: {}, settles: [0] },
+  AbortController: { make: "io", members: {} },
 };
+/** C-3 (2026-11-30, the fourth review's N4-4): the methods whose callbacks the platform runs on its own terms, whatever
+ *  the receiver — EventTarget's `addEventListener` (a listener: when its event happens, `later`; an AbortSignal's
+ *  `abort` too; `removeEventListener` calls none) and a promise's reactions (`then`, `catch`, `finally`: a microtask, `settles`). The crate's
+ *  `names::platform_method`. */
+export const platformMethod = (name: string, i: number): true | "settles" | undefined =>
+  name === "addEventListener" || name === "removeEventListener" ? (i === 1 ? true : undefined) : name === "then" || name === "catch" || name === "finally" ? "settles" : undefined;
 /** SV-7a: the built-in `name` is where it is mentioned, or nothing where something binds it. */
 export const builtin = (name: string, bound: unknown): Builtin | undefined => bound || !Object.hasOwn(BUILTINS_JS, name) ? undefined : BUILTINS_JS[name];
 /** SV-7a: what UNBOUND says of a member of a built-in that is not bound (`Object.assign`, `Math.foo`). */

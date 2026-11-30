@@ -428,20 +428,52 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   | `Object` | `keys`, `values`, `entries`, `fromEntries`, `is`, `hasOwn`, `groupBy`, `getOwnPropertyNames`, `getPrototypeOf`, `isFrozen`, `isSealed`, `isExtensible` | — |
   | `Date` | `new Date(…)` given a moment, `Date.parse`, `Date.UTC` | `Date.now()`, `Date()`, `new Date()` |
   | `console` | — | every method (`log`, `warn`, `error`, …) |
+  | `setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback` (2026-11-30) | — | called; their callback runs later (`handler` for C-3) |
+  | `clearTimeout`, `clearInterval`, `cancelAnimationFrame`, `cancelIdleCallback` | — | called |
+  | `queueMicrotask` | — | called; its callback runs in this flush (C-3: part of the run) |
+  | `IntersectionObserver`, `ResizeObserver`, `PerformanceObserver` | — | `new X(cb, …)`; the callback runs later |
+  | `MutationObserver` | — | `new MutationObserver(cb)`; the callback runs in this flush |
+  | `AbortController` | — | `new AbortController()` |
 
   A name is the built-in only where nothing binds it (an import or a
   declaration of the name is that binding, 09 MO-1d). A namespace (`Math`,
   `JSON`, `Object`, `Array`, `Date`, `console`) is read through its members,
   not as a value; a member not on the list is `UNBOUND` and names the list;
   an io member in reactive scope is `IO_IN_REACTIVE` (`IO_IN_FN` in a fn's
-  body). `new` makes `Date` alone (`new Map()`, a class of the program's:
-  `UNBOUND`). Not bound: what changes what it is given (`Object.assign`,
-  `Object.freeze`, `Object.defineProperty`, `Object.setPrototypeOf`: an
-  in-place change W-1a cannot see — `{ ...a, ...b }` makes a new one); what
-  waits or schedules (`setTimeout`, `Promise`, `fetch`: a `.js` module's,
-  imported `io`, where a disposer can be kept, EF-2); and the page's own
-  objects (`window`, `document`, `localStorage`: client-only, SV-7b's
-  business). The projection reads them as TypeScript's own declarations
+  body). `new` makes `Date`, the observers and `AbortController` alone
+  (`new Map()`, a class of the program's: `UNBOUND`). Not bound: what
+  changes what it is given (`Object.assign`, `Object.freeze`,
+  `Object.defineProperty`, `Object.setPrototypeOf`: an in-place change W-1a
+  cannot see — `{ ...a, ...b }` makes a new one); `Promise` and `fetch` (a
+  `.js` module's, imported `io`); and the page's own objects (`window`,
+  `document`, `localStorage`: client-only, SV-7b's business — a listener on
+  one is `doc().addEventListener(…)` with `doc` a one-line `.js` export).
+  *The platform's scheduling (2026-11-30, from the fourth review's N4-4) —
+  decided.* Until then `setTimeout`, the frame callback, the listeners and
+  the observers were a `.js` module's, and C-3's default-deny refused every
+  effect that re-armed one writing what the effect reads, until a
+  declaration said `handler`: 10 of the review's 24 correct programs (a
+  carousel, a countdown, Escape, an infinite scroll, toasts, rAF, an
+  outside click, a retry). When the platform runs a callback is the
+  platform's to say, and it says it for everyone — no package's rule — so
+  the table says it: the timers, `requestAnimationFrame`,
+  `requestIdleCallback` and the Intersection, Resize and Performance
+  observers run theirs in a later task or frame (the page renders between:
+  a write there of the effect's input is a clock or a re-armed timer, as
+  C-3 allows); a listener given to any value's `addEventListener` runs when
+  its event happens (an `AbortSignal`'s `abort` too; `removeEventListener`
+  calls none). `queueMicrotask`, a promise's reactions (`then`, `catch`,
+  `finally`, on any value) and a `MutationObserver` deliver in a microtask,
+  before the page renders again — `onFlush`'s case (02 C-3, N4-1): a write
+  there of the effect's own input froze the page in Chromium (the
+  review's harness, both declared `handler` to let them through: the
+  navigation did not reach "load" in 30 s), beside `setTimeout(…, 0)`,
+  which rendered 98 → 207 → 318 — so they are part of the run, a constant
+  written there resting. The decision that came with the review asked for
+  promise reactions to count as later; measured, they are not, and C-3
+  keeps them in the run (the review's p24, `.then` moving to a newer
+  version, stays refused: its async equation, p24d, is the spelling).
+  Each scheduling call is io: imperative scope only. The projection reads them as TypeScript's own declarations
   (the program's `lib`), and the emitters write them as they are named.
   *Why (the final review, F5).* Until 2026-11-29 there were no globals at
   all, every built-in `UNBOUND` until a `.js` module exported it: a file

@@ -424,6 +424,54 @@ cannot know the answer never changes, `SNAPSHOT_ARGUMENT`). And an object of com
 (Motion's `motion`, Wardic's `wardic`) is imported under a capital — `import { wardic as Wardic }`, then
 `<Wardic.div>` — because a tag is a component's by its capital; `<wardic.div>` is refused, with that spelling.
 
+## Callbacks the checker can't see
+
+An effect that sets up a timer, a listener or an observer, and whose callback writes what the effect reads, is a clock
+or an event — unless the callback runs now, as part of the effect's run, which is a loop (`EFFECT_WRITES_OWN_SOURCE`,
+spec/02 C-3). The checker counts a function as running now unless something says it runs later: what JavaScript does
+with a function it is given is not in your module. Three things say it.
+
+1. **The platform's own calls are the language's.** `setTimeout`, `setInterval`, `requestAnimationFrame`,
+   `requestIdleCallback`, `new IntersectionObserver(…)`, `new ResizeObserver(…)`, `new PerformanceObserver(…)` and a
+   listener given to any value's `addEventListener` run their callback later — in a later task, a frame, or when the
+   event happens — and the checker knows it (spec/10 SV-7a). `new AbortController()` is there to stop a listener:
+
+   ```rx
+   import { doc } from "./dom.js"   // export const doc = () => document  (the page's own objects stay JavaScript's)
+   export default component App() {
+     source index := 0
+     source open := false
+     effect (index) { let t = setTimeout(() => { index := i => (i + 1) % 3 }, 200); return () => { clearTimeout(t) } }
+     effect (open) {
+       if ($0) {
+         let ac = new AbortController()
+         doc().addEventListener("keydown", (e: KeyboardEvent) => { if (e.key == "Escape") { open := false } }, { signal: ac.signal })
+         return () => { ac.abort() }
+       }
+     }
+     <p>{index} {open ? "open" : "closed"}</p>
+   }
+   ```
+
+   `queueMicrotask`, a `MutationObserver` and a promise's `then`, `catch` and `finally` run theirs in a microtask,
+   before the page renders again: writing the effect's own input there freezes the page, so the checker counts them as
+   part of the run (a constant written there is fine). Where a value is loaded, an async equation says it
+   (`latest = await check(version)`), not a `.then` in an effect.
+2. **A declaration that says `handler`.** A function of a JavaScript module whose parameter its `.d.rx` row marks
+   `handler` runs that callback later: `export fn every(ms: number, f: handler () => void): () => void`. For a package
+   that rx-tsc drafts and that could not prove it, say it over the draft with an `extend` row in `rx-types/` (above).
+3. **`rx-declare` for a module of your own.** A helper module with no `.d.rx` (`./util.js`, typed by a `.d.ts` or not)
+   is not drafted by rx-tsc; `npx rx-declare ./util.js --out ./util.d.rx` reads its code and writes the rows, with
+   `handler` where the code proves it (a timer's, a listener's, an observer's callback). The checker's message, when
+   it counted a callback of such a module as running now, gives that command with the module's own path.
+
+`@reactivescript/std` (this repository's `std/`) is a set of such helpers already declared — `after`, `every`
+(`std/time`), `on`, `onWindow`, `onDocument`, `onFrame`, `onIntersect`, `onResize` (`std/browser`), each answering
+what stops it, each callback `handler`. It is not published; use it from a checkout, `npm install <path>/std`, and
+import `@reactivescript/std/time`: both checkers read its rows from the install. (Its `soon` and `onMutation` call back
+in a microtask while their rows say `handler`: a write there of the effect's own input is not refused —
+spec/archive/known-limits-2026-11-29.md, R8.)
+
 ## Components and routers
 
 A Solid component from JS is declared the same way, with its props as TypeScript types. A function that hands back a

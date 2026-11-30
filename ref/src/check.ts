@@ -2,7 +2,7 @@
 // Every diagnostic is an error (CN-1a). Codes keep Solid's names where one exists (CN-1b); `rule`
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
-import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing } from "./names.ts";
+import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing, platformMethod } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, SPANS, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
@@ -295,7 +295,7 @@ const joinCatch = (a: Catch, b: Catch): Catch => a === "all" || b === "all" ? "a
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 /** SV-7a: why an io built-in is one. */
-const IO_WHY = "it reads the clock, chance or the console: 10 SV-7a";
+const IO_WHY = "it reads the clock, chance or the console, or schedules work on the page: 10 SV-7a";
 const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert encodeURIComponent decodeURIComponent encodeURI decodeURI".split(" "));
 /** A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`. */
 const oneLine = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean).reduce((a, b) => a === "" ? b : a + (/[{([<|&,;:>]$/.test(a) || /^[})\]>|&]/.test(b) ? " " : "; ") + b, "");
@@ -558,7 +558,20 @@ type Callee = { fn?: Extract<Expr, { k: "fn" }>; decl?: Sym; act?: Sym; env: Env
  *  place, the apply's statement that makes the write, how it gets there, the path written, the primitive constant written
  *  there (`konst`), or that it is `refresh`. */
 type EffRead = { via: string; paths: string[][]; eq?: boolean };
-type EffWrite = { t: Sym; st: Stmt; how: string; path: string[]; konst?: string; refresh?: boolean; /** made by the apply's cleanup: what it answers, run before the next run */ cleanup?: true };
+type EffWrite = { t: Sym; st: Stmt; how: string; path: string[]; konst?: string; refresh?: boolean; /** made by the apply's cleanup (what it answers, run before the next run) or by what `onSettled`/`onFlush`, a microtask, are given (run after it, in the same flush): a constant written there rests */ cleanup?: true; /** N4-4: the import whose callback the run counted as called, no declaration saying it runs later (the message's way through) */ given?: Given };
+/** C-3 (2026-11-30, the fourth review's N4-4): a JS fn of an import that was given a function the run then counted as
+ *  called — the first on the way to the write — and what its import is. */
+type Given = { name: string; s: Sym };
+/** C-3 (2026-11-30, the fourth review's N4-4): the way through, where the loop was counted through a callback given to a
+ *  JS fn that no declaration says calls it later — the word, and where it is written for this import. The crate's
+ *  `later_hint`. */
+function laterHint(g: Given): string {
+  const { name: n, s } = g, own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
+  const head = `. If ${n}(…) calls it later (a timer, a listener), that parameter is \`handler\` (09 MO-10g)`;
+  if (s.undeclared !== undefined) { const local = s.undeclared.startsWith("."), out = local ? `${s.undeclared.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${s.undeclared}.d.rx`; return `${head}: ${s.undeclared} has no declaration — \`npx rx-declare ${s.undeclared} --out ${out}\` proves the word from the code (09 MO-8v), or write its row there, \`export fn ${n}(…, f: handler () => void)\`${own}`; }
+  if (s.generated !== undefined) return `${head}, which the draft of ${s.generated} could not prove: say so over the draft, in an \`extend fn ${n}(…)\` row of rx-types/${s.generated}.d.rx (09 MO-8y)${own}`;
+  return `${head}: its declaration says so, \`f: handler () => void\`${own}`;
+}
 /** Two paths meet when one is the other, holds it or is inside it. */
 function pathsMeet(a: string[], b: string[]): boolean { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return false; return true; }
 function pathText(p: string[]): string { return p.map(k => /^\d+$/.test(k) ? `[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? `.${k}` : `[${JSON.stringify(k)}]`).join(""); }
@@ -2479,7 +2492,7 @@ class Checker {
       const line0 = this.line; if (w.st.line !== undefined) this.line = w.st.line;
       const name = w.t.kind === "source" || w.refresh ? w.t.name : r.via;
       if (w.refresh) this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block asks ${name} again${w.how} (\`refresh ${name}\`), which its compute half reads (${r.via}): each answer runs the block, which asks again — a loop across instants, and one no check at run time stops (each turn waits for an answer) — ask again from the event that calls for it: a handler, or a timer the block sets (\`setInterval(() => { refresh ${name} }, …)\`)`);
-      else this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${name}${pathText(w.path)}${w.how}, which its compute half reads (${r.via}${pathText(hit)}): a loop across instants — ${w.t.kind === "source" ? `derive it as an equation, or as \`source ${w.t.name} = …\` (ST-5)` : "derive what it holds as an equation"}, or write it from the event that changes the inputs`);
+      else this.errOn(w.st, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block writes ${name}${pathText(w.path)}${w.how}, which its compute half reads (${r.via}${pathText(hit)}): a loop across instants — ${w.t.kind === "source" ? `derive it as an equation, or as \`source ${w.t.name} = …\` (ST-5)` : "derive what it holds as an equation"}, or write it from the event that changes the inputs${w.given ? laterHint(w.given) : ""}`);
       this.line = line0;
     }
     this.effectGraph.push({ line: d.line, read, writes: writes.filter(w => !own.has(w)), all: writes });
@@ -2569,9 +2582,9 @@ class Checker {
     type Held = { f?: Extract<Expr, { k: "fn" }>; lit?: Lit; scope: Env; locals: Locals } | null;
     type Locals = Map<string, Held>;
     /** `lazy`: what is being read is handed to what runs it later — a function it is, or answers, is not run. */
-    type At = { st: Stmt; how: string; cleanup: boolean; lazy?: boolean };
+    type At = { st: Stmt; how: string; cleanup: boolean; lazy?: boolean; given?: Given };
     const via = (how: string, call: string) => how ? `${how} → ${call}` : ` through ${call}`;
-    const push = (w: Omit<EffWrite, "st" | "how">, at: At, how = at.how) => out.push({ ...w, st: at.st, how, ...(at.cleanup ? { cleanup: true as const } : {}) });
+    const push = (w: Omit<EffWrite, "st" | "how">, at: At, how = at.how) => out.push({ ...w, st: at.st, how, ...(at.cleanup ? { cleanup: true as const } : {}), ...(at.given ? { given: at.given } : {}) });
     const stmts = (ss: Stmt[], scope: Env, locals0: Locals, top: At | undefined, apply: boolean) => {
       const locals: Locals = new Map(locals0);
       for (const st of ss) {
@@ -2625,8 +2638,8 @@ class Checker {
     /** The apply's answer: a closure written there, or named, is the cleanup (the arms of a choice too); anything else is
      *  computed now — a call's result is what the callee made (`return every(ms, () => { … })`). */
     const answered = (e: Expr, scope: Env, locals: Locals, at: At): void => {
-      const c: At = { st: at.st, how: via(at.how, "its cleanup"), cleanup: true };
-      if (e.k === "fn") run(e, scope, locals, { st: at.st, how: at.how, cleanup: true }, "its cleanup");
+      const c: At = { st: at.st, how: via(at.how, "its cleanup"), cleanup: true, given: at.given };
+      if (e.k === "fn") run(e, scope, locals, { st: at.st, how: at.how, cleanup: true, given: at.given }, "its cleanup");
       else if (e.k === "id") named(e.name, scope, locals, c, false);
       else if (e.k === "if") { val(e.c, scope, locals, at); answered(e.t, scope, locals, at); answered(e.f, scope, locals, at); }
       else if (e.k === "bin" && (e.op === "??" || e.op === "||" || e.op === "&&")) { if (e.op === "&&") val(e.l, scope, locals, at); else answered(e.l, scope, locals, at); answered(e.r, scope, locals, at); }
@@ -2637,7 +2650,7 @@ class Checker {
     const run = (f: Extract<Expr, { k: "fn" }>, scope: Env, locals: Locals, at: At, call: string) => {
       if (followed.has(f)) return; followed.add(f);
       const l: Locals = new Map(locals); for (const p of f.params) l.set(p, null);
-      const inner: At = { st: at.st, how: via(at.how, call), cleanup: at.cleanup, lazy: at.lazy };
+      const inner: At = { st: at.st, how: via(at.how, call), cleanup: at.cleanup, lazy: at.lazy, given: at.given };
       if (f.stmts) stmts(f.stmts, scope, l, inner, false); else val(f.body, scope, l, inner);
     };
     /** What a name runs, named anywhere that is not proven later: a local's closure, an action of the module (its body),
@@ -2645,9 +2658,9 @@ class Checker {
     const named = (name: string, scope: Env, locals: Locals, at: At, callee: boolean) => {
       if (locals.has(name)) { const h = locals.get(name); if (h?.f) run(h.f, h.scope, h.locals, at, `${name}()`); else if (h?.lit) whole(h.lit, h.scope, h.locals, at); return; }
       const s = scope.lookup(name); if (!s || followed.has(s)) return;
-      if (s.kind === "action" && s.actionDecl && s.declEnv) { followed.add(s); stmts(s.actionDecl.body, s.declEnv, new Map(s.actionDecl.params.map(p => [p, null])), { st: at.st, how: via(at.how, `${name}(…)`), cleanup: at.cleanup }, false); return; }
+      if (s.kind === "action" && s.actionDecl && s.declEnv) { followed.add(s); stmts(s.actionDecl.body, s.declEnv, new Map(s.actionDecl.params.map(p => [p, null])), { st: at.st, how: via(at.how, `${name}(…)`), cleanup: at.cleanup, given: at.given }, false); return; }
       const v = (s.kind === "eq" || s.kind === "value") && s.foreign === undefined && !s.jsDraft ? s.val : undefined;
-      if (v) { followed.add(s); val(v.e, v.env, new Map(), { st: at.st, how: via(at.how, callee ? `${name}()` : name), cleanup: at.cleanup }); }
+      if (v) { followed.add(s); val(v.e, v.env, new Map(), { st: at.st, how: via(at.how, callee ? `${name}()` : name), cleanup: at.cleanup, given: at.given }); }
     };
     /** The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of
      *  an options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `"settles"`
@@ -2655,9 +2668,15 @@ class Checker {
      *  onSettled(() => { n := n + 1 }) }` looped at mount, and the `onFlush` form froze the page — so it is part of the
      *  run, as the cleanup is: a write there of what the compute half reads is the loop, and a constant rests. */
     const later = (e: Extract<Expr, { k: "call" }>, scope: Env, locals: Locals): ((i: number) => true | "settles" | string[] | undefined) => {
+      // the platform's (2026-11-30, the fourth review's N4-4): a listener (later), a promise's reaction (settles)
+      if (e.f.k === "member") { const p = e.f.p; return i => platformMethod(p, i); }
       if (e.f.k !== "id" || locals.has(e.f.name)) return () => undefined;
       const s = scope.lookup(e.f.name);
-      if (!s) { const l = lang(scope, e.f.name); return l === "onSettled" || l === "onFlush" ? () => "settles" : () => undefined; }
+      if (!s) {
+        const l = lang(scope, e.f.name); if (l === "onSettled" || l === "onFlush") return () => "settles";
+        // a timer, a frame or idle callback, an observer (10 SV-7a): what the table says of each argument
+        const b = builtin(e.f.name, undefined); return i => b?.later?.includes(i) ? true : b?.settles?.includes(i) ? "settles" : undefined;
+      }
       return i => { const c = s.cbs?.[i]; return !c ? undefined : c[0] ? true : c[1]; };
     };
     /** An expression's value is made: every function it mentions runs now, unless it is where a declaration says it
@@ -2701,9 +2720,12 @@ class Checker {
           e.args.forEach((a, i) => {
             const w = when(i), x = a.k === "spread" ? a.e : a;
             if (w === true) { val(x, scope, locals, { ...now, lazy: true }); return; }
-            if (w === "settles") { val(x, scope, locals, { st: at.st, how: via(at.how, `what ${show(e.f)}(…) is given`), cleanup: true }); return; }
+            if (w === "settles") { val(x, scope, locals, { st: at.st, how: via(at.how, `what ${show(e.f)}(…) is given`), cleanup: true, given: at.given }); return; }
             if (w && w !== "settles" && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) val(f.spread, scope, locals, now); else val(f.v, scope, locals, w.includes(f.key) ? { ...now, lazy: true } : now); } return; }
-            val(x, scope, locals, { st: at.st, how: x.k === "fn" || x.k === "id" ? via(at.how, `what ${show(e.f)}(…) is given`) : at.how, cleanup: at.cleanup });
+            // a function given to a JS fn no declaration says calls it later counts as called (default-deny): the import is
+            // what the message names as the way through (N4-4)
+            const g = at.given ?? (e.f.k === "id" && (x.k === "fn" || x.k === "id") && !locals.has(e.f.name) ? (s => s?.kind === "import" && !s.standin ? { name: (e.f as { name: string }).name, s } : undefined)(scope.lookup(e.f.name)) : undefined);
+            val(x, scope, locals, { st: at.st, how: x.k === "fn" || x.k === "id" ? via(at.how, `what ${show(e.f)}(…) is given`) : at.how, cleanup: at.cleanup, given: g });
           });
           return;
         }
@@ -4635,8 +4657,8 @@ class Checker {
     }
     if (e.k === "id") {
       const b = builtin(e.name, env.lookup(e.name)); if (!b) return false;
-      if (this.builtinCallees.has(e)) { if (b.call === "io" && !this.builtinMade.has(e)) io(`${e.name}()`); else if (this.builtinMade.has(e)) { if (!this.builtinMade.get(e)) io(`new ${e.name}()`); } else if (b.call === undefined) this.err("UNBOUND", "SV-7a", `${e.name} is a built-in namespace, not a function: call one of its members — ${Object.keys(b.members).slice(0, 6).join(", ")}… (10 SV-7a)`); }
-      else if (!b.value) this.err("UNBOUND", "SV-7a", `${e.name} is a built-in read through its members (\`${e.name}.${Object.keys(b.members)[0]}\`), not a value of its own (10 SV-7a)`);
+      if (this.builtinCallees.has(e)) { if (b.call === "io" && !this.builtinMade.has(e)) io(`${e.name}()`); else if (this.builtinMade.has(e)) { if (!this.builtinMade.get(e)) io(`new ${e.name}()`); } else if (b.call === undefined) this.err("UNBOUND", "SV-7a", b.make === "io" ? `${e.name} is made, \`new ${e.name}(…)\` (10 SV-7a)` : `${e.name} is a built-in namespace, not a function: call one of its members — ${Object.keys(b.members).slice(0, 6).join(", ")}… (10 SV-7a)`); }
+      else if (!b.value) this.err("UNBOUND", "SV-7a", !Object.keys(b.members).length ? `${e.name} is a built-in ${b.make ? `made, \`new ${e.name}(…)\`` : `called, \`${e.name}(…)\``}, not a value of its own (10 SV-7a)` : `${e.name} is a built-in read through its members (\`${e.name}.${Object.keys(b.members)[0]}\`), not a value of its own (10 SV-7a)`);
       return true;
     }
     return false;
@@ -4699,8 +4721,8 @@ class Checker {
       case "arr": for (const x of e.items) if (x.k === "fn" && x.stmts) this.callbackFns.add(x); e.items.forEach(go); return;
       case "rec": for (const f of e.fields) if (!("spread" in f) && f.v.k === "fn" && f.v.stmts) this.callbackFns.add(f.v); for (const f of e.fields) go("spread" in f ? f.spread : f.v); return;
       case "call": {
-        if (e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))) { this.builtinCallees.add(e.f); if (e.make) this.builtinMade.set(e.f, e.args.length > 0); }   // SV-7a
-        if (e.make && !(e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))?.make)) this.err("UNBOUND", "SV-7a", `new ${show(e.f)}(…): \`new\` makes a built-in that is made so, \`new Date(…)\` (10 SV-7a) — an instance of another class is made in a \`.js\` module, by a function the program imports`);
+        if (e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))) { this.builtinCallees.add(e.f); if (e.make) this.builtinMade.set(e.f, e.args.length > 0 && builtin(e.f.name, env.lookup(e.f.name))!.make !== "io"); }   // SV-7a
+        if (e.make && !(e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))?.make)) this.err("UNBOUND", "SV-7a", `new ${show(e.f)}(…): \`new\` makes a built-in that is made so, \`new Date(…)\`, an observer (\`new IntersectionObserver(…)\`, \`ResizeObserver\`, \`MutationObserver\`, \`PerformanceObserver\`) or \`new AbortController()\` (10 SV-7a) — an instance of another class is made in a \`.js\` module, by a function the program imports`);
         this.refCalled(e, env);
         this.callMarks(e.f, e.args, env);
         { const s = e.f.k === "id" ? env.lookup(e.f.name) : undefined, o = e.f.k === "member" && e.f.o.k === "id" ? env.lookup(e.f.o.name) : undefined;   // C-3: a store's setter called — read for aliases once every write is known

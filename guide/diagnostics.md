@@ -861,10 +861,15 @@ that feed each other are one loop (C-3b), unless a step settles: a constant that
 changes its place once (`effect (text) { open := true }` beside `effect (open) { text := "" }`).
 
 The run is read default-deny: a function the block mentions — a closure, an action, by any name, given to anything —
-runs within the run unless a declaration says it runs later. A timer's or a listener's callback is later where the JS
-fn's row marks the parameter `handler` (`export fn every(ms: number, f: handler () => void): () => void`); given to a
-fn with no declaration, or to a parameter that is not a handler, it counts as called now — declare the parameter
-`handler` if that is what the library does. The cleanup (`return () => { … }`) runs before the next run: a constant it
+runs within the run unless something says it runs later. The platform's own calls say it themselves (`setTimeout`,
+`setInterval`, `requestAnimationFrame`, `requestIdleCallback`, the Intersection, Resize and Performance observers, a
+listener given to `addEventListener`: spec/10 SV-7a); `queueMicrotask`, a `MutationObserver` and a promise's `then`,
+`catch` and `finally` run theirs before the page renders, within the run. A JS fn's callback is later where its row
+marks the parameter `handler` (`export fn every(ms: number, f: handler () => void): () => void`); given to a fn with no
+declaration, or to a parameter that is not a handler, it counts as called now — and the message says what to do for
+that import: `npx rx-declare ./util.js --out ./util.d.rx` (it proves `handler` from the code), the row to write, or an
+`extend` row over a package's draft. The three ways, with examples: [Callbacks the checker can't
+see](libraries.md#callbacks-the-checker-cant-see). The cleanup (`return () => { … }`) runs before the next run: a constant it
 writes rests, a value it computes from the effect's input is the loop. And two paths can name one object: after
 `st.cur := st.rows[0]`, a write of `st.rows[0].n` is a change of `st.cur.n` — put a copy there (`{ ...row }`), or keep
 the row's key.

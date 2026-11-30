@@ -1,8 +1,13 @@
 # `@reactivescript/std` (an experiment, not published)
 
+Use it from a checkout of this repository: `npm install <path to the checkout>/std` links it into a project, and both
+checkers read the rows beside each module (`src/time.d.rx`, …) from there (`"private": true` keeps it off npm by
+accident; it does not stop a local install). guide/libraries.md, *Callbacks the checker can't see*, says what it is for.
+
 JavaScript's own calculations and the browser's calls, as modules an `.rx` program imports. The language's rule:
 "there are no globals (`Math`, `Date` and `window` are `UNBOUND` until imported) … The only way out of the language is an
-import" (spec/10 SV-7a). Upstream names no such module: it says an import is the way out, not whose. Nothing here is the language's.
+import" (spec/10 SV-7a, as it read when this package was made; since 2026-11-29 the language binds JavaScript's
+computing built-ins, and since 2026-11-30 the platform's timers, frame and idle callbacks and observers). Upstream names no such module: it says an import is the way out, not whose. Nothing here is the language's.
 
 | module | what | surveyed packages (of 98) that use it |
 | --- | --- | --- |

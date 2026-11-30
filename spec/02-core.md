@@ -885,6 +885,35 @@ Function application `f(e…)` covers both language functions and FFI imports;
   keeps its exemption: an event's callback runs when the event happens, not
   in the flush. `ref/spellings.ts` generates both shapes in its effect
   family (each refused by both checkers, a constant beside each accepted).
+  *The platform's callbacks, and the way through (2026-11-30, from the
+  fourth review's N4-4) — decided.* Ten of the review's 24 correct
+  programs were refused here — a timer, a listener, an observer, a frame
+  re-armed by an effect — and nothing named the way through. Three ways
+  now, and the message names the one that applies: (1) the platform's own
+  calls are the language's built-ins (10 SV-7a), and the table says when
+  each runs what it is given — a timer's, a frame's, an idle callback's,
+  an Intersection, Resize or Performance observer's later (proven later,
+  as `handler` is), a listener given to any value's `addEventListener`
+  when its event happens; `queueMicrotask`'s, a `MutationObserver`'s and a
+  promise's reactions (`then`, `catch`, `finally`) in a microtask, before
+  the page renders — part of the run, as `onSettled`'s are (a write there
+  of the effect's input freezes the page: measured, SV-7a); (2) a JS
+  module's function whose parameter its declaration marks `handler`; (3)
+  for a module with no declaration, `rx-declare`, which proves `handler`
+  from the code (09 MO-8v). Where the write was reached through a callback
+  given to an import that no declaration says calls it later, the message
+  ends with the way through for that import: the `rx-declare` command and
+  the row to write (an undeclared module), the `extend` row over a
+  package's draft, or the word in its declaration — and the built-ins.
+  The review's 9 refused programs written with the built-ins are accepted
+  by both checkers and rx-tsc and run in Chromium as intended; as written
+  (their helpers in a `util.js` with a `.d.ts`) each is still refused, and
+  the message gives the command. *Not covered* (known limit R8): a
+  declared `handler` that JavaScript calls in a microtask (`soon` of
+  `@reactivescript/std/time`, a helper over a settled promise's `then` or
+  after an `await` of one): `handler` is MO-10g's word — no owner, called
+  when its event happens — and `rx-declare` proves it of a microtask too,
+  since the callback has no owner there.
   *What it costs, measured.* `ref/census.ts`, 1838 programs, 900 with no
   error before: three modules of the examples were newly refused, and each
   is the rule working as written, not a spelling: a timer's or a

@@ -49,7 +49,7 @@ As JavaScript's other globals, in a scenario too:
 ```rx
 -- reject: UNBOUND
 export default component App() {
-  <button onClick={() => { setTimeout(() => 1, 5) }}>go</button>
+  <button onClick={() => { Promise.resolve(5) }}>go</button>
 }
 ```
 

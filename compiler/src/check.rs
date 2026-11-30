@@ -12,7 +12,8 @@ use crate::content::{carried_by, misnested, misnested_inside, Shape, P_CLOSERS, 
 use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
-use crate::names::{builtin, builtin_member_missing, harness_reason, language, scalar, Lang};
+static JS_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.[cm]?[jt]sx?$").unwrap());
+use crate::names::{builtin, builtin_member_missing, harness_reason, language, platform_method, scalar, Lang};
 use crate::parse::{closes, js_trim, split_top, type_words, JsDecl, Part, Shape as FShape, Words};
 use crate::signature::{Catch, CompSig, ExportSig, HostSite, Hosted, ModSig, Own, PropSig, SigParam, ViewSig, HOLD};
 use indexmap::{IndexMap, IndexSet};
@@ -1226,6 +1227,9 @@ struct EffWrite<'a> {
     /// made by the apply's cleanup (what it answers, run before the next run) or by what `onSettled`/`onFlush` are given
     /// (run after it, in the same flush): a constant written there rests
     cleanup: bool,
+    /// N4-4: the import whose callback the run counted as called, no declaration saying it runs later (the message's way
+    /// through): its name and symbol
+    given: Option<(String, SId)>,
 }
 /// C-3: what a local of an apply's run holds that is not run by being bound: a closure written there (it runs where the
 /// local is named), a record or a list written out (the closures written in it run where they are reached — `o.f()`,
@@ -1247,6 +1251,9 @@ struct RwAt<'a> {
     how: String,
     cleanup: bool,
     lazy: bool,
+    /// C-3 (2026-11-30, the fourth review's N4-4): the JS fn of an import that was given a function the run then counted
+    /// as called — the first on the way to the write
+    given: Option<(String, SId)>,
 }
 /// …and when a call runs what it is given at one position: now, later (its declaration says `handler`), or later for
 /// the named fields of an options record.
@@ -6160,11 +6167,12 @@ impl<'a> Checker<'a> {
             } else {
                 let fix = if source { format!("derive it as an equation, or as `source {tn} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
                 format!(
-                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs",
+                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs{}",
                     path_text(&w.path),
                     w.how,
                     r.via,
-                    path_text(&hit)
+                    path_text(&hit),
+                    w.given.as_ref().map(|(g, s)| self.later_hint(g, *s)).unwrap_or_default()
                 )
             };
             // (on the apply's statement that makes the write)
@@ -6355,7 +6363,7 @@ impl<'a> Checker<'a> {
         if how.is_empty() { format!(" through {call}") } else { format!("{how} → {call}") }
     }
     fn rw_push(w: &mut RunWrites<'a>, t: SId, path: Vec<String>, konst: Option<String>, refresh: bool, at: &RwAt<'a>, how: Option<String>) {
-        w.out.push(EffWrite { t, st: at.st, how: how.unwrap_or_else(|| at.how.clone()), path, konst, refresh, cleanup: at.cleanup });
+        w.out.push(EffWrite { t, st: at.st, how: how.unwrap_or_else(|| at.how.clone()), path, konst, refresh, cleanup: at.cleanup, given: at.given.clone() });
     }
     fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &RwLocals<'a>, top: Option<&RwAt<'a>>, apply: bool) {
         let locals: RwLocals<'a> = std::rc::Rc::new(RefCell::new(locals0.borrow().clone()));
@@ -6369,7 +6377,7 @@ impl<'a> Checker<'a> {
         for st in ss {
             let at: RwAt<'a> = match top {
                 Some(t) => RwAt { lazy: false, ..t.clone() },
-                None => RwAt { st, how: String::new(), cleanup: false, lazy: false },
+                None => RwAt { st, how: String::new(), cleanup: false, lazy: false, given: None },
             };
             match &st.k {
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
@@ -6513,7 +6521,7 @@ impl<'a> Checker<'a> {
     fn rw_answered(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
         match &e.k {
             ExprKind::Fn { .. } => self.rw_run(w, e, scope, locals, &RwAt { cleanup: true, lazy: false, ..at.clone() }, "its cleanup"),
-            ExprKind::Id(n) => self.rw_named(w, n, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, "its cleanup"), cleanup: true, lazy: false }, false),
+            ExprKind::Id(n) => self.rw_named(w, n, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, "its cleanup"), cleanup: true, lazy: false, given: at.given.clone() }, false),
             ExprKind::If { c, t, f } => {
                 self.rw_val(w, c, scope, locals, at);
                 self.rw_answered(w, t, scope, locals, at);
@@ -6542,7 +6550,7 @@ impl<'a> Checker<'a> {
             m.insert(p.clone(), None);
         }
         let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(m));
-        let inner = RwAt { st: at.st, how: Self::rw_via(&at.how, call), cleanup: at.cleanup, lazy: at.lazy };
+        let inner = RwAt { st: at.st, how: Self::rw_via(&at.how, call), cleanup: at.cleanup, lazy: at.lazy, given: at.given.clone() };
         match stmts {
             Some(ss) => self.rw_stmts(w, ss, scope, &l, Some(&inner), false),
             None => self.rw_val(w, body, scope, &l, &inner),
@@ -6571,7 +6579,7 @@ impl<'a> Checker<'a> {
             if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (sy.action_decl, sy.decl_env) {
                 w.followed.insert(BusyKey::Sym(s));
                 let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(params.iter().map(|p| (p.clone(), None)).collect()));
-                self.rw_stmts(w, body, denv, &l, Some(&RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("{name}(…)")), cleanup: at.cleanup, lazy: false }), false);
+                self.rw_stmts(w, body, denv, &l, Some(&RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("{name}(…)")), cleanup: at.cleanup, lazy: false, given: at.given.clone() }), false);
                 return;
             }
         }
@@ -6579,20 +6587,54 @@ impl<'a> Checker<'a> {
             if let Some((v, venv)) = sy.val {
                 w.followed.insert(BusyKey::Sym(s));
                 let how = Self::rw_via(&at.how, &if callee { format!("{name}()") } else { name.to_string() });
-                self.rw_val(w, v, venv, &Default::default(), &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false });
+                self.rw_val(w, v, venv, &Default::default(), &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given: at.given.clone() });
             }
         }
+    }
+    /// C-3 (2026-11-30, the fourth review's N4-4): the way through, where the loop was counted through a callback given to a
+    /// JS fn that no declaration says calls it later — the word, and where it is written for this import.
+    /// `ref/src/check.ts` `laterHint`.
+    fn later_hint(&self, n: &str, s: SId) -> String {
+        let own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
+        let head = format!(". If {n}(…) calls it later (a timer, a listener), that parameter is `handler` (09 MO-10g)");
+        let sy = &self.syms[s];
+        if let Some(from) = &sy.undeclared {
+            let out = if from.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(from, "")) } else { format!("rx-types/{from}.d.rx") };
+            return format!("{head}: {from} has no declaration — `npx rx-declare {from} --out {out}` proves the word from the code (09 MO-8v), or write its row there, `export fn {n}(…, f: handler () => void)`{own}");
+        }
+        if let Some(g) = &sy.generated {
+            return format!("{head}, which the draft of {g} could not prove: say so over the draft, in an `extend fn {n}(…)` row of rx-types/{g}.d.rx (09 MO-8y){own}");
+        }
+        format!("{head}: its declaration says so, `f: handler () => void`{own}")
     }
     /// The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of an
     /// options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `Settles`
     /// (2026-11-30, the fourth review's N4-1): after this run, within the same flush — part of the run, as the cleanup is.
     /// `ref/src/check.ts` `later`.
     fn rw_later(&self, f: &'a Expr, scope: EId, locals: &RwLocals<'a>, i: usize) -> RwWhen {
+        // the platform's (2026-11-30, the fourth review's N4-4): a listener (later), a promise's reaction (settles)
+        if let ExprKind::Member { p, .. } = &f.k {
+            return match platform_method(p, i) {
+                Some(true) => RwWhen::Later,
+                Some(false) => RwWhen::Settles,
+                None => RwWhen::Now,
+            };
+        }
         let ExprKind::Id(n) = &f.k else { return RwWhen::Now };
         if locals.borrow().contains_key(n) {
             return RwWhen::Now;
         }
-        let Some(s) = self.lookup(scope, n) else { return if matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)) { RwWhen::Settles } else { RwWhen::Now } };
+        let Some(s) = self.lookup(scope, n) else {
+            if matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)) {
+                return RwWhen::Settles;
+            }
+            // a timer, a frame or idle callback, an observer (10 SV-7a): what the table says of each argument
+            return match builtin(n, false) {
+                Some(b) if b.later.contains(&i) => RwWhen::Later,
+                Some(b) if b.settles.contains(&i) => RwWhen::Settles,
+                _ => RwWhen::Now,
+            };
+        };
         match self.syms[s].cbs.get(i).and_then(|c| c.as_ref()) {
             None => RwWhen::Now,
             Some((true, _)) => RwWhen::Later,
@@ -6783,7 +6825,7 @@ impl<'a> Checker<'a> {
                     let x = origins::unspread(a);
                     match self.rw_later(f, scope, locals, i) {
                         RwWhen::Later => self.rw_val(w, x, scope, locals, &RwAt { lazy: true, ..now.clone() }),
-                        RwWhen::Settles => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false }),
+                        RwWhen::Settles => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false, given: at.given.clone() }),
                         RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
                             let ExprKind::Rec(fs) = &x.k else { unreachable!() };
                             for fl in fs {
@@ -6795,7 +6837,13 @@ impl<'a> Checker<'a> {
                         }
                         _ => {
                             let how = if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) { Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))) } else { at.how.clone() };
-                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false });
+                            // a function given to a JS fn no declaration says calls it later counts as called (default-deny):
+                            // the import is what the message names as the way through (N4-4)
+                            let given = at.given.clone().or_else(|| match &f.k {
+                                ExprKind::Id(n) if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) && !locals.borrow().contains_key(n) => self.lookup(scope, n).filter(|&s| self.syms[s].kind == SymKind::Import && !self.syms[s].standin).map(|s| (n.clone(), s)),
+                                _ => None,
+                            });
+                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given });
                         }
                     }
                 }
@@ -10242,12 +10290,15 @@ impl<'a> Checker<'a> {
                         Some(false) => io(self, format!("new {g}()")),
                         Some(true) => {}
                         None if b.call == Some(true) => io(self, format!("{g}()")),
+                        None if b.call.is_none() && b.make_io => self.err("UNBOUND", "SV-7a", format!("{g} is made, `new {g}(…)` (10 SV-7a)")),
                         None if b.call.is_none() => {
                             let first: Vec<&str> = b.members.iter().take(6).map(|m| m.0).collect();
                             self.err("UNBOUND", "SV-7a", format!("{g} is a built-in namespace, not a function: call one of its members — {}… (10 SV-7a)", first.join(", ")));
                         }
                         None => {}
                     }
+                } else if !b.value && b.members.is_empty() {
+                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in {}, not a value of its own (10 SV-7a)", if b.make { format!("made, `new {g}(…)`") } else { format!("called, `{g}(…)`") }));
                 } else if !b.value {
                     self.err("UNBOUND", "SV-7a", format!("{g} is a built-in read through its members (`{g}.{}`), not a value of its own (10 SV-7a)", b.members.first().map(|m| m.0).unwrap_or_default()));
                 }
@@ -10496,12 +10547,13 @@ impl<'a> Checker<'a> {
                     if builtin(g, self.lookup(env, g).is_some()).is_some() {
                         self.builtin_callees.insert(f.id());
                         if *make {
-                            self.builtin_made.insert(f.id(), !args.is_empty());
+                            let io = builtin(g, false).is_some_and(|b| b.make_io);
+                            self.builtin_made.insert(f.id(), !args.is_empty() && !io);
                         }
                     }
                 }
                 if *make && !matches!(&f.k, ExprKind::Id(g) if builtin(g, self.lookup(env, g).is_some()).is_some_and(|b| b.make)) {
-                    self.err("UNBOUND", "SV-7a", format!("new {}(…): `new` makes a built-in that is made so, `new Date(…)` (10 SV-7a) — an instance of another class is made in a `.js` module, by a function the program imports", show(f)));
+                    self.err("UNBOUND", "SV-7a", format!("new {}(…): `new` makes a built-in that is made so, `new Date(…)`, an observer (`new IntersectionObserver(…)`, `ResizeObserver`, `MutationObserver`, `PerformanceObserver`) or `new AbortController()` (10 SV-7a) — an instance of another class is made in a `.js` module, by a function the program imports", show(f)));
                 }
                 self.ref_called(f, env);
                 self.call_marks(f, args, env);
@@ -16634,7 +16686,7 @@ fn plain_tag(t: &str) -> bool {
 }
 
 /// 10 SV-7a: why an io built-in is one.
-const IO_WHY: &str = "it reads the clock, chance or the console: 10 SV-7a";
+const IO_WHY: &str = "it reads the clock, chance or the console, or schedules work on the page: 10 SV-7a";
 /// MO-10f, MO-8y: what every object has, which may answer the object itself — no field of a result whose type is named,
 /// not written out. `ref/src/check.ts` `OBJECT_MEMBERS`.
 const OBJECT_MEMBERS: [&str; 9] = ["valueOf", "toJSON", "toString", "toLocaleString", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__proto__"];

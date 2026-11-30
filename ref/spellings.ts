@@ -7,7 +7,7 @@
 // accept — so that "refuses everything" fails too.
 //   mutation   a row of a source reached through R (60 ways to come by a row) and W (18 ways to hand a value on), then
 //              `.tags.push("x")`; a few rows through every mutating method; a closure or a fn that changes its parameter
-//   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (47 ways to call one)
+//   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (51 ways to call one)
 //   alias      a row put under a second path of the state (R again), read by one path and written by the other
 // A program neither checker can read as the language (PARSE, UNBOUND) is counted apart, as unrepresentable, and listed:
 // it is no evidence either way. The two checkers must give the same codes for every program.
@@ -272,6 +272,11 @@ const CALLS: ((v: string) => Form)[] = [
   // (2026-11-30, the fourth review's N4-1) after the run, within the same flush: part of it, as the cleanup is
   v => ({ name: "onSettled", x: `onSettled(() => { (${v})() })` }),
   v => ({ name: "onFlush", x: `onFlush(() => { (${v})() })` }),
+  // (2026-11-30, N4-4) the platform's microtasks: a promise's reaction, queueMicrotask, a MutationObserver — this flush
+  v => ({ name: "queueMicrotask", x: `queueMicrotask(${v})` }),
+  v => ({ name: ".then", x: `raw(0).then(${v})` }),
+  v => ({ name: ".catch", x: `raw(0).catch(${v})` }),
+  v => ({ name: "MutationObserver", x: `let mo = new MutationObserver(${v})` }),
 ];
 /** Where a declaration says a function runs later (controls: accepted, whatever the function writes). */
 const LATER: ((v: string) => Form)[] = [
@@ -280,6 +285,12 @@ const LATER: ((v: string) => Form)[] = [
   v => ({ name: "handler-bound", pre: [`let stop = later(${v})`], x: "log(stop)" }),
   v => ({ name: "kept-unused", x: `let keep = [${v}]` }),
   v => ({ name: "kept-then-handler", pre: [`let keep = { a: ${v} }`], x: "later(keep.a)" }),
+  // (2026-11-30, N4-4) the platform's own: a later task or frame, an event (10 SV-7a)
+  v => ({ name: "setTimeout", x: `setTimeout(${v}, 0)` }),
+  v => ({ name: "setInterval", x: `let t = setInterval(${v}, 10)` }),
+  v => ({ name: "requestAnimationFrame", x: `requestAnimationFrame(${v})` }),
+  v => ({ name: "IntersectionObserver", x: `let io = new IntersectionObserver(${v})` }),
+  v => ({ name: "addEventListener", x: `raw(0).addEventListener("x", ${v})` }),
 ];
 const E = "EFFECT_WRITES_OWN_SOURCE";
 const uniq = (f: Form) => new Set(f.pre).size === (f.pre ?? []).length;
