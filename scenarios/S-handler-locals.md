@@ -144,3 +144,28 @@ export default component App() {
 ```
 
 .rx has no C-style `for`: a count is a loop over its steps.
+
+```rx
+-- reject: PARSE
+export default component App() {
+  source v := 1
+  <button onClick={() => { let latest = 3; v := latest + 1 }}>{v}</button>
+}
+```
+
+A word that begins a form of one operand — `latest`, `peek`, `pre`, `use` — names no value (2026-11-30, the fourth
+review's N4-8): `latest + 1` is `latest (+1)`, and the program computed 1 in silence. The binding is refused, with
+another spelling.
+
+```rx
+-- reject: PARSE
+type Row = { id: number; tags: string[] }
+fn pick(s: TemplateStringsArray, r: Row): Row { r }
+export default component App() {
+  source todos: Row[] := [{ id: 1, tags: ["a"] }]
+  <button onClick={() => { pick`${todos[0]}`.tags.push("x") }}>{len(todos)}</button>
+}
+```
+
+A template right after an expression on its line is JavaScript's tagged template, which `.rx` does not write (the
+fourth review's N4-7): it was read as two statements, and `.tags` was read of the template's text.

@@ -34,6 +34,10 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (msg.startsWith("W-2") && rest.startsWith(":=") && /=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$/.test(before))
     return ["REACTIVE_WRITE_IN_OWNED_SCOPE", `an arrow that writes takes a braced body, \`() => { ${name} := … }\`: an expression-bodied arrow is a pure function (SC-3)`];
   // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
+  // 2026-11-30 (the fourth review's N4-8): a word of the language read where a value is — `let latest = 3` binds, and
+  // every read of it is the form, which then has no operand (`(latest)`, `latest > 1`): said at the word
+  { const w = /(?:^|[^\w$.])(latest|peek|pre|use|loading|errored)\s*$/.exec(before)?.[1];
+    if (w) return ["PARSE", `\`${w}\` is a word of the language — ${WORD_FORMS[w]} — so it is no name a value can be read by: call the value something else (\`${w}Value\`), where it is declared and where it is read (07 §2)`]; }
   if (msg.startsWith("expected '}'") && before.trimEnd().endsWith("switch") && rest.startsWith("("))
     return ["PARSE", "a `switch` is a statement of imperative code (a handler, an action, an effect's apply block: 07 §5); a fn's body is an expression — write the choice as one, `a.type == \"inc\" ? n + 1 : a.v`, or `if (…) { … } else { … }`"];
   if (msg === "expression" && /[A-Za-z0-9_$)\]]!$/.test(before) && /^[.[(]/.test(rest))
@@ -79,6 +83,11 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   }
   return null;
 }
+/** The words that begin a form of one operand (`latest x`, `peek x`, `pre x`, `use c`): no binding takes one as its name
+ *  (`Cursor.bound`). The crate's `operator_word`. */
+const OPERATOR_WORDS: Record<string, string> = { latest: "`latest x` reads x's newest value (R-12)", peek: "`peek x` reads x without depending on it (E-5)", pre: "`pre x` is x's value before its last change (C-2)", use: "`use c` reads a provision (O-4)" };
+/** The forms the words of N4-8's hint begin (`hint`). The crate's `word_form`. */
+const WORD_FORMS: Record<string, string> = { latest: "`latest x` reads x's newest value (R-12)", peek: "`peek x` reads x without depending on it (E-5)", pre: "`pre x` is x's value before its last change (C-2)", use: "`use c` reads a provision (O-4)", loading: "`{loading fallback { … } { … }}` is a region (R-7)", errored: "`{errored fallback(e) { … } { … }}` is a region (R-f-7)" };
 let viewAt = 0;
 /** The offset where a program's view begins (after its last declaration) — for tools that edit programs. */
 export function viewStart(src: string): number { parseProgram(src); return viewAt; }
@@ -141,7 +150,13 @@ export class Cursor {
   typeArgs = false;                                                      // a call was read with type arguments
   formCalls: [string, number][] = [];                                    // `peek(`, `latest(`, … : a form's word, written as a call
   /** A name that is bound. */
-  bound(what: string): string { return this.binds(this.ident() ?? this.fail(what)); }
+  bound(what: string): string {
+    const at = this.i, n = this.ident() ?? this.fail(what);
+    // 2026-11-30 (the fourth review's N4-8): a word that begins a form names nothing it could be read by — `let latest = 3;
+    // v := latest + 1` was `latest (+1)`, 1, in silence
+    if (Object.hasOwn(OPERATOR_WORDS, n)) { this.i = at; this.fail(`\`${n}\` is a word of the language — ${OPERATOR_WORDS[n]} — so a value named so could not be read (\`${n} + 1\` is \`${n} (+1)\`): call it something else (\`${n}Value\`) (07 §2)`); }
+    return this.binds(n);
+  }
   binds(n: string): string { this.names.add(n); return n; }
   form(w: string): boolean { if (!this.keyword(w)) return false; if (this.peek() === "(") this.formCalls.push([w, this.i - w.length]); return true; }
   ident(): string | null {
@@ -1810,6 +1825,10 @@ function chainContinues(c: Cursor) {
   const on = c.src.slice(save, c.i).includes("\n") && ((c.peek() === "." && /^[A-Za-z_$]/.test(c.peek(1))) || (c.startsWith("?.") && !/[0-9]/.test(c.peek(2))));
   if (!on) c.i = save;
 }
+/** 07 §3 (2026-11-30, the fourth review's N4-7): `pick` and a template right after it, on its line, were read as two
+ *  statements — the template's string then had `.tags.push(…)` applied, and the program threw. A template right after an
+ *  expression on its line is JavaScript's tagged template: refused where it is written. The crate's `TAGGED`. */
+const TAGGED = 'a tagged template, `f`…``, is a call of `f` with the template\'s pieces, which .rx does not write: call the function with the value it needs, `f(x)`, or give it the text a template makes, `f(`…${x}…`)` (07 §3)';
 function parsePostfix(c: Cursor): Expr {
   let e = parsePrimary(c); let targs: string | undefined; const start = spanOf(e)?.[0] ?? c.i;
   for (;;) {
@@ -1822,7 +1841,8 @@ function parsePostfix(c: Cursor): Expr {
       c.i++; c.ws(); const args: Expr[] = [];
       while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
       c.expect(")"); e = ex(start, { k: "call", f: e, args, ...(targs ? { targs } : {}) }, c); targs = undefined;
-    } else return e;
+    } else if (/^[ \t]*`/.test(c.src.slice(c.i))) { c.ws(false); c.fail(TAGGED); }   // the fourth review's N4-7: read as two statements, it was mis-compiled
+    else return e;
   }
 }
 function parsePrimary(c: Cursor): Expr {

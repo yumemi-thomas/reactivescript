@@ -432,7 +432,14 @@ impl<'a> Cursor<'a> {
     }
     /// A name that is bound.
     fn bound(&mut self, what: &str) -> R<String> {
+        let at = self.i;
         let n = self.ident_or(what)?;
+        // 2026-11-30 (the fourth review's N4-8): a word that begins a form names nothing it could be read by — `let latest =
+        // 3; v := latest + 1` was `latest (+1)`, 1, in silence. `ref/src/parse.ts` `OPERATOR_WORDS`.
+        if matches!(n.as_str(), "latest" | "peek" | "pre" | "use") {
+            self.i = at;
+            return self.fail(&format!("`{n}` is a word of the language — {} — so a value named so could not be read (`{n} + 1` is `{n} (+1)`): call it something else (`{n}Value`) (07 §2)", word_form(&n)));
+        }
         Ok(self.binds(n))
     }
     fn binds(&mut self, n: String) -> String {
@@ -661,6 +668,18 @@ re!(PATTERN_PARAM, r"\(\s*[\[{][^()]*[\]}]\s*\)\s*$");
 re!(JUMP_AHEAD, r"^(break|continue)\s*(;|\}|\n|$)");
 re!(OP_ASSIGN, r"^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*/%])=)");
 
+re!(WORD_BEFORE, r"(?:^|[^A-Za-z0-9_$.])(latest|peek|pre|use|loading|errored)\s*$");
+/// The forms the words of N4-8's hint begin (`hint`). `ref/src/parse.ts` `WORD_FORMS`.
+fn word_form(w: &str) -> &'static str {
+    match w {
+        "latest" => "`latest x` reads x's newest value (R-12)",
+        "peek" => "`peek x` reads x without depending on it (E-5)",
+        "pre" => "`pre x` is x's value before its last change (C-2)",
+        "use" => "`use c` reads a provision (O-4)",
+        "loading" => "`{loading fallback { … } { … }}` is a region (R-7)",
+        _ => "`{errored fallback(e) { … } { … }}` is a region (R-f-7)",
+    }
+}
 /// What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: its code and the
 /// text appended to the message. `ref/src/parse.ts` `hint` is the same function.
 pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
@@ -680,6 +699,11 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         return Some(("REACTIVE_WRITE_IN_OWNED_SCOPE", format!("an arrow that writes takes a braced body, `() => {{ {} := … }}`: an expression-bodied arrow is a pure function (SC-3)", name)));
     }
     // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
+    // 2026-11-30 (the fourth review's N4-8): a word of the language read where a value is — `let latest = 3` binds, and
+    // every read of it is the form, which then has no operand (`(latest)`, `latest > 1`): said at the word
+    if let Some(w) = WORD_BEFORE.captures(before).map(|c| c[1].to_string()) {
+        return Some(("PARSE", format!("`{w}` is a word of the language — {} — so it is no name a value can be read by: call the value something else (`{w}Value`), where it is declared and where it is read (07 §2)", word_form(&w))));
+    }
     if msg.starts_with("expected '}'") && before.js_trim_end().ends_with("switch") && rest.starts_with('(') {
         return Some(("PARSE", "a `switch` is a statement of imperative code (a handler, an action, an effect's apply block: 07 §5); a fn's body is an expression — write the choice as one, `a.type == \"inc\" ? n + 1 : a.v`, or `if (…) { … } else { … }`".into()));
     }
@@ -5072,6 +5096,11 @@ fn parse_unary(c: &mut Cursor) -> R<Expr> {
     }
     parse_postfix(c)
 }
+/// 07 §3 (2026-11-30, the fourth review's N4-7): a template right after an expression on its line is JavaScript's tagged
+/// template, which `.rx` does not write — read as two statements before, the template's string had `.tags.push(…)` applied.
+/// `ref/src/parse.ts` `TAGGED`.
+const TAGGED: &str = "a tagged template, `f`…``, is a call of `f` with the template's pieces, which .rx does not write: call the function with the value it needs, `f(x)`, or give it the text a template makes, `f(`…${x}…`)` (07 §3)";
+re!(TAGGED_AHEAD, r"^[ \t]*`");
 fn parse_postfix(c: &mut Cursor) -> R<Expr> {
     let mut e = parse_primary(c)?;
     let start = e.span.start as usize;
@@ -5126,6 +5155,10 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
             }
             c.expect(")")?;
             e = Expr::new(ExprKind::Call { f: Box::new(e), args, targs: targs.take(), make: false }, Span::new(start, c.i));
+        } else if TAGGED_AHEAD.is_match(c.rest()) {
+            // the fourth review's N4-7: read as two statements, it was mis-compiled
+            c.ws(false);
+            return c.fail(TAGGED);
         } else {
             return Ok(e);
         }
