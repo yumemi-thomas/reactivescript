@@ -423,6 +423,8 @@ struct Sym<'a> {
     /// C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the
     /// way-through hint prints the one to mark)
     row_params: Vec<(String, Option<String>)>,
+    /// N5-6 (2026-12-01): a name the package's draft has no row for — the package is declared, the name is not
+    no_row: bool,
     /// MO-8l: …whose row says itself that a call makes something (`JsDecl::Fn::makes`)
     makes: bool,
     /// MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
@@ -554,6 +556,7 @@ impl<'a> Sym<'a> {
             pure_fn: false,
             generated: None,
             row_params: vec![],
+            no_row: false,
             makes: false,
             drafts: vec![],
             draft_args: vec![],
@@ -3140,8 +3143,10 @@ fn member_tag_lowercase(tag: &str) -> String {
     format!("<{tag}> is not {head}'s member {}: a tag is a component's by its capital (07 §4), so this is an element named \"{tag}\", which no element is — import {head} under a capital, `import {{ {head} as {cap} }}`, and apply the member, <{cap}{rest}> (declared `export component {tag}(…)`, MO-11q)", rest.trim_start_matches('.'))
 }
 /// MO-11a, MO-8k: what UNKNOWN_COMPONENT says for a JS import — where its declaration goes, and for a package how to draft one.
-pub fn unknown_js_component(tag: &str, from: Option<&str>) -> String {
+pub fn unknown_js_component(tag: &str, from: Option<&str>, no_row: bool) -> String {
     match from {
+        // (2026-12-01, the fifth review's N5-6) a package whose declaration is there, and has no such export
+        Some(f) if no_row && !f.starts_with('.') && !f.starts_with('/') => format!("<{tag}> is imported from {f}, whose declaration (drafted from its types) has no export {tag}: the package exports no such name — check the name and the version (TypeScript says the same, TS2305) (MO-8k, MO-11a)"),
         Some(f) if !f.starts_with('.') && !f.starts_with('/') => format!("<{tag}> is imported from {f}, which has no declaration: write rx-types/{f}.d.rx with `export component {tag}(props: {{ … }})`, or draft it from the package's types: `npx rx-declare {f} --out rx-types/{f}.d.rx` (MO-8k, MO-11a)"),
         _ => format!("<{tag}> is imported from JS, which declares no component {tag}: declare it beside the module, `export component {tag}(props: {{ … }})` (MO-11a)"),
     }
@@ -5194,7 +5199,9 @@ impl<'a> Checker<'a> {
             let stated = generated.is_some().then_some(*d_pure);
             // MO-8l: a name the draft has no row for
             if generated.is_some() && matches!(x, None | Some(JsDecl::Context { .. })) {
-                self.bind(env, alias, unsaid(alias));
+                let mut u = unsaid(alias);
+                u.no_row = true;
+                self.bind(env, alias, u);
                 continue;
             }
             let Some(x) = x else {
@@ -11999,7 +12006,7 @@ impl<'a> Checker<'a> {
                         let standin = self.lookup(env, tag.split('.').next().unwrap_or(tag)).is_some_and(|s| self.made_of_standin(s, 0));
                         if !is_comp && !standin {
                             if let Some(s) = s.filter(|s| self.syms[*s].kind == SymKind::Import) {
-                                let msg = unknown_js_component(tag, self.syms[s].undeclared.as_deref());
+                                let msg = unknown_js_component(tag, self.syms[s].undeclared.as_deref(), self.syms[s].no_row);
                                 self.err("UNKNOWN_COMPONENT", "RG-4a", msg);
                             } else {
                                 self.err("UNKNOWN_COMPONENT", "RG-4a", format!("<{}> is not a component declared here", tag));

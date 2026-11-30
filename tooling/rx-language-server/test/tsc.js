@@ -473,5 +473,21 @@ check("...whose types hold: a wrong argument is TypeScript's error on the .rx", 
   fs.rmSync(dir, { recursive: true });
 }
 
+// N5-7 (2026-12-01, the fifth review's): a `ref` part of a JS result is read through the library's accessor wherever it is
+// written, so TypeScript does not narrow one read by the test of another — the message says to read it once (and the same
+// test, written once, passes)
+{
+  const lib = [
+    { file: "watch.js", text: () => 'import { createSignal } from "solid-js";\nexport const makeWatch = () => { const [error] = createSignal(null); return { error }; };\n' },
+    { file: "watch.d.ts", text: () => 'import type { Accessor } from "solid-js";\nexport declare const makeWatch: () => { error: Accessor<{ code: number } | null> };\n' },
+    { file: "watch.d.rx", text: () => "export fn makeWatch(): { error: ref { code: number } | null } instantiates\n" },
+  ];
+  const where = body => ({ file: "where.rx", text: () => `import { makeWatch } from "./watch.js"\nexport component Where() {\n  w = makeWatch()\n  <p>{${body}}</p>\n}\n` });
+  const twice = run(...lib, where('w.error != null ? "error " + w.error.code : "ok"'));
+  check("a `ref` part tested and read again: TypeScript's \"possibly null\", and the message says to read it once", twice.status !== 0 && /where\.rx\(4,\d+\): error TS(2531|18047): .* — w\.error is read through the library's accessor wherever it is written .*`v = w\.error`/.test(twice.out), twice);
+  const once = run(...lib, where('w.error?.code ?? "ok"'));
+  check("...and read once, it passes", once.status === 0 && bare(once.out), once);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

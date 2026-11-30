@@ -18,6 +18,17 @@ const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|cre
 export const CASTS = new WeakMap<object, string>();
 const AS_LINE = /=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]/;   // an equation's line that holds one (the failure is at its end)
 const AS_CAST = /^as\s+\S|^=[^=>].*[\w$)\]"'`]\s+as\s+["'`(\[{A-Za-z_$]/;
+/** N5-6: whether offset `p` is in a fn's body — the innermost `{` open before it is on a line that begins `fn f…` (or
+ *  `export fn f…`). The crate's `in_fn_body`. */
+function inFnBody(src: string, p: number): boolean {
+  let depth = 0;
+  for (let k = p - 1; k >= 0; k--) {
+    const c = src[k];
+    if (c === "}") depth++;
+    else if (c === "{") { if (depth === 0) return /^\s*(export\s+)?fn\s+[A-Za-z_$]/.test(src.slice(src.lastIndexOf("\n", k - 1) + 1, k)); depth--; }
+  }
+  return false;
+}
 /** What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: `[code, text]`.
  *  `src/parse.rs` `hint` is the same function. */
 export function hint(src: string, i: number, msg: string): [string, string] | null {
@@ -66,6 +77,10 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
     return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`"];
   const local = /^(const|let|var)\b/.exec(line);
+  // (2026-12-01, the fifth review's N5-6) in a fn's body — the innermost `{` open before the failure begins `fn f(…) {` —
+  // a value computed on the way is named without a word, as an equation is
+  if (local && inFnBody(src, p))
+    return ["JS_LOCAL", `\`${local[1]}\` is not written in a fn's body: a value it computes on the way is named without a word, \`${/^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)?.[1] ?? "x"} = …\`, as an equation is, and its last line is what it answers`];
   if (local)
     return ["JS_LOCAL", `\`${local[1]}\` declares a local only in a handler or action body: in a component or at a module's top level, state is \`source x := …\` and a value computed from others is an equation, \`x = …\``];
   if (/^return\b/.test(line))

@@ -648,6 +648,26 @@ pub(crate) fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
 re!(JS_APIS, r"\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(");
 re!(JS_FUNCTION, r"^(export\s+)?(default\s+)?(async\s+)?function\b");
 re!(JS_LOCAL, r"^(const|let|var)\b");
+re!(JS_LOCAL_NAME, r"^(?:const|let|var)\s+([A-Za-z_$][\w$]*)");
+re!(FN_HEAD, r"^\s*(export\s+)?fn\s+[A-Za-z_$]");
+/// N5-6: whether offset `p` is in a fn's body — the innermost `{` open before it is on a line that begins `fn f…` (or
+/// `export fn f…`). `ref/src/parse.ts` `inFnBody`.
+fn in_fn_body(src: &str, p: usize) -> bool {
+    let b = src.as_bytes();
+    let mut depth = 0usize;
+    for k in (0..p.min(b.len())).rev() {
+        match b[k] {
+            b'}' => depth += 1,
+            b'{' if depth == 0 => {
+                let start = src[..k].rfind('\n').map_or(0, |j| j + 1);
+                return FN_HEAD.is_match(&src[start..k]);
+            }
+            b'{' => depth -= 1,
+            _ => {}
+        }
+    }
+    false
+}
 re!(JS_RETURN, r"^return\b");
 re!(NAME_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\s*$");
 re!(ARROW_BEFORE, r"=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$");
@@ -736,6 +756,11 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     }
     if JS_FUNCTION.is_match(line) {
         return Some(("JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`".into()));
+    }
+    // (2026-12-01, the fifth review's N5-6) in a fn's body a value computed on the way is named without a word
+    if let Some(c) = JS_LOCAL.captures(line).filter(|_| in_fn_body(src, p)) {
+        let n = JS_LOCAL_NAME.captures(line).map_or("x".to_string(), |m| m[1].to_string());
+        return Some(("JS_LOCAL", format!("`{}` is not written in a fn's body: a value it computes on the way is named without a word, `{n} = …`, as an equation is, and its last line is what it answers", &c[1])));
     }
     if let Some(c) = JS_LOCAL.captures(line) {
         return Some(("JS_LOCAL", format!("`{}` declares a local only in a handler or action body: in a component or at a module's top level, state is `source x := …` and a value computed from others is an equation, `x = …`", &c[1])));

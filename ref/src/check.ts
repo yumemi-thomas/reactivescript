@@ -384,7 +384,8 @@ type Sym = {
   needs?: string[];                    // MO-12b: the JS contexts a declared hook reads (keys) — a use at each call
   gives?: string[];                    // MO-12c: the JS contexts a declared factory's component provides to what it renders
   generated?: string;                  // MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
-  rowParams?: [string, string | undefined][];   // C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the way-through hint prints the one to mark)
+  rowParams?: [string, string | undefined][];
+  noRow?: boolean;                     // N5-6 (2026-12-01): a name the package's draft has no row for — the package is declared, the name is not   // C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the way-through hint prints the one to mark)
   makes?: boolean;                     // MO-8l: …whose row says itself that a call makes something
   standin?: boolean;                   // MO-6g: a name an import cannot give (its module not there or not parsed, the specifier "", the name not exported): every use accepts it, so the mistake is said once, at the import
   undeclared?: string;                 // MO-8k: a JS import with no declaration in any of the four places: its specifier
@@ -994,8 +995,10 @@ export function memberTagLowercase(tag: string): string {
   return `<${tag}> is not ${head}'s member ${rest.slice(1)}: a tag is a component's by its capital (07 §4), so this is an element named "${tag}", which no element is — import ${head} under a capital, \`import { ${head} as ${cap} }\`, and apply the member, <${cap}${rest}> (declared \`export component ${tag}(…)\`, MO-11q)`;
 }
 /** MO-11a, MO-8k: what UNKNOWN_COMPONENT says for a JS import — where its declaration goes, and for a package how to draft one. */
-export function unknownJsComponent(tag: string, from?: string): string {
+export function unknownJsComponent(tag: string, from?: string, noRow = false): string {
   const pkg = from !== undefined && !from.startsWith(".") && !from.startsWith("/");
+  // (2026-12-01, the fifth review's N5-6) a package whose declaration is there, and has no such export
+  if (pkg && noRow) return `<${tag}> is imported from ${from}, whose declaration (drafted from its types) has no export ${tag}: the package exports no such name — check the name and the version (TypeScript says the same, TS2305) (MO-8k, MO-11a)`;
   return pkg
     ? `<${tag}> is imported from ${from}, which has no declaration: write rx-types/${from}.d.rx with \`export component ${tag}(props: { … })\`, or draft it from the package's types: \`npx rx-declare ${from} --out rx-types/${from}.d.rx\` (MO-8k, MO-11a)`
     : `<${tag}> is imported from JS, which declares no component ${tag}: declare it beside the module, \`export component ${tag}(props: { … })\` (MO-11a)`;
@@ -2090,7 +2093,7 @@ class Checker {
       for (const m of members) bindComp(m, alias + m.name.slice(name.length));
       rowOf(x);
       if (!x && members.length) { this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: false, rejects: new Set(["Error"]) }); continue; }   // the object itself: a value
-      if (generated && (!x || x.kind === "context")) { this.bind(env, alias, unsaid(alias)); continue; }   // MO-8l: a name the draft has no row for
+      if (generated && (!x || x.kind === "context")) { this.bind(env, alias, { ...unsaid(alias), noRow: true }); continue; }   // MO-8l: a name the draft has no row for
       if (!x) { missing.push(name); this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true }); continue; }   // MO-6g: said once below; the name stands in
       if (x.kind === "type" || x.kind === "context") continue;   // MO-12a: a JS context is named only by its declaration file's rows
       if (x.kind === "value") { this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: false, rejects: new Set(["Error"]), ...(generated && d.side ? { side: d.side } : {}), ...(stated ? { pureFn: true } : x.type !== undefined ? { constTy: x.type } : {}) });   // MO-8g: a value, read as any import, never io
@@ -5274,7 +5277,7 @@ class Checker {
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
             const head = env.lookup(m.tag.split(".")[0]); const standin = !!head && madeOfStandin(head);   // MO-6g: a stand-in is a component of any props, and so is a member of one (`<Thing.Part>`)
-            if ((!s || s.kind !== "comp") && !standin) { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
+            if ((!s || s.kind !== "comp") && !standin) { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared, !!s.noRow) : `<${m.tag}> is not a component declared here`); }
             // MO-10f (2026-11-22): a result with held fields, or a record of them, is given whole to a prop whose type says
             // those fields hold or fail (at least as the result's do): the component reads them as such, each read checked
             { const ph = s?.compRegion ? this.propHeld.get(s.compRegion) : undefined;

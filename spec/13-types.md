@@ -186,6 +186,26 @@ does for `.tsrx`. Nothing here is a second type system.
   `ref` result, or a tuple or record part of one, is read with a call, so
   the binding has its value's type. The projection then type-checks against
   a library's own `.d.ts` as it does against the projected one (S-module-13).
+  *A `ref` part read twice is not narrowed (2026-12-01, the fifth review's
+  N5-7) — documented, with a message.* `geo.error != null ? "error " +
+  geo.error.code : …`, `error` a `ref` part, is projected as two calls,
+  `geo.error() !== null ? … geo.error().code`, and TypeScript narrows no
+  call by another: TS2531 "Object is possibly 'null'" — as a Solid user
+  writing `geo.error()` twice meets it. Not changed in the projection: the
+  sound form is a const the projection would bind beside the equation and
+  read the part through (`geo` itself keeps the library's type, as it is
+  handed to JavaScript whole, MO-10f), a name the `.rx` does not hold —
+  mapped onto the `.rx` by a kind of place neither projection has, in a
+  change of both and of the source maps and anchors over every program
+  for a message. So `rx-tsc` says it where it reports it: a "possibly
+  null" (or undefined) on a span its projection printed as a call that
+  the `.rx` text is not is "…— geo.error is read through the library's
+  accessor wherever it is written (its declaration marks it `ref`, MO-10b),
+  and TypeScript does not narrow one read by the test of another: read it
+  once, an equation `v = geo.error`, and test that (`v != null ? v.… :
+  …`), or write `geo.error?.…`" (`src/program.js` `readTwice`;
+  `test/tsc.js`, its control the hint taken out). The language server
+  shows TypeScript's text as it is.
   `rx-tsc` uses the projected `.d.ts` where a JS module has a `.d.rx` and no
   types of its own (`tooling/rx-language-server/src/declarations.js`).
   *A method, and a default export (2026-11-25).* A method's row (09
