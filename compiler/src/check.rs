@@ -5392,7 +5392,8 @@ impl<'a> Checker<'a> {
                     if x.instance(generated.is_some(), *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
-                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
+                            let k = if matches!(x, JsDecl::Fn { ctor: true, .. }) { "class" } else { "fn" }; // (R9-4: a class's row is said as one)
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export {k}`, not `export pure {k}`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure {k} {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
                         s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None, opt: false }).collect());
@@ -5426,7 +5427,8 @@ impl<'a> Checker<'a> {
                     }
                     let xpure = &(*xpure || stated == Some(true));
                     if *pure && !xpure {
-                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
+                        let k = if matches!(x, JsDecl::Fn { ctor: true, .. }) { "class" } else { "fn" }; // (R9-4: a class's row is said as one)
+                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export {k}`, not `export pure {k}`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure {k} {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
                     }
                     if let Some(sd) = side {
                         if generated.is_none() && *xside != Some(*sd) {
@@ -11553,7 +11555,7 @@ impl<'a> Checker<'a> {
                             Some(Decl::Fn { params, decls, .. }) if kind == Some(SymKind::Fn) => crate::ast::instantiates_why(params, decls),
                             _ => "declares state or reads a context".into(),
                         };
-                        self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) {}: bind it, `x = {}(…)` (RG-6)", fname, why, fname));
+                        self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) {}: bind it, `x = {}{}(…)` (RG-6)", fname, why, if *make { "new " } else { "" }, fname));
                     }
                     if kind == Some(SymKind::Comp) {
                         self.err("COMPONENT_AS_VALUE", "RG-4a", format!("component {} called as a function: apply it in a view", fname));
@@ -12059,11 +12061,11 @@ impl<'a> Checker<'a> {
                                     format!(" — {name} is a turn of a loop over {list}, the row as the loop reads it: write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{path} := …`, in the block that declares the source (or through an action it exports)")
                                 } else if k == SymKind::Value && !target.path.is_empty() && target.name.starts_with('$') {
                                     // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate := $1`)
-                                    format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => {{ el.playbackRate = r }}`, then `setRate($0, r)`)", target.name)
+                                    format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => {{ el.playbackRate = r }}`, then `setRate($0, r)`, and its types beside it in a `.d.ts` for TypeScript, `export declare function setRate(el: HTMLMediaElement, r: number): void`)", target.name)
                                 } else if let Some(h) = (k == SymKind::Value && !target.path.is_empty()).then(|| self.draft_field_hint(t, &target.name)).flatten() {
                                     h
                                 } else if k == SymKind::Value && !target.path.is_empty() {
-                                    " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string()
+                                    " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`, and its types beside it in a `.d.ts` for TypeScript, `export declare function setRate(el: HTMLMediaElement, r: number): void`)".to_string()
                                 } else if k == SymKind::Props || k == SymKind::Value || self.syms[t].param {
                                     " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)".to_string()
                                 } else {

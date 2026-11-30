@@ -1444,6 +1444,14 @@ An action, or a closure of statements, kept in a list or a record is followed wh
 what it was given (`pick(fs)()`): the message then says the value *may be* io, because no form says where it went.
 Giving such a value on is free — `onClick={pick(fs)}`, `{for h in fs { <button onClick={h}>…</button> }}`.
 
+An action called in a closure given to a library — `off = listen(() => bump())` — is this code where nothing says the
+library calls the closure later. The message names the parameter (or the field, or the list's items) and where its word
+`handler` is written: in an `extend` row over a draft, `extend fn listen(cb: handler)`, or in the project's own row,
+after the parameter's name as the row writes it. With the word the closure is a handler's, whether its body is an
+expression or statements. A closure that answers a closure — an undo history's source, read while the library computes,
+its restore called later — has no word of a row: the message prints a helper module that makes the closure it answers
+(`restoring(x, (v) => { … })`), as `REACTIVE_WRITE_IN_OWNED_SCOPE` does for one that writes.
+
 ```rx before
 export default component App() {
   source n := 1

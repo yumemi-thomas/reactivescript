@@ -65,3 +65,31 @@ needs it as a reason any more.
   word first for a call whose answer is only read; it now leads with `import pure` there and says that `instantiates`
   calls it once and never again (IO_IN_REACTIVE, both checkers). A check that the word is true is rx-verify's, which
   cannot load Formisch's module on the server (UNMEASURED, as in the review).
+
+
+**2026-12-04 (fix round K, re-check 9's blockers).**
+
+- *R9-1, closed:* `x = new C(…)` over an `instantiates` class row is constructed in both emitters (10 SV-7a). The
+  instance path (`__rt.inst`) still gives a JS import's arguments as untracked values, not lent (MO-10i lends the same
+  argument where the call is no instantiation): kept as it was, since lending there would change what every
+  instantiating primitive of the benchmark is handed (a store's own object for a plain copy); not met by a review.
+- *R9-2, closed:* `...args` in an `extend` row, a list's items under the parameter's word, the project's own row printed
+  where the word goes, a row's side, no `pure` for a `draft` row (09 MO-8y, MO-10g).
+- *R9-3, closed by origin (02 W-1a) and by message:* what a JavaScript class instance's method answers is JavaScript's; a
+  closure where a handler is taken is imperative scope whatever its body; ACTION_CALLED_IN_OWNED_SCOPE in a closure given
+  to a JS fn prints the parameter's word. *Decided, not a word:* a closure that answers a closure that writes (an undo
+  history's source) has no row word; its message prints a helper module (09 MO-10g), and the history draft keeps the
+  list form (MO-8v). *Kept:* a field of a class instance changed in place (`pad.items.pop()`) is read as a path of the
+  source, as before — conservative, not met by correct code in a review.
+- *R9-4, closed in the messages:* INSTANTIATION_NOT_BOUND prints `new` for a construction, IMPORT_ROW_MISMATCH `class`
+  for a class's row, WRITE_TO_NON_SOURCE's helper its `.d.ts`, and the PARSE for `new C<T>(…)` the spelling that works.
+  *Kept:* IO_IN_REACTIVE for a class still prints `import pure { C }` among its spellings; with a `handler` row already
+  written for the class that import is IMPORT_ROW_MISMATCH, whose message then prints the row's word; the corpus does not
+  synthesize that order (a handler first, then the io), so it is UNMEASURED there.
+- *R9-5, kept:* SNAPSHOT_IN_EFFECT's advice on a module constant, DISPOSER_DROPPED not raised for a method's result, no
+  dev error for a constructor's lent argument changed in place (Q04: a copy is lent, nothing is lost). Advice, or no
+  loss: outside C1/C2.
+- *The corpus property (99), its edges:* it synthesizes calls of fns and classes; a declared component's props (a prop's
+  `handler`, `pure`), a context, and a method's own row (`toast.success`) are not synthesized yet; nor are rows of a
+  package without types (rx-declare's hand rows: pasted.mjs's `*/package-without-types` cases hold them). The sample run
+  uses a stand-in package that calls back on an event; what the real library does with the closure is not run.

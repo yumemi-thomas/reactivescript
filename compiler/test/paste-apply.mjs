@@ -71,10 +71,13 @@ export function appliers({ repo, ws }) {
       const base = /from "(\.\/[^"]+)\.js"$/.exec(imp)[1];
       write(d, `${base}.js`, js + "\n"); write(d, `${base}.d.rx`, row + "\n"); write(d, `${base}.d.ts`, dts + "\n");
       let src = read(d, m.file), k = 0; const binds = [];
+      // (the statement that holds the first closure: the bindings go before it, at its indentation)
+      const first = src.search(/\(\) => \{ let ([\w$]+) = ([\w$]+); return \(\) => \{ \2 := \1 \} \}/); if (first < 0) throw new Error("no closure of the shape the message names");
+      let stmt = src.slice(0, first).split("\n").length - 1; const ls0 = src.split("\n"); while (stmt > 0 && /^(\s*)/.exec(ls0[stmt])[1].length > 2) stmt--;
       src = src.replace(/\(\) => \{ let ([\w$]+) = ([\w$]+); return \(\) => \{ \2 := \1 \} \}/g, (_, t, x) => { const u = `${bind.split(" = ")[0]}${k++ || ""}`; binds.push(bind.replace(/^[\w$]+/, u).replaceAll("x", x)); return u; });
       if (!binds.length) throw new Error("no closure of the shape the message names");
-      const xs = src.split("\n"), last = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(last + 1, 0, imp);
-      const at = xs.findIndex(l => binds.some(b => l.includes(b.split(" = ")[0])) && /=/.test(l) && !/^import/.test(l)); xs.splice(at, 0, ...binds.map(b => `  ${b}`));
+      const xs = src.split("\n"), pad = /^(\s*)/.exec(xs[stmt])[1], last = xs.map(l => /^import /.test(l)).lastIndexOf(true);
+      xs.splice(stmt, 0, ...binds.map(b => `${pad}${b}`)); xs.splice(last + 1, 0, imp);
       write(d, m.file, xs.join("\n"));
     },
     /** `export pure fn name` written in <file>: the row's own word changed where it is */

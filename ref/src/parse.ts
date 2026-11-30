@@ -1969,7 +1969,7 @@ function parsePrimary(c: Cursor): Expr {
     // compile — `new` makes a Date alone, 10 SV-7a)
     if (c.startsWith("<")) c.fail(name === "Date"
       ? `\`new ${name}<…>\`: a type argument is not written at \`new\` — the value's type is said where it is declared, \`source at: ${name} := new ${name}(…)\` (07 §2, 10 SV-7a)`
-      : `\`new ${name}<…>\`: a type argument is not written at \`new\`, and \`new\` makes only what the language makes so, \`new Date(…)\` (10 SV-7a) — a ${name} is made in a \`.js\` module, by a function the program imports (\`export const empty = () => new ${name}()\`, declared \`export pure fn empty<T>(): ${name}<T>\`), and its type is said where it is held, \`source seen: ${name}<…> := empty()\` (07 §2)`);
+      : `\`new ${name}<…>\`: a type argument is not written at \`new\` — the value's type is said where it is held, \`x: ${name}<…> = new ${name}(…)\` (an equation) or \`source x: ${name}<…> := …\` (07 §2, 10 SV-7a)`);   // (R9-4, 2026-12-04: what this said of a `.js` module's factory was stale since SV-7a's class rows)
     if (c.startsWith(".")) c.fail(`\`new ${name}.…\`: \`new\` makes a built-in .rx binds by its own name (\`new Date(…)\`, 10 SV-7a); a member of a namespace (\`Intl.NumberFormat\`) is made in a JavaScript module the program imports, or the value's own method does it (\`n.toLocaleString(…)\`)`);
     if (!c.startsWith("(")) c.fail(`\`new ${name}\` is written with its arguments, \`new ${name}(…)\` (10 SV-7a)`);
     c.i++; c.ws(); const args: Expr[] = [];
