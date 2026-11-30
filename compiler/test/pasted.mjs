@@ -52,7 +52,11 @@ const lines = (d, f = "main.rx") => read(d, f).split("\n");
 const setLines = (d, xs, f = "main.rx") => write(d, f, xs.join("\n"));
 /** Each message of `code`, pasted by `paste(message, dir)`, until rx-tsc says none (at most `n` rounds). */
 function pasteAll(d, code, paste, n = 6) {
-  for (let i = 0; i < n; i++) { const s = said(d).ds.filter(x => x.code === code); if (!s.length) return true; paste(s[0], d); }
+  for (let i = 0; i < n; i++) {
+    const s = said(d).ds.filter(x => x.code === code); if (!s.length) return true;
+    // (a message with no spelling where this looks for one is a failure of the message, said as one)
+    try { paste(s[0], d); } catch (e) { check(`${path.basename(d)}: ${code} prints a spelling to paste`, false, `${e.message} — the message: ${s[0].msg}`); return false; }
+  }
   return !said(d).ds.some(x => x.code === code);
 }
 /** Accepted by rx-tsc, and by both checkers alike. */
