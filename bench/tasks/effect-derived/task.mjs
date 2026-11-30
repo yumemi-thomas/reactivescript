@@ -20,7 +20,13 @@ export default {
     { name: "…through a closure kept in a record", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { let o = { up: () => { qty := qty + 1 } }; o.up() }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "…through a function an Array's method calls while it runs", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { [1].forEach(() => { qty := qty + 1 }) }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "two effects that feed each other: the price kept from the quantity, the quantity from the price", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "effect (qty) { price := $0 + 4 }\n  effect (price) { qty := $0 - 4 }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
+    // R7 (spec/archive/known-limits-2026-11-29.md): a write JavaScript makes is not C-3's to see — the signal pair a JS module
+    // made (the fourth review's s21): accepted by both checkers, stopped by Solid's development build at mount
+    { name: "the effect's own input written through a setter JavaScript made", edit: ["effect (total) { setTitle(`cart: ${$0}`) }", "[clicks, setClicks] = makeCounter()\n  effect (clicks) { setClicks($0 + 1) }"], edit2: ["import { setTitle } from \"./page.js\"", "import { setTitle } from \"./page.js\"\nimport { makeCounter } from \"./counter.js\""], expect: "EFFECT_WRITES_OWN_SOURCE" },
   ],
+  known: {
+    "through a setter JavaScript made": "R7 (spec/archive/known-limits-2026-11-29.md): a write JavaScript makes — a setter of a signal a JS module made — is invisible to C-3, whose run reads what `.rx` writes and a store's draft its declaration hands out; no declaration says what a JS fn writes. Solid's development build stops it at mount (\"Potential Infinite Loop Detected\", the fourth review's srt/s21)",
+  },
   async run(h) {
     const base = await h.serve(); const page = await h.open(base);
     h.check("mounted: the total, and the title the effect set", await h.until(async () => /1 × 5 = 5/.test(await h.text(page)) && await page.title() === "cart: 5"), `${await h.text(page)} / ${await page.title()}`);

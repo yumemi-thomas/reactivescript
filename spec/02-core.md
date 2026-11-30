@@ -828,7 +828,11 @@ Function application `f(e…)` covers both language functions and FFI imports;
   a correct program it could not tell apart; Solid's development build
   stops the loop with "Potential Infinite Loop Detected" — and an action
   imported from another `.rx` module, whose signature says what it is and
-  not what it writes. (S-effect-paths.)
+  not what it writes. And (R7, 2026-11-30, the fourth review's N4-5) a
+  write JavaScript makes: a signal pair a JS module made, a query client's
+  `setQueryData` on the query the effect reads — a declaration says what a
+  JS fn is, not what it writes; Solid's development build stops both.
+  (S-effect-paths.)
   *Default-deny (2026-11-30, from the third review's R3-6) — decided.*
   The run was read by what the checker saw it call, and each review found
   another way to call: an action, a closure, a store's setter (F1); a

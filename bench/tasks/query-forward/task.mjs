@@ -19,10 +19,16 @@ export default {
     { name: "the whole result given to a child, where its data's rows would be lost", edit: ["<Badge busy={todos.isFetching} />", "<Badge busy={todos.isFetching} /><Whole query={todos} />"], edit2: ["component Todos() {", "component Whole(props: { query: unknown }) { <i>whole</i> }\ncomponent Todos() {"], expect: "RESULT_AS_VALUE" },
     { name: "the query made in the view, not bound", edit: ["<Badge busy={todos.isFetching} />", "<Badge busy={useQuery({ queryKey: [\"x\"], queryFn: fetchTodos }).isFetching} />"], expect: "INSTANTIATION_NOT_BOUND" },
     { name: "the query's hook beside the client's provider", edit: ["  </QueryClientProvider>", "  </QueryClientProvider>\n  <Todos />"], expect: "CONTEXT_NOT_FOUND" },
+    // R7 (spec/archive/known-limits-2026-11-29.md): the cache synced from an effect on the same query's data (the fourth
+    // review's s22, a mistake TanStack users make): the client's write is JavaScript's, invisible to C-3
+    { name: "the query's own data written into its cache from an effect on it", edit: ["  todos = useQuery({ queryKey: [\"todos\"], queryFn: fetchTodos })", "  todos = useQuery({ queryKey: [\"todos\"], queryFn: fetchTodos })\n  effect (todos.data) { queryClient.setQueryData([\"todos\"], [...$0, { id: len($0) + 1, title: \"again\" }]) }"], expect: "EFFECT_WRITES_OWN_SOURCE" },
     { name: "a refetch while the view computes", edit: ["<Badge busy={todos.isFetching} />", "<Badge busy={todos.isFetching} /><i>{todos.refetch()}</i>"], expect: "IO_IN_REACTIVE" },
     { name: "the refetch called where the handler is given", edit: ["onClick={() => { todos.refetch() }}", "onClick={todos.refetch()}"], expect: "IO_IN_REACTIVE" },
     { name: "the query's data written", edit: ["onClick={() => { todos.refetch() }}", "onClick={() => { todos.data := [] }}"], expect: "WRITE_TO_NON_SOURCE" },
   ],
+  known: {
+    "written into its cache from an effect on it": "R7 (spec/archive/known-limits-2026-11-29.md): a write JavaScript makes — the client's `setQueryData` on the query the effect reads — is invisible to C-3; no declaration says what a JS fn writes, and the client is no store whose draft the module sees. Solid's development build stops it (\"Potential Infinite Loop Detected\", the fourth review's srt/s22)",
+  },
   async run(h) {
     const base = await h.serve();
     const page = await h.open(base);
