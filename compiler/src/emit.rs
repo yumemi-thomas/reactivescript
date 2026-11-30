@@ -63,6 +63,22 @@ enum Kind {
     Act,
     Comp,
 }
+/// MO-10i (2026-12-01, the sixth review's N6-2): a list's own methods that call a function they are given with the list's
+/// rows (JavaScript's closed list): a JavaScript function given there is lent the rows (`__rt.lendEach`).
+const EACH: &[&str] = &["map", "forEach", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "toSorted"];
+/// N6-2: what a function value is called in a message (`ref/compile/emit.ts`'s `fnName`).
+fn fn_name(e: &Expr) -> String {
+    match &e.k {
+        ExprKind::Id(n) => n.clone(),
+        ExprKind::Member { o, p, .. } => match &o.k {
+            ExprKind::Id(r) => format!("{r}.{p}"),
+            _ => p.clone(),
+        },
+        ExprKind::Index { o, .. } => format!("{}[…]", fn_name(o)),
+        ExprKind::Call { f, .. } => format!("{}(…)", fn_name(f)),
+        _ => "the function".to_string(),
+    }
+}
 /// N5-1: what a method is called on (`Gen::receiver`).
 #[derive(Clone, Copy, PartialEq)]
 enum Recv {
@@ -130,6 +146,11 @@ struct Bind {
     of: Option<(NodeId, Env)>,
     /// W-1c (2026-11-29): a `let` of imperative scope, which a write of the whole value assigns
     let_local: bool,
+    /// N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`js_origin`), until it is
+    /// written again
+    js_init: bool,
+    /// N6-2: a JS import its declaration says is no function
+    not_fn: bool,
 }
 /// RG-4c: a component whose children are a view or plain content.
 fn takes_plain(d: &Decl, types: &Types) -> bool {
@@ -141,7 +162,7 @@ fn kids_as_value(d: &Decl, types: &Types) -> bool {
     matches!(d, Decl::Component { props_type, tparams, kids_value, .. } if *kids_value || takes_view(props_type.as_deref(), types, "children", tparams.as_deref()) == Some(false))
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false }
+    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, not_fn: false }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -391,6 +412,10 @@ struct Gen<'p> {
     decl_index: IdMap<&'p Decl>,
     /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lent`)
     lent: IdMap<String>,
+    /// MO-10i (2026-12-01, the sixth review's N6-2): what may be a JavaScript function used as a value where the language
+    /// calls it — given to a `.rx` fn, a closure, a built-in, a `.rx` component's prop, picked by `?:` as a callee: lent
+    /// by `__rt.lendFn` wherever it is called from
+    wrap_fn: IdSet,
     /// MO-10i (2026-11-30; the fifth review's N5-1): how each argument of a call that hands JavaScript what it is given
     /// is lent — 's' a source's value as it is, 'e' a value made from the state, 'l' a list or a record written at the
     /// call around one, 'd' a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`)
@@ -511,6 +536,7 @@ impl<'p> Gen<'p> {
                 ix
             },
             lent: Default::default(),
+            wrap_fn: Default::default(),
             lent_kind: Default::default(),
             whole: Default::default(),
             draft_closures: Default::default(),
@@ -525,6 +551,17 @@ impl<'p> Gen<'p> {
     }
     fn set(&mut self, env: Env, n: &str, b: Bind) {
         self.frames[env].vars.insert(n.to_string(), b);
+    }
+    /// N6-2: a `let` local written again holds what the write gave it — where it is bound.
+    fn unset_js_init(&mut self, env: Env, n: &str) {
+        let mut e = Some(env);
+        while let Some(i) = e {
+            if let Some(b) = self.frames[i].vars.get_mut(n) {
+                b.js_init = false;
+                return;
+            }
+            e = self.frames[i].parent;
+        }
     }
     fn lookup(&self, env: Env, n: &str) -> Option<Bind> {
         let mut e = Some(env);
@@ -926,6 +963,7 @@ impl<'p> Gen<'p> {
                             b.part_drafts = part_drafts.clone();
                             b.draft_args = draft_args.clone();
                         }
+                        b.not_fn = x.is_some_and(|x| !matches!(x, JsDecl::Fn { .. }));
                         b.js_fn = true;
                         self.set(env, &n.alias, b);
                     }
@@ -2120,6 +2158,8 @@ impl<'p> Gen<'p> {
     /// the library, or consumed by an operator that makes a primitive of it (`raw`).
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
         let x = self.expr1(e, env, ctx)?;
+        // N6-2: a JavaScript function the language calls, lent what it is called with
+        let x = if self.wrap_fn.contains(&(e.id())) { rtc("lendFn", vec![x, str(fn_name(e))]) } else { x };
         // the position it is written at, for the source map (a spread's is its operand's: it is no expression of its own)
         Ok(match x {
             _ if e.span.is_none() => x,
@@ -2181,7 +2221,7 @@ impl<'p> Gen<'p> {
                         }),
                         None => true,
                     },
-                    Kind::Val => !b.js_fn && b.inst.is_none(),
+                    Kind::Val => !b.js_fn && b.inst.is_none() && !(b.let_local && b.js_init), // N6-2: a local that holds what JavaScript made is JavaScript's
                     _ => false,
                 },
             },
@@ -2237,6 +2277,51 @@ impl<'p> Gen<'p> {
             Recv::Js
         } else {
             Recv::Lang
+        }
+    }
+    /// MO-10i (2026-12-01, the sixth review's N6-2): whether a callee, or a value, is JavaScript's by where it comes from —
+    /// a JS import (one its declaration does not say is no function), a part of a JavaScript object, what a JavaScript
+    /// function answers, a `let` local or an equation made from one. `ref/compile/emit.ts`'s `jsOrigin`.
+    fn js_origin(&self, f: &Expr, env: Env, depth: usize) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        match &f.k {
+            ExprKind::Id(n) => match self.lookup(env, n) {
+                None => false,
+                Some(b) if matches!(b.kind, Kind::Val | Kind::Jfn) && b.js_fn => !b.not_fn,
+                Some(b) if b.kind == Kind::Val && b.let_local => b.js_init,
+                Some(b) if b.kind == Kind::Acc => match b.of {
+                    Some((x, at)) => self.holder(x).is_some_and(|h| match h.get(x) {
+                        Decl::Eq { e, key: None, .. } => self.js_origin(e, at, depth + 1),
+                        _ => false,
+                    }),
+                    None => false,
+                },
+                Some(_) => false,
+            },
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => self.receiver(o, env) == Recv::Js,
+            ExprKind::Call { f, make, .. } => !*make && self.js_origin(f, env, depth + 1),
+            _ => false,
+        }
+    }
+    /// N6-2: a value the language may call that may be a JavaScript function: wrapped where it is used (`wrap_fn`) —
+    /// through the arms of a choice.
+    fn mark_wrap(&mut self, x: &Expr, env: Env) {
+        match &x.k {
+            ExprKind::If { t, f, .. } => {
+                self.mark_wrap(t, env);
+                self.mark_wrap(f, env);
+            }
+            ExprKind::Bin { op, l, r } if op == "??" || op == "||" => {
+                self.mark_wrap(l, env);
+                self.mark_wrap(r, env);
+            }
+            _ => {
+                if !self.raw.contains(&(x.id())) && self.js_origin(x, env, 0) {
+                    self.wrap_fn.insert(x.id());
+                }
+            }
         }
     }
     fn expr0(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
@@ -2430,6 +2515,21 @@ impl<'p> Gen<'p> {
                         }
                     }
                 }
+                // N6-2 (2026-12-01): a callee that is JavaScript's by where it comes from — a local or an equation that holds
+                // a JS fn, what a JS fn answers (`pick()(x)`), an item of a JavaScript list (`fns[0](x)`) — is lent what it
+                // is given
+                let js_by = match &f.k {
+                    ExprKind::Id(n) if !self.lookup(env, n).is_some_and(|b| b.js_fn) => self.js_origin(f, env, 0),
+                    ExprKind::Call { .. } | ExprKind::Index { .. } => self.js_origin(f, env, 0),
+                    _ => false,
+                };
+                if js_by {
+                    for a in args {
+                        if !self.raw.contains(&(a.id())) {
+                            self.lent.insert(a.id(), String::new());
+                        }
+                    }
+                }
                 // N5-1 (2026-12-01): a method of a JavaScript object is lent what it is given, as a JS fn is; of a value that
                 // may be the state's, where a handler runs (the runtime asks which it is: a list's own method is given its
                 // arguments as they are)
@@ -2448,6 +2548,33 @@ impl<'p> Gen<'p> {
                         }
                     }
                 }
+                // N6-2 (2026-12-01): a JavaScript function the language calls — given to a list's own method (`todos.map(format)`:
+                // the rows it is called with are lent, `lendEach`), to a `.rx` fn, a closure or a built-in (`lendFn`), or
+                // picked by `?:` as the callee — is lent what it is called with
+                let rv = match &f.k {
+                    ExprKind::Member { o, .. } if !own => Some(self.receiver(o, env)),
+                    _ => None,
+                };
+                let to_js = self.js_callee(f, env) || js_by || rv == Some(Recv::Js);
+                let each: String = match &f.k {
+                    ExprKind::Member { p, .. } if !own && rv == Some(Recv::Value) && EACH.contains(&p.as_str()) => args
+                        .iter()
+                        .map(|a| if !matches!(a.k, ExprKind::Spread(_)) && !self.raw.contains(&(a.id())) && self.js_origin(a, env, 0) { 'f' } else { '-' })
+                        .collect::<String>()
+                        .trim_end_matches('-')
+                        .to_string(),
+                    _ => String::new(),
+                };
+                if !to_js && !own && each.is_empty() {
+                    for a in args {
+                        if !matches!(a.k, ExprKind::Spread(_)) {
+                            self.mark_wrap(a, env);
+                        }
+                    }
+                }
+                if matches!(&f.k, ExprKind::If { .. }) || matches!(&f.k, ExprKind::Bin { op, .. } if op == "??" || op == "||") {
+                    self.mark_wrap(f, env);
+                }
                 // MO-10f: handed whole to JavaScript; a method of a result read by its parts is called on the library's object
                 if self.js_callee(f, env) {
                     for a in args {
@@ -2460,11 +2587,29 @@ impl<'p> Gen<'p> {
                     }
                 }
                 self.raw.insert(f.id());
+                if let (true, ExprKind::Index { o, i, opt }) = (js_by, &f.k) {
+                    // N6-2: an item of a JavaScript list or object, called — on it (its `this`), lent what it is given
+                    self.raw.insert(o.id());
+                    self.raw.insert(i.id());
+                    let ox = self.expr(o, env, &sub)?;
+                    let kx = self.expr(i, env, &sub)?;
+                    let mut xs = vec![];
+                    for a in args {
+                        xs.push(self.expr(a, env, &sub)?);
+                    }
+                    let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
+                    let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
+                    if !kinds.is_empty() {
+                        return Ok(rtc("lentOn", [ox, kx, str(if *opt { "?" } else { "" }.to_string()), str(fn_name(f)), str(kinds)].into_iter().chain(xs).collect()));
+                    }
+                    let idx = E::Index(Box::new(ox), Box::new(kx), *opt);
+                    return Ok(call(if f.span.is_none() { idx } else { E::At(f.span.start, Box::new(idx)) }, xs));
+                }
                 let mut on = None;
                 let callee = if let ExprKind::Member { o, p, opt } = &f.k {
                     self.raw.insert(o.id());
                     let ox = self.expr(o, env, &sub)?;
-                    if lend_on.is_some() {
+                    if lend_on.is_some() || !each.is_empty() {
                         on = Some(ox.clone());
                     }
                     E::Member(Box::new(ox), p.clone(), *opt)
@@ -2479,8 +2624,16 @@ impl<'p> Gen<'p> {
                 // development build. `ref/compile/emit.ts` the same.
                 let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
                 let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
+                if let (false, ExprKind::Member { p, opt, .. }) = (each.is_empty(), &f.k) {
+                    let ox = on.clone().expect("a receiver");
+                    let at = each.find('f').unwrap_or(0);
+                    return Ok(rtc("lendEach", [ox, str(p.clone()), str(if *opt { "?" } else { "" }.to_string()), str(fn_name(&args[at])), str(each)].into_iter().chain(xs).collect()));
+                }
                 if let (false, ExprKind::Id(n)) = (kinds.is_empty(), &f.k) {
                     return Ok(rtc("lent", [callee, str(n.clone()), str(kinds)].into_iter().chain(xs).collect()));
+                }
+                if let (false, true) = (kinds.is_empty(), js_by) {
+                    return Ok(rtc("lent", [callee, str(fn_name(f)), str(kinds)].into_iter().chain(xs).collect()));
                 }
                 if let (false, Some(ox), Some(how), ExprKind::Member { o, p, opt }) = (kinds.is_empty(), on, lend_on, &f.k) {
                     let how = format!("{}{how}", if *opt { "?" } else { "" });
@@ -2704,7 +2857,9 @@ impl<'p> Gen<'p> {
                     self.updater_closure(name, s.span.start, e, env);
                     let x = self.expr(e, env, &sub)?;
                     out.push(S::Let(mg(name), Some(x)));
-                    self.set(env, name, let_val(mg(name)));
+                    let mut b = let_val(mg(name));
+                    b.js_init = self.js_origin(e, env, 0);
+                    self.set(env, name, b);
                 }
                 StmtKind::Expr(e) => {
                     self.raw.insert(e.id()); // MO-10i: its value is dropped, or is the callback's result
@@ -2724,6 +2879,7 @@ impl<'p> Gen<'p> {
                 StmtKind::Throw(e) => out.push(S::Throw(self.expr(e, env, &sub)?)),
                 // W-1c: a local written again
                 StmtKind::Write { target, e } if !target.is_ctx() && target.path.is_empty() && self.lookup(env, &target.name).is_some_and(|b| b.let_local) => {
+                    self.unset_js_init(env, &target.name);
                     let x = self.expr(e, env, &sub)?;
                     let js = self.lookup(env, &target.name).expect("a local").js;
                     out.push(sexpr(E::Assign("=", Box::new(id(js)), Box::new(x))));
@@ -3064,6 +3220,13 @@ impl<'p> Gen<'p> {
                     // MO-10f: a JS component's props are handed to JavaScript
                     for a in attrs {
                         self.to_js(&a.e);
+                    }
+                } else {
+                    // N6-2: a JavaScript function a `.rx` component is given is lent what it calls it with
+                    for a in attrs {
+                        if a.name != "..." {
+                            self.mark_wrap(&a.e, env);
+                        }
                     }
                 }
                 for a in attrs {

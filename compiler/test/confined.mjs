@@ -34,6 +34,14 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export fn cloneable(x: any): string",
   "export fn tagFirst(xs: { tags: string[] }[]): void",
   "export pure fn makeChannel(): { post: (x: any) => string }",
+  "export fn other(x: any): string",
+  "export fn pick(): (x: any) => string",
+  "export const fns: ((x: any) => string)[]",
+  "export pure fn makeBox(): { put: (x: any) => string }",
+  "export fn tagRow(r: { tags: string[] }): void",
+  "export fn fillIn(o: any): string",
+  "export fn record(x: any): void",
+  "export fn lastResult(): string",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -51,6 +59,17 @@ export const same = x => x;
 export const cloneable = x => { try { structuredClone(x); return "ok"; } catch (e) { return e.name; } };
 export const tagFirst = xs => { xs[0].tags.push("x"); };
 export const makeChannel = () => ({ post: x => cloneable(x) });
+// N6-2: a JS fn reached as a value — what another answers, an item of a list, a method of a record a let holds; a helper
+// that changes the row it is given; N6-3: a helper that fills in the options it is given, as many libraries do
+export const other = x => "other";
+export const pick = () => cloneable;
+export const fns = [cloneable];
+export const makeBox = () => ({ put: x => cloneable(x) });
+export const tagRow = r => { r.tags.push("x"); };
+export const fillIn = o => { o.opts.tries ??= 1; return cloneable(o.rows) + "/" + o.opts.tries; };
+let last = "none";
+export const record = x => { last = cloneable(x); };
+export const lastResult = () => last;
 export const Run = props => { props.go(); return ""; };
 // a store whose setter takes its draft back: every object it hands the callback is revoked when the setter returns
 export const createStore = init => {
@@ -72,7 +91,7 @@ export const createLabel = text => { const made = "[" + text + "]"; return () =>
 `);
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 700)}`}`); };
-const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel } from "./lib.js"\n';
+const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel, other, pick, fns, makeBox, tagRow, fillIn, record, lastResult } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `p${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => d.code).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => d.code).join(",") || "accepted"}`;
@@ -179,6 +198,35 @@ refused("a closure in a forEach callback that names the row later", "DRAFT_ESCAP
     const base = await m.serve(); const page = await m.open(base);
     await page.click(".eq"); await page.click(".rec"); await new Promise(res => setTimeout(res, 200));
     check("…in a development build the change is the guard's error, naming the fn, the place and the write to make — through the equation and through a list written around it", m.problems.filter(p => /tagFirst\(…\) changed what it was given — its first argument, at \[0\]\.tags \(its length 0 → 1\): a value made from the program's state/.test(p) && /changes only by a write, `:=`/.test(p)).length === 2, m.problems);
+    check("…and the source is as it was", (await m.text(page, ".v")) === "2: 1:", await m.text(page, ".v"));
+    await m.close();
+  }
+}
+
+{ // MO-10i (2026-12-01, the sixth review's N6-2): what is lent is decided by what the callee is, not by how the call is
+  // written. A JS fn given point-free to a list's own method, held in a local, picked by `?:`, answered by a call, taken
+  // from a list or called through a record a `let` holds — or given to a `.rx` fn that calls it — got Solid's store
+  // proxies in both builds (r6/s/L1: DataCloneError from each). And (N6-3) a record written at the call is the call's own
+  // whatever it holds: a helper that fills in a nested options record (`fillIn({ rows: todos, opts: {} })`) threw in
+  // the development build only (r6/s/L3)
+  const shapes = [["mapfn", "", "todos.map(cloneable).join(\",\")", "ok,ok"], ["foreach", "todos.forEach(record); ", "lastResult()", "ok"], ["alias", "let g = cloneable; ", "g(todos)", "ok"], ["callres", "", "pick()(todos)", "ok"], ["cond", "", "(flag ? cloneable : other)(todos)", "ok"], ["index", "", "fns[0](todos)", "ok"], ["box", "let b = makeBox(); ", "b.put(todos)", "ok"], ["viarx", "", "apply(cloneable, todos)", "ok"], ["nested", "", "fillIn({ rows: todos, opts: {} })", "ok/1"]];
+  const h = accepted("a JS fn reached as a value, given what clones it; a nested options record filled in", `type Row = { id: number; tags: string[] }\nfn apply(f: (x: Row[]) => string, x: Row[]): string => f(x)\nexport default component App() {\n  source todos: Row[] := [{ id: 2, tags: ["a"] }, { id: 1, tags: [] }]\n  source flag := true\n  source out := ""\n  <div class="b">\n${shapes.map(([k, pre, x]) => `    <button class="${k}" onClick={() => { ${pre}out := out + " ${k} " + ${x} }}>.</button>\n`).join("")}    <p class="o">{out}</p>\n  </div>\n}\n`);
+  if (h) {
+    const want = shapes.map(([k, , , w]) => `${k} ${w}`).join(" ");
+    for (const production of [false, true]) {
+      const r = new Runner(dir, path.basename(h.entry), undefined, { production });
+      const base = await r.serve(); const page = await r.open(base);
+      for (const [c] of shapes) { await page.click("." + c); await new Promise(res => setTimeout(res, 100)); }
+      const got = (await r.text(page, ".o")).trim();
+      check(`…in Solid's ${production ? "production" : "development"} build each is given plain values: ${want}, and nothing on the console`, got === want && !r.problems.length, { got, problems: r.problems });
+      await r.close();
+    }
+  }
+  const m = accepted("a JS fn given point-free to a source's forEach, that changes the row it is given", `type Row = { id: number; tags: string[] }\nexport default component App() {\n  source todos: Row[] := [{ id: 2, tags: [] }, { id: 1, tags: [] }]\n  <div class="b"><p class="v">{todos.map((t) => t.id + ":" + t.tags.join("")).join(" ")}</p><button class="fe" onClick={() => { todos.forEach(tagRow) }}>fe</button></div>\n}\n`);
+  if (m) {
+    const base = await m.serve(); const page = await m.open(base);
+    await page.click(".fe"); await new Promise(res => setTimeout(res, 200));
+    check("…in a development build the change is the guard's error, naming the fn and the place (it was Solid's generic warning, and lost in production)", m.problems.some(p => /tagRow\(…\) changed what it was given — the rows it was called with, at \[0\]\.tags \(its length 0 → 1\)/.test(p)), m.problems);
     check("…and the source is as it was", (await m.text(page, ".v")) === "2: 1:", await m.text(page, ".v"));
     await m.close();
   }

@@ -247,22 +247,23 @@ function copyOf(v: any, seen: Map<object, unknown>): unknown {
  *  change made after the call returns (a value kept, changed by a timer) is not seen. In production, the plain values
  *  and the call. */
 const LENT_DEPTH = 16, LENT_NODES = 10_000;
-type Shot = Map<object, { at: string; was: unknown[]; own?: true }>;
-/** `own`: a list or a record written at the call ("l") — the call's own: what it holds is read, not it. `cut`: the
- *  bound was met where there was more to read. */
-type Shots = { shot: Shot; cut: boolean; own: object | undefined };
+type Shot = Map<object, { at: string; was: unknown[] }>;
+/** `cut`: the bound was met where there was more to read. */
+type Shots = { shot: Shot; cut: boolean };
 const ordinal = (i: number) => ["first", "second", "third", "fourth", "fifth"][i] ?? `${i + 1}th`;
+const step = (v: unknown, k: unknown) => Array.isArray(v) ? `[${String(k)}]` : v instanceof Map || v instanceof Set ? ".…" : /^[A-Za-z_$][\w$]*$/.test(String(k)) ? `.${String(k)}` : `[${JSON.stringify(k)}]`;
 /** N5-1: Solid's plain value of what a value holds — a store (anywhere in a list or a plain record) is `deep`'s value of
  *  it; a list or a plain record that holds one is copied around it; anything else (a primitive, a function, a Date, a
  *  Map, an instance of a class, a DOM node, a library's object) is the value itself. A value met twice is walked once,
- *  so a cycle ends. */
-function plainOf(v: unknown, seen: Map<object, unknown>): unknown {
+ *  so a cycle ends. `found` (the sixth review's N6-3): where it is given, each store's plain value is put there, with the
+ *  path it was met at — what of the value is the store's own data. */
+function plainOf(v: unknown, seen: Map<object, unknown>, found?: [object, string][], at = ""): unknown {
   if (v === null || typeof v !== "object") return v;
   if (seen.has(v)) return seen.get(v);
-  if (isStore(v)) { const d = deep(v); seen.set(v, d); return d; }
+  if (isStore(v)) { const d = deep(v); seen.set(v, d); if (found && d !== null && typeof d === "object") found.push([d as object, at]); return d; }
   if (Array.isArray(v)) {
     seen.set(v, v); let out: unknown[] | undefined;
-    for (let i = 0; i < v.length; i++) { const x = v[i], y = plainOf(x, seen); if (y !== x) { if (!out) { out = v.slice(); seen.set(v, out); } out[i] = y; } }
+    for (let i = 0; i < v.length; i++) { const x = v[i], y = plainOf(x, seen, found, `${at}[${i}]`); if (y !== x) { if (!out) { out = v.slice(); seen.set(v, out); } out[i] = y; } }
     return out ?? v;
   }
   const proto = Object.getPrototypeOf(v);
@@ -270,7 +271,7 @@ function plainOf(v: unknown, seen: Map<object, unknown>): unknown {
   seen.set(v, v); let out: Record<string, unknown> | undefined;
   for (const k of Object.keys(v)) {
     const d = Object.getOwnPropertyDescriptor(v, k); if (!d || !("value" in d)) continue;
-    const y = plainOf(d.value, seen); if (y !== d.value) { if (!out) { out = { ...(v as Record<string, unknown>) }; seen.set(v, out); } out[k] = y; }
+    const y = plainOf(d.value, seen, found, `${at}${step(v, k)}`); if (y !== d.value) { if (!out) { out = { ...(v as Record<string, unknown>) }; seen.set(v, out); } out[k] = y; }
   }
   return out ?? v;
 }
@@ -290,8 +291,7 @@ function entriesOf(v: any): unknown[] | undefined {
 }
 /** …put back as it was read (an accessor is left as it is). */
 function restore(shot: Shot): void {
-  for (const [v, { was, own }] of shot) {
-    if (own) continue;
+  for (const [v, { was }] of shot) {
     if (Array.isArray(v)) { v.length = was[0] as number; for (let i = 1; i < was.length; i++) v[i - 1] = was[i]; continue; }
     if (v instanceof Map) { v.clear(); for (let i = 0; i < was.length; i += 2) v.set(was[i], was[i + 1]); continue; }
     if (v instanceof Set) { v.clear(); for (const x of was) v.add(x); continue; }
@@ -306,20 +306,18 @@ function shoot(v: unknown, at: string, s: Shots, budget: { n: number }, depth: n
   if (depth > LENT_DEPTH || budget.n <= 0) { if (entriesOf(v)?.length) s.cut = true; return; }
   const was = entriesOf(v); if (!was) return;
   budget.n -= was.length + 1;
-  s.shot.set(v, v === s.own ? { at, was, own: true } : { at, was });
+  s.shot.set(v, { at, was });
   if (v instanceof Date) return;
-  const step = (k: unknown) => Array.isArray(v) ? `[${String(k)}]` : v instanceof Map || v instanceof Set ? ".…" : /^[A-Za-z_$][\w$]*$/.test(String(k)) ? `.${String(k)}` : `[${JSON.stringify(k)}]`;
-  if (Array.isArray(v)) for (let i = 1; i < was.length; i++) shoot(was[i], `${at}${step(i - 1)}`, s, budget, depth + 1);
-  else if (v instanceof Set) for (const x of was) shoot(x, `${at}${step(0)}`, s, budget, depth + 1);
-  else for (let i = 0; i < was.length; i += 2) { shoot(was[i], `${at}${step(was[i])}`, s, budget, depth + 1); shoot(was[i + 1], `${at}${step(was[i])}`, s, budget, depth + 1); }
+  if (Array.isArray(v)) for (let i = 1; i < was.length; i++) shoot(was[i], `${at}${step(v, i - 1)}`, s, budget, depth + 1);
+  else if (v instanceof Set) for (const x of was) shoot(x, `${at}${step(v, 0)}`, s, budget, depth + 1);
+  else for (let i = 0; i < was.length; i += 2) { shoot(was[i], `${at}${step(v, was[i])}`, s, budget, depth + 1); shoot(was[i + 1], `${at}${step(v, was[i])}`, s, budget, depth + 1); }
 }
 const swap = (a: unknown, b: unknown): string => a !== null && typeof a === "object" && b !== null && typeof b === "object" ? "another object put there" : `${brief(a)} → ${brief(b)}`;
 const brief = (x: unknown): string => { if (typeof x === "function") return "a function"; if (x !== null && typeof x === "object") return Array.isArray(x) ? "a list" : "a record"; try { const s = JSON.stringify(x) ?? String(x); return s.length > 40 ? `${s.slice(0, 37)}…` : s; } catch { return String(x); } };
 const iso = (t: unknown): string => Number.isNaN(t) ? "an invalid date" : new Date(t as number).toISOString();
 /** The first change to what was read before the call: where (a path below the argument, "" for itself), and what. */
 function changed(shot: Shot): [string, string] | undefined {
-  for (const [v, { at, was, own }] of shot) {
-    if (own) continue;
+  for (const [v, { at, was }] of shot) {
     const now = entriesOf(v)!;
     if (now.length === was.length && now.every((x, i) => Object.is(x, was[i]))) continue;
     if (v instanceof Date) return [at, `its time, ${iso(was[0])} → ${iso(now[0])}: a Date changed in place`];
@@ -334,27 +332,33 @@ function changed(shot: Shot): [string, string] | undefined {
 }
 /** The callees whose check met its bound, told once each. */
 const cutSaid = new Set<string>();
-/** What each argument is given (in place in `args`), and in a development build what it held before the call. */
+/** What each argument is given (in place in `args`), and in a development build what it held before the call. A list or
+ *  a record written at the call ("l") is the call's own, and so is every list or record written in it (the sixth
+ *  review's N6-3: `send({ rows: todos, opts: {} })`, whose callee fills in `opts`, was refused in development and ran in
+ *  production): of it only what it holds of a store is read — each store's plain value, where it was met. */
 function lendArgs(kinds: string, args: unknown[]): [number, Shots][] {
-  const seen = new Map<object, unknown>();
-  for (let i = 0; i < kinds.length && i < args.length; i++) { const k = kinds[i]; if (k === "s" || k === "e" || k === "l") args[i] = plainOf(args[i], seen); }
+  const seen = new Map<object, unknown>(), found: [object, string][][] = [];
+  for (let i = 0; i < kinds.length && i < args.length; i++) { const k = kinds[i]; if (k === "s" || k === "e" || k === "l") { const f: [object, string][] = []; args[i] = plainOf(args[i], seen, DEV && k === "l" ? f : undefined); found[i] = f; } }
   if (!DEV) return [];
   const shots: [number, Shots][] = [];
   for (let i = 0; i < kinds.length && i < args.length; i++) {
     if (kinds[i] === "-" || args[i] === null || typeof args[i] !== "object") continue;
-    const s: Shots = { shot: new Map(), cut: false, own: kinds[i] === "l" ? args[i] as object : undefined };
-    shoot(args[i], "", s, { n: LENT_NODES }, 0); shots.push([i, s]);
+    const s: Shots = { shot: new Map(), cut: false }, budget = { n: LENT_NODES };
+    if (kinds[i] === "l") for (const [v, at] of found[i] ?? []) shoot(v, at, s, budget, 0);
+    else shoot(args[i], "", s, budget, 0);
+    if (s.shot.size || s.cut) shots.push([i, s]);
   }
   return shots;
 }
 /** After the call: the first change to what an argument was lent is put back and refused (MO-10i). `method`: a method's
- *  — no .d.rx row of its own to mark `draft`. */
-function lendChecked(to: string, kinds: string, shots: [number, Shots][], method: boolean): void {
+ *  — no .d.rx row of its own to mark `draft`. `given`: what the callee was given, where it is not its arguments (a list
+ *  method's callback is given the list's rows). */
+function lendChecked(to: string, kinds: string, shots: [number, Shots][], method: boolean, given?: string): void {
   for (const [i, s] of shots) {
     const c = changed(s.shot);
     if (c === undefined) { if (s.cut && !cutSaid.has(to)) { cutSaid.add(to); console.warn(`${to}(…) was lent a value larger than a development build checks (${LENT_DEPTH} levels, ${LENT_NODES} entries): a change it makes in place below that is not seen, and would be lost (MO-10i)`); } continue; }
     for (const [, x] of shots) restore(x.shot);
-    const what = `${to}(…) changed what it was given — its ${ordinal(i)} argument${c[0] ? `, at ${c[0]}` : ""} (${c[1]})`;
+    const what = `${to}(…) changed what it was given — ${given ?? `its ${ordinal(i)} argument`}${c[0] ? `, at ${c[0]}` : ""} (${c[1]})`;
     const declare = method ? "" : `, or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater`;
     throw new Error(kinds[i] === "s"
       ? `${what}: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`)${declare} (MO-10i)`
@@ -370,16 +374,57 @@ function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, .
   lendChecked(to, kinds, shots, false);
   return r;
 }
-/** N5-1: a method of an object, `o.m(…)` (`how` has "?": `o?.m(…)`). `how` has "v" where the receiver may be a value of
- *  the state: a primitive, a list, a plain record or a store is the language's own (`xs.indexOf(row)`,
- *  `s.includes(q)`), and what its method is given is given as it is; any other object is JavaScript's. */
-function lentOn(o: any, key: string, how: string, to: string, kinds: string, ...args: unknown[]): unknown {
+/** N5-1: a method of an object, `o.m(…)` (`how` has "?": `o?.m(…)`; `key` may be computed, `fns[i](…)`). `how` has "v"
+ *  where the receiver may be a value of the state: a primitive, a list, a plain record or a store is the language's own
+ *  (`xs.indexOf(row)`, `s.includes(q)`), and what its method is given is given as it is; any other object is
+ *  JavaScript's. */
+function lentOn(o: any, key: string | number, how: string, to: string, kinds: string, ...args: unknown[]): unknown {
   if (o == null && how.includes("?")) return undefined;
   const f = o[key];
   if (how.includes("v") && (o === null || typeof o !== "object" || Array.isArray(o) || isStore(o) || Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null)) return f.apply(o, args);
   const shots = lendArgs(kinds, args);
   const r = f.apply(o, args);
   if (shots.length) lendChecked(to, kinds, shots, true);
+  return r;
+}
+/** MO-10i (2026-12-01, the sixth review's N6-2): a JavaScript function used as a value — given to a `.rx` fn, a `.rx`
+ *  component's prop, kept in a name, picked by `?:` — is lent what it is called with, wherever it is called from: what it
+ *  is given is given as Solid's plain value, in both builds, and in a development build what it holds of a store is read
+ *  before and after (as a list or a record written at a call is, "l": the callee's own values are not the state's). The
+ *  same function is lent by the same function (a listener added with it is removed with it). */
+const lentFns = new WeakMap<object, unknown>();
+function lendFn<T>(f: T, to: string): T {
+  if (typeof f !== "function") return f;
+  const had = lentFns.get(f); if (had !== undefined) return had as T;
+  const g = function (this: unknown, ...args: unknown[]): unknown {
+    const kinds = "l".repeat(args.length), shots = lendArgs(kinds, args);
+    const r = (f as (...xs: unknown[]) => unknown).apply(this, args);
+    if (shots.length) lendChecked(to, kinds, shots, false);
+    return r;
+  };
+  lentFns.set(f, g); lentFns.set(g, g);
+  return g as T;
+}
+/** N6-2: a list's own method given a JavaScript function (`kinds` has "f" at its place: `todos.map(format)`,
+ *  `rows.forEach(save)`, `xs.toSorted(byDate)`): the method runs on the list as it is — what it answers holds the list's
+ *  own rows — and the function is given, for each row of the list (and for the list), its plain value, made once for
+ *  the call (`plainOf`: `deep` of the store, which reads all of it). In a development build the plain rows are read
+ *  before and after, as an argument is. A receiver that is no list is JavaScript's, and the function is lent as a value
+ *  (`lendFn`). */
+function lendEach(o: any, key: string, how: string, to: string, kinds: string, ...args: unknown[]): unknown {
+  if (o == null && how.includes("?")) return undefined;
+  const m = o[key];
+  if (!(Array.isArray(o) || isStore(o))) { for (let i = 0; i < kinds.length && i < args.length; i++) if (kinds[i] === "f") args[i] = lendFn(args[i], to); return m.apply(o, args); }
+  const plain = plainOf(o, new Map()) as unknown[], rows = new Map<unknown, unknown>([[o, plain]]);
+  if (plain !== o) for (let i = 0; i < plain.length; i++) { const x = o[i]; if (x !== plain[i] && x !== null && typeof x === "object") rows.set(x, plain[i]); }
+  for (let i = 0; i < kinds.length && i < args.length; i++) {
+    const f = args[i]; if (kinds[i] !== "f" || typeof f !== "function") continue;
+    args[i] = function (this: unknown, ...a: unknown[]): unknown { for (let j = 0; j < a.length; j++) { const x = a[j]; if (x !== null && typeof x === "object" && rows.has(x)) a[j] = rows.get(x); } return (f as (...xs: unknown[]) => unknown).apply(this, a); };
+  }
+  if (!DEV) return m.apply(o, args);
+  const s: Shots = { shot: new Map(), cut: false }; shoot(plain, "", s, { n: LENT_NODES }, 0);
+  const r = m.apply(o, args);
+  lendChecked(to, "e", [[0, s]], false, "the rows it was called with");
   return r;
 }
 /** 06 ST-4d, where only a run can know it (2026-11-24): in a development build (Solid's `DEV`), the rows a keyed list is
@@ -580,6 +625,8 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
      *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
     lent: lentCall,
     lentOn,
+    lendFn,
+    lendEach,
     deferred: (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc,
     /** `x key k = e` (ST-4): a keyed projection. */
     keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => { const rows = leaves(unkeyed(fn())); oneKeyEach(name, key, rows); return rows; }) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; },   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key

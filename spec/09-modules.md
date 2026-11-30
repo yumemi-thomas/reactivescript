@@ -1392,12 +1392,64 @@ export component Search(props: { start: boolean, q: string }) {
   helper's change in place lands in Solid's snapshot — the store's own
   objects where nothing was written since — unseen by the view (r5/s/g05,
   g07: the view keeps `a`, a later clone reads `a,x`); the development
-  build's error is where that mistake is told. Not lent: an argument after
-  a spread (`f(...xs)`), a method called through a computed key
-  (`o[k](x)`), and a method of a plain record a `let` holds that
-  JavaScript made (`let api = makeApi(); api.save(rows)`: a `let` may hold
-  state, and the runtime reads a plain record as the language's) — each is
-  given as written. `compiler/test/confined.mjs` runs `[x]`, `{ items: x }`,
+  build's error is where that mistake is told (known limit R10). *By what
+  the callee is (2026-12-01, the sixth review's N6-2) — decided.* G lent
+  what a JS fn's name or a JavaScript object's method was given, and every
+  other way to reach a JS fn handed it the store's proxies, in both builds
+  (r6/s/L1: `todos.map(cloneable)`, `todos.forEach(record)`, `let g =
+  cloneable; g(todos)`, `pick()(todos)`, `(flag ? cloneable : other)(todos)`,
+  `fns[0](todos)`, `let b = makeBox(); b.put(todos)` — `DataCloneError`
+  from each; L2: `todos.forEach(tagRow)` only Solid's generic warning in
+  dev, lost in production). Both emitters now ask what the callee is by
+  where it comes from (`jsOrigin`/`js_origin`, W-1a's question asked of the
+  callee): a JS import its declaration does not say is no function, a part
+  of a JavaScript object, what a JS fn answers, a `let` local or an equation
+  made from one. A callee that is JavaScript's so is lent what it is given
+  — `__rt.lent`, and `__rt.lentOn` for an item of a JavaScript list or
+  object (its `this` kept); a `let` that holds what JavaScript made is
+  JavaScript's receiver (`b.put(todos)` is `lentOn`). A JavaScript function
+  the language calls is lent where it enters: given to a list's own method
+  (`map`, `forEach`, `filter`, `find`, `some`, `every`, `flatMap`,
+  `reduce`, `toSorted`, …: `__rt.lendEach`, which runs the method on the
+  list as it is — what it answers holds the list's own rows — and gives the
+  function each row's plain value, made once for the call, O(n), and in a
+  development build reads the rows before and after), to a `.rx` fn, a
+  closure, a built-in or a `.rx` component's prop, or picked by `?:`/`??`
+  as the callee (`__rt.lendFn`, one wrapper a function, so a listener added
+  with it is removed with it). *Not by its spelling alone: a callee whose
+  origin is not known is not lent.* A `.rx` closure given the plain value
+  of a row would compare it with the store's (`==`, `indexOf`, a `Map`'s
+  key) and find nothing where a row was edited — the decision's "where the
+  callee's origin cannot be known, lend" is met by lending each JavaScript
+  function where it enters the language's values, so that what reaches a
+  parameter, a prop or a list's item unknown is lent if it is JavaScript's
+  and given the state as it is if it is the program's own. *Still given as
+  written:* an argument after a spread (`f(...xs)`); a JavaScript function
+  that reaches the language inside a record or a list JavaScript made and
+  is called from there by `.rx` code through a `.rx` value
+  (`opts.onSave(rows)` where `opts` is a parameter holding what a library
+  answered) — each is uncommon. *Production cost, measured* (2026-12-01,
+  Chromium, Solid's production build, a handler `let r = todos.map(format)`
+  timed by a JS helper around it, 21 calls a side, two takes, load 10–20;
+  the control is the same program built by 166385a2): medians 1,000 rows
+  1.1–1.2 ms (before 0.2), 10,000 rows 11–15 ms (before 1.8–1.9), 50,000
+  rows 57–60 ms (before 11–12) — the `deep` of the list and the map of its
+  rows, about 1 µs a row, the price of lending the source itself; the same
+  map written with a closure, `todos.map((t) => t.name)`, is unchanged (it
+  lends nothing). In a view or an equation the lent form also reads all of
+  the list (`deep` tracks what it reads), so it is computed again where any
+  field of any row changes. `__rt.lendFn` costs a row's `deep` for each row
+  it is called with.
+  *The call's own record (2026-12-01, the sixth review's N6-3).* A list or
+  a record written at the call (`l`) is the call's own, and so is every
+  list or record written in it: of it the development build reads only
+  what it holds of a store — each store's plain value, where it was met.
+  `send({ rows: todos, opts: {} })` whose helper fills in `opts.tries` threw
+  in development and ran in production (r6/s/L3); it runs in both now, and
+  a helper that pushes into `rows` is still the guard's error. Given up: a
+  change in place to an equation's list nested in such a literal (`{ list:
+  sorted }`, not a store's data) is not told in development; the equation
+  given alone (`e`) still is. `compiler/test/confined.mjs` runs `[x]`, `{ items: x }`,
   a nested field, an equation, `.map((t) => t)`, a row and a JS object's
   method given `{ type, items }` through `structuredClone` in both builds,
   and a helper's change through an equation and through a list around it

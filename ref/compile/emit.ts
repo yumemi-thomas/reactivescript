@@ -14,6 +14,9 @@ import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
 import { unwrapServer, litKey } from "../src/check.ts";
 import { scopeFacts } from "../src/scope.ts";
+/** MO-10i (2026-12-01, the sixth review's N6-2): a list's own methods that call a function they are given with the list's
+ *  rows (JavaScript's closed list): a JavaScript function given there is lent the rows (`__rt.lendEach`). */
+const EACH = new Set(["map", "forEach", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "toSorted"]);
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
 import { instance, litJs, rowDrafted } from "../src/parse.ts";
@@ -22,7 +25,7 @@ import { devIds, moduleKey } from "./devkeys.ts";
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
-type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean; /** N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`jsOrigin`), until it is written again */ jsInit?: boolean; /** N6-2: a JS import its declaration says is no function */ notFn?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
 
 /** RG-4c: a view given to an .rx component, a function of one parameter. */
 const viewParam = (v: { params: string[] }) => v.params.map(mg).join(", ") || "__s";
@@ -304,7 +307,7 @@ class Gen {
     // names first: hoisted functions and components; every other declaration is a const
     for (const d of decls) {
       if (d.k === "import" && d.resolved) continue;
-      if (d.k === "import") for (const { name, alias } of this.withMethods(d)) { const x = d.declared ? this.mods?.set.declarations?.get(d.declared)?.find(y => y.name === name) : undefined; const dr = { ...(x?.kind === "fn" ? { ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.draftArgs ? { draftArgs: x.draftArgs } : {}) } : {}), ...(d.resolved ? {} : { jsFn: true }) };   /* MO-10i; jsFn: a JS module's name — a draft it is called with is lent, not given */ env.vars.set(alias, x?.kind === "fn" && instance(x, rowDrafted(d.declared!, name, this.mods?.set.declarations?.get(d.declared!), this.mods?.set.drafted), !!d.pure) ? { kind: "jfn", js: mg(alias), refs: x.refs ?? [], shape: x.shape ?? "value", ...dr } : x?.kind === "comp" ? { kind: "comp", js: cm(alias), shape: "comp" } : { kind: "val", js: mg(alias), client: d.side === "client" || d.declaredSide?.[name] === "client", ...dr }); }   // MO-10a; MO-11a: a JS component is a JSX tag
+      if (d.k === "import") for (const { name, alias } of this.withMethods(d)) { const x = d.declared ? this.mods?.set.declarations?.get(d.declared)?.find(y => y.name === name) : undefined; const dr = { ...(x?.kind === "fn" ? { ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.draftArgs ? { draftArgs: x.draftArgs } : {}) } : {}), ...(d.resolved ? {} : { jsFn: true }) };   /* MO-10i; jsFn: a JS module's name — a draft it is called with is lent, not given */ env.vars.set(alias, x?.kind === "fn" && instance(x, rowDrafted(d.declared!, name, this.mods?.set.declarations?.get(d.declared!), this.mods?.set.drafted), !!d.pure) ? { kind: "jfn", js: mg(alias), refs: x.refs ?? [], shape: x.shape ?? "value", ...dr } : x?.kind === "comp" ? { kind: "comp", js: cm(alias), shape: "comp" } : { kind: "val", js: mg(alias), client: d.side === "client" || d.declaredSide?.[name] === "client", ...dr, ...(x !== undefined && x.kind !== "fn" ? { notFn: true } : {}) }); }   // MO-10a; MO-11a: a JS component is a JSX tag
       if (d.k === "fn") env.vars.set(d.name, { kind: instantiates(d) ? "ifn" : "fn", js: mg(d.name), fn: d });
       if (d.k === "component") env.vars.set(d.name, { kind: "comp", js: cm(d.name), ...this.plain(d, this.file) });
       if (d.k === "action") env.vars.set(d.name, { kind: "act", js: mg(d.name) });
@@ -609,6 +612,10 @@ class Gen {
   private kept = new Set<Expr>();   // C-2: a whole store read there is copied
   /** MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`). */
   private lent = new Map<Expr, string>();
+  /** MO-10i (2026-12-01, the sixth review's N6-2): what may be a JavaScript function used as a value where the language
+   *  calls it — given to a `.rx` fn, a closure, a list's own method, a `.rx` component's prop, picked by `?:` as a
+   *  callee: lent by `__rt.lendFn` wherever it is called from */
+  private wrapFn = new Set<Expr>();
   /** MO-10i (2026-11-30; the fifth review's N5-1): how each argument of a call that hands JavaScript what it is given is
    *  lent — "s" a source's value as it is, "e" a value made from the state, "l" a list or a record written at the call
    *  around one, "d" a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`) */
@@ -680,6 +687,43 @@ class Gen {
    *  what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to the library,
    *  or consumed by an operator that makes a primitive of it (`raw`). */
   expr(e: Expr, env: Env, ctx: Ctx): string {
+    const x = this.expr1(e, env, ctx);
+    return this.wrapFn.has(e) ? `__rt.lendFn(${x}, ${JSON.stringify(this.fnName(e))})` : x;
+  }
+  /** N6-2: what a function value is called in a message. */
+  private fnName(e: Expr): string {
+    switch (e.k) {
+      case "id": return e.name;
+      case "member": return e.o.k === "id" ? `${e.o.name}.${e.p}` : e.p;
+      case "index": return `${this.fnName(e.o)}[…]`;
+      case "call": return `${this.fnName(e.f)}(…)`;
+      default: return "the function";
+    }
+  }
+  /** MO-10i (2026-12-01, the sixth review's N6-2): whether a callee, or a value, is JavaScript's by where it comes from —
+   *  a JS import (one its declaration does not say is no function), a part of a JavaScript object, what a JavaScript
+   *  function answers, a `let` local or an equation made from one. */
+  private jsOrigin(f: Expr, env: Env, depth = 0): boolean {
+    if (depth > 32) return false;
+    switch (f.k) {
+      case "id": { const b = env.lookup(f.name); if (!b) return false;
+        if ((b.kind === "val" || b.kind === "jfn") && b.jsFn) return !b.notFn;
+        if (b.kind === "val" && b.letLocal) return !!b.jsInit;
+        if (b.kind === "acc" && b.of && !b.keyed) return this.jsOrigin(b.of, b.ofEnv ?? env, depth + 1);
+        return false; }
+      case "member": case "index": return this.receiver(f.o, env) === "js";
+      case "call": return !f.make && this.jsOrigin(f.f, env, depth + 1);
+      default: return false;
+    }
+  }
+  /** N6-2: a value the language may call that may be a JavaScript function: wrapped where it is used (`wrapFn`) — through
+   *  the arms of a choice. */
+  private markWrap(x: Expr, env: Env): void {
+    if (x.k === "if") { this.markWrap(x.t, env); this.markWrap(x.f, env); return; }
+    if (x.k === "bin" && (x.op === "??" || x.op === "||")) { this.markWrap(x.l, env); this.markWrap(x.r, env); return; }
+    if (!this.raw.has(x) && this.jsOrigin(x, env)) this.wrapFn.add(x);
+  }
+  private expr1(e: Expr, env: Env, ctx: Ctx): string {
     const x0 = this.expr0(e, env, ctx), x = this.kept.has(e) ? `__rt.kept(${x0})` : x0;
     // MO-10i (2026-11-29; 2026-11-30, the fourth review's N4-3): a source's value, or a prop's, given to a JS fn whose
     // parameter is not `draft` is lent as it is — the call is `__rt.lent`, which in a development build reads what it
@@ -712,7 +756,7 @@ class Gen {
         const b = env.lookup(e.name); if (!b) return false;
         if (b.kind === "src") return true;
         if (b.kind === "acc") return b.of ? !!b.keyed || this.mayHold(b.of, b.ofEnv ?? env, depth + 1) : true;
-        if (b.kind === "val") return !b.jsFn && !b.inst;
+        if (b.kind === "val") return !b.jsFn && !b.inst && !(b.letLocal && b.jsInit);   // N6-2: a local that holds what JavaScript made is JavaScript's
         return false;
       }
       case "call":
@@ -791,24 +835,44 @@ class Gen {
         if ((e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env)) for (const a of e.args) if (a.k === "fn" && !this.draftClosures.has(a)) this.draftClosures.set(a, a.params.map((_, i) => i));
         // MO-10i (2026-11-22): a JS fn's `draft` parameter is given the draft itself; its other arguments are lent
         if (e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.jsFn) e.args.forEach((a, i) => { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, (e.f as { name: string }).name); }); }
+        // N6-2 (2026-12-01): a callee that is JavaScript's by where it comes from — a local or an equation that holds a JS
+        // fn, what a JS fn answers (`pick()(x)`), an item of a JavaScript list (`fns[0](x)`) — is lent what it is given
+        const jsBy = (e.f.k === "id" && !env.lookup(e.f.name)?.jsFn) || e.f.k === "call" || e.f.k === "index" ? this.jsOrigin(e.f, env) : false;
+        if (jsBy) for (const a of e.args) if (!this.raw.has(a)) this.lent.set(a, "");
         // N5-1 (2026-12-01): a method of a JavaScript object is lent what it is given, as a JS fn is; of a value that may be
         // the state's, where a handler runs (the runtime asks which it is: a list's own method is given its arguments as they are)
         const own = (e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env);
         const rv = e.f.k === "member" && !own ? this.receiver(e.f.o, env) : "lang", lendOn = rv === "js" ? "" : rv === "value" && ctx.imp ? "v" : undefined;
         if (lendOn !== undefined) for (const a of e.args) if (!this.raw.has(a)) this.lent.set(a, "");
+        // N6-2 (2026-12-01): a JavaScript function the language calls — given to a list's own method (`todos.map(format)`:
+        // the rows it is called with are lent, `lendEach`), to a `.rx` fn, a closure or a built-in (`lendFn`), or picked
+        // by `?:` as the callee — is lent what it is called with
+        const toJs = this.jsCallee(e.f, env) || jsBy || rv === "js";
+        const each = e.f.k === "member" && !own && rv === "value" && EACH.has(e.f.p) ? e.args.map(a => a.k !== "spread" && !this.raw.has(a) && this.jsOrigin(a, env) ? "f" : "-").join("").replace(/-+$/, "") : "";
+        if (!toJs && !own && !each) for (const a of e.args) if (a.k !== "spread") this.markWrap(a, env);
+        if (e.f.k === "if" || (e.f.k === "bin" && (e.f.op === "??" || e.f.op === "||"))) this.markWrap(e.f, env);
         if (this.jsCallee(e.f, env)) e.args.forEach(a => this.toJs(a));   // MO-10f: handed whole to JavaScript
         if (e.f.k === "member" && e.f.o.k === "id") this.whole.add(e.f.o);   // MO-10f: a method of a result read by its parts is called on the library's object (its `this`)
         this.raw.add(e.f);
         if (e.f.k === "member") {
           const o = arrowed(e.f.o, rawGo(e.f.o)), args = e.args.map(go);
           const spread = e.args.findIndex(a => a.k === "spread"), kinds = lendOn === undefined ? "" : e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+          if (each) return `__rt.lendEach(${[o, JSON.stringify(e.f.p), JSON.stringify(e.f.opt ? "?" : ""), JSON.stringify(this.fnName(e.args[each.indexOf("f")])), JSON.stringify(each), ...args].join(", ")})`;
           if (kinds) return `__rt.lentOn(${[o, JSON.stringify(e.f.p), JSON.stringify((e.f.opt ? "?" : "") + lendOn), JSON.stringify(e.f.o.k === "id" ? `${e.f.o.name}.${e.f.p}` : e.f.p), JSON.stringify(kinds), ...args].join(", ")})`;
           return `${o}${e.f.opt ? "?." : "."}${e.f.p}(${args.join(", ")})`;
+        }
+        if (e.f.k === "index" && jsBy) {
+          // N6-2: an item of a JavaScript list or object, called — on it (its `this`), lent what it is given
+          const o = arrowed(e.f.o, rawGo(e.f.o)), key = rawGo(e.f.i), args = e.args.map(go);
+          const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+          if (kinds) return `__rt.lentOn(${[o, key, JSON.stringify(e.f.opt ? "?" : ""), JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
+          return `${o}${e.f.opt ? "?.[" : "["}${key}](${args.join(", ")})`;
         }
         const callee = e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f)), args = e.args.map(go);
         // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a development build
         const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
         if (kinds && e.f.k === "id") return `__rt.lent(${[callee, JSON.stringify(e.f.name), JSON.stringify(kinds), ...args].join(", ")})`;
+        if (kinds && jsBy) return `__rt.lent(${[callee, JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
         return `${callee}(${args.join(", ")})`;   // an arrow called where it is written keeps its parentheses
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
@@ -872,7 +936,7 @@ class Gen {
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;
@@ -881,7 +945,7 @@ class Gen {
           const keys = `[${s.target.path.map(p => typeof p === "string" ? J(p) : e(p)).join(", ")}]`;
           if (s.k === "write" && s.target.path.length && !s.target.ctx && env.lookup(s.target.name)?.draft) this.raw.add(s.e);   // MO-10i: a value written to a path of a draft goes straight back to the library
           const v = e(s.e);
-          if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.lookup(s.target.name)?.letLocal) { out.push(`${pad}${env.lookup(s.target.name)!.js} = ${v};`); break; }   // W-1c: a local written again
+          if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.lookup(s.target.name)?.letLocal) { delete env.lookup(s.target.name)!.jsInit; out.push(`${pad}${env.lookup(s.target.name)!.js} = ${v};`); break; }   // W-1c: a local written again
           if (ctx.dyn && !s.target.ctx && !env.lookup(s.target.name)) { out.push(`${pad}__rt.dset(${J(s.target.name)}, ${keys}, ${v}, ${s.k === "optimistic"});`); break; }
           { const b = s.target.ctx || s.k !== "write" || !s.target.path.length ? undefined : env.lookup(s.target.name);   // MO-10i: a library's draft, written along its path
             if (b && b.kind === "val" && !b.w) {
@@ -981,6 +1045,7 @@ class Gen {
           const dot = m.tag.indexOf("."); const head = dot > 0 && !env.lookup(m.tag) ? env.lookup(m.tag.slice(0, dot)) : undefined;   // MO-11q: `<Dialog.Root>`, a member of a declared JS object
           const b = head ? { kind: "comp" as const, js: `${head.js}${m.tag.slice(dot)}`, shape: "comp" as const } : env.lookup(m.tag); if (b?.kind !== "comp") throw new CompileError(`unknown component ${m.tag}`);
           if (b.shape === "comp") for (const a of m.attrs) this.toJs(a.e);   // MO-10f: a JS component's props are handed to JavaScript
+          else for (const a of m.attrs) if (a.name !== "...") this.markWrap(a.e, env);   // N6-2: a JavaScript function a `.rx` component is given is lent what it calls it with
           const attrs = m.attrs.map(a => { const given = this.views.given(m.tag, a.name, a.e); return " " + (given ? `${a.name}={__rt.slot(() => ${this.child({ k: "el", tag: given, attrs: [], children: [], line: m.line }, env, ind + 1).trim()})}` : this.attr(a.name, a.e, env)); }).join("");   // MO-11t: a component given by name to a prop typed `View` is applied there, with no arguments: the element, made where the library reads the prop (JSX's `fallback={<Empty />}`, a getter)
           const named = m.children.filter((c): c is Extract<Markup, { k: "mview" }> => c.k === "mview" && !!c.prop);   // MO-11k: named render props are attributes
           const kids = m.children.filter(c => !(c.k === "mview" && c.prop));
