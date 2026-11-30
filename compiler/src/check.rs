@@ -4053,8 +4053,10 @@ impl<'a> Checker<'a> {
         if sp.is_none() || t.is_empty() {
             return sp;
         }
-        let lead = t.len() - t.trim_start().len();
-        Span::new(sp.start as usize + lead, sp.start as usize + t.trim_end().len())
+        // JavaScript's white space, as ref/'s `trimStart` and `trimEnd` (U+0085 is Unicode's and not JavaScript's: Rust's own
+        // trim took it, and a text that was only that ended before it started — `ref/crate.ts --text`, 2026-11-30)
+        let lead = t.len() - t.trim_start_matches(crate::parse::js_ws).len();
+        Span::new(sp.start as usize + lead, sp.start as usize + t.trim_end_matches(crate::parse::js_ws).len())
     }
     /// The first place `name` is written as a whole name inside `sp` (a declaration's name, after its words), or `sp`.
     fn name_in(&self, sp: Span, name: &str) -> Span {

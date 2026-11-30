@@ -271,7 +271,7 @@ pub struct Cursor<'a> {
     /// a call was read with type arguments
     type_args: bool,
     /// `peek(`, `latest(`, …: a form's word, written as a call
-    form_calls: Vec<(String, usize)>,
+    form_calls: Vec<(String, usize, bool)>,
     /// MO-8x: the type parameters of the row being read, which no alias of the file is
     pub type_scope: std::collections::HashSet<String>,
     /// CP-8a: where each name, written type, import path and record key was read (`Program::names`)
@@ -432,14 +432,7 @@ impl<'a> Cursor<'a> {
     }
     /// A name that is bound.
     fn bound(&mut self, what: &str) -> R<String> {
-        let at = self.i;
         let n = self.ident_or(what)?;
-        // 2026-11-30 (the fourth review's N4-8): a word that begins a form names nothing it could be read by — `let latest =
-        // 3; v := latest + 1` was `latest (+1)`, 1, in silence. `ref/src/parse.ts` `OPERATOR_WORDS`.
-        if matches!(n.as_str(), "latest" | "peek" | "pre" | "use") {
-            self.i = at;
-            return self.fail(&format!("`{n}` is a word of the language — {} — so a value named so could not be read (`{n} + 1` is `{n} (+1)`): call it something else (`{n}Value`) (07 §2)", word_form(&n)));
-        }
         Ok(self.binds(n))
     }
     fn binds(&mut self, n: String) -> String {
@@ -448,8 +441,8 @@ impl<'a> Cursor<'a> {
     }
     fn form(&mut self, w: &str) -> bool {
         let is = self.keyword(w);
-        if is && self.peek() == '(' {
-            self.form_calls.push((w.to_string(), self.i - w.len()));
+        if is {
+            self.form_calls.push((w.to_string(), self.i - w.len(), self.peek() == '('));
         }
         is
     }
@@ -819,9 +812,15 @@ fn program(c: &mut Cursor) -> R<Program> {
 /// A word that begins an expression reads as its form wherever it is mentioned — `peek(x)` is `peek e` — and a binding of
 /// the name would be passed over without a word.
 fn form_calls(c: &mut Cursor) -> R<()> {
-    if let Some((w, at)) = c.form_calls.iter().find(|(w, _)| c.names.contains(w)).cloned() {
+    // 09 MO-1d; 2026-11-30 (the fourth review's N4-8): every use of the form, called or not — `let latest = 3; v := latest +
+    // 1` was `latest (+1)`, 1, in silence
+    if let Some((w, at, call)) = c.form_calls.iter().find(|(w, _, _)| c.names.contains(w)).cloned() {
         c.i = at;
-        return c.fail(&format!("`{w}(…)` is the form `{w} e`, and not a call of the {w} this module binds: use another name (an import's, `import {{ {w} as … }}`)"));
+        return c.fail(&if call {
+            format!("`{w}(…)` is the form `{w} e`, and not a call of the {w} this module binds: use another name (an import's, `import {{ {w} as … }}`)")
+        } else {
+            format!("`{w}` is read here as the form `{w} e`, what follows being its operand (`{w} + 1` is `{w} (+1)`), and not as the {w} this module binds: give the binding another name (`{w}Value`; an import's, `import {{ {w} as … }}`) (09 MO-1d)")
+        });
     }
     Ok(())
 }

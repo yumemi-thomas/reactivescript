@@ -83,9 +83,6 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   }
   return null;
 }
-/** The words that begin a form of one operand (`latest x`, `peek x`, `pre x`, `use c`): no binding takes one as its name
- *  (`Cursor.bound`). The crate's `operator_word`. */
-const OPERATOR_WORDS: Record<string, string> = { latest: "`latest x` reads x's newest value (R-12)", peek: "`peek x` reads x without depending on it (E-5)", pre: "`pre x` is x's value before its last change (C-2)", use: "`use c` reads a provision (O-4)" };
 /** The forms the words of N4-8's hint begin (`hint`). The crate's `word_form`. */
 const WORD_FORMS: Record<string, string> = { latest: "`latest x` reads x's newest value (R-12)", peek: "`peek x` reads x without depending on it (E-5)", pre: "`pre x` is x's value before its last change (C-2)", use: "`use c` reads a provision (O-4)", loading: "`{loading fallback { … } { … }}` is a region (R-7)", errored: "`{errored fallback(e) { … } { … }}` is a region (R-f-7)" };
 let viewAt = 0;
@@ -148,17 +145,11 @@ export class Cursor {
   names = new Set<string>(["props", "true", "false", "null", "undefined", ...NAMES.keys()]);
   known?: Set<string>;
   typeArgs = false;                                                      // a call was read with type arguments
-  formCalls: [string, number][] = [];                                    // `peek(`, `latest(`, … : a form's word, written as a call
+  formCalls: [string, number, boolean][] = [];                           // `peek(`, `latest x`, … : each use of a form's word, and whether it is written as a call
   /** A name that is bound. */
-  bound(what: string): string {
-    const at = this.i, n = this.ident() ?? this.fail(what);
-    // 2026-11-30 (the fourth review's N4-8): a word that begins a form names nothing it could be read by — `let latest = 3;
-    // v := latest + 1` was `latest (+1)`, 1, in silence
-    if (Object.hasOwn(OPERATOR_WORDS, n)) { this.i = at; this.fail(`\`${n}\` is a word of the language — ${OPERATOR_WORDS[n]} — so a value named so could not be read (\`${n} + 1\` is \`${n} (+1)\`): call it something else (\`${n}Value\`) (07 §2)`); }
-    return this.binds(n);
-  }
+  bound(what: string): string { return this.binds(this.ident() ?? this.fail(what)); }
   binds(n: string): string { this.names.add(n); return n; }
-  form(w: string): boolean { if (!this.keyword(w)) return false; if (this.peek() === "(") this.formCalls.push([w, this.i - w.length]); return true; }
+  form(w: string): boolean { if (!this.keyword(w)) return false; this.formCalls.push([w, this.i - w.length, this.peek() === "("]); return true; }
   ident(): string | null {
     const m = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(this.src.slice(this.i));
     if (!m) return null;
@@ -298,7 +289,9 @@ function program(c: Cursor): Program {
   c.ws();
   if (!c.eof()) c.fail("expected a declaration or markup");
   // a word that begins an expression reads as its form wherever it is mentioned: `peek(x)` is `peek e`, and a binding of the name would be passed over without a word
-  for (const [w, at] of c.formCalls) if (c.names.has(w)) { c.i = at; c.fail(`\`${w}(…)\` is the form \`${w} e\`, and not a call of the ${w} this module binds: use another name (an import's, \`import { ${w} as … }\`)`); }
+  // 09 MO-1d; 2026-11-30 (the fourth review's N4-8): every use of the form, called or not — `let latest = 3; v := latest + 1`
+  // was `latest (+1)`, 1, in silence
+  for (const [w, at, call] of c.formCalls) if (c.names.has(w)) { c.i = at; c.fail(call ? `\`${w}(…)\` is the form \`${w} e\`, and not a call of the ${w} this module binds: use another name (an import's, \`import { ${w} as … }\`)` : `\`${w}\` is read here as the form \`${w} e\`, what follows being its operand (\`${w} + 1\` is \`${w} (+1)\`), and not as the ${w} this module binds: give the binding another name (\`${w}Value\`; an import's, \`import { ${w} as … }\`) (09 MO-1d)`); }
   const dflt = decls.filter(d => d.k === "component" && d.isDefault);
   if (dflt.length > 1) c.fail("two default components: a module has one entry");
   if (view.length === 0 && dflt.length) return { decls, view: [spanned({ k: "el", tag: (dflt[0] as { name: string }).name, attrs: [], children: [], line: dflt[0].line }, dflt[0])] };   // MO-1c: the mounted view is the default component, applied

@@ -153,9 +153,10 @@ export default component App() {
 }
 ```
 
-A word that begins a form of one operand — `latest`, `peek`, `pre`, `use` — names no value (2026-11-30, the fourth
-review's N4-8): `latest + 1` is `latest (+1)`, and the program computed 1 in silence. The binding is refused, with
-another spelling.
+A word that begins a form reads as its form wherever it is mentioned, even where the module binds it (09 MO-1d): `latest
++ 1` is `latest (+1)`, and the program computed 1 in silence (2026-11-30, the fourth review's N4-8). Where the module
+binds the word, a use of its form is refused — called (`latest(1)`, as before) or not — and the message gives the
+binding another spelling.
 
 ```rx
 -- reject: PARSE
