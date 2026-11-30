@@ -65,6 +65,20 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   each row. `runtime/test.mjs` (a class with a private field in a field of
   a record: read, replaced by a path write and by an updater, refused a
   path into it); in Chromium, the review's `rt/private-field`.
+  *Its own methods (2026-11-30, from the fourth review's N4-8) — decided,
+  and listed.* A method of an instance that changes it (`st.c.inc()`, `c.inc()`)
+  changes a value the store serves as it is, and tells no reader: the
+  view keeps the old frame, at the root and now in a field alike (before
+  R3-4's fix the field form drew Solid's `STORE_WRITE_OUTSIDE_SETTER`;
+  a leaf draws nothing). It is not refused: what the checker sees is a
+  method that answers nothing, called on what a source holds, and that
+  is `el.focus()` on an element a `ref` put in a source, or
+  `player.play()`, as often as it is `c.inc()` — a Map's, a Set's and a
+  Date's methods are refused because their names say what they change
+  (02 W-1a); a class's say nothing. Write a new value (`c := bumped(c)`),
+  or keep an object that changes itself out of the state (`counter =
+  makeCounter()`, an equation: its methods are its own). Known limit R9
+  (`spec/archive/known-limits-2026-11-29.md`).
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two
