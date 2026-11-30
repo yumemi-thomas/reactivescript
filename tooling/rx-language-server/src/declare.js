@@ -37,7 +37,13 @@ const inherited = s => s.split(/("[^"]*"|'[^']*')/).map((x, i) => i % 2 ? x : x.
 /** A text's `any`s that are the draft's own: every one but the library's (MO-8q). */
 const introduced = s => (s.replace(/\bany\u00abvendor-any\u00bb/g, "").replace(/\u00ab[^\u00bb]*\u00bb/g, "").match(/\bany\b/g) ?? []).length;
 /** Whether a type's text names only what every draft can: primitives, the platform's types, the module's own plain types. */
-const plain = s => (s.replace(/"[^"]*"|'[^']*'/g, "").match(/\b[A-Z][A-Za-z0-9_$]*\b/g) ?? []).every(n => KNOWN.has(n) || OWN.has(n)) && !/=>/.test(s);
+const plain = s => { const t = s.replace(/"[^"]*"|'[^']*'/g, ""); return (t.match(/\b[A-Z][A-Za-z0-9_$]*\b/g) ?? []).every(n => KNOWN.has(n) || OWN.has(n)) && !/=>/.test(s)
+  // R10-5 (2026-12-05, re-check 10): …and a type named with a small letter (i18next's `i18n`) is a name as any other is: it
+  // was written bare, which no module of the app's declares (TypeScript: "Cannot find name 'i18n'", and solid-i18next's
+  // `useTranslation` was left out of its draft). A word before `:` is a field's or a label's, not a type's
+  && [...t.matchAll(/(?<![\w$.])([a-z_$][\w$]*)\b(?!\s*\??\s*:)/g)].every(m => TYPE_WORDS.has(m[1]) || KNOWN.has(m[1]) || OWN.has(m[1])); };
+/** The words of a type's text that are no name of a type. */
+const TYPE_WORDS = new Set("string number boolean any unknown never void null undefined object bigint symbol true false readonly keyof typeof infer extends is asserts unique in as this".split(" "));
 /** A place in the library's declaration without `null` and `undefined`, where its type may be either. */
 const present = (checker, t, at) => at && checker.getNonNullableType(t) !== t ? `NonNullable<${at}>` : at;
 /** Whether a type has no plain text: what a draft wrote `any` for before it named the library's types (MO-8m). */
@@ -1163,11 +1169,19 @@ function draft(T, spec, from, how) {
   // (it was drafted, not held, and written with `any` for every type: 33 for TanStack Router's `_replaceRouteChunk`)
   const methodsOf = (base, bt) => bt.getProperties().filter(q => /^[a-z_$][\w$]*$/.test(q.name) && !/^(toString|toJSON|valueOf|toLocaleString)$/.test(q.name) && (q.declarations ?? []).length && (q.declarations ?? []).every(d => !program.isSourceFileDefaultLibrary(d.getSourceFile()))).map(q => ({ member: true, name: `${base}.${q.name}`, sym: q, t: checker.getTypeOfSymbolAtLocation(q, imp) })).filter(m => m.t.getCallSignatures().length > 0 && !m.t.getConstructSignatures().length && !isComponent(ts, checker, m.t));
   const work = checker.getExportsOfModule(mod).map(sym0 => ({ sym0 }));
+  // R10-5 (2026-12-05, re-check 10): a module that is `export =` of a value (dayjs's callable namespace, a CommonJS
+  // module's function) is that value to a default import, `import dayjs from "dayjs"`, as TypeScript's
+  // esModuleInterop reads it: the value is the export named `default` — its row, and its members as its methods
+  // (`default.extend`). TypeScript lists only the namespace's members as the module's exports, and the draft had no
+  // row for the default an app imports ("dayjs has no declaration")
+  { const file = mod.declarations?.find(d => ts.isSourceFile(d)); const st = file?.statements.find(x => ts.isExportAssignment(x) && x.isExportEquals); const eq = st && checker.getSymbolAtLocation(st.expression);
+    const target = eq && (eq.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(eq) : eq);
+    if (target && target.flags & ts.SymbolFlags.Value && !work.some(w => w.sym0.name === "default")) work.push({ sym0: target, as: "default" }); }
   for (let wi = 0; wi < work.length; wi++) {
     const item = work[wi]; const sym0 = item.sym0;
-    if (roots && !item.member && !roots.has(sym0.name) && !aliases.has(sym0.name)) continue;
+    if (roots && !item.member && !roots.has(item.as ?? sym0.name) && !aliases.has(sym0.name)) continue;
     const sym = item.member ? item.sym : sym0.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym0) : sym0;
-    const name = item.member ? item.name : sym0.name;
+    const name = item.member ? item.name : item.as ?? sym0.name;
     const leafName = name.split(".").pop();
     if (!item.member) {
     // MO-8u (2026-11-25): a module's default export is the export named `default`, and its row is named so: an `.rx`

@@ -6123,7 +6123,16 @@ impl<'a> Checker<'a> {
                 }
                 let mut reads = IndexSet::new();
                 reads_outside_peek(Node::E(init), &mut reads);
-                let hit = reads.iter().find(|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind.reactive())).cloned();
+                // (re-check 10, 2026-12-05: an equation that never changes — a module's list written out, an instance made once —
+                // is no value to snapshot)
+                let cands: Vec<(String, SId)> = reads.iter().filter_map(|n| self.lookup(env, n).filter(|&s| self.syms[s].kind.reactive()).map(|s| (n.clone(), s))).collect();
+                let mut hit = None;
+                for (n, s) in cands {
+                    if !self.constant_eq(s) && !self.made_once(s) {
+                        hit = Some(n);
+                        break;
+                    }
+                }
                 if let Some(h) = hit {
                     self.err("SNAPSHOT_INITIALIZER", "E-4", format!("source {} := … reads {} outside peek(…): write the snapshot as one, `source {} := peek({})` (DV-6) — or, for a source that follows it and that a write overrides, `source {} = {}` (ST-5)", name, h, name, show(init), name, show(init)));
                 }
@@ -7591,7 +7600,7 @@ impl<'a> Checker<'a> {
     }
     fn relay_reactive(&mut self, s: Option<SId>) -> bool {
         match s {
-            Some(s) => matches!(self.syms[s].kind, SymKind::Source | SymKind::Eq | SymKind::Props) && !self.constant_eq(s),
+            Some(s) => matches!(self.syms[s].kind, SymKind::Source | SymKind::Eq | SymKind::Props) && !self.constant_eq(s) && !self.made_once(s),
             None => false,
         }
     }
@@ -7767,6 +7776,11 @@ impl<'a> Checker<'a> {
     /// E-10: a reactive argument for a value parameter of an instantiating fn is snapshotted.
     /// E-10: an equation that never changes — it awaits nothing, reads no context, and every name it reads is a pure import,
     /// a component, an error class or such an equation (`schema = object({ email: string() })`).
+    /// RG-6 (2026-12-05): an equation bound to what a declared primitive made, none of whose result is a reader — the one
+    /// object the name holds for the component's life. `ref/src/check.ts` `madeOnce`.
+    fn made_once(&self, s: SId) -> bool {
+        self.syms[s].kind == SymKind::Eq && self.syms[s].foreign.as_ref().is_some_and(|f| *f != FShape::Comp && !f.has_ref())
+    }
     fn constant_eq(&mut self, s: SId) -> bool {
         if self.syms[s].kind != SymKind::Eq {
             return false;

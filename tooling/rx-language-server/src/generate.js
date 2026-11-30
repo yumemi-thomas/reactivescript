@@ -38,7 +38,9 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // 23: a class's row, `export class C(…)` (10 SV-7a, 09 MO-8z: it was a comment), by its place where its constructor's
 // parameters range over its type parameters or its row would hold an `any`; a string-keyed callback written after a named
 // type (MO-10g); a package whose `exports` hides its `types` drafted from them (MO-8k) (re-check 8, 2026-12-03)
-const FORMAT = 23;
+// 24: the value a module is `export =` of is its `default` row, its members that row's methods; a type named with a small
+// letter (`i18n`) is named by its module, as any other is (re-check 10's R10-5, 2026-12-05)
+const FORMAT = 24;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];

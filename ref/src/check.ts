@@ -2513,7 +2513,7 @@ class Checker {
       case "source": {
         if (d.question) { this.comp("question", env, { name: d.name }, () => this.expr(d.init, env, reactive)); this.rowCheck(d.name, d.type, env); return; }
         const reads = new Set<string>(); readsOutsidePeek(d.init, reads);
-        const hit = [...reads].find(n => { const s = env.lookup(n); return s && reactiveKinds.has(s.kind); });
+        const hit = [...reads].find(n => { const s = env.lookup(n); return s && reactiveKinds.has(s.kind) && !this.constantEq(s) && !this.madeOnce(s); });   // (re-check 10, 2026-12-05: an equation that never changes — a module's list written out, an instance made once — is no value to snapshot)
         if (hit) this.err("SNAPSHOT_INITIALIZER", "E-4", `source ${d.name} := … reads ${hit} outside peek(…): write the snapshot as one, \`source ${d.name} := peek(${show(d.init)})\` (DV-6) — or, for a source that follows it and that a write overrides, \`source ${d.name} = ${show(d.init)}\` (ST-5)`);
         this.comp("seed", env, { name: d.name }, () => { this.model.snap++; const was = this.seed; this.seed = { name: d.name, depth: this.fnStack.length }; this.expr(d.init, env, { scope: "reactive", inFn: ctx.inFn }); this.seed = was; });   // E-4: a seed is a snapshot
         return;
@@ -3150,7 +3150,7 @@ class Checker {
    *  `SNAPSHOT_IN_EFFECT` (99): an apply's own statement reads a changing value its effect does not take as an input. */
   private relayWrites(d: Extract<Decl, { k: "effect" }>, env: Env, own: Set<Sym>) {
     const inputs = new Set<string>(); for (const i of d.inputs) freeNames(i, new Set(), inputs);
-    const reactive = (s: Sym | undefined) => !!s && (s.kind === "source" || s.kind === "eq" || s.kind === "props") && !this.constantEq(s);
+    const reactive = (s: Sym | undefined) => !!s && (s.kind === "source" || s.kind === "eq" || s.kind === "props") && !this.constantEq(s) && !this.madeOnce(s);
     let advised = false;
     const walk = (ss: Stmt[], locals0: Set<string>, derived0: Set<string>) => {
       const locals = new Set(locals0), derived = new Set(derived0);
@@ -3215,6 +3215,10 @@ class Checker {
   private constEqs = new Map<Sym, boolean | null>();
   /** MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions. */
   private draftFns = new Map<Expr, number[]>();
+  /** RG-6 (re-check 10's R9-5/R10-6, 2026-12-05): an equation bound to what a declared primitive made, where the component
+   *  is made, and none of whose result is a reader (`q$ = new Subject()`, `chart = makeChart(…)`): it is called once, and
+   *  the name holds that one object for the component's life — no changing value, to snapshot or to name as an input. */
+  private madeOnce(s: Sym): boolean { const f = s.foreign; return s.kind === "eq" && f !== undefined && f !== "ref" && f !== "comp" && (typeof f === "string" || !("items" in f ? f.items : f.fields.map(x => x[1])).includes("ref")); }
   private constantEq(s: Sym): boolean {
     if (s.kind !== "eq" || !s.eqExpr) return false;
     const memo = this.constEqs.get(s); if (memo !== undefined) return memo === true;   // null: being decided (a cycle is not constant)
