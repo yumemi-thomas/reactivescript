@@ -12,6 +12,8 @@
 //   construct  (10 SV-7a, 2026-12-03) `new C(…)` of a class an import gives, as a call of its constructor: refused where io
 //              reaches reactive scope (an equation, the view, a fn), accepted where a row or the place allows it
 //   keyed      (09 MO-10g, 2026-12-03) a callback in a key map, under a row's index signature with the word and without
+//   later      (09 MO-10g, 2026-12-04) an expression closure, and the items of a list, where a declaration says `handler`
+//   jsobject   (02 W-1a, 2026-12-04) what a method of a JavaScript class's instance held in a source answers: not a row
 //   lend       (09 MO-10i, 2026-12-01, the fifth review's N5-1) a value that holds the state (R and W again, and a list or
 //              a record around one) handed to a JS fn and to a JavaScript object's method: both emitters must lend it
 //              (`__rt.lent`/`__rt.lentOn`, its kind not "-"), and give what holds none as it is
@@ -543,6 +545,56 @@ for (const [name, call] of [
   ["after-named-type", "bindTyped({ Escape: (e: string) => { open := false } })"],
   ["other-source", "bindNow({ Escape: (e: string) => { page := \"b\" } })"],
 ] as [string, string][]) put("keyed-own", name, "accept", E2, keyed(call), KEYS);
+
+// ---------------------------------------------------------------- later (09 MO-10g, 2026-12-04, re-check 9's R9-2, R9-3)
+// Where a declaration says a callback runs later, every closure written there is imperative scope: an expression closure
+// that calls an action (`listen(() => bump())`: ACTION_CALLED_IN_OWNED_SCOPE on ac97fe44, whose statement-bodied twin was
+// accepted), and each item of a list the parameter takes (`keepAll([() => bump()])`, `fns: handler (() => void)[]`, and in
+// an effect, where the list's callbacks were run with it: EFFECT_WRITES_OWN_SOURCE on ac97fe44). Without the word each is
+// refused as it was.
+const LATE9 = {
+  "/s/later.js": "export const listen = (cb) => () => {}\nexport const listenNow = (cb) => () => {}\nexport const keepAll = (fns) => () => {}\nexport const keepNow = (fns) => () => {}\nexport const watch = (opts) => () => {}\n",
+  "/s/later.d.rx": "export fn listen(cb: handler () => void): () => void instantiates\nexport fn listenNow(cb: () => void): () => void instantiates\nexport fn keepAll(fns: handler (() => void)[]): () => void instantiates\nexport fn keepNow(fns: (() => void)[]): () => void instantiates\nexport fn watch(opts: { onFire?: handler () => void; check?: () => boolean }): () => void instantiates\nexport fn later(cb: handler () => void): () => void\nexport fn laterAll(fns: handler (() => void)[]): () => void\nexport fn nowAll(fns: (() => void)[]): () => void\n",
+};
+const later9 = (body: string) => `import { listen, listenNow, keepAll, keepNow, watch, later, laterAll, nowAll } from "./later.js"\nexport default component App() {\n  source n := 0\n  source open := true\n  action bump() { n := n + 1 }\n${body}\n  <p>{n} {open}</p>\n}\n`;
+for (const [name, code, body] of [
+  ["action-unmarked", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = listenNow(() => bump())"],
+  ["action-list-unmarked", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = keepNow([() => bump()])"],
+  ["action-field-unmarked", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = watch({ check: () => bump() })"],
+  ["write-list-unmarked", "REACTIVE_WRITE_IN_OWNED_SCOPE", "  off = keepNow([() => { n := 1 }])"],
+  ["effect-list-unmarked", "EFFECT_WRITES_OWN_SOURCE", "  effect (open) { if ($0) { let off = nowAll([() => { open := false }]); return () => { off() } } }"],
+] as [string, string, string][]) put("later", name, "refuse", code, later9(body), LATE9);
+for (const [name, code, body] of [
+  ["action-expression", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = listen(() => bump())"],
+  ["action-field", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = watch({ onFire: () => bump() })"],
+  ["action-list", "ACTION_CALLED_IN_OWNED_SCOPE", "  off = keepAll([() => bump(), () => bump()])"],
+  ["write-list", "REACTIVE_WRITE_IN_OWNED_SCOPE", "  off = keepAll([() => { n := 1 }, () => { open := false }])"],
+  ["effect-list", "EFFECT_WRITES_OWN_SOURCE", "  effect (open) { if ($0) { let off = laterAll([() => { open := false }]); return () => { off() } } }"],
+  ["effect-expression", "EFFECT_WRITES_OWN_SOURCE", "  effect (open) { if ($0) { let off = later(() => bump()); return () => { off() } } }"],
+] as [string, string, string][]) put("later-own", name, "accept", code, later9(body), LATE9);
+
+// ---------------------------------------------------------------- jsobject (02 W-1a, 2026-12-04, re-check 9's R9-3)
+// What a method of a JavaScript object answers is JavaScript's, decided by where the value comes from: a source that holds
+// an instance of a class a JS import's row declares (its written type says so) — signature_pad's README undo, `let d =
+// pad.toData(); d.pop(); pad.fromData(d)`, MUTATION_IN_PLACE on ac97fe44 — is no row of the source. A source of the
+// program's own data, or one typed by a type that is no class, is refused as it was.
+const PADS = {
+  "/s/pad.js": "export class Pad { constructor() { this.d = [[1], [2]] } toData() { return this.d } fromData(d) { this.d = d } }\nexport const make = () => ({ items: [1, 2] })\n",
+  "/s/pad.d.rx": "export class Pad(): { toData: () => number[][]; fromData: (d: number[][]) => void }\nexport type PadData = { items: number[]; toData: () => number[][] }\nexport fn make(): PadData\n",
+};
+const pads = (decl: string, stmt: string) => `import { Pad, make, PadData } from "./pad.js"\nexport default component App() {\n${decl}\n  source rows := [[1], [2]]\n  <button onClick={() => { ${stmt} }}>{len(rows)}</button>\n}\n`;
+for (const [name, decl, stmt] of [
+  ["own-list", "  source pad: Pad | null := null", "let d = rows; d.pop()"],
+  ["own-list-copy-kept", "  source pad: Pad | null := null", "let d = rows.slice(); d[0].push(3)"],
+  ["typed-data", "  source pad: PadData | null := null", "if (pad) { let d = pad.toData(); d.pop() }"],
+  ["typed-data-field", "  source pad: PadData | null := null", "if (pad) { pad.items.pop() }"],
+] as [string, string, string][]) put("jsobject", name, "refuse", "MUTATION_IN_PLACE", pads(decl, stmt), PADS);
+for (const [name, decl, stmt] of [
+  ["method-answer", "  source pad: Pad | null := null", "if (pad) { let d = pad.toData(); d.pop(); pad.fromData(d) }"],
+  ["method-answer-direct", "  source pad: Pad | null := null", "if (pad) { pad.toData().pop() }"],
+  ["method-answer-sort", "  source pad: Pad | null := null", "if (pad) { let d = pad.toData(); d.sort(); d.reverse() }"],
+  ["method-answer-peek", "  source pad: Pad | null := null", "if (pad) { let d = peek(pad).toData(); d.pop() }"],
+] as [string, string, string][]) put("jsobject-own", name, "accept", "MUTATION_IN_PLACE", pads(decl, stmt), PADS);
 
 // ---------------------------------------------------------------- run
 { const seen = new Set<string>(); for (const p of progs) { if (seen.has(p.id)) throw new Error(`spellings: two programs named ${p.id}`); seen.add(p.id); } }

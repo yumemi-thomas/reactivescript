@@ -66,6 +66,7 @@ function parseExtend(c: Cursor): Extend {
         const save = c.i;
         if (c.keyword(w)) { c.ws(false); if (c.peekIdent() !== null) { p[w] = true; break; } c.i = save; }
       }
+      if (!e.comp && !p.ref && !p.draft) c.eat("...");   // (R9-2, 2026-12-04: `...args`, a rest parameter written as the row writes it — the same place as `args`)
       p.name = c.ident() ?? c.fail(FORM);
       c.ws(false); c.eat("?"); c.ws(false);
       if (c.eat(":")) {

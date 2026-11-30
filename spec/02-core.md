@@ -500,6 +500,22 @@ Function application `f(e…)` covers both language functions and FFI imports;
   changed by its methods (09 MO-10i), and a JS instance's methods are its
   declaration's.
 
+  *What a JavaScript object's method answers (2026-12-04, re-check 9's
+  R9-3) — decided by where the value comes from.* A source whose value is an
+  instance of a JavaScript class — its written type names a class a JS
+  import's row declares (`source pad: SignaturePad | null := null`), or it is
+  made by `new` of a JS import — holds JavaScript's object, not the
+  program's data: what a method of it answers (`pad.toData()`) is
+  JavaScript's own, no row of the source, as what a method of an import
+  answers is. signature_pad's README undo, `let d = pad.toData(); d.pop();
+  pad.fromData(d)`, is accepted (it was `MUTATION_IN_PLACE`, "a row of the
+  source pad", with a fix that had nothing to stand for). The reading is the
+  origin's, not the method's name: a method of plain data (a list's, a
+  record's) is read by its name as before, a source typed by a type that is
+  no class (`PadData`, a record a row declares) holds the program's data,
+  and a field of the object (`pad.items.pop()`) is still read as a path of
+  the source. ref/spellings.ts `jsobject`.
+
   *A Map, a Set, a Date (2026-11-29).* The same holds for the methods
   that change one of these in place — a Map's `set`, `delete`, `clear`, a
   Set's `add`, `delete`, `clear` (a WeakMap's and a WeakSet's too), a

@@ -637,7 +637,10 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     It names the export and what it says of it: `pure` before `fn`; a
     parameter by its name with its word (`ref options`, `draft list`,
     `done: handler`) or with the fields of its record that take `handler`
-    (`options: { onSuccess: handler }`); the fields of the result's record
+    (`options: { onSuccess: handler }`) — a rest parameter by its name with
+    or without its `...` (`(...args: handler)` is `(args: handler)`: the
+    row's own spelling, which a person copies, was PARSE until 2026-12-04,
+    re-check 9's R9-2); the fields of the result's record
     that wait or fail where they are read (`: { data: pending fails(Error) }`,
     MO-10m) and its functions that do something (`: { mutate: io }`, MO-10b);
     and a row's tail words (`rejects(E)`, `instantiates`, `uses(c)`,
@@ -839,6 +842,26 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   differ otherwise, the draft keeps the shortest and asks which one the app
   calls (57 such questions over the coverage suite before this; the count
   is the scorecard's).
+  *An accessor of a function (2026-12-04, re-check 9's R9-2).* A parameter
+  whose accessor reads a callback — `Accessor<VoidFunction | false>`,
+  @solid-primitives/history's `source: Many<Accessor<…>>` — is drafted as
+  the function it is, its type as the library writes it, and not `ref`: in
+  `.rx` a closure written at a `ref` is the value the accessor reads, so the
+  library's accessor answered the program's closure and called that for
+  nothing (the README's history, respelled to one closure on the message's
+  word, recorded nothing), and the list form, `createUndoHistory([a, b])`,
+  was TS2345 with no `.rx` spelling. A closure written there is then the
+  accessor, as in Solid. Where the type takes the function as a value too
+  (a MaybeAccessor of one, `comparator?: Comparator<T> | Accessor<Comparator<T>>`,
+  @solid-primitives/sortable, intersection-observer's `setter`), a closure is
+  the value a `ref` reads, which the library reads through the accessor, and
+  `ref` is kept. An accessor of a value — `ref` — is drafted as
+  before, a union with a list of accessors too (`defer`'s `Accessor<S> |
+  AccessorArray<S>`: one accessor that reads the list covers it), and with
+  a function of another kind beside it (`createCountdownFromNow`'s
+  `updateInterval`); the general rule weighed first ("no `ref` where any
+  member of the union is not what the accessor reads") changed those two
+  drafts and was not taken.
 
 ## MO-9 — A signature read in place of its module
 
@@ -1175,6 +1198,53 @@ export component Search(props: { start: boolean, q: string }) {
   looks it up by a computed key. *A record after a named type* (`T & { … }`)
   is read for its words as a record written whole is — until then a word
   written there was not read at all.
+  *Every closure written there, and every item of a list (2026-12-04,
+  re-check 9's R9-2, R9-3).* A closure where a handler is taken is
+  imperative scope whether its body is an expression or statements:
+  `listen(() => bump())` calls the action from an event, as `listen(() => {
+  bump() })` does — the first was `ACTION_CALLED_IN_OWNED_SCOPE` with the word
+  written, and printed no way through. A parameter that takes a list of
+  callbacks is marked as one that takes a callback, by the word on the
+  parameter, which is every item's (`fns: handler (() => void)[]`, `extend
+  fn keepAll(fns: handler)`): a list's items are no fields to name, and the
+  message printed `(source: { 0: handler })`, which no row parses. Where
+  the word is written the items run later — in an effect too (C-3: making
+  the list calls none of them). Without it each item is the closure of
+  reactive scope SC-3 refuses, as one written alone is, and the message
+  prints the parameter's word.
+  *A closure that answers a closure (2026-12-04, re-check 9's d06) —
+  decided.* A library that calls a function while it computes and keeps
+  what it answers to call later — an undo history's source, `() => { let
+  t = title; return () => { title := t } }`, read tracked, its restore
+  called from an event — has no word of a row: `handler` on the parameter
+  makes the outer closure imperative, read once and untracked, so the
+  library follows nothing (the review's d06 was accepted and recorded no
+  history), and no word says what a callback answers is a handler. A new
+  word was weighed and not taken: one library's API (@solid-primitives/
+  history) is the only one the benchmark and the reviews have met with it
+  (CONTRIBUTING's bar), and its README's form works through a module of the
+  app's own. So the message for a statement closure that writes nothing
+  itself and answers a closure (`REACTIVE_WRITE_IN_OWNED_SCOPE`, and
+  `ACTION_CALLED_IN_OWNED_SCOPE` for one that answers a closure calling an
+  action) prints that module, whole: `export const restoring = (get, set)
+  => () => { const v = get(); return () => set(v) }`, its row `export pure
+  fn restoring<T>(ref get: T, set: handler (v: T) => void): () => () =>
+  void` and its `.d.ts`, the import, and a binding for each value the
+  closure reads, `undoTitle = restoring(title, (v) => { title := v })`,
+  given where the closure was. It runs as the Solid program does, in both
+  builds (compiler/test/pasted-cases.mjs `owned/accessor-answers-callback`).
+  *What a message prints for a project's own row (2026-12-04, the corpus
+  property, 99).* Where the row is the project's (its file, a package's own
+  declaration said over by a whole row), the message prints the place the
+  word goes as the row writes it — `write \`handler\` after \`onIdle?:\` in the
+  record of __0, in createIdleTimer's row, in rx-types/…` — and the whole of
+  it after. It printed the field as `onIdle: handler (lastEvt: Event) =>
+  void`: without the `?` of a field a caller may leave out and with the
+  row's type names expanded (`import("…").ItemType` for `ItemType`), a text
+  no row holds; and a field of the same name in the result was the one a
+  paste found. A fn whose row has a `draft` parameter (MO-10i) is offered no
+  `pure` (it is a PARSE there): it is called where a write is. A row is
+  printed with its side (`export server pure fn`).
   *A listener of what a parameter is (2026-12-01, the sixth review's N6-1).*
   `f: listener(target) (e: Event) => void` — or `listener(target, type)` —
   before the function type of a fn's own parameter is `handler` on a

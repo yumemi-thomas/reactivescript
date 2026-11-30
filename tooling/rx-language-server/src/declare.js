@@ -862,7 +862,16 @@ function paramText(ts, checker, p, at, generic = false, here) {
   const node = annotation(ts, p);   // MO-8o: the parameter as the library declares it
   const opt = p.valueDeclaration && ts.isParameter(p.valueDeclaration) && (p.valueDeclaration.questionToken || p.valueDeclaration.initializer) ? "?" : "";   // MO-8e
   const name = RESERVED.has(p.name) ? `${p.name}_` : p.name;   // a parameter's name is only a name: never a row word (`ref`)
-  const read0 = accessorOf(ts, checker, t), read = read0 && (named(ts, checker, t) || isElement(ts, checker, read0)) ? read0 : undefined;
+  // R9-2 (2026-12-04, re-check 9's d06): an accessor of a function — what it reads is a callback (`Accessor<VoidFunction |
+  // false>`, @solid-primitives/history's `Many<Accessor<…>>`) — is no `ref`: in `.rx` a closure written there is the value
+  // a `ref` reads, so the library's accessor answered the closure itself and called it for nothing (the README's history
+  // recorded nothing), and its list form was TS2345. The parameter is the function it is, as its type writes it: a closure
+  // written there is the accessor, as in Solid.
+  // (A MaybeAccessor of a function — `Comparator<T> | Accessor<Comparator<T>>` — takes the function as a value too: there a
+  // closure is the value a `ref` reads, which the library's `access` reads through the accessor, and `ref` is kept.)
+  const members = x => { const u = checker.getNonNullableType(x); return u.flags & ts.TypeFlags.Union ? u.types : [u]; };
+  const readsFn = r => members(r).some(x => x.getCallSignatures().length > 0) && !members(t).some(x => x.getCallSignatures().length > 0 && !accessorOf(ts, checker, x));
+  const read0 = (r => r && !readsFn(r) ? r : undefined)(accessorOf(ts, checker, t)), read = read0 && (named(ts, checker, t) || isElement(ts, checker, read0)) ? read0 : undefined;
   // MO-11u (2026-11-24): a function of nothing that gives an element is no accessor of a value — the library renders it
   // (a component with no props, a render function: sonner's `toast(() => <Saved />)`). The parameter takes a view, or
   // such a function, and a call of the fn is a call, not an instantiation

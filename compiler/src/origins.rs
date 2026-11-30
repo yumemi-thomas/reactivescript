@@ -596,6 +596,37 @@ impl<'a> Checker<'a> {
         let sy = &self.syms[s];
         matches!(sy.kind, SymKind::Import | SymKind::ErrClass | SymKind::Server | SymKind::Comp | SymKind::Context) || sy.foreign.is_some() || (sy.ret_ty.is_some() && sy.kind != SymKind::Props) || sy.js_draft
     }
+    /// W-1a (2026-12-04, re-check 9's R9-3): a source whose value is an instance of a JavaScript class — its written type
+    /// names a class a JS import's row declares (`source pad: SignaturePad | null := null`), or it is made by `new` of a JS
+    /// import — holds JavaScript's object, not the program's data: what a method of it answers (`pad.toData()`) is
+    /// JavaScript's own, no row of the source, as what a method of an import answers is (`outside`). Decided by where the
+    /// value comes from, not by the method's name; a method of plain data (a list's, a record's) is read by its name above.
+    /// `ref/src/check.ts` `jsInstance` the same.
+    pub(super) fn js_instance(&self, o: &Expr, env: EId, ov: Option<OvId>) -> bool {
+        let mut r = o;
+        while let ExprKind::Peek(x) | ExprKind::Latest(x) = &r.k {
+            r = x;
+        }
+        let ExprKind::Id(n) = &r.k else { return false };
+        if self.ov_has(ov, n) {
+            return false;
+        }
+        let Some(s) = self.lookup(env, n) else { return false };
+        let sy = &self.syms[s];
+        if sy.kind != SymKind::Source {
+            return false;
+        }
+        let Some((mx, menv, ty)) = sy.made else { return false };
+        let class = |c: &str| self.lookup(menv, c).is_some_and(|t| self.js_imports.contains(&t) && self.syms[t].ctor_row);
+        if let Some(ty) = ty {
+            let named: Vec<String> = crate::parse::split_top(ty, "|").iter().map(|x| js_trim(x).to_string()).filter(|x| x != "null" && x != "undefined").collect();
+            return named.len() == 1 && {
+                let t = named[0].split('<').next().unwrap_or("").trim();
+                !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') && class(t)
+            };
+        }
+        matches!(&mx.k, ExprKind::Call { f, make: true, .. } if matches!(&f.k, ExprKind::Id(c) if self.lookup(menv, c).is_some_and(|t| self.js_imports.contains(&t))))
+    }
     fn o_bound(&self, n: &str, env: EId, ov: Option<OvId>) -> bool {
         self.ov_has(ov, n) || self.lookup(env, n).is_some()
     }
@@ -708,7 +739,7 @@ impl<'a> Checker<'a> {
             if ANSWERS_OWN.contains(&m) || ANSWERS_OWN_MORE.contains(&m) {
                 return vec![];
             }
-            if self.outside(o, env, ov) {
+            if self.outside(o, env, ov) || self.js_instance(o, env, ov) {
                 return vec![];
             }
             return o_smear(cat(recv(), args.iter().flat_map(go).collect()));

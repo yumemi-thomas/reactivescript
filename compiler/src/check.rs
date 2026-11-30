@@ -435,6 +435,8 @@ struct Sym<'a> {
     /// C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the
     /// way-through hint prints the one to mark)
     row_params: Vec<(String, Option<String>)>,
+    /// R9-2 (2026-12-04): …and whether a caller may leave each out (`cb?: …`): the head a message prints is the row's
+    row_opts: Vec<bool>,
     /// N5-6 (2026-12-01): a name the package's draft has no row for — the package is declared, the name is not
     no_row: bool,
     /// MO-8l: …whose row says itself that a call makes something (`JsDecl::Fn::makes`)
@@ -575,6 +577,7 @@ impl<'a> Sym<'a> {
             generated: None,
             extended: None,
             row_params: vec![],
+            row_opts: vec![],
             no_row: false,
             makes: false,
             drafts: vec![],
@@ -3479,6 +3482,8 @@ pub struct Checker<'a> {
     /// message says of the call, with the word and where it goes (the action spelling is no way through there: an action
     /// given to JavaScript that may call it while it computes is refused as the closure is)
     given_tail: HashMap<NodeId, String>,
+    /// R9-3: expression closures given to a JS fn, by where they are written, with the way through for an action they call
+    given_act: Vec<(Span, String)>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
     draft_fns: IdMap<Vec<usize>>,
     /// MO-10i: the closures being walked (ids, innermost last), and the last id given
@@ -4059,6 +4064,7 @@ impl<'a> Checker<'a> {
             callback_fns: Default::default(),
             js_decl: Default::default(),
             given_tail: HashMap::new(),
+            given_act: vec![],
             js_prop: None,
             draft_fns: Default::default(),
             fn_stack: vec![],
@@ -5371,7 +5377,7 @@ impl<'a> Checker<'a> {
                     bind_comp(self, x, alias);
                     continue;
                 }
-                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, field_drafts: xfield_drafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, .. } => {
+                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, field_drafts: xfield_drafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, opts: xopts, .. } => {
                     // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is
                     // above everything it renders
                     let renders_in = |c: &mut Self| -> Option<(String, String, Vec<String>)> {
@@ -5410,6 +5416,7 @@ impl<'a> Checker<'a> {
                         s.listens = xlistens.clone();
                         s.pure_cbs = pure_callbacks(xptypes, xcbs);
                         s.row_params = xparams.iter().enumerate().map(|(j, p)| (p.clone(), xptypes.get(j).cloned().flatten())).collect();
+                        s.row_opts = xopts.clone();
                         s.ret_ty = xret_io.clone().or_else(|| xret.clone());
                         s.unwritten = !xheld.is_empty() && xret.as_deref().is_none_or(|t| ty_fields(t).is_none());
                         s.io_fields = xio_parts.clone();
@@ -5435,6 +5442,7 @@ impl<'a> Checker<'a> {
                     s.io = !xpure;
                     s.extended = extended.clone();
                     s.row_params = xparams.iter().enumerate().map(|(j, p)| (p.clone(), xptypes.get(j).cloned().flatten())).collect();
+                    s.row_opts = xopts.clone();
                     // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
                     s.ret_io = xret_io.clone().or_else(|| if generated.is_none() { xret.clone() } else { None });
                     // (EF-5a reads it off a type alone, which a draft may hold of any fn that answers a fn)
@@ -5648,6 +5656,14 @@ impl<'a> Checker<'a> {
             if *whole {
                 if matches!(a.k, ExprKind::Fn { .. }) {
                     self.callback_fns.insert(a.id());
+                }
+                // (R9-2, 2026-12-04: a list's items are the parameter's — `source: handler` is every item's)
+                if let ExprKind::Arr(items) = &a.k {
+                    for x in items {
+                        if matches!(x.k, ExprKind::Fn { .. }) {
+                            self.callback_fns.insert(x.id());
+                        }
+                    }
                 }
             } else if let ExprKind::Rec(fs) = &a.k {
                 for f in fs {
@@ -6917,11 +6933,19 @@ impl<'a> Checker<'a> {
             let pad: String = (r..i).map(|k| format!("a{k}: any, ")).collect();
             return format!(": its declaration says so — {n}'s row takes the rest, `{rest}: {}`, which says nothing of a callback: the callback's parameter is written before it, `{pad}callback: handler (...args: any[]) => unknown`, before `{rest}` in {row_of}", rty.as_deref().unwrap_or("any[]"));
         }
+        // R9-2 (2026-12-04, the corpus property, compiler/test/corpus.mjs): the place the word goes, as the row writes it —
+        // the head of the parameter or of the field (`onIdle?:`, a field a caller may leave out), in the parameter that holds
+        // it — and the whole of it after. It printed the field as `onIdle: handler (…)` with its types' names expanded
+        // (`import("…").ItemType` for `ItemType`): no text of the row, and a field of the same name in the result was taken
+        let q = if sy.row_opts.get(i).copied().unwrap_or(false) { "?" } else { "" };
         match (p, field) {
-            (Some((name, Some(ty))), None) => format!(": its declaration says so, `{name}: handler {ty}` in {row_of}"),
-            (Some((_, Some(ty))), Some(k)) => match (field_ty(ty, k), &keyed) {
-                (Some(ft), _) => format!(": its declaration says so, `{k}: handler {ft}` in the record of {row_of}"),
-                (None, Some((key, kt))) => format!(": its declaration says so, `{key}: handler {kt}` in the record of {row_of} — its index signature, the word of every field the record does not name"),
+            (Some((name, Some(ty))), None) => format!(": its declaration says so — write `handler` after `{name}{q}:` in {row_of} (`{name}{q}: handler {ty}`)"),
+            (Some((pn, Some(ty))), Some(k)) => match (field_ty(ty, k), &keyed) {
+                (Some(ft), _) => {
+                    let head = field_head(ty, k).unwrap_or_else(|| k.to_string());
+                    format!(": its declaration says so — write `handler` after `{head}:` in the record of {pn}, in {row_of} (`{head}: handler {ft}`)")
+                }
+                (None, Some((key, kt))) => format!(": its declaration says so — write `handler` after `{key}:` in the record of {pn}, in {row_of}: its index signature, the word of every field the record does not name (`{key}: handler {kt}`)"),
                 (None, None) => format!(": its declaration says so, the field `{k}` written `handler` in {row_of}"),
             },
             _ => format!(": its declaration says so, {what} written `handler`"),
@@ -7149,6 +7173,12 @@ impl<'a> Checker<'a> {
                     self.rw_run(w, e, scope, locals, at, "a closure it makes there");
                 }
             }
+            // (R9-2, 2026-12-04: a list handed where it is called later — its callbacks are, and making the list calls none)
+            ExprKind::Arr(items) if at.lazy => {
+                for x in items {
+                    self.rw_val(w, origins::unspread(x), scope, locals, at);
+                }
+            }
             ExprKind::Id(n) => {
                 if !at.lazy {
                     self.rw_named(w, n, scope, locals, at, false);
@@ -7295,8 +7325,9 @@ impl<'a> Checker<'a> {
                         _ => {
                             // a function given to a JS fn no declaration says calls it later counts as called (default-deny):
                             // the import is what the message names as the way through (N4-4)
+                            // (R9-2, 2026-12-04: a declared primitive's too — one whose row instantiates — as the record's case reads it)
                             let import = match &f.k {
-                                ExprKind::Id(n) if !locals.borrow().contains_key(n) => self.lookup(scope, n).filter(|&s| self.syms[s].kind == SymKind::Import && !self.syms[s].standin).map(|s| (n.clone(), s)),
+                                ExprKind::Id(n) if !locals.borrow().contains_key(n) => self.lookup(scope, n).filter(|&s| (self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) && !self.syms[s].standin).map(|s| (n.clone(), s)),
                                 _ => None,
                             };
                             // N7-1 (2026-12-02): a callback in a field of an options record written at the call carries the
@@ -7316,8 +7347,10 @@ impl<'a> Checker<'a> {
                                 }
                                 continue;
                             }
-                            let how = if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) { Self::rw_via(&at.how, &format!("what {}(…) is given", callee)) } else { at.how.clone() };
-                            let given = at.given.clone().or_else(|| import.filter(|_| matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_))).map(|(n, s)| (n, s, i, None)));
+                            // (R9-2, 2026-12-04: a list of callbacks is the parameter's — its word is the parameter's own, `fns: handler`)
+                            let fn_like = matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) || matches!(&x.k, ExprKind::Arr(items) if items.iter().any(|y| matches!(y.k, ExprKind::Fn { .. } | ExprKind::Id(_))));
+                            let how = if fn_like { Self::rw_via(&at.how, &format!("what {}(…) is given", callee)) } else { at.how.clone() };
+                            let given = at.given.clone().or_else(|| import.filter(|_| fn_like).map(|(n, s)| (n, s, i, None)));
                             self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given, micro: at.micro.clone() });
                         }
                     }
@@ -8937,9 +8970,14 @@ impl<'a> Checker<'a> {
         let Some(p) = self.parts_of(e, env, true).into_iter().find(|p| !ok(p)) else { return };
         let at = if p.is_empty() { String::new() } else { format!(" (`{p}`)") };
         let more = match word {
+            // R9-3 (2026-12-04): a closure that answers a closure that writes — read while the library computes, the closure
+            // it answers called later — has no word of a row; the way through is the helper that makes it
+            Some((name, _, _)) if !p.contains('.') && part_at(e, &p).is_some_and(answers_callback) => callback_answer_hint(name),
             // (a record in the record: no row word reaches it)
             Some((name, s, i)) if !p.contains('.') => {
-                let field = Some(p.as_str()).filter(|k| !k.is_empty());
+                // (R9-2, 2026-12-04: an item of a list given there — `[() => { … }]` — is the parameter's: its word is the
+                // parameter's own, `source: handler`, which is every item's; `{ 0: handler }` was no row's text)
+                let field = Some(p.as_str()).filter(|k| !k.is_empty() && !k.bytes().all(|b| b.is_ascii_digit()));
                 let what = if field.is_some() { "that field" } else { "that parameter" };
                 format!(". If {name}(…) calls it only later, from an event — a timer, a listener; not while it computes — {what} is `handler` (09 MO-10g){}", self.handler_spelling(name, s, i, field))
             }
@@ -8988,9 +9026,36 @@ impl<'a> Checker<'a> {
             if c.as_ref().is_some_and(|c| c.0) {
                 continue;
             }
-            let fields: Vec<String> = c.map(|c| c.1).unwrap_or_default();
+            let fields: Vec<String> = c.clone().map(|c| c.1).unwrap_or_default();
+            // R9-3 (2026-12-04, re-check 9): an expression closure given here that calls an action — `listen(() => bump())` —
+            // is ACTION_CALLED_IN_OWNED_SCOPE where the action is called; its way through is this parameter's word (or the
+            // field's), or, for one that answers a closure (an undo history's source), the helper that makes that closure
+            {
+                let put = |x: &'a Expr, field: Option<&str>, this: &mut Self| {
+                    let ExprKind::Fn { stmts: None, body, .. } = &x.k else { return };
+                    if x.span.is_none() || field.is_some_and(|k| crate::parse::field_marked(&fields, k)) {
+                        return;
+                    }
+                    let tail = if matches!(body.k, ExprKind::Fn { .. }) {
+                        callback_answer_hint(name)
+                    } else {
+                        format!(". If {name}(…) calls the closure only later, from an event — a timer, a listener; not while it computes — {} is `handler` (09 MO-10g){}", if field.is_some() { "that field" } else { "that parameter" }, this.handler_spelling(name, s, i, field))
+                    };
+                    this.given_act.push((x.span, tail));
+                };
+                match &a.k {
+                    ExprKind::Fn { .. } => put(a, None, self),
+                    ExprKind::Arr(items) => items.iter().for_each(|x| put(x, None, self)),
+                    ExprKind::Rec(fs) => fs.iter().for_each(|f| if let Field::Kv { key, v } = f { put(v, Some(key.as_str()), self) }),
+                    _ => {}
+                }
+            }
             if matches!(a.k, ExprKind::Fn { stmts: Some(_), .. }) {
-                let tail = format!("to {name}(…), JavaScript that may call it while it computes: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken. If {name}(…) calls it only later, from an event — a timer, a listener; not while it computes — that parameter is `handler` (09 MO-10g){}", self.handler_spelling(name, s, i, None));
+                let tail = if answers_callback(a) {
+                    format!("to {name}(…), JavaScript that may call it while it computes: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken{}", callback_answer_hint(name))
+                } else {
+                    format!("to {name}(…), JavaScript that may call it while it computes: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken. If {name}(…) calls it only later, from an event — a timer, a listener; not while it computes — that parameter is `handler` (09 MO-10g){}", self.handler_spelling(name, s, i, None))
+                };
                 self.given_tail.insert(a.id(), tail);
             }
             let ok = |p: &str| !p.is_empty() && crate::parse::field_marked(&fields, p.split('.').next().unwrap_or(""));
@@ -9609,6 +9674,17 @@ impl<'a> Checker<'a> {
         let y = &self.syms[s];
         let Some((name, alias, from)) = y.import_as.clone() else { return String::new() };
         let kind = if y.ctor_row || made { "class" } else { "fn" };
+        // R9-2 (2026-12-04, the corpus property, compiler/test/corpus.mjs): a fn that changes what it is given (its row's
+        // `draft` parameter) is no value to compute, and no row of it is `pure` (MO-10i: `pure` there is a PARSE) — it is
+        // called where a write is; and a row is printed in its own form, its side with it (`export server pure fn`)
+        if !y.draft_args.is_empty() {
+            return format!(" — {name} changes what it is given in place (its row's `draft` parameter, MO-10i), so it is no value to compute and no row of it is `pure`: call it from a handler or an action, or in a store's setter (`setX((d) => {{ {alias}(d.items) }})`)");
+        }
+        let side = match y.side {
+            Some(Side::Server) => "server ",
+            Some(Side::Client) => "client ",
+            None => "",
+        };
         let imp = if name == "default" {
             format!("import pure {alias} from {}", serde_json::to_string(&from).unwrap_or_default())
         } else if name == alias {
@@ -9642,7 +9718,7 @@ impl<'a> Checker<'a> {
         }
         // N8-3: a declaration's own row says io — the row is changed where it is, or said over by the project's (MO-8y)
         let Some(file) = &y.declared_in else { return String::new() };
-        let make = if bound.is_some() { format!("; where what it answers lives with the component (state, an effect), the row ends `instantiates` instead, `export {kind} {name}(…) … instantiates`") } else { String::new() };
+        let make = if bound.is_some() { format!("; where what it answers lives with the component (state, an effect), the row ends `instantiates` instead, `export {side}{kind} {name}(…) … instantiates`") } else { String::new() };
         if file.contains("node_modules/") {
             let shown = file.rsplit("node_modules/").next().unwrap_or(file);
             let over = if bound.is_some() { format!(", or `extend {kind} {name} instantiates` for one that makes what lives with the component") } else { String::new() };
@@ -9654,7 +9730,7 @@ impl<'a> Checker<'a> {
             Some(i) if from.starts_with('.') => format!("{}/{base}", &from[..i]),
             _ => file.rsplit_once("rx-types/").map_or(base.to_string(), |(_, r)| format!("rx-types/{r}")),
         };
-        format!(" — its row in {shown} says it is io (`export {kind} {name}`, as a draft writes a row nothing proves `pure`): where calling it only computes, the row is `export pure {kind} {name}` — written in {shown}, since `pure` on the import cannot lower a declared row (IMPORT_ROW_MISMATCH, MO-8b){make}")
+        format!(" — its row in {shown} says it is io (`export {side}{kind} {name}`, as a draft writes a row nothing proves `pure`): where calling it only computes, the row is `export {side}pure {kind} {name}` — written in {shown}, since `pure` on the import cannot lower a declared row (IMPORT_ROW_MISMATCH, MO-8b){make}")
     }
     /// SV-7a (2026-12-03): `new C(…)` where `C` is a JavaScript import, or a member of one (`new L.Map(…)`): its
     /// constructor, called — checked as the call `C(…)` is, by the row's words (io where none is written, R-io-4)
@@ -11440,7 +11516,13 @@ impl<'a> Checker<'a> {
                             let code = if kind == Some(SymKind::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" };
                             // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store
                             // made here it gives up INSTANTIATION_NOT_BOUND)
-                            let gen = s.map(|s| self.io_fix(s, *make, e.id())).unwrap_or_default();
+                            let mut gen = s.map(|s| self.io_fix(s, *make, e.id())).unwrap_or_default();
+                            if code == "ACTION_CALLED_IN_OWNED_SCOPE" && gen.is_empty() && !e.span.is_none() {
+                                // R9-3: inside a closure given to a JS fn, the innermost one's way through
+                                if let Some((_, t)) = self.given_act.iter().filter(|(sp, _)| sp.start <= e.span.start && e.span.end <= sp.end).min_by_key(|(sp, _)| sp.end - sp.start) {
+                                    gen = t.clone();
+                                }
+                            }
                             self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                             if code == "IO_IN_REACTIVE" {
                                 let mut comps = vec![];
@@ -11577,7 +11659,11 @@ impl<'a> Checker<'a> {
                     }
                     return;
                 }
-                self.expr(body, inner, Ctx { imperative: ctx.imperative, in_fn: ctx.in_fn, server: ctx.server, in_action: false, lifted: false }, None);
+                // MO-10g (R9-3, 2026-12-04): an expression closure where a handler is taken (`listen(() => bump())`, `cb:
+                // handler`) is imperative scope, as a statement-bodied one there is: the action it calls was refused
+                // (ACTION_CALLED_IN_OWNED_SCOPE). `ref/src/check.ts` the same
+                let imperative = ctx.imperative || self.callback_fns.contains(&(e.id()));
+                self.expr(body, inner, Ctx { imperative, in_fn: ctx.in_fn, server: ctx.server, in_action: false, lifted: false }, None);
             }
             ExprKind::Draft { seed, body } => {
                 self.expr(seed, env, ctx, None);
@@ -16815,6 +16901,56 @@ fn field_ty(t: &str, k: &str) -> Option<String> {
             let Some(at) = f.find(':') else { continue };
             if !f[..at].contains('(') && crate::parse::field_name(&f[..at]) == k {
                 return Some(js_trim(&f[at + 1..]).to_string());
+            }
+        }
+    }
+    None
+}
+/// R9-3 (2026-12-04, re-check 9's d06): a statement closure that writes nothing itself and answers a closure (`() => { let t =
+/// title; return () => { title := t } }`, an undo history's source): the library calls it while it computes, and keeps what
+/// it answers to call later. `ref/src/check.ts` `answersCallback` the same.
+fn answers_callback(e: &Expr) -> bool {
+    fn writes(ss: &[Stmt]) -> bool {
+        ss.iter().any(|s| match &s.k {
+            StmtKind::Write { .. } | StmtKind::Optimistic { .. } | StmtKind::Refresh(_) | StmtKind::Affects(_) | StmtKind::Action(_) => true,
+            StmtKind::Sif { t, f, .. } => writes(t) || writes(f),
+            StmtKind::For { body, .. } => writes(body),
+            StmtKind::Try { body, handler, fin, .. } => writes(body) || handler.as_deref().is_some_and(writes) || fin.as_deref().is_some_and(writes),
+            _ => false,
+        })
+    }
+    let ExprKind::Fn { stmts: Some(ss), .. } = &e.k else { return false };
+    matches!(ss.last().map(|s| &s.k), Some(StmtKind::Return(Some(Expr { k: ExprKind::Fn { .. }, .. })))) && !writes(ss)
+}
+/// The item or field of a list or a record written at `p` (one step: `0`, `onChange`).
+fn part_at<'e>(e: &'e Expr, p: &str) -> Option<&'e Expr> {
+    match &e.k {
+        ExprKind::Arr(items) => items.get(p.parse::<usize>().ok()?),
+        ExprKind::Rec(fields) => fields.iter().find_map(|f| match f {
+            Field::Kv { key, v } if key == p => Some(v),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+/// R9-3: the way through for a closure that answers a closure that writes (`answers_callback`): no row word says that of what
+/// a callback answers, and `handler` would read its values once, untracked (the review's d06: accepted, and the history
+/// recorded nothing) — the closure it answers is made in JavaScript, by a helper the program binds. `ref/src/check.ts`
+/// `callbackAnswerHint` the same.
+fn callback_answer_hint(name: &str) -> String {
+    format!(". {name}(…) calls it while it computes and keeps the closure it answers, which writes, to call later (an undo history's restore): no word of a row says that of what a callback answers — `handler` on the parameter would have it read its values once, untracked, and {name}(…) would follow nothing (09 MO-10g). The closure it answers is JavaScript's to make: a helper, `export const restoring = (get, set) => () => {{ const v = get(); return () => set(v) }}` in ./restoring.js, declared `export pure fn restoring<T>(ref get: T, set: handler (v: T) => void): () => () => void` in ./restoring.d.rx and `export declare const restoring: <T>(get: () => T, set: (v: T) => void) => () => () => void` in ./restoring.d.ts, imported `import {{ restoring }} from \"./restoring.js\"`, bound in the component for each value the closure reads, `undo = restoring(x, (v) => {{ x := v }})`, and `undo` written where the closure is")
+}
+/// R9-2 (2026-12-04): the head of a field of a record type as the row writes it — its name, and `?` where it may be left out.
+fn field_head(t: &str, k: &str) -> Option<String> {
+    for seg in split_top(t, "&") {
+        let seg = js_trim(&seg);
+        if !(seg.len() >= 2 && seg.starts_with('{') && seg.ends_with('}')) {
+            continue;
+        }
+        for f in crate::parse::members(&seg[1..seg.len() - 1]) {
+            let Some(at) = f.find(':') else { continue };
+            if !f[..at].contains('(') && crate::parse::field_name(&f[..at]) == k {
+                return Some(js_trim(&f[..at]).trim_start_matches("readonly ").to_string());
             }
         }
     }

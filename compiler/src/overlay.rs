@@ -160,6 +160,10 @@ fn parse_extend(c: &mut Cursor) -> R<Extend> {
                     }
                 }
             }
+            // (R9-2, 2026-12-04: `...args`, a rest parameter written as the row writes it — the same place as `args`)
+            if !e.comp && !p.r#ref && !p.draft {
+                c.eat("...");
+            }
             let Some(name) = c.ident() else { return c.fail(FORM) };
             p.name = name;
             c.ws(false);
