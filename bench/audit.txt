@@ -1,6 +1,6 @@
 The tasks' declarations, every behaviour word (pure, handler, draft, rejects, uses, provides, nests, renders) held against what the code shows (09 MO-8w; `rx-declare --audit <file.d.rx>`).
 
-10 proven: read from the code, counted as inferred, held by rx-verify where the row's claim is one it reads.
+11 proven: read from the code, counted as inferred, held by rx-verify where the row's claim is one it reads.
 0 contradicted: a run shows the word false (rx-verify).
 104 the code does not show: a person's word, with the first thing the reading stops at — what to check.
   file-routes/rx-types/@solidjs/router.d.rx: useParams: uses(router) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
