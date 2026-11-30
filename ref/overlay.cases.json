@@ -697,6 +697,56 @@
     "IO_IN_REACTIVE"
    ],
    "says": "`extend fn useClient instantiates`"
+  },
+  {
+   "name": "C-3 (2026-12-01, N5-5): a callback given to a draft's fn that does not say `handler`, writing what the effect reads, is refused, and the message offers the row to paste over the draft",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useOther(): number",
+     "export fn useOther(): number\nexport fn every(ms: number, f: () => void): () => void"
+    ],
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"",
+     "import { ClientProvider, useQuery, useMutation, useClient, every } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0\n",
+     "  source added := 0\n  effect (added) { every(1000, () => { added := added + 1 }) }\n"
+    ]
+   ],
+   "codes": [
+    "EFFECT_WRITES_OWN_SOURCE"
+   ],
+   "says": "`extend fn every(f: handler)`"
+  },
+  {
+   "name": "…the row the message offers, pasted as it is printed (`extend fn every(f: handler)`): accepted",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useOther(): number",
+     "export fn useOther(): number\nexport fn every(ms: number, f: () => void): () => void"
+    ],
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"",
+     "import { ClientProvider, useQuery, useMutation, useClient, every } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0\n",
+     "  source added := 0\n  effect (added) { every(1000, () => { added := added + 1 }) }\n"
+    ],
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nextend fn every(f: handler)"
+    ]
+   ],
+   "codes": []
   }
  ]
 }

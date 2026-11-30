@@ -953,12 +953,27 @@ Function application `f(e…)` covers both language functions and FFI imports;
   checker of a4889a13 127 of those 224 programs fail. *Not covered:* a
   `.rx` handler run by the DOM at once (`btn.click()` with the button's
   `onClick` writing the input, r5/s/c02) is R2's class, listed.
-  *Not covered* (known limit R8): a
-  declared `handler` that JavaScript calls in a microtask (`soon` of
-  `@reactivescript/std/time`, a helper over a settled promise's `then` or
-  after an `await` of one): `handler` is MO-10g's word — no owner, called
-  when its event happens — and `rx-declare` proves it of a microtask too,
-  since the callback has no owner there.
+  *A microtask is not later (2026-12-01, the fifth review's N5-3; known
+  limit R8, closed).* `handler` was MO-10g's word — no owner, called when
+  its event happens — and `rx-declare` proved it of a microtask too, so a
+  generated word made C-3 accept a loop that hung the tab, the development
+  build included, with no message (r5/s/c21d). `rx-declare` writes no
+  `handler` where a callback is delivered in a microtask (a promise's
+  reaction, `queueMicrotask`, a `MutationObserver`'s, what follows an
+  `await`), std's `soon` and `onMutation` no longer say it, and such a
+  callback is part of the run by default-deny. Where a write is reached
+  through a microtask of the platform's (`.then`, `queueMicrotask`, `new
+  MutationObserver`), the message says so and gives the spelling: "…runs
+  what it is given in a microtask, before the page renders again — part of
+  this run: a value that comes from a promise is an async equation, `x =
+  await load(…)` (R-1), not a reaction in an effect". Where it offers
+  `handler` for an import, it says the word is for a later task and not a
+  promise's reaction or what follows an `await`, and it gives the
+  parameter as the declaration writes it, to copy (`f: handler (t:
+  number) => void` in frames's row; `extend fn frames(f: handler)` over a
+  package's draft — `ref/overlay.cases.json` holds such a row pasted; for
+  a module with no declaration, the `rx-declare` command alone: the
+  checker has no type to write a row with).
   *What it costs, measured.* `ref/census.ts`, 1838 programs, 900 with no
   error before: three modules of the examples were newly refused, and each
   is the rule working as written, not a spelling: a timer's or a

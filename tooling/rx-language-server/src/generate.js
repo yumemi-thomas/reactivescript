@@ -30,8 +30,10 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // 18: `instantiates` through a context read that answers nothing where there is no owner, `optional(C) || required()`)
 // 19: of signatures that differ only where one takes an accessor of the other's value, the accessor's row (MO-8v); no
 // question of a component's function prop (MO-10g, 2026-11-29). 20: what a callback answers is said where it is nothing,
-// as TypeScript resolves it, and the callback fields of a named options type are written after it (MO-10g, 2026-11-29)
-const FORMAT = 20;
+// as TypeScript resolves it, and the callback fields of a named options type are written after it (MO-10g, 2026-11-29).
+// 21: no `handler` where a callback is delivered in a microtask — a promise's reaction, queueMicrotask, a MutationObserver,
+// what follows an `await` (02 C-3 reads the word as "after this run", which that is not; the fifth review's N5-3)
+const FORMAT = 21;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];

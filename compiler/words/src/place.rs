@@ -18,8 +18,11 @@ const NEEDS_OWNER: &[&str] = &["createEffect", "createRenderEffect", "createTrac
 #[derive(Clone, Debug)]
 pub struct Hit { pub api: String, pub module: usize, pub at: Span, pub arg: Option<(usize, SymbolId)>, /** the call's value, where the next statements throw on one that is null */ pub guarded: bool, /** made only where there is no owner: past a context read that answers nothing there (`unowned_nothing`) */ pub unowned: bool }
 #[derive(Clone, Debug)]
-pub struct Why { pub why: String, pub module: usize, pub at: u32 }
-fn why(m: usize, at: Span, w: impl Into<String>) -> Why { Why { why: w.into(), module: m, at: at.start } }
+/// `micro` (2026-12-01, the fifth review's N5-3): the proof is a delivery in a microtask — a promise's reaction,
+/// `queueMicrotask`, a MutationObserver's, what follows an `await` — which runs before the page renders again.
+pub struct Why { pub why: String, pub module: usize, pub at: u32, pub micro: bool }
+fn why(m: usize, at: Span, w: impl Into<String>) -> Why { Why { why: w.into(), module: m, at: at.start, micro: false } }
+fn micro(m: usize, at: Span, w: impl Into<String>) -> Why { Why { micro: true, ..why(m, at, w) } }
 
 pub struct Place<'m, 'a, 'r> {
     pub mods: &'m Modules<'a, 'r>, pub h: Host, pub hi: usize, pub entry: usize, pub types: &'m Types,
@@ -456,6 +459,10 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
             _ => return no(p.span, "its parameter is taken apart"),
         }
         if c.later.is_empty() { return no(at0, "never called in the code that was read"); }
+        // N5-3 (2026-12-01): a call in a microtask runs before the page renders again, within the flush that made it — the
+        // checker's `handler` means "after this run" (02 C-3), which that call is not: no word, and default-deny counts it in
+        // the run (`effect (n) { nextTick(() => { n := n + 1 }) }` froze the page, development build included)
+        if let Some(w) = c.later.iter().find(|w| w.micro) { return Err(Why { why: format!("{}: a microtask, which runs before the page renders again — part of the run that called it, so no `handler`", w.why), module: w.module, at: w.at, micro: true }); }
         self.unpatched()?;
         // (events are the browser's: a server has none)
         if c.listens && self.h.browser { self.quiet(&c.events)?; }
@@ -584,7 +591,8 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
             }
             AstKind::NewExpression(k) => {
                 let i = k.arguments.iter().position(|a| a.span() == span);
-                if i == Some(0) && matches!(unwrap(&k.callee), Expression::Identifier(g) if ["ResizeObserver", "IntersectionObserver", "MutationObserver", "PerformanceObserver", "ReportingObserver"].iter().any(|n| m.is_global(g, n))) { c.later.push(why(mi, span, "given to an observer")); return Ok(()); }
+                if i == Some(0) && matches!(unwrap(&k.callee), Expression::Identifier(g) if m.is_global(g, "MutationObserver")) { c.later.push(micro(mi, span, "given to a MutationObserver")); return Ok(()); }
+                if i == Some(0) && matches!(unwrap(&k.callee), Expression::Identifier(g) if ["ResizeObserver", "IntersectionObserver", "PerformanceObserver", "ReportingObserver"].iter().any(|n| m.is_global(g, n))) { c.later.push(why(mi, span, "given to an observer")); return Ok(()); }
                 bad("it is handed to code that is not followed")
             }
             AstKind::ChainExpression(_) => self.use_later(mi, pid, c),
@@ -634,19 +642,19 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         let bad = |w: &str| Err(why(mi, span, w));
         match unwrap(&k.callee) {
             Expression::Identifier(f) => {
-                for g in ["setTimeout", "setInterval", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"] { if m.is_global(f, g) { return if i == 0 { c.later.push(why(mi, span, format!("given to {g}"))); Ok(()) } else { bad("an argument of a timer") }; } }
+                for g in ["setTimeout", "setInterval", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"] { if m.is_global(f, g) { return if i == 0 { c.later.push(if g == "queueMicrotask" { micro(mi, span, "given to queueMicrotask") } else { why(mi, span, format!("given to {g}")) }); Ok(()) } else { bad("an argument of a timer") }; } }
                 if m.is_global(f, "addEventListener") || m.is_global(f, "removeEventListener") { return self.listening(mi, k, f.name == "addEventListener", i, span, c); }
             }
             Expression::StaticMemberExpression(p) => {
                 let n = p.property.name.as_str();
                 if let Expression::Identifier(o) = unwrap(&p.object) {
-                    if (m.is_global(o, "window") || m.is_global(o, "globalThis")) && matches!(n, "setTimeout" | "setInterval" | "queueMicrotask" | "requestAnimationFrame" | "requestIdleCallback") && i == 0 { c.later.push(why(mi, span, format!("given to {n}"))); return Ok(()); }
+                    if (m.is_global(o, "window") || m.is_global(o, "globalThis")) && matches!(n, "setTimeout" | "setInterval" | "queueMicrotask" | "requestAnimationFrame" | "requestIdleCallback") && i == 0 { c.later.push(if n == "queueMicrotask" { micro(mi, span, "given to queueMicrotask") } else { why(mi, span, format!("given to {n}")) }); return Ok(()); }
                 }
                 if matches!(n, "addEventListener" | "removeEventListener") && self.target(mi, &p.object, &c.bind) { return self.listening(mi, k, n == "addEventListener", i, span, c); }
                 // `el.removeEventListener.bind(el, type, cb)`
                 if n == "bind" && i == 2 { if let Expression::StaticMemberExpression(q) = unwrap(&p.object) { if q.property.name == "removeEventListener" && self.target(mi, &q.object, &c.bind) { return Ok(()); } } }
                 if matches!(n, "watchPosition" | "getCurrentPosition") && i <= 1 && matches!(unwrap(&p.object), Expression::StaticMemberExpression(q) if q.property.name == "geolocation" && matches!(unwrap(&q.object), Expression::Identifier(g) if m.is_global(g, "navigator"))) { c.later.push(why(mi, span, format!("given to {n}"))); return Ok(()); }
-                if matches!(n, "then" | "catch" | "finally") && i <= 1 && self.promise(mi, &p.object) { c.later.push(why(mi, span, "given to a promise")); return Ok(()); }
+                if matches!(n, "then" | "catch" | "finally") && i <= 1 && self.promise(mi, &p.object) { c.later.push(micro(mi, span, "given to a promise")); return Ok(()); }
             }
             _ => {}
         }
@@ -709,7 +717,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         let inside = FnAt { module: mi, node: f };
         // a parameter's default runs when the function does
         if !self.in_body(inside, call) { return Err(why(mi, span, "called in a parameter's default")); }
-        if self.after_await(inside, call) { c.later.push(why(mi, span, "after an await")); return Ok(()); }
+        if self.after_await(inside, call) { c.later.push(micro(mi, span, "after an await")); return Ok(()); }
         if f == c.root.node && mi == c.root.module { return Err(why(mi, span, "called while the call runs")); }
         if self.parts(inside).is_some_and(|(_, _, g, _)| g) { return Err(why(mi, span, "called in a generator")); }
         let n = c.later.len();

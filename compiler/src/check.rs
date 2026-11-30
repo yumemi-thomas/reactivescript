@@ -420,6 +420,9 @@ struct Sym<'a> {
     pure_fn: bool,
     /// MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
     generated: Option<String>,
+    /// C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the
+    /// way-through hint prints the one to mark)
+    row_params: Vec<(String, Option<String>)>,
     /// MO-8l: …whose row says itself that a call makes something (`JsDecl::Fn::makes`)
     makes: bool,
     /// MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
@@ -550,6 +553,7 @@ impl<'a> Sym<'a> {
             undeclared: None,
             pure_fn: false,
             generated: None,
+            row_params: vec![],
             makes: false,
             drafts: vec![],
             draft_args: vec![],
@@ -1231,8 +1235,10 @@ struct EffWrite<'a> {
     /// (run after it, in the same flush): a constant written there rests
     cleanup: bool,
     /// N4-4: the import whose callback the run counted as called, no declaration saying it runs later (the message's way
-    /// through): its name and symbol
-    given: Option<(String, SId)>,
+    /// through): its name, symbol, and the argument's position
+    given: Option<(String, SId, usize)>,
+    /// N5-5: the platform's call that delivered it in a microtask (a promise's reaction, `queueMicrotask`, a MutationObserver's)
+    micro: Option<String>,
 }
 /// C-3: what a local of an apply's run holds that is not run by being bound: a closure written there (it runs where the
 /// local is named), a record or a list written out (the closures written in it run where they are reached — `o.f()`,
@@ -1255,8 +1261,10 @@ struct RwAt<'a> {
     cleanup: bool,
     lazy: bool,
     /// C-3 (2026-11-30, the fourth review's N4-4): the JS fn of an import that was given a function the run then counted
-    /// as called — the first on the way to the write
-    given: Option<(String, SId)>,
+    /// as called — the first on the way to the write (and the argument's position)
+    given: Option<(String, SId, usize)>,
+    /// N5-5: the platform's call that delivers in a microtask, on the way to the write
+    micro: Option<String>,
 }
 /// …and when a call runs what it is given at one position: now, later (its declaration says `handler`), or later for
 /// the named fields of an options record.
@@ -5275,6 +5283,7 @@ impl<'a> Checker<'a> {
                     }
                     let mut s = Sym::new(SymKind::Import, alias, region, line);
                     s.io = !xpure;
+                    s.row_params = xparams.iter().enumerate().map(|(j, p)| (p.clone(), xptypes.get(j).cloned().flatten())).collect();
                     // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
                     s.ret_io = xret_io.clone().or_else(|| if generated.is_none() { xret.clone() } else { None });
                     // (EF-5a reads it off a type alone, which a draft may hold of any fn that answers a fn)
@@ -6217,12 +6226,13 @@ impl<'a> Checker<'a> {
             } else {
                 let fix = if source { format!("derive it as an equation, or as `source {tn} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
                 format!(
-                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs{}",
+                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs{}{}",
                     path_text(&w.path),
                     w.how,
                     r.via,
                     path_text(&hit),
-                    w.given.as_ref().map(|(g, s)| self.later_hint(g, *s)).unwrap_or_default()
+                    w.micro.as_ref().map(|m| format!(". {m}(…) runs what it is given in a microtask, before the page renders again — part of this run: a value that comes from a promise is an async equation, `x = await load(…)` (R-1), not a reaction in an effect")).unwrap_or_default(),
+                    w.given.as_ref().map(|(g, s, i)| self.later_hint(g, *s, *i)).unwrap_or_default()
                 )
             };
             // (on the apply's statement that makes the write)
@@ -6417,7 +6427,7 @@ impl<'a> Checker<'a> {
         if how.is_empty() { format!(" through {call}") } else { format!("{how} → {call}") }
     }
     fn rw_push(w: &mut RunWrites<'a>, t: SId, path: Vec<String>, konst: Option<String>, refresh: bool, at: &RwAt<'a>, how: Option<String>) {
-        w.out.push(EffWrite { t, st: at.st, how: how.unwrap_or_else(|| at.how.clone()), path, konst, refresh, cleanup: at.cleanup, given: at.given.clone() });
+        w.out.push(EffWrite { t, st: at.st, how: how.unwrap_or_else(|| at.how.clone()), path, konst, refresh, cleanup: at.cleanup, given: at.given.clone(), micro: at.micro.clone() });
     }
     fn rw_stmts(&self, w: &mut RunWrites<'a>, ss: &'a [Stmt], scope: EId, locals0: &RwLocals<'a>, top: Option<&RwAt<'a>>, apply: bool) {
         let locals: RwLocals<'a> = std::rc::Rc::new(RefCell::new(locals0.borrow().clone()));
@@ -6431,7 +6441,7 @@ impl<'a> Checker<'a> {
         for st in ss {
             let at: RwAt<'a> = match top {
                 Some(t) => RwAt { lazy: false, ..t.clone() },
-                None => RwAt { st, how: String::new(), cleanup: false, lazy: false, given: None },
+                None => RwAt { st, how: String::new(), cleanup: false, lazy: false, given: None, micro: None },
             };
             match &st.k {
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
@@ -6575,7 +6585,7 @@ impl<'a> Checker<'a> {
     fn rw_answered(&self, w: &mut RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>, at: &RwAt<'a>) {
         match &e.k {
             ExprKind::Fn { .. } => self.rw_run(w, e, scope, locals, &RwAt { cleanup: true, lazy: false, ..at.clone() }, "its cleanup"),
-            ExprKind::Id(n) => self.rw_named(w, n, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, "its cleanup"), cleanup: true, lazy: false, given: at.given.clone() }, false),
+            ExprKind::Id(n) => self.rw_named(w, n, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, "its cleanup"), cleanup: true, lazy: false, given: at.given.clone(), micro: at.micro.clone() }, false),
             ExprKind::If { c, t, f } => {
                 self.rw_val(w, c, scope, locals, at);
                 self.rw_answered(w, t, scope, locals, at);
@@ -6604,7 +6614,7 @@ impl<'a> Checker<'a> {
             m.insert(p.clone(), None);
         }
         let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(m));
-        let inner = RwAt { st: at.st, how: Self::rw_via(&at.how, call), cleanup: at.cleanup, lazy: at.lazy, given: at.given.clone() };
+        let inner = RwAt { st: at.st, how: Self::rw_via(&at.how, call), cleanup: at.cleanup, lazy: at.lazy, given: at.given.clone(), micro: at.micro.clone() };
         match stmts {
             Some(ss) => self.rw_stmts(w, ss, scope, &l, Some(&inner), false),
             None => self.rw_val(w, body, scope, &l, &inner),
@@ -6633,7 +6643,7 @@ impl<'a> Checker<'a> {
             if let (Some(Decl::Action { params, body, .. }), Some(denv)) = (sy.action_decl, sy.decl_env) {
                 w.followed.insert(BusyKey::Sym(s));
                 let l: RwLocals<'a> = std::rc::Rc::new(RefCell::new(params.iter().map(|p| (p.clone(), None)).collect()));
-                self.rw_stmts(w, body, denv, &l, Some(&RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("{name}(…)")), cleanup: at.cleanup, lazy: false, given: at.given.clone() }), false);
+                self.rw_stmts(w, body, denv, &l, Some(&RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("{name}(…)")), cleanup: at.cleanup, lazy: false, given: at.given.clone(), micro: at.micro.clone() }), false);
                 return;
             }
         }
@@ -6641,25 +6651,31 @@ impl<'a> Checker<'a> {
             if let Some((v, venv)) = sy.val {
                 w.followed.insert(BusyKey::Sym(s));
                 let how = Self::rw_via(&at.how, &if callee { format!("{name}()") } else { name.to_string() });
-                self.rw_val(w, v, venv, &Default::default(), &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given: at.given.clone() });
+                self.rw_val(w, v, venv, &Default::default(), &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given: at.given.clone(), micro: at.micro.clone() });
             }
         }
     }
     /// C-3 (2026-11-30, the fourth review's N4-4): the way through, where the loop was counted through a callback given to a
     /// JS fn that no declaration says calls it later — the word, and where it is written for this import.
     /// `ref/src/check.ts` `laterHint`.
-    fn later_hint(&self, n: &str, s: SId) -> String {
+    fn later_hint(&self, n: &str, s: SId, i: usize) -> String {
         let own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
-        let head = format!(". If {n}(…) calls it later (a timer, a listener), that parameter is `handler` (09 MO-10g)");
+        // (2026-12-01, the fifth review's N5-3, N5-5) a microtask is not "later": what follows an `await`, a promise's reaction
+        // and queueMicrotask run before the page renders again; and the row offered is the parameter as the declaration writes it
+        let head = format!(". If {n}(…) calls it in a later task — a timer, a listener, a frame; not in a promise's reaction or after an `await`, which run before the page renders again — that parameter is `handler` (09 MO-10g)");
         let sy = &self.syms[s];
+        let p = sy.row_params.get(i);
         if let Some(from) = &sy.undeclared {
             let out = if from.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(from, "")) } else { format!("rx-types/{from}.d.rx") };
-            return format!("{head}: {from} has no declaration — `npx rx-declare {from} --out {out}` proves the word from the code (09 MO-8v), or write its row there, `export fn {n}(…, f: handler () => void)`{own}");
+            return format!("{head}: {from} has no declaration — `npx rx-declare {from} --out {out}` proves the word from the code (09 MO-8v); where it cannot, mark that parameter in the row it writes{own}");
         }
         if let Some(g) = &sy.generated {
-            return format!("{head}, which the draft of {g} could not prove: say so over the draft, in an `extend fn {n}(…)` row of rx-types/{g}.d.rx (09 MO-8y){own}");
+            return format!("{head}, which the draft of {g} could not prove: say so over the draft, in rx-types/{g}.d.rx, `extend fn {n}({}: handler)` (09 MO-8y){own}", p.map_or("…", |p| p.0.as_str()));
         }
-        format!("{head}: its declaration says so, `f: handler () => void`{own}")
+        match p {
+            Some((name, Some(ty))) => format!("{head}: its declaration says so, `{name}: handler {ty}` in {n}'s row{own}"),
+            _ => format!("{head}: its declaration says so, the parameter written `handler`{own}"),
+        }
     }
     /// The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of an
     /// options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `Settles`
@@ -6902,8 +6918,13 @@ impl<'a> Checker<'a> {
                     let x = origins::unspread(a);
                     match self.rw_later(w, f, args, scope, locals, i) {
                         RwWhen::Later => self.rw_val(w, x, scope, locals, &RwAt { lazy: true, ..now.clone() }),
-                        RwWhen::NowBecause(why) => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &why), cleanup: at.cleanup, lazy: false, given: at.given.clone() }),
-                        RwWhen::Settles => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false, given: at.given.clone() }),
+                        RwWhen::NowBecause(why) => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &why), cleanup: at.cleanup, lazy: false, given: at.given.clone(), micro: at.micro.clone() }),
+                        // (a microtask of the platform's — a promise's reaction, queueMicrotask, a MutationObserver — not Solid's onSettled)
+                        RwWhen::Settles => {
+                            let solid = matches!(&f.k, ExprKind::Id(n) if !locals.borrow().contains_key(n) && self.lookup(scope, n).is_none() && matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)));
+                            let micro = at.micro.clone().or_else(|| (!solid).then(|| show(f)));
+                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false, given: at.given.clone(), micro })
+                        }
                         RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
                             let ExprKind::Rec(fs) = &x.k else { unreachable!() };
                             for fl in fs {
@@ -6918,10 +6939,10 @@ impl<'a> Checker<'a> {
                             // a function given to a JS fn no declaration says calls it later counts as called (default-deny):
                             // the import is what the message names as the way through (N4-4)
                             let given = at.given.clone().or_else(|| match &f.k {
-                                ExprKind::Id(n) if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) && !locals.borrow().contains_key(n) => self.lookup(scope, n).filter(|&s| self.syms[s].kind == SymKind::Import && !self.syms[s].standin).map(|s| (n.clone(), s)),
+                                ExprKind::Id(n) if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) && !locals.borrow().contains_key(n) => self.lookup(scope, n).filter(|&s| self.syms[s].kind == SymKind::Import && !self.syms[s].standin).map(|s| (n.clone(), s, i)),
                                 _ => None,
                             });
-                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given });
+                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given, micro: at.micro.clone() });
                         }
                     }
                 }

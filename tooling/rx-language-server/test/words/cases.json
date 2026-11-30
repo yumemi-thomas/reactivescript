@@ -344,7 +344,7 @@
 {"id":"infer/handler/boundAndCalled","word":"handler","ok":false,"code":"export function boundAndCalled(cb) { const f = cb.bind(null, 1); f(); }","index":0},
 {"id":"infer/handler/listener","word":"handler","ok":true,"code":"export function listener(el, cb) { el.addEventListener(\"click\", cb); return () => el.removeEventListener(\"click\", cb); }","index":1,"lost":"not a form that is listed"},
 {"id":"infer/handler/timer","word":"handler","ok":true,"code":"export function timer(cb, ms) { const id = setTimeout(() => cb(ms), ms); return () => clearTimeout(id); }","index":0},
-{"id":"infer/handler/afterAwait","word":"handler","ok":true,"code":"export async function afterAwait(cb) { await new Promise(r => setTimeout(r, 1)); cb(); }","index":0},
+{"id":"infer/handler/afterAwait","word":"handler","ok":false,"code":"export async function afterAwait(cb) { await new Promise(r => setTimeout(r, 1)); cb(); }","index":0},
 {"id":"infer/handler/inThen","word":"handler","ok":true,"code":"export function inThen(p, cb) { return p.then(v => cb(v)); }","index":1,"lost":"not a form that is listed"},
 {"id":"infer/handler/observer","word":"handler","ok":true,"code":"export function observer(el, cb) { const o = new ResizeObserver(entries => cb(entries[0])); o.observe(el); return () => o.disconnect(); }","index":1},
 {"id":"infer/handler/debounced","word":"handler","ok":true,"code":"export function debounced(cb, ms) { let id; return (...args) => { clearTimeout(id); id = setTimeout(() => cb(...args), ms); }; }","index":0},

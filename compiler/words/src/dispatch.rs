@@ -92,12 +92,12 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         let scan = self.scan();
         match scan.sends.iter().find(|p| meets(p.sends, events)) {
             None => Ok(()),
-            Some(p) => Err(Why { why: format!("it listens, and the package's code may send what it listens to while a call runs: {}", p.what), module: p.module, at: p.at.start }),
+            Some(p) => Err(Why { why: format!("it listens, and the package's code may send what it listens to while a call runs: {}", p.what), module: p.module, at: p.at.start, micro: false }),
         }
     }
     /// That nothing the package loads puts its own in the place of what runs a callback later.
     pub fn unpatched(&self) -> Result<(), Why> {
-        match &self.scan().writes { None => Ok(()), Some(p) => Err(Why { why: format!("what the package loads may replace a part of the platform: {}", p.what), module: p.module, at: p.at.start }) }
+        match &self.scan().writes { None => Ok(()), Some(p) => Err(Why { why: format!("what the package loads may replace a part of the platform: {}", p.what), module: p.module, at: p.at.start, micro: false }) }
     }
     pub fn scan(&self) -> std::rc::Rc<Scan> {
         let key = (self.hi, self.entry);
