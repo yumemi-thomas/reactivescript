@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Re-check 8's fresh sample: a library's class, a key map, and a fix that works when pasted** (spec/10 SV-7a; 09 MO-8k,
+MO-8z, MO-10g; 99)
+
+- **Added: `new C(…)` of a class an import gives** is a call of its constructor, under its row's words (it was
+  `UNBOUND`, and the way through a one-line factory in a `.js` module). A class's row is `export class C(…)`, with a fn's
+  words; `rx-declare` drafts it, and `extend class C …` adds to it.
+- **Added: a word on an index signature** — `{ [key: string]: handler (e: KeyboardEvent) => void }` — is every field's
+  the record does not name; a record after a named type (`T & { … }`) is read for its words.
+- **Fixed: a package whose `exports` hides its types** (tinykeys) is typed by the project's declaration, and drafted
+  from its `types` file.
+- **Changed: messages print a fix that works when pasted** — the import as written with `pure`, the row by its name,
+  kind and file, the words of an existing `extend` row, the factory's module and row; `compiler/test/pasted.mjs`
+  holds every code that prints one to a case (6 codes had one, 39 do), and lists the rest with why.
+- **Fixed: the editor and rx-tsc** said "regular expression" for `xs.map((x) => <li/>)`, where `rxc` printed
+  `MARKUP_AS_EXPRESSION` and its `{for …}`.
+
 **The second review's library-seam findings: words over a draft, callbacks by their resolved type, a selective note**
 (spec/09 MO-8y, MO-10g, MO-10m; 04 R-8; 07 §5; README)
 

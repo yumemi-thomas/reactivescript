@@ -5386,7 +5386,7 @@ impl<'a> Checker<'a> {
                     if x.instance(generated.is_some(), *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
-                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, crate::dts::js_str(from)));
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
                         s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None, opt: false }).collect());
@@ -5419,7 +5419,7 @@ impl<'a> Checker<'a> {
                     }
                     let xpure = &(*xpure || stated == Some(true));
                     if *pure && !xpure {
-                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, crate::dts::js_str(from)));
+                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
                     }
                     if let Some(sd) = side {
                         if generated.is_none() && *xside != Some(*sd) {
@@ -9610,11 +9610,11 @@ impl<'a> Checker<'a> {
         let Some((name, alias, from)) = y.import_as.clone() else { return String::new() };
         let kind = if y.ctor_row || made { "class" } else { "fn" };
         let imp = if name == "default" {
-            format!("import pure {alias} from {}", crate::dts::js_str(&from))
+            format!("import pure {alias} from {}", serde_json::to_string(&from).unwrap_or_default())
         } else if name == alias {
-            format!("import pure {{ {name} }} from {}", crate::dts::js_str(&from))
+            format!("import pure {{ {name} }} from {}", serde_json::to_string(&from).unwrap_or_default())
         } else {
-            format!("import pure {{ {name} as {alias} }} from {}", crate::dts::js_str(&from))
+            format!("import pure {{ {name} as {alias} }} from {}", serde_json::to_string(&from).unwrap_or_default())
         };
         let at_import = if name == "default" { format!("`{imp}`, in place of its import") } else { format!("`{imp}`, with {alias} taken out of the import that names it") };
         let bound = self.bound_calls.get(&call);

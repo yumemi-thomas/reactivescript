@@ -1251,7 +1251,10 @@ function draft(T, spec, from, how) {
     const isRest = p => !!p?.valueDeclaration && ts.isParameter(p.valueDeclaration) && !!p.valueDeclaration.dotDotDotToken;
     const generic = !!sig.getTypeParameters()?.length;   // MO-8d: what ranges over type parameters is loosened (TY-6 checks the rest)
     // MO-8m: the row's own type parameters, as the library declares them, so a type that ranges over them is written
-    const tps = mode.generics && generic ? typeParams(ts, checker, sig.getTypeParameters().map(q => q.symbol)) : "";
+    // (SV-7a: a class's construct signature carries the class's type parameters; the constructor's annotations name the
+    // class declaration's own, which are the ones a row's types are written in — `path?: TFilePath`, not its bound)
+    const ownTps = ctor ? (sym.declarations ?? []).flatMap(d => d.typeParameters ?? []).map(p => checker.getSymbolAtLocation(p.name)).filter(Boolean) : [];
+    const tps = mode.generics && generic ? typeParams(ts, checker, ownTps.length === sig.getTypeParameters().length ? ownTps : sig.getTypeParameters().map(q => q.symbol)) : "";
     // a part the draft cannot name is said by its place in the library's own signature — where it has one signature
     // (beside type parameters the place is the signature at its bounds: TypeScript says below whether the row holds)
     // MO-8q: beside the row's own type parameters the place is the signature *at* them — `typeof import("kit").f<T, U>`
@@ -1315,6 +1318,14 @@ function draft(T, spec, from, how) {
     }
     // SV-7a: a class's row — its constructor's parameters, and its instance where the row answers (TypeScript's
     // `ConstructorParameters` and `InstanceType` where a part is said by its place); no statics: a class is no namespace
+    // …and a class whose row would hold an `any` (the draft's own, MO-8q, or one TypeScript prints in the instance's type),
+    // or whose constructor's parameters are written
+    // in the class's own type parameters (`path?: TFilePath`) by
+    // its place alone: written out, a parameter is read at its bound where the draft is made (`never`, where the app
+    // augments the type it ranges over: TanStack Router's FileRoutesByPath), and TY-6 refuses the row in the app
+    const tpNames = ctor ? (sym.declarations ?? []).flatMap(d => d.typeParameters ?? []).map(p => p.name.text) : [];
+    const ctorParams = ctor ? (sym.declarations ?? []).flatMap(d => (d.members ?? []).filter(m => m.kind === ts.SyntaxKind.Constructor)).flatMap(c => c.parameters ?? []) : [];
+    if (ctor && (/\bany\b/.test(fnRows.join("\n")) || (tpNames.length && ctorParams.some(p => p.type && tpNames.some(n => new RegExp(`\\b${n.replace(/\$/g, "\\$")}\\b`).test(p.type.getText?.() ?? "")))))) fnRows = [`export fn ${name}(...args: ConstructorParameters<typeof import(${real}).${name}>): InstanceType<typeof import(${real}).${name}>`];
     if (ctor) fnRows = fnRows.map(r => r.replace(/^export fn /, "export class ").replace(/\bParameters<(typeof import\()/g, "ConstructorParameters<$1").replace(/\bReturnType<(typeof import\()/g, "InstanceType<$1"));
     for (const t of todos) lines.push(`// TODO ${name}: ${JSON.stringify(t)}`);   // (what questions.js may ask about the row)
     lines.push(...fnRows);

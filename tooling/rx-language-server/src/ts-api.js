@@ -43,6 +43,9 @@ function hiddenTypes(spec, from) {
     if (require("node:fs").existsSync(f)) {
       let j; try { j = JSON.parse(require("node:fs").readFileSync(f, "utf8")); } catch { return undefined; }
       if (j.exports === undefined || j.exports === null || /"types"\s*:/.test(JSON.stringify(j.exports))) return undefined;
+      // (a declaration beside a module `exports` names is what TypeScript reads for it: those are the package's types)
+      const targets = []; const walk = x => { if (typeof x === "string") targets.push(x); else if (x && typeof x === "object") for (const v of Object.values(x)) walk(v); }; walk(j.exports);
+      if (targets.some(t => /\.[cm]?js$/.test(t) && require("node:fs").existsSync(path.join(at, t.replace(/\.([cm]?)js$/, ".d.$1ts"))))) return undefined;
       const t = j.types ?? j.typings; if (typeof t !== "string") return undefined;
       const file = path.join(at, t);
       return require("node:fs").existsSync(file) ? file : undefined;

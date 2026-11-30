@@ -1893,7 +1893,8 @@ value as a prop, provide it in a context, or import it. Of JavaScript's globals,
 `Number`, `String`, `Boolean`, `JSON`, `Array.isArray`/`from`/`of`, `Object.keys` and its other reading statics,
 `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `Date` and `console` — the clock, `Math.random` and `console` only in a
 handler or an action. Anything else (`document`, `setTimeout`, `Object.assign`, `new Map()`) is exported from a `.js`
-module and imported.
+module and imported. A class an import gives is constructed as it is, `new Chart(el, config)`: its constructor is called
+under its row's words, as a fn is (io unless a row or `import pure` says otherwise; 10 SV-7a).
 
 ```rx before
 export default component App() {

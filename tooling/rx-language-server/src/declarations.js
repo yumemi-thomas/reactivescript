@@ -81,11 +81,18 @@ function hasOwnTypes(root, pkg) {
     if (real.existsSync(f)) {
       if (ownTypes.has(f)) return ownTypes.get(f);
       let has = false;
-      try { const j = JSON.parse(real.readFileSync.call(fs, f, "utf8")); has = j.exports !== undefined && j.exports !== null ? /"types"\s*:/.test(JSON.stringify(j.exports)) : !!(j.types || j.typings || real.existsSync(path.join(at, "index.d.ts"))); } catch { /* unreadable: no types */ }
+      try { const j = JSON.parse(real.readFileSync.call(fs, f, "utf8")); has = j.exports !== undefined && j.exports !== null ? /"types"\s*:/.test(JSON.stringify(j.exports)) || besideTargets(at, j.exports) : !!(j.types || j.typings || real.existsSync(path.join(at, "index.d.ts"))); } catch { /* unreadable: no types */ }
       ownTypes.set(f, has); return has;
     }
     if (path.dirname(dir) === dir) return false;
   }
+}
+/** Whether a module `exports` names has a declaration beside it (`./dist/x.js` and `./dist/x.d.ts`, `.mjs` and `.d.mts`),
+ *  which TypeScript reads for it where no condition says `types`. */
+function besideTargets(at, exports) {
+  const targets = []; const walk = x => { if (typeof x === "string") targets.push(x); else if (x && typeof x === "object") for (const v of Object.values(x)) walk(v); };
+  walk(exports);
+  return targets.some(t => /\.[cm]?js$/.test(t) && real.existsSync(path.join(at, t.replace(/\.([cm]?)js$/, ".d.$1ts"))));
 }
 /** MO-8k, as the crate's `declaration_for` looks (the package's own .d.rx is TY-4b's case beside its file): the project's
  *  `rx-types/<spec>.d.rx` in `root` or above, up to the project's folder, a shared `node_modules/@rx-types/…`, a generated `node_modules/.rx-types/…`. */

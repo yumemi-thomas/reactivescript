@@ -9,6 +9,9 @@
 //              `.tags.push("x")`; a few rows through every mutating method; a closure or a fn that changes its parameter
 //   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (51 ways to call one)
 //   alias      a row put under a second path of the state (R again), read by one path and written by the other
+//   construct  (10 SV-7a, 2026-12-03) `new C(…)` of a class an import gives, as a call of its constructor: refused where io
+//              reaches reactive scope (an equation, the view, a fn), accepted where a row or the place allows it
+//   keyed      (09 MO-10g, 2026-12-03) a callback in a key map, under a row's index signature with the word and without
 //   lend       (09 MO-10i, 2026-12-01, the fifth review's N5-1) a value that holds the state (R and W again, and a list or
 //              a record around one) handed to a JS fn and to a JavaScript object's method: both emitters must lend it
 //              (`__rt.lent`/`__rt.lentOn`, its kind not "-"), and give what holds none as it is
@@ -483,6 +486,63 @@ putCallee("context", "accept", callee([], "log(0)").replace(app, `context svc: (
 // (controls: the program's own functions in the same places, given the state as it is)
 for (const [name, pre, stmt] of [["closure-map", [], "log(todos.map((t) => t.id))"], ["equation-map", [], "log(todos.map(fmt))"], ["local-forEach", ["let f = (t: Row) => { log(t.id) }"], "todos.forEach(f)"], ["local-alias", ["let g = (x: Row[]) => len(x)"], "log(g(todos))"], ["choice", [], "log((flag ? (x: Row[]) => 1 : (x: Row[]) => 2)(todos))"], ["closure-to-closure", ["let h = (f: (x: Row[]) => void) => { f(todos) }"], "h((x: Row[]) => { log(len(x)) })"]] as [string, string[], string][])
   putCallee(name, "accept", callee(pre, stmt));
+
+// ---------------------------------------------------------------- construct (10 SV-7a, 2026-12-03, re-check 8's R8-1)
+// `new C(…)` of a class a JavaScript import gives is a call of its constructor, under its row's words: io where nothing
+// says otherwise — refused where the view computes, made where an apply block, a handler or an action runs — and read as
+// a fn's call is. (On 724895a6 every `new` of an import was UNBOUND: the accepted half fails there, the positive control.)
+const KIT = {
+  "/s/kit.js": "export class Index { constructor(xs) { this.xs = [...xs] } find(q) { return this.xs.filter((x) => x.includes(q)) } }\nexport class Clock { constructor(ms) { this.ms = ms } }\nexport default class Def { constructor(n) { this.n = n } }\nexport const kit = { Index }\n",
+  "/s/kit.d.rx": "export class Index(xs: string[]): { find: (q: string) => string[] }\nexport pure class Clock(ms: number): { ms: number }\nexport class default(n: number): { n: number }\nexport const kit: { Index: any }\n",
+  "/s/bare.js": "export class Raw { constructor(x) { this.x = x } }\nexport default class B { constructor(x) { this.x = x } }\n",
+};
+const construct = (imp: string, body: string) => `${imp}\nexport default component App() {\n  source xs := ["apple", "pear"]\n  source n := 0\n${body}\n}\n`;
+const K = "IO_IN_REACTIVE";
+for (const [name, imp, body] of [
+  ["equation", 'import { Index } from "./kit.js"', "  idx = new Index(xs)\n  <p>{idx.find(\"p\").length}</p>"],
+  ["view", 'import { Index } from "./kit.js"', "  <p>{new Index(xs).find(\"p\").length}</p>"],
+  ["equation-default", 'import Def from "./kit.js"', "  d = new Def(n)\n  <p>{d.n}</p>"],
+  ["equation-aliased", 'import { Index as Ix } from "./kit.js"', "  idx = new Ix(xs)\n  <p>{idx.find(\"p\").length}</p>"],
+  ["undeclared", 'import { Raw } from "./bare.js"', "  r = new Raw(n)\n  <p>{r.x}</p>"],
+  ["in-record", 'import { Index } from "./kit.js"', "  o = { idx: new Index(xs) }\n  <p>{o.idx.find(\"p\").length}</p>"],
+  ["in-choice", 'import { Index } from "./kit.js"', "  idx = n > 0 ? new Index(xs) : new Index([])\n  <p>{idx.find(\"p\").length}</p>"],
+] as [string, string, string][]) put("construct", name, "refuse", K, construct(imp, body), KIT);
+// (`pure` at the import cannot lower a row that says io, MO-8b: the row's own word is the way)
+put("construct", "import-pure-over-row", "refuse", "IMPORT_ROW_MISMATCH", construct('import pure { Index } from "./kit.js"', "  idx = new Index(xs)\n  <p>{idx.find(\"p\").length}</p>"), KIT);
+put("construct", "fn-body", "refuse", "IO_IN_FN", construct('import { Index } from "./kit.js"', "  fn make(ys: string[]) => new Index(ys)\n  idx = make(xs)\n  <p>{idx.find(\"p\").length}</p>"), KIT);
+for (const [name, imp, body] of [
+  ["effect-apply", 'import { Index } from "./kit.js"', "  source hits := 0\n  effect (xs) { let idx = new Index($0); hits := idx.find(\"p\").length }\n  <p>{hits}</p>"],
+  ["handler", 'import { Index } from "./kit.js"', "  source hits := 0\n  <button onClick={() => { let idx = new Index(xs); hits := idx.find(\"p\").length }}>{hits}</button>"],
+  ["action", 'import { Index } from "./kit.js"', "  source hits := 0\n  action count() { let idx = new Index(xs); hits := idx.find(\"p\").length }\n  <button onClick={() => { count() }}>{hits}</button>"],
+  ["pure-row", 'import { Clock } from "./kit.js"', "  c = new Clock(n)\n  <p>{c.ms}</p>"],
+  ["import-pure-undeclared", 'import pure { Raw } from "./bare.js"', "  r = new Raw(n)\n  <p>{r.x}</p>"],
+  ["import-pure-default", 'import pure B from "./bare.js"', "  b = new B(n)\n  <p>{b.x}</p>"],
+  ["member-of-import", 'import { kit } from "./kit.js"', "  source hits := 0\n  <button onClick={() => { let idx = new kit.Index(xs); hits := idx.find(\"p\").length }}>{hits}</button>"],
+] as [string, string, string][]) put("construct-own", name, "accept", K, construct(imp, body), KIT);
+
+// ---------------------------------------------------------------- keyed (09 MO-10g, 2026-12-03, re-check 8's R8-2)
+// A callback in a record keyed by strings (a key map), given to a fn whose row says the index signature's word: `handler`
+// on `[k: string]` is every field's the record does not name. Without the word, or on a field the record names without
+// it, the callback is part of the run, and writing the effect's input loops (C-3). (On 724895a6 the index signature's
+// word was not read: the accepted half fails there.)
+const KEYS = {
+  "/s/keys.js": "export const bind = (map) => { const t = setTimeout(() => {}, 0); return () => clearTimeout(t) }\n",
+  "/s/keys.d.rx": "export fn bindLater(map: { [key: string]: handler (e: string) => void }): () => void\nexport fn bindNow(map: { [key: string]: (e: string) => void }): () => void\nexport fn bindNamed(map: { [key: string]: handler (e: string) => void; Escape: (e: string) => void }): () => void\nexport fn bindTyped(map: KeyMap & { [key: string]: handler (e: string) => void }): () => void\nexport type KeyMap = { [key: string]: (e: string) => void }\n",
+};
+const keyed = (call: string) => `import { bindLater, bindNow, bindNamed, bindTyped } from "./keys.js"\nexport default component App() {\n  source open := true\n  source page := "a"\n  effect (open) { if ($0) { let off = ${call}; return () => { off() } } }\n  <p>{open} {page}</p>\n}\n`;
+const E2 = "EFFECT_WRITES_OWN_SOURCE";
+for (const [name, call] of [
+  ["no-word", "bindNow({ Escape: (e: string) => { open := false } })"],
+  ["named-field-without-it", "bindNamed({ Escape: (e: string) => { open := false } })"],
+  ["no-word-local", "bindNow({ Escape: (e: string) => { open := false }, Enter: (e: string) => { page := \"b\" } })"],
+] as [string, string][]) put("keyed", name, "refuse", E2, keyed(call), KEYS);
+for (const [name, call] of [
+  ["index-signature", "bindLater({ Escape: (e: string) => { open := false } })"],
+  ["index-signature-many", "bindLater({ Escape: (e: string) => { open := false }, \"g i\": (e: string) => { page := \"b\" } })"],
+  ["named-field-other", "bindNamed({ Enter: (e: string) => { open := false } })"],
+  ["after-named-type", "bindTyped({ Escape: (e: string) => { open := false } })"],
+  ["other-source", "bindNow({ Escape: (e: string) => { page := \"b\" } })"],
+] as [string, string][]) put("keyed-own", name, "accept", E2, keyed(call), KEYS);
 
 // ---------------------------------------------------------------- run
 { const seen = new Set<string>(); for (const p of progs) { if (seen.has(p.id)) throw new Error(`spellings: two programs named ${p.id}`); seen.add(p.id); } }

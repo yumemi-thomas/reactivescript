@@ -373,9 +373,6 @@ used correctly. What a single package does, you say without one, in one of three
   // a function the view calls, handed back by a primitive (a translator's `t`): give it as a field
   import { translator, resolveTemplate } from "@solid-primitives/i18n"
   export const createI18n = locale => ({ t: translator(() => dictionaries[locale()], resolveTemplate) })
-  // a class you construct
-  import { ReactiveMap } from "@solid-primitives/map"
-  export const makeMap = initial => new ReactiveMap(initial)
   // one function that is the ref and the reading (a Wardic sensor): two names
   import { createHover } from "@wardic/solid"
   export const createHoverSensor = () => { const h = createHover(); return { ref: el => h(el), hovered: () => h() } }
@@ -383,9 +380,14 @@ used correctly. What a single package does, you say without one, in one of three
 
   ```rx
   export pure fn createI18n(ref locale: "en" | "fr"): { t: (key: string, args?: Record<string, string>) => string } instantiates
-  export pure fn makeMap<K, V>(initial?: [K, V][]): import("@solid-primitives/map").ReactiveMap<K, V> instantiates
   export pure fn createHoverSensor(): { ref: (element: Element) => void; hovered: ref boolean } instantiates
   ```
+
+  A class a library exports needs no module of your own (10 SV-7a, since 2026-12-03): `new Fuse(books, options)` is
+  a call of its constructor, read by its row as a fn's call is — `rx-declare` drafts `export class Fuse<T>(…): Fuse<T>`,
+  io until a word says otherwise, so it is made where an effect, a handler or an action runs, and in an equation it
+  takes `import pure Fuse from "fuse.js"`, `extend pure class default` over the draft, or `instantiates` for one that
+  lives with the component (`new ReactiveMap(initial)`, 09 MO-8z).
 
   `i18n.t("hello")` in the view is then a read: a function that is a *field* of a result and answers a value may be
   called anywhere, while a function a primitive hands back by itself (or as a tuple's part) is io — it is how a setter

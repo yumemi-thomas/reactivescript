@@ -35,7 +35,10 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // what follows an `await` (02 C-3 reads the word as "after this run", which that is not; the fifth review's N5-3)
 // 22: `listener(target)` / `listener(target, type)` where the only proof of `handler` is a listener added to what a
 // parameter is — later only where the caller gives one of the platform's EventTargets (02 C-3; the sixth review's N6-1)
-const FORMAT = 22;
+// 23: a class's row, `export class C(…)` (10 SV-7a, 09 MO-8z: it was a comment), by its place where its constructor's
+// parameters range over its type parameters or its row would hold an `any`; a string-keyed callback written after a named
+// type (MO-10g); a package whose `exports` hides its `types` drafted from them (MO-8k) (re-check 8, 2026-12-03)
+const FORMAT = 23;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
