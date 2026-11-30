@@ -2,7 +2,7 @@
 // Every diagnostic is an error (CN-1a). Codes keep Solid's names where one exists (CN-1b); `rule`
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
-import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing, platformMethod, platformTarget, syncDispatch } from "./names.ts";
+import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing, platformMethod, platformTarget, syncDispatch, wholeObject } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, SPANS, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
@@ -687,6 +687,27 @@ function thrownIn(ss: Stmt[], out: Expr[] = []): Expr[] {
 }
 /** Two paths meet when one is the other, holds it or is inside it. */
 function pathsMeet(a: string[], b: string[]): boolean { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return false; return true; }
+/** ST-1, R10-1: what holds a source whole (`Check.heldWhole`). */
+type Whole = { obj?: string; first?: string; record?: boolean; ty?: string };
+/** ST-1, R10-1 (2026-12-05): WRITE_TO_NON_SOURCE for a path into a source the runtime holds whole — what does the
+ *  write: a whole value written to the source (a record that begins as `null`), or a helper of JavaScript's that sets the
+ *  property (an element's, an instance's: no state of the program's), its module, its `.d.ts` and its call printed whole. */
+export function wholeWriteMsg(name: string, path: (string | Expr)[], e: Expr, w: Whole): string {
+  const ptext = path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join(""), v = show(e);
+  const last = [...path].reverse().find((p): p is string => typeof p === "string") ?? "value";
+  const fn = `set${last[0].toUpperCase()}${last.slice(1)}`.replace(/[^\w$]/g, "");
+  const vty = e.k === "lit" ? (typeof e.v === "string" ? "string" : typeof e.v === "number" ? "number" : typeof e.v === "boolean" ? "boolean" : "any") : e.k === "tpl" ? "string" : "any";
+  // (a computed key is a parameter of the helper's: `(o, k0, v) => { o.rows[k0].done = v }`)
+  const keys = path.filter((p): p is Expr => typeof p !== "string"), kps = keys.map((_, i) => `k${i}`);
+  let ki = 0; const jpath = path.map(p => typeof p === "string" ? `.${p}` : `[k${ki++}]`).join("");
+  const helper = `set in JavaScript — a helper in a \`.js\` module of the app's, \`export const ${fn} = (${["o", ...kps, "v"].join(", ")}) => { o${jpath} = v }\` in ./set.js, its types beside it in ./set.d.ts for TypeScript, \`export declare function ${fn}(${[`o: ${w.ty ?? "any"}`, ...kps.map(k => `${k}: any`), `v: ${vty}`].join(", ")}): void\`, imported, \`import { ${fn} } from "./set.js"\`, and the write called as \`${fn}(${[name, ...keys.map(show), v].join(", ")})\``;
+  const names = path.every(p => typeof p === "string") ? path as string[] : undefined;
+  const nest = (base: string, ks: string[]): string => ks.length ? `{ ...${base}, ${ks[0]}: ${nest(`${base}.${ks[0]}`, ks.slice(1))} }` : v;
+  const one = path.length === 1 && typeof path[0] !== "string" ? `\`${name} := ${name}.with(${show(path[0] as Expr)}, ${v})\`` : undefined;
+  const whole = names ? `\`${name} := ${nest(name, names)}\`` : one;
+  if (w.obj) return `${name}${ptext} := …: ${name} holds ${/^([AEIOU]|HTML|SVG|URL|RTC|IDB|MIDI)/.test(w.obj) ? "an" : "a"} ${w.obj}, which is no record and no list: the runtime keeps it whole, as a signal keeps a number (ST-1), and a path written into it is no change of ${name} — a property of an element or of a JavaScript object (a video's \`volume\`, a canvas's \`width\`, an instance's field) is no state of the program's: it is ${helper}`;
+  return `${name}${ptext} := …: ${name} begins as ${w.first}, so the runtime holds it whole, as a signal (ST-1: a source is a store, written along its paths, only when its first value is a record or a list), and a path written into it is no change it can make — ${w.record ? "" : "for a record or a list, "}${whole ? `write it whole, ${whole}` : `write it whole, a new value made from it (\`${name} := …\`)`}${w.record ? "" : `; for an element or a JavaScript object, its property is ${helper}`}`;
+}
 function pathText(p: string[]): string { return p.map(k => /^\d+$/.test(k) ? `[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? `.${k}` : `[${JSON.stringify(k)}]`).join(""); }
 /** The read path a write feeds: none when it feeds none of them. */
 function effFeeds(w: EffWrite, r: EffRead): string[] | undefined {
@@ -2766,7 +2787,7 @@ class Checker {
           case "write": case "optimistic":
             for (const p of st.target.path) if (typeof p !== "string") ex(p);
             ex(st.e);
-            if (!st.target.ctx && !locals.has(st.target.name)) { const t = scope.lookup(st.target.name); if (t) { const p = staticPath(st.target.path), k = st.k === "write" && p.whole ? konstOf(st.e) : undefined; push({ t, path: p.path, ...(k !== undefined ? { konst: k } : {}) }, at); } }
+            if (!st.target.ctx && !locals.has(st.target.name)) { const t = scope.lookup(st.target.name); if (t && !(st.target.path.length && this.heldWhole(t))) { const p = staticPath(st.target.path), k = st.k === "write" && p.whole ? konstOf(st.e) : undefined; push({ t, path: p.path, ...(k !== undefined ? { konst: k } : {}) }, at); } }
             break;
           case "refresh": if (!locals.has(st.name)) { const t = scope.lookup(st.name); if (t) push({ t, path: [], refresh: true }, at); } break;
           case "let": {
@@ -3160,6 +3181,7 @@ class Checker {
             // the state and the effect side by side: a source of an outer block has other writers (each instance of a
             // component registers with it, or reports to it), and no equation written here could stand for it
             if (t?.kind !== "source" || t.region !== env.region || own.has(t)) break;   // own: C-3 has refused it already
+            if (st.target.path.length && this.heldWhole(t)) break;   // ST-1, R10-1: refused, WRITE_TO_NON_SOURCE — no write of the source
             const names = [...new Set([...st.target.path.flatMap(p => typeof p === "string" ? [] : from(p, t)), ...from(st.e, t)])];
             if (!names.length) break;
             const stale = names.find(n => !/^\$\d+$/.test(n) && !locals.has(n) && !inputs.has(n));
@@ -5260,7 +5282,7 @@ class Checker {
   /** AC-1c, AC-1d, AC-1e over one imperative run (ref/src/infer.ts). */
   private runChecks(stmts: Stmt[], env: Env, action: boolean, bound: string[], inferred = false, opts: RunOpts = {}) {
     const line0 = this.line, at0 = this.at;
-    for (const f of runFindings(stmts, action, bound, inferred, opts)) {
+    for (const f of runFindings(stmts, action, bound, inferred, { whole: n => { const t = env.lookup(n); return !!t && !!this.heldWhole(t); }, ...opts })) {   // (ST-1, R10-1: a path into what a source holds whole is no write of it)
       this.onNode(f.sp, line0, at0);   // spec/99 *Where a diagnostic is* (2026-11-29): on the read, the write or the call it is about, on its line
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
       if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
@@ -5366,6 +5388,8 @@ class Checker {
           else {
             target = this.resolve(s.target.name, env, ctx);
             if (!target && (lang(env, s.target.name) === "fn" || lang(env, s.target.name) === "log")) this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is a function of the language: only sources are written — declare a source of another name, \`source ${s.target.name}2 := …\``);   // ref/mutants F11: the compilers refused it (`len is not a source`), the checker said nothing
+            { const whole = target && s.target.path.length ? this.heldWhole(target) : undefined;   // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
+              if (whole) { this.err("WRITE_TO_NON_SOURCE", "ST-1", wholeWriteMsg(s.target.name, s.target.path, s.e, whole)); s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break; } }
             if (target?.kind === "source") { let ws = this.srcWrites.get(target); if (!ws) this.srcWrites.set(target, (ws = [])); ws.push({ path: s.target.path, e: s.e, env, line: this.line }); }   // R-io-3f
             if (ctx.inAction && s.k === "write" && target?.kind === "source") this.actionWritten.add(target);   // R-11: an action holds its writes until its body returns
             if (target?.jsDraft && s.k === "write" && s.target.path.length) {                  // MO-10i: a path of a library's draft: the library's write, not a source's
@@ -5464,6 +5488,29 @@ class Checker {
    *  its type or its first value, which TypeScript then holds every write to (a primitive holds nothing a source holds, so
    *  no reading of what it holds — MUTATION_IN_PLACE's, a draft's — has to follow it); and it is written its new value,
    *  not an updater (W-6 is a source's). The crate's `local_write`. */
+  /** ST-1, R10-1 (2026-12-05, the tenth re-check): a source the runtime holds whole — a signal, not a store, whose path
+   *  writer throws ("a path write to an atomic source"): its written type names an element, another object of the
+   *  platform's, a value JavaScript makes with methods of its own or a class a row declares (`wholeObject`); or, for
+   *  `source x := e`, its first value is no record and no list — `null`, a number, a string, `new C(…)` — which is what the
+   *  runtime decides it by (`plainData`, ST-1). `undefined` where neither says so: a call's answer, a name's value, a
+   *  record or a list. */
+  heldWhole(t: Sym): Whole | undefined {
+    if (t.kind !== "source" || t.jsDraft || t.imported || !t.made) return undefined;
+    const { e, ty, env } = t.made;
+    const cls = (n: string) => { const s = env.lookup(n); return !!s && this.jsImports.has(s) && !!s.ctorRow; };
+    const clsFrom = (n: string) => { const s = env.lookup(n); return s?.importAs ? `import(${JSON.stringify(s.importAs.from)}).${s.importAs.name}` : n; };
+    const obj = ty ? wholeObject(ty, cls) : undefined;
+    const bare = ty ? tyMembers(ty, true).join(" | ") : undefined;
+    if (obj) return { obj, ty: cls(obj) ? bare!.replace(new RegExp(`\\b${obj.replace(/\$/g, "\\$")}\\b`), clsFrom(obj)) : bare! };
+    if (t.question) return undefined;
+    if (e.k === "call" && e.make && e.f.k === "id") return { obj: e.f.name, ty: cls(e.f.name) ? clsFrom(e.f.name) : e.f.name };
+    const first = e.k === "lit" ? (e.v === null ? "null" : e.v === undefined ? "undefined" : typeof e.v === "string" ? "a string" : typeof e.v === "number" || typeof e.v === "bigint" ? "a number" : typeof e.v === "boolean" ? "a boolean" : "a regular expression")
+      : e.k === "id" && e.name === "undefined" ? "undefined" : e.k === "tpl" ? "a string" : e.k === "un" || (e.k === "bin" && !["&&", "||", "??"].includes(e.op)) ? "a number or a boolean" : undefined;
+    if (!first) return undefined;
+    const ms = bare ? splitTop(bare, "|").map(x => x.trim()) : [];
+    const recordish = (m: string) => m.startsWith("{") || /\[\]$/.test(m) || /^(Readonly)?Array</.test(m) || /^(Record|Partial|Required|Readonly|Pick|Omit)</.test(m) || (/^[A-Za-z_$][\w$]*$/.test(m) && /^\s*(\{|[\s\S]*\[\]\s*$)/.test(this.types.get(m) ?? ""));
+    return { first, ...(ms.length && ms.every(recordish) ? { record: true } : {}), ...(bare ? { ty: bare } : {}) };
+  }
   private localWrite(s: Extract<Stmt, { k: "write" }>, t: Sym, env: Env, ctx: Ctx) {
     const n = s.target.name;
     if (t.letOf!.fn !== (this.fnStack[this.fnStack.length - 1] ?? 0)) this.err("WRITE_TO_NON_SOURCE", "W-1c", `${n} is a local of the block around this closure: a local is written by its own block's statements — a loop's body, an \`if\`'s arm — and not from a closure made there, which may run after the block has ended (\`for (const x of xs) { ${n} := … }\` in the block writes it)`);

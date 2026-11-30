@@ -1987,14 +1987,26 @@ impl<'p> Gen<'p> {
                 // R9-1 (2026-12-04, re-check 9): `x = new C(…)` over a class's row that instantiates (`export class C(…)
                 // instantiates`, SV-7a) is the constructor's call, `new`, in its owner: it was called as a function, and
                 // the mount threw "Class constructor C cannot be invoked without 'new'". `ref/compile/emit.ts` the same
-                let made = |c: E, out: Vec<E>| if *make { E::New(Box::new(c), out) } else { call(c, out) };
+                // R10-2 (2026-12-05, re-check 10): …and lent what it is given at a value parameter, as the same call in a
+                // handler or an effect is (W-1a, by origin: `peek(items)`, an equation, a record around a source) — the
+                // library kept the store's own list, and what it pushed into it later was dropped in production.
+                // `ref/compile/emit.ts` the same
+                let mut kinds = String::new();
                 let refs: Vec<bool> = fb.f.as_ref().unwrap().params.iter().map(|p| p.1).collect();
                 let mut out = vec![];
                 for (i, a) in args.iter().enumerate() {
                     if !refs.get(i).copied().unwrap_or(false) {
+                        if fb.draft_args.contains(&i) {
+                            self.raw.insert(a.id());
+                        } else {
+                            self.lent.insert(a.id(), fname.clone());
+                        }
+                        self.to_js(a);
                         out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
+                        kinds.push(self.lent_kind.get(&a.id()).copied().unwrap_or('-'));
                         continue;
                     }
+                    kinds.push('-');
                     if let ExprKind::Id(n) = &a.k {
                         if let Some(ab) = self.lookup(env, n).filter(|ab| matches!(ab.kind, Kind::Acc | Kind::Src)) {
                             out.push(id(ab.js));
@@ -2010,6 +2022,13 @@ impl<'p> Gen<'p> {
                     }
                     out.push(rtc("memo", vec![E::Null, thunk(self.expr(a, env, &reactive())?)]));
                 }
+                let kinds = kinds.trim_end_matches('-').to_string();
+                let made = |c: E, out: Vec<E>| match (*make, kinds.is_empty()) {
+                    (true, true) => E::New(Box::new(c), out),
+                    (true, false) => rtc("lentNew", [c, str(fname.clone()), str(kinds.clone())].into_iter().chain(out).collect()),
+                    (false, true) => call(c, out),
+                    (false, false) => rtc("lent", [c, str(fname.clone()), str(kinds.clone())].into_iter().chain(out).collect()),
+                };
                 // MO-11f: the component the factory hands back
                 if fb.shape == Some(FShape::Comp) {
                     return Ok(Some(vec![konst(b.js.clone(), made(id(fb.js.clone()), out))]));

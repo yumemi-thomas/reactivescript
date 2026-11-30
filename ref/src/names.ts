@@ -90,6 +90,29 @@ export function platformTarget(ty: string): boolean {
   const members = t.split("|").filter(m => m && m !== "null" && m !== "undefined");
   return members.length > 0 && members.every(m => m.split("&").some(p => named(p.replace(/^\(+/, "").replace(/\)+$/, ""))));
 }
+/** ST-1, R10-1 (2026-12-05, the tenth re-check): the name in a declared type of an object the runtime keeps whole — no
+ *  record and no list, so a source that holds it is a signal and not a store, and a path write into it throws ("a path
+ *  write to an atomic source"): an element or another object of the platform's (`HTMLVideoElement`, `Window`, an
+ *  `IntersectionObserver`), a value JavaScript makes with methods of its own (`Date`, `Map`, `Set`, `URL`, `File`, an
+ *  `Error`), or a class a declaration rows (`isClass`: a JavaScript import whose row is `export class`). Where any part of
+ *  any member of the union names one (`null` and `undefined` aside; `HTMLElement & { content: HTMLElement }`), the first
+ *  is answered; a record, a list, a type alias of the program's and a type no declaration of this module names are not. */
+const WHOLE_EXACT = new Set(["Date", "Map", "Set", "WeakMap", "WeakSet", "WeakRef", "RegExp", "Promise", "Error", "File", "Blob", "FileList", "URL", "URLSearchParams", "FormData", "Headers", "Request", "Response",
+  "AbortController", "ImageData", "ImageBitmap", "CanvasRenderingContext2D", "WebGLRenderingContext", "WebGL2RenderingContext", "DOMRect", "IntersectionObserver", "ResizeObserver", "MutationObserver", "PerformanceObserver", "Event", "CSSStyleDeclaration", "DOMTokenList", "Range", "Selection"]);
+export function wholeObject(ty: string, isClass: (name: string) => boolean = () => false): string | undefined {
+  const named = (n: string) => /^[A-Za-z0-9_$]+$/.test(n) && (PLATFORM_EXACT.has(n) || WHOLE_EXACT.has(n) || ((n.startsWith("HTML") || n.startsWith("SVG") || n.startsWith("MathML")) && n.endsWith("Element")) || ["IDB", "ServiceWorker", "MediaStream", "RTC", "TextTrack", "SpeechSynthesis", "MIDI"].some(p => n.startsWith(p)) || n.endsWith("AudioContext") || (n.endsWith("Error") && n.length > 5 && /^[A-Z]/.test(n)) || (n.endsWith("Event") && /^[A-Z]/.test(n)) || isClass(n));
+  let depth = 0, part = "";
+  const parts: string[] = [];
+  for (const c of ty) {   // the top level's members and the parts of each, split at `|` and `&`
+    if (c === "<" || c === "(" || c === "{" || c === "[") depth++;
+    else if (c === ">" || c === ")" || c === "}" || c === "]") depth--;
+    if (depth === 0 && (c === "|" || c === "&")) { parts.push(part); part = ""; continue; }
+    part += c;
+  }
+  parts.push(part);
+  for (const p of parts) { const head = /^\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\s*(?:<|$)/.exec(p.replace(/^\s*\(+/, "").replace(/\)+\s*$/, ""))?.[1]; if (head && head !== "null" && head !== "undefined" && named(head)) return head; }
+  return undefined;
+}
 /** C-3 (2026-12-01, the fifth review's N5-2): a method that dispatches an event synchronously, whatever it is called on —
  *  the listeners of those types run in the call, so a listener added in the same apply is part of the run:
  *  `dispatchEvent` and `click()` any type (an activation runs `input`, `change`, `submit` too); `abort()` an AbortSignal's

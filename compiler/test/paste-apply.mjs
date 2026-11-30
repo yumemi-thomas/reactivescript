@@ -144,7 +144,43 @@ export function appliers({ repo, ws }) {
       const xs = lines(d, m.file), last = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(last + 1, 0, imp);
       setLines(d, xs.map(l => l.replaceAll(`new ${cls}(`, `${mk}(`)), m.file);
     },
+    /** ST-1, R10-1 (2026-12-05): a property set JavaScript's way — the helper's module and its `.d.ts` (each in the file the
+     *  message names), its import, and the write the message is about (`video.volume := …`, on its line) replaced by the
+     *  call it prints */
+    setter(m, d) {
+      const js = tick(m.msg, /^export const set[\w$]* = \(/, "setter"), fn = /^export const ([\w$]+)/.exec(js)[1];
+      const dts = tick(m.msg, new RegExp(`^export declare function ${fn}\\(`), "setter's .d.ts"), imp = tick(m.msg, new RegExp(`^import \\{ ${fn} \\} from `), "setter's import"), call = tick(m.msg, new RegExp(`^${fn}\\(`), "the call");
+      const jsFile = named(m.msg, /in (\.\/[^\s`,;()]+?\.js)\b/g), dtsFile = named(m.msg, /in (\.\/[^\s`,;()]+?\.d\.ts)\b/g);
+      if (!existsSync(path.join(d, jsFile)) || !read(d, jsFile).includes(`export const ${fn} =`)) append(d, jsFile, js);
+      if (!existsSync(path.join(d, dtsFile)) || !read(d, dtsFile).includes(`function ${fn}(`)) append(d, dtsFile, dts);
+      replaceWrite(m, d, call);
+      const xs = lines(d, m.file);
+      if (!xs.some(l => l === imp)) { const last = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(last + 1, 0, imp); setLines(d, xs, m.file); }
+    },
+    /** ST-1, R10-1: the write the message is about replaced by the whole write it prints (`user := { ...user, name: v }`) */
+    whole(m, d) {
+      const name = /^([\w$]+)[.[]/.exec(m.msg)?.[1]; if (!name) throw new Error("no write named");
+      replaceWrite(m, d, tick(m.msg, new RegExp(`^${name.replace(/\$/g, "\\$")} := `), "whole write"));
+    },
   };
+  /** The write a message begins with (`a.b := …:`), on the message's line: the statement, up to where its value ends
+   *  (`;`, a closing brace or the line's end at its own depth), replaced by `by`. */
+  function replaceWrite(m, d, by) {
+    const head = /^((?:[\w$]+)(?:\.[\w$]+|\[[^\]]*\])+) := …:/.exec(m.msg)?.[1]; if (!head) throw new Error("no path write named");
+    const xs = lines(d, m.file), l = xs[m.line - 1] ?? "", at = l.indexOf(`${head} := `);
+    if (at < 0) throw new Error(`line ${m.line} has no \`${head} := \``);
+    let i = at + head.length + 4, depth = 0, q = null;
+    for (; i < l.length; i++) {
+      const c = l[i];
+      if (q) { if (c === "\\") i++; else if (c === q) q = null; continue; }
+      if (c === '"' || c === "'" || c === "`") q = c;
+      else if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c)) { if (!depth) break; depth--; }
+      else if (c === ";" && !depth) break;
+    }
+    xs[m.line - 1] = l.slice(0, at) + by + l.slice(i).replace(/^(?=\})/, " ");
+    setLines(d, xs, m.file);
+  }
 
   return { APPLY, read, write, append, lines, setLines, named, tick };
 }

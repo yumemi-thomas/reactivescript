@@ -13,7 +13,7 @@ use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_f
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
 static JS_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.[cm]?[jt]sx?$").unwrap());
-use crate::names::{builtin, builtin_member_missing, harness_reason, language, platform_method, platform_target, scalar, sync_dispatch, Lang};
+use crate::names::{builtin, builtin_member_missing, harness_reason, language, platform_method, platform_target, scalar, sync_dispatch, whole_object, Lang};
 use crate::parse::{closes, js_trim, split_top, type_words, JsDecl, Part, Shape as FShape, Words};
 use crate::signature::{Catch, CompSig, ExportSig, HostSite, Hosted, ModSig, Own, PropSig, SigParam, ViewSig, HOLD};
 use indexmap::{IndexMap, IndexSet};
@@ -2804,6 +2804,76 @@ fn row_file(declared: &str, from: &str) -> String {
 fn made_msg(x: &str) -> String {
     let n: String = x.chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
     format!("new {x}(…): `new` makes a built-in that is made so — `new Date(…)`, an observer (`new IntersectionObserver(…)`, `ResizeObserver`, `MutationObserver`, `PerformanceObserver`), `new AbortController()` — or a class a JavaScript import gives (`import {{ Chart }} from \"chart.js\"`, then `new Chart(…)`: its constructor, called, by its row's words as any call is) (10 SV-7a). {x} is neither: a class of JavaScript's own (`Map`, `URL`) or of the program's is made in a `.js` module of the app's own — `export const make{n} = (...args) => new {x}(...args)` in ./made.js, its row `export fn make{n}(...args: any[]): InstanceType<typeof {x}>` in ./made.d.rx beside it — imported, `import {{ make{n} }} from \"./made.js\"`, and called as `make{n}(…)`")
+}
+/// ST-1, R10-1: what holds a source whole (`held_whole`).
+#[derive(Clone, Debug)]
+struct Whole {
+    obj: Option<String>,
+    first: Option<String>,
+    record: bool,
+    ty: Option<String>,
+}
+/// `t` with its first word `w` (whole, not part of a longer name) replaced by `by`.
+fn replace_word(t: &str, w: &str, by: &str) -> String {
+    let id = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+    let mut from = 0;
+    while let Some(i) = t[from..].find(w).map(|i| i + from) {
+        let before = t[..i].chars().next_back();
+        let after = t[i + w.len()..].chars().next();
+        if !before.is_some_and(id) && !after.is_some_and(id) {
+            return format!("{}{by}{}", &t[..i], &t[i + w.len()..]);
+        }
+        from = i + w.len();
+    }
+    t.to_string()
+}
+/// ST-1, R10-1 (2026-12-05): WRITE_TO_NON_SOURCE for a path into a source the runtime holds whole — a whole value written
+/// to the source (a record that begins as `null`), or a helper of JavaScript's that sets the property (an element's, an
+/// instance's), its module, its `.d.ts` and its call printed whole. `ref/src/check.ts` `wholeWriteMsg`.
+fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole) -> String {
+    let ptext: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(x) => format!("[{}]", show(x)) }).collect();
+    let v = show(e);
+    let last = path.iter().rev().find_map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).unwrap_or("value");
+    let mut cs = last.chars();
+    let fname: String = format!("set{}{}", cs.next().map(|c| c.to_ascii_uppercase()).unwrap_or('V'), cs.as_str()).chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
+    let vty = match &e.k {
+        ExprKind::Lit(Lit::Str(_)) | ExprKind::Tpl(_) => "string",
+        ExprKind::Lit(Lit::Num(_)) => "number",
+        ExprKind::Lit(Lit::Bool(_)) => "boolean",
+        _ => "any",
+    };
+    // (a computed key is a parameter of the helper's: `(o, k0, v) => { o.rows[k0].done = v }`)
+    let keys: Vec<&Expr> = path.iter().filter_map(|p| match p { PathSeg::Expr(x) => Some(x), _ => None }).collect();
+    let kps: Vec<String> = (0..keys.len()).map(|i| format!("k{i}")).collect();
+    let mut ki = 0;
+    let jpath: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(_) => { ki += 1; format!("[k{}]", ki - 1) } }).collect();
+    let js_params = std::iter::once("o".to_string()).chain(kps.iter().cloned()).chain(std::iter::once("v".to_string())).collect::<Vec<_>>().join(", ");
+    let ts_params = std::iter::once(format!("o: {}", w.ty.as_deref().unwrap_or("any"))).chain(kps.iter().map(|k| format!("{k}: any"))).chain(std::iter::once(format!("v: {vty}"))).collect::<Vec<_>>().join(", ");
+    let call_args = std::iter::once(name.to_string()).chain(keys.iter().map(|k| show(k))).chain(std::iter::once(v.clone())).collect::<Vec<_>>().join(", ");
+    let helper = format!("set in JavaScript — a helper in a `.js` module of the app's, `export const {fname} = ({js_params}) => {{ o{jpath} = v }}` in ./set.js, its types beside it in ./set.d.ts for TypeScript, `export declare function {fname}({ts_params}): void`, imported, `import {{ {fname} }} from \"./set.js\"`, and the write called as `{fname}({call_args})`");
+    let names: Option<Vec<&str>> = path.iter().map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).collect();
+    fn nest(base: &str, ks: &[&str], v: &str) -> String {
+        match ks.split_first() {
+            None => v.to_string(),
+            Some((k, rest)) => format!("{{ ...{base}, {k}: {} }}", nest(&format!("{base}.{k}"), rest, v)),
+        }
+    }
+    let whole = match (&names, path) {
+        (Some(ns), _) => Some(format!("`{name} := {}`", nest(name, ns, &v))),
+        (None, [PathSeg::Expr(i)]) => Some(format!("`{name} := {name}.with({}, {v})`", show(i))),
+        _ => None,
+    };
+    if let Some(obj) = &w.obj {
+        let an = ["A", "E", "I", "O", "U", "HTML", "SVG", "URL", "RTC", "IDB", "MIDI"].iter().any(|p| obj.starts_with(p));
+        return format!("{name}{ptext} := …: {name} holds {} {obj}, which is no record and no list: the runtime keeps it whole, as a signal keeps a number (ST-1), and a path written into it is no change of {name} — a property of an element or of a JavaScript object (a video's `volume`, a canvas's `width`, an instance's field) is no state of the program's: it is {helper}", if an { "an" } else { "a" });
+    }
+    let whole_text = match whole { Some(x) => format!("write it whole, {x}"), None => format!("write it whole, a new value made from it (`{name} := …`)") };
+    format!(
+        "{name}{ptext} := …: {name} begins as {}, so the runtime holds it whole, as a signal (ST-1: a source is a store, written along its paths, only when its first value is a record or a list), and a path written into it is no change it can make — {}{whole_text}{}",
+        w.first.as_deref().unwrap_or("a value"),
+        if w.record { "" } else { "for a record or a list, " },
+        if w.record { String::new() } else { format!("; for an element or a JavaScript object, its property is {helper}") }
+    )
 }
 pub fn show(e: &Expr) -> String {
     match &e.k {
@@ -6624,7 +6694,7 @@ impl<'a> Checker<'a> {
                     }
                     self.rw_val(w, e, scope, &locals, &at);
                     if !target.is_ctx() && !locals.borrow().contains_key(&target.name) {
-                        if let Some(t) = self.lookup(scope, &target.name) {
+                        if let Some(t) = self.lookup(scope, &target.name).filter(|&t| target.path.is_empty() || self.held_whole(t).is_none()) {
                             let (path, whole) = static_path(&target.path);
                             let konst = if whole && matches!(st.k, StmtKind::Write { .. }) { konst_of(e) } else { None };
                             Self::rw_push(w, t, path, konst, false, &at, None);
@@ -7600,6 +7670,10 @@ impl<'a> Checker<'a> {
                     // of a component registers with it, or reports to it), and no equation written here could stand for it
                     // own: C-3 has refused it already
                     if self.syms[t].kind != SymKind::Source || self.syms[t].region != self.reg(env) || own.contains(&t) {
+                        continue;
+                    }
+                    // ST-1, R10-1: refused, WRITE_TO_NON_SOURCE — no write of the source
+                    if !target.path.is_empty() && self.held_whole(t).is_some() {
                         continue;
                     }
                     let mut names: IndexSet<String> = IndexSet::new();
@@ -10975,6 +11049,60 @@ impl<'a> Checker<'a> {
     /// W-1c (2026-11-29): a `let`'s first value is a primitive, as TypeScript types it: a literal (not `null`), a template, an
     /// operator that answers one (not `&&`, `||`, `??`), a function of the language that answers one, or a built-in that
     /// does. `ref/src/check.ts` `scalarInit`.
+    /// ST-1, R10-1 (2026-12-05, the tenth re-check): a source the runtime holds whole — a signal, not a store, whose path
+    /// writer throws: its written type names an element, another object of the platform's, a value JavaScript makes with
+    /// methods of its own or a class a row declares (`whole_object`); or, for `source x := e`, its first value is no record
+    /// and no list — `null`, a number, a string, `new C(…)`. `ref/src/check.ts` `heldWhole`.
+    fn held_whole(&self, t: SId) -> Option<Whole> {
+        let y = &self.syms[t];
+        if y.kind != SymKind::Source || y.js_draft || y.imported.is_some() {
+            return None;
+        }
+        let (e, env, ty) = y.made?;
+        let cls = |n: &str| self.lookup(env, n).is_some_and(|s| self.js_imports.contains(&s) && self.syms[s].ctor_row);
+        let cls_from = |n: &str| match self.lookup(env, n).and_then(|s| self.syms[s].import_as.clone()) {
+            Some((name, _, from)) => format!("import(\"{from}\").{name}"),
+            None => n.to_string(),
+        };
+        let bare = ty.map(|t| ty_members(t, true).join(" | "));
+        if let Some(obj) = ty.and_then(|t| whole_object(t, &cls)) {
+            let b = bare.unwrap_or_default();
+            let ty = if cls(&obj) { replace_word(&b, &obj, &cls_from(&obj)) } else { b };
+            return Some(Whole { obj: Some(obj), first: None, record: false, ty: Some(ty) });
+        }
+        if y.question {
+            return None;
+        }
+        if let ExprKind::Call { make: true, f, .. } = &e.k {
+            if let ExprKind::Id(n) = &f.k {
+                return Some(Whole { obj: Some(n.clone()), first: None, record: false, ty: Some(if cls(n) { cls_from(n) } else { n.clone() }) });
+            }
+        }
+        let first = match &e.k {
+            ExprKind::Lit(Lit::Null) => "null",
+            ExprKind::Lit(Lit::Undefined) => "undefined",
+            ExprKind::Lit(Lit::Str(_)) => "a string",
+            ExprKind::Lit(Lit::Num(_) | Lit::BigInt(_)) => "a number",
+            ExprKind::Lit(Lit::Bool(_)) => "a boolean",
+            ExprKind::Lit(Lit::Regex(..)) => "a regular expression",
+            ExprKind::Id(n) if n == "undefined" => "undefined",
+            ExprKind::Tpl(_) => "a string",
+            ExprKind::Un { .. } => "a number or a boolean",
+            ExprKind::Bin { op, .. } if !matches!(op.as_str(), "&&" | "||" | "??") => "a number or a boolean",
+            _ => return None,
+        };
+        let ms: Vec<String> = bare.as_deref().map(|b| split_top(b, "|").into_iter().map(|x| x.trim().to_string()).collect()).unwrap_or_default();
+        let ident = |m: &str| !m.is_empty() && m.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') && !m.chars().next().unwrap().is_ascii_digit();
+        let recordish = |m: &str| {
+            m.starts_with('{')
+                || m.ends_with("[]")
+                || m.starts_with("Array<")
+                || m.starts_with("ReadonlyArray<")
+                || ["Record<", "Partial<", "Required<", "Readonly<", "Pick<", "Omit<"].iter().any(|p| m.starts_with(p))
+                || (ident(m) && self.opts.types.get(m).is_some_and(|t| { let t = t.trim(); t.starts_with('{') || t.ends_with("[]") }))
+        };
+        Some(Whole { obj: None, first: Some(first.into()), record: !ms.is_empty() && ms.iter().all(|m| recordish(m)), ty: bare })
+    }
     fn scalar_init(&self, e: &Expr, env: EId) -> bool {
         match &e.k {
             ExprKind::Lit(l) => !matches!(l, Lit::Null | Lit::Undefined | Lit::Regex(..)),
@@ -11751,7 +11879,9 @@ impl<'a> Checker<'a> {
         let found = {
             let (is_action, stale_of, eq_deps) = self.run_scope(actions_in.unwrap_or(env));
             let scoped = actions_in.is_some();
-            run_findings(stmts, action, bound, inferred, &RunOpts { ptypes, answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None }, is_action: if scoped { Some(&is_action) } else { None }, stale_of: if scoped { Some(&stale_of) } else { None }, eq_deps: if scoped { Some(&eq_deps) } else { None } })
+            // (ST-1, R10-1: a path into what a source holds whole is no write of it)
+            let whole = |n: &str| self.lookup(env, n).is_some_and(|t| self.held_whole(t).is_some());
+            run_findings(stmts, action, bound, inferred, &RunOpts { ptypes, answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None }, is_action: if scoped { Some(&is_action) } else { None }, stale_of: if scoped { Some(&stale_of) } else { None }, eq_deps: if scoped { Some(&eq_deps) } else { None }, whole: Some(&whole) })
         };
         let (line0, at0) = (self.line, self.at);
         for f in found {
@@ -12003,6 +12133,17 @@ impl<'a> Checker<'a> {
                         if tsym.is_none() && matches!(self.lang(env, &target.name), Some(Lang::Fn | Lang::Log)) {
                             // ref/mutants F11: the compilers refused it (`len is not a source`), the checker said nothing
                             self.err("WRITE_TO_NON_SOURCE", "W-1", format!("{} is a function of the language: only sources are written — declare a source of another name, `source {}2 := …`", target.name, target.name));
+                        }
+                        // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
+                        if let Some(w) = tsym.filter(|_| !target.path.is_empty()).and_then(|t| self.held_whole(t)) {
+                            self.err("WRITE_TO_NON_SOURCE", "ST-1", whole_write_msg(&target.name, &target.path, e, &w));
+                            for p in &target.path {
+                                if let PathSeg::Expr(x) = p {
+                                    self.expr(x, env, ctx, None);
+                                }
+                            }
+                            self.expr(e, env, ctx, None);
+                            continue;
                         }
                         // R-io-3f
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {

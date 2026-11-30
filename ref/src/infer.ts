@@ -165,7 +165,9 @@ export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: strin
   /** AC-1h, AC-1d (2026-11-27): an equation of the scope: the sources it is computed from, at their paths (a plain read of it in a run is a read of them as committed) */
   eqDeps?: (name: string) => { k: string; path: string[] }[] | undefined;
   /** the summary of `staleOf`: every write computed from its own source, held or not, is collected here instead of reported */
-  collect?: string[] };
+  collect?: string[];
+  /** ST-1, R10-1 (2026-12-05): a source the runtime holds whole — a path written into it is refused (WRITE_TO_NON_SOURCE), and is no write of it */
+  whole?: (name: string) => boolean };
 type Path = string[];                                                   // keys from the source; "*" a computed key
 type Dep = { k: string; path: Path; epoch: number; thru?: string };     // AC-1e: a source read, and the awaits passed when it was read; thru: the equation it was read through
 // taint: the source reads each local's value was computed from; epoch: the awaits passed on this path (the most, after a merge)
@@ -291,6 +293,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           if (s.k === "write" && localWrite(s, sh)) { read(s.e); st.taint.set(s.target.name, [...(st.taint.get(s.target.name) ?? []), ...deps(s.e)]); break; }   // W-1c: a local written again — what it may hold now
           for (const p of s.target.path) if (typeof p !== "string") read(p);
           if (s.e.k !== "fn") read(s.e);
+          if (s.target.path.length && !s.target.ctx && !sh.has(s.target.name) && opts.whole?.(s.target.name)) break;   // ST-1, R10-1
           const k = key(s.target.name, s.target.ctx);
           const wpath = s.target.path.map(p => typeof p === "string" ? p : p.k === "lit" && typeof p.v === "string" ? p.v : "*");
           const back = s.k === "write" && s.e.k !== "fn" && deps(s.e).some(d => d.k === k && d.epoch < st.epoch && overlaps(d.path, wpath));

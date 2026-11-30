@@ -556,8 +556,13 @@ class Gen {
     const part = (r: string, p: Shape) => p === "ref" ? r : `() => ${r}`;
     if (e.k === "call" && e.f.k === "id") {
       const f = env.lookup(e.f.name); if (f?.kind !== "jfn") return null;
+      // R10-2 (2026-12-05, re-check 10): …and lent what it is given at a value parameter, as the same call in a handler or
+      // an effect is (W-1a, by origin: `peek(items)`, an equation, a record around a source) — the library kept the store's
+      // own list, and what it pushed into it later was dropped in production. compiler/src/emit.rs the same
+      const kindsAt: string[] = [];
       const args = e.args.map((a, i) => {
-        if (!f.refs![i]) return `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`;
+        if (!f.refs![i]) { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, e.f.k === "id" ? e.f.name : ""); this.toJs(a); const x = `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`; kindsAt.push(this.lentKind.get(a) ?? "-"); return x; }
+        kindsAt.push("-");
         if (a.k === "id") { const ab = env.lookup(a.name); if (ab && (ab.kind === "acc" || ab.kind === "src")) return ab.js; }
         // RG-6b, MO-10a (2026-11-23): what is written out as a constant has nothing to follow, and is the plain accessor
         // `() => "a.mp3"`. A node for it took an owner's id for no reader, and a library that reads the parameter once
@@ -568,15 +573,16 @@ class Gen {
       const r = b.inst!; const sh = f.shape!;
       // R9-1 (2026-12-04, re-check 9): `x = new C(…)` over a class's row that instantiates is the constructor's call, `new`
       // (it was called as a function: "Class constructor C cannot be invoked without 'new'"). compiler/src/emit.rs the same
-      const mk = e.make ? "new " : "";
-      if (sh === "comp") return `${pad}const ${b.js} = ${mk}${f.js}(${args.join(", ")});`;                 // MO-11f: the component the factory hands back
+      const kinds = kindsAt.join("").replace(/-+$/, ""), fname = (e.f as { name: string }).name;
+      const made = kinds ? `__rt.${e.make ? "lentNew" : "lent"}(${[f.js, JSON.stringify(fname), JSON.stringify(kinds), ...args].join(", ")})` : `${e.make ? "new " : ""}${f.js}(${args.join(", ")})`;
+      if (sh === "comp") return `${pad}const ${b.js} = ${made};`;                 // MO-11f: the component the factory hands back
       // R-f-5, MO-10f (revised 2026-11-21 after review): the result as a value whose parts are read where they are read
       // …and a result none of whose parts is an accessor is the library's own object, read as it is (2026-11-22): a field
       // read is that field's read on it, its methods are called on it, and a field its declaration leaves out is still there
       const noRef = typeof sh !== "string" && !("items" in sh ? sh.items : sh.fields.map(f => f[1])).includes("ref");
       const whole = typeof sh === "string" ? part(r, sh) : noRef ? part(r, "value") : "items" in sh ? `__rt.lazy(${r}, [${sh.items.map((_, i) => i).join(", ")}], [${sh.items.flatMap((p, i) => p === "ref" ? [i] : []).join(", ")}])` : `__rt.lazy(${r}, [${sh.fields.map(([k]) => J(k)).join(", ")}], [${sh.fields.flatMap(([k, p]) => p === "ref" ? [J(k)] : []).join(", ")}])`;
       // MO-10a: called in an owner of its own (`__rt.inst`), its arguments' nodes with it
-      return `${pad}const ${r} = __rt.inst(() => ${mk}${f.js}(${args.join(", ")}));\n${pad}const ${b.js} = ${whole};`;
+      return `${pad}const ${r} = __rt.inst(() => ${made});\n${pad}const ${b.js} = ${whole};`;
     }
     if ((e.k === "index" && e.i.k === "lit") || e.k === "member") {
       const ob = e.o.k === "id" ? env.lookup(e.o.name) : undefined; const sh = ob?.shape; if (!ob?.inst || !sh || typeof sh !== "object") return null;

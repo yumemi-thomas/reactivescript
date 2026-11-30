@@ -76,6 +76,66 @@ pub fn is_prelude(from: &str) -> bool {
 }
 pub const PRELUDE_FILES: [&str; 8] = [".js", ".ts", ".jsx", ".tsx", ".mjs", ".mts", "/index.js", "/index.ts"];
 
+/// ST-1, R10-1 (2026-12-05, the tenth re-check): the name in a declared type of an object the runtime keeps whole — no
+/// record and no list, so a source that holds it is a signal and not a store, and a path write into it throws: an element
+/// or another object of the platform's, a value JavaScript makes with methods of its own (`Date`, `Map`, `URL`, an
+/// `Error`), or a class a declaration rows (`is_class`). Where any part of any member of the union names one (`null` and
+/// `undefined` aside), the first is answered. `ref/src/names.ts` `wholeObject`.
+pub fn whole_object(ty: &str, is_class: &dyn Fn(&str) -> bool) -> Option<String> {
+    const WHOLE: &[&str] = &[
+        "Date", "Map", "Set", "WeakMap", "WeakSet", "WeakRef", "RegExp", "Promise", "Error", "File", "Blob", "FileList", "URL", "URLSearchParams", "FormData", "Headers", "Request", "Response",
+        "AbortController", "ImageData", "ImageBitmap", "CanvasRenderingContext2D", "WebGLRenderingContext", "WebGL2RenderingContext", "DOMRect", "IntersectionObserver", "ResizeObserver", "MutationObserver", "PerformanceObserver", "Event", "CSSStyleDeclaration", "DOMTokenList", "Range", "Selection",
+    ];
+    const EXACT: &[&str] = &[
+        "Window", "Document", "Node", "Element", "ShadowRoot", "DocumentFragment", "Text", "WebSocket", "Worker", "SharedWorker", "MessagePort", "BroadcastChannel", "EventSource", "MediaQueryList", "XMLHttpRequest",
+        "XMLHttpRequestUpload", "FileReader", "Notification", "Animation", "MediaRecorder", "MediaSource", "SourceBuffer", "AudioNode", "VisualViewport", "ScreenOrientation", "Screen", "PermissionStatus", "NetworkInformation",
+        "BatteryManager", "FontFaceSet", "Performance", "WakeLockSentinel", "AbortSignal", "OffscreenCanvas", "PaymentRequest", "PictureInPictureWindow", "Clipboard",
+    ];
+    let upper = |n: &str| n.chars().next().is_some_and(|c| c.is_ascii_uppercase());
+    let named = |n: &str| {
+        !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+            && (EXACT.contains(&n)
+                || WHOLE.contains(&n)
+                || ((n.starts_with("HTML") || n.starts_with("SVG") || n.starts_with("MathML")) && n.ends_with("Element"))
+                || ["IDB", "ServiceWorker", "MediaStream", "RTC", "TextTrack", "SpeechSynthesis", "MIDI"].iter().any(|p| n.starts_with(p))
+                || n.ends_with("AudioContext")
+                || (n.ends_with("Error") && n.len() > 5 && upper(n))
+                || (n.ends_with("Event") && upper(n))
+                || is_class(n))
+    };
+    let mut parts: Vec<String> = vec![];
+    let (mut depth, mut part) = (0i32, String::new());
+    for c in ty.chars() {
+        match c {
+            '<' | '(' | '{' | '[' => depth += 1,
+            '>' | ')' | '}' | ']' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && (c == '|' || c == '&') {
+            parts.push(std::mem::take(&mut part));
+            continue;
+        }
+        part.push(c);
+    }
+    parts.push(part);
+    for p in parts {
+        let p = p.trim().trim_start_matches('(').trim_end_matches(')').trim();
+        let p = p.strip_prefix("readonly ").map_or(p, |x| x.trim_start());
+        let end = p.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).unwrap_or(p.len());
+        let head = &p[..end];
+        let rest = p[end..].trim_start();
+        if head.is_empty() || head.chars().next().is_some_and(|c| c.is_ascii_digit()) || !(rest.is_empty() || rest.starts_with('<')) {
+            continue;
+        }
+        if head != "null" && head != "undefined" && named(head) {
+            return Some(head.to_string());
+        }
+    }
+    None
+}
+
+
 /// 10 SV-7a (revised 2026-11-29): JavaScript's built-ins `.rx` binds, a closed list — each the built-in's own where nothing
 /// binds the name. A member is pure (it only computes) or io (the clock, chance, the console: imperative scope only). `call`:
 /// the name called itself (`Some(true)` io); `value`: the name may stand as a value; `make`: `new Name(…)`, io with no

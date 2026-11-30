@@ -325,6 +325,9 @@ pub struct RunOpts<'o> {
     pub stale_of: Option<&'o dyn Fn(&str) -> Option<Vec<String>>>,
     /// AC-1h, AC-1d (2026-11-27): an equation of the scope: the sources it is computed from, at their paths
     pub eq_deps: Option<&'o dyn Fn(&str) -> Option<Vec<(String, Vec<String>)>>>,
+    /// ST-1, R10-1 (2026-12-05): a source the runtime holds whole — a path written into it is refused
+    /// (WRITE_TO_NON_SOURCE), and is no write of it
+    pub whole: Option<&'o dyn Fn(&str) -> bool>,
 }
 
 /// AC-1i: the first word of a body that makes its change outlive the call — an `await`, `refresh`, `affects`, a guess — in
@@ -569,6 +572,7 @@ struct Walker<'o> {
     eq_deps: Option<&'o dyn Fn(&str) -> Option<Vec<(String, Vec<String>)>>>,
     /// `own_next_writes`: every write computed from its own source, held or not, collected instead of reported
     collect: Option<Vec<String>>,
+    whole: Option<&'o dyn Fn(&str) -> bool>,
 }
 impl<'o> Walker<'o> {
     /// AC-1h: a declared action's body before an `await`, or a plain run's stretch that calls an action by name, is held;
@@ -878,6 +882,17 @@ impl<'o> Walker<'o> {
                     self.deps(e, &st, &sh, &mut d);
                     st.taint.entry(target.name.clone()).or_default().extend(d);
                 }
+                // ST-1, R10-1: a path into what a source holds whole is refused, and is no write of it
+                StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } if !target.path.is_empty() && !target.is_ctx() && !sh.contains(&target.name) && self.whole.is_some_and(|w| w(&target.name)) => {
+                    for p in &target.path {
+                        if let PathSeg::Expr(p) = p {
+                            self.read(p, &mut st, &sh, &local, depth);
+                        }
+                    }
+                    if !matches!(e.k, ExprKind::Fn { .. }) {
+                        self.read(e, &mut st, &sh, &local, depth);
+                    }
+                }
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     for p in &target.path {
                         if let PathSeg::Expr(p) = p {
@@ -996,7 +1011,7 @@ pub fn own_next_writes(stmts: &[Stmt], bound: &[String], opts: &RunOpts) -> Vec<
     run_walk(stmts, false, bound, false, opts, Some(vec![])).1.unwrap_or_default()
 }
 fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts: &RunOpts, collect: Option<Vec<String>>) -> (Vec<Finding>, Option<Vec<String>>) {
-    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), next_span: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect };
+    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), next_span: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect, whole: opts.whole };
     let sh: IndexSet<String> = bound.iter().cloned().collect();
     let mut taint: IndexMap<String, Vec<Dep>> = IndexMap::new();
     for (i, p) in bound.iter().enumerate() {
