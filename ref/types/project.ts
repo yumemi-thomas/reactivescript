@@ -245,6 +245,9 @@ class Proj {
       held(ds, false);
     }
     this.scopes.push({ src: new Set(ds.flatMap(d => d.k === "source" && this.written.has(d.name) ? [d.name] : [])), other: new Set(ds.flatMap(d => d.k === "import" ? d.names.map(n => n.alias) : d.k !== "source" && "name" in d ? [d.name as string] : [])), slots: new Set(ds.flatMap(d => (d.k === "source" || d.k === "eq") && this.held.has(d.name) ? [d.name] : [])) });
+    // N7-3 (2026-12-02, the seventh review's N3): what an equation holds of a `ref` part is known before the block's actions
+    // are written, which come before its equations — `dz.files` read in an action is its value there, as in an equation
+    for (const d of ds) if (d.k === "eq") { const x = d.e.k === "call" && d.e.f.k === "id" ? this.refFns.get(d.e.f.name) : undefined; if (x && typeof x.shape === "object") this.refParts.set(d.name, x.shape); }
     this.declsIn(ds, ind, top);   // (the block's: its view and its tail are in it too — who calls this ends it, `this.scopes.pop()`)
   }
   private declsIn(ds: Decl[], ind: string, top = false) {

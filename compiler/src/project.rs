@@ -595,6 +595,16 @@ impl<'s> Proj<'s> {
         });
         // (the block's: its view and its tail are in it too — who calls this ends it, `self.scopes.pop()`)
         self.scopes.push((src.collect(), other.collect(), slots.collect()));
+        // N7-3 (2026-12-02, the seventh review's N3): what an equation holds of a `ref` part is known before the block's
+        // actions are written, which come before its equations: `dz.files` read in an action is its value there, as in an
+        // equation or a handler (it was the accessor, and TypeScript refused what it was given to, TS2345)
+        for d in ds {
+            if let Decl::Eq { name, e, .. } = d {
+                if let Some(sh @ (crate::parse::Shape::Items(_) | crate::parse::Shape::Fields(_))) = self.ref_shape(e) {
+                    self.ref_parts.insert(name.clone(), sh);
+                }
+            }
+        }
         let mut out = vec![];
         self.decls_in(ds, top, &mut out);
         out
@@ -792,13 +802,7 @@ impl<'s> Proj<'s> {
                     let nm = t.bind(name, np);
                     let a = self.ann(ty, sp, &mut at);
                     // MO-10b: a `ref` result is read as its value
-                    let x = match &e.k {
-                        ExprKind::Call { f, .. } => match &f.k {
-                            ExprKind::Id(g) => self.ref_fns.get(g).and_then(|d| if let JsDecl::Fn { shape, .. } = d { Some(shape.clone()) } else { None }),
-                            _ => None,
-                        },
-                        _ => None,
-                    };
+                    let x = self.ref_shape(e);
                     if let Some(sh @ (crate::parse::Shape::Items(_) | crate::parse::Shape::Fields(_))) = &x {
                         self.ref_parts.insert(name.clone(), sh.clone());
                     }
@@ -844,6 +848,16 @@ impl<'s> Proj<'s> {
                 let c = t.call_helper("effect", None, vec![f]);
                 out.push(t.expr_stmt(t.gen(), c));
             }
+        }
+    }
+    /// MO-10b: the shape of what a call of a declared fn with `ref` parts answers (`makeBox()`: `{ items: ref … }`).
+    fn ref_shape(&self, e: &Expr) -> Option<crate::parse::Shape> {
+        match &e.k {
+            ExprKind::Call { f, .. } => match &f.k {
+                ExprKind::Id(g) => self.ref_fns.get(g).and_then(|d| if let JsDecl::Fn { shape, .. } = d { Some(shape.clone()) } else { None }),
+                _ => None,
+            },
+            _ => None,
         }
     }
     /// `type __w_x = typeof x`: the declared name again, onto its leaf (placed by it, a node of its own).
