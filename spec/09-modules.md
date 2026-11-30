@@ -163,6 +163,16 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   members). This is how a kit's parts are written: a module of exported
   components, applied as `<Select.Root>`, `<Select.Item>`; JavaScript
   imports the same module the same way. S-module-47.
+  *A namespace of values (2026-12-01, the sixth review's a01) — decided:
+  kept out.* `import * as v from "valibot"; v.object(…)` is idiomatic for
+  some libraries and was refused with a message that asked for a capital,
+  after which `V.object(…)` is `UNBOUND`. A namespace stays a name for
+  components and types: `import pure` is said name by name, and a
+  namespace would make it the whole module's or none. The message now
+  lists what to write, from the members the module uses: "…import what
+  this module calls by name, and call it so, `import { pipe, object,
+  string, … } from "valibot"` (`import pure { … }` for what only
+  computes)".
 - **MO-6e (A re-export; 2026-11-26).** `export { Root, Item as SelectItem }
   from "./root.rx"` makes another module's names this module's exports too,
   so a kit in several modules is one entry (`import * as Select from
@@ -958,6 +968,13 @@ export component Search(props: { start: boolean, q: string }) {
     and in both browser builds.
   - TypeScript's `readonly` is a modifier: `readonly [ref T, …]` is a tuple
     and `{ readonly width: number }` has the field `width`.
+  *A part a draft marks `io` (2026-12-01, the sixth review's N6-10, a04).*
+  `t = translator(…)`, `t("hello")` in a view was refused with "its
+  declaration says it answers nothing", which the declaration does not: a
+  generated draft marks a function a call answers `io` unless the code
+  shows it only computes (MO-8v). The message now says that, and the fix:
+  "…write translator's row in rx-types/@solid-primitives/i18n.d.rx with that
+  `io` taken out, which is read over the draft (MO-8y)".
 - **MO-10c (Where a package's declaration is).** Beside the file the import
   resolves to with the build's conditions: `dist/index.jsx` has
   `dist/index.d.rx`. No export condition is needed. A subpath matched by `*`
@@ -1615,6 +1632,10 @@ export default component App() {
   view lambda among the children, `{view header (n) { … }}`. A view lambda
   anywhere else, or naming a prop not so typed, is `VIEW_FN_MISPLACED`. An
   `.rx` component takes one by RG-4c.
+  *A typed parameter (2026-12-01, the sixth review's N6-10).* `view (r:
+  Row) { … }` was a bare "expected '}'"; it now says that a render prop's
+  parameters are names alone, typed by the component's prop (`children:
+  (r: Row) => View`), and to write `view (r) { … }`.
 - **MO-11m (A made component's properties).** `Router.paths` is a value read in
   the module that made the component, and may be exported. The component
   itself stays one, applied and never a value.

@@ -347,6 +347,18 @@ palette = (use theme).palette           // used: in any region beneath — the n
   (E-9, MO-12b's rule), whether or not its body declares: lifted, its `use`
   had no region to read above — the client took the default, the server
   the provision.
+  *A component given to an io call (2026-12-01, the sixth review's a08).*
+  A route component given to `defineRoute(…)` while that import is io
+  (its draft's default) is not followed to where the router renders it, so
+  a context provided around `<Router />` was not seen above it, and
+  `CONTEXT_NOT_FOUND` pointed at a host declaration. Where the component is
+  given to an io call the module refused in reactive scope, the message
+  names the call and the fix: "…<Login> is given to defineRoute(…) (line
+  40), which is io here: a component a call is given is followed to where
+  what it answers is rendered only through a call known to be pure — if
+  defineRoute only builds what it is given (a table of routes), `import pure
+  { defineRoute }`, the fix of its IO_IN_REACTIVE, lets the checker see what
+  is above <Login>".
 - **RG-7c (Writing through a provision) — withdrawn 2026-10-31.** A
   context is read beneath its provision; `use x := …` is
   `WRITE_TO_NON_SOURCE` (O-4) and `context x: source T` is

@@ -418,6 +418,23 @@ Function application `f(e…)` covers both language functions and FFI imports;
   passed to `createForm({ schema })`. An `.rx` `fn` may read a source, so a
   call of one is not constant; a schema that reads a source is still a
   snapshot (`examples/formisch`).
+  *A field read lazily (2026-12-01, the sixth review's N6-6, a11) —
+  decided: said, not yet written.* `useFloating({ open: open, … })` is
+  rightly a snapshot (in plain Solid `{ open: open() }` compiles and breaks
+  Escape and outside-click), and the library's documented form is a getter
+  (`get open() { return open() }`), which `.rx` cannot write: the message's
+  fix, `ref options`, makes the whole record an accessor, which TypeScript
+  refuses. Where the argument is a record written at the call whose field
+  is the state read, the message now gives the spelling that works today —
+  a helper in a `.js` module that writes the getter, its row and the call:
+  "…the getter is JavaScript's to write: … `export const withOpen = (open,
+  rest) => ({ get open() { return open() }, ...rest })`, declared `export
+  pure fn withOpen(ref open: T, rest: …): …`, and
+  `useFloating(withOpen(open, { … }))`". A word for a field the library
+  reads lazily (`options: { open: ref }`, compiled to a getter) is the
+  candidate; it is not taken in this round: generated, it needs a proof
+  from the library's code that the field is read where the value is used
+  (MO-8v), and hand-written it is a claim no run checks yet.
 
 ### W — Writes
 
@@ -426,6 +443,17 @@ Function application `f(e…)` covers both language functions and FFI imports;
   declaration (`source x := e`) it is the initializer (E-4). An equation, a `peek`, a function
   parameter, or an imperative local written with `:=` is a plain local, not a
   source.
+  *A property of an element (2026-12-01, the sixth review's N6-7, a06).*
+  `$0.playbackRate = $1` was `ASSIGNMENT`, whose message offered `:=`,
+  which is then `WRITE_TO_NON_SOURCE`. A property of an element or of a
+  JavaScript object is no state of the program's; where the target of `=`
+  is a path, `ASSIGNMENT` says so, and `WRITE_TO_NON_SOURCE` of `$n.field`
+  (an effect's input) or of a callback parameter's field too: "…it is set
+  in JavaScript — a helper in a `.js` module, called from here (`export
+  const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0,
+  r)`)". Decided: no `.rx` form sets a JavaScript object's property — a
+  write in `.rx` is one a reader is told of, which a DOM property's is
+  not.
 - **W-1c (A local written again) — 2026-11-29.** In imperative scope, `n :=
   e` where `n` is a `let` of the block (or of a block around it, in the same
   closure) writes the local: the handler's own value, no state — no reader
@@ -1014,6 +1042,19 @@ Function application `f(e…)` covers both language functions and FFI imports;
   TypeScript's, which the checker does not read: `npx rx-declare ./d.js
   --out ./d.d.rx` drafts one, with the type the module answers"; drafted
   (F3b) it is accepted and runs.
+  *A flush (2026-12-01, the sixth review's a07) — kept, and said.* An
+  offline queue sent when the connection returns, `effect (online, queue) {
+  … postOps(queue).then((n) => { queue := (q) => q.slice(n) }) }` (or the
+  same through an action that awaits), converges in plain Solid and is
+  refused: the write back of `queue` is part of the run wherever the promise
+  has settled already, and the checker cannot tell that the guard stops it.
+  Kept — a reaction that writes its own input is the loop C-3 exists for —
+  and the message now gives the spelling that runs (r6's a07, as built):
+  "…flush writes queue: call flush() from the event that changes queue (the
+  handler that adds to it) and from an effect on the other inputs,
+  `effect (online) { if ($0) { flush() } }`, not from an effect that reads
+  queue", and for the promise's reaction, the same with `action send() {
+  let r = await …; queue := … }` written out.
   *A microtask is not later (2026-12-01, the fifth review's N5-3; known
   limit R8, closed).* `handler` was MO-10g's word — no owner, called when
   its event happens — and `rx-declare` proved it of a microtask too, so a

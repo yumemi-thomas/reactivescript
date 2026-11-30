@@ -752,7 +752,9 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         return Some(("MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`".into()));
     }
     if incr || OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
-        return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state", n = name)));
+        // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
+        let el = if name.contains('.') || name.contains('[') { " — where it is a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`), it is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string() } else { String::new() };
+        return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state{el}", n = name)));
     }
     if JS_FUNCTION.is_match(line) {
         return Some(("JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`".into()));
@@ -4076,7 +4078,17 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             let n = c.bound("namespace name")?;
             if !n.starts_with(|ch: char| ch.is_ascii_uppercase()) {
                 let cap: String = n.chars().take(1).flat_map(|ch| ch.to_uppercase()).chain(n.chars().skip(1)).collect();
-                return c.fail(&format!("import * as {n}: a namespace is named with a capital, as the components it holds are applied, <{cap}.Item>"));
+                // (2026-12-01, the sixth review's a01: `import * as v from "valibot"`, `v.object(…)`) a namespace names a
+                // module's components and types, not its values: the named import to write, of what this module calls
+                let from = regex::Regex::new(r#"^\s*from\s*["']([^"']+)["']"#).unwrap().captures(&c.src[c.i..]).map(|m| m[1].to_string()).unwrap_or_else(|| "…".into());
+                let mut used: Vec<String> = vec![];
+                for m in regex::Regex::new(&format!(r"(?:^|[^\w$.]){}\.([A-Za-z_$][\w$]*)", regex::escape(&n))).unwrap().captures_iter(c.src) {
+                    if !used.contains(&m[1].to_string()) {
+                        used.push(m[1].to_string());
+                    }
+                }
+                let list = if used.is_empty() { "…".to_string() } else { used.join(", ") };
+                return c.fail(&format!("import * as {n}: a namespace names a module's components and types, applied as <{cap}.Item> and written {cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, `import {{ {list} }} from \"{from}\"` (`import pure {{ … }}` for what only computes: the word is said name by name, 09 MO-6d)"));
             }
             c.binds(n.clone());
             c.imported.insert(n.clone());
@@ -5797,6 +5809,11 @@ fn parse_control(c: &mut Cursor) -> R<Option<Markup>> {
                     }
                 }
                 c.ws(true);
+                // (2026-12-01, the sixth review's N6-10: `view (r: Row)` was a bare "expected '}'")
+                if c.starts_with(":") {
+                    let n = params.last().cloned().unwrap_or_default();
+                    return c.fail(&format!("view ({n}: …): a render prop's parameters are names alone — what each holds is what the component's prop declares (`children: ({n}: Row) => View`), and TypeScript reads it there: write `view ({n}) {{ … }}` (09 MO-11k)"));
+                }
                 if !c.eat(",") && !c.starts_with(")") {
                     ok = false;
                 }

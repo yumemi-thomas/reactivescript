@@ -1098,7 +1098,7 @@ function draft(T, spec, from, how) {
   CTX = { refs: false, scope: new Set(), T, sf, mod, spec, entry, program, resolve: T.resolve, exports: new Map() };
   HINTS = new Map();
   const shapedBy = new Map();   // an export → the parts of its result that are only shaped as accessors
-  if (!mod) throw new Error(`${spec}: no TypeScript types found from ${from}`);
+  if (!mod) throw Object.assign(new Error(`${spec}: no TypeScript types found from ${from}`), { code: "RX_NO_TYPES" });   // (2026-12-01, the sixth review's N6-10) said in one line by the command
   // the library's own file: what its rows name is resolved from here (MO-8o), not from the app's folder
   const lib = spec.startsWith(".") ? undefined : mod.declarations?.[0]?.getSourceFile().fileName;
   const out = [`// Drafted by rx-declare from ${spec}'s TypeScript types. Check every TODO, then delete it; rx-tsc checks the rest (TY-6).`];

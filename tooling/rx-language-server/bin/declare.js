@@ -101,6 +101,12 @@ if (!spec) { process.stderr.write("usage: rx-declare <module> [--out file.d.rx] 
   catch (e) {
     // a draft the crate cannot read: nothing is written, and the line and the parser's reason are the message (it was a
     // silent fall back to `any` for every row)
+    // (2026-12-01, the sixth review's N6-10) a module with no types to draft from: one line, naming the file to write
+    if (e?.code === "RX_NO_TYPES") {
+      const local = spec.startsWith(".") || spec.startsWith("/"), dts = local ? spec.replace(/\.[cm]?[jt]sx?$/, "") + ".d.ts" : undefined;
+      process.stderr.write(`rx-declare: ${spec}: no TypeScript types to draft from — ${local ? `write ${dts} beside it (what each export takes and answers; \`tsc --declaration --allowJs --emitDeclarationOnly ${spec}\` writes a first one from the code)` : `the package ships none: install its @types package, or write its .d.rx by hand`}, then run rx-declare again\n`);
+      process.exit(1);
+    }
     if (e?.code !== "RX_DRAFT_UNREADABLE") throw e;
     process.stderr.write(`rx-declare: ${e.message}\n`); process.exit(1);
   }

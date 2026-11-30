@@ -113,13 +113,19 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   // (2026-11-30, the fourth review's N4-8) in one order whatever order the modules were analysed in — the engines, and two
   // runs of one, filled the cache in different orders: by file, then position, code and message (`byPlace`)
   crateDiags = [...crateDiags].sort((a, b) => cmp(path.relative(process.cwd(), a.file), path.relative(process.cwd(), b.file))).map(x => ({ ...x, diagnostics: [...x.diagnostics].sort(byPlace) }));
+  const saidOnce = new Set();
   for (const { file, diagnostics } of crateDiags) {
     for (const d of diagnostics) {
+      // (a declaration two modules import, refused: said once, at it)
+      const key = `${path.resolve(d.file ?? file)}\0${where(d)}\0${d.code}\0${d.message}`; if (d.file && saidOnce.has(key)) continue; saidOnce.add(key);
       errors++;
       codes.add(d.code);
-      process.stdout.write(`${path.relative(process.cwd(), file)}:${where(d)} - error ${d.code}: ${d.message} (${d.rule})\n`);
+      // (2026-12-01, the sixth review's N6-10, R3-8) a diagnostic of another file than the module — a declaration it
+      // imports that does not parse — is printed at that file, not at the module's position of the same number
+      process.stdout.write(`${path.relative(process.cwd(), d.file ?? file)}:${where(d)} - error ${d.code}: ${d.message} (${d.rule})\n`);
     }
   }
+  const parsedBad = new Set(crateDiags.flatMap(({ file, diagnostics }) => diagnostics.filter(d => d.code === "PARSE").map(d => `${path.resolve(d.file ?? file)}\0${d.line}`)));
   // the advisory rows, per module as the editor has them (a whole-program run checks the same modules)
   const failOnAdvice = adviceFlag || !!settingOf(checker, cfg, "failOnAdvice");
   let advised = 0;
@@ -189,6 +195,8 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
     for (const pkg of [...byPkg.keys()].sort()) { const e = byPkg.get(pkg); process.stdout.write(`note: ${G.unsaidNote(pkg, [...e.drafts.values()].sort((a, b) => a.spec < b.spec ? -1 : a.spec > b.spec ? 1 : 0), e.importers)}\n`); } }
   // TY-6: each .d.rx against the JS module it declares
   for (const b of checkBoundaries(checker, options, { uses, named: namedDecls })) {
+    // (R3-8) the crate's PARSE of that line, said already: one diagnostic for one mistake
+    if (parsedBad.has(`${path.resolve(b.file)}\0${b.line}`)) continue;
     errors++;
     codes.add("DECLARATION_MISMATCH");
     process.stdout.write(`${path.relative(process.cwd(), b.file)}:${b.line}:1 - error DECLARATION_MISMATCH: ${b.name ? `${b.name}: ` : ""}${b.message} (TY-6)\n`);

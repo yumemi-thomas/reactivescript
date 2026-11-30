@@ -488,6 +488,16 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   DV-2 (a body ended by an exception commits its held writes, reverts its
   guesses) now applies to panics only (S-action-1). Plain handlers and
   apply blocks are not checked: a throw there is ordinary JS (H-12).
+  *A failure a caller is to show (2026-12-01, the sixth review's a08) —
+  kept, and said.* `action signIn(u, p) { user := await login(u, p) }`,
+  awaited by a caller in a `try` to show the error, is refused: correct in
+  plain Solid, where an async function's rejection reaches the awaiting
+  caller, but an awaited action fails with nothing here, by this rule (a
+  handler that launches it does not await it). The message now gives the
+  two spellings that work: the step that can fail in the caller's own
+  `try`, the action given what it answered (`try { let v = await load(…);
+  signIn(v) } catch (e) { error := e.message }`), or the action catching
+  and writing the failure into a source the caller shows.
 - **R-f-7 (Snapshots of failures throw).** In imperative scope, a snapshot
   read (SC-2) of a value that is an error throws its error — the imperative
   form of the same failure, which the action's `catch` handles. (Before

@@ -73,7 +73,7 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
     return ["MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`"];
 
   if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=|=(?![=>]))/.test(rest))
-    return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state`];
+    return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state${/[.[]/.test(name) ? " — where it is a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`), it is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)" : ""}`];   // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
     return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`"];
   const local = /^(const|let|var)\b/.exec(line);
@@ -1103,7 +1103,11 @@ function parseDeclAt(c: Cursor): Decl {
     let ns: string | undefined;
     if (c.eat("*")) {   // MO-6d: `import * as Select from "m"`: a namespace, named only as the first part of a tag or of a type, `<Select.Item>`
       c.ws(); if (!c.keyword("as")) c.fail("import * as Name"); c.ws(); ns = c.bound("namespace name");
-      if (!/^[A-Z]/.test(ns)) c.fail(`import * as ${ns}: a namespace is named with a capital, as the components it holds are applied, <${ns[0].toUpperCase() + ns.slice(1)}.Item>`);
+      // (2026-12-01, the sixth review's a01: `import * as v from "valibot"`, `v.object(…)`) a namespace names a module's
+      // components and types, not its values: the named import to write, of what this module calls
+      if (!/^[A-Z]/.test(ns)) { const cap = ns[0].toUpperCase() + ns.slice(1), from = /^\s*from\s*["']([^"']+)["']/.exec(c.src.slice(c.i))?.[1] ?? "…";
+        const used: string[] = []; for (const m of c.src.matchAll(new RegExp(`(?:^|[^\\w$.])${ns.replace(/\$/g, "\\$")}\\.([A-Za-z_$][\\w$]*)`, "g"))) if (!used.includes(m[1])) used.push(m[1]);
+        c.fail(`import * as ${ns}: a namespace names a module's components and types, applied as <${cap}.Item> and written ${cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, \`import { ${used.length ? used.join(", ") : "…"} } from "${from}"\` (\`import pure { … }\` for what only computes: the word is said name by name, 09 MO-6d)`); }
       c.binds(ns); c.imported.add(ns);
     }
     else if (c.eat("{")) { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.bound("alias"); c.ws(); } c.binds(alias); names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); }
@@ -2076,7 +2080,9 @@ function parseControl(c: Cursor): Markup | null {
     if (c.keyword("view")) {
       c.ws(); let prop: string | undefined; if (!c.startsWith("(")) { const n = c.ident(); if (n && !KEYWORDS.has(n)) { prop = n; c.ws(); } }   // a named render prop
       const params: string[] = []; let ok = c.eat("(");
-      while (ok) { c.ws(); if (c.eat(")")) break; const n = c.ident(); if (!n || KEYWORDS.has(n)) { ok = false; break; } params.push(c.binds(n)); c.ws(); if (!c.eat(",") && !c.startsWith(")")) ok = false; }
+      while (ok) { c.ws(); if (c.eat(")")) break; const n = c.ident(); if (!n || KEYWORDS.has(n)) { ok = false; break; } params.push(c.binds(n)); c.ws();
+        if (c.startsWith(":")) c.fail(`view (${n}: …): a render prop's parameters are names alone — what each holds is what the component's prop declares (\`children: (${n}: Row) => View\`), and TypeScript reads it there: write \`view (${n}) { … }\` (09 MO-11k)`);   // (2026-12-01, the sixth review's N6-10: `view (r: Row)` was a bare "expected '}'")
+        if (!c.eat(",") && !c.startsWith(")")) ok = false; }
       if (ok) { c.ws(); if (c.eat("{")) { const { decls, body } = parseBlockBody(c); return { k: "mview", ...(prop ? { prop } : {}), params, decls, body }; } }
     }
     c.i = save;

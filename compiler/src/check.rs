@@ -3382,6 +3382,9 @@ pub struct Checker<'a> {
     updaters: IdSet,
     /// MO-10i: the draft callbacks being walked, innermost last (their `fn_stack` ids)
     draft_cbs: Vec<usize>,
+    /// (2026-12-01, the sixth review's a08) the components given to an io call refused in reactive scope: the call and its
+    /// line — what is above such a component is not followed, and CONTEXT_NOT_FOUND says why
+    io_given: IndexMap<String, (String, i64)>,
     /// E-5a: the closures `ch_of` is reading through a call of them
     ch_fns: IdSet,
     /// MO-10k: memo of `tainted` (absent while a name is being decided)
@@ -3948,6 +3951,7 @@ impl<'a> Checker<'a> {
             seed: None,
             updaters: Default::default(),
             draft_cbs: vec![],
+            io_given: IndexMap::new(),
             ch_fns: Default::default(),
             provided: HashMap::new(),
             action_names: HashSet::new(),
@@ -6242,12 +6246,13 @@ impl<'a> Checker<'a> {
             } else {
                 let fix = if source { format!("derive it as an equation, or as `source {tn} = …` (ST-5)") } else { "derive what it holds as an equation".to_string() };
                 format!(
-                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs{}{}",
+                    "the apply block writes {n}{}{}, which its compute half reads ({}{}): a loop across instants — {fix}, or write it from the event that changes the inputs{}{}{}",
                     path_text(&w.path),
                     w.how,
                     r.via,
                     path_text(&hit),
                     w.micro.as_ref().map(|m| format!(". {m}(…) runs what it is given in a microtask, before the page renders again — part of this run: a value that comes from a promise is an async equation, `x = await load(…)` (R-1), not a reaction in an effect")).unwrap_or_default(),
+                    if source { self.flush_hint(w, &tn, inputs, env) } else { String::new() },
                     w.given.as_ref().map(|(g, s, i)| self.later_hint(g, *s, *i)).unwrap_or_default()
                 )
             };
@@ -6674,6 +6679,19 @@ impl<'a> Checker<'a> {
     /// C-3 (2026-11-30, the fourth review's N4-4): the way through, where the loop was counted through a callback given to a
     /// JS fn that no declaration says calls it later — the word, and where it is written for this import.
     /// `ref/src/check.ts` `laterHint`.
+    /// C-3 (2026-12-01, the sixth review's a07): an input written back where a promise answers — in its reaction, or by an
+    /// action the apply calls — is a flush (a queue sent and cleared): the spelling that works is the action, called from
+    /// the event that changes the input and from an effect on the other inputs. `ref/src/check.ts` `flushHint`.
+    fn flush_hint(&self, w: &EffWrite<'a>, src: &str, inputs: &'a [Expr], env: EId) -> String {
+        let others: Vec<String> = inputs.iter().map(show).filter(|t| t != src && !t.starts_with(&format!("{src}.")) && !t.starts_with(&format!("{src}["))).collect();
+        let on = if others.is_empty() { String::new() } else { format!(" and from an effect on the other inputs, `effect ({}) {{ if ($0) {{ ACT() }} }}`", others.join(", ")) };
+        let act = w.how.strip_prefix(" through ").and_then(|h| h.split_once("(…)")).map(|(n, _)| n).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')).filter(|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Action));
+        match (act, &w.micro) {
+            (Some(a), _) => format!(". {a} writes {src}: call {a}() from the event that changes {src} (the handler that adds to it){}, not from an effect that reads {src}", on.replace("ACT", a)),
+            (None, Some(_)) => format!(". Where what the promise answers is written back into {src} (a queue sent and cleared), the work is an action that awaits it and reads {src} itself (`action send() {{ let r = await …; {src} := … }}`), called from the event that changes {src}{}, not from an effect that reads {src}", on.replace("ACT", "send")),
+            _ => String::new(),
+        }
+    }
     fn later_hint(&self, n: &str, s: SId, i: usize) -> String {
         let own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
         // (2026-12-01, the fifth review's N5-3, N5-5) a microtask is not "later": what follows an `await`, a promise's reaction
@@ -7802,7 +7820,7 @@ impl<'a> Checker<'a> {
                     a.span, // the argument
                     "SNAPSHOT_ARGUMENT",
                     "E-10",
-                    format!("{}(…): the argument for value parameter {} reads {} and would be snapshotted — declare the parameter `ref`, or pass peek(…)", fname, p.name, h),
+                    format!("{}(…): the argument for value parameter {} reads {} and would be snapshotted — declare the parameter `ref`, or pass peek(…){}", fname, p.name, h, getter_hint(a, &h, &fname)),
                 );
             }
         }
@@ -9339,6 +9357,43 @@ impl<'a> Checker<'a> {
         let Some(t) = self.decl_ty(f, env, 0) else { return false };
         ty_io(&t) || ty_step(&t, &TStep::Call).is_some_and(|r| matches!(ty_clean(&r), "void" | "Promise<void>"))
     }
+    /// (2026-12-01, the sixth review's N6-10, a04) a function part that is io because a generated draft marks it so — the
+    /// package and the fn whose call answered it (`t = translator(…)`, `t(…)`), where its type answers a value.
+    fn drafted_io(&self, f: &Expr, env: EId) -> Option<(String, String)> {
+        let t = self.decl_ty(f, env, 0)?;
+        if !ty_io(&t) || ty_step(&t, &TStep::Call).is_some_and(|r| matches!(ty_clean(&r), "void" | "Promise<void>")) {
+            return None;
+        }
+        let (mut r, xe) = self.static_part_of(f, env);
+        while let ExprKind::Call { f: o, .. } | ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
+            r = o;
+        }
+        let ExprKind::Id(n) = &r.k else { return None };
+        let s = self.lookup(xe, n)?;
+        self.syms[s].generated.clone().map(|g| (g, n.clone()))
+    }
+    /// (a08) the components of this module named in what a call is given: as a value, in a record, a list, another call.
+    fn comps_given(&self, e: &Expr, env: EId, out: &mut Vec<String>) {
+        match &e.k {
+            ExprKind::Id(n) => {
+                if self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Comp) && !out.contains(n) {
+                    out.push(n.clone());
+                }
+            }
+            ExprKind::Rec(fs) => {
+                for f in fs {
+                    match f {
+                        Field::Kv { v, .. } => self.comps_given(v, env, out),
+                        Field::Spread(x) => self.comps_given(x, env, out),
+                    }
+                }
+            }
+            ExprKind::Arr(items) => items.iter().for_each(|x| self.comps_given(x, env, out)),
+            ExprKind::Call { args, .. } => args.iter().for_each(|x| self.comps_given(x, env, out)),
+            ExprKind::Spread(x) => self.comps_given(x, env, out),
+            _ => {}
+        }
+    }
     fn promise_method(&self, f: &Expr, env: EId) -> bool {
         self.declared_callee(f, env) && self.decl_ty(f, env, 0).and_then(|t| ty_step(&t, &TStep::Call)).is_some_and(|r| ty_clean(&r).starts_with("Promise<"))
     }
@@ -10820,7 +10875,8 @@ impl<'a> Checker<'a> {
                                 "sort" => format!("`{}.toSorted(…)` gives a sorted copy", show(o)),
                                 "reverse" => format!("`{}.toReversed()` gives a reversed copy", show(o)),
                                 "splice" => format!("`{}.toSpliced(…)` gives a changed copy", show(o)),
-                                _ => "write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)".to_string(),
+                                // (2026-12-01, the sixth review's N6-10: it named `xs` whatever the source was)
+                                _ => format!("write the new value, `{} := v => {upd}`, in the block that declares the source (or through an action it exports)", show(o)),
                             };
                             self.err("MUTATION_IN_PLACE", "W-1a", format!("{}(…) changes {what} in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; {fix}", show(f)));
                         }
@@ -10891,7 +10947,11 @@ impl<'a> Checker<'a> {
                     } else if self.provided_action(f, env) {
                         self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{}(…) is an action (what the context provides there), called in reactive scope (R-io-3): it would run, and write, while the view computes — call it from a handler or an action", show(f)));
                     } else {
-                        self.err("IO_IN_REACTIVE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (`() => void`, or marks it `io`), so it is called for what it does — from a handler or an action", show(f)));
+                        let why = match self.drafted_io(f, env) {
+                            Some((g, n)) => format!("its declaration is a draft generated from {g}'s types, which marks a function a call answers `io` unless the code shows it only computes (MO-8v) — where it only computes, write {n}'s row in rx-types/{g}.d.rx with that `io` taken out, which is read over the draft (MO-8y); otherwise call it from a handler or an action"),
+                            None => "its declaration says it answers nothing (`() => void`, or marks it `io`), so it is called for what it does — from a handler or an action".to_string(),
+                        };
+                        self.err("IO_IN_REACTIVE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3): {why}", show(f)));
                     }
                 }
                 // MO-8y (2026-11-29): a function of a result whose type the row names and does not write out is JavaScript
@@ -10991,6 +11051,16 @@ impl<'a> Checker<'a> {
                                 _ => String::new(),
                             };
                             self.err(code, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
+                            if code == "IO_IN_REACTIVE" {
+                                let mut comps = vec![];
+                                for a in args {
+                                    self.comps_given(a, env, &mut comps);
+                                }
+                                let line = self.line;
+                                for c in comps {
+                                    self.io_given.entry(c).or_insert_with(|| (fname.to_string(), line));
+                                }
+                            }
                         }
                     }
                     if side == Some(Side::Client) && !ctx.imperative && !ctx.server && !self.awaited_calls.contains(&(e.id())) {
@@ -11509,8 +11579,11 @@ impl<'a> Checker<'a> {
                                         PathSeg::Name(f) => format!(".{f}"),
                                     }).collect();
                                     format!(" — {name} is a turn of a loop over {list}, the row as the loop reads it: write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{path} := …`, in the block that declares the source (or through an action it exports)")
+                                } else if k == SymKind::Value && !target.path.is_empty() && target.name.starts_with('$') {
+                                    // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate := $1`)
+                                    format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => {{ el.playbackRate = r }}`, then `setRate($0, r)`)", target.name)
                                 } else if k == SymKind::Value && !target.path.is_empty() {
-                                    " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i)".to_string()
+                                    " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string()
                                 } else if k == SymKind::Props || k == SymKind::Value || self.syms[t].param {
                                     " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)".to_string()
                                 } else {
@@ -15108,7 +15181,11 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let file = it.name.split('#').next().unwrap_or("").split('/').last().unwrap_or("").to_string();
-            let tail = if self.opts.hosted { "" } else { UNHOSTED };
+            let given = it.what.split_once("(in <").and_then(|(_, r)| r.split_once(">)")).and_then(|(c, _)| self.io_given.get(c).map(|(f, l)| (c.to_string(), f.clone(), *l)));
+            let tail = match given {
+                Some((c, f, l)) => format!(" — <{c}> is given to {f}(…) (line {l}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if {f} only builds what it is given (a table of routes), `import pure {{ {f} }}`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <{c}>"),
+                None => if self.opts.hosted { String::new() } else { UNHOSTED.to_string() },
+            };
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
         for (name, line, f, at) in act_f {
@@ -15119,9 +15196,10 @@ impl<'a> Checker<'a> {
                     "UNCAUGHT_ACTION_FAILURE",
                     "R-f-6",
                     format!(
-                        "action {} can fail with {} and does not catch it: a handler cannot (it does not await the action) — `try {{ … }} catch (e) {{ … }}` in the body",
+                        "action {} can fail with {} and does not catch it: a handler cannot (it does not await the action) — `try {{ … }} catch (e) {{ … }}` in the body. Where a caller is to show the failure (a sign-in that shows its error), an awaited action fails with nothing (R-f-6): the step that can fail goes in the caller's own `try`, and the action is given what it answered (`try {{ let v = await load(…); {}(v) }} catch (e) {{ error := e.message }}`) — or the action catches and writes the failure into a source the caller shows",
                         name,
-                        f.cls.iter().cloned().collect::<Vec<_>>().join(", ")
+                        f.cls.iter().cloned().collect::<Vec<_>>().join(", "),
+                        name
                     ),
                 );
             }
@@ -16918,3 +16996,18 @@ fn handler_missing(tag: &str, prop: &str, file: &str, drafted: bool) -> String {
 /// renders is applied by no `.rx` module, so nothing says what is above it until `host.d.rx` does (newcomer test 2, entry
 /// 6: the provision was there, around `<Router />`). `ref/src/check.ts` `UNHOSTED`.
 const UNHOSTED: &str = " — if JavaScript renders this component (a router's page), nothing here says what is above it: a host declaration does, `host.d.rx` beside the routes (09 MO-14), derived by `npx rx-declare --host --routes <routes folder> <root .rx>` once the router's own module has a declaration (`npx rx-declare ./src/router.ts --out src/router.d.rx`)";
+
+/// E-10 (2026-12-01, the sixth review's N6-6, a11): a record written at the call whose field is the state read —
+/// `useFloating({ open: open, … })` — where the library reads that field each time it needs it, the getter that reads
+/// it live is JavaScript's to write: the helper, its row and the call. `ref/src/check.ts` `getterHint`.
+fn getter_hint(a: &Expr, read: &str, fname: &str) -> String {
+    let ExprKind::Rec(fields) = &a.k else { return String::new() };
+    let Some(k) = fields.iter().find_map(|f| match f {
+        Field::Kv { key, v } if matches!(&v.k, ExprKind::Id(n) if n == read) => Some(key.clone()),
+        _ => None,
+    }) else {
+        return String::new();
+    };
+    let cap: String = k.chars().take(1).flat_map(|c| c.to_uppercase()).chain(k.chars().skip(1)).collect();
+    format!(" — where the library reads the field {k} each time it needs it (an options record read lazily, as a getter is), the getter is JavaScript's to write: a helper in a `.js` module, `export const with{cap} = ({k}, rest) => ({{ get {k}() {{ return {k}() }}, ...rest }})`, declared `export pure fn with{cap}(ref {k}: T, rest: …): …`, and `{fname}(with{cap}({read}, {{ … }}))`")
+}
