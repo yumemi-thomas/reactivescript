@@ -206,8 +206,11 @@ const LIB = {
   "/s/listen.js": "export const listen = (t, kind, f) => { t.addEventListener(kind, f); return () => t.removeEventListener(kind, f) };\nexport const listenAny = (t, f) => { t.addEventListener(\"x\", f); return () => t.removeEventListener(\"x\", f) };\nexport const listenOpts = (t, o) => { t.addEventListener(\"x\", o.cb); return () => t.removeEventListener(\"x\", o.cb) };\n",
   "/s/lib.js": "export const later = (f) => setTimeout(f, 0);\nexport const run = (f) => f();\nexport const doc = () => document;\nexport const emitter = () => ({ addEventListener: (t, f) => f() });\nexport const listenH = (t, kind, f) => { t.addEventListener(kind, f); return () => t.removeEventListener(kind, f) };\n",
   "/s/raw.js": "export const raw = (f) => f;\n",
+  // (2026-12-02, the seventh review's N7-1: a field of an options record carries its word as a parameter does)
+  "/s/opts.d.rx": "export fn watch(o: { onChange: (v: number) => void }): () => void\nexport fn watchKey(o: { change: (v: number) => void; at: number }): () => void\nexport fn watchLater(o: { onChange: handler (v: number) => void }): () => void\nexport pure fn watchPure(o: { onChange: (v: number) => void }): () => void\nexport pure fn watchPureLater(o: { onChange: handler (v: number) => void }): () => void\n",
+  "/s/opts.js": "export const watch = (o) => { o.onChange(1); return () => {} };\nexport const watchKey = (o) => { o.change(o.at); return () => {} };\nexport const watchLater = (o) => { const t = setTimeout(() => o.onChange(1), 0); return () => clearTimeout(t) };\nexport const watchPure = watch;\nexport const watchPureLater = watchLater;\n",
 };
-const listens = (ss: string[]) => /\blisten(Any|Opts)?\(/.test(ss.join(";")) ? 'import { listen, listenAny, listenOpts } from "./listen.js"\n' : "";
+const listens = (ss: string[]) => (/\blisten(Any|Opts)?\(/.test(ss.join(";")) ? 'import { listen, listenAny, listenOpts } from "./listen.js"\n' : "") + (/\bwatch(Key|Later)?\(/.test(ss.join(";")) ? 'import { watch, watchKey, watchLater } from "./opts.js"\n' : "");
 const effect = (target: string, pre: string[], stmt: string) => `import { later, run, doc, emitter, listenH } from "./lib.js"
 ${listens([...pre, stmt])}import { raw } from "./raw.js"
 export default component App() {
@@ -307,6 +310,13 @@ const CALLS: ((v: string) => Form)[] = [
   v => ({ name: "declared-dispatch-cleanup", pre: [`listen(doc(), "x", ${v})`], x: "return () => { doc().dispatchEvent(raw(0)) }" }),
   v => ({ name: "handler-dispatch", pre: [`listenH(doc(), "x", ${v})`], x: "doc().dispatchEvent(raw(0))" }),
   v => ({ name: "handler-click", pre: [`later(${v})`], x: "doc().body.click()" }),
+  // (2026-12-02, the seventh review's N7-1) a field of an options record that its row gives no word: called now
+  v => ({ name: "options-field", x: `watch({ onChange: ${v} })` }),
+  v => ({ name: "options-field-kept", x: `let stop = watch({ onChange: ${v} })` }),
+  v => ({ name: "options-field-named", x: `watchKey({ change: ${v}, at: 1 })` }),
+  v => ({ name: "options-field-cleanup", x: `return watch({ onChange: ${v} })` }),
+  // (2026-12-02, N7-4) a popover's beforetoggle, fired in the call
+  v => ({ name: "listener-popover", pre: [`doc().addEventListener("beforetoggle", ${v})`], x: "doc().body.togglePopover()" }),
 ];
 /** Where a declaration says a function runs later (controls: accepted, whatever the function writes). */
 const LATER: ((v: string) => Form)[] = [
@@ -331,6 +341,10 @@ const LATER: ((v: string) => Form)[] = [
   v => ({ name: "declared-any-type", x: `listenAny(doc(), ${v})` }),
   v => ({ name: "declared-field", x: `listenOpts(doc(), { cb: ${v} })` }),
   v => ({ name: "declared-handler", x: `listenH(doc(), "x", ${v})` }),
+  // (2026-12-02, N7-1) a field its row marks `handler`; (N7-4) another event than the popover's
+  v => ({ name: "options-field-handler", x: `watchLater({ onChange: ${v} })` }),
+  v => ({ name: "options-field-handler-returned", x: `return watchLater({ onChange: ${v} })` }),
+  v => ({ name: "addEventListener-other-popover", pre: [`doc().addEventListener("keydown", ${v})`], x: "doc().body.togglePopover()" }),
 ];
 const E = "EFFECT_WRITES_OWN_SOURCE";
 const uniq = (f: Form) => new Set(f.pre).size === (f.pre ?? []).length;
@@ -356,6 +370,22 @@ export default component App() {
 `;
 for (const v of VALUES("b")) for (const c of CALLS.filter((_, i) => i % 4 === 0)) { const f = c(v.x), g = { name: `${v.name} > ${f.name}`, pre: [...(v.pre ?? []), ...(f.pre ?? [])], x: f.x }; if (uniq(g)) put("effect-pair", g.name, "refuse", E, pair(g.pre, g.x), LIB); }
 
+// ---------------------------------------------------------------- owned (W-2, MO-10g; 2026-12-02, the seventh review's N7-1)
+// A statement closure or an action given in a field of an options record where the component computes: a field its row
+// gives no word is a function the library may call while it computes, as a parameter with none is (r7's P1c: dev threw
+// Solid's REACTIVE_WRITE_IN_OWNED_SCOPE at mount, prod showed `n = 1`); `handler` on the field says it is called later.
+const owned = (call: string) => `import { watchPure, watchPureLater } from "./opts.js"
+export default component App() {
+  source count := 0
+  action bump(v: number) { count := count + v }
+  w = ${call}
+  <p>{count}</p>
+}
+`;
+for (const [name, x] of [["closure", "(v: number) => { count := count + v }"], ["action", "bump"], ["calls-action", "(v: number) => { bump(v) }"]] as [string, string][]) {
+  put("owned-field", name, "refuse", "REACTIVE_WRITE_IN_OWNED_SCOPE", owned(`watchPure({ onChange: ${x} })`), LIB);
+  put("owned-field-handler", name, "accept", "REACTIVE_WRITE_IN_OWNED_SCOPE", owned(`watchPureLater({ onChange: ${x} })`), LIB);
+}
 // ---------------------------------------------------------------- alias (C-3, R3-2)
 const alias = (pre: string[], x: string, target: string, read: string) => `${HEAD}export default component App(props: { rows: Row[] }) {
   source todos: Row[] := [{ id: 1, n: 0, tags: ["a"] }, { id: 2, n: 0, tags: [] }]
@@ -437,6 +467,19 @@ for (const m of ["reduce", "reduceRight"]) putCallee(`point-free ${m}`, "refuse"
 for (const [name, pre, stmt] of [["alias", ["let g = save"], "g(todos)"], ["choice", [], "(flag ? save : save2)(todos)"], ["nullish", [], "(save ?? save2)(todos)"], ["call-answer", [], "pick()(todos)"], ["call-answer-kept", ["let f = pick()"], "f(todos)"], ["item", [], "fns[0](todos)"], ["let-box", ["let b = makeBox()"], "b.put(todos)"], ["given-to-closure", ["let h = (f: (x: Row[]) => void) => { f(todos) }"], "h(save)"], ["alias-point-free", ["let g = save"], "todos.forEach(g)"]] as [string, string[], string][])
   putCallee(name, "refuse", callee(pre, stmt));
 calleeProgs.push({ id: "lend-callee prop of a .rx component", family: "lend-callee", expect: "refuse", code: "lent", files: { "/s/main.rx": callee([], "log(0)").replace("<Child onSave={(x: Row[]) => { log(len(x)) }} rows={todos} />", "<Child onSave={save} rows={todos} />"), ...CALLEE_LIB } });
+// (2026-12-02, the seventh review's N7-2) …and where it enters a value the program makes: a record or a list written out, a
+// list of commands, what a `.rx` fn answers, what a context is provided
+const app = "export default component App() {";
+for (const [name, pre, stmt] of [["record-literal", ["let h = { f: save }"], "h.f(todos)"], ["list-literal", [], "[save][0](todos)"], ["commands", ["let cmds = [{ label: \"x\", run: save }]"], "cmds[0].run(todos)"]] as [string, string[], string][])
+  putCallee(name, "refuse", callee(pre, stmt));
+putCallee("fn-answer", "refuse", callee([], "chooser(true)(todos)") + "fn chooser(b: boolean) => b ? save : save2\n");
+putCallee("context", "refuse", callee([], "log(0)").replace(app, `context svc: (x: Row[]) => void\n${app}\n  provide svc = save`));
+putCallee("context-record", "refuse", callee([], "log(0)").replace(app, `context svc: { f: (x: Row[]) => void }\n${app}\n  provide svc = { f: save }`));
+// (controls: the program's own closures in the same places are given as written)
+putCallee("record-literal", "accept", callee(["let h = { f: (x: Row[]) => len(x) }"], "log(h.f(todos))"));
+putCallee("list-literal", "accept", callee([], "log([(x: Row[]) => len(x)][0](todos))"));
+putCallee("fn-answer", "accept", callee([], "log(counter(true)(todos))") + "fn counter(b: boolean) => b ? (x: Row[]) => len(x) : (x: Row[]) => 0\n");
+putCallee("context", "accept", callee([], "log(0)").replace(app, `context svc: (x: Row[]) => number\n${app}\n  provide svc = (x: Row[]) => len(x)`));
 // (controls: the program's own functions in the same places, given the state as it is)
 for (const [name, pre, stmt] of [["closure-map", [], "log(todos.map((t) => t.id))"], ["equation-map", [], "log(todos.map(fmt))"], ["local-forEach", ["let f = (t: Row) => { log(t.id) }"], "todos.forEach(f)"], ["local-alias", ["let g = (x: Row[]) => len(x)"], "log(g(todos))"], ["choice", [], "log((flag ? (x: Row[]) => 1 : (x: Row[]) => 2)(todos))"], ["closure-to-closure", ["let h = (f: (x: Row[]) => void) => { f(todos) }"], "h((x: Row[]) => { log(len(x)) })"]] as [string, string[], string][])
   putCallee(name, "accept", callee(pre, stmt));
@@ -513,9 +556,11 @@ if (lendPicked.length) {
 const calleePicked = filter ? calleeProgs.filter(p => p.id.includes(filter)) : calleeProgs;
 if (calleePicked.length) {
   const { compileModules } = await import("./compile/emit.ts");
-  // (a method of a value that may be the state's, `lentOn(…, "v", …)` — the child's own `props.onSave(props.rows)`, in every
+  // (the child's own `props.onSave(props.rows)`, in every program, named in the call's first 80 characters — a wider window
+  // took a lend written just before the child's code for it, 2026-12-02; a method of a value that may be the state's,
+  // `lentOn(…, "v", …)` — in every
   // program; a list's `forEach` given a local — is G's, which the runtime gives as it is to a list: not counted)
-  const lendsIn = (code: string): string => [...code.matchAll(/__rt\.(lendFn|lendEach|lent|lentOn)\(/g)].filter(m => !code.slice(m.index, m.index! + 200).includes('"props.onSave"') && !(m[1] === "lentOn" && /^__rt\.lentOn\([^,]*, "[^"]*", "\??v"/.test(code.slice(m.index, m.index! + 200)))).map(m => m[1]).join(",") || "-";
+  const lendsIn = (code: string): string => [...code.matchAll(/__rt\.(lendFn|lendEach|lent|lentOn)\(/g)].filter(m => !code.slice(m.index, m.index! + 80).includes('"props.onSave"') && !(m[1] === "lentOn" && /^__rt\.lentOn\([^,]*, "[^"]*", "\??v"/.test(code.slice(m.index, m.index! + 200)))).map(m => m[1]).join(",") || "-";
   let lowered: Map<string, string> | undefined;
   if (!refOnly) {
     const rxc = join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
