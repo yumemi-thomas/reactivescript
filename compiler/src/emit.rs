@@ -1981,9 +1981,13 @@ impl<'p> Gen<'p> {
         }
         let ix = |r: &str, k: E| E::Index(Box::new(id(r)), Box::new(k), false);
         match &e.k {
-            ExprKind::Call { f, args, .. } => {
+            ExprKind::Call { f, args, make, .. } => {
                 let ExprKind::Id(fname) = &f.k else { return Ok(None) };
                 let Some(fb) = self.lookup(env, fname).filter(|x| x.kind == Kind::Jfn) else { return Ok(None) };
+                // R9-1 (2026-12-04, re-check 9): `x = new C(…)` over a class's row that instantiates (`export class C(…)
+                // instantiates`, SV-7a) is the constructor's call, `new`, in its owner: it was called as a function, and
+                // the mount threw "Class constructor C cannot be invoked without 'new'". `ref/compile/emit.ts` the same
+                let made = |c: E, out: Vec<E>| if *make { E::New(Box::new(c), out) } else { call(c, out) };
                 let refs: Vec<bool> = fb.f.as_ref().unwrap().params.iter().map(|p| p.1).collect();
                 let mut out = vec![];
                 for (i, a) in args.iter().enumerate() {
@@ -2008,7 +2012,7 @@ impl<'p> Gen<'p> {
                 }
                 // MO-11f: the component the factory hands back
                 if fb.shape == Some(FShape::Comp) {
-                    return Ok(Some(vec![konst(b.js.clone(), call(id(fb.js.clone()), out))]));
+                    return Ok(Some(vec![konst(b.js.clone(), made(id(fb.js.clone()), out))]));
                 }
                 let r = b.inst.clone().unwrap();
                 // R-f-5, MO-10f (revised 2026-11-21 after review): the result as a value whose parts are read where they are
@@ -2031,7 +2035,7 @@ impl<'p> Gen<'p> {
                     ),
                 };
                 // MO-10a: called in an owner of its own (`__rt.inst`), its arguments' nodes with it
-                Ok(Some(vec![konst(r.clone(), rtc("inst", vec![thunk(call(id(fb.js.clone()), out))])), konst(b.js.clone(), whole)]))
+                Ok(Some(vec![konst(r.clone(), rtc("inst", vec![thunk(made(id(fb.js.clone()), out))])), konst(b.js.clone(), whole)]))
             }
             ExprKind::Index { o, .. } | ExprKind::Member { o, .. } => {
                 let ExprKind::Id(on) = &o.k else { return Ok(None) };
@@ -2057,28 +2061,65 @@ impl<'p> Gen<'p> {
         }
     }
     fn instantiate(&mut self, e: &Expr, env: Env) -> R<E> {
-        let ExprKind::Call { f, args, .. } = &e.k else { unreachable!() };
+        let ExprKind::Call { f, args, make, .. } = &e.k else { unreachable!() };
         let ExprKind::Id(fname) = &f.k else { unreachable!() };
         let b = self.lookup(env, fname).unwrap();
+        // R9-1 (2026-12-04, re-check 9): a JavaScript import's call — a class's `new C(…)` (SV-7a) or a fn's — is lent what
+        // it is given and handed it whole (MO-10f, MO-10i), as the same call outside RG-6 is; a class is constructed, `new`
+        // (the plain call threw "cannot be invoked without 'new'" at mount); a rest parameter (`...args`) takes every
+        // argument from its place on. `ref/compile/emit.ts` the same
+        let js = b.js_fn || self.js_callee(f, env);
+        let params = b.f.as_ref().unwrap().params.clone();
         let mut out = vec![];
-        for (i, (_, r#ref)) in b.f.as_ref().unwrap().params.iter().enumerate() {
-            let Some(a) = args.get(i) else {
+        let mut lent_at = vec![];
+        let mut i = 0;
+        for (k, (pname, r#ref)) in params.iter().enumerate() {
+            let rest = pname.starts_with("...");
+            let upto = if rest { args.len().max(i) } else { i + 1 };
+            if !rest && args.get(i).is_none() {
                 out.push(undef());
+                i += 1;
                 continue;
-            };
-            if *r#ref {
-                if let ExprKind::Id(n) = &a.k {
-                    if let Some(ab) = self.lookup(env, n).filter(|ab| matches!(ab.kind, Kind::Acc | Kind::Src)) {
-                        out.push(id(ab.js));
-                        continue;
+            }
+            while i < upto && i < args.len() {
+                let a = &args[i];
+                if *r#ref {
+                    if let ExprKind::Id(n) = &a.k {
+                        if let Some(ab) = self.lookup(env, n).filter(|ab| matches!(ab.kind, Kind::Acc | Kind::Src)) {
+                            out.push(id(ab.js));
+                            lent_at.push(None);
+                            i += 1;
+                            continue;
+                        }
                     }
+                    out.push(rtc("memo", vec![E::Null, thunk(self.expr(a, env, &reactive())?)]));
+                    lent_at.push(None);
+                } else {
+                    if js {
+                        if b.draft_args.contains(&k) {
+                            self.raw.insert(a.id());
+                        } else {
+                            self.lent.insert(a.id(), fname.clone());
+                        }
+                        self.to_js(a);
+                    }
+                    out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
+                    lent_at.push(Some(a.id()));
                 }
-                out.push(rtc("memo", vec![E::Null, thunk(self.expr(a, env, &reactive())?)]));
-            } else {
-                out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
+                i += 1;
+            }
+            if rest {
+                break;
             }
         }
-        Ok(call(id(b.js), out))
+        let kinds: String = if js { lent_at.iter().map(|a| a.and_then(|a| self.lent_kind.get(&a).copied()).unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string() } else { String::new() };
+        let callee = id(b.js);
+        Ok(match (*make, kinds.is_empty()) {
+            (true, true) => E::New(Box::new(callee), out),
+            (true, false) => rtc("lentNew", [callee, str(fname.clone()), str(kinds)].into_iter().chain(out).collect()),
+            (false, true) => call(callee, out),
+            (false, false) => rtc("lent", [callee, str(fname.clone()), str(kinds)].into_iter().chain(out).collect()),
+        })
     }
     fn types(&self, path: &str) -> std::rc::Rc<Types> {
         self.types.borrow_mut().entry(path.to_string()).or_insert_with(|| std::rc::Rc::new(types_of(self.set, path))).clone()

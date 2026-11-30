@@ -566,14 +566,17 @@ class Gen {
         return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`;
       });
       const r = b.inst!; const sh = f.shape!;
-      if (sh === "comp") return `${pad}const ${b.js} = ${f.js}(${args.join(", ")});`;                 // MO-11f: the component the factory hands back
+      // R9-1 (2026-12-04, re-check 9): `x = new C(…)` over a class's row that instantiates is the constructor's call, `new`
+      // (it was called as a function: "Class constructor C cannot be invoked without 'new'"). compiler/src/emit.rs the same
+      const mk = e.make ? "new " : "";
+      if (sh === "comp") return `${pad}const ${b.js} = ${mk}${f.js}(${args.join(", ")});`;                 // MO-11f: the component the factory hands back
       // R-f-5, MO-10f (revised 2026-11-21 after review): the result as a value whose parts are read where they are read
       // …and a result none of whose parts is an accessor is the library's own object, read as it is (2026-11-22): a field
       // read is that field's read on it, its methods are called on it, and a field its declaration leaves out is still there
       const noRef = typeof sh !== "string" && !("items" in sh ? sh.items : sh.fields.map(f => f[1])).includes("ref");
       const whole = typeof sh === "string" ? part(r, sh) : noRef ? part(r, "value") : "items" in sh ? `__rt.lazy(${r}, [${sh.items.map((_, i) => i).join(", ")}], [${sh.items.flatMap((p, i) => p === "ref" ? [i] : []).join(", ")}])` : `__rt.lazy(${r}, [${sh.fields.map(([k]) => J(k)).join(", ")}], [${sh.fields.flatMap(([k, p]) => p === "ref" ? [J(k)] : []).join(", ")}])`;
       // MO-10a: called in an owner of its own (`__rt.inst`), its arguments' nodes with it
-      return `${pad}const ${r} = __rt.inst(() => ${f.js}(${args.join(", ")}));\n${pad}const ${b.js} = ${whole};`;
+      return `${pad}const ${r} = __rt.inst(() => ${mk}${f.js}(${args.join(", ")}));\n${pad}const ${b.js} = ${whole};`;
     }
     if ((e.k === "index" && e.i.k === "lit") || e.k === "member") {
       const ob = e.o.k === "id" ? env.lookup(e.o.name) : undefined; const sh = ob?.shape; if (!ob?.inst || !sh || typeof sh !== "object") return null;
@@ -584,13 +587,31 @@ class Gen {
     return null;
   }
   private instantiate(call: Extract<Expr, { k: "call" }>, env: Env): string {
-    const b = env.lookup((call.f as { name: string }).name)!; const f = b.fn!;
-    const args = f.params.map((p, i) => {
-      const a = call.args[i]; if (!a) return "undefined";
-      if (p.ref) { if (a.k === "id") { const b = env.lookup(a.name); if (b && (b.kind === "acc" || b.kind === "src")) return b.js; } return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`; }
-      return `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`;
-    });
-    return `${b.js}(${args.join(", ")})`;
+    // R9-1 (2026-12-04, re-check 9): a JavaScript import's call — a class's `new C(…)` (SV-7a) or a fn's — is lent what it
+    // is given and handed it whole (MO-10f, MO-10i), as the same call outside RG-6 is; a class is constructed, `new`; a rest
+    // parameter (`...args`) takes every argument from its place on. compiler/src/emit.rs the same
+    const name = (call.f as { name: string }).name, b = env.lookup(name)!; const f = b.fn!;
+    const js = !!b.jsFn || this.jsCallee(call.f, env);
+    const out: string[] = [], lentAt: (Expr | null)[] = [];
+    let i = 0;
+    for (const [k, p] of f.params.entries()) {
+      const rest = p.name.startsWith("...");
+      if (!rest && !call.args[i]) { out.push("undefined"); lentAt.push(null); i++; continue; }
+      const upto = rest ? Math.max(call.args.length, i) : i + 1;
+      for (; i < upto && i < call.args.length; i++) {
+        const a = call.args[i];
+        if (p.ref) {
+          const ab = a.k === "id" ? env.lookup(a.name) : undefined;
+          out.push(ab && (ab.kind === "acc" || ab.kind === "src") ? ab.js : `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`); lentAt.push(null); continue;
+        }
+        if (js) { if (b.draftArgs?.includes(k)) this.raw.add(a); else this.lent.set(a, name); this.toJs(a); }
+        out.push(`__rt.untrack(() => ${this.expr(a, env, { imp: false })})`); lentAt.push(a);
+      }
+      if (rest) break;
+    }
+    const kinds = js ? lentAt.map(a => (a && this.lentKind.get(a)) ?? "-").join("").replace(/-+$/, "") : "";
+    if (call.make) return kinds ? `__rt.lentNew(${[b.js, JSON.stringify(name), JSON.stringify(kinds), ...out].join(", ")})` : `new ${b.js}(${out.join(", ")})`;
+    return kinds ? `__rt.lent(${[b.js, JSON.stringify(name), JSON.stringify(kinds), ...out].join(", ")})` : `${b.js}(${out.join(", ")})`;
   }
   private shown = new Set<string>();   // RG-4c: `props.f`, in a component that shows that view
   private component(d: Extract<Decl, { k: "component" }>, env: Env, ind: number): string {

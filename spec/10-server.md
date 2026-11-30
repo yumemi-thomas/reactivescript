@@ -442,6 +442,18 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   an io member in reactive scope is `IO_IN_REACTIVE` (`IO_IN_FN` in a fn's
   body). `new` makes `Date`, the observers and `AbortController` alone
   (`new Map()`, a class of the program's: `UNBOUND`). Not bound: what
+  *Constructed where it instantiates (2026-12-04, re-check 9's R9-1).* `x =
+  new C(…)` over a class's row that instantiates (`export class C(…) …
+  instantiates`, `extend class C instantiates`: the io message's first
+  spelling for a class, and guide/libraries.md's `new ReactiveMap(initial)`)
+  is the constructor's call, `new`, in its own owner — both emitters called it
+  as a function, and the mount threw "Class constructor C cannot be invoked
+  without 'new'". Audited with it: RG-6's instantiation of a fn's call
+  (`instantiate`) constructs with `new` where it is one, lends what it gives a
+  JS import as the call outside RG-6 does (MO-10i), and gives a rest
+  parameter (`...args`) every argument from its place on (it gave the first).
+  Run in both builds: compiler/test/pasted-cases.mjs `io/class-instantiates/*`,
+  and every class of the corpus (99) is checked to be constructed.
   *A class a JavaScript import gives (2026-12-03, re-check 8's R8-1) —
   decided.* `new C(…)` where `C` is a name a JavaScript import binds (or a
   member of one, `new L.Map(…)`) is a call of `C`'s constructor, checked as
