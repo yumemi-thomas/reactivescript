@@ -1,0 +1,239 @@
+// 99, the seventh review's C2 (2026-12-02): every refusal message the review's apps met prints a spelling that works
+// when it is pasted as printed. Each app is its first pass (compiler/test/pasted/<app>/main.rx.txt, as the review's
+// sub-agents wrote it: r7/apps/*/main.v1.rx.txt), refused; this takes the spelling out of each message — the text in
+// its backticks, never one written here — puts it where the message says, and asks again, until rx-tsc (TypeScript and
+// the crate) and both checkers accept the program; then it runs in Chromium, on Solid's development and production
+// builds, and what the page shows is what the app is for. The review counted 15 causes of refusal over 13 apps, 9 of
+// whose printed spellings did not work: here each cause is met in the app that met it.
+//  - b02 (@solid-primitives/drag-drop): a choice laid out by Prettier (`?` begins a line), two SNAPSHOT_ARGUMENTs
+//    (`peek(…)`), the drag's `onDragEnd` (an `extend` row, since 2026-12-02: a field carries its word), and
+//    `<ctx.Provider>` (the JS hand-back the message prints, two files of one line).
+//  - b03 (@solid-primitives/scheduled): `debounce` bound where the component is made (`extend fn debounce instantiates`).
+//  - b04 (@solid-primitives/websocket): `patch`'s draft (the field written `handler (draft draft: S, msg: T) => void` in
+//    the row, written whole over the draft). Not run: it needs a WebSocket server (the review's `ws` server ran it in
+//    both builds, and so did this round's, by hand).
+//  - b06: a listener given to a library's `.on("zoom", …)` where the component is made (the named action the message
+//    prints); d3-zoom itself is not in the benchmark's install, so `.on` is a stand-in's.
+//  - b07 (@dschz/solid-flow): two stores made by the library (`extend fn … instantiates`, twice).
+//  - b08 (@solid-primitives/notification): `onClose` in the hook's options (an `extend` row; new on 2026-12-02).
+//  - b09 (@formisch/solid, valibot): a namespace import (the names the message lists), valibot's builders (`import
+//    pure`), `createForm` (`instantiates`), `getInput` (`import pure`, printed first since 2026-12-02: with
+//    `instantiates` the form's input was never stored), and no SNAPSHOT_KEPT on the form's seed (a cascade).
+//  - b11 (@solid-primitives/storage): a helper of the app's with no declaration (the command, then `ref` and `pure`).
+//  - b13 (@solid-primitives/upload): a library's `ref` field read in an action (rx-tsc's TS2345; no message now).
+// Needs what bench/run.mjs needs (the crate, the runtime's build, bench/.out/ws).   node compiler/test/pasted.mjs
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { ws, repo, workspace, both, rxTsc, Runner } from "../../bench/harness.mjs";
+
+workspace();
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), "pasted");
+const root = path.join(ws, "pasted"); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true });
+let pass = 0, fail = 0;
+const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 1200)}`}`); return ok; };
+const stage = name => { const d = path.join(root, name); cpSync(path.join(fixtures, name), d, { recursive: true }); renameSync(path.join(d, "main.rx.txt"), path.join(d, "main.rx")); return d; };
+const read = (d, f) => readFileSync(path.join(d, f), "utf8");
+const write = (d, f, s) => { mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); writeFileSync(path.join(d, f), s); };
+const append = (d, f, line) => write(d, f, (existsSync(path.join(d, f)) ? read(d, f) : "") + line + "\n");
+/** What rx-tsc says of the project: the crate's diagnostics (`main.rx:L:C - error CODE: msg (RULE)`) and TypeScript's. */
+const said = d => {
+  const out = String(rxTsc(d)); const ds = [];
+  for (const l of out.split("\n")) {
+    let m = /^(\S+?):(\d+):\d+ - error ([A-Z][A-Z_0-9]+): (.*)$/.exec(l); if (m) { ds.push({ file: m[1], line: +m[2], code: m[3], msg: m[4] }); continue; }
+    m = /^(\S+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(l); if (m) ds.push({ file: m[1], line: +m[2], code: m[3], msg: m[4] });
+  }
+  return { out, ds };
+};
+/** The message's spellings: the text in each pair of backticks, in order. */
+const ticks = msg => [...msg.matchAll(/`([^`]+)`/g)].map(m => m[1]);
+const lines = (d, f = "main.rx") => read(d, f).split("\n");
+const setLines = (d, xs, f = "main.rx") => write(d, f, xs.join("\n"));
+/** Each message of `code`, pasted by `paste(message, dir)`, until rx-tsc says none (at most `n` rounds). */
+function pasteAll(d, code, paste, n = 6) {
+  for (let i = 0; i < n; i++) { const s = said(d).ds.filter(x => x.code === code); if (!s.length) return true; paste(s[0], d); }
+  return !said(d).ds.some(x => x.code === code);
+}
+/** Accepted by rx-tsc, and by both checkers alike. */
+function accepted(name, d) {
+  const s = said(d); const r = both(path.join(d, "main.rx"));
+  return check(`${name}: pasted as printed, rx-tsc and both checkers accept it`, !s.ds.length && !s.out.trim() && r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, `${s.out.slice(0, 900)} | crate: ${r.crate.diagnostics.map(x => x.code).join(",")} ref: ${r.ref.diagnostics.map(x => x.code).join(",")}`);
+}
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+/** The steps the review's runner took (r7/rt.mjs): what `.out` says after each, and what was evaluated. */
+async function play(h, page, steps) {
+  const text = async () => { try { return (await h.text(page, ".out")).replace(/\s+/g, " ").trim(); } catch (e) { return `ERR ${String(e.message).slice(0, 80)}`; } };
+  const seen = [await text()];
+  for (const s of steps) {
+    if (s.click) { try { await page.click(s.click, { timeout: 3000 }); } catch (e) { seen.push(`click ${s.click} failed`); } await sleep(s.then ?? 300); }
+    if (s.dblclick) { try { await page.dblclick(s.dblclick, { timeout: 3000 }); } catch { seen.push("dblclick failed"); } await sleep(300); }
+    if (s.fill) { try { await page.fill(s.fill, s.value, { timeout: 3000 }); } catch { seen.push(`fill ${s.fill} failed`); } await sleep(200); }
+    if (s.press) { await page.keyboard.press(s.press); await sleep(300); }
+    if (s.wait) await sleep(s.wait);
+    if (s.drag) { try { await page.dragAndDrop(s.drag, s.to, { timeout: 3000 }); } catch { seen.push("drag failed"); } await sleep(300); }
+    if (s.select) { try { await page.selectOption(s.select, s.value, { timeout: 3000 }); } catch { seen.push("select failed"); } await sleep(300); }
+    if (s.reload) { await page.reload(); await sleep(600); }
+    if (s.eval) { let v; try { v = await page.evaluate(s.eval); } catch (e) { v = `ERR ${e.message}`; } seen.push(`eval ${JSON.stringify(v)}`); continue; }
+    seen.push(await text());
+  }
+  return seen;
+}
+/** Run in both builds: the same frames, nothing on the console, and `want` holds of the frames. */
+async function runs(name, d, want) {
+  const steps = existsSync(path.join(d, "steps.json")) ? JSON.parse(read(d, "steps.json")) : [];
+  const got = [];
+  for (const production of [false, true]) {
+    const h = new Runner(d, "main.rx", undefined, { production });
+    try { const page = await h.open(await h.serve()); await sleep(400); got.push({ frames: await play(h, page, steps), problems: h.problems }); }
+    catch (e) { got.push({ frames: [`run threw: ${String(e.message ?? e).slice(0, 300)}`], problems: [] }); }
+    await h.close().catch(() => {});
+  }
+  const [dev, prod] = got;
+  check(`${name}: runs, the same frames in Solid's development and production builds, nothing on the console`, JSON.stringify(dev.frames) === JSON.stringify(prod.frames) && !dev.problems.length && !prod.problems.length, { dev, prod });
+  check(`${name}: …and does what the app is for`, want(dev.frames.join("\n")), dev.frames.join("\n"));
+}
+
+// ---------------------------------------------------------------- b02: a kanban board on @solid-primitives/drag-drop
+{
+  const d = stage("b02");
+  const first = said(d).ds.map(x => x.code);
+  check("b02: refused as the review met it, less the leading `?` (now read as a choice)", !first.includes("PARSE") && first.includes("SNAPSHOT_ARGUMENT") && first.includes("UNKNOWN_COMPONENT") && first.includes("REACTIVE_WRITE_IN_OWNED_SCOPE"), first);
+  // SNAPSHOT_ARGUMENT: "…or pass peek(…)": the argument the message names, given through peek
+  pasteAll(d, "SNAPSHOT_ARGUMENT", (m, d) => {
+    const callee = /^(\w+)\(…\)/.exec(m.msg)[1], spelled = ticks(m.msg).includes("peek(…)") || /pass peek\(…\)/.test(m.msg);
+    if (!spelled) throw new Error(`no peek(…) in: ${m.msg}`);
+    const xs = lines(d); xs[m.line - 1] = xs[m.line - 1].replace(new RegExp(`${callee}\\(([^()]*)\\)`), `${callee}(peek($1))`); setLines(d, xs);
+  });
+  // REACTIVE_WRITE_IN_OWNED_SCOPE on `onDragEnd`: "…say so over the draft, in rx-types/X.d.rx, `extend fn …`"
+  pasteAll(d, "REACTIVE_WRITE_IN_OWNED_SCOPE", (m, d) => { const f = /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1]; append(d, f, ticks(m.msg).find(t => t.startsWith("extend fn"))); });
+  // UNKNOWN_COMPONENT on <ctx.Provider>: "Write `js` in ./a.js and `row` in ./a.d.rx beside it, then `import`, `binding` in the component, and <Tag> here"
+  pasteAll(d, "UNKNOWN_COMPONENT", (m, d) => {
+    const [js, row, imp, binding] = ticks(m.msg).slice(-4), [, jsFile, rowFile] = /in (\.\/\S+?\.js) and .* in (\.\/\S+?\.d\.rx)/.exec(m.msg);
+    const tag = /^<([\w.]+)>/.exec(m.msg)[1], to = /and <(\w+)> here/.exec(m.msg)[1];
+    write(d, jsFile, js + "\n"); write(d, rowFile, row + "\n");
+    const xs = lines(d), lastImport = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(lastImport + 1, 0, imp);
+    const at = xs.findIndex(l => l.includes(`<${tag}`)); let view = at; while (view > 0 && !/^ {2}</.test(xs[view])) view--;
+    xs.splice(view, 0, `  ${binding}`); setLines(d, xs.map(l => l.replaceAll(`<${tag}>`, `<${to}>`).replaceAll(`</${tag}>`, `</${to}>`)));
+  });
+  if (accepted("b02", d)) await runs("b02", d, f => /c3 dropped on doing/.test(f) && /To do \(0\)Doing \(2\)Draw mocksPlan sprintDone \(2\)Build boardWrite spec/.test(f));
+}
+
+// ---------------------------------------------------------------- b03: a markdown editor, its word count debounced
+{
+  const d = stage("b03");
+  const first = said(d).ds.map(x => x.code);
+  check("b03: refused as the review met it (IO_IN_REACTIVE on debounce)", JSON.stringify(first) === '["IO_IN_REACTIVE"]', first);
+  // "…say so in rx-types/X.d.rx, `extend fn debounce instantiates`" — the spelling printed first, since what it answers is called
+  pasteAll(d, "IO_IN_REACTIVE", (m, d) => { const f = /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1]; append(d, f, ticks(m.msg).find(t => t.startsWith("extend fn"))); });
+  if (accepted("b03", d)) await runs("b03", d, f => /^8 wordsTitle Some bold text/m.test(f) && /eval "# Title\\n\\nSome \*\*bold\*\*/.test(f) && f.split("\n").at(-1) === "0 words");   // the count 300 ms behind, the draft kept across a reload
+}
+
+// ---------------------------------------------------------------- b04: presence over @solid-primitives/websocket
+{
+  const d = stage("b04");
+  const first = said(d).ds.map(x => x.code);
+  check("b04: refused as the review met it (WRITE_TO_NON_SOURCE through patch's draft)", first.includes("WRITE_TO_NON_SOURCE"), first);
+  // "…`patch: handler (draft draft: S, msg: T) => void` (options's field) in its row, written whole in rx-types/X.d.rx (…) as
+  // the draft has it but for that field": the draft's row, with that field as printed
+  pasteAll(d, "WRITE_TO_NON_SOURCE", (m, d) => {
+    const field = ticks(m.msg).find(t => /^\w+: handler \(/.test(t)), f = /written whole in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1];
+    const spec = f.slice("rx-types/".length, -".d.rx".length), fn = /given to (\w+)\(…\)/.exec(m.msg)[1];
+    const draft = readFileSync(path.join(ws, "node_modules/.rx-types", `${spec}.d.rx`), "utf8").split("\n").find(l => l.startsWith(`export fn ${fn}`) || l.startsWith(`export fn ${fn}<`));
+    const was = field.replace(/: handler \(/, ": (").replace(/\(draft /, "(");   // the field as the draft writes it
+    if (!draft.includes(was)) throw new Error(`the draft's row has no ${was}`);
+    append(d, f, draft.replace(was, field));
+  });
+  accepted("b04", d);
+}
+
+// ---------------------------------------------------------------- b06: a zoom listener given where the component is made
+{
+  const d = stage("b06");
+  const first = said(d).ds.map(x => x.code);
+  check("b06: refused as the review met it (REACTIVE_WRITE_IN_OWNED_SCOPE on the zoom listener)", JSON.stringify(first) === '["REACTIVE_WRITE_IN_OWNED_SCOPE"]', first);
+  // "…`action handle(e: ZoomEvent) { … }`, with this closure's statements as its body, declared in the component, and
+  // `handle` written where the closure is"
+  pasteAll(d, "REACTIVE_WRITE_IN_OWNED_SCOPE", (m, d) => {
+    const [head, name] = ticks(m.msg).filter(t => t.startsWith("action ") || /^\w+$/.test(t)).slice(-2), src = read(d, "main.rx");
+    const params = /^action \w+\((.*)\) \{ … \}$/.exec(head)[1], open = src.indexOf(`(${params}) => {`);
+    let depth = 0, i = src.indexOf("{", open + params.length + 2);
+    for (let j = i; j < src.length; j++) { if (src[j] === "{") depth++; if (src[j] === "}" && --depth === 0) { i = j; break; } }
+    const body = src.slice(src.indexOf("{", open + params.length + 2) + 1, i), lineStart = src.lastIndexOf("\n", open) + 1;
+    write(d, "main.rx", src.slice(0, lineStart) + `  ${head.replace("{ … }", `{${body}}`)}\n` + src.slice(lineStart, open) + name + src.slice(i + 1));
+  });
+  if (accepted("b06", d)) await runs("b06", d, f => /zoom 2\.00 at -20/.test(f));
+}
+
+// ---------------------------------------------------------------- b07: a node graph on @dschz/solid-flow
+{
+  const d = stage("b07");
+  const first = said(d).ds.map(x => x.code);
+  check("b07: refused as the review met it (IO_IN_REACTIVE on the two stores)", JSON.stringify(first) === '["IO_IN_REACTIVE","IO_IN_REACTIVE"]', first);
+  pasteAll(d, "IO_IN_REACTIVE", (m, d) => { const f = /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1]; append(d, f, ticks(m.msg).find(t => t.startsWith("extend fn"))); });
+  if (accepted("b07", d)) await runs("b07", d, f => /1:Input \| 2:Default \| 5:Node 5 ; edges 1/.test(f));
+}
+
+// ---------------------------------------------------------------- b08: an install prompt and a notification
+{
+  const d = stage("b08");
+  const first = said(d).ds.map(x => x.code);
+  check("b08: refused since 2026-12-02 (the hook's onClose carries its word)", JSON.stringify(first) === '["REACTIVE_WRITE_IN_OWNED_SCOPE"]', first);
+  pasteAll(d, "REACTIVE_WRITE_IN_OWNED_SCOPE", (m, d) => { const f = /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1]; append(d, f, ticks(m.msg).find(t => t.startsWith("extend fn"))); });
+  if (accepted("b08", d)) await runs("b08", d, f => /closed/.test(f));
+}
+
+// ---------------------------------------------------------------- b09: a sign-up wizard on @formisch/solid and valibot
+{
+  const d = stage("b09");
+  const first = said(d).ds.map(x => x.code);
+  check("b09: refused as the review met it (PARSE on `import * as v`)", first.includes("PARSE"), first);
+  // PARSE: "…`import { object, pipe, … } from "valibot"`" — the names the module reads off the namespace
+  pasteAll(d, "PARSE", (m, d) => {
+    const imp = ticks(m.msg).find(t => /^import \{.*\} from "/.test(t)), from = /from "([^"]+)"/.exec(imp)[1];
+    const src = read(d, "main.rx"), ns = new RegExp(`^import \\* as (\\w+) from "${from}"$`, "m").exec(src)[1];
+    write(d, "main.rx", src.replace(new RegExp(`^import \\* as ${ns} from "${from}"$`, "m"), imp).replaceAll(`${ns}.`, ""));
+  });
+  const io = said(d).ds.filter(x => x.code === "IO_IN_REACTIVE");
+  check("b09: …then IO_IN_REACTIVE on valibot's builders, createForm and getInput, and no SNAPSHOT_KEPT on the form's seed (a cascade of createForm's)", io.length > 0 && !said(d).ds.some(x => x.code === "SNAPSHOT_KEPT"), said(d).ds.map(x => x.code));
+  // the spelling each message prints first: `import pure { … }` (at the import that names the callee), or an `extend` row
+  pasteAll(d, "IO_IN_REACTIVE", (m, d) => {
+    const fn = /^(\w+)\(…\)/.exec(m.msg)[1], first = ticks(m.msg).find(t => t.startsWith("import pure") || t.startsWith("extend fn"));
+    if (first.startsWith("extend fn")) { append(d, /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1], first); return; }
+    const xs = lines(d), at = xs.findIndex(l => /^import \{/.test(l) && new RegExp(`[{,]\\s*${fn}\\s*[,}]`).test(l));
+    const [, names, from] = /^import \{(.*)\} from (".*")$/.exec(xs[at]), rest = names.split(",").map(s => s.trim()).filter(n => n && n !== fn);
+    const pure = xs.findIndex(l => l.startsWith("import pure {") && l.endsWith(` from ${from}`));
+    if (pure >= 0) xs[pure] = xs[pure].replace(/\}/, `, ${fn} }`); else xs.splice(at, 0, first.replace("…", fn) + ` from ${from}`);
+    const at2 = xs.findIndex(l => /^import \{/.test(l) && l.endsWith(` from ${from}`)); if (rest.length) xs[at2] = `import { ${rest.join(", ")} } from ${from}`; else xs.splice(at2, 1);
+    setLines(d, xs);
+  }, 20);
+  if (accepted("b09", d)) await runs("b09", d, f => /Welcome, Ada/.test(f) && /ada@example\.com/.test(f));
+}
+
+// ---------------------------------------------------------------- b11: settings kept with @solid-primitives/storage
+{
+  const d = stage("b11");
+  const first = said(d).ds.map(x => x.code);
+  check("b11: refused as the review met it (IO_IN_REACTIVE on the app's own helper)", first.includes("IO_IN_REACTIVE"), first);
+  // "…`npx rx-declare ./prefs.js --out ./prefs.d.rx` drafts it…; there, a part … is `ref` (`[ref T, (v: T) => void]`, …) and
+  // the row is `export pure fn` if calling it writes nothing"
+  pasteAll(d, "IO_IN_REACTIVE", (m, d) => {
+    const t = ticks(m.msg), [, js, out] = /^npx rx-declare (\S+) --out (\S+)$/.exec(t.find(x => x.startsWith("npx rx-declare")));
+    const r = spawnSync(process.execPath, [path.join(repo, "tooling/rx-language-server/bin/declare.js"), js, "--out", out], { cwd: d, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`rx-declare: ${r.stderr}`);
+    const tuple = t.find(x => x.startsWith("[ref ")), fn = /^(\w+)\(…\)/.exec(m.msg)[1];
+    write(d, out, read(d, out).split("\n").map(l => l.startsWith(`export fn ${fn}`) ? l.replace(`export fn ${fn}`, `export pure fn ${fn}`).replace(/\[\(\) => T, \(v: T\) => void\]/, tuple) : l).join("\n"));
+  });
+  if (accepted("b11", d)) await runs("b11", d, f => /theme dark · 20px · fr · emails off/.test(f));
+}
+
+// ---------------------------------------------------------------- b13: uploads with @solid-primitives/upload
+{
+  const d = stage("b13");
+  // (a `ref` field read in an action is its value to TypeScript too: no message to paste)
+  if (accepted("b13 (nothing to paste)", d)) await runs("b13", d, f => /1 files, 11 B/.test(f) && /sent 2/.test(f));
+}
+
+rmSync(root, { recursive: true, force: true });
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
