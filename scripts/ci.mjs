@@ -114,6 +114,7 @@ const steps = [
   { id: "generated", dir: ".", run: `${strip} bench/generated.mjs`, after: ["wasm", "node-build", "bench-install", "runtime", "npm-language-server"], uses: ["ws"], n: jobs, heavy: true },
   // the tasks and the coverage suite, in one pool (CI runs them apart: --tasks-only, --coverage-only, --shard)
   { id: "bench", dir: ".", run: "node bench/run.mjs --check --strict", after: ["generated", "confined", "wasm", "npm-language-server", "runtime"], uses: ["ws", "binding-read"], n: jobs, heavy: true, quick: true, eager: true },
+  { id: "drafts-complete", dir: ".", run: "node bench/drafts-complete.mjs --check", after: ["bench"], uses: ["ws"] },   // 09 MO-8l (re-check 10's C, 2026-12-05): every export of every package the benchmark installs has a row in its draft or a reason the draft says (bench/drafts-complete.json, a ratchet)
   { id: "tree-sitter", dir: "tooling/tree-sitter-rx", run: "pnpm install --frozen-lockfile && pnpm run generate && git diff --exit-code -- src/ && pnpm test && pnpm run parse:repo && pnpm run query -- ../../examples/*.rx > /dev/null", not: () => has("pnpm") ? null : "no pnpm" },
   // (its suites ask the crate through the Node-API build where it is the WebAssembly build's twin — `node-build` is before
   // them — then test/run.js through `rxc serve` and through the WebAssembly build alone, as an editor with no compiler installed)

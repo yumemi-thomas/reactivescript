@@ -1194,7 +1194,10 @@ function draft(T, spec, from, how) {
       lines.push(aliases.get(name));
       continue;
     }
-    if (!(sym.flags & ts.SymbolFlags.Value) || (inCode && !inCode.has(name))) continue;
+    // R10-5 (2026-12-05, re-check 10's C): what is not drafted is said, with why — every export of the module has a row
+    // or a line that names it (bench/drafts-complete.mjs)
+    if (!(sym.flags & ts.SymbolFlags.Value)) { lines.push(`// ${name}: ${sym.flags & ts.SymbolFlags.Namespace ? `a namespace of types, which a row names in a type (\`${name}.T\`)` : "a type the module declares and no value of it"} — nothing to import as a value, so no row says it`); continue; }
+    if (inCode && !inCode.has(name)) { lines.push(`// ${name}: declared by the package's types, and exported by no build of its code — an import of it is undefined, so no row says it`); continue; }
     }
     const t = item.member ? item.t : checker.getTypeOfSymbolAtLocation(sym, imp);
     // SV-7a (2026-12-03): a class's row is its constructor's — `export class C(…)`, with a fn's words, read from the code by
@@ -1203,9 +1206,13 @@ function draft(T, spec, from, how) {
     if (ctor) {
       const inst = checker.getDeclaredTypeOfSymbol(sym);
       if (checker.getBaseTypes(inst)?.some(b => /\bError\b/.test(checker.typeToString(b)))) { lines.push(`export error ${name}`); continue; }
-      if (!t.getConstructSignatures().length || sym.declarations?.some(d => (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Abstract))) { lines.push(`// ${name} is a class that is not constructed (abstract, or with no constructor TypeScript can call): no row says it`); continue; }
+      // (re-check 10's C, 2026-12-05: …or whose constructors are all `private` or `protected` — CodeMirror's `EditorState`,
+      // made by its static `create`: its row was written and TypeScript refused it, "Cannot assign a 'private' constructor type")
+      const ctors = (sym.declarations ?? []).flatMap(d => [...(d.members ?? [])].filter(m => ts.isConstructorDeclaration(m)));
+      const hidden = ctors.length > 0 && ctors.every(m => ts.getCombinedModifierFlags(m) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected));
+      if (!t.getConstructSignatures().length || hidden || sym.declarations?.some(d => (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Abstract))) { lines.push(`// ${name} is a class that is not constructed (abstract, a constructor that is \`private\` or \`protected\`, or none TypeScript can call): no row says it`); continue; }
     }
-    if (!item.member && /^Context</.test(checker.typeToString(t))) { contexts.push(name); continue; }
+    if (!item.member && /^Context</.test(checker.typeToString(t))) { contexts.push(name); lines.push(`// ${name}: a context — an .rx module neither imports nor provides a library's context; the rows of what reads it and what provides it name it, \`uses(c)\` and \`provides(c)\` (09 MO-12a)`); continue; }
     const sigs = ctor ? t.getConstructSignatures() : (item.member ? checker.getNonNullableType(t) : t).getCallSignatures();
     // a component's declaration: its props, those a .d.rx can name (an `aria-label` is passed as any undeclared prop is, MO-11b)
     const componentOf = (as, ct) => {
