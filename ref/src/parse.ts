@@ -334,7 +334,7 @@ export function instance(x: JsDecl, drafted: boolean, importPure: boolean): bool
   return !(importPure && drafted) || !!x.refs?.some(Boolean) || shapeHasRef(x.shape) || x.shape === "comp" || !!x.partDrafts || !!x.held || !!x.waits;
 }
 export type JsDecl =
-  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; /** MO-8y: the functions of the result an `extend` row marks `io`, where the row names the result's type and does not write it out */ ioParts?: string[]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; /** C-3 (2026-12-01, the sixth review's N6-1): `listener(target[, type])` — the callback's parameter, the field of it where the callback is one, and the indices of `target` and of `type` */ listens?: [number, string | null, number, number | undefined][]; opts?: boolean[]; drafts?: [number, number[]][]; /** N7-3: the fields of an options record whose callbacks are given a library's draft */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]> }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
+  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; /** MO-8y: the functions of the result an `extend` row marks `io`, where the row names the result's type and does not write it out */ ioParts?: string[]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; /** C-3 (2026-12-01, the sixth review's N6-1): `listener(target[, type])` — the callback's parameter, the field of it where the callback is one, and the indices of `target` and of `type` */ listens?: [number, string | null, number, number | undefined][]; opts?: boolean[]; drafts?: [number, number[]][]; /** N7-3: the fields of an options record whose callbacks are given a library's draft */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]>; /** SV-7a (2026-12-03): a class's row, \`export class C(…)\` — its constructor's */ ctor?: true }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
   | { kind: "error"; name: string; line: number; fields?: string[] }   // fields: SV-5a, what of an instance is sent (`export error HttpError(status, code?)`; `code?`: it may be absent)
   | { kind: "type"; name: string; line: number; text?: string }
   | { kind: "comp"; name: string; line: number; props: JsProp[]; fails: string[]; content?: ContentShape; uses?: string[]; provides?: string[]; tparams?: string; propsType?: string }   // propsType: MO-8o, the props are a type the library declares, and the record after `&` its fields that carry words   // tparams: MO-8d, a generic component's (`component Select<Option>(…)`)   // MO-11a: a Solid component
@@ -552,8 +552,11 @@ export function parseDeclarations(src: string): JsDecl[] {
     if (c.keyword("component")) { out.push(parseJsComponent(c, line, al)); continue; }
     const side = c.keyword("server") ? "server" as const : c.keyword("client") ? "client" as const : undefined; c.ws();   // 12 SF-5: runs on one side only
     const pure = c.keyword("pure"); c.ws();
-    if (!c.keyword("fn")) c.fail("fn");
-    c.ws(); let name = c.ident() ?? c.fail("fn name");
+    // SV-7a (2026-12-03): \`export class C(…)\` — a class's constructor, with a fn's words: \`new C(…)\` reads it as a call reads a fn's
+    const isFn = c.keyword("fn"), ctor = !isFn && c.keyword("class");
+    if (!isFn && !ctor) c.fail("fn");
+    if (ctor && side) c.fail("a class's row has no side: `server` and `client` are a fn's (12 SF-5) — `export class C(…)`");
+    c.ws(); let name = c.ident() ?? c.fail(ctor ? "class name" : "fn name");
     // MO-8t (2026-11-25): a method of a value this file declares — `export fn toaster.show(…)`, `export fn toast.success(…)`
     { const at = c.i; while (c.peek() === ".") { c.i++; name += "." + (c.ident() ?? c.fail("a method's name: `fn toaster.show(…)` (MO-8t)")); } if (name.split(".").length > 2) c.fail("a method is named by one step from the value this file declares: `fn toaster.show(…)` (MO-8t)"); if (name.includes(".")) members.push([name, at]); }
     c.ws(); const tparams = typeParams(c); c.typeScope = new Set(tparams ? aliasParams(tparams).map(p => p[0]) : []); c.ws(); c.expect("("); c.ws();   // MO-8d: `fn f<const S extends string>(…)`, TypeScript's, for TY
@@ -637,7 +640,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     for (const t of ptypes) if (t && PENDING_MISPLACED.test(maskedStrings(t))) c.fail(`\`pending\` and \`fails(…)\` on fn ${name}: they go before a \`ref\` part of the result, and say how it is read (MO-10l)`);
     const cbs = callbacks(ptypes);   // MO-10g: before the word is taken out — only a function type marked `handler` is a callback
     for (let i = 0; i < ptypes.length; i++) ptypes[i] = stripHandler(stripDraft(ptypes[i])); ret = stripHandler(stripDraft(ret));
-    const row: Extract<JsDecl, { kind: "fn" }> = { kind: "fn", name, pure, params, rejects, line, ptypes, ret, ...(listens.length ? { listens } : {}), ...(retIo !== undefined ? { retIo } : {}), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(fieldDrafts.length ? { fieldDrafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(written || uses ? { makes: true } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(renders !== undefined ? { renders } : {}),  ...(held ? { held } : {}), ...(waits ? { waits } : {}), ...(cbs ? { cbs } : {}), ...(opts.some(Boolean) ? { opts } : {}) };
+    const row: Extract<JsDecl, { kind: "fn" }> = { kind: "fn", name, pure, params, rejects, line, ptypes, ret, ...(listens.length ? { listens } : {}), ...(retIo !== undefined ? { retIo } : {}), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(fieldDrafts.length ? { fieldDrafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(written || uses ? { makes: true } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(renders !== undefined ? { renders } : {}),  ...(held ? { held } : {}), ...(waits ? { waits } : {}), ...(cbs ? { cbs } : {}), ...(opts.some(Boolean) ? { opts } : {}), ...(ctor ? { ctor: true } : {}) };
     // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the library's own types say the rest (13 TY-4b)
     if (out.some(d => d.kind === "fn" && d.name === name)) c.fail(`fn ${name} is declared again: an export has one row. A fn with several signatures is declared by one of them (its words are the fn's), and TypeScript reads the others from the library's own types (MO-8b)`);
     out.push(row);
@@ -677,7 +680,16 @@ function callbacks(ptypes: (string | undefined)[]): ([boolean, string[]] | null)
   const out = ptypes.map((t): [boolean, string[]] | null => {
     if (!t) return null;
     if (isHandler(t)) return [true, []];
-    if (t.startsWith("{") && t.endsWith("}")) { const fs = members(t.slice(1, -1)).filter(f => f.includes(":") && isHandler(f.slice(f.indexOf(":") + 1).trim())).map(f => fieldName(f.slice(0, f.indexOf(":")))); return fs.length ? [false, fs] : null; }
+    // (N8-2, 2026-12-03: and the record after a named type, \`KeyBindingMap & { [key: string]: handler … }\`, which rx-declare
+    // writes for the callbacks of a type the library names)
+    const recs = splitTop(t, "&").map(x => x.trim()).filter(x => x.length >= 2 && x.startsWith("{") && x.endsWith("}"));
+    if (recs.length) {
+      const ms = recs.flatMap(r => members(r.slice(1, -1)));
+      const fs = ms.flatMap(f => { const m = memberSplit(f); return m && isHandler(m[1].trim()) ? [memberKey(m[0].trim())] : []; });
+      // N8-2: an index signature's \`handler\` is every field's the record does not name; a field it names without the word keeps its own
+      if (fs.includes(EVERY_FIELD)) for (const f of ms) { const m = memberSplit(f); if (m && !m[0].trim().startsWith("[") && !isHandler(m[1].trim())) fs.push(`!${fieldName(m[0])}`); }
+      return fs.length ? [false, fs] : null;
+    }
     return null;
   });
   return out.some(Boolean) ? out : undefined;
@@ -988,6 +1000,21 @@ function partOf(t: string): Part {
 }
 /** A declared field's name: `readonly width?` is `width` (the modifier and the `?` are TypeScript's, not the name's). */
 export function fieldName(k: string): string { return k.trim().replace(/^readonly\s+/, "").replace(/\?$/, ""); }
+/** N8-2 (2026-12-03, re-check 8's R8-2): the name a record type's index signature (\`[key: string]: T\`) is kept under among
+ *  its fields — a word written on it is a word of every field the record does not name. The crate's \`EVERY_FIELD\`. */
+export const EVERY_FIELD = "[…]";
+/** A member of a record type split at the colon that ends its key (the colon inside an index signature's brackets is the
+ *  key's own). The crate's \`member_split\`. */
+export function memberSplit(f: string): [string, string] | undefined {
+  const t = f.trim();
+  if (t.startsWith("[")) { const end = closes(t, 0); if (end === undefined) return undefined; const rest = t.slice(end), at = rest.indexOf(":"); return at >= 0 && !rest.slice(0, at).trim() ? [t.slice(0, end), rest.slice(at + 1)] : undefined; }
+  const at = f.indexOf(":"); return at < 0 ? undefined : [f.slice(0, at), f.slice(at + 1)];
+}
+/** A record member's key as the words are kept by it: a field's name, or \`EVERY_FIELD\` for an index signature. */
+export const memberKey = (k: string): string => k.trim().startsWith("[") ? EVERY_FIELD : fieldName(k);
+/** N8-2: whether a record's words mark \`field\` — named, or not named and covered by the index signature's word (\`!f\`: a
+ *  field the record names without it). The crate's \`field_marked\`. */
+export const fieldMarked = (fields: readonly string[], field: string): boolean => fields.includes(field) || (fields.includes(EVERY_FIELD) && !fields.includes(`!${field}`));
 function shapeOf(t: string): Shape {
   if (/^readonly\s+\[/.test(t)) return shapeOf(t.replace(/^readonly\s+/, ""));   // MO-10b: a read-only tuple is a tuple (`as const` results)
   if (t.startsWith("[") && t.endsWith("]")) return { items: splitTop(t.slice(1, -1), ",").map(partOf) };

@@ -131,6 +131,8 @@ if (!spec) { process.stderr.write("usage: rx-declare <module> [--out file.d.rx] 
   // F3 of the final review (2026-11-29): what the draft leaves unsaid that the boundary and provider checks read, on stderr
   { const G = require("../src/generate.js"); const missing = G.unsaid(text); if (missing.context || missing.async) process.stderr.write(`rx-declare: note: ${G.unsaidNote(G.pkgOf(spec), [{ spec, missing }])}\n`); }
   // the process ends once the draft is written out (a pipe takes a long draft in parts: exiting before the last cut it short)
-  if (outAt >= 0) { fs.writeFileSync(args[outAt + 1], text); process.exit(0); }
+  // (N8-3, 2026-12-03: the folder the messages name, `rx-types/`, is made where it is not yet — the command they print is
+  // the first that writes there)
+  if (outAt >= 0) { fs.mkdirSync(require("node:path").dirname(require("node:path").resolve(args[outAt + 1])), { recursive: true }); fs.writeFileSync(args[outAt + 1], text); process.exit(0); }
   else process.stdout.write(text, () => process.exit(0));
 })();

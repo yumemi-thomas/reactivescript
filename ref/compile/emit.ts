@@ -824,7 +824,16 @@ class Gen {
       case "index": return `${arrowed(e.o, rawGo(e.o))}${e.opt ? "?.[" : "["}${rawGo(e.i)}]`;                                 // a key is a primitive
       case "stylemap": return this.classMap(e.css, e.line);                                  // 07 CSS-5
       case "call": {
-        if (e.make) return `new ${this.expr(e.f, env, { ...sub, callee: true })}(${e.args.map(go).join(", ")})`;   // 10 SV-7a: \`new Date(…)\`
+        if (e.make) {   // 10 SV-7a: \`new Date(…)\`
+          // SV-7a (2026-12-03): a class a JavaScript import gives — its constructor is lent what it is given, as a JS fn is,
+          // its `draft` parameters given the draft itself, and handed whole to JavaScript (MO-10f)
+          const js = this.jsCallee(e.f, env), b = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
+          if (js) e.args.forEach((a, i) => { if (b?.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, e.f.k === "id" ? e.f.name : ""); this.toJs(a); });
+          const callee = this.expr(e.f, env, { ...sub, callee: true }), args = e.args.map(go);
+          const spread = e.args.findIndex(a => a.k === "spread"), kinds = js ? e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "") : "";
+          if (kinds) return `__rt.lentNew(${[callee, JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
+          return `new ${callee}(${args.join(", ")})`;
+        }
         if (e.f.k === "id" && language(e.f.name, env.lookup(e.f.name)) === "until" && e.args[0]?.k === "fn") { const p = e.args[0]; return `__rt.until(() => ${this.expr(p.body, env, { imp: false, dyn: ctx.dyn })})`; }   // AC-6: Solid's until; the predicate is reactive scope
         if (e.f.k === "id" && !ctx.dyn && ["onSettled", "onFlush"].includes(language(e.f.name, env.lookup(e.f.name))!)) return `__rt.${e.f.name}(${e.args.map(go).join(", ")})`;   // EF-7, EF-8: Solid's own
         // MO-10i: the closures this call hands a library's draft

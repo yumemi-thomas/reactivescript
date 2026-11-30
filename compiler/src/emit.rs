@@ -2460,11 +2460,37 @@ impl<'p> Gen<'p> {
             // 07 CSS-5
             ExprKind::StyleMap { css } => self.class_map(css, self.lines.of(e.span))?,
             ExprKind::Call { f, args, make: true, .. } => {
-                // 10 SV-7a: `new Date(…)`
+                // 10 SV-7a: `new Date(…)`. SV-7a (2026-12-03): a class a JavaScript import gives — its constructor is lent
+                // what it is given, as a JS fn is, its `draft` parameters given the draft itself, and handed whole to
+                // JavaScript (MO-10f). `ref/compile/emit.ts` the same
+                let js = self.js_callee(f, env);
+                if js {
+                    let das = match &f.k {
+                        ExprKind::Id(n) => self.lookup(env, n).map(|b| b.draft_args).unwrap_or_default(),
+                        _ => vec![],
+                    };
+                    let to = match &f.k {
+                        ExprKind::Id(n) => n.clone(),
+                        _ => String::new(),
+                    };
+                    for (i, a) in args.iter().enumerate() {
+                        if das.contains(&i) {
+                            self.raw.insert(a.id());
+                        } else {
+                            self.lent.insert(a.id(), to.clone());
+                        }
+                        self.to_js(a);
+                    }
+                }
                 let fx = self.expr(f, env, &sub)?;
                 let mut xs = vec![];
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
+                }
+                let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
+                let kinds: String = if js { args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string() } else { String::new() };
+                if !kinds.is_empty() {
+                    return Ok(rtc("lentNew", [fx, str(fn_name(f)), str(kinds)].into_iter().chain(xs).collect()));
                 }
                 E::New(Box::new(fx), xs)
             }

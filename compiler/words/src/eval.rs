@@ -246,6 +246,34 @@ impl<'m, 'a, 'r> Eval<'m, 'a, 'r> {
 
     // ---- an export's call ----
     /// The call of an export, with its arguments' types (`params`; the last may be a rest parameter's).
+    /// SV-7a (2026-12-03): a class the module exports, made — `new C(…)` with what its row's parameters say, read as a call of
+    /// an exported fn is (`export`): the same evaluator, the same rules (a class is made only where `plain_class` holds)
+    pub fn export_new(&mut self, o: &Origin<'a>, params: &[u32], answers: u32) -> R<Val> {
+        let f = self.origin(o, Span::new(0, 0), 0)?;
+        let [Atom::Class(c)] = f[..] else { return Err(Stop { why: "it is no class of the module's, or may be changed".into(), module: 0, at: 0 }) };
+        let at = self.classes[c as usize].at;
+        let mut args: Vec<Val> = vec![];
+        let mut rest = None;
+        for t in params { if let Ty::Rest(e) = self.ty(*t) { rest = Some(*e); } else { args.push(self.of_type(*t, 0)); } }
+        let more = match rest { Some(e) => self.of_type(e, 1), None => one(Atom::Param(ANY, 3)) };
+        let root = self.act(at.module, None, None, false);
+        let mut ret = vec![];
+        for _ in 0..40 {
+            self.changed = false;
+            self.cur = root;
+            ret = self.instance(c, &args, Some(&more), Span::new(0, 0))?;
+            if !self.changed { break; }
+            if self.fuel == 0 { break; }
+        }
+        if self.changed { return Err(Stop { why: "the reading of it does not end".into(), module: at.module, at: 0 }); }
+        self.cur = root;
+        let mut seen = BTreeSet::new();
+        let (d, t) = self.reaches(&ret, &mut seen);
+        self.facts.answers_data = d;
+        self.facts.answers_timer = t;
+        self.parts(&ret, answers);
+        Ok(ret)
+    }
     pub fn export(&mut self, o: &Origin<'a>, params: &[u32], answers: u32) -> R<Val> {
         let f = self.origin(o, Span::new(0, 0), 0)?;
         let [Atom::Fun(f)] = f[..] else { return Err(Stop { why: "it is no function of the module's, or may be changed".into(), module: 0, at: 0 }) };

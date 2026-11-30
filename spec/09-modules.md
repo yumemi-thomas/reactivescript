@@ -455,6 +455,17 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   declaration is checked against the package's types where it has them
   (TY-6). With none of the four the import is what R-io-4 and R-f-8 say, and
   a component from it is `UNKNOWN_COMPONENT`.
+  *Types a package's `exports` does not reach (2026-12-03, re-check 8's
+  tinykeys).* A package whose `exports` map has no `types` condition is typed
+  by none of its own declarations under `bundler` or `node16` resolution, its
+  `types` field included (TypeScript's TS7016): to `rx-tsc` it is a package
+  with no types, typed by the declaration the four places give, and
+  `rx-declare` drafts it from the file its `types` field names — the
+  package's own declaration of the same code, found where its `package.json`
+  says (the draft's head says so). The rule is TypeScript's resolution, not a
+  package's: until then the draft said "the package ships none", and a row
+  written by hand was not read by TypeScript either (`paths` in the
+  tsconfig was the way through).
 - **MO-8l (Generated declarations).** A package with no declaration in the
   first three places gets one drafted by the tooling before the program is
   read, with a first line `//@ generated <package>@<version> …`, under
@@ -767,6 +778,29 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   It is imported under a name of the importer's, `import { default as Markdown
   } from "solid-marked/component"`, and that name is a component's by its
   capital (07 §4).
+- **MO-8z (A class's row) (2026-12-03, re-check 8's R8-1).** `export class
+  Fuse<T>(list: readonly T[], options?: IFuseOptions<T>): Fuse<T>` declares a
+  class a JS module exports by its constructor: its parameters, its words and
+  where they go are a fn row's (`pure class`, `instantiates`, `handler` before a
+  callback's type, `ref`, `draft`), and `new Fuse(…)` reads it as a call reads
+  a fn's row (10 SV-7a). What it answers is the instance's type. TypeScript
+  reads `export declare const Fuse: { new <T>(…): R }` and `export type
+  Fuse<T> = R`, and TY-6 holds the module's export to `new (…) => R`. A class's
+  row has no side (12 SF-5); a default export's is `export class default(…)`
+  (MO-8u). `extend class C …` adds words to it as `extend fn` does to a fn's
+  (MO-8y). `rx-declare` drafts it from the class's construct signatures,
+  `ConstructorParameters` and `InstanceType` where a part is said by its place
+  (MO-8m), and its words are read from the code by the reading that reads a
+  fn's (MO-8v: the crate makes the class with what the row's parameters say,
+  `compiler/words` `export_new`, as it makes one inside a fn's body) — whose
+  rules refuse `pure` for a class the module exports, which any importer may
+  change, so a draft asks: ``TODO … `pure class` if it only computes``. Not
+  drafted: a class's statics (it is no namespace here), and the
+  constructor's `handler` and `instantiates` (no function is placed for a
+  class: they are asked, not read). *Why a row of its own:* a fn's row
+  projects as a function, which `new` does not type (TS7009), and the error
+  row (MO-8a) is a failure's. Bar (MO-8r): the libraries SV-7a names construct
+  with `new`.
 - **MO-8n**, **MO-8v**, **MO-8w (Words a tool writes).** `rx-declare` writes
   `pure`, `handler`, `uses(c)` and `provides(c)` into a
   draft only where the code an import resolves to proves them (`draft` and
@@ -1124,6 +1158,23 @@ export component Search(props: { start: boolean, q: string }) {
   `REACTIVE_WRITE_IN_OWNED_SCOPE`: a fn's parameter typed as a function without
   the word is the pure function that is safe however the library calls it (a
   comparator, a query's `queryFn`, a primitive's compute).
+  *A record keyed by strings (2026-12-03, re-check 8's R8-2).* A word on a
+  record type's index signature — `keyBindingMap: { [keybinding: string]:
+  handler (event: KeyboardEvent) => void }` — is the word of every field of
+  that record the type does not name; a field it names keeps its own (`{
+  [k: string]: handler F; Escape: F }`: `Escape` is pure). Both checkers read
+  it, in a row and in an `extend` row (`extend fn tinykeys(keyBindingMap: {
+  [key: string]: handler })`), and a message about a field the record does not
+  name prints the index signature's spelling. A key map, a table of routes or
+  of events is an ordinary options shape (tinykeys, hotkeys-js, mousetrap's
+  bind map, page.js, mitt's handlers), and no tool can write its keys for the
+  program. `rx-declare` writes an index signature that is a function answering
+  nothing after the library's named type, as it writes a named options type's
+  callbacks (`KeyBindingMap & { [key: string]: (…) => void }`), and the word
+  is the person's: what a key's callback does cannot be read from code that
+  looks it up by a computed key. *A record after a named type* (`T & { … }`)
+  is read for its words as a record written whole is — until then a word
+  written there was not read at all.
   *A listener of what a parameter is (2026-12-01, the sixth review's N6-1).*
   `f: listener(target) (e: Event) => void` — or `listener(target, type)` —
   before the function type of a fn's own parameter is `handler` on a

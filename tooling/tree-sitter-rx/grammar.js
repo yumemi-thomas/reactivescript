@@ -194,7 +194,7 @@ module.exports = grammar(tsx, {
       choice(
         seq(
           optional($.pure),
-          'fn',
+          choice('fn', 'class'),   // SV-7a (2026-12-03): `extend class C`, a class's row — its constructor's
           field('name', choice($.identifier, $.method_name)),
           optional(field('parameters', $.extend_parameters)),
           optional(seq(':', field('result', $.extend_fields))),
@@ -256,6 +256,9 @@ module.exports = grammar(tsx, {
         field('declaration', $._declaration_item),
       ),
       seq('export', 'default', field('declaration', $.host_view)),
+      // SV-7a (2026-12-03), in a declaration file: `export pure class Fuse<T>(list: T[], options?: O): Fuse<T>`, a class's
+      // row — its constructor's, with a fn's words (only exported: .rx has no class of its own)
+      seq('export', field('declaration', $.class_signature)),
       // MO-6e: `export { Root, Item as SelectItem } from "./root.rx"`, a re-export
       seq('export', $.export_clause, $._from_clause, $._semicolon),
     ),
@@ -378,6 +381,17 @@ module.exports = grammar(tsx, {
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.formal_parameters),
       optional(field('return_type', choice($.type_annotation, $.type_predicate_annotation))),   // `: x is string`, TypeScript's: a row that narrows
+      repeat($._signature_row),
+      choice($._semicolon, $._function_signature_automatic_semicolon),
+    ),
+
+    class_signature: $ => seq(
+      optional($.pure),
+      'class',
+      field('name', $._binding_name),
+      optional(field('type_parameters', $.type_parameters)),
+      field('parameters', $.formal_parameters),
+      optional(field('return_type', $.type_annotation)),
       repeat($._signature_row),
       choice($._semicolon, $._function_signature_automatic_semicolon),
     ),

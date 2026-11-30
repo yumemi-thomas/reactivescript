@@ -11,7 +11,7 @@
 //
 // The words are applied to the row as the parser read it (the row's types stay the library's: nothing is written out,
 // so nothing is restated and TypeScript holds what it held).
-import { Cursor, ParseError, contextNames, fieldName, isGenerated, members, parseClasses, parseDeclarations, type JsDecl } from "./parse.ts";
+import { Cursor, EVERY_FIELD, ParseError, closes, contextNames, fieldName, isGenerated, memberKey, memberSplit, members, parseClasses, parseDeclarations, type JsDecl } from "./parse.ts";
 import { declarationBelow, isPrintedSignature } from "./modules.ts";
 
 type Word = "handler" | "pure" | { catches: string[] | "*" };
@@ -31,7 +31,9 @@ function fields(c: Cursor, comp: boolean): [string, Word][] {
   for (;;) {
     c.ws();
     if (c.eat("}")) return out;
-    const name = c.ident() ?? c.fail(FORM);
+    // N8-2 (2026-12-03): \`[key: string]: handler\` — the record's index signature, every field it does not name
+    let name: string;
+    if (!comp && c.peek() === "[") { const end = closes(c.src, c.i); if (end === undefined) c.fail(FORM); c.i = end!; name = EVERY_FIELD; } else name = c.ident() ?? c.fail(FORM);
     c.ws(false); c.eat("?"); c.ws(false); c.expect(":"); c.ws(false);
     let word: Word;
     if (c.keyword("handler")) word = "handler";
@@ -50,7 +52,7 @@ function parseExtend(c: Cursor): Extend {
   const e: Extend = { comp: false, name: "", start: row0, end: row0, line, pure: c.keyword("pure"), places: [], held: [], io: [], instantiates: false, uses: [], provides: [], fails: [] };
   c.ws(false);
   if (c.keyword("component")) { e.comp = true; if (e.pure) c.fail(FORM); }
-  else if (!c.keyword("fn")) c.fail(FORM);
+  else if (!c.keyword("fn") && !c.keyword("class")) c.fail(FORM);   // (SV-7a, 2026-12-03: \`extend class C\`, a class's row — its constructor's, which takes a fn's words)
   c.ws(false);
   e.name = dotted(c, FORM);
   c.ws(false);
@@ -146,7 +148,7 @@ export function split(src: string): { text: string; extends: Extend[] } {
 }
 
 type FnRow = Extract<JsDecl, { kind: "fn" }>;
-const written = (t: string | undefined): string[] | undefined => { const x = t?.trim(); return x && x.length >= 2 && x.startsWith("{") && x.endsWith("}") ? members(x.slice(1, -1)).flatMap(f => { const at = f.indexOf(":"); return at < 0 ? [] : [fieldName(f.slice(0, at))]; }) : undefined; };
+const written = (t: string | undefined): string[] | undefined => { const x = t?.trim(); return x && x.length >= 2 && x.startsWith("{") && x.endsWith("}") ? members(x.slice(1, -1)).flatMap(f => { const m = memberSplit(f); return m ? [memberKey(m[0])] : []; }) : undefined; };
 /** The words of `e` put on `row`, the row below. `comps`: the components the two files declare (`renders(H)`). A message
  *  where the row cannot take them. */
 function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
@@ -166,10 +168,13 @@ function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
       if (p.handler || p.fields.length) {
         // a record written out says its fields: one it has not is a word that checks nothing
         const w = written(r.ptypes?.[i]);
-        for (const [f] of p.fields) if (w && !w.includes(f)) return `extend fn ${name}: the row below types ${p.name} as a record with no field ${f} (it has ${w.join(", ")})`;
+        const every = !!w?.includes(EVERY_FIELD);   // (N8-2: a record with an index signature has every name; \`[key: string]\` is the index signature's)
+        for (const [f] of p.fields) if (w && !w.includes(f) && !(every && f !== EVERY_FIELD)) return `extend fn ${name}: the row below types ${p.name} as a record with ${f === EVERY_FIELD ? "no index signature (`[key: string]: …`)" : `no field ${f}`} (it has ${w.join(", ")})`;
         cbs ??= []; while (cbs.length < r.params.length) cbs.push(null);
         const [whole, fs] = cbs[i] ?? [false, []]; const all = [...fs];
         for (const [f] of p.fields) if (!all.includes(f)) all.push(f);
+        // N8-2: an index signature's word does not reach a field the record names without it
+        if (p.fields.some(([f]) => f === EVERY_FIELD)) for (const k of w ?? []) if (k !== EVERY_FIELD && !all.includes(k) && !all.includes(`!${k}`)) all.push(`!${k}`);
         cbs[i] = [whole || p.handler, all];
       }
     }

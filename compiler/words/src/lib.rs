@@ -121,7 +121,9 @@ fn export(mods: &Modules, loaded: &[Loaded], x: &Value, name: &str) -> Value {
     let mut types = Types::new();
     let params: Vec<u32> = x["params"].as_array().into_iter().flatten().map(|t| types.read(t)).collect();
     let ret = types.read(&x["ret"]);
-    let is_fn = x["kind"] == "fn";
+    // SV-7a (2026-12-03): a class's row is its constructor's — read by making one, as a fn's is by calling it
+    let is_class = x["kind"] == "class";
+    let is_fn = x["kind"] == "fn" || is_class;
     let origins: Vec<Origin> = loaded.iter().map(|l| mods.exported(l.host, l.hi, l.entry, name, &mut vec![])).collect();
     for o in &origins { if let Origin::Unknown(w) = o { return json!({ "unread": w }); } }
     let places: Vec<Place> = loaded.iter().map(|l| Place::new(mods, l.host, l.hi, l.entry, &types)).collect();
@@ -135,7 +137,7 @@ fn export(mods: &Modules, loaded: &[Loaded], x: &Value, name: &str) -> Value {
         let mut stop = None;
         for (l, o) in loaded.iter().zip(&origins) {
             let mut e = Eval::new(mods, l.host, l.hi, &types);
-            match e.export(o, &params, ret) { Ok(_) => facts.push(e.facts.clone()), Err(s) => { stop = Some(s); break; } }
+            match if is_class { e.export_new(o, &params, ret) } else { e.export(o, &params, ret) } { Ok(_) => facts.push(e.facts.clone()), Err(s) => { stop = Some(s); break; } }
         }
         if let Some(s) = &stop { out.insert("pure".into(), json!({ "ok": false, "why": stopped(mods, s) })); }
         else {

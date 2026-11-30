@@ -1646,6 +1646,86 @@
     }
   },
   {
+    "type": "class_signature",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "nests_clause",
+          "named": true
+        },
+        {
+          "type": "provides_clause",
+          "named": true
+        },
+        {
+          "type": "pure",
+          "named": true
+        },
+        {
+          "type": "rejects_clause",
+          "named": true
+        },
+        {
+          "type": "renders_clause",
+          "named": true
+        },
+        {
+          "type": "row_word",
+          "named": true
+        },
+        {
+          "type": "uses_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "class_static_block",
     "named": true,
     "fields": {
@@ -2511,6 +2591,10 @@
         "types": [
           {
             "type": "action_declaration",
+            "named": true
+          },
+          {
+            "type": "class_signature",
             "named": true
           },
           {

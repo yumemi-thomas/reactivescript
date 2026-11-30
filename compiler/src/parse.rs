@@ -1122,6 +1122,32 @@ fn part_of(t: &str) -> Part {
     }
 }
 /// A declared field's name: `readonly width?` is `width` (the modifier and the `?` are TypeScript's, not the name's).
+/// N8-2 (2026-12-03, re-check 8's R8-2): the name a record type's index signature (`[key: string]: T`, `[i: number]: T`) is
+/// kept under among its fields — a word written on it is a word of every field the record does not name (a key map, a
+/// table of routes, of events). `ref/src/parse.ts` `EVERY_FIELD` the same.
+pub const EVERY_FIELD: &str = "[…]";
+/// A member of a record type split at the colon that ends its key: `a?: T` → (`a?`, `T`), `[k: string]: T` → (`[k: string]`,
+/// `T`) — the colon inside an index signature's brackets is the key's own.
+pub fn member_split(f: &str) -> Option<(&str, &str)> {
+    let t = js_trim(f);
+    if t.starts_with('[') {
+        let end = closes(t, 0)?;
+        let rest = &t[end..];
+        let at = rest.find(':')?;
+        return rest[..at].trim().is_empty().then(|| (&t[..end], &rest[at + 1..]));
+    }
+    let at = f.find(':')?;
+    Some((&f[..at], &f[at + 1..]))
+}
+/// A record member's key as the words are kept by it: a field's name, or `EVERY_FIELD` for an index signature.
+pub fn member_key(k: &str) -> String {
+    if js_trim(k).starts_with('[') { EVERY_FIELD.to_string() } else { field_name(k) }
+}
+/// N8-2: whether a record's words mark `field` — named, or not named and covered by the index signature's word (`!f`: a
+/// field the record names without it, which an index signature's word does not reach).
+pub fn field_marked(fields: &[String], field: &str) -> bool {
+    fields.iter().any(|k| k == field) || (fields.iter().any(|k| k == EVERY_FIELD) && !fields.iter().any(|k| k.strip_prefix('!') == Some(field)))
+}
 pub fn field_name(k: &str) -> String {
     let k = js_trim(k);
     let k = k.strip_prefix("readonly ").map(js_trim).unwrap_or(k);
@@ -1167,7 +1193,7 @@ pub type Listens = (usize, Option<String>, usize, Option<usize>);
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, /** N7-3: the fields of an options record whose callbacks are given a library's draft: (parameter, field, positions) */ field_drafts: Vec<(usize, String, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String> },
+    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, /** N7-3: the fields of an options record whose callbacks are given a library's draft: (parameter, field, positions) */ field_drafts: Vec<(usize, String, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String>, /** SV-7a (2026-12-03): a class's row, `export class C(…)` — its constructor's, read by `new C(…)` as a fn's row is by its call */ ctor: bool },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, span: Span, fields: Vec<String> },
     Type { name: String, span: Span, text: String },
@@ -1255,11 +1281,13 @@ pub fn callbacks_of(params: &[String], ptypes: &[Option<String>], cbs: &[Option<
         let from = out.len();
         if fn_typed(t) {
             out.push(Callback { index, name: name.clone(), field: None, handler: marked.as_ref().is_some_and(|m| m.0) });
-        } else if t.starts_with('{') && t.ends_with('}') {
-            for f in members(&t[1..t.len() - 1]) {
-                let Some(at) = f.find(':') else { continue };
-                if fn_typed(&f[at + 1..]) {
-                    let field = field_name(&f[..at]);
+        } else {
+            // (N8-2: each record of the type, the one after a named type too)
+            let recs: Vec<String> = split_top(t, "&").into_iter().map(|x| js_trim(&x).to_string()).filter(|x| x.len() >= 2 && x.starts_with('{') && x.ends_with('}')).collect();
+            for f in recs.iter().flat_map(|r| members(&r[1..r.len() - 1])) {
+                let Some((k, ty)) = member_split(&f) else { continue };
+                if fn_typed(ty) {
+                    let field = member_key(k);
                     let handler = marked.as_ref().is_some_and(|m| m.1.contains(&field));
                     out.push(Callback { index, name: format!("{name}.{field}"), field: Some(field), handler });
                 }
@@ -3089,11 +3117,17 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         c.ws(true);
         let pure = c.keyword("pure");
         c.ws(true);
-        if !c.keyword("fn") {
+        // SV-7a (2026-12-03): `export class C(…)` — a class's constructor, with a fn's words: `new C(…)` reads it as a call reads a fn's
+        let is_fn = c.keyword("fn");
+        let ctor = !is_fn && c.keyword("class");
+        if !is_fn && !ctor {
             return c.fail("fn");
         }
+        if ctor && side.is_some() {
+            return c.fail("a class's row has no side: `server` and `client` are a fn's (12 SF-5) — `export class C(…)`");
+        }
         c.ws(true);
-        let mut name = c.ident_or("fn name")?;
+        let mut name = c.ident_or(if ctor { "class name" } else { "fn name" })?;
         // MO-8t (2026-11-25): a method of a value this file declares — `export fn toaster.show(…)`, `export fn toast.success(…)`
         {
             let at = c.i;
@@ -3417,7 +3451,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_draft(&t)))).collect();
         let ret = ret.map(|t| strip_handler(&strip_draft(&t)));
         let makes = written || !uses.is_empty();
-        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, field_drafts, part_drafts, draft_args, renders, io_parts: vec![] };
+        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, field_drafts, part_drafts, draft_args, renders, io_parts: vec![], ctor };
         // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the
         // library's own types say the rest (13 TY-4b)
         if !fns.insert(row.name().to_string()) {
@@ -3585,17 +3619,21 @@ fn callbacks(ptypes: &[Option<String>]) -> Vec<Option<(bool, Vec<String>)>> {
             if is_handler(t) {
                 return Some((true, vec![]));
             }
-            if t.starts_with('{') && t.ends_with('}') && t.len() >= 2 {
-                let fs: Vec<String> = members(&t[1..t.len() - 1])
-                    .iter()
-                    .filter_map(|f| {
-                        let i = f.find(':')?;
-                        is_handler(js_trim(&f[i + 1..])).then(|| {
-                            let k = js_trim(&f[..i]);
-                            field_name(k)
-                        })
-                    })
-                    .collect();
+            // (N8-2, 2026-12-03: and the record after a named type, `KeyBindingMap & { [key: string]: handler … }`, which
+            // rx-declare writes for the callbacks of a type the library names)
+            let recs: Vec<String> = split_top(t, "&").into_iter().map(|x| js_trim(&x).to_string()).filter(|x| x.len() >= 2 && x.starts_with('{') && x.ends_with('}')).collect();
+            if !recs.is_empty() {
+                let ms: Vec<String> = recs.iter().flat_map(|r| members(&r[1..r.len() - 1])).collect();
+                let mut fs: Vec<String> = ms.iter().filter_map(|f| member_split(f).filter(|(_, ty)| is_handler(js_trim(ty))).map(|(k, _)| member_key(js_trim(k)))).collect();
+                // N8-2: an index signature's `handler` is every field's the record does not name; a field it names without
+                // the word keeps its own (`!name`)
+                if fs.iter().any(|k| k == EVERY_FIELD) {
+                    for f in &ms {
+                        if let Some((k, _)) = member_split(f).filter(|(k, ty)| !js_trim(k).starts_with('[') && !is_handler(js_trim(ty))) {
+                            fs.push(format!("!{}", field_name(k)));
+                        }
+                    }
+                }
                 return if fs.is_empty() { None } else { Some((false, fs)) };
             }
             None

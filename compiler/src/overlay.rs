@@ -14,7 +14,7 @@
 //! The words are applied to the row as the parser read it (the row's types stay the library's: nothing is written out,
 //! so nothing is restated and TypeScript holds what it held).
 use crate::ast::Span;
-use crate::parse::{context_names, field_name, js_trim, members, parse_classes, parse_declarations, Cursor, JsDecl, JsProp, ParseError, Shape};
+use crate::parse::{context_names, js_trim, members, parse_classes, parse_declarations, Cursor, JsDecl, JsProp, ParseError, Shape};
 
 type R<T> = Result<T, ParseError>;
 
@@ -81,7 +81,15 @@ fn fields(c: &mut Cursor, comp: bool) -> R<Vec<(String, Word)>> {
         if c.eat("}") {
             return Ok(out);
         }
-        let Some(name) = c.ident() else { return c.fail(FORM) };
+        // N8-2 (2026-12-03): `[key: string]: handler` — the record's index signature, every field it does not name
+        let name = if !comp && c.peek() == '[' {
+            let Some(end) = crate::parse::closes(c.src, c.i) else { return c.fail(FORM) };
+            c.i = end;
+            crate::parse::EVERY_FIELD.to_string()
+        } else {
+            let Some(name) = c.ident() else { return c.fail(FORM) };
+            name
+        };
         c.ws(false);
         c.eat("?");
         c.ws(false);
@@ -123,7 +131,8 @@ fn parse_extend(c: &mut Cursor) -> R<Extend> {
         if e.pure {
             return c.fail(FORM);
         }
-    } else if !c.keyword("fn") {
+    } else if !c.keyword("fn") && !c.keyword("class") {
+        // (SV-7a, 2026-12-03: `extend class C`, a class's row — its constructor's, which takes a fn's words)
         return c.fail(FORM);
     }
     c.ws(false);
@@ -351,10 +360,13 @@ fn apply(row: &mut JsDecl, e: &Extend, comps: &[String]) -> Result<(), String> {
                 if p.handler || !p.fields.is_empty() {
                     // a record written out says its fields: one it has not is a word that checks nothing
                     let t = ptypes.get(i).and_then(|t| t.as_deref()).map(js_trim);
-                    let written: Option<Vec<String>> = t.filter(|t| t.starts_with('{') && t.ends_with('}') && t.len() >= 2).map(|t| members(&t[1..t.len() - 1]).iter().filter_map(|f| f.find(':').map(|at| field_name(&f[..at]))).collect());
+                    let written: Option<Vec<String>> = t.filter(|t| t.starts_with('{') && t.ends_with('}') && t.len() >= 2).map(|t| members(&t[1..t.len() - 1]).iter().filter_map(|f| crate::parse::member_split(f).map(|(k, _)| crate::parse::member_key(k))).collect());
+                    // (N8-2: a record with an index signature has every name; `[key: string]` is the index signature's)
+                    let every = written.as_ref().is_some_and(|w| w.iter().any(|k| k == crate::parse::EVERY_FIELD));
                     for (f, _) in &p.fields {
-                        if written.as_ref().is_some_and(|w| !w.contains(f)) {
-                            return Err(format!("extend fn {name}: the row below types {} as a record with no field {f} (it has {})", p.name, written.unwrap_or_default().join(", ")));
+                        if written.as_ref().is_some_and(|w| !w.contains(f)) && !(every && f != crate::parse::EVERY_FIELD) {
+                            let what = if f == crate::parse::EVERY_FIELD { "no index signature (`[key: string]: …`)".to_string() } else { format!("no field {f}") };
+                            return Err(format!("extend fn {name}: the row below types {} as a record with {what} (it has {})", p.name, written.unwrap_or_default().join(", ")));
                         }
                     }
                     cbs.resize(params.len().max(cbs.len()), None);
@@ -362,6 +374,14 @@ fn apply(row: &mut JsDecl, e: &Extend, comps: &[String]) -> Result<(), String> {
                     for (f, _) in &p.fields {
                         if !fs.contains(f) {
                             fs.push(f.clone());
+                        }
+                    }
+                    // N8-2: an index signature's word does not reach a field the record names without it
+                    if p.fields.iter().any(|(f, _)| f == crate::parse::EVERY_FIELD) {
+                        for k in written.iter().flatten().filter(|k| *k != crate::parse::EVERY_FIELD) {
+                            if !fs.contains(k) && !fs.contains(&format!("!{k}")) {
+                                fs.push(format!("!{k}"));
+                            }
                         }
                     }
                     cbs[i] = Some((whole || p.handler, fs));
@@ -372,7 +392,7 @@ fn apply(row: &mut JsDecl, e: &Extend, comps: &[String]) -> Result<(), String> {
             }
             if !e.held.is_empty() || !e.io.is_empty() {
                 let t = ret.as_deref().map(js_trim);
-                let written: Option<Vec<String>> = t.filter(|t| t.starts_with('{') && t.ends_with('}') && t.len() >= 2).map(|t| members(&t[1..t.len() - 1]).iter().filter_map(|f| f.find(':').map(|at| field_name(&f[..at]))).collect());
+                let written: Option<Vec<String>> = t.filter(|t| t.starts_with('{') && t.ends_with('}') && t.len() >= 2).map(|t| members(&t[1..t.len() - 1]).iter().filter_map(|f| crate::parse::member_split(f).map(|(k, _)| crate::parse::member_key(k))).collect());
                 if matches!(shape, Shape::Items(_)) || matches!(shape, Shape::Part(crate::parse::Part::Ref)) || *shape == Shape::Comp {
                     return Err(format!("extend fn {name}: the result below is no record — a field that waits or fails where it is read is a field of the result's record (09 MO-10m); any other word of a result is written in the row whole, `export fn {name}(…)`"));
                 }

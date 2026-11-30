@@ -68,8 +68,11 @@ function typesPath(abs) {
   if (!m[3].endsWith(".d.ts")) return null;
   return { root: m[1], spec: rest ? `${pkg}/${rest}` : pkg };
 }
-/** Whether the package installed for `root` ships TypeScript types: a `types`/`typings` field, a `types` condition in its
- *  exports, or an `index.d.ts`. The `@types` fallback below is for a package that has none. */
+/** Whether the package installed for `root` ships TypeScript types TypeScript reaches: a `types` condition in its exports,
+ *  or, where it has no `exports`, a `types`/`typings` field or an `index.d.ts`. The `@types` fallback below is for a package
+ *  that has none. (N8-2, 2026-12-03, re-check 8's tinykeys: a package whose `exports` has no `types` condition is typed by
+ *  none of them under `bundler` or `node16` resolution, TS7016 — its `types` field is not read — so the project's own
+ *  declaration of it is what types it, as for a package that ships none.) */
 const ownTypes = new Map();
 function hasOwnTypes(root, pkg) {
   for (let dir = root; ; dir = path.dirname(dir)) {
@@ -78,7 +81,7 @@ function hasOwnTypes(root, pkg) {
     if (real.existsSync(f)) {
       if (ownTypes.has(f)) return ownTypes.get(f);
       let has = false;
-      try { const j = JSON.parse(real.readFileSync.call(fs, f, "utf8")); has = !!(j.types || j.typings || real.existsSync(path.join(at, "index.d.ts")) || /"types"\s*:/.test(JSON.stringify(j.exports ?? {}))); } catch { /* unreadable: no types */ }
+      try { const j = JSON.parse(real.readFileSync.call(fs, f, "utf8")); has = j.exports !== undefined && j.exports !== null ? /"types"\s*:/.test(JSON.stringify(j.exports)) : !!(j.types || j.typings || real.existsSync(path.join(at, "index.d.ts"))); } catch { /* unreadable: no types */ }
       ownTypes.set(f, has); return has;
     }
     if (path.dirname(dir) === dir) return false;

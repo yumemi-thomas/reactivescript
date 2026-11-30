@@ -66,11 +66,11 @@ function spans(line) {
 /** The type parameters a row declares — its own (`fn f<T>`, `component C<P>`) and a generic function type's in it. */
 function tparams(line) {
   const out = new Set();
-  for (const m of line.matchAll(/(?:^|[\s:(,|&]|=>|(?:fn|component)\s+[\w$.]+)\s*<([^<>()]*(?:<[^<>]*>[^<>()]*)*)>\s*\(/g)) for (const p of m[1].split(",")) { const n = /^\s*(?:const\s+|in\s+|out\s+)*([A-Za-z_$][\w$]*)/.exec(p)?.[1]; if (n) out.add(n); }
+  for (const m of line.matchAll(/(?:^|[\s:(,|&]|=>|(?:fn|class|component)\s+[\w$.]+)\s*<([^<>()]*(?:<[^<>]*>[^<>()]*)*)>\s*\(/g)) for (const p of m[1].split(",")) { const n = /^\s*(?:const\s+|in\s+|out\s+)*([A-Za-z_$][\w$]*)/.exec(p)?.[1]; if (n) out.add(n); }
   return out;
 }
 const pascal = k => k ? k[0].toUpperCase() + k.slice(1) : "";
-const isRow = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const)\s/.test(l);
+const isRow = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const)\s/.test(l);
 
 /** What one row gives the candidates, in the order it gives them: `plain`, `[text, span]`; `holed`, `[template, span,
  *  hole]`. A row's own: read off its text alone. */

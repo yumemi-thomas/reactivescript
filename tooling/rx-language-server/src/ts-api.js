@@ -21,6 +21,36 @@ const OPTIONS = { strict: true, skipLibCheck: true, noEmit: true, moduleResoluti
 let kept;
 /** A program over `spec` as imported from `from`: `{ ts, checker, program, mod, imp, entry, options, resolve, other, dispose }`. */
 function open(spec, from, more = {}) {
+  const o = open1(spec, from, more);
+  if (o.mod) return o;
+  // N8-2 (2026-12-03, re-check 8's tinykeys): a package whose `exports` has no `types` condition, and whose `types` field
+  // names its own declaration — TypeScript does not read it there under `bundler` resolution (TS7016), and the draft is
+  // made from it all the same: it is the package's own declaration of the same code, found where its package.json says
+  const hidden = hiddenTypes(spec, from);
+  if (!hidden) return o;
+  o.dispose();
+  const r = open1(spec, from, { ...more, paths: { [spec]: [hidden] } });
+  return r.mod ? Object.assign(r, { hidden }) : r;
+}
+/** The file a package's `types` (or `typings`) field names, where its `exports` map has no `types` condition — the package's
+ *  root only (a subpath's declaration is its export's to say). */
+function hiddenTypes(spec, from) {
+  if (spec.startsWith(".") || spec.startsWith("/")) return undefined;
+  const seg = spec.split("/"), n = spec.startsWith("@") ? 2 : 1;
+  if (seg.length !== n) return undefined;
+  for (let dir = from; ; dir = path.dirname(dir)) {
+    const at = path.join(dir, "node_modules", spec), f = path.join(at, "package.json");
+    if (require("node:fs").existsSync(f)) {
+      let j; try { j = JSON.parse(require("node:fs").readFileSync(f, "utf8")); } catch { return undefined; }
+      if (j.exports === undefined || j.exports === null || /"types"\s*:/.test(JSON.stringify(j.exports))) return undefined;
+      const t = j.types ?? j.typings; if (typeof t !== "string") return undefined;
+      const file = path.join(at, t);
+      return require("node:fs").existsSync(file) ? file : undefined;
+    }
+    if (path.dirname(dir) === dir) return undefined;
+  }
+}
+function open1(spec, from, more = {}) {
   const ts = api(), ck = checkerOf(from), options = { ...OPTIONS, ...more };
   const entry = path.join(from, "__rx_declare__.ts"), code = `import * as __m from ${JSON.stringify(spec)};\nexport { __m };\n`;
   const made = ck.program({ roots: [entry], files: new Map([[entry, code]]), options });

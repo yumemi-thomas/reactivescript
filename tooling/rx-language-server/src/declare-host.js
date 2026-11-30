@@ -15,7 +15,7 @@ function usesOf(text) {
   for (const l0 of text.split("\n")) {
     const l = l0.replace(/\/\/.*$/, "");
     const c = /^\s*export\s+context\s+([\w$]+)(?:\s+from\s+(["'])(.*?)\2)?/.exec(l); if (c) { from.set(c[1], c[3]); continue; }
-    const m = /^\s*export\s+(?:(?:pure|server|client)\s+)*(?:fn|component)\s+([\w$.]+)/.exec(l); if (!m) continue;
+    const m = /^\s*export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component)\s+([\w$.]+)/.exec(l); if (!m) continue;
     const u = [...l.matchAll(/\buses\(([^)]*)\)/g)].flatMap(x => x[1].split(",").map(y => y.trim()).filter(Boolean));
     if (u.length) uses.set(m[1], u);
   }

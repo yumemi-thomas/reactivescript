@@ -442,6 +442,27 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   an io member in reactive scope is `IO_IN_REACTIVE` (`IO_IN_FN` in a fn's
   body). `new` makes `Date`, the observers and `AbortController` alone
   (`new Map()`, a class of the program's: `UNBOUND`). Not bound: what
+  *A class a JavaScript import gives (2026-12-03, re-check 8's R8-1) —
+  decided.* `new C(…)` where `C` is a name a JavaScript import binds (or a
+  member of one, `new L.Map(…)`) is a call of `C`'s constructor, checked as
+  the call of a factory is: the declaration's word decides — a class's row,
+  `export class C(…)` (09 MO-8z), or a fn's — and with none it is io (R-io-4).
+  So it is made in an apply block, a handler or an action, and in a view or an
+  equation it is `IO_IN_REACTIVE`, whose message prints the import as the
+  program writes it with `pure` (`import pure Fuse from "fuse.js"`) and the
+  row's word. What it is given is lent as a JS fn's arguments are (09 MO-10i:
+  `__rt.lentNew`). Until then every `new` but the table's was `UNBOUND`, and
+  the way through was a one-line factory in a `.js` module
+  (`export const makeFuse = (...a) => new Fuse(...a)`) whose call the same
+  rules accepted: the refusal was a respelling of the same program, not a
+  rule — 2 of re-check 8's 5 fresh apps met it (Chart.js in an effect, Fuse.js
+  in an equation), and constructing a library's class is how much of the
+  ecosystem is used (Chart.js, Fuse.js, Leaflet, Mapbox GL, Three.js,
+  SortableJS, Tabulator). Still `UNBOUND`: `new` of JavaScript's other globals
+  (`Map`, `URL`, `Intl.NumberFormat`: a global is bound by this table alone,
+  and a mutable one is what W-1a cannot see change) and of a `.rx` name; its
+  message prints the factory to write, `export const makeMap = (...args) =>
+  new Map(...args)`.
   changes what it is given (`Object.assign`, `Object.freeze`,
   `Object.defineProperty`, `Object.setPrototypeOf`: an in-place change W-1a
   cannot see — `{ ...a, ...b }` makes a new one); `Promise` and `fetch` (a

@@ -114,8 +114,12 @@ function optionCallbacks(ts, checker, p, at, said) {
   if (m[1]) { t = accessorOf(ts, checker, t); if (!t) return said; }
   const o = checker.getNonNullableType(t);
   if (o.getCallSignatures().length || !(o.flags & ts.TypeFlags.Object) || checker.isArrayType(o) || checker.isTupleType?.(o)) return said;
-  const props = o.getProperties(); if (!props.length || props.length > 80) return said;
-  const fields = [];
+  const props = o.getProperties();
+  // N8-2 (2026-12-03): a record keyed by strings (a key map, a table of routes) — its index signature, a function that
+  // answers nothing, written after the type as a named field is, for the word that marks every key's callback
+  const ix = checker.getIndexInfoOfType(o, ts.IndexKind.String), ixn = ix && isFn(checker, ix.type) ? nothingText(ts, checker, ix.type) : undefined;
+  if ((!props.length && !ixn) || props.length > 80) return said;
+  const fields = ixn ? [`[key: string]: (...args: Parameters<NonNullable<${ty}[string]>>) => ${ixn}`] : [];
   for (const q of props) {
     if (!/^[A-Za-z_$][\w$]*$/.test(q.name)) continue;
     const qt = checker.getTypeOfSymbolAtLocation(q, at); if (!isFn(checker, qt)) continue;
@@ -1102,6 +1106,9 @@ function draft(T, spec, from, how) {
   // the library's own file: what its rows name is resolved from here (MO-8o), not from the app's folder
   const lib = spec.startsWith(".") ? undefined : mod.declarations?.[0]?.getSourceFile().fileName;
   const out = [`// Drafted by rx-declare from ${spec}'s TypeScript types. Check every TODO, then delete it; rx-tsc checks the rest (TY-6).`];
+  // (N8-2: types its package.json's `exports` does not reach — TypeScript does not read them for the app either, TS7016, and
+  // this declaration is what types the import: a word it holds is checked by running it, `rx-verify`, not against them)
+  if (T.hidden) out.push(`// ${spec}'s types are read from ${path.relative(from, T.hidden).split(path.sep).join("/")}, which its package.json's \`exports\` does not reach: TypeScript types the import from this declaration (TS7016 without it).`);
   if (!spec.startsWith(".")) {                                                            // MO-8f: pinned to the version it was drafted from
     const pkg = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
     const v = require("./versions.js").installed(pkg, from); if (v) out.push(`//@ for ${pkg} ^${v}`);
@@ -1167,14 +1174,16 @@ function draft(T, spec, from, how) {
     if (!(sym.flags & ts.SymbolFlags.Value) || (inCode && !inCode.has(name))) continue;
     }
     const t = item.member ? item.t : checker.getTypeOfSymbolAtLocation(sym, imp);
-    if (!item.member && sym.flags & ts.SymbolFlags.Class) {
+    // SV-7a (2026-12-03): a class's row is its constructor's — `export class C(…)`, with a fn's words, read from the code by
+    // the rules a fn's are (declare-infer.js asks the crate to make one, as it asks it to call a fn); `new C(…)` reads it
+    const ctor = !item.member && !!(sym.flags & ts.SymbolFlags.Class);
+    if (ctor) {
       const inst = checker.getDeclaredTypeOfSymbol(sym);
-      if (checker.getBaseTypes(inst)?.some(b => /\bError\b/.test(checker.typeToString(b)))) lines.push(`export error ${name}`);
-      else lines.push(`// ${name} is a class, which no row says: construct it in a module of the app's own, and declare that fn`);
-      continue;
+      if (checker.getBaseTypes(inst)?.some(b => /\bError\b/.test(checker.typeToString(b)))) { lines.push(`export error ${name}`); continue; }
+      if (!t.getConstructSignatures().length || sym.declarations?.some(d => (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Abstract))) { lines.push(`// ${name} is a class that is not constructed (abstract, or with no constructor TypeScript can call): no row says it`); continue; }
     }
     if (!item.member && /^Context</.test(checker.typeToString(t))) { contexts.push(name); continue; }
-    const sigs = (item.member ? checker.getNonNullableType(t) : t).getCallSignatures();
+    const sigs = ctor ? t.getConstructSignatures() : (item.member ? checker.getNonNullableType(t) : t).getCallSignatures();
     // a component's declaration: its props, those a .d.rx can name (an `aria-label` is passed as any undeclared prop is, MO-11b)
     const componentOf = (as, ct) => {
       const all = ct.getCallSignatures();
@@ -1230,7 +1239,7 @@ function draft(T, spec, from, how) {
       if (!item.member && !checker.isArrayType(t)) work.splice(wi + 1, 0, ...methodsOf(name, t));   // MO-8t: and its methods, each a row
       continue;
     }
-    if (!item.member && (/^[A-Z]/.test(name) || name === "default") && isComponent(ts, checker, t)) {   // (a default export has no capital to go by: it is a component by what it is)
+    if (!ctor && !item.member && (/^[A-Z]/.test(name) || name === "default") && isComponent(ts, checker, t)) {   // (a default export has no capital to go by: it is a component by what it is)
       lines.push(componentOf(name, t));
       memberLines();
       continue;
@@ -1304,16 +1313,19 @@ function draft(T, spec, from, how) {
       if (!introduced(alone) && !mode.whole) { fnRows = [alone]; todos = t1; }
       else if (lastRow && !introduced(lastRow)) { fnRows = [lastRow]; todos = t2; }
     }
+    // SV-7a: a class's row — its constructor's parameters, and its instance where the row answers (TypeScript's
+    // `ConstructorParameters` and `InstanceType` where a part is said by its place); no statics: a class is no namespace
+    if (ctor) fnRows = fnRows.map(r => r.replace(/^export fn /, "export class ").replace(/\bParameters<(typeof import\()/g, "ConstructorParameters<$1").replace(/\bReturnType<(typeof import\()/g, "InstanceType<$1"));
     for (const t of todos) lines.push(`// TODO ${name}: ${JSON.stringify(t)}`);   // (what questions.js may ask about the row)
     lines.push(...fnRows);
-    if (!item.member) work.splice(wi + 1, 0, ...methodsOf(name, t));   // MO-8t: a fn's own methods (`toast.success`), each a row
+    if (!item.member && !ctor) work.splice(wi + 1, 0, ...methodsOf(name, t));   // MO-8t: a fn's own methods (`toast.success`), each a row
   }
   return { out, lines, contexts, wide, placed };
   };
   const overloaded = new Set();   // the fns with several signatures: a row is one of them (the shortest), and has no one place
-  const exportedIn = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1] ?? /^\/\/ TODO ([\w$.]+):/.exec(l)?.[1];
+  const exportedIn = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1] ?? /^\/\/ TODO ([\w$.]+):/.exec(l)?.[1];
   let head, lines, contexts, plainRows;
-  const held = new Set(), bare0 = l => l.replace(/^(export (?:(?:server|client) )*)pure fn /, "$1fn ").replace(/\bhandler \(/g, "(").replace(/\blistener\([^)]*\) \(/g, "(").replace(/ (?:instantiates|uses\([^)]*\)|provides\([^)]*\))(?= |$)/g, "");   // the rows TypeScript held, without the words it does not read
+  const held = new Set(), bare0 = l => l.replace(/^(export (?:(?:server|client) )*)pure (fn|class) /, "$1$2 ").replace(/\bhandler \(/g, "(").replace(/\blistener\([^)]*\) \(/g, "(").replace(/ (?:instantiates|uses\([^)]*\)|provides\([^)]*\))(?= |$)/g, "");   // the rows TypeScript held, without the words it does not read
   const plain = () => plainRows ??= rows(false);   // the rows every draft had
   if (how.refs !== false) {
     // MO-8m: a row that names the library's types is kept where TypeScript holds it against the module (TY-6, checked

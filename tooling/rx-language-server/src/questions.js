@@ -37,7 +37,7 @@ function acts(type, field) {
 }
 
 /** What a question is about, for who counts them. */
-const kindOf = q => /`pure fn`|`instantiates`/.test(q) ? "pure" : /`handler /.test(q) ? "handler" : /`draft /.test(q) ? "draft" : /`renders\(/.test(q) ? "renders" : /`nests\(/.test(q) ? "nests" : /`uses\(/.test(q) ? "uses" : /`rejects\(/.test(q) ? "rejects" : /signatures/.test(q) ? "overloads" : /`any` here/.test(q) ? "any" : "other";
+const kindOf = q => /`pure (?:fn|class)`|`instantiates`/.test(q) ? "pure" : /`handler /.test(q) ? "handler" : /`draft /.test(q) ? "draft" : /`renders\(/.test(q) ? "renders" : /`nests\(/.test(q) ? "nests" : /`uses\(/.test(q) ? "uses" : /`rejects\(/.test(q) ? "rejects" : /signatures/.test(q) ? "overloads" : /`any` here/.test(q) ? "any" : "other";
 
 /** The draft's lines with its questions. A row may have lines of candidates above it (`// TODO <export>: {…}`, what
  *  declare.js saw in its types); those asked about become questions, the rest go.
@@ -52,7 +52,7 @@ function ask(lines, factsOf, more = {}) {
   for (const line of lines) {
     const c = /^\/\/ TODO ([\w$.]+): (\{.*\})$/.exec(line);
     if (c) { held.push(JSON.parse(c[2])); continue; }
-    const row = /^export\s/.test(line) ? byName.get(/^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component)\s+([\w$.]+)/.exec(line)?.[1]) : undefined;
+    const row = /^export\s/.test(line) ? byName.get(/^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component)\s+([\w$.]+)/.exec(line)?.[1]) : undefined;
     if (row) for (const q of questions(row, held)) out.push(`// TODO ${row.name}: ${q}`);
     for (const h of row ? held.filter(h => h.ask === "note") : []) out.push(`// ${row.name}: ${h.text}`);
     held = [];
@@ -76,7 +76,7 @@ function ask(lines, factsOf, more = {}) {
       const result = x.result?.trim(), disposer = /^\(\s*\)\s*=>\s*(void|undefined)$/.test(result ?? "");
       const pure = result !== "void" && !x.params.some(p => p.draft) && changes(x, { pure: true }) && !(f && refuted(f));
       const owned = makes && !disposer && !/^Promise\b/.test(result ?? "") && changes(x, { instantiates: true });
-      const words = [pure && "`pure fn` if it only computes", owned && "`instantiates` if every call makes what its owner keeps"].filter(Boolean);
+      const words = [pure && `\`pure ${x.ctor ? "class" : "fn"}\` if it only computes`, owned && "`instantiates` if every call makes what its owner keeps"].filter(Boolean);
       if (words.length) q.push(`io as drafted, refused in a view or an equation. ${words.join(", ")}${because(f && (pure ? f.pure?.why : f.instantiates))}`);
       // ---- handler: where the row, as it is or with the word asked above, reads its callbacks
       const as = pure ? { ...x, pure: true } : owned ? { ...x, instantiates: true } : x;

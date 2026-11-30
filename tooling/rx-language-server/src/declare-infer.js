@@ -9,7 +9,8 @@ const path = require("node:path");
 
 /** The row's parts: `{ head, name, open, close, params: [{ from, to, text }] }` — offsets into the line. */
 function parseRow(line) {
-  const m = /^export\s+((?:(?:pure|server|client)\s+)*)(fn|component)\s+([\w$.]+)/.exec(line); if (!m) return undefined;
+  // (SV-7a, 2026-12-03: a class's row, `export class C(…)`, is a fn's to every reading here — its constructor's — and said apart, `ctor`)
+  const m = /^export\s+((?:(?:pure|server|client)\s+)*)(fn|class|component)\s+([\w$.]+)/.exec(line); if (!m) return undefined;
   let i = m[0].length;
   const closeOf = (from, o, c) => {   // the index of the bracket that closes the one at `from`
     let d = 0;
@@ -25,7 +26,7 @@ function parseRow(line) {
   if (line[i] !== "(") return undefined;
   const close = closeOf(i, "(", ")"); if (close < 0) return undefined;
   const params = split(line, i + 1, close, ",");
-  return { words: m[1], kind: m[2], name: m[3], open: i, close, params };
+  return { words: m[1], kind: m[2] === "class" ? "fn" : m[2], ...(m[2] === "class" ? { ctor: true } : {}), name: m[3], open: i, close, params };
 }
 /** The parts of `line[from, to)` between separators at depth 0: `[{ from, to, text }]`, each trimmed. */
 function split(line, from, to, sep) {
@@ -164,7 +165,7 @@ function apply(spec, from, lines, why, more = {}) {
     const refs = []; if (row.kind === "fn" && more.unshaped) more.unshaped(l, row.name, at => { refs.push(at); return true; });
     // (a view or a function that gives one, `(() => View)`, is no callback of the row's: how it is called is a question's)
     const views = row.params.flatMap((part, i) => row.kind === "fn" && /^\(\(/.test(l.slice(named(l, part)?.type ?? l.length)) ? [[i, null]] : []);
-    ask.push({ name: row.name, kind: row.kind, handlers: [...asks(l, row).map(h => [h.index, h.field]), ...views], refs });
+    ask.push({ name: row.name, kind: row.ctor ? "class" : row.kind, handlers: [...asks(l, row).map(h => [h.index, h.field]), ...views], refs });
   });
   let r; try { r = require("./words.js").words(spec, from, ask, more.contexts ?? []); } catch (e) { r = { unread: `the code could not be read (${String(e?.message ?? e).slice(0, 160)})`, exports: {}, contexts: {} }; }
   const facts = name => r.unread ? { unread: r.unread } : r.exports[name] ?? { unread: "no code of that name" };
@@ -172,7 +173,7 @@ function apply(spec, from, lines, why, more = {}) {
   // ---- contexts (MO-8w): a context a row names is declared by an `export context` row of the draft's own. One the module
   // exports is named after its export, any other after the name the code binds it to. A module that has context rows already
   // keeps them: nothing is named beside them.
-  const ctxNames = new Map(), ctxRows = [], taken = new Set(lines.flatMap(l => l.split("\n")).map(l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/.exec(l)?.[1]).filter(Boolean));
+  const ctxNames = new Map(), ctxRows = [], taken = new Set(lines.flatMap(l => l.split("\n")).map(l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/.exec(l)?.[1]).filter(Boolean));
   const exportedCtx = new Map(Object.entries(r.contexts ?? {}).map(([n, k]) => [k, n]));
   const files = r.files ?? [], roots = new Set(files.map(pkgRoot));
   /** Whether a context is the module's own to declare: made in the package's own files (a relative module: in the file itself). */
@@ -238,7 +239,7 @@ function apply(spec, from, lines, why, more = {}) {
       if (pure) { took.push("pure"); count.pure++; }
     }
     for (const [pos, text] of ins.sort((a, b) => b[0] - a[0])) line = line.slice(0, pos) + text + line.slice(pos);
-    if (took.includes("pure")) line = line.replace(/^export\s+((?:(?:server|client)\s+)*)fn\b/, (_, w) => `export ${w}pure fn`);
+    if (took.includes("pure")) line = line.replace(/^export\s+((?:(?:server|client)\s+)*)(fn|class)\b/, (_, w, k) => `export ${w}pure ${k}`);
     // a call that hands back a promise, or what undoes it, is made in an action or an effect too; a capital is a component's (07 §4)
     // (the word `ref`, before a type or a parameter's name: a field may be named `ref`, `{ ref: (el: T) => void }`)
     const makes = row.kind === "fn" && !/\binstantiates\b/.test(line) && (more.written || !REF_WORD.test(line));
@@ -249,7 +250,7 @@ function apply(spec, from, lines, why, more = {}) {
       if (ok) { line = `${line} instantiates`; took.push("instantiates"); count.instantiates++; }
     }
     // an effect with no `instantiates` beside it belongs to no one: the row says neither
-    if (took.includes("pure") && f.pure.owned && !/\binstantiates\b/.test(line) && !REF_WORD.test(line)) { line = line.replace(/^export\s+((?:(?:server|client)\s+)*)pure fn\b/, (_, w) => `export ${w}fn`); took.splice(took.indexOf("pure"), 1); count.pure--; note(row.name, "pure", false, "it makes an effect or a cleanup, and the row does not say it is made once"); }
+    if (took.includes("pure") && f.pure.owned && !/\binstantiates\b/.test(line) && !REF_WORD.test(line)) { line = line.replace(/^export\s+((?:(?:server|client)\s+)*)pure (fn|class)\b/, (_, w, k) => `export ${w}${k}`); took.splice(took.indexOf("pure"), 1); count.pure--; note(row.name, "pure", false, "it makes an effect or a cleanup, and the row does not say it is made once"); }
     if (!/\b(uses|provides)\(/.test(line.slice(row.close + 1))) {
       const must = (f.uses ?? []).filter(c => ownCtx(c) && provided.has(c.key));
       if (must.length) { const ns = must.map(c => nameCtx(c, row.name)); line = `${line.replace(/ instantiates$/, "")} uses(${ns.join(", ")})`; if (took.includes("instantiates")) { took.splice(took.indexOf("instantiates"), 1); count.instantiates--; } for (const n of ns) { took.push(`uses(${n})`); count.uses++; } note(row.name, `uses(${ns.join(", ")})`, true, must.map(c => `useContext(${c.name}) on every path, with no default to answer${placed(c)}`).join("; ")); }

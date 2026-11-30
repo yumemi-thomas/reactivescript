@@ -364,6 +364,14 @@ function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, .
   lendChecked(to, kinds, shots, false);
   return r;
 }
+/** SV-7a (2026-12-03): `new C(…)` of a class a JavaScript import gives — its constructor is lent what it is given, as a
+ *  JS fn is (what it keeps is the plain value it was given, made again when what it was made from changes) */
+function lentNew(c: new (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
+  const shots = lendArgs(kinds, args);
+  const r = new c(...args);
+  if (shots.length) lendChecked(to, kinds, shots, false);
+  return r;
+}
 /** N5-1: a method of an object, `o.m(…)` (`how` has "?": `o?.m(…)`; `key` may be computed, `fns[i](…)`). `how` has "v"
  *  where the receiver may be a value of the state: a primitive, a list, a plain record or a store is the language's own
  *  (`xs.indexOf(row)`, `s.includes(q)`), and what its method is given is given as it is; any other object is
@@ -576,6 +584,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     /** MO-10i (2026-11-30; N5-1): a call that hands JavaScript what it is lent — a JS fn's, a method of a JavaScript
      *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
     lent: lentCall,
+    lentNew,
     lentOn,
     lendFn,
     lendEach,

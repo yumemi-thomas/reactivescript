@@ -29,7 +29,8 @@ function rowTypes(spec, from, rows, text) {
     const real = run(alias.map(([s]) => ch.getAliasedSymbol.gen(s))); const syms = [...syms0]; alias.forEach(([, i], k) => { syms[i] = real[k]; });
     const types = run(syms.map(s => ch.getTypeOfSymbol.gen(s)));
     const present = run(types.map(x => ch.getNonNullableType.gen(x)));
-    const sigs = run(present.map(x => ch.getSignaturesOfType.gen(x, t.SignatureKind.Call)));
+    // (SV-7a, 2026-12-03: a class's row is its constructor's — its signatures are the ones `new` takes)
+    const sigs = run(present.map((x, i) => ch.getSignaturesOfType.gen(x, want[i].kind === "class" ? t.SignatureKind.Construct : t.SignatureKind.Call)));
     const flat = sigs.flatMap((ss, i) => ss.map(s => ({ i, s })));
     const ps = run(flat.map(x => x.s.getParameters.gen()));
     const pts = flat.flatMap((x, k) => ps[k].map((p, n) => ({ x, p, n })));

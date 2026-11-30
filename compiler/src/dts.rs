@@ -96,6 +96,16 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
             // MO-8u: the row named `default` is the module's default export — a word TypeScript does not take as a name
             JsDecl::Comp { name, props, tparams, props_type, .. } if name == "default" => format!("declare function __default{}(props: {}): View;\nexport default __default;", tparams.as_deref().unwrap_or(""), props_text(props, props_type, false)),
             JsDecl::Value { name, ty, .. } if name == "default" => format!("declare const __default: {};\nexport default __default;", ty.as_deref().unwrap_or("any")),
+            // SV-7a (2026-12-03): a class's row is its constructor's, and its instances' type under its name
+            JsDecl::Fn { name, ctor: true, .. } if name == "default" => {
+                let (tp, ps, ret) = sig_of(d);
+                format!("declare const __default: {{ new {tp}({ps}): {ret} }};\nexport default __default;")
+            }
+            JsDecl::Fn { name, ctor: true, .. } => {
+                let (tp, ps, ret) = sig_of(d);
+                let alias = if own.contains(name.as_str()) { String::new() } else { format!("\nexport type {name}{tp} = {ret};") };
+                format!("export declare const {name}: {{ new {tp}({ps}): {ret} }};{alias}")
+            }
             JsDecl::Fn { name, .. } if name == "default" => {
                 let (tp, ps, ret) = sig_of(d);
                 format!("declare function __default{tp}({ps}): {ret};\nexport default __default;")
@@ -310,7 +320,7 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str, below_types: &[JsDecl]) -
     let mut checks = vec![];
     for d in decls {
         let (name, line, ty) = match d {
-            JsDecl::Fn { name, span: line, params, ptypes, refs, ret, shape, tparams, opts, .. } => {
+            JsDecl::Fn { name, span: line, params, ptypes, refs, ret, shape, tparams, opts, ctor, .. } => {
                 let ps: Vec<String> = params
                     .iter()
                     .enumerate()
@@ -320,7 +330,7 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str, below_types: &[JsDecl]) -
                         format!("{}{}: {}", n, if opts.get(i).copied().unwrap_or(false) { "?" } else { "" }, t)
                     })
                     .collect();
-                (name, *line, format!("{}({}) => {}", tparams.as_deref().unwrap_or(""), ps.join(", "), result(ret.as_ref(), shape)))
+                (name, *line, format!("{}{}({}) => {}", if *ctor { "new " } else { "" }, tparams.as_deref().unwrap_or(""), ps.join(", "), result(ret.as_ref(), shape)))
             }
             JsDecl::Comp { name, span: line, props, tparams, props_type, .. } => (name, *line, format!("{}(props: {}) => any", tparams.as_deref().unwrap_or(""), props_text(props, props_type, true))),
             JsDecl::Error { name, span: line, .. } => (name, *line, "abstract new (...args: any[]) => Error".into()),

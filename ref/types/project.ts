@@ -171,6 +171,7 @@ function declarationFile(decls: JsDecl[]): string {
     if (d.name === "default") {
       if (d.kind === "comp") return `declare function __default${d.tparams ?? ""}(props: ${propsOf(d)}): View;\nexport default __default;`;
       if (d.kind === "value") return `declare const __default: ${d.type ?? "any"};\nexport default __default;`;
+      if (d.kind === "fn" && d.ctor) { const [tp, ps, ret] = sigOf(d); return `declare const __default: { new ${tp}(${ps}): ${ret} };\nexport default __default;`; }   // SV-7a (2026-12-03): a class's row is its constructor's
       if (d.kind === "fn") { const [tp, ps, ret] = sigOf(d); return `declare function __default${tp}(${ps}): ${ret};\nexport default __default;`; }
     }
     if (d.kind === "comp") return members.has(d.name) ? `export declare const ${d.name}: (${fnOf(d)}) & ${objectOf(d.name)};` : `export declare function ${d.name}${d.tparams ?? ""}(props: ${propsOf(d)}): View;`;
@@ -180,6 +181,8 @@ function declarationFile(decls: JsDecl[]): string {
       return d.type !== undefined ? `export declare const ${d.name}: (${d.type}) & { ${obj} };` : `export declare const ${d.name}: { ${obj} };`;
     }
     if (d.kind === "error") return `export declare class ${d.name}$ extends Error {}\nexport declare const ${d.name}: (message?: string) => ${d.name}$;\nexport type ${d.name} = ${d.name}$;`;
+    // SV-7a (2026-12-03): a class's row is its constructor's, and its instances' type under its name
+    if ((d as FnRow).ctor) { const [tp, ps, ret] = sigOf(d as FnRow); return `export declare const ${d.name}: { new ${tp}(${ps}): ${ret} };${own.has(d.name) ? "" : `\nexport type ${d.name}${tp} = ${ret};`}`; }
     const [tp, ps, ret] = sigOf(d as FnRow); const ms = methodsOf(d.name);
     const ns = ms.length ? `\nexport declare namespace ${d.name} { ${ms.map(m => { const [tp, ps, ret] = sigOf(m); return `function ${m.name.slice(d.name.length + 1)}${tp}(${ps}): ${ret};`; }).join(" ")} }` : "";
     return `export declare function ${d.name}${tp}(${ps}): ${ret};${ns}`;
