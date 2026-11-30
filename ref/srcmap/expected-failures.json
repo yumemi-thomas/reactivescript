@@ -1,5 +1,5 @@
 {
-"app #columns":{"missing":0,"wrong":0,"columns":46839,"cause":"F0 46839"},
+"app #columns":{"missing":0,"wrong":0,"columns":46789,"cause":"F0 46789"},
 "app bench/tasks/context-provider/src/main.rx bench/tasks/context-provider/src/main.rx":{"missing":2,"wrong":6,"cause":"F4 6, F1 2"},
 "app bench/tasks/file-routes/src/src/routes/(app).rx bench/tasks/file-routes/src/src/routes/(app).rx":{"missing":0,"wrong":2,"cause":"F4 2"},
 "app bench/tasks/formisch-field-array/src/main.rx bench/tasks/formisch-field-array/src/main.rx":{"missing":8,"wrong":10,"cause":"F2 6, F3 4, F1 4, F4 4"},
@@ -55,7 +55,7 @@
 "app examples/tanstack/pages.rx examples/tanstack/pages.rx":{"missing":0,"wrong":2,"cause":"F2 2"},
 "app examples/virtual/main.rx examples/virtual/main.rx":{"missing":0,"wrong":24,"cause":"F4 24"},
 "app examples/wardic/src/main.rx examples/wardic/src/main.rx":{"missing":2,"wrong":0,"cause":"F1 2"},
-"maps #columns":{"missing":0,"wrong":0,"columns":91415,"cause":"F0 91415"},
+"maps #columns":{"missing":0,"wrong":0,"columns":91369,"cause":"F0 91369"},
 "maps S-ai2-search Frames m2.mjs":{"missing":0,"wrong":24,"cause":"F2 14, F4 10"},
 "maps S-ai2-settings Frames m3.mjs":{"missing":0,"wrong":2,"cause":"F4 2"},
 "maps S-ai2-settings Frames main.mjs":{"missing":1,"wrong":9,"cause":"F2 9, F1 1"},
