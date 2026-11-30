@@ -1316,6 +1316,79 @@ export component Search(props: { start: boolean, q: string }) {
   proxy. `compiler/test/confined.mjs` runs the review's programs (r4
   `cost/p07`, `srt/a4h`) in Solid's development and production builds:
   the same frames in both, nothing on the console.
+  *Lent by where the value comes from, not by its spelling (2026-12-01, the
+  fifth review's N5-1) — decided.* That held only where the argument was a
+  source or a prop as written. An equation over a source (`sorted =
+  todos.toSorted(…)`), `todos.map((t) => t)`, a row, a list or a record
+  written around a source (`{ type, items }`, `[todos]`) or a field inside
+  one reached JavaScript as Solid's store proxies, in both builds: what
+  clones threw `DataCloneError` (r5/cost/n15's `pushHistory({ nums, at })`,
+  `worker.postMessage({ type, items })`), and a helper's change through them
+  got Solid's generic warning in dev and was lost in production (r5/s/g13).
+  Now every argument that *may hold the program's state* is lent, wherever
+  it is nested. Which arguments may hold state is read from where the value
+  comes from (both emitters' `mayHold`, the W-1a question asked at names, as
+  the emitter sees them): a source, a prop, a `.rx` equation made from one
+  (a keyed equation is a store), a local, a parameter, a loop's turn, a
+  context's value, what a `.rx` fn or a built-in answers of what it is
+  given, and a list, a record, a field or an arm made from one — what the
+  emitter cannot tell apart is state, W-1a's default-deny. What may not:
+  a literal, a template, an operator's primitive, a closure (what it
+  answers is R5's, listed), and what JavaScript answers or holds (a JS
+  fn's call, a JS import, a library's result, a method of a JavaScript
+  object — W-1a's `js` origins: a library's own store goes back to it as
+  it is). The calls that hand JavaScript what they are given are a JS
+  fn's (`__rt.lent`) and, now, a method of a JavaScript object
+  (`__rt.lentOn(o, "send", how, "ws.send", kinds, …)`: an object a JS fn
+  answered, a JS import, a library's result); a method called on a value
+  that may be the state's is the language's own (`xs.indexOf(row)`,
+  `s.includes(q)`), and where a handler runs (imperative scope, where
+  JavaScript is told to keep or send) the runtime asks which it is: a
+  primitive, a list, a plain record or a store is given its arguments as
+  they are, any other object is lent them. A view or an equation sends and
+  keeps nothing (that is io, IO-2), so there a method of a value that may be
+  the state's is printed as written (and a list's `includes` in a view costs
+  nothing more). Each argument's kind is one letter: `s` a
+  source's or a prop's value as written, `e` a value made from the state,
+  `l` a list or a record written at the call around one, `d` a draft's
+  copy. Each of `s`, `e`, `l` is given as Solid's plain value of it in both
+  builds (`plainOf`: every store it holds, anywhere in a list or a plain
+  record, is `deep`'s value of that store, and a list or a record that
+  holds one is copied around it; a class's instance, a Date, a Map, a DOM
+  node and a library's object are themselves), so a record around a source
+  clones as the source does. The development build's check reads each
+  lent argument as before, and a list or a record written at the call is
+  the call's own (a change to it is none; what it holds is read). The
+  message for an `e`/`l` argument says it is a value made from the state
+  and names the write to make. The check now also reads a Date's time
+  value (a `Date` changed in place inside a source's record was silent,
+  r5/s/g04: `its time, 1970-… → 2000-…: a Date changed in place`), and
+  where it meets its bound (16 levels, 10,000 entries) with more to read
+  it warns, once a callee, that a change below is not seen (it was silent,
+  r5/s/g02). *Production cost, measured* (2026-12-01, Chromium, Solid's
+  production build, a JS helper timing the call from just before the
+  arguments are evaluated to its own first line, 40 calls a side, two
+  takes, load 3–11): lending an equation over a source of rows, or a record
+  around it, costs what lending the source itself always did — Solid's
+  `deep` of each row, about 1 µs a row: 1,000 rows 1.0–1.2 ms a call
+  (before: 0, the proxy was handed over), 10,000 rows 9.6–12.9 ms (before:
+  0); the source given directly, unchanged, 0.9 and 8.7–12.4 ms. It is paid
+  only where a handler hands JavaScript the state; a helper that needs only
+  a part is given the part. *Production, still:* a
+  helper's change in place lands in Solid's snapshot — the store's own
+  objects where nothing was written since — unseen by the view (r5/s/g05,
+  g07: the view keeps `a`, a later clone reads `a,x`); the development
+  build's error is where that mistake is told. Not lent: an argument after
+  a spread (`f(...xs)`), a method called through a computed key
+  (`o[k](x)`), and a method of a plain record a `let` holds that
+  JavaScript made (`let api = makeApi(); api.save(rows)`: a `let` may hold
+  state, and the runtime reads a plain record as the language's) — each is
+  given as written. `compiler/test/confined.mjs` runs `[x]`, `{ items: x }`,
+  a nested field, an equation, `.map((t) => t)`, a row and a JS object's
+  method given `{ type, items }` through `structuredClone` in both builds,
+  and a helper's change through an equation and through a list around it
+  (with the marking taken out of the crate's emitter, 3 of its checks fail:
+  six `DataCloneError`s in each build, and only Solid's warning).
   *Guarantee:* no value `.rx` holds after the callback returns is the
   library's draft or a live part of it, and no `.rx` code names it then.
 - **MO-10k (Confined values).** The rules that keep a value where the checker

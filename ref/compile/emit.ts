@@ -22,7 +22,7 @@ import { devIds, moduleKey } from "./devkeys.ts";
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
-type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
 
 /** RG-4c: a view given to an .rx component, a function of one parameter. */
 const viewParam = (v: { params: string[] }) => v.params.map(mg).join(", ") || "__s";
@@ -312,7 +312,7 @@ class Gen {
       if (d.k === "error" || d.k === "context") env.vars.set(d.name, { kind: "val", js: mg(d.name), ...(d.k === "context" && viewCtx(d.type, typesOf(this.mods?.set, this.file)) ? { viewCtx: true } : {}) });   // RG-4c: a context that holds a view
       if (d.k === "source") env.vars.set(d.name, { kind: "src", ...(d.question ? { of: d.init, ofEnv: env } : {}), js: mg(d.name), w: `w$${d.name}`, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined });
       if (d.k === "eq" && unwrapServer(d.e)) { env.vars.set(d.name, { kind: "val", js: mg(d.name) }); continue; }   // SF-1d: a server fn, not an accessor
-      if (d.k === "eq") { const jf = d.e.k === "call" && d.e.f.k === "id" ? env.lookup(d.e.f.name) : undefined; if (jf?.kind === "jfn" && jf.shape === "comp") { env.vars.set(d.name, { kind: "comp", js: cm(d.name), inst: cm(d.name), shape: "comp" }); continue; } env.vars.set(d.name, { kind: "acc", of: d.e, ofEnv: env, js: mg(d.name), w: this.guessedEq(d) ? `w$${d.name}` : undefined, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined, ...(jf?.kind === "jfn" ? { inst: `r$${d.name}`, shape: jf.shape } : {}), ...this.draftsOfBinding(d.e, env) }); }
+      if (d.k === "eq") { const jf = d.e.k === "call" && d.e.f.k === "id" ? env.lookup(d.e.f.name) : undefined; if (jf?.kind === "jfn" && jf.shape === "comp") { env.vars.set(d.name, { kind: "comp", js: cm(d.name), inst: cm(d.name), shape: "comp" }); continue; } env.vars.set(d.name, { kind: "acc", of: d.e, ofEnv: env, ...(d.key !== undefined ? { keyed: true } : {}), js: mg(d.name), w: this.guessedEq(d) ? `w$${d.name}` : undefined, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined, ...(jf?.kind === "jfn" ? { inst: `r$${d.name}`, shape: jf.shape } : {}), ...this.draftsOfBinding(d.e, env) }); }
     }
     bindGiven(decls.filter(d => d.k === "eq" && !this.guessedEq(d) && !unwrapServer(d.e)), n => env.lookup(n)?.given, (n, g) => { env.vars.get(n)!.given = g; });
     for (const d of decls) if (d.k === "import" && !d.resolved) for (const { name, alias } of d.names) {
@@ -609,9 +609,10 @@ class Gen {
   private kept = new Set<Expr>();   // C-2: a whole store read there is copied
   /** MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lend`). */
   private lent = new Map<Expr, string>();
-  /** MO-10i (2026-11-30): how each argument of a JS fn's call is lent — "s" a source's value as it is, "d" a draft's copy —
-   *  read where the call is printed (`__rt.lent`) */
-  private lentKind = new Map<Expr, "s" | "d">();
+  /** MO-10i (2026-11-30; the fifth review's N5-1): how each argument of a call that hands JavaScript what it is given is
+   *  lent — "s" a source's value as it is, "e" a value made from the state, "l" a list or a record written at the call
+   *  around one, "d" a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`) */
+  private lentKind = new Map<Expr, "s" | "d" | "e" | "l">();
   /** MO-10i: closures written where a JS fn hands their parameters a draft, with those positions. */
   private draftClosures = new Map<Expr, number[]>();
   /** MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name → (callee's
@@ -684,11 +685,58 @@ class Gen {
     // parameter is not `draft` is lent as it is — the call is `__rt.lent`, which in a development build reads what it
     // holds before the call and after: the store's own object reached the helper, and Solid dropped what it changed in place
     if (!this.raw.has(e) && this.lent.has(e) && this.stateRead(e, env)) { this.lentKind.set(e, "s"); return x; }
-    if (this.raw.has(e) || !this.draftChain(e, env)) return x;
+    // N5-1 (2026-12-01): what JavaScript is lent is decided by where the value comes from, not by its spelling — an
+    // equation's, a row, `xs.map((t) => t)`, a list or a record written around a source (`{ type, items }`): Solid's plain
+    // value of it, in both builds (`plainOf`)
+    if (!this.raw.has(e) && !this.draftChain(e, env)) { if (this.lent.has(e) && this.mayHold(e, env, 0)) this.lentKind.set(e, e.k === "arr" || e.k === "rec" ? "l" : "e"); return x; }
+    if (this.raw.has(e)) return x;
     // a JS fn called with a read of a draft is lent a copy (a change to it would be lost: the call says so in a development
     // build, MO-10i); its `draft` parameters are given the draft itself (`raw`)
     if (this.lent.has(e)) this.lentKind.set(e, "d");
     return `__rt.copy(${x})`;
+  }
+  /** MO-10i (2026-12-01, the fifth review's N5-1): whether a value may hold the program's state, by where it comes from
+   *  (the crate's `may_hold`): a source, a prop, a `.rx` equation made from one (or a keyed one: a store), a local, a
+   *  parameter, a row, a context's value, what a `.rx` fn or a built-in answers of what it was given, a list, a record, a
+   *  field, an arm made from one — what the emitter cannot tell apart is state (W-1a's default-deny). Not: a literal, a
+   *  closure (what it answers is R5's), a template or an operator's primitive, what JavaScript answers (a JS fn's call, a
+   *  method of a JavaScript object), a JS import, a library's result, a built-in, a built-in made (`new`: an instance of
+   *  another class is made in a `.js` module, SV-7a). */
+  private mayHold(e: Expr, env: Env, depth: number): boolean {
+    if (depth > 32) return true;
+    const go = (x: Expr) => this.mayHold(x, env, depth + 1);
+    switch (e.k) {
+      case "lit": case "fn": case "serverfn": case "stylemap": case "tpl": case "un": case "throw": case "pending": return false;
+      case "bin": return (e.op === "??" || e.op === "||" || e.op === "&&") && (go(e.l) || go(e.r));
+      case "id": {
+        const b = env.lookup(e.name); if (!b) return false;
+        if (b.kind === "src") return true;
+        if (b.kind === "acc") return b.of ? !!b.keyed || this.mayHold(b.of, b.ofEnv ?? env, depth + 1) : true;
+        if (b.kind === "val") return !b.jsFn && !b.inst;
+        return false;
+      }
+      case "call":
+        if (e.make) return false;
+        if (e.f.k === "id" && env.lookup(e.f.name)?.jsFn) return false;
+        if (e.f.k === "member" || e.f.k === "index") return this.receiver(e.f.o, env) === "js" ? false : go(e.f.o) || e.args.some(go);
+        return e.args.some(go);
+      case "member": case "index": return go(e.o);
+      case "if": return go(e.t) || go(e.f);
+      case "catch": return go(e.e) || go(e.alt);
+      case "await": case "peek": case "latest": case "spread": case "omit": return go(e.e);
+      case "arr": return e.items.some(go);
+      case "rec": return e.fields.some(f => "spread" in f ? go(f.spread) : go(f.v));
+      default: return true;
+    }
+  }
+  /** N5-1: what a method is called on — JavaScript's object (a JS import, a library's result, what a JS fn answered, read
+   *  along a path), a value that may be the state's (`mayHold`: a list's or a string's own method, or
+   *  an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn). */
+  private receiver(o: Expr, env: Env): "js" | "value" | "lang" {
+    let r = o; while (r.k === "member" || r.k === "index") r = r.o;
+    if (r.k === "lit" || r.k === "tpl" || r.k === "fn") return "lang";
+    if (r.k === "id") { const b = env.lookup(r.name); if (!b || b.kind === "fn" || b.kind === "ifn" || b.kind === "act" || b.kind === "comp") return "lang"; }
+    return this.mayHold(o, env, 0) ? "value" : "js";
   }
   private expr0(e: Expr, env: Env, ctx: Ctx): string {
     const sub: Ctx = { ...ctx, tail: false };
@@ -740,10 +788,20 @@ class Gen {
         if ((e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env)) for (const a of e.args) if (a.k === "fn" && !this.draftClosures.has(a)) this.draftClosures.set(a, a.params.map((_, i) => i));
         // MO-10i (2026-11-22): a JS fn's `draft` parameter is given the draft itself; its other arguments are lent
         if (e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.jsFn) e.args.forEach((a, i) => { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, (e.f as { name: string }).name); }); }
+        // N5-1 (2026-12-01): a method of a JavaScript object is lent what it is given, as a JS fn is; of a value that may be
+        // the state's, where a handler runs (the runtime asks which it is: a list's own method is given its arguments as they are)
+        const own = (e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env);
+        const rv = e.f.k === "member" && !own ? this.receiver(e.f.o, env) : "lang", lendOn = rv === "js" ? "" : rv === "value" && ctx.imp ? "v" : undefined;
+        if (lendOn !== undefined) for (const a of e.args) if (!this.raw.has(a)) this.lent.set(a, "");
         if (this.jsCallee(e.f, env)) e.args.forEach(a => this.toJs(a));   // MO-10f: handed whole to JavaScript
         if (e.f.k === "member" && e.f.o.k === "id") this.whole.add(e.f.o);   // MO-10f: a method of a result read by its parts is called on the library's object (its `this`)
         this.raw.add(e.f);
-        if (e.f.k === "member") return `${arrowed(e.f.o, rawGo(e.f.o))}${e.f.opt ? "?." : "."}${e.f.p}(${e.args.map(go).join(", ")})`;
+        if (e.f.k === "member") {
+          const o = arrowed(e.f.o, rawGo(e.f.o)), args = e.args.map(go);
+          const spread = e.args.findIndex(a => a.k === "spread"), kinds = lendOn === undefined ? "" : e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+          if (kinds) return `__rt.lentOn(${[o, JSON.stringify(e.f.p), JSON.stringify((e.f.opt ? "?" : "") + lendOn), JSON.stringify(e.f.o.k === "id" ? `${e.f.o.name}.${e.f.p}` : e.f.p), JSON.stringify(kinds), ...args].join(", ")})`;
+          return `${o}${e.f.opt ? "?." : "."}${e.f.p}(${args.join(", ")})`;
+        }
         const callee = e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f)), args = e.args.map(go);
         // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a development build
         const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");

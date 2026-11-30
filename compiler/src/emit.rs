@@ -63,6 +63,13 @@ enum Kind {
     Act,
     Comp,
 }
+/// N5-1: what a method is called on (`Gen::receiver`).
+#[derive(Clone, Copy, PartialEq)]
+enum Recv {
+    Js,
+    Value,
+    Lang,
+}
 #[derive(Clone)]
 struct FnRef {
     params: Vec<(String, bool)>,
@@ -384,8 +391,9 @@ struct Gen<'p> {
     decl_index: IdMap<&'p Decl>,
     /// MO-10i: the arguments of a JS fn's call, with the fn's name: a draft read there is lent (`__rt.lent`)
     lent: IdMap<String>,
-    /// MO-10i (2026-11-30): how each argument of a JS fn's call is lent — 's' a source's value as it is, 'd' a draft's
-    /// copy — read where the call is printed (`__rt.lent`)
+    /// MO-10i (2026-11-30; the fifth review's N5-1): how each argument of a call that hands JavaScript what it is given
+    /// is lent — 's' a source's value as it is, 'e' a value made from the state, 'l' a list or a record written at the
+    /// call around one, 'd' a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`)
     lent_kind: IdMap<char>,
     /// MO-10f (2026-11-28): what is handed whole to JavaScript — an argument of a JS fn or of a JS value's method, a prop of
     /// a JS component, what a JS context is provided: a result read by its parts is the library's own object there, not
@@ -2139,7 +2147,91 @@ impl<'p> Gen<'p> {
             }
             return Ok(rtc("copy", vec![x]));
         }
+        // N5-1 (2026-12-01): what JavaScript is lent is decided by where the value comes from, not by its spelling — an
+        // equation's, a row, `xs.map((t) => t)`, a list or a record written around a source (`{ type, items }`): Solid's
+        // plain value of it, in both builds (`plainOf`)
+        if !self.raw.contains(&(e.id())) && self.lent.contains_key(&(e.id())) && self.may_hold(e, env, 0) {
+            self.lent_kind.insert(e.id(), if matches!(e.k, ExprKind::Arr(_) | ExprKind::Rec(_)) { 'l' } else { 'e' });
+        }
         Ok(x)
+    }
+    /// MO-10i (2026-12-01, the fifth review's N5-1): whether a value may hold the program's state, by where it comes from
+    /// (`ref/compile/emit.ts`'s `mayHold`): a source, a prop, a `.rx` equation made from one (or a keyed one: a store), a
+    /// local, a parameter, a row, a context's value, what a `.rx` fn or a built-in answers of what it was given, a list,
+    /// a record, a field, an arm made from one — what the emitter cannot tell apart is state (W-1a's default-deny). Not:
+    /// a literal, a closure (what it answers is R5's), a template or an operator's primitive, what JavaScript answers (a
+    /// JS fn's call, a method of a JavaScript object), a JS import, a library's result, a built-in, a built-in made (`new`:
+    /// an instance of another class is made in a `.js` module, SV-7a).
+    fn may_hold(&self, e: &Expr, env: Env, depth: usize) -> bool {
+        if depth > 32 {
+            return true;
+        }
+        let go = |x: &Expr| self.may_hold(x, env, depth + 1);
+        match &e.k {
+            ExprKind::Lit(_) | ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::StyleMap { .. } | ExprKind::Tpl(_) | ExprKind::Un { .. } | ExprKind::Throw(_) | ExprKind::Pending(_) => false,
+            ExprKind::Bin { op, l, r } => matches!(op.as_str(), "??" | "||" | "&&") && (go(l) || go(r)),
+            ExprKind::Id(n) => match self.lookup(env, n) {
+                None => false,
+                Some(b) => match b.kind {
+                    Kind::Src => true,
+                    Kind::Acc => match b.of {
+                        Some((x, at)) => self.holder(x).is_none_or(|h| match h.get(x) {
+                            Decl::Eq { e, key, .. } => key.is_some() || self.may_hold(e, at, depth + 1),
+                            _ => true,
+                        }),
+                        None => true,
+                    },
+                    Kind::Val => !b.js_fn && b.inst.is_none(),
+                    _ => false,
+                },
+            },
+            ExprKind::Call { f, args, make, .. } => {
+                if *make {
+                    return false;
+                }
+                match &f.k {
+                    ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.js_fn) => false,
+                    ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => match self.receiver(o, env) {
+                        Recv::Js => false,
+                        _ => go(o) || args.iter().any(go),
+                    },
+                    _ => args.iter().any(go),
+                }
+            }
+            ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => go(o),
+            ExprKind::If { t, f, .. } => go(t) || go(f),
+            ExprKind::Catch { e, alt, .. } => go(e) || go(alt),
+            ExprKind::Await { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } => go(e),
+            ExprKind::Arr(items) => items.iter().any(go),
+            ExprKind::Rec(fields) => fields.iter().any(|f| match f {
+                Field::Kv { v, .. } => go(v),
+                Field::Spread(x) => go(x),
+            }),
+            _ => true,
+        }
+    }
+    /// N5-1: what a method is called on — JavaScript's object (a JS import, a library's result, what a JS fn answered,
+    /// read along a path), a value that may be the state's (`may_hold`: a list's or a string's own method,
+    /// or an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn).
+    fn receiver(&self, o: &Expr, env: Env) -> Recv {
+        let mut r = o;
+        while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
+            r = o;
+        }
+        match &r.k {
+            ExprKind::Lit(_) | ExprKind::Tpl(_) | ExprKind::Fn { .. } => return Recv::Lang,
+            ExprKind::Id(n) => match self.lookup(env, n) {
+                None => return Recv::Lang,
+                Some(b) if matches!(b.kind, Kind::Fn | Kind::Ifn | Kind::Act | Kind::Comp) => return Recv::Lang,
+                _ => {}
+            },
+            _ => {}
+        }
+        if self.may_hold(o, env, 0) {
+            Recv::Value
+        } else {
+            Recv::Js
+        }
     }
     fn expr0(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
         let sub = Ctx { tail: false, ..ctx.clone() };
@@ -2332,6 +2424,24 @@ impl<'p> Gen<'p> {
                         }
                     }
                 }
+                // N5-1 (2026-12-01): a method of a JavaScript object is lent what it is given, as a JS fn is; of a value that
+                // may be the state's, where a handler runs (the runtime asks which it is: a list's own method is given its
+                // arguments as they are)
+                let lend_on = match &f.k {
+                    ExprKind::Member { o, .. } if !own => match self.receiver(o, env) {
+                        Recv::Js => Some(""),
+                        Recv::Value if ctx.imp => Some("v"),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if lend_on.is_some() {
+                    for a in args {
+                        if !self.raw.contains(&(a.id())) {
+                            self.lent.insert(a.id(), String::new());
+                        }
+                    }
+                }
                 // MO-10f: handed whole to JavaScript; a method of a result read by its parts is called on the library's object
                 if self.js_callee(f, env) {
                     for a in args {
@@ -2344,9 +2454,14 @@ impl<'p> Gen<'p> {
                     }
                 }
                 self.raw.insert(f.id());
+                let mut on = None;
                 let callee = if let ExprKind::Member { o, p, opt } = &f.k {
                     self.raw.insert(o.id());
-                    E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), *opt)
+                    let ox = self.expr(o, env, &sub)?;
+                    if lend_on.is_some() {
+                        on = Some(ox.clone());
+                    }
+                    E::Member(Box::new(ox), p.clone(), *opt)
                 } else {
                     self.expr(f, env, &sub)?
                 };
@@ -2360,6 +2475,11 @@ impl<'p> Gen<'p> {
                 let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
                 if let (false, ExprKind::Id(n)) = (kinds.is_empty(), &f.k) {
                     return Ok(rtc("lent", [callee, str(n.clone()), str(kinds)].into_iter().chain(xs).collect()));
+                }
+                if let (false, Some(ox), Some(how), ExprKind::Member { o, p, opt }) = (kinds.is_empty(), on, lend_on, &f.k) {
+                    let how = format!("{}{how}", if *opt { "?" } else { "" });
+                    let to = if let ExprKind::Id(r) = &o.k { format!("{r}.{p}") } else { p.clone() };
+                    return Ok(rtc("lentOn", [ox, str(p.clone()), str(how), str(to), str(kinds)].into_iter().chain(xs).collect()));
                 }
                 call(callee, xs)
             }

@@ -31,6 +31,9 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export fn reverseIt(list: any[]): void",
   "export pure fn clone<T>(x: T): T",
   "export pure fn same<T>(x: T): T",
+  "export fn cloneable(x: any): string",
+  "export fn tagFirst(xs: { tags: string[] }[]): void",
+  "export pure fn makeChannel(): { post: (x: any) => string }",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -43,6 +46,11 @@ export const sink = (label, x) => { sunk[label] = x; };
 export const reverseIt = list => { list.reverse(); };
 export const clone = x => structuredClone(x);
 export const same = x => x;
+// N5-1: what clones what it is given (structuredClone, as postMessage, history.pushState and IndexedDB do), a JS object's
+// method that does, and a helper that changes what it is given in the call
+export const cloneable = x => { try { structuredClone(x); return "ok"; } catch (e) { return e.name; } };
+export const tagFirst = xs => { xs[0].tags.push("x"); };
+export const makeChannel = () => ({ post: x => cloneable(x) });
 export const Run = props => { props.go(); return ""; };
 // a store whose setter takes its draft back: every object it hands the callback is revoked when the setter returns
 export const createStore = init => {
@@ -64,7 +72,7 @@ export const createLabel = text => { const made = "[" + text + "]"; return () =>
 `);
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 700)}`}`); };
-const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same } from "./lib.js"\n';
+const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `p${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => d.code).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => d.code).join(",") || "accepted"}`;
@@ -144,6 +152,35 @@ refused("a closure in a forEach callback that names the row later", "DRAFT_ESCAP
       check(`…in Solid's ${production ? "production" : "development"} build: ${want.join(" → ")}, and nothing on the console`, JSON.stringify(seen) === JSON.stringify(want) && !r.problems.length, { seen, problems: r.problems });
       await r.close();
     }
+  }
+}
+
+{ // MO-10i (2026-12-01, the fifth review's N5-1): what JavaScript is lent is decided by where the value comes from, not by
+  // how the argument is spelled. A list or a record written around a source, a field inside one, an equation over a
+  // source, a mapped copy and a row each reached JavaScript as Solid's store proxies, in both builds: what clones threw
+  // DataCloneError (r5/s/g12, r5/cost/n15's history.pushState({ nums })), and a helper's change through them got Solid's
+  // generic warning in dev and was lost in production (r5/s/g13). A JS object's method is lent its arguments too
+  // (`worker.postMessage({ type, items })`). Each runs in Solid's development build and in its production build
+  const shapes = [["array", "[todos]"], ["record", "{ items: todos }"], ["nested", "{ a: { b: todos[0].tags } }"], ["equation", "sorted"], ["map", "todos.map((t) => t)"], ["row", "todos[0]"]];
+  const h = accepted("structuredClone of each shape of a source's value, and a JS object's method given a record around one", `type Row = { id: number; tags: string[] }\nexport default component App() {\n  source todos: Row[] := [{ id: 2, tags: ["a"] }, { id: 1, tags: [] }]\n  sorted = todos.toSorted((a, b) => a.id - b.id)\n  ch = makeChannel()\n  source out := ""\n  <div class="b">\n${shapes.map(([k, x]) => `    <button class="${k}" onClick={() => { out := out + " ${k} " + cloneable(${x}) }}>.</button>\n`).join("")}    <button class="post" onClick={() => { out := out + " post " + ch.post({ type: "rows", items: sorted }) }}>.</button>\n    <p class="o">{out}</p>\n  </div>\n}\n`);
+  if (h) {
+    const want = [...shapes.map(([k]) => `${k} ok`), "post ok"].join(" ");
+    for (const production of [false, true]) {
+      const r = new Runner(dir, path.basename(h.entry), undefined, { production });
+      const base = await r.serve(); const page = await r.open(base);
+      for (const c of [...shapes.map(([k]) => k), "post"]) { await page.click("." + c); await new Promise(res => setTimeout(res, 100)); }
+      const got = (await r.text(page, ".o")).trim();
+      check(`…in Solid's ${production ? "production" : "development"} build each is cloned: ${want}, and nothing on the console`, got === want && !r.problems.length, { got, problems: r.problems });
+      await r.close();
+    }
+  }
+  const m = accepted("a helper that changes the rows of an equation over a source, in the call", `type Row = { id: number; tags: string[] }\nexport default component App() {\n  source todos: Row[] := [{ id: 2, tags: [] }, { id: 1, tags: [] }]\n  sorted = todos.toSorted((a, b) => a.id - b.id)\n  <div class="b"><p class="v">{todos.map((t) => t.id + ":" + t.tags.join("")).join(" ")}</p><button class="eq" onClick={() => { tagFirst(sorted) }}>eq</button><button class="rec" onClick={() => { tagFirst([...sorted]) }}>rec</button></div>\n}\n`);
+  if (m) {
+    const base = await m.serve(); const page = await m.open(base);
+    await page.click(".eq"); await page.click(".rec"); await new Promise(res => setTimeout(res, 200));
+    check("…in a development build the change is the guard's error, naming the fn, the place and the write to make — through the equation and through a list written around it", m.problems.filter(p => /tagFirst\(…\) changed what it was given — its first argument, at \[0\]\.tags \(its length 0 → 1\): a value made from the program's state/.test(p) && /changes only by a write, `:=`/.test(p)).length === 2, m.problems);
+    check("…and the source is as it was", (await m.text(page, ".v")) === "2: 1:", await m.text(page, ".v"));
+    await m.close();
   }
 }
 
