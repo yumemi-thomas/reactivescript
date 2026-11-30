@@ -100,6 +100,17 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   template (`setRate`) no one could paste. `compiler/test/confined.mjs` (R10–R12c, the null record; the helper pasted as
   printed and run in both builds), `compiler/test/corpus.mjs`'s `path` shape (every class row of the benchmark); r10's
   R10, R11, R12, R12b and R12c, the helper pasted as printed, run in both builds.
+  *What a factory answers (re-check 11's K-1).* A source whose first value is what a JavaScript fn answers, and that
+  value an object JavaScript made — `source h := makeWidget()`, a class instance the fn's row types by an interface — is
+  a signal, and its path writer threw: `h.n := 7` on the click, and at mount (REACTIVITY_HALTED, both builds) in
+  `effect (n) { h.n := $0 }`. No checker can refuse it: an interface and a `.d.ts`'s record alias are the same opaque
+  name to both (`Wizard` in compiler/test/pasted/b09 is a record, and is written by path correctly). The runtime takes
+  it: the signal of a first value that is no record and no list is made with `equals: false`, and a path written into
+  it sets the property on the object the source holds and sets the source to it again, so what reads the source reads
+  it again. A record or a list there is a store, as before; no object there, or a record held there later, throws as
+  before; a source that is also guessed (AC-3) keeps the throw (not met). `compiler/test/confined.mjs` (K-1: a handler,
+  an effect, a typed source, and a record so made; both builds; on d97e90e4's runtime the click threw and the mount
+  halted).
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two

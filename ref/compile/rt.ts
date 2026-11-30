@@ -529,12 +529,13 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
         }
         return [get, w];
       }
-      const [get, set] = signalOf(init);
+      const made = init !== null && typeof init === "object" && !plainData(init);   // K-1: an object JavaScript made, written by path (heldPath)
+      const [get, set] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
       if (guessed) {                                                      // createOptimistic(() => truth()) over createSignal(v)
         const [view, setGuess] = createOptimistic(() => get());
         return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: setGuess as any }];
       }
-      return [get, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
+      return [get, { set: set as (v: unknown) => void, path: made ? heldPath(get, set) : () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
     },
     /** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
      *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
@@ -790,6 +791,17 @@ export type App = ReturnType<typeof createApp>;
 
 /** A path write `x.a.b := v` as a store setter's mutation. */
 // W-6: a path target applies an updater to the path's value (`xs[i].title := t => `${t}!``), as a root write and a guess do
+/** K-1 (re-check 11): a source whose first value is an object JavaScript made — a factory's class instance, which its row
+ *  types by an interface that no checker can tell from a record's type, so the write is not refused — is a signal (ST-1),
+ *  and a path written into it sets the property on the object it holds, which then counts as changed: what reads the
+ *  source reads it again. A record or a list held there later, or no object, throws as any atomic source's path does. */
+const heldPath = (get: Acc, set: (v: unknown) => void) => (keys: (string | number)[], v: unknown) => {
+  const held = untrack(get);
+  if (held === null || typeof held !== "object" || plainData(held)) throw new Error("a path write to an atomic source");
+  let o: any = held; for (const k of keys.slice(0, -1)) o = o[k];
+  const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v;
+  set(held);                                                              // (the signal is made with `equals: false`: the same object, changed)
+};
 const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });
 /** A guess through an optimistic store's setter: per key, or whole — a whole guess is the setter's return, which Solid
  *  diffs shallowly against the view as guesses. */

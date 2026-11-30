@@ -44,6 +44,10 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export fn lastResult(): string",
   "export class Bag(xs: string[]): { n: number; add: (x: string) => number }",
   "export class Keeper(xs: string[]): { add: (x: string) => number } instantiates",
+  'export type Handle = import("./lib.js").Handle',
+  "export pure fn makeHandle(): Handle",
+  'export type Options = import("./lib.js").Options',
+  "export pure fn makeOptions(): Options",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -76,6 +80,11 @@ export const lastResult = () => last;
 export class Bag { constructor(xs) { this.xs = xs; this.n = 0; } add(x) { this.xs.push(x); return this.xs.length; } }
 export class Keeper { constructor(xs) { this.kept = xs; } add(x) { this.kept.push(x); return this.kept.length; } }
 export const Run = props => { props.go(); return ""; };
+// K-1: a factory that answers a class instance (typed by an interface: tippy's Instance, noUiSlider's API), and one that
+// answers a plain record
+class HandleImpl { constructor() { this.n = 1; this.label = "a"; } describe() { return this.label + this.n; } }
+export const makeHandle = () => new HandleImpl();
+export const makeOptions = () => ({ speed: 1, mode: "slow" });
 // a store whose setter takes its draft back: every object it hands the callback is revoked when the setter returns
 export const createStore = init => {
   const state = init;
@@ -96,7 +105,7 @@ export const createLabel = text => { const made = "[" + text + "]"; return () =>
 `);
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 700)}`}`); };
-const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel, other, pick, fns, makeBox, tagRow, fillIn, record, lastResult, Bag, Keeper } from "./lib.js"\n';
+const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel, other, pick, fns, makeBox, tagRow, fillIn, record, lastResult, Bag, Keeper, makeHandle, makeOptions } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `p${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => d.code).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => d.code).join(",") || "accepted"}`;
@@ -317,6 +326,28 @@ export default component App() {
       await h.close();
     }
   }
+}
+
+// ---------------------------------------------------------------- K-1: what a factory answers, in a source made by its call
+// `source h := makeHandle()`, the fn's row typing its answer by a name (an interface: tippy's Instance, noUiSlider's API),
+// a class's instance at run time: the runtime holds it whole, as a signal (ST-1), and `h.n := 7` threw "a path write to an
+// atomic source" on the click, and at mount (REACTIVITY_HALTED) in an effect (re-check 11's K-1, r11/c1 S02p, S02bp). No
+// checker can tell that type from a record's (a record alias of a `.d.ts`, `Wizard`, is the same opaque name to both:
+// compiler/test/pasted/b09), so the runtime sets the property on the object the source holds, and the source changes:
+// what reads it reads it again. A plain record so made is a store, as before.
+{
+  const k = (init, body, pre = "") => `export default component App() {\n  source h := ${init}\n  source n := 3\n  source said := ""\n${pre}  <div class="k"><button class="w" onClick={() => { ${body} }}>w</button>{said} {h.n}</div>\n}\n`;
+  const runs = async (h, want, what) => { if (h) for (const production of [false, true]) {
+    const r = new Runner(dir, path.basename(h.entry), undefined, { production }); const page = await r.open(await r.serve());
+    const seen = [(await r.text(page, ".k")).trim()];
+    await page.click(".w"); await new Promise(res => setTimeout(res, 150)); seen.push((await r.text(page, ".k")).trim());
+    check(`…${what}, in Solid's ${production ? "production" : "development"} build`, JSON.stringify(seen) === JSON.stringify(want) && !r.problems.length, { seen, problems: r.problems });
+    await r.close();
+  } };
+  await runs(accepted("a field of a factory's class instance, typed by an interface, in a handler (r11 S02p)", k("makeHandle()", "h.n := 7; said := h.describe()")), ["w 1", "wa7 7"], "the field is set, and what reads the source follows");
+  await runs(accepted("…in an effect (S02bp)", k("makeHandle()", "n := 9; said := h.describe()", "  effect (n) { h.n := $0 }\n")), ["w 3", "wa3 9"], "it mounts, and the effect sets the field each time");
+  await runs(accepted("…with the type written on the source (S02t)", `import { Handle } from "./lib.js"\n${k("makeHandle()", "h.n := 7; said := h.describe()").replace("source h :=", "source h: Handle :=")}`), ["w 1", "wa7 7"], "the field is set");
+  await runs(accepted("a plain record a factory answers, typed by an interface (a store, as before)", k("makeOptions()", "h.speed := 5").replace("{h.n}", "{h.speed}")), ["w 1", "w 5"], "the record is written along its path");
 }
 
 // ---------------------------------------------------------------- R10-2: what is made where the component is made, lent
