@@ -60,6 +60,9 @@ function settingOf(checker, file, key, seen = new Set()) {
   return undefined;
 }
 
+const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+/** Two diagnostics of one file, in the order they are printed: by line, column, code, message. */
+const byPlace = (a, b) => (a.range?.start.line ?? a.line ?? 0) - (b.range?.start.line ?? b.line ?? 0) || (a.range?.start.column ?? 0) - (b.range?.start.column ?? 0) || cmp(a.code, b.code) || cmp(a.message, b.message);
 /** The crate's rows, and what is held of the declarations (MO-8f, MO-8j, MO-14g, TY-6), after TypeScript's: how many. */
 function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   let errors = entryImports;
@@ -107,6 +110,9 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
     }
   }
   const where = d => d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : d.line ? `${d.line}:1` : "1:1";
+  // (2026-11-30, the fourth review's N4-8) in one order whatever order the modules were analysed in — the engines, and two
+  // runs of one, filled the cache in different orders: by file, then position, code and message (`byPlace`)
+  crateDiags = [...crateDiags].sort((a, b) => cmp(path.relative(process.cwd(), a.file), path.relative(process.cwd(), b.file))).map(x => ({ ...x, diagnostics: [...x.diagnostics].sort(byPlace) }));
   for (const { file, diagnostics } of crateDiags) {
     for (const d of diagnostics) {
       errors++;
@@ -118,7 +124,7 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   const failOnAdvice = adviceFlag || !!settingOf(checker, cfg, "failOnAdvice");
   let advised = 0;
   const adviceCodes = new Set();
-  for (const { file, result } of analyses()) for (const d of result.advice ?? []) {
+  for (const { file, result } of [...analyses()].sort((a, b) => cmp(path.relative(process.cwd(), a.file), path.relative(process.cwd(), b.file)))) for (const d of [...(result.advice ?? [])].sort(byPlace)) {
     advised++;
     adviceCodes.add(d.code);
     if (failOnAdvice) { errors++; codes.add(d.code); }

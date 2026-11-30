@@ -142,6 +142,9 @@ function rxDiagnostics() {
           // 99, the advisory rows: advice about a correct program (ASYNC_WATERFALL, SNAPSHOT_IN_EFFECT, …), shown as
           // information — `rxc check` prints it as `advice` and never fails on it
           const shown = [...(a.diagnostics ?? []).map(d => [d, 1]), ...(a.advice ?? []).map(d => [d, 3])];
+          // (2026-11-30, the fourth review's N4-8) by place, then severity, code and message: rx-tsc's order too
+          const c = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+          shown.sort(([x, sx], [y, sy]) => (x.range?.start.line ?? 0) - (y.range?.start.line ?? 0) || (x.range?.start.column ?? 0) - (y.range?.start.column ?? 0) || sx - sy || c(x.code, y.code) || c(x.message, y.message));
           return shown.filter(([d]) => d.range).map(([d, severity]) => ({
             range: {
               start: { line: d.range.start.line - 1, character: character(text, d.range.start.line, d.range.start.column) },
