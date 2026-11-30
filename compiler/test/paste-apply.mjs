@@ -108,7 +108,7 @@ export function appliers({ repo, ws }) {
       const place = /write `handler` after `([^`]+)` in (?:the record of ([\w$]+), in )?([\w$.]+)'s row/.exec(m.msg);
       if (place) {
         const [, head, pn, fn] = place, f = named(m.msg, ROWFILE), src = read(d, f), esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const row = new RegExp(`^export (?:pure )?(?:server |client )?(?:fn|class) ${esc(fn)}\\b`, "m").exec(src); if (!row) throw new Error(`${f} has no row of ${fn}`);
+        const row = new RegExp(`^export (?:pure )?(?:server |client )?(?:fn|class|component) ${esc(fn)}\\b`, "m").exec(src); if (!row) throw new Error(`${f} has no row of ${fn}`);
         let i = row.index + row[0].length, depth = 0;
         for (; i < src.length; i++) { const c = src[i]; if (c === "<") depth++; else if (c === ">" && src[i - 1] !== "=") depth--; else if (c === "(" && depth === 0) break; }
         let j = i + 1; for (let k = 1; j < src.length && k; j++) { const c = src[j]; if ("([{".includes(c)) k++; else if (")]}".includes(c)) k--; if (!k) break; }
@@ -162,7 +162,45 @@ export function appliers({ repo, ws }) {
       const name = /^([\w$]+)[.[]/.exec(m.msg)?.[1]; if (!name) throw new Error("no write named");
       replaceWrite(m, d, tick(m.msg, new RegExp(`^${name.replace(/\$/g, "\\$")} := `), "whole write"));
     },
+    /** INSTANTIATION_NOT_BOUND (re-check 10's B): `x = f(…)` — the call, bound to the name the spelling gives where the
+     *  component is made (before the statement it is in), and read by that name where it was */
+    bind(m, d) {
+      const t = tick(m.msg, /^[\w$]+ = (new )?[\w$.]+\(…\)$/, "`x = f(…)`"), [, name, nw = "", fn] = /^([\w$]+) = (new )?([\w$.]+)\(…\)$/.exec(t);
+      const xs = lines(d, m.file), l = xs[m.line - 1] ?? "", at = l.indexOf(`${nw}${fn}(`);
+      if (at < 0) throw new Error(`line ${m.line} has no \`${nw}${fn}(\``);
+      const end = callEnd(l, at + nw.length + fn.length);
+      const call = l.slice(at, end), pad = /^(\s*)/.exec(l)[1];
+      xs[m.line - 1] = l.slice(0, at) + name + l.slice(end);
+      xs.splice(m.line - 1, 0, `${pad}${name} = ${call}`);
+      setLines(d, xs, m.file);
+    },
+    /** SNAPSHOT_ARGUMENT (re-check 10's B): "pass peek(…)" — the argument that reads the value it names, given its snapshot */
+    peek(m, d) {
+      if (!/pass peek\(…\)/.test(m.msg)) throw new Error("no `peek(…)` to pass");
+      const [, fn, reads] = /^([\w$.]+)\(…\): the argument for value parameter [\w$]+ reads ([\w$]+)/.exec(m.msg) ?? [];
+      if (!fn) throw new Error("no argument named");
+      const xs = lines(d, m.file), l = xs[m.line - 1] ?? "", at = l.search(new RegExp(`(new )?${fn.replace(/[.$]/g, "\\$&")}\\(`));
+      if (at < 0) throw new Error(`line ${m.line} has no call of ${fn}`);
+      const open = l.indexOf("(", at), end = callEnd(l, open);
+      const args = splitArgs(l.slice(open + 1, end - 1)), k = args.findIndex(a => new RegExp(`(^|[^\\w$.])${reads}(?![\\w$])`).test(a.text));
+      if (k < 0) throw new Error(`no argument of ${fn} reads ${reads}`);
+      const a = args[k], from = open + 1 + a.start, to = open + 1 + a.end;
+      xs[m.line - 1] = `${l.slice(0, from)}peek(${l.slice(from, to)})${l.slice(to)}`;
+      setLines(d, xs, m.file);
+    },
   };
+  /** Where a call that opens at `open` (its `(`, or the name before it) ends: after its `)`. */
+  function callEnd(l, from) {
+    let i = l.indexOf("(", from), depth = 0, q = null;
+    for (; i < l.length; i++) { const c = l[i]; if (q) { if (c === "\\") i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'" || c === "`") q = c; else if ("([{".includes(c)) depth++; else if (")]}".includes(c)) { depth--; if (!depth) return i + 1; } }
+    throw new Error("the call does not end on its line");
+  }
+  /** The arguments of a call's text (inside its parentheses), each with where it is. */
+  function splitArgs(text) {
+    const out = []; let depth = 0, q = null, start = 0;
+    for (let i = 0; i <= text.length; i++) { const c = text[i]; if (q) { if (c === "\\") i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'" || c === "`") q = c; else if (c && "([{".includes(c)) depth++; else if (c && ")]}".includes(c)) depth--; else if ((c === "," && !depth) || i === text.length) { const raw = text.slice(start, i), lead = raw.length - raw.trimStart().length; out.push({ text: raw.trim(), start: start + lead, end: start + lead + raw.trim().length }); start = i + 1; } }
+    return out;
+  }
   /** The write a message begins with (`a.b := …:`), on the message's line: the statement, up to where its value ends
    *  (`;`, a closing brace or the line's end at its own depth), replaced by `by`. */
   function replaceWrite(m, d, by) {

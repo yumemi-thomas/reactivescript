@@ -5212,7 +5212,7 @@ class Checker {
           const s = env.lookup(e.f.name);
           if (ctx.scope === "reactive" && (s?.io || lang(env, e.f.name) === "log")) {
             const nw = e.make ? "new " : "";
-            if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${nw}${e.f.name}(…) is io; a fn is pure by definition${s && this.jsImports.has(s) ? this.ioFix(s, !!e.make, e) : ""}`);
+            if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${nw}${e.f.name}(…) is io; a fn is pure by definition${s && (this.jsImports.has(s) || s.importAs) ? this.ioFix(s, !!e.make, e) : ""}`);   // (R10-4's B, 2026-12-05: a method's row, `toaster.show`, is the import's too)
             else {
               let gen = s ? this.ioFix(s, !!e.make, e) : "";
               // R9-3: inside a closure given to a JS fn, the innermost one's way through
@@ -5684,7 +5684,7 @@ class Checker {
             const jsDecl = s?.compRegion ? this.jsDecl.get(s.compRegion) : undefined;
             for (const a of args) {
               // MO-10g (2026-11-29): a prop its declaration types a function without `handler` — said so, with the word
-              const unmarked = jsDecl && !handles(a.name) && a.name !== "..." && s?.compRegion?.sig?.props[a.name]?.pure ? handlerMissing(m.tag, a.name, jsDecl.file, jsDecl.drafted) : undefined;
+              const unmarked = jsDecl && !handles(a.name) && a.name !== "..." && s?.compRegion?.sig?.props[a.name]?.pure ? handlerMissing(m.tag, a.name, jsDecl.file, jsDecl.drafted, s?.importAs && !s.importAs.name.includes(".") && (jsDecl.drafted || s.declaredIn?.includes("node_modules/")) ? { name: s.importAs.name, from: s.importAs.from } : undefined, ((ia, at) => { if (!ia || ia.name.includes(".") || !at || jsDecl.drafted || at.includes("node_modules/")) return undefined; const row = (this.opts.declarations?.get(at) ?? []).find(y => y.kind === "comp" && y.name === ia.name); const p = row?.kind === "comp" ? row.props.find(q => q.name === a.name) : undefined; return p ? { name: ia.name, file: rowFile(at, ia.from), head: `${a.name}${p.optional ? "?" : ""}:` } : undefined; })(s?.importAs, s?.declaredIn)) : undefined;
               if (!handles(a.name)) { this.closureGiven(a.e, env, a.name === "..." ? (p => p !== "" && handles(p.split(".")[0])) : (p => p !== ""), a.name === "..." ? `in a spread on <${m.tag}>` : `to <${m.tag} ${a.name}>`);   /* B3 */ if (unmarked) this.actionGiven(a.e, env, unmarked); }
               if (handles(a.name)) this.handlerCalled(a.e, env, a.name);
               const was = this.jsProp; this.jsProp = unmarked ? { e: a.e, tail: unmarked } : null;
@@ -6807,8 +6807,10 @@ export function jsPropHandles(p: { callback?: boolean; pure?: boolean; pureWord?
 }
 /** MO-10g (2026-11-29): what a write or an action given to a JS component's prop the library calls while it computes is
  *  told: why the prop is one, and the word that says otherwise. The crate's `handler_missing`. */
-function handlerMissing(tag: string, prop: string, file: string, drafted: boolean): string {
-  const copy = drafted ? ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" : "";
+function handlerMissing(tag: string, prop: string, file: string, drafted: boolean, over?: { name: string; from: string }, own?: { name: string; file: string; head: string }): string {
+  // (re-check 10's B, 2026-12-05: over a draft or a package's own declaration, the word is said in the project's `extend`
+  // row — a component's props' words, MO-8y — printed whole; it said "a copy of the row", which no one could paste)
+  const copy = over ? `, over its declaration in rx-types/${over.from}.d.rx: \`extend component ${over.name}(props: { ${prop}: handler })\` (MO-8y: the row below keeps its types; \`rx-verify\` holds the word where it runs)` : own ? ` — write \`handler\` after \`${own.head}\` in the record of props, in ${own.name}'s row, in ${own.file}` : drafted ? ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" : "";
   return `to <${tag} ${prop}>, which ${file} marks \`pure\` or types as a function that answers a value: one the library calls while it computes, where a write or an action is refused (SC-3, SC-4b; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls \`${prop}\` only from an event or after one, as the DOM calls a handler, say so in the declaration — \`${prop}: handler (…) => …\`${copy} (MO-10g)`;
 }
 

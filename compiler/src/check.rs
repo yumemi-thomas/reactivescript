@@ -11713,7 +11713,8 @@ impl<'a> Checker<'a> {
                     };
                     if !ctx.imperative && (io || self.lang(env, fname) == Some(Lang::Log)) {
                         if ctx.in_fn {
-                            let gen = s.filter(|s| self.js_imports.contains(s)).map(|s| self.io_fix(s, *make, e.id())).unwrap_or_default();
+                            // (R10-4's B, 2026-12-05: a method's row, `toaster.show`, is the import's too)
+                            let gen = s.filter(|&s| self.js_imports.contains(&s) || self.syms[s].import_as.is_some()).map(|s| self.io_fix(s, *make, e.id())).unwrap_or_default();
                             self.err("IO_IN_FN", "R-io-2", format!("{}{}(…) is io; a fn is pure by definition{gen}", if *make { "new " } else { "" }, fname));
                         } else {
                             let code = if kind == Some(SymKind::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" };
@@ -12941,7 +12942,23 @@ impl<'a> Checker<'a> {
                             let h = handles(&a.name);
                             // MO-10g (2026-11-29): a prop its declaration types a function without `handler` — said so, with the word
                             let unmarked = match &js_decl {
-                                Some((file, drafted)) if !h && a.name != "..." && pures.contains(&a.name) => Some(handler_missing(tag, &a.name, file, *drafted)),
+                                Some((file, drafted)) if !h && a.name != "..." && pures.contains(&a.name) => {
+                                    let over = s.and_then(|s| self.syms[s].import_as.as_ref().filter(|(n, _, _)| !n.contains('.')).filter(|_| *drafted || self.syms[s].declared_in.as_deref().is_some_and(|f| f.contains("node_modules/"))).map(|(n, _, from)| (n.clone(), from.clone())));
+                                    // (a project's own row: the word is written in it, after the prop's name, MO-10g)
+                                    let own = s.and_then(|s| {
+                                        let (n, _, from) = self.syms[s].import_as.clone()?;
+                                        let at = self.syms[s].declared_in.clone()?;
+                                        if n.contains('.') || *drafted || at.contains("node_modules/") {
+                                            return None;
+                                        }
+                                        let p = self.opts.declarations.get(&at)?.iter().find_map(|y| match y {
+                                            JsDecl::Comp { name, props, .. } if *name == n => props.iter().find(|q| q.name == a.name).cloned(),
+                                            _ => None,
+                                        })?;
+                                        Some((n, row_file(&at, &from), format!("{}{}:", a.name, if p.optional { "?" } else { "" })))
+                                    });
+                                    Some(handler_missing(tag, &a.name, file, *drafted, over.as_ref().map(|(n, f)| (n.as_str(), f.as_str())), own))
+                                }
                                 _ => None,
                             };
                             if !h {
@@ -17743,8 +17760,18 @@ fn js_prop_handles(p: &crate::parse::JsProp) -> bool {
 }
 /// MO-10g (2026-11-29): what a write or an action given to a JS component's prop the library calls while it computes is
 /// told: why the prop is one, and the word that says otherwise. `ref/src/check.ts` `handlerMissing`.
-fn handler_missing(tag: &str, prop: &str, file: &str, drafted: bool) -> String {
-    let copy = if drafted { ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)" } else { "" };
+fn handler_missing(tag: &str, prop: &str, file: &str, drafted: bool, over: Option<(&str, &str)>, own: Option<(String, String, String)>) -> String {
+    // (re-check 10's B, 2026-12-05: over a draft or a package's own declaration, the word is said in the project's `extend`
+    // row — a component's props' words, MO-8y — printed whole; it said "a copy of the row", which no one could paste)
+    let copy = match over {
+        Some((name, from)) => format!(", over its declaration in rx-types/{from}.d.rx: `extend component {name}(props: {{ {prop}: handler }})` (MO-8y: the row below keeps its types; `rx-verify` holds the word where it runs)"),
+        None if own.is_some() => {
+            let (name, file, head) = own.unwrap();
+            format!(" — write `handler` after `{head}` in the record of props, in {name}'s row, in {file}")
+        }
+        None if drafted => ", in a copy of the row in the project's rx-types/ (a drafted declaration under node_modules/.rx-types is written again; `rx-verify` holds the word where it runs)".to_string(),
+        None => String::new(),
+    };
     format!("to <{tag} {prop}>, which {file} marks `pure` or types as a function that answers a value: one the library calls while it computes, where a write or an action is refused (SC-3, SC-4b; Solid's REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE). If it calls `{prop}` only from an event or after one, as the DOM calls a handler, say so in the declaration — `{prop}: handler (…) => …`{copy} (MO-10g)")
 }
 

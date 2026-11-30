@@ -13,6 +13,19 @@
 //          an options record, an index signature, an item of a list, the rest — where the component is made
 //          (REACTIVE_WRITE_IN_OWNED_SCOPE), in an effect whose input it writes (EFFECT_WRITES_OWN_SOURCE), and an expression
 //          closure that calls an action (ACTION_CALLED_IN_OWNED_SCOPE).
+//   (re-check 10's B, 2026-12-05: every declaration-related refusal, not four — the shapes the tenth re-check's fresh
+//   apps met outside the corpus, each over every row it applies to)
+//   - method: the rows of an object's methods (`export fn default.createInstance(…)`, `toast.success`), met through the
+//          object the program imports — every shape above;
+//   - io:fn: the call in a `fn`'s body (IO_IN_FN), pasted the two ways a fn can take (`import pure`, `extend pure`);
+//   - inst: a row that instantiates, called in the view (INSTANTIATION_NOT_BOUND: `x = f(…)`, bound);
+//   - snap: a reactive value given to such a row's value parameter (SNAPSHOT_ARGUMENT: `peek(…)`);
+//   - path: a field of a class instance a source holds, written by path (WRITE_TO_NON_SOURCE: the JavaScript helper it
+//          prints, its module, its `.d.ts`, its import and its call);
+//   - prop: a callback prop of a library's component given a closure that writes (taken as it is: a component calls its
+//          callback props on its events) — no refusal, and in the Chromium sample the stand-in component calls it;
+//   - untyped: a package that ships no types (one per package of the corpus, its code standing in), imported and called
+//          where the component is made: the `npx rx-declare` the message prints, then the rows it says to write by hand.
 // Each message's spelling is pasted as printed, by compiler/test/paste-apply.mjs's appliers (the text in its backticks, in
 // the file it names — never one written here), until both checkers accept the program. A suggestion fails where its
 // applier finds nothing to paste, where the pasted text does not parse or names a row that is not there, where the same
@@ -42,7 +55,7 @@ const args = process.argv.slice(2);
 const flag = n => args.includes(n), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 
 // the codes whose messages a declaration's words decide, and which a trial pastes
-const FAMILY = new Set(["IO_IN_REACTIVE", "IO_IN_FN", "EFFECT_WRITES_OWN_SOURCE", "REACTIVE_WRITE_IN_OWNED_SCOPE", "ACTION_CALLED_IN_OWNED_SCOPE", "IMPORT_ROW_MISMATCH", "UNBOUND"]);
+const FAMILY = new Set(["IO_IN_REACTIVE", "IO_IN_FN", "EFFECT_WRITES_OWN_SOURCE", "REACTIVE_WRITE_IN_OWNED_SCOPE", "ACTION_CALLED_IN_OWNED_SCOPE", "IMPORT_ROW_MISMATCH", "UNBOUND", "WRITE_TO_NON_SOURCE", "INSTANTIATION_NOT_BOUND", "SNAPSHOT_ARGUMENT"]);
 
 // ---------------------------------------------------------------- the corpus
 const walk = (d, skip = () => false) => !existsSync(d) ? [] : readdirSync(d, { withFileTypes: true }).flatMap(e => skip(e.name) ? [] : e.isDirectory() ? walk(path.join(d, e.name), skip) : e.name.endsWith(".d.rx") ? [path.join(d, e.name)] : []);
@@ -102,9 +115,25 @@ function callOf(r, callee, s, target) {
   }
   return `${r.facts.ctor ? "new " : ""}${callee}(${xs.join(", ")})`;
 }
+/** The import a row is met through, and the callee it is called by: a method's (`default.createInstance`) through its object. */
+function head(r, f) {
+  const [obj, ...rest] = r.name.split("."), alias = obj === "default" ? "Made" : obj, callee = [alias, ...rest].join(".");
+  return { imp: obj === "default" ? `import Made from ${JSON.stringify(f.spec)}` : `import { ${obj} } from ${JSON.stringify(f.spec)}`, callee, alias };
+}
+/** The call with `arg` at value parameter `i` (the others as nothing in particular). */
+function callWith(r, callee, i, arg) {
+  const ps = r.facts.params, xs = [];
+  for (let k = 0; k <= i && k < ps.length; k++) xs.push(k === i ? arg : placeholder(ps[k]));
+  return `${r.facts.ctor ? "new " : ""}${callee}(${xs.join(", ")})`;
+}
 function program(r, f, shape, s) {
-  const def = r.name === "default", callee = def ? "Made" : r.name;
-  const imp = def ? `import Made from ${JSON.stringify(f.spec)}` : `import { ${r.name} } from ${JSON.stringify(f.spec)}`;
+  const { imp, callee, alias } = head(r, f);
+  if (shape === "io:fn-import" || shape === "io:fn-extend-pure") return `${imp}\nfn make(): any => ${callOf(r, callee, undefined)}\nexport default component App() {\n  source n := 0\n  <p class="out">{make() ? "made" : "none"} {n}</p>\n}\n`;
+  if (shape === "inst") return `${imp}\nexport default component App() {\n  source n := 0\n  <p class="out">{${callOf(r, callee, undefined)} ? "made" : "none"} {n}</p>\n}\n`;
+  if (shape === "snap") return `${imp}\nexport default component App() {\n  source n := 0\n  x = ${callWith(r, callee, s.i, "n")}\n  <p class="out">{x ? "made" : "none"} {n}</p>\n}\n`;
+  if (shape === "path") return `${imp}\nexport default component App() {\n  source x: ${alias} | null := null\n  source n := 0\n  effect () { x := ${callOf(r, callee, undefined)} }\n  <p class="out" onClick={() => { if (x) { x.made := n } }}>{x ? "made" : "none"} {n}</p>\n}\n`;
+  if (shape === "prop") return `${imp}\nexport default component App() {\n  source n := 0\n  <${callee} ${s.prop}={() => { n := n + 1 }} />\n  <p class="out">{n}</p>\n}\n`;
+  if (shape === "untyped") return `import { ${s.name} } from "${s.pkg}"\nexport default component App() {\n  source n := 0\n  x = ${s.name}(0)\n  <p class="out">{x ? "made" : "none"} {n}</p>\n}\n`;
   const body = shape === "effect"
     ? `  source open := true\n  effect (open) {\n    if ($0) {\n      let off = ${callOf(r, callee, s, CLOSURE.effect)}\n    }\n  }\n  <p class="out">{open ? "open" : "shut"}</p>`
     : shape.startsWith("io:")
@@ -112,13 +141,36 @@ function program(r, f, shape, s) {
       : `  source n := 0\n  action bump() { n := n + 1 }\n  x = ${callOf(r, callee, s, CLOSURE[shape])}\n  <p class="out">{n}</p>`;
   return `${imp}\nexport default component App() {\n${body}\n}\n`;
 }
-const TRIAL_SHAPES = { io: ["io:import", "io:extend-pure", "io:instantiates"], cb: ["owned", "effect", "action"] };
+const TRIAL_SHAPES = { io: ["io:import", "io:extend-pure", "io:instantiates"], cb: ["owned", "effect", "action"], fn: ["io:fn-import", "io:fn-extend-pure"] };
+/** The line of the program a shape's refusal is on. */
+const lineOf = shape => shape === "effect" ? 6 : shape.startsWith("io:fn") ? 2 : shape === "path" ? 6 : shape.startsWith("io:") || shape === "inst" || shape === "snap" || shape === "untyped" || shape === "prop" ? 4 : 5;
+const CODE = { owned: "REACTIVE_WRITE_IN_OWNED_SCOPE", effect: "EFFECT_WRITES_OWN_SOURCE", action: "ACTION_CALLED_IN_OWNED_SCOPE", inst: "INSTANTIATION_NOT_BOUND", snap: "SNAPSHOT_ARGUMENT", path: "WRITE_TO_NON_SOURCE", prop: null, untyped: "IO_IN_REACTIVE" };
+/** A value parameter a reactive value may be given (no callback, no `ref`, no `draft`, not the rest). */
+const valueParam = r => r.facts.params.findIndex(p => !p.ref && !p.draft && !p.rest && !isFnType(p.type) && !listOfFns(p.type) && !/=>/.test(p.type ?? ""));
 function trials() {
-  const out = [], seen = new Set();
+  const out = [], seen = new Set(), untypedSeen = new Set();
   for (const f of files()) for (const r of rows(f)) {
-    if (r.kind !== "fn" || r.name.includes(".") || !/^[A-Za-z_$][\w$]*$/.test(r.name)) continue;   // (a method's row, `toast.success`: met through its object)
+    // a component's callback props (MO-10g: a component calls them on its events, so a closure that writes is one)
+    if (r.kind === "component" && /^[A-Za-z_$][\w$]*$/.test(r.name)) {
+      const key = `${f.spec}\u0000${r.text}`; if (seen.has(key)) continue; seen.add(key);
+      for (const p of (r.facts.props ?? []).filter(p => p.function && !p.handler && !p.render && !p.component && !p.components && !p.view && /^[A-Za-z_$][\w$]*$/.test(p.name)).slice(0, 2))
+        out.push({ id: `${f.origin === "draft" ? f.spec : f.origin}#${r.name}/prop@${p.name}`, f, r, shape: "prop", s: { prop: p.name, at: "prop" }, code: null });
+      continue;
+    }
+    if (r.kind !== "fn" || !/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)?$/.test(r.name)) continue;
     const key = `${f.spec}\u0000${r.text}`; if (seen.has(key)) continue; seen.add(key);
     const id0 = `${f.origin === "draft" ? f.spec : f.origin}#${r.name}`;
+    const method = r.name.includes(".");
+    // a fn's body: what a call there may do is io (R-io-2) — the two words a fn can take (a fn makes nothing to bind)
+    if (!r.facts.pure && !r.facts.instantiates && !r.facts.params.some(p => p.draft) && !r.facts.params.some(p => p.ref)) for (const sh of TRIAL_SHAPES.fn) out.push({ id: `${id0}/${sh}`, f, r, shape: sh, code: "IO_IN_FN" });
+    // a row that makes what lives with the component, called in the view; a reactive value given to its value parameter
+    // (a factory that answers a component is applied, not read: MO-11f — no value to bind and show)
+    // (…and one that reads a context is called under its provider: CONTEXT_NOT_FOUND's ground, which no shape here makes)
+    if (r.facts.instantiates && !method && !r.facts.uses.length && !/\)\s*:\s*(?:import\([^)]*\)\.)?(?:Component|ValidComponent)\b/.test(r.text)) { out.push({ id: `${id0}/inst`, f, r, shape: "inst", code: "INSTANTIATION_NOT_BOUND" }); const i = valueParam(r); if (i >= 0) out.push({ id: `${id0}/snap@${i}`, f, r, shape: "snap", s: { i, at: "param" }, code: "SNAPSHOT_ARGUMENT" }); }
+    // a field of a class's instance, written by path from a source that holds it
+    if (r.facts.ctor && !method) out.push({ id: `${id0}/path`, f, r, shape: "path", code: "WRITE_TO_NON_SOURCE" });
+    // a package that ships no types: one a package of the corpus, its first fn's name standing in for it
+    if (f.origin === "draft" && !method && !r.facts.ctor && r.name !== "default" && !untypedSeen.has(f.spec) && untypedSeen.size < Number(opt("--untyped", 24))) { untypedSeen.add(f.spec); const pkg = `untyped-${f.spec.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "")}`; out.push({ id: `${id0}/untyped`, f, r, shape: "untyped", s: { name: r.name, pkg, at: "call" }, code: "IO_IN_REACTIVE", files: [[`node_modules/${pkg}/package.json`, JSON.stringify({ name: pkg, version: "1.0.0", type: "module", exports: { ".": "./index.js" } })], [`node_modules/${pkg}/index.js`, `export function ${r.name}(...a) { return { made: true } }\n`]] }); }
     // (a fn that changes what it is given, `draft`, is no value to compute: called in a view it is a mistake, refused with no
     // spelling to paste — MO-10i)
     if (!r.facts.pure && !r.facts.params.some(p => p.draft)) for (const sh of TRIAL_SHAPES.io) out.push({ id: `${id0}/${sh}`, f, r, shape: sh, code: "IO_IN_REACTIVE" });
@@ -134,7 +186,8 @@ const ticks = msg => [...msg.matchAll(/`([^`]+)`/g)].map(m => m[1]);
 function chooseApplier(m, shape) {
   const t = ticks(m.msg), has = re => t.some(x => re.test(x));
   if (m.code === "IO_IN_REACTIVE" || m.code === "IO_IN_FN") {
-    const want = shape === "io:import" ? "import" : shape === "io:extend-pure" ? "pure" : "instantiates";
+    if (shape === "untyped" && has(/^npx rx-declare /)) return { how: "command" };   // (the package's own way through: its rows drafted, or written by hand)
+    const want = shape === "io:import" || shape === "io:fn-import" || shape === "untyped" ? "import" : shape === "io:extend-pure" || shape === "io:fn-extend-pure" ? "pure" : "instantiates";
     const order = want === "import" ? ["import", "pure", "instantiates"] : want === "pure" ? ["pure", "import", "instantiates"] : ["instantiates", "pure", "import"];
     for (const w of order) {
       if (w === "import" && has(/^import pure /)) return { how: "import" };
@@ -150,6 +203,9 @@ function chooseApplier(m, shape) {
   }
   if (m.code === "IMPORT_ROW_MISMATCH") return has(/^export (?:(?:server|client) )?pure (fn|class) /) ? { how: "row" } : null;
   if (m.code === "UNBOUND") return has(/^export const [\w$]+ = /) ? { how: "factory" } : null;
+  if (m.code === "WRITE_TO_NON_SOURCE") return has(/^export const set[\w$]* = \(/) ? { how: "setter" } : has(/^[\w$]+ := \{ \.\.\./) ? { how: "whole" } : null;
+  if (m.code === "INSTANTIATION_NOT_BOUND") return has(/^[\w$]+ = (new )?[\w$.]+\(…\)$/) ? { how: "bind" } : null;
+  if (m.code === "SNAPSHOT_ARGUMENT") return /pass peek\(…\)/.test(m.msg) ? { how: "peek" } : null;
   // the handler family
   if (has(/^export const restoring = /)) return { how: "helper" };
   if (/after `extend (fn|class) /.test(m.msg) && has(/^\(.*\)$/)) return { how: "extend-params" };
@@ -173,14 +229,21 @@ async function worker(list, wid, ref) {
     return { ds, ref: refd.map(x => x.code), agree: JSON.stringify(crate.map(x => x.code)) === JSON.stringify(refd.map(x => x.code)) };
   };
   const results = [];
-  for (const t of list) {
+  for (let t of list) {
     const d = path.join(root, t.id.replace(/[^\w.-]+/g, "_").slice(-120));
     rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
     for (const [from, to] of t.f.copy) { mkdirSync(path.dirname(path.join(d, to)), { recursive: true }); cpSync(from, path.join(d, to)); }
+    for (const [rel, text] of t.files ?? []) { mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); writeFileSync(path.join(d, rel), text); }
+    if (t.shape === "untyped") for (const [from, to] of t.f.copy) rmSync(path.join(d, to), { force: true });   // (no declaration of its own: the package has none)
     writeFileSync(path.join(d, "main.rx"), program(t.r, t.f, t.shape, t.s));
-    const at = t.shape === "effect" ? 6 : t.shape.startsWith("io:") ? 4 : 5;
+    const at = lineOf(t.shape);
     const res = { id: t.id, code: t.code, shape: t.shape, at: t.s?.at ?? "call", ctor: !!t.r.facts.ctor, origin: t.f.origin, steps: [] };
     const first = check(d);
+    // (a shape that takes what it is given — a component's callback prop — is accepted at once, by both checkers alike)
+    // …and one the row says is called while the library computes (a callback prop that answers a value, `isValidConnection`)
+    // is refused, and its printed way through pasted as any other
+    if (t.code === null && !first.ds.length && first.agree) { res.result = "accepted-at-once"; if (process.env.CORPUS_KEEP) res.dir = d; else rmSync(d, { recursive: true, force: true }); results.push(res); continue; }
+    if (t.code === null) { const h = first.ds.find(x => FAMILY.has(x.code) && x.file === "main.rx" && x.line === at); if (h) { t = { ...t, code: h.code }; res.code = h.code; } }
     const hit = first.ds.filter(x => FAMILY.has(x.code) && x.file === "main.rx" && x.line === at);
     if (!hit.some(x => x.code === t.code)) { res.result = "not-met"; res.why = first.ds.map(x => x.code).join(",") || "accepted"; results.push(res); rmSync(d, { recursive: true, force: true }); continue; }
     const others0 = new Set(first.ds.filter(x => !FAMILY.has(x.code)).map(x => x.code));
@@ -192,7 +255,7 @@ async function worker(list, wid, ref) {
       const step = { code: m.code, how: ch?.how ?? null };
       res.steps.push(step);
       if (!ch) { fail = { why: "no-spelling", code: m.code, msg: m.msg.slice(0, 600) }; break; }
-      try { APPLY[ch.how](ch.drop ? { ...m, msg: m.msg.replace(ch.drop, "") } : m, d, {}); }
+      try { const st = res.st ??= {}; APPLY[ch.how](ch.drop ? { ...m, msg: m.msg.replace(ch.drop, "") } : m, d, st); if (ch.how === "command" && st.declared?.status !== 0) { res.steps.push({ code: m.code, how: "hand" }); APPLY.hand(m, d, st); } }
       catch (e) { fail = { why: "no-spelling", code: m.code, how: ch.how, err: String(e.message).slice(0, 200), msg: m.msg.slice(0, 600) }; break; }
       const next = check(d);
       const parse = next.ds.find(x => x.code === "PARSE" || x.code === "CRASH" || x.file !== "main.rx");
@@ -213,6 +276,7 @@ async function worker(list, wid, ref) {
       else if (t.r.facts.ctor) { const alias = t.r.name === "default" ? "Made" : t.r.name; if (!new RegExp(`(new v\\$${alias.replace(/\$/g, "\\$")}\\(|lentNew\\(v\\$${alias.replace(/\$/g, "\\$")},)`).test(code)) fail = { why: "class-not-constructed", said: code.split("\n").filter(l => l.includes(`v$${alias}`)).slice(0, 4).join(" | ") }; }
       res.compiled = !fail;
     }
+    delete res.st;
     res.result = fail ? "fail" : "pass"; if (fail) res.fail = fail;
     if (!fail && process.env.CORPUS_KEEP) res.dir = d; else rmSync(d, { recursive: true, force: true });
     results.push(res);
@@ -226,16 +290,23 @@ async function worker(list, wid, ref) {
  *  `corpus-fire` is dispatched; the program's view then shows whether they ran. */
 function standIn(r) {
   const keep = `const kept = []\nconst take = (x, d = 0) => { if (typeof x === "function") kept.push(x); else if (Array.isArray(x)) x.forEach(y => take(y, d + 1)); else if (x && typeof x === "object" && d < 2) Object.values(x).forEach(y => take(y, d + 1)) }\nif (typeof window !== "undefined") window.addEventListener("corpus-fire", () => { for (const f of kept) f() })\n`;
-  const name = r.name === "default" ? "default" : r.name;
+  // (a component: each function prop kept — read through the props object, as a component reads them)
+  if (r.kind === "component") return `${keep}function Made(props) { for (const k of Object.keys(props)) { const v = props[k]; if (typeof v === "function") kept.push(v); } return document.createTextNode("") }\nexport ${r.name === "default" ? "default Made" : `{ Made as ${r.name} }`}\n`;
+  const [obj, ...rest] = r.name.split(".");
   // (a `ref` parameter is an accessor the library reads: what it reads is what is kept)
-  const refs = JSON.stringify(r.facts.params.map(p => !!p.ref)), read = `a.forEach((x, i) => take(${refs}[Math.min(i, ${r.facts.params.length - 1})] && typeof x === "function" ? x() : x))`;
-  const made = r.facts.ctor ? `class Made { constructor(...a) { ${read}; this.made = true } }` : `function Made(...a) { ${read}; return { made: true } }`;
-  return `${keep}${made}\nexport ${name === "default" ? "default Made" : `{ Made as ${name} }`}\n`;
+  const ps = r.facts.params ?? [], refs = JSON.stringify(ps.map(p => !!p.ref)), read = `a.forEach((x, i) => take(${refs}[Math.min(i, ${Math.max(0, ps.length - 1)})] && typeof x === "function" ? x() : x))`;
+  // (what it answers as its row says: a reader, `ref T`, is a function the program calls to read it)
+  const answer = /\)\s*:\s*ref\b/.test(r.text) ? "() => ({ made: true })" : "{ made: true }";
+  const made = r.facts.ctor ? `class Made { constructor(...a) { ${read}; this.made = true } }` : `function Made(...a) { ${read}; return ${answer} }`;
+  // (a method's row: the object the program imports, with that method)
+  const value = rest.length ? `const Obj = { ${rest[0]}: Made }` : `const Obj = Made`;
+  return `${keep}${made}\n${value}\nexport ${obj === "default" ? "default Obj" : `{ Obj as ${obj} }`}\n`;
 }
 async function sampleRun(passed, n) {
   const { Runner } = await import(pathToFileURL(path.join(repo, "bench/harness.mjs")).href);
   // a deterministic sample: every class, then the others in order of their ids, spread over the shapes
-  const pick = [...passed.filter(x => x.ctor), ...passed.filter(x => !x.ctor)].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i);
+  // (a component whose children are a view of what it renders is not shown with none: no stand-in run says anything of it)
+  const pick = [...passed.filter(x => x.ctor), ...passed.filter(x => !x.ctor)].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).filter(x => !(x.shape === "prop" && (x.trial.r.facts.props ?? []).some(p => p.name === "children" && (p.view || p.render))));
   // (spread over the rows: each shape's trials in the order of a hash of their ids, so one package does not fill the sample)
   const h = s => { let v = 2166136261; for (const c of s) v = Math.imul(v ^ c.charCodeAt(0), 16777619) >>> 0; return v; };
   pick.sort((a, b) => (b.ctor - a.ctor) || h(a.id) - h(b.id));
@@ -246,7 +317,8 @@ async function sampleRun(passed, n) {
     const t = x.trial, d = x.dir; if (!d) continue;
     // the package's own import replaced by the stand-in, a folder of the program's own beside it; its row kept as it is
     const pkg = path.join(d, "node_modules", ...t.f.spec.split("/"));
-    if (!t.f.spec.startsWith(".")) {
+    if (t.shape === "untyped") { /* the package is the trial's own */ }
+    else if (!t.f.spec.startsWith(".")) {
       const real = path.join(ws, "node_modules", ...t.f.spec.split("/"), "package.json");
       let version = "1.0.0"; try { version = JSON.parse(readFileSync(real, "utf8")).version; } catch { /* none */ }
       mkdirSync(pkg, { recursive: true }); writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: t.f.spec, version, type: "module", exports: { ".": "./index.js" } }));
@@ -263,7 +335,8 @@ async function sampleRun(passed, n) {
       } catch (e) { got.push({ error: String(e.message ?? e).slice(0, 300) }); }
       await h.close().catch(() => {});
     }
-    const ran = x.shape === "io:import" || x.shape === "io:extend-pure" || x.shape === "io:instantiates" ? got.every(g => !g.error && !g.problems?.length && /^made /.test(g.before)) : x.shape === "effect" ? got.every(g => !g.error && !g.problems?.length && g.after === "shut") : got.every(g => !g.error && !g.problems?.length && g.after === "1");
+    const clean = g => !g.error && !g.problems?.length;
+    const ran = /^io:|^inst$|^snap$|^path$|^untyped$/.test(x.shape) ? got.every(g => clean(g) && /^made /.test(g.before)) : x.shape === "effect" ? got.every(g => clean(g) && g.after === "shut") : got.every(g => clean(g) && g.after === "1");
     out.push({ id: x.id, ran, got });
   }
   return out;
@@ -289,24 +362,25 @@ const done = await Promise.all(parts.map((p, k) => new Promise((res, rej) => {
   c.on("exit", code => code === 0 ? res(JSON.parse(readFileSync(file + ".out", "utf8"))) : rej(new Error(`worker ${k} exited ${code}`)));
 })));
 const results = done.flat().sort((a, b) => a.id.localeCompare(b.id));
-const met = results.filter(r => r.result !== "not-met"), failed = met.filter(r => r.result === "fail");
+const met = results.filter(r => r.result !== "not-met" && r.result !== "accepted-at-once"), failed = results.filter(r => r.result === "fail"), atOnce = results.filter(r => r.result === "accepted-at-once");
 const steps = met.reduce((n, r) => n + r.steps.length, 0), stepFails = failed.filter(r => r.fail.why !== "not-accepted" && r.fail.why !== "checkers-disagree" && r.fail.why !== "does-not-compile" && r.fail.why !== "class-not-constructed").length;
 const by = (xs, k) => Object.entries(xs.reduce((m, x) => (m[k(x)] = (m[k(x)] ?? 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
-console.log(`corpus: ${new Set(all.map(t => `${t.f.spec}#${t.r.name}`)).size} rows (${files().length} declaration files), ${all.length} trials, ${met.length} met their refusal (${results.length - met.length} not: the row's words already answer, or another refusal comes first); ${steps} suggestions pasted; ${met.length - failed.length} trials accepted, ${failed.length} failed (${stepFails} at a suggestion), ${((Date.now() - t0) / 1000).toFixed(0)} s, tools ${path.relative(path.dirname(repo), TOOLS) || TOOLS}`);
+console.log(`corpus: ${new Set(all.map(t => `${t.f.spec}#${t.r.name}`)).size} rows (${files().length} declaration files), ${all.length} trials, ${met.length} met their refusal (${results.length - met.length} not: the row's words already answer, or another refusal comes first); ${steps} suggestions pasted; ${met.filter(r => r.result === "pass").length} trials accepted, ${failed.length} failed (${stepFails} at a suggestion), ${((Date.now() - t0) / 1000).toFixed(0)} s, tools ${path.relative(path.dirname(repo), TOOLS) || TOOLS}`);
 console.log(`  by code: ${by(met, r => r.code).map(([k, n]) => `${k} ${n} (failed ${failed.filter(r => r.code === k).length})`).join("; ")}`);
+console.log(`  codes met: ${new Set(met.map(r => r.code)).size} (${[...new Set(met.map(r => r.code))].sort().join(", ")}); by shape: ${by(results.filter(r => r.result !== "not-met"), r => r.shape.replace(/^io:fn.*/, "io:fn").replace(/^io:.*/, "io")).map(([k, n]) => `${k} ${n}`).join("; ")}; taken at once (a component's callback prop): ${atOnce.length} (refused: ${results.filter(r => r.shape === "prop" && r.result === "fail").length})`);
 console.log(`  failures by why: ${by(failed, r => `${r.fail.why}${r.fail.how ? `/${r.fail.how}` : ""}`).map(([k, n]) => `${k} ${n}`).join("; ") || "none"}`);
 console.log(`  not met: ${by(results.filter(r => r.result === "not-met"), r => `${r.code}: ${r.why.split(",").slice(0, 2).join(",")}`).slice(0, 8).map(([k, n]) => `${k} ${n}`).join("; ")}`);
 let runs = [];
 if (!flag("--no-run")) {
   const byId = new Map(all.map(t => [t.id, t]));
-  runs = await sampleRun(met.filter(r => r.result === "pass" && r.dir).map(r => ({ ...r, trial: byId.get(r.id) })), Number(opt("--sample", 40)));
+  runs = await sampleRun([...met, ...atOnce].filter(r => (r.result === "pass" || r.result === "accepted-at-once") && r.dir).map(r => ({ ...r, trial: byId.get(r.id) })), Number(opt("--sample", 64)));
   console.log(`  run in Chromium (a sample over a stand-in package, both builds): ${runs.filter(x => x.ran).length} of ${runs.length} mounted and ran their callbacks`);
   for (const x of runs.filter(x => !x.ran)) console.log(`    ✗ ${x.id}: ${JSON.stringify(x.got).slice(0, 400)}`);
   if (flag("--list-sample")) for (const x of runs) console.log(`    ${x.ran ? "✓" : "✗"} ${x.id}: ${x.got.map(g => g.after ?? g.error).join(" / ")}`);
 }
 rmSync(tmp, { recursive: true, force: true });
 for (const r of failed.slice(0, Number(opt("--show", 12)))) console.log(`  ✗ ${r.id}: ${r.fail.why}${r.fail.how ? ` (${r.fail.how})` : ""} — ${(r.fail.err ?? r.fail.said ?? r.fail.left?.join(" | ") ?? r.fail.msg ?? "").slice(0, 300)}`);
-const summary = { trials: all.length, met: met.length, suggestions: steps, accepted: met.length - failed.length, failed: failed.length, ran: runs.length ? `${runs.filter(x => x.ran).length}/${runs.length}` : undefined, failures: Object.fromEntries(failed.map(r => [r.id, `${r.fail.why}${r.fail.how ? `/${r.fail.how}` : ""}`])) };
+const summary = { trials: all.length, met: met.length, suggestions: steps, accepted: met.filter(r => r.result === "pass").length, atOnce: atOnce.length, failed: failed.length, ran: runs.length ? `${runs.filter(x => x.ran).length}/${runs.length}` : undefined, failures: Object.fromEntries(failed.map(r => [r.id, `${r.fail.why}${r.fail.how ? `/${r.fail.how}` : ""}`])) };
 if (flag("--json")) writeFileSync(opt("--json"), JSON.stringify({ summary, results }, null, 1));
 if (flag("--record")) { writeFileSync(RECORD, JSON.stringify({ ...summary, why: "compiler/test/corpus.mjs: each failure listed is a trial whose printed suggestion does not work, with the reason recorded in spec/archive or OPEN" }, null, 1) + "\n"); console.log(`recorded ${RECORD}`); }
 if (flag("--check")) {
