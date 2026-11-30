@@ -1433,7 +1433,25 @@ export component Search(props: { start: boolean, q: string }) {
   development build reads the rows before and after), to a `.rx` fn, a
   closure, a built-in or a `.rx` component's prop, or picked by `?:`/`??`
   as the callee (`__rt.lendFn`, one wrapper a function, so a listener added
-  with it is removed with it). *Not by its spelling alone: a callee whose
+  with it is removed with it) — and, since 2026-12-02 (the seventh review's
+  N7-2), written into a value the program makes: an item of a list or a
+  field of a record written out (`let h = { f: cloneable }`, `[cloneable][0]`,
+  a list of commands `[{ label, run: exportJson }]`, a prop's record `<Kid
+  api={{ save }} />`), what a `.rx` context is provided (`provide svc = {
+  save: putNote }`, `provide fnctx = cloneable`) and what a `.rx` fn answers
+  (`fn chooser(b) => b ? cloneable : other`). Each was given Solid's
+  proxies in both builds (r7/s/N1-lend7, N1b, N1c: `DataCloneError` from
+  each of nine spellings), and the seventh review's notes app, whose
+  IndexedDB service is provided by context, failed on its first save. *Not
+  where the literal is handed whole to JavaScript* (an argument of a JS fn,
+  a JS component's prop, a JS context's value: MO-10f): the function there
+  is JavaScript's own, given back as it was. *Decided (2026-12-02):* the
+  wrapper is a function of its own, so `c.run == exportJson`, where `c` is a
+  row of such a list, is false — what holds the function is the language's,
+  and so is what it holds; a program that compares functions by identity
+  compares the program's own (`lendFn` answers the same wrapper for the same
+  function, so two rows that hold one function still compare equal). *Not
+  by its spelling alone: a callee whose
   origin is not known is not lent.* A `.rx` closure given the plain value
   of a row would compare it with the store's (`==`, `indexOf`, a `Map`'s
   key) and find nothing where a row was edited — the decision's "where the

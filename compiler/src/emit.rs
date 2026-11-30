@@ -1396,6 +1396,9 @@ impl<'p> Gen<'p> {
         if let Decl::Provide { name, e, .. } = d {
             if self.lookup(env, name).is_some_and(|b| b.js_fn) {
                 self.to_js(e); // MO-10f: a JS context's value is read by JavaScript
+            } else {
+                // N7-2 (2026-12-02): a JavaScript function provided to an `.rx` context is lent what its readers call it with
+                self.mark_wrap(e, env);
             }
             let b = if let ExprKind::Id(n) = &e.k { self.lookup(env, n) } else { None };
             let src = b.as_ref().filter(|b| b.kind == Kind::Src);
@@ -1832,6 +1835,8 @@ impl<'p> Gen<'p> {
         let ps: Vec<P> = params.iter().map(|p| P::Id(mg(&p.name))).collect();
         // E-9a: a `ref` parameter left out reads `undefined` — its accessor is one of that
         let absent = || -> Vec<S> { params.iter().filter(|p| p.r#ref && p.opt).map(|p| S::Expr(E::Assign("??=", Box::new(id(mg(&p.name))), Box::new(thunk(undef()))))).collect() };
+        // N7-2 (2026-12-02): a JavaScript function a `.rx` fn answers is lent what it is called with (through `?:`, `??`)
+        self.mark_wrap(tail, inner);
         if !instantiates(params, decls, tail, *named) {
             let x = if *named { self.named(decls, tail, inner)? } else { self.expr(tail, inner, &reactive())? };
             let mut body = absent();
@@ -2644,8 +2649,15 @@ impl<'p> Gen<'p> {
                 call(callee, xs)
             }
             ExprKind::Arr(items) => {
+                // N7-2 (2026-12-02, the seventh review): a JavaScript function written into a list or a record the program
+                // makes is lent what it is called with, wherever it is called from — unless the literal is handed whole to
+                // JavaScript (MO-10f), whose own function it then is
+                let lend = !self.whole.contains(&(e.id()));
                 let mut xs = vec![];
                 for i in items {
+                    if lend && !matches!(i.k, ExprKind::Spread(_)) {
+                        self.mark_wrap(i, env);
+                    }
                     xs.push(match &i.k {
                         ExprKind::Spread(x) => E::Spread(Box::new(self.expr(x, env, &sub)?)),
                         _ => self.expr(i, env, &sub)?,
@@ -2654,8 +2666,12 @@ impl<'p> Gen<'p> {
                 E::Arr(xs)
             }
             ExprKind::Rec(fields) => {
+                let lend = !self.whole.contains(&(e.id())); // N7-2, as a list's
                 let mut ps = vec![];
                 for f in fields {
+                    if let (true, crate::ast::Field::Kv { v, .. }) = (lend, f) {
+                        self.mark_wrap(v, env);
+                    }
                     ps.push(match f {
                         crate::ast::Field::Spread(x) => Prop::Spread(self.expr(x, env, &sub)?),
                         crate::ast::Field::Kv { key, v } => Prop::Kv(Key::Str(key.clone()), self.expr(v, env, &sub)?),

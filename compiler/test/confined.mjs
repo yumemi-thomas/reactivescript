@@ -232,6 +232,57 @@ refused("a closure in a forEach callback that names the row later", "DRAFT_ESCAP
   }
 }
 
+{ // MO-10i (2026-12-02, the seventh review's N7-2): a JS fn is lent where it enters a value the program makes, too — a
+  // record or a list written out (`let h = { f: cloneable }`, `[cloneable][0]`, a list of commands, a prop's record), a
+  // context's value (`provide saver = { save: cloneable, … }`, `provide fnctx = cloneable`) and a `.rx` fn's answer
+  // (`fn chooser(b) => b ? cloneable : other`). Each got Solid's store proxies in both builds (r7/s/N1-lend7, N1b, N1c:
+  // DataCloneError), and r7's notes app, its IndexedDB service given by context, failed on its first save
+  const h = accepted("a JS fn written into a record, a list, a context, a prop's record, a list of commands, or answered by a fn", `type Row = { id: number; tags: string[] }
+type Cmd = { label: string; run: (x: any) => string }
+fn chooser(b: boolean) => b ? cloneable : other
+context saver: { save: (x: any) => string; rows: Row[] }
+context fnctx: (x: any) => string
+component Reader() {
+  sv = use saver
+  f = use fnctx
+  source r := ""
+  <span><button class="ctx" onClick={() => { r := r + " ctx " + sv.save(sv.rows) }}>.</button><button class="ctxfn" onClick={() => { r := r + " ctxfn " + f(sv.rows) }}>.</button><i class="r1">{r}</i></span>
+}
+component Kid(props: { api: { save: (x: any) => string }; cmds: Cmd[]; rows: Row[] }) {
+  source r := ""
+  <span><button class="proprec" onClick={() => { r := r + " proprec " + props.api.save(props.rows) }}>.</button>{for c in props.cmds { <button class={"p" + c.label} onClick={() => { r := r + " p" + c.label + " " + c.run(props.rows) }}>.</button> }}<i class="r2">{r}</i></span>
+}
+export default component App() {
+  source todos: Row[] := [{ id: 2, tags: ["a"] }, { id: 1, tags: [] }]
+  source out := ""
+  commands = [{ label: "export", run: cloneable }, { label: "noop", run: other }]
+  provide saver = { save: cloneable, rows: todos }
+  provide fnctx = cloneable
+  <div class="b">
+    <button class="reclit" onClick={() => { let h = { f: cloneable }; out := out + " reclit " + h.f(todos) }}>.</button>
+    <button class="listlit" onClick={() => { out := out + " listlit " + [cloneable][0](todos) }}>.</button>
+    <button class="fnret" onClick={() => { out := out + " fnret " + chooser(true)(todos) }}>.</button>
+    {for c in commands { <button class={"c" + c.label} onClick={() => { out := out + " c" + c.label + " " + c.run(todos) }}>.</button> }}
+    <Reader />
+    <Kid api={{ save: cloneable }} cmds={commands} rows={todos} />
+    <p class="o">{out}</p>
+  </div>
+}
+`);
+  if (h) {
+    const clicks = ["reclit", "listlit", "fnret", "cexport", "cnoop", "ctx", "ctxfn", "proprec", "pexport"];
+    const want = { o: "reclit ok listlit ok fnret ok cexport ok cnoop other", r1: "ctx ok ctxfn ok", r2: "proprec ok pexport ok" };
+    for (const production of [false, true]) {
+      const r = new Runner(dir, path.basename(h.entry), undefined, { production });
+      const base = await r.serve(); const page = await r.open(base);
+      for (const c of clicks) { await page.click("." + c); await new Promise(res => setTimeout(res, 100)); }
+      const got = { o: (await r.text(page, ".o")).trim(), r1: (await r.text(page, ".r1")).trim(), r2: (await r.text(page, ".r2")).trim() };
+      check(`…in Solid's ${production ? "production" : "development"} build each is given plain values: ${JSON.stringify(want)}, and nothing on the console`, JSON.stringify(got) === JSON.stringify(want) && !r.problems.length, { got, problems: r.problems });
+      await r.close();
+    }
+  }
+}
+
 // ---------------------------------------------------------------- RFC 14, RFC 34: what is read once
 const clock = body => `export default component App() {\n  source n := 0\n  clock = makeClock()\n${body}\n  <button class="b" onClick={() => { n := n + 1 }}>add</button>\n}\n`;
 refused("a closure kept in a record, read under a kept peek", "SNAPSHOT_KEPT", clock("  box = { read: () => n }\n  result = peek box.read()\n  <p>{result}</p>"));

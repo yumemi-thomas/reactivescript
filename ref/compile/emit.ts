@@ -379,6 +379,7 @@ class Gen {
     const pad = " ".repeat(ind * 2);
     if (d.k === "provide") {
       if (env.lookup(d.name)?.jsFn) this.toJs(d.e);   // MO-10f: a JS context's value is read by JavaScript
+      else this.markWrap(d.e, env);   // N7-2 (2026-12-02): a JavaScript function provided to an `.rx` context is lent what its readers call it with
       const b = d.e.k === "id" ? env.lookup(d.e.name) : undefined;
       // RG-7b: a `use` of its own context, written in what it is given, is what is above it: read before it is provided
       const own = ownUses(d.name, d.e); let up = "";
@@ -520,6 +521,7 @@ class Gen {
     for (const p of d.params) inner.vars.set(p.name, { kind: p.ref ? "acc" : "val", js: mg(p.name), ...(p.ref && this.u.prevOf.has(p.name) ? { prev: `p$${p.name}` } : {}) });
     // E-9a: a `ref` parameter left out reads `undefined` — its accessor is one of that
     const absent = d.params.filter(p => p.ref && p.opt).map(p => `${mg(p.name)} ??= () => undefined;`);
+    this.markWrap(d.tail, inner);   // N7-2 (2026-12-02, the seventh review): a JavaScript function a `.rx` fn answers is lent what it is called with (through `?:`, `??`)
     if (d.named) return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) { return ${this.named(d, inner)}; }`;
     if (!instantiates(d)) return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) { ${absent.map(a => `${a} `).join("")}return ${this.expr(d.tail, inner, { imp: false })}; }`;
     // an instantiating fn (RG-6): called once, returns the accessor of its tail
@@ -875,8 +877,13 @@ class Gen {
         if (kinds && jsBy) return `__rt.lent(${[callee, JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
         return `${callee}(${args.join(", ")})`;   // an arrow called where it is written keeps its parentheses
       }
-      case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
-      case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
+      // N7-2 (2026-12-02, the seventh review): a JavaScript function written into a list or a record the program makes is
+      // lent what it is called with, wherever it is called from — unless the literal is handed whole to JavaScript
+      // (MO-10f), whose own function it then is
+      case "arr": if (!this.whole.has(e)) for (const i of e.items) if (i.k !== "spread") this.markWrap(i, env);
+        return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
+      case "rec": if (!this.whole.has(e)) for (const f of e.fields) if (!("spread" in f)) this.markWrap(f.v, env);
+        return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
       case "fn": {
         const inner = this.params(env, e.params); let ps = e.params.map(mg).join(", ");
         // H-10: what a `ref` closure reads is a snapshot, a prop as a source is — it is called while the view is made, where Solid's development build reports a read nothing tracks
