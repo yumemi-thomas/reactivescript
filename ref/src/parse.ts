@@ -105,12 +105,12 @@ function jsForm(src: string, p: number, line: string, rest: string, before: stri
   const prev = src.slice(0, src.slice(0, p).lastIndexOf("\n") + 1).split("\n").slice(-4).join("\n") + line;
   let m: RegExpExecArray | null;
   if ((m = /^import\s+type\s+\{\s*([A-Za-z_$][\w$]*)[^}]*\}\s*from\s*["']([^"']+)["']/.exec(line) ?? /^import\s*\{[^}]*\btype\s+([A-Za-z_$][\w$]*)[^}]*\}\s*from\s*["']([^"']+)["']/.exec(line) ?? /^import\s+type\s+(?:\*\s+as\s+)?([A-Za-z_$][\w$]*)\s+from\s*["']([^"']+)["']/.exec(line)))
-    return ["PARSE", `\`import type\` is TypeScript's: a type a module exports is named where it is written, \`import("${m[2]}").${m[1]}\` (\`source x: import("${m[2]}").${m[1]} := …\`, a parameter's type), and an import names values, \`import { a } from "${m[2]}"\` (07 §2)`];
+    return ["PARSE", `\`import type\` is TypeScript's: a type is imported by its name, \`import { ${m[1]} } from "${m[2]}"\` — a name written only in types is not imported when the module runs (07 §1b) — or named where it is written, \`import("${m[2]}").${m[1]}\``];
   if ((m = /^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)))
     return ["PARSE", `a module exports what it declares, written without \`const\`: \`export ${m[1]} = …\` (an equation), \`export source ${m[1]} := …\`, \`export fn ${m[1]}(…) => …\` (09 MO-1)`];
   if (/^export\s+(?:const|let|var)\s*[{[]/.test(line))
     return ["PARSE", "a module exports what it declares, each name an equation of its own: `export a = o.a` (09 MO-1)"];
-  if (/^export\s+default\s+(?!component\b)/.test(line))
+  if (/^export\s+default\s+(?!\s)(?!component\b)/.test(line))   // (whole white space before the word: `\s+` gives back a space to the lookahead otherwise, ref/crate.ts --text)
     return ["PARSE", "a module's default export is its component, `export default component App() { … }`; a value is exported by its name, `export x = …` (09 MO-1c)"];
   if (/^export\s*\*/.test(line))
     return ["PARSE", "a module re-exports by name, `export { a, b } from \"./m.rx\"` (an .rx module's names); what a JavaScript module exports is imported where it is used, `import { a } from \"m\"` (09 MO-6e)"];

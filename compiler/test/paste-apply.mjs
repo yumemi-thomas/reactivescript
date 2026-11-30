@@ -26,7 +26,8 @@ export function appliers({ repo, ws }) {
       const spec = def ? undefined : /^import pure \{ (.+) \} from /.exec(t)[1], alias = def ?? spec.split(" as ").pop();
       const f = m.file, xs = lines(d, f), at = xs.findIndex(l => !l.startsWith("import pure") && l.startsWith("import ") && l.endsWith(` from ${from}`) && new RegExp(`(^import |[{,]\\s*)(?:[\\w$]+ as )?${alias}\\b`).test(l));
       if (at < 0) throw new Error(`no import of ${alias} from ${from}`);
-      if (def) xs[at] = t;
+      // (a default beside named exports, `import dayjs, { Dayjs } from "dayjs"`: the default goes pure, the named stay)
+      if (def) { const named = /^import\s+[\w$]+\s*,\s*(\{[^}]*\})\s*from /.exec(xs[at])?.[1]; xs.splice(at, 1, t, ...(named ? [`import ${named} from ${from}`] : [])); }
       else {
         const names = /\{(.*)\}/.exec(xs[at])[1].split(",").map(x => x.trim()).filter(x => x && x.split(" as ").pop() !== alias);
         const pure = xs.findIndex(l => l.startsWith("import pure {") && l.endsWith(` from ${from}`));
@@ -153,7 +154,10 @@ export function appliers({ repo, ws }) {
       const jsFile = named(m.msg, /in (\.\/[^\s`,;()]+?\.js)\b/g), dtsFile = named(m.msg, /in (\.\/[^\s`,;()]+?\.d\.ts)\b/g);
       if (!existsSync(path.join(d, jsFile)) || !read(d, jsFile).includes(`export const ${fn} =`)) append(d, jsFile, js);
       if (!existsSync(path.join(d, dtsFile)) || !read(d, dtsFile).includes(`function ${fn}(`)) append(d, dtsFile, dts);
-      replaceWrite(m, d, call);
+      // (the write is the message's head, `a.b := …:`, or — a local's, an effect's input's — the helper's own path, `o.volume`,
+      // on the first argument of its call)
+      const jpath = /\) => \{ o((?:\.[\w$]+)+) = v \}/.exec(js)?.[1], first = /^[\w$]+\(([\w$]+)/.exec(call)?.[1];
+      replaceWrite(m, d, call, jpath && first ? `${first}${jpath}` : undefined);
       const xs = lines(d, m.file);
       if (!xs.some(l => l === imp)) { const last = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(last + 1, 0, imp); setLines(d, xs, m.file); }
     },
@@ -203,8 +207,8 @@ export function appliers({ repo, ws }) {
   }
   /** The write a message begins with (`a.b := …:`), on the message's line: the statement, up to where its value ends
    *  (`;`, a closing brace or the line's end at its own depth), replaced by `by`. */
-  function replaceWrite(m, d, by) {
-    const head = /^((?:[\w$]+)(?:\.[\w$]+|\[[^\]]*\])+) := …:/.exec(m.msg)?.[1]; if (!head) throw new Error("no path write named");
+  function replaceWrite(m, d, by, at0) {
+    const head = /^((?:[\w$]+)(?:\.[\w$]+|\[[^\]]*\])+) := …:/.exec(m.msg)?.[1] ?? at0; if (!head) throw new Error("no path write named");
     const xs = lines(d, m.file), l = xs[m.line - 1] ?? "", at = l.indexOf(`${head} := `);
     if (at < 0) throw new Error(`line ${m.line} has no \`${head} := \``);
     let i = at + head.length + 4, depth = 0, q = null;

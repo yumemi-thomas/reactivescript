@@ -40,10 +40,10 @@ const introduced = s => (s.replace(/\bany\u00abvendor-any\u00bb/g, "").replace(/
 const plain = s => { const t = s.replace(/"[^"]*"|'[^']*'/g, ""); return (t.match(/\b[A-Z][A-Za-z0-9_$]*\b/g) ?? []).every(n => KNOWN.has(n) || OWN.has(n)) && !/=>/.test(s)
   // R10-5 (2026-12-05, re-check 10): …and a type named with a small letter (i18next's `i18n`) is a name as any other is: it
   // was written bare, which no module of the app's declares (TypeScript: "Cannot find name 'i18n'", and solid-i18next's
-  // `useTranslation` was left out of its draft). A word before `:` is a field's or a label's, not a type's
-  && [...t.matchAll(/(?<![\w$.])([a-z_$][\w$]*)\b(?!\s*\??\s*:)/g)].every(m => TYPE_WORDS.has(m[1]) || KNOWN.has(m[1]) || OWN.has(m[1])); };
+  // `useTranslation` was left out of its draft). A word before `:` is a field's or a label's, and one before `(` a method's, not a type's
+  && [...t.matchAll(/(?<![\w$.])([a-z_$][\w$]*)\b(?!\s*\??\s*[:(])/g)].every(m => TYPE_WORDS.has(m[1]) || KNOWN.has(m[1]) || OWN.has(m[1])); };
 /** The words of a type's text that are no name of a type. */
-const TYPE_WORDS = new Set("string number boolean any unknown never void null undefined object bigint symbol true false readonly keyof typeof infer extends is asserts unique in as this".split(" "));
+const TYPE_WORDS = new Set("string number boolean any unknown never void null undefined object bigint symbol true false readonly keyof typeof infer extends is asserts unique in as this import new abstract".split(" "));
 /** A place in the library's declaration without `null` and `undefined`, where its type may be either. */
 const present = (checker, t, at) => at && checker.getNonNullableType(t) !== t ? `NonNullable<${at}>` : at;
 /** Whether a type has no plain text: what a draft wrote `any` for before it named the library's types (MO-8m). */

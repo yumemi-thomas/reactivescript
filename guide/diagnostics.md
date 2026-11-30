@@ -195,6 +195,10 @@ A call standing alone is how a JS component runs `onMount(…)` or `createEffect
 declarations and markup. What runs when values change is an effect, `effect (x) { … }`; a value a call computes is an
 equation, `x = f(…)`; statements run in a handler, `() => { … }`.
 
+A library set up once, at a module's top level (`i18n.init({…})`, `dayjs.extend(plugin)`, `Chart.register(…)`), is an
+equation too, whose name says it is ready: `ready = await i18n.init({ … })` — or the setup is a `.js` module of the
+app's, imported for its effect, `import "./setup.js"` (07 §1a).
+
 ```rx before
 export default component App() {
   source n := 0
@@ -346,6 +350,33 @@ export default component App() {
   <button onClick={() => { n := 2 }}>{double}</button>
 }
 ```
+
+A property of an element or of a JavaScript object a source holds is no state of the program's (06 ST-1): a source whose
+value is no record and no list is held whole, as a number is, and a path written into it would throw. Its property is set
+in JavaScript — the message prints the helper, its `.d.ts`, its import and its call:
+
+```text
+export default component App() {
+  source video: HTMLVideoElement | null := null
+  source vol := 1
+  effect (vol) { if (video) { video.volume := $0 } }
+  <video ref={(el: HTMLVideoElement) => { video := el }} />
+}
+```
+
+```text
+import { setVolume } from "./set.js"
+export default component App() {
+  source video: HTMLVideoElement | null := null
+  source vol := 1
+  effect (vol) { if (video) { setVolume(video, $0) } }
+  <video ref={(el: HTMLVideoElement) => { video := el }} />
+}
+```
+
+with `export const setVolume = (o, v) => { o.volume = v }` in `set.js` and `export declare function setVolume(o:
+HTMLVideoElement, v: any): void` in `set.d.ts`. A record that begins as `null` is written whole, `user := { ...user,
+name: v }`.
 
 A source imported from another module is written through an action that module exports (MO-2):
 

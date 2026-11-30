@@ -1,10 +1,11 @@
 {
- "trials": 4626,
- "met": 3510,
- "suggestions": 3988,
- "accepted": 3510,
+ "trials": 7868,
+ "met": 6608,
+ "suggestions": 7350,
+ "accepted": 6608,
+ "atOnce": 119,
  "failed": 0,
- "ran": "40/40",
+ "ran": "64/64",
  "failures": {},
  "why": "compiler/test/corpus.mjs: each failure listed is a trial whose printed suggestion does not work, with the reason recorded in spec/archive or OPEN"
 }

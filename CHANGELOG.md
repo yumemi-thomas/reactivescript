@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**Re-check 10: the classes the fresh apps came from, not the instances** (spec/06 ST-1, AC-1f; 02 W-1a, E-4; 07 §1c, §1d;
+09 MO-8l, MO-8t, MO-10g; 99)
+
+- **Fixed: a property of an element or a class instance held in a source** (`video.volume := v`, `canvas.width := w`,
+  `bag.n := 7`) was accepted and threw ("a path write to an atomic source"; at mount in an effect). It is
+  WRITE_TO_NON_SOURCE, printing the JavaScript helper (its module, `.d.ts`, import and call), or the whole write for a
+  record that begins as `null`; STALE_OWN_READ and EFFECT_WRITES_OWN_SOURCE no longer misread it.
+- **Fixed: `peek(source)` given to an `instantiates` class or fn where the component is made** was the store itself, and
+  the library's later push was dropped in production. It is lent, as every other way is (`compiler/test/lending.mjs`).
+- **Fixed: `import d, { X } from "m"` and `f(...xs)`** parse; a spread is lent item by item, and refused where a place
+  has a rule (`ARGUMENT_COUNT`).
+- **Fixed: IO_IN_REACTIVE and IO_IN_FN on a method's row** print the object's `import pure` and the `extend` rows.
+- **Fixed: rx-declare left out `useTranslation` and dayjs's default**: a small-letter type is named by its module, an
+  `export =` value is the `default` row, and a draft says why it rows nothing for an export (format 24).
+- **Fixed: a component's callback prop** that the row types to answer a value prints `extend component C(props: { onX:
+  handler })`.
+- **New tests, each a ratchet:** `ref/syntax/run.mjs` (every form of the packages' documented examples read or refused
+  with the .rx spelling: 94 bare PARSEs → 0), `bench/drafts-complete.mjs` (every export a row or a reason: 93 → 66),
+  corpus.mjs over 8 codes (7,868 trials, 1,011 → 0 failing), lending.mjs (101 checks).
+
 **Re-check 9: a printed fix works over the corpus of declarations, not over cases** (spec/10 SV-7a; 09 MO-8v, MO-8y,
 MO-10g; 02 W-1a; 99)
 

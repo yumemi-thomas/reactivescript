@@ -2830,8 +2830,9 @@ fn replace_word(t: &str, w: &str, by: &str) -> String {
 /// ST-1, R10-1 (2026-12-05): WRITE_TO_NON_SOURCE for a path into a source the runtime holds whole — a whole value written
 /// to the source (a record that begins as `null`), or a helper of JavaScript's that sets the property (an element's, an
 /// instance's), its module, its `.d.ts` and its call printed whole. `ref/src/check.ts` `wholeWriteMsg`.
-fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole, text: &dyn Fn(&Expr) -> String) -> String {
-    let ptext: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(x) => format!("[{}]", text(x)) }).collect();
+/// ST-1, W-1 (2026-12-05): a property set JavaScript's way — the helper's module, its `.d.ts`, its import and the call that
+/// does the write, printed whole. `ref/src/check.ts` `setterText`.
+fn setter_text(name: &str, path: &[PathSeg], e: &Expr, ty: &str, text: &dyn Fn(&Expr) -> String) -> String {
     let v = text(e);
     let last = path.iter().rev().find_map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).unwrap_or("value");
     let mut cs = last.chars();
@@ -2848,9 +2849,14 @@ fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole, text: &dyn
     let mut ki = 0;
     let jpath: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(_) => { ki += 1; format!("[k{}]", ki - 1) } }).collect();
     let js_params = std::iter::once("o".to_string()).chain(kps.iter().cloned()).chain(std::iter::once("v".to_string())).collect::<Vec<_>>().join(", ");
-    let ts_params = std::iter::once(format!("o: {}", w.ty.as_deref().unwrap_or("any"))).chain(kps.iter().map(|k| format!("{k}: any"))).chain(std::iter::once(format!("v: {vty}"))).collect::<Vec<_>>().join(", ");
-    let call_args = std::iter::once(name.to_string()).chain(keys.iter().map(|k| text(k))).chain(std::iter::once(v.clone())).collect::<Vec<_>>().join(", ");
-    let helper = format!("set in JavaScript — a helper in a `.js` module of the app's, `export const {fname} = ({js_params}) => {{ o{jpath} = v }}` in ./set.js, its types beside it in ./set.d.ts for TypeScript, `export declare function {fname}({ts_params}): void`, imported, `import {{ {fname} }} from \"./set.js\"`, and the write called as `{fname}({call_args})`");
+    let ts_params = std::iter::once(format!("o: {ty}")).chain(kps.iter().map(|k| format!("{k}: any"))).chain(std::iter::once(format!("v: {vty}"))).collect::<Vec<_>>().join(", ");
+    let call_args = std::iter::once(name.to_string()).chain(keys.iter().map(|k| text(k))).chain(std::iter::once(v)).collect::<Vec<_>>().join(", ");
+    format!("set in JavaScript — a helper in a `.js` module of the app's, `export const {fname} = ({js_params}) => {{ o{jpath} = v }}` in ./set.js, its types beside it in ./set.d.ts for TypeScript, `export declare function {fname}({ts_params}): void`, imported, `import {{ {fname} }} from \"./set.js\"`, and the write called as `{fname}({call_args})`")
+}
+fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole, text: &dyn Fn(&Expr) -> String) -> String {
+    let ptext: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(x) => format!("[{}]", text(x)) }).collect();
+    let v = text(e);
+    let helper = setter_text(name, path, e, w.ty.as_deref().unwrap_or("any"), text);
     let names: Option<Vec<&str>> = path.iter().map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).collect();
     fn nest(base: &str, ks: &[&str], v: &str) -> String {
         match ks.split_first() {
@@ -6123,12 +6129,14 @@ impl<'a> Checker<'a> {
                 }
                 let mut reads = IndexSet::new();
                 reads_outside_peek(Node::E(init), &mut reads);
-                // (re-check 10, 2026-12-05: an equation that never changes — a module's list written out, an instance made once —
-                // is no value to snapshot)
+                // (re-check 10, 2026-12-05: an equation that never changes and holds no closure — a module's list written
+                // out — is no value to snapshot; a record of closures is, where one is called, and so is an instance made
+                // once, where its fields are read: MO-10b)
                 let cands: Vec<(String, SId)> = reads.iter().filter_map(|n| self.lookup(env, n).filter(|&s| self.syms[s].kind.reactive()).map(|s| (n.clone(), s))).collect();
                 let mut hit = None;
                 for (n, s) in cands {
-                    if !self.constant_eq(s) && !self.made_once(s) {
+                    let closure = self.syms[s].eq_expr.is_some_and(|(e, _)| matches!(e.k, ExprKind::Fn { .. }) || contains_fn(e));
+                    if !self.constant_eq(s) || closure {
                         hit = Some(n);
                         break;
                     }
@@ -7779,7 +7787,8 @@ impl<'a> Checker<'a> {
     /// RG-6 (2026-12-05): an equation bound to what a declared primitive made, none of whose result is a reader — the one
     /// object the name holds for the component's life. `ref/src/check.ts` `madeOnce`.
     fn made_once(&self, s: SId) -> bool {
-        self.syms[s].kind == SymKind::Eq && self.syms[s].foreign.as_ref().is_some_and(|f| *f != FShape::Comp && !f.has_ref())
+        // (no reader in it, and no field that waits or fails: such a part, `a.data`, is read where it is read, MO-10b, MO-10l)
+        self.syms[s].kind == SymKind::Eq && !self.syms[s].via_field && self.syms[s].held.is_empty() && self.syms[s].foreign.as_ref().is_some_and(|f| *f != FShape::Comp && !f.has_ref())
     }
     fn constant_eq(&mut self, s: SId) -> bool {
         if self.syms[s].kind != SymKind::Eq {
@@ -12278,11 +12287,11 @@ impl<'a> Checker<'a> {
                                     format!(" — {name} is a turn of a loop over {list}, the row as the loop reads it: write it at the row's place, `let i = {list}.findIndex(…); {list}[i]{path} := …`, in the block that declares the source (or through an action it exports)")
                                 } else if k == SymKind::Value && !target.path.is_empty() && target.name.starts_with('$') {
                                     // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate := $1`)
-                                    format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => {{ el.playbackRate = r }}`, then `setRate($0, r)`, and its types beside it in a `.d.ts` for TypeScript, `export declare function setRate(el: HTMLMediaElement, r: number): void`)", target.name)
+                                    format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is {}", target.name, setter_text(&target.name, &target.path, e, "any", &|x| self.src_of(x)))
                                 } else if let Some(h) = (k == SymKind::Value && !target.path.is_empty()).then(|| self.draft_field_hint(t, &target.name)).flatten() {
                                     h
                                 } else if k == SymKind::Value && !target.path.is_empty() {
-                                    " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`, and its types beside it in a `.d.ts` for TypeScript, `export declare function setRate(el: HTMLMediaElement, r: number): void`)".to_string()
+                                    format!(" — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is {}", setter_text(&target.name, &target.path, e, "any", &|x| self.src_of(x)))
                                 } else if k == SymKind::Props || k == SymKind::Value || self.syms[t].param {
                                     " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)".to_string()
                                 } else {

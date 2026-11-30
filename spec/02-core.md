@@ -187,6 +187,13 @@ Function application `f(e…)` covers both language functions and FFI imports;
   seeded from the form is written exactly that way (examples/ai/wizard.rx).
   A reactive argument to a value parameter is the same shape at a call
   (E-10).
+  *A value that never changes (2026-12-05, re-check 10's R10-6).* `source results := fruits`, where `fruits` is a list
+  written out at a module's top level, was SNAPSHOT_INITIALIZER, and its fix (`peek(fruits)`) said nothing true: an
+  equation that never changes (E-10's constant: it reads nothing reactive, and nothing an instance may hold) and holds
+  no closure is no value to snapshot. One that holds closures is (``fmt = { total: () => `${count} items` }``: calling
+  `fmt.total()` reads `count`, bench `frozen-read`), and so is an instance made once, where a field or a method is read
+  (MO-10b: `params.id`, bench `file-routes`, `start-mode`). EF-1's advice (SNAPSHOT_IN_EFFECT) is not given for the
+  instance itself (`query$ = new Subject()`, read in an apply block): it is one object for the component's life.
 - **E-5 (peek).** `peek e`, in reactive scope only, evaluates `e` against the
   values of the pass it runs in and contributes no inputs to the enclosing
   equation. A region instantiated by a change sees that change's answers:
@@ -688,6 +695,30 @@ Function application `f(e…)` covers both language functions and FFI imports;
   own path (the emitter lends `todos` and `props.x`, not `let t =
   todos[0]`); a Map's and a Set's method names on what nothing says is
   one, as ruled above. `scenarios/S-mutation-rows.md`.
+  *Every way a value reaches JavaScript (2026-12-05, re-check 10's R10-2 and D).* By origin was ruled way by way, as each
+  review found one: a call, a method, a list written around a source, a JS fn reached as a value. Re-check 10 found the way
+  left: `k = new Keeper(peek(items))` under `instantiates`, made where the component is made (RG-6). The instance path
+  (`__rt.inst`, the emitters' `foreign`) gave the argument as an untracked value, the store's own list, and what the
+  library pushed into it later was dropped in production (said 2, 2; plain Solid with `snapshot` said 3, 4). Round K had
+  kept that path unlent on purpose (spec/archive/known-limits, R9-1), reading it as the primitives' hand-off; it is lent
+  now as any call is, by the argument's origin — a `ref` parameter still takes the accessor, and a `draft` parameter the
+  draft. A spread argument (`f(...xs)`, `new C(...xs)`, 07 §3) gives each of its items as the list is lent: the
+  compiler writes the letter once with `*` (`"e*"`), and the runtime lends every argument from the spread's place on.
+  `compiler/test/lending.mjs` holds the rule as a family rather than as cases: each way — call, `new`, a method, a field of
+  a record written at the call, an item of a list written there, a spread, a `.rx` context's value given to a call, an
+  `instantiates` fn and class made where the component is made (and the library's later push into what it kept) — is
+  given `peek(items)`, an equation over the source (`sorted`, whose rows are the store's) and a record around it
+  (`{ rows: items }`), and asserts in both of Solid's builds that JavaScript is given a plain value (its
+  `structuredClone` succeeds), and that a change in place is, in development, the guard's error naming the callee and, in
+  production, no change of the source. 101 checks; on 9330f456's compiler and runtime (`LEND_TOOLS`) 28 of the 61
+  it can run fail — every instantiates case — and the programs with a spread do not parse.
+  *Decided — two ways are a reader, not a value.* A prop given to a JavaScript component (and so a library provider's
+  `value`) and what a `.rx` closure answers when JavaScript calls it are not lent: a component reads its props where it
+  renders them and again when they change, and a closure's answer is read where the library calls it. A fresh plain copy
+  at each read would hand an identity-comparing library a new object each time (the one-identity design, ST-2a) and give
+  up per-key tracking for a deep read; and what JavaScript is given there is what plain Solid gives it, the store: a
+  change it makes in place is Solid's own refusal (STORE_WRITE_OUTSIDE_SETTER in development, dropped in production),
+  never a change kept where plain Solid keeps it. `lending.mjs` asserts that too.
 - **W-2 (No writes in reactive scope).** Reactive scope has no statement
   position; a bare `x := e` there (without `source`) is a parse error, not a
   semantic one.

@@ -90,7 +90,7 @@ named.
 | `CYCLE`                           | S   | C-1 (CN-3a: union of branches; only an equation's own `pre` breaks it; a provision of itself, RG-7b) | S-check-1, S-core-1, S-context-9, S-context-11 |
 | `PRE_OF_NON_REACTIVE`             | S   | C-2   | S-check-1 |
 | `UNBOUND`                         | S   | lexical scope (a component sees its declaration site, RG-7a; `props` of a component that declares none, RG-4b) | S-check-1 |
-| `ARGUMENT_COUNT` (new)            | S   | AC-1f: a call of a declared action with another number of arguments than its parameters | S-check-1 |
+| `ARGUMENT_COUNT` (new)            | S   | AC-1f: a call of a declared action with another number of arguments than its parameters; a spread argument where a place has a rule of its own (2026-12-05) | S-check-1, `ref/syntax` |
 | `UNKNOWN_COMPONENT`, `COMPONENT_AS_VALUE` | S | RG-4a; MO-11a, MO-11c, MO-11f for JS components and factories; MO-11q, `<wardic.div>` where wardic is a name of the module (a member component is applied through a name with a capital) is `UNKNOWN_COMPONENT`; MO-11s, a component given to JS that says nothing of where it renders it, is checked under a root of its own; MO-11c (2026-11-24), a component in a record or an array given to a JS component's prop whose type holds one is a value there, and so is one in a record or an array bound to a name where every mention of the name is such a prop (2026-11-25: read elsewhere, exported or given to none, the binding is `COMPONENT_AS_VALUE`) | S-check-1, S-region-5, S-module-5, S-module-6, S-module-24, S-module-27, S-module-39 |
 | `VIEW_FN_EXPECTED`, `VIEW_FN_MISPLACED` | S | MO-11k (render props), RG-4c (a view an `.rx` component shows) | S-module-14, S-view-3 to S-view-7 |
 | `NESTED_NOT_RENDERED` (new, 2026-11-23) | S | 09 MO-11i, MO-14f: a component a record nests others in (a factory's tree, a host declaration's view) renders none of its children — no `{props.children}`, no component the host renders through, itself or through the `.rx` components it applies (2026-11-25) | S-module-38, S-module-40 |
@@ -103,7 +103,7 @@ named.
 | `ACTION_CALLED_IN_OWNED_SCOPE`    | S   | IO-2 / R-io-3; SC-4b: a handler the component is given, carried in a value or given to what calls it; R-io-3d: an io value followed through every form | S-check-1, S-view-10, S-check-9 |
 | `IO_IN_FN`                        | S   | R-io-2 | S-check-1 |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE`   | U/S | W-2 (a statement position) / SC-3 (a statement-bodied closure in reactive scope) | S-core-1, S-check-1 |
-| `WRITE_TO_NON_SOURCE`             | S   | W-1   | S-core-1, S-check-1 |
+| `WRITE_TO_NON_SOURCE`             | S   | W-1; ST-1 (2026-12-05): a path into a source the runtime holds whole (an element's, an instance's, a record that begins as `null`) | S-core-1, S-check-1, `compiler/test/confined.mjs` |
 | `DRAFT_WRITE_OUTSIDE_DRAFT`       | S   | ST-3a | S-store-2 |
 | `DRAFT_ESCAPES` (new)             | S   | 09 MO-10i: a library's draft is a place — named only in its own callback (not in a closure made there, nor after an `await`), handed only to a closure written at its setter's call, by a setter that is called by its own name | S-module-25 |
 | `RESULT_AS_VALUE` (new)           | S   | 09 MO-10f: a prop whose type says which of its fields hold or fail is read a field at a time, never used as a value; 09 MO-10l: so is a JS result with a `ref` part that waits or fails (the same on a declared JS result's plain field is withdrawn, 09 MO-8r) | S-module-11, S-module-36 |

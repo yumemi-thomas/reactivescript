@@ -79,6 +79,27 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   or keep an object that changes itself out of the state (`counter =
   makeCounter()`, an equation: its methods are its own). Known limit R9
   (`spec/archive/known-limits-2026-11-29.md`).
+  *A path into what the runtime holds whole (2026-12-05, re-check 10's R10-1).* The runtime decides a source's form by its
+  first value (`plainData`): a record or a list is a store, anything else a signal, whose path writer throws ("a path
+  write to an atomic source"). Both checkers read `s.a := v` as a path write of `s` whatever `s` held, so `effect (vol) {
+  if (video) { video.volume := $0 } }` was accepted and halted the page at mount (REACTIVITY_HALTED, both builds), and
+  `canvas.width := 300`, `bag.n := 7` threw on every click. A path written into a source is now refused,
+  `WRITE_TO_NON_SOURCE` (rule ST-1), where the checker can see that the runtime holds it whole: its written type names
+  an element or another object of the platform's, a value JavaScript makes with methods of its own (`Date`, `Map`, `URL`,
+  an `Error`), or a class a declaration rows (`export class C(…)`) — in any member of a union, any part of an
+  intersection (`HTMLElement & { content: HTMLElement } | null`); or, for `source x := e`, its first value is no record
+  and no list (`null`, a number, a string, `new C(…)`). A source whose first value is a call's answer or a name's, and
+  whose type says nothing of the kind, is read as before (unknown: the runtime decides). The message prints what does the
+  write: for an object, its property is set in JavaScript — the helper's module, its `.d.ts`, its import and its call,
+  printed whole (`export const setVolume = (o, v) => { o.volume = v }` in ./set.js, `setVolume(video, $0)`); for a record
+  that begins as `null`, the whole write, `user := { ...user, name: v }`. The write is no write of the source to
+  anything else either: `EFFECT_WRITES_OWN_SOURCE` no longer calls `effect (video, vol) { video.volume := vol }` a loop
+  across instants, `STALE_OWN_READ` no longer prints its local's fix for it (which led re-check 10's e04 into the throw),
+  and C-3a's advice does not read it. The same helper, printed whole, is what W-1's message says of a path written
+  through a local or an effect's input (`let v = peek(video); v.volume := $0`, `$0.volume := $1`), which printed a
+  template (`setRate`) no one could paste. `compiler/test/confined.mjs` (R10–R12c, the null record; the helper pasted as
+  printed and run in both builds), `compiler/test/corpus.mjs`'s `path` shape (every class row of the benchmark); r10's
+  R10, R11, R12, R12b and R12c, the helper pasted as printed, run in both builds.
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two
@@ -382,6 +403,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   number)` — the last ones, marked `?` as a fn's (02 E-9a); a call passes
   the required ones and any of the rest, and one left out is `undefined` in
   the body (`at ?? 0`). S-surface-14.
+  *A spread argument (2026-12-05, re-check 10's R10-3).* `f(...xs)` and `new C(...xs)` are read (07 §3) and give as many
+  arguments as the list holds, at places no rule sees. They are taken where nothing is checked place by place — a
+  built-in (`Math.max(...xs)`), a JavaScript function, method or class, a closure — and what JavaScript is given is lent
+  item by item (02 W-1a). They are `ARGUMENT_COUNT` (AC-1f) where a place has a rule of its own: a fn of the language
+  (its parameters are its own), an action (its arguments are counted), a server function, a function of the language, a
+  call that makes something where it is written (RG-6), and a row whose parameters from the spread's place on carry a
+  word (a callback, `ref`, `draft`). The message prints the arguments written out, `add(xs[0], xs[1])`.
 - **AC-1g (An answer takes only what is the server's).** [taken by default
   2026-11-17] In a declared action, a write after an `await` into a source
   with a question (the server's answer, ST-5a) takes only the `await`'s

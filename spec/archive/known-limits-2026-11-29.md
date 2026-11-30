@@ -93,3 +93,47 @@ needs it as a reason any more.
   `handler`, `pure`), a context, and a method's own row (`toast.success`) are not synthesized yet; nor are rows of a
   package without types (rx-declare's hand rows: pasted.mjs's `*/package-without-types` cases hold them). The sample run
   uses a stand-in package that calls back on an event; what the real library does with the closure is not run.
+
+**2026-12-05 (fix round L, re-check 10's blockers, and the classes they came from).**
+
+- *R10-1, closed:* a path written into a source the runtime holds whole (an element's, a class instance's, a record that
+  begins as `null`) is WRITE_TO_NON_SOURCE (06 ST-1), with the JavaScript helper or the whole write printed; it is no
+  write of the source to EFFECT_WRITES_OWN_SOURCE, STALE_OWN_READ or C-3a. *Kept:* a source whose first value is a
+  call's answer or a name's and whose type says nothing (`source el := pick()`) is read as the runtime decides it, as
+  before — the checker cannot tell, and refusing would refuse correct programs whose value is a record. A path into a
+  leaf inside a record (`st.when.foo := 1`, a Date in a field) stays the runtime's refusal; TypeScript refuses an unknown
+  field first, and no review met a known field of one written by path.
+- *R10-2, closed (02 W-1a):* RG-6's instance path lends what it gives a JS import, by origin, as a call does — this
+  reverses round K's "kept" item for R9-1. A spread argument's items are lent (`k*`). `compiler/test/lending.mjs` holds
+  every way a value reaches JavaScript. *Decided:* a JavaScript component's prop, a library provider's `value` and a
+  `.rx` closure's answer to JavaScript are readers and stay what Solid gives (02 W-1a, the reason there).
+- *R10-3, closed:* `import d, { X } from "m"` and spread arguments parse in both parsers (tree-sitter had them from TSX;
+  its corpus holds them now). A spread is ARGUMENT_COUNT where a place has a rule (06 AC-1f).
+- *R10-4, closed:* a method's row prints its object's import and its `extend` rows (09 MO-8t), for IO_IN_REACTIVE and
+  IO_IN_FN.
+- *R10-5, closed in rx-declare (09 MO-8l, draft format 24):* a small-letter type name is named by its module; `export =`
+  of a value is the `default` row; what a draft leaves out it says.
+- *R10-6:* SNAPSHOT_INITIALIZER on a constant with no closure, and SNAPSHOT_IN_EFFECT on an instance made once: closed
+  (02 E-4). *Kept:* STALE_OWN_READ in a `catch` whose `try` threw before the write is still flow-insensitive (cheap to
+  satisfy, as the review said). CALL_AT_TOP for a library's setup: the guide says it (an equation, `ready = await
+  i18n.init(…)`, or a `.js` module imported for its effect).
+- *The classes (A–D), measured:*
+  - A — `ref/syntax/run.mjs`: 239 forms (115 from 768 code blocks of 147 packages' documentation, 124 written out),
+    421 instances; bare PARSE 94 instances of 57 forms at 9330f456, 0 now (245 read, 176 refused printing the .rx
+    spelling, the parsers agree on all). *Open:* what a refusal prints is checked to be a spelling, not that the
+    spelling is accepted when pasted (that is corpus.mjs's and pasted.mjs's ground for the declaration codes; for these
+    parse forms it is UNMEASURED). `f?.()`, `x!`, destructured parameters are refused with a spelling, not read: reading
+    them is a language change left for its own round.
+  - B — `compiler/test/corpus.mjs`: 7,868 trials (4,626 in round K), 6,608 met; codes met 4 → 8 (+ IO_IN_FN,
+    INSTANTIATION_NOT_BOUND, SNAPSHOT_ARGUMENT, WRITE_TO_NON_SOURCE), over method rows, `fn` bodies, component callback
+    props, packages without types (24, one a package) and class instances' fields; on 9330f456's checkers 1,011 failed,
+    0 now; Chromium sample 64/64. *Not synthesized yet:* CONTEXT_NOT_FOUND (a hook read where no library provider is:
+    its fix is a component of the app's own under the provider, which no applier writes), REF_PART_CALLED, NOT_EXPORTED,
+    IMPORT_ROW_MISMATCH's order after a `handler` row (round K's item), MUTATION_IN_PLACE through `draft` rows.
+  - C — `bench/drafts-complete.mjs`: 7,020 exports of 180 modules (128 drafts the benchmark writes, 52 for packages it
+    installs and imports nowhere; the runtime and build tools set apart): exports with neither a row nor a reason 93 →
+    66; the 66 are @tiptap/core's command names that tsrs lists and does not resolve (62) and graphql's nullable
+    function fields in a structural result (4) — recorded as the ratchet's start, both outside what any program of the
+    benchmark imports.
+  - D — `compiler/test/lending.mjs`: 101 checks, each way × `peek(source)`, an equation, a record around a source, both
+    builds; 28 of the 61 it can run fail on 9330f456 (every instantiates case), and its spread programs do not parse there.

@@ -496,6 +496,24 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   The benchmark holds it (bench/generated.mjs). Under
   strict declarations no generated row is verified. `RX_GENERATE=0`, or
   `rx({ generate: false })`, turns it off. A draft is per installed copy.
+  *Every export has a row or a reason (2026-12-05, re-check 10's R10-5 and C; draft format 24).* Two drafts left out
+  what an app imports first, and said nothing: solid-i18next's `useTranslation` and dayjs's default. The general causes,
+  in rx-declare: (1) a type written with a small letter (i18next's `i18n`) was taken for a primitive's text and written
+  bare, so TypeScript refused the row ("Cannot find name 'i18n'") and it became a comment — a name is named by its
+  module whatever its first letter (a word before `:` or `(` is a field's, a label's or a method's); (2) a module that is
+  `export =` of a value (a CommonJS function and its namespace) had no `default` row, though that value is what a default
+  import gives — it is drafted as the export named `default`, its members as its methods (`default.extend`). And what a
+  draft does not row it now says, by name: a context (an `.rx` module neither imports nor provides a library's, MO-12a),
+  a name the types declare and no build of the code exports, a namespace of types, a class whose constructors are
+  `private` or `protected` (CodeMirror's `EditorState`, made by its static `create`). `bench/drafts-complete.mjs` holds
+  it over every package the benchmark installs — the drafts its run writes, and a draft for each package no program
+  imports (the language's own runtime and the build tools set apart, with that reason; a package exported by subpath
+  alone drafted subpath by subpath): every export of the module's types (TypeScript's list, read apart from the drafter)
+  is a row or a comment that names it; a row the draft wrote and TypeScript refused counts as neither. 7,020 exports of
+  180 modules: 93 with neither at 9330f456, 66 now — all in two packages no program of the benchmark imports (62 command
+  names of @tiptap/core that tsrs lists among the module's exports and does not resolve on it; 4 graphql functions whose
+  result has a function field that may be absent), recorded (`bench/drafts-complete.json`, a ratchet). Over re-check
+  10's packages (`--install r10/extra`), 4 → 1 (`@types/pell`'s `init`).
 - **MO-8m**, **MO-8o (A row's types are the library's).** A row's types are
   TypeScript's text, named where the library declares them; what the checker
   reads is MO-8d's shape.
@@ -776,6 +794,12 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     answers a value is a read. A method written as a method (`navigate(to:
     string): Promise<void>`) is the field it is. A method of an io import (an
     undeclared one, or a declared `fn`) is io; of a `pure` import, pure.
+    *Its way through is its object's import (2026-12-05, re-check 10's R10-4).* IO_IN_REACTIVE and IO_IN_FN on a
+    method's row (`i18next.createInstance(…)`, `toaster.show(…)`) printed nothing: the method is bound by the name it is
+    written by, and was no import's. It is its object's: the message prints `import pure i18next from "i18next"` (the
+    object's import, which makes a draft's methods pure, MO-8l), `extend pure fn default.createInstance` and, where it is
+    bound, `extend fn default.createInstance instantiates`, as for a fn. `compiler/test/corpus.mjs` meets every method
+    row of the benchmark (1,011 trials failed at 9330f456 over method rows, `fn` bodies and component props; none now).
 - **MO-8u (A module's default export)** is the export named `default`:
   `export pure fn default(): ref boolean`, `export component default(props: …)`.
   It is imported under a name of the importer's, `import { default as Markdown
@@ -1390,6 +1414,13 @@ export component Search(props: { start: boolean, q: string }) {
   says otherwise (`handler`), and where to write it: in the project's own
   `rx-types/` when the declaration is a draft (`node_modules/.rx-types` is
   written again).
+  *Printed whole (2026-12-05, re-check 10's B).* "In a copy of the row in the project's rx-types/" was no spelling to
+  paste: a component's row is long, and a copy goes stale. Over a draft, or a package's own declaration, the word is
+  said in the project's `extend` row, which states no type (MO-8y): `extend component SolidFlow(props: { onNodeClick:
+  handler })` in `rx-types/@dschz/solid-flow.d.rx`; in a project's own row, where it goes, "write `handler` after
+  `onNodeClick?:` in the record of props, in SolidFlow's row, in rx-types/…". `compiler/test/corpus.mjs`'s `prop` shape
+  gives a closure that writes to every callback prop of every component row of the benchmark (145 trials: 119 taken as
+  they are, 26 that the row types to answer a value refused and pasted through; 27 had no spelling to paste at 9330f456).
 - **MO-10i (A library's drafts).** Some libraries hand a callback a value to
   change in place (Solid's store setter). A declaration marks that callback's
   parameter `draft`, on a fn's parameter or on a function part of its result:

@@ -824,7 +824,7 @@ fn js_form(src: &str, start: usize, line: &str, rest: &str, before: &str, msg: &
     let prev = format!("{}{line}", parts[parts.len().saturating_sub(4)..].join("\n"));
     if let Some(m) = JF_TYPE_IMPORT_1.captures(line).or_else(|| JF_TYPE_IMPORT_2.captures(line)).or_else(|| JF_TYPE_IMPORT_3.captures(line)) {
         let (t, spec) = (&m[1], &m[2]);
-        return Some(("PARSE", format!("`import type` is TypeScript's: a type a module exports is named where it is written, `import(\"{spec}\").{t}` (`source x: import(\"{spec}\").{t} := …`, a parameter's type), and an import names values, `import {{ a }} from \"{spec}\"` (07 §2)")));
+        return Some(("PARSE", format!("`import type` is TypeScript's: a type is imported by its name, `import {{ {t} }} from \"{spec}\"` — a name written only in types is not imported when the module runs (07 §1b) — or named where it is written, `import(\"{spec}\").{t}`")));
     }
     if let Some(m) = JF_EXPORT_CONST.captures(line) {
         let n = &m[1];

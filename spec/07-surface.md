@@ -60,6 +60,23 @@ export component Profile(props: { id: number }) { … }
   JS module does not export (`import { fetchIssues, Issue } from "./api.js"` with `Issue` unused failed the bundle,
   `MISSING_EXPORT`). In reactive scope there is no `as`: an expression carries no type of its own (§2); a parse
   failure at `as` there, and a name `as` that is not declared, say so. In imperative code `e as T` is written (§5).
+- **§1c A default and named exports in one import** (2026-12-05, re-check 10's R10-3): `import dayjs, { Dayjs } from
+  "dayjs"` is read as `import { default as dayjs, Dayjs } from "dayjs"`, which it is — the standard spelling of both
+  libraries' TypeScript examples, and a bare PARSE in 2 of re-check 10's 8 fresh apps. `import d, * as ns from "m"` is
+  refused printing the two lines it is (`import d from "m"`, `import * as Ns from "m"`). The tree-sitter grammar had it
+  from TSX; `test/corpus` holds both forms now.
+- **§1d What JavaScript and TypeScript write that .rx does not** (2026-12-05, re-check 10's A). Each form the packages'
+  own examples use (every code block of the documentation of the packages the benchmark installs and the reviews' apps
+  import, `ref/syntax/snippets.json`: 768 blocks of 147 packages) and each module, expression and statement form of
+  ECMAScript and TypeScript (`ref/syntax/forms.json`) is either read by both parsers or refused with a message that
+  prints the .rx spelling (`ref/syntax/run.mjs`, a ratchet of the bare ones toward none: 94 instances of 57 forms at
+  9330f456, none now). What is refused, and what is written instead, is said by both parsers alike (`jsForm`,
+  `js_form`): `import type` (a type is imported by its name and is not imported at run time, §1b), `export const x`
+  (`export x = …`), `export default` of a value, `export *`, `class` (a `.js` module's), `enum` (a union of literals),
+  `interface` (`type T = { … }`), `while`, `do`, `break` and labels, `for await`, a `function` anywhere, a record's
+  getters and methods (closures in fields), the comma operator, `f?.()`, `x!`, a closure's parameter that is a pattern
+  or a rest, `??=` and its kin, a list's holes, an import's attributes, and a statement, a value or markup with `;` at
+  a module's top level.
 - **§1a An import for its effect** (proposed 2026-11-19).
   `import "./styles.css"` or `import "@fontsource/inter"` imports a module
   for what loading it does: a stylesheet a UI kit ships, a polyfill, a
@@ -226,6 +243,7 @@ Added:
 | `draft(e) { … }` | a copy of `e` written along `d` | ST-3 |
 | `x => e`, `(a, b) => e`, `() => { … }` | arrow functions; a statement body only in imperative scope | SC-3 |
 | `[...xs, y]`, `{ ...o, k: v }`, `{ id }` | spread, shorthand properties (computed keys `{ [k]: v }`: not yet in `ref/`) | — |
+| `f(...xs)`, `new C(...xs)` | a spread argument (2026-12-05, re-check 10's R10-3): where the callee is JavaScript's or a built-in; where a place has a rule of its own, `ARGUMENT_COUNT` | AC-1f, 02 W-1a |
 | `a ?? b` | nullish coalescing (absence propagates like `\|\|`) | R-5 |
 | `` `a ${e} b` `` | template literal | — |
 | `o?.k`, `xs.map(f)` | optional chaining, method calls | — |
