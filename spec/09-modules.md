@@ -800,6 +800,13 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     object's import, which makes a draft's methods pure, MO-8l), `extend pure fn default.createInstance` and, where it is
     bound, `extend fn default.createInstance instantiates`, as for a fn. `compiler/test/corpus.mjs` meets every method
     row of the benchmark (1,011 trials failed at 9330f456 over method rows, `fn` bodies and component props; none now).
+    *A class's static (re-check 11's M-1).* `DateTime.fromISO(iso)` or `Decimal.max(a, b)` in an equation has no row of
+    its own to write: a row's object is a `const` or a `fn` the file declares, so the `export pure fn DateTime.<method>(…)`
+    the message printed was a PARSE. Over a draft, or with no declaration, it prints the import with `pure` (`import
+    pure { DateTime } from "luxon"`) and, where the draft rows the class, `extend pure class X` (which covers its
+    statics); for a class row of the project's own, `export pure class X(…)`. compiler/test/pasted.mjs's
+    `io/class-static/*` (a class with a row, both spellings; a class with a private constructor, which a draft does not
+    row), run in both builds.
 - **MO-8u (A module's default export)** is the export named `default`:
   `export pure fn default(): ref boolean`, `export component default(props: …)`.
   It is imported under a name of the importer's, `import { default as Markdown

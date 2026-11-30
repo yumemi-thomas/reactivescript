@@ -4396,6 +4396,19 @@ class Checker {
     const row = r.env.lookup(`${r.s.name}.${f.p}`);
     return (row ? row.io : r.s.io) ? r.s.name : undefined;
   }
+  /** M-1 (re-check 11): how IO_IN_REACTIVE's MO-8t message says an io import's method only reads, written so it pastes —
+   *  over a draft, or with no declaration, the import with \`pure\` (a class's static, \`DateTime.fromISO\`, has no row of its
+   *  own to write), and over a draft's class row \`extend pure class X\` too; a project's own class row, \`export pure class\`;
+   *  otherwise a row of the object's method. The crate's \`member_fix\`. */
+  private memberFix(f: Expr, env: Env, of: string): string {
+    const r = f.k === "member" ? this.importOf(f.o, env) : undefined, s = r?.s, ia = s?.importAs;
+    if (!s || !ia || ia.name.includes(".")) return `its declaration says so, \`export pure fn ${of}.<method>(…)\``;
+    const imp = ia.name === "default" ? `import pure ${ia.alias} from ${JSON.stringify(ia.from)}` : ia.name === ia.alias ? `import pure { ${ia.name} } from ${JSON.stringify(ia.from)}` : `import pure { ${ia.name} as ${ia.alias} } from ${JSON.stringify(ia.from)}`;
+    const at = ia.name === "default" ? `\`${imp}\`, in place of its import` : `\`${imp}\`, with ${ia.alias} taken out of the import that names it`;
+    if (s.generated !== undefined) return `say so at the import, ${at}${s.ctorRow ? `, or over the draft, in rx-types/${s.generated}.d.rx, \`extend pure class ${ia.name}\`` : ""}`;
+    if (s.undeclared !== undefined) return `say so at the import, ${at}`;
+    return s.ctorRow ? `its row says so, \`export pure class ${ia.name}(…)\`` : `its declaration says so, \`export pure fn ${of}.<method>(…)\``;
+  }
   /** The import `e` is, as far as the names and the records written here say. */
   private importOf(e: Expr, env: Env, depth = 0): { s: Sym; env: Env } | undefined {
     if (depth > 32) return undefined;
@@ -5196,7 +5209,7 @@ class Checker {
         { const of = ctx.scope !== "imperative" && !this.voidMethod(e.f, env) && !this.promiseMethod(e.f, env) ? this.ioMember(e.f, env) : undefined;
           if (of !== undefined) {
             if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io (a method of ${of}, which no row says is \`pure\`); a fn is pure by definition`);
-            else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): it is a method of ${of}, which is io (an import with no declaration, or a declared \`fn\`), and no row says it is \`pure\` — call it from a handler or an action; if it only reads, its declaration says so, \`export pure fn ${of}.<method>(…)\` (MO-8t)`);
+            else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): it is a method of ${of}, which is io (an import with no declaration, or a declared \`fn\`), and no row says it is \`pure\` — call it from a handler or an action; if it only reads, ${this.memberFix(e.f, env, of)} (MO-8t)`);
           } }
         if (e.f.k === "id" && lang(env, e.f.name) === "until") {                  // AC-6: `until(() => p)`, a function of the language (Solid's until)
           if (ctx.scope === "reactive") this.err("IO_IN_REACTIVE", "AC-6", "until(…) waits for the world to confirm a condition: it is called from imperative scope (an action or a handler), and awaited");

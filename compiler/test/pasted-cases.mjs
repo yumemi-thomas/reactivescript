@@ -58,6 +58,11 @@ const BUS_DTS = `export declare function listen(cb: () => void): () => void\nexp
 // what computes — a scorer, a fuzzy index — that nothing in the code shows to only compute (it writes a module's counter)
 const CALC_JS = `let calls = 0\nexport const score = (s) => { calls++; return s.length * 2 }\nexport const makeThing = (n) => ({ n, calls })\nexport default class Index { constructor(xs) { calls++; this.xs = [...xs] } find(q) { return this.xs.filter(x => x.includes(q)) } }\nexport class Engine { constructor(k) { calls++; this.k = k } run(x) { return x * this.k } }\n`;
 const CALC_DTS = `export declare function score(s: string): number\nexport declare function makeThing(n: number): { n: number; calls: number }\nexport default class Index { constructor(xs: string[]); find(q: string): string[] }\nexport declare class Engine { constructor(k: number); run(x: number): number }\n`;
+// M-1 (re-check 11): a class's static method in an equation (luxon's `DateTime.fromISO`, decimal.js's `Decimal.max`) — a
+// class with a row in its draft, and one with a private constructor, which the draft gives no row (luxon's DateTime): the
+// message printed `export pure fn X.<method>(…)`, which no row file can hold
+const STATIC_JS = `let calls = 0\nexport class Stamp { static parse(s) { calls++; return s + "!" } constructor(s) { this.s = s } }\nexport class Moment { static of(s) { calls++; return "m:" + s } constructor() { this.t = calls } }\n`;
+const STATIC_DTS = `export declare class Stamp { constructor(s: string); static parse(s: string): string }\nexport declare class Moment { private constructor(); static of(s: string): string }\n`;
 const app = body => `export default component App() {\n${body}\n}\n`;
 // R9-2 (2026-12-04, re-check 9's d07): a class generic in its callback, which rx-declare drafts by its place
 // (`...args: ConstructorParameters<…>`), whose callback runs later (a debouncer); and a fn given a list of callbacks
@@ -80,6 +85,9 @@ export const CASES = [
   { name: "io/package-own-declaration", code: "IO_IN_REACTIVE", take: ["extend"], files: { ...pkg("kit", CALC_JS, CALC_DTS), "node_modules/kit/index.d.rx": "export fn score(s: string): number\nexport fn makeThing(n: number): { n: number; calls: number }\n", "main.rx": `import { score } from "kit"\n${app(`  source s := "ab"\n  x = score(s)\n  <p class="out">{x}</p>`)}` } },
   { name: "io/class-default-import", code: "IO_IN_REACTIVE", take: ["import"], files: { ...pkg("kit", CALC_JS, CALC_DTS), "main.rx": `import Index from "kit"\n${app(`  source xs := ["apple", "pear"]\n  source q := "p"\n  idx = new Index(xs)\n  hits = idx.find(q)\n  <p class="out">{hits.join(",")}</p>`)}` }, want: /^apple,pear$/ },
   { name: "io/class-named/extend-pure", code: "IO_IN_REACTIVE", take: ["extend"], files: { ...pkg("kit", CALC_JS, CALC_DTS), "main.rx": `import { Engine } from "kit"\n${app(`  source k := 3\n  e = new Engine(k)\n  y = e.run(2)\n  <p class="out">{y}</p>`)}` } },
+  { name: "io/class-static/import-pure", code: "IO_IN_REACTIVE", take: ["import"], files: { ...pkg("kit", STATIC_JS, STATIC_DTS), "main.rx": `import { Stamp } from "kit"\n${app(`  source s := "ab"\n  x = Stamp.parse(s)\n  <p class="out">{x}</p>`)}` }, want: /^ab!$/ },
+  { name: "io/class-static/extend-pure", code: "IO_IN_REACTIVE", take: ["extend"], files: { ...pkg("kit", STATIC_JS, STATIC_DTS), "main.rx": `import { Stamp } from "kit"\n${app(`  source s := "ab"\n  x = Stamp.parse(s)\n  <p class="out">{x}</p>`)}` }, want: /^ab!$/ },
+  { name: "io/class-static/no-row", code: "IO_IN_REACTIVE", take: ["import"], files: { ...pkg("kit", STATIC_JS, STATIC_DTS), "main.rx": `import { Moment } from "kit"\n${app(`  source s := "ab"\n  x = Moment.of(s)\n  <p class="out">{x}</p>`)}` }, want: /^m:ab$/ },
   { name: "io/bound-makes-state/instantiates", code: "IO_IN_REACTIVE", take: ["extend-instantiates"], files: { ...pkg("kit", CALC_JS, CALC_DTS), "main.rx": `import { makeThing } from "kit"\n${app(`  t = makeThing(2)\n  <p class="out" onClick={() => { console.log(t.n) }}>{t.n}</p>`)}` } },
   // R9-1 (2026-12-04, re-check 9): a class whose instance lives with the component, `extend class C instantiates` (the
   // io message's first spelling for a class, and the guide's ReactiveMap): constructed, `new` — it was called as a function,

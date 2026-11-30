@@ -9887,6 +9887,30 @@ impl<'a> Checker<'a> {
         }
     }
     /// The import `e` is, as far as the names and the records written here say.
+    /// M-1 (re-check 11): how IO_IN_REACTIVE's MO-8t message says an io import's method only reads, written so it pastes —
+    /// over a draft, or with no declaration, the import with `pure` (a class's static, `DateTime.fromISO`, has no row of its
+    /// own to write), and over a draft's class row `extend pure class X` too; a project's own class row, `export pure
+    /// class`; otherwise a row of the object's method. `ref/src/check.ts` `memberFix`.
+    fn member_fix(&self, f: &Expr, env: EId, of: &str) -> String {
+        let template = || format!("its declaration says so, `export pure fn {of}.<method>(…)`");
+        let ExprKind::Member { o, .. } = &f.k else { return template() };
+        let Some((s, _)) = self.import_of(o, env, 0) else { return template() };
+        let y = &self.syms[s];
+        let Some((name, alias, from)) = y.import_as.clone() else { return template() };
+        if name.contains('.') {
+            return template();
+        }
+        let q = serde_json::to_string(&from).unwrap_or_default();
+        let imp = if name == "default" { format!("import pure {alias} from {q}") } else if name == alias { format!("import pure {{ {name} }} from {q}") } else { format!("import pure {{ {name} as {alias} }} from {q}") };
+        let at = if name == "default" { format!("`{imp}`, in place of its import") } else { format!("`{imp}`, with {alias} taken out of the import that names it") };
+        if let Some(g) = &y.generated {
+            return format!("say so at the import, {at}{}", if y.ctor_row { format!(", or over the draft, in rx-types/{g}.d.rx, `extend pure class {name}`") } else { String::new() });
+        }
+        if y.undeclared.is_some() {
+            return format!("say so at the import, {at}");
+        }
+        if y.ctor_row { format!("its row says so, `export pure class {name}(…)`") } else { template() }
+    }
     fn import_of(&self, e: &Expr, env: EId, depth: usize) -> Option<(SId, EId)> {
         if depth > 32 {
             return None;
@@ -11672,7 +11696,7 @@ impl<'a> Checker<'a> {
                         if ctx.in_fn {
                             self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (a method of {of}, which no row says is `pure`); a fn is pure by definition", show(f)));
                         } else {
-                            self.err("IO_IN_REACTIVE", "IO-2", format!("{0}(…) is io and is called in reactive scope (R-io-3): it is a method of {of}, which is io (an import with no declaration, or a declared `fn`), and no row says it is `pure` — call it from a handler or an action; if it only reads, its declaration says so, `export pure fn {of}.<method>(…)` (MO-8t)", show(f)));
+                            self.err("IO_IN_REACTIVE", "IO-2", format!("{0}(…) is io and is called in reactive scope (R-io-3): it is a method of {of}, which is io (an import with no declaration, or a declared `fn`), and no row says it is `pure` — call it from a handler or an action; if it only reads, {1} (MO-8t)", show(f), self.member_fix(f, env, &of)));
                         }
                     }
                 }
