@@ -2830,9 +2830,9 @@ fn replace_word(t: &str, w: &str, by: &str) -> String {
 /// ST-1, R10-1 (2026-12-05): WRITE_TO_NON_SOURCE for a path into a source the runtime holds whole — a whole value written
 /// to the source (a record that begins as `null`), or a helper of JavaScript's that sets the property (an element's, an
 /// instance's), its module, its `.d.ts` and its call printed whole. `ref/src/check.ts` `wholeWriteMsg`.
-fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole) -> String {
-    let ptext: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(x) => format!("[{}]", show(x)) }).collect();
-    let v = show(e);
+fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole, text: &dyn Fn(&Expr) -> String) -> String {
+    let ptext: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(x) => format!("[{}]", text(x)) }).collect();
+    let v = text(e);
     let last = path.iter().rev().find_map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).unwrap_or("value");
     let mut cs = last.chars();
     let fname: String = format!("set{}{}", cs.next().map(|c| c.to_ascii_uppercase()).unwrap_or('V'), cs.as_str()).chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
@@ -2849,7 +2849,7 @@ fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole) -> String 
     let jpath: String = path.iter().map(|p| match p { PathSeg::Name(n) => format!(".{n}"), PathSeg::Expr(_) => { ki += 1; format!("[k{}]", ki - 1) } }).collect();
     let js_params = std::iter::once("o".to_string()).chain(kps.iter().cloned()).chain(std::iter::once("v".to_string())).collect::<Vec<_>>().join(", ");
     let ts_params = std::iter::once(format!("o: {}", w.ty.as_deref().unwrap_or("any"))).chain(kps.iter().map(|k| format!("{k}: any"))).chain(std::iter::once(format!("v: {vty}"))).collect::<Vec<_>>().join(", ");
-    let call_args = std::iter::once(name.to_string()).chain(keys.iter().map(|k| show(k))).chain(std::iter::once(v.clone())).collect::<Vec<_>>().join(", ");
+    let call_args = std::iter::once(name.to_string()).chain(keys.iter().map(|k| text(k))).chain(std::iter::once(v.clone())).collect::<Vec<_>>().join(", ");
     let helper = format!("set in JavaScript — a helper in a `.js` module of the app's, `export const {fname} = ({js_params}) => {{ o{jpath} = v }}` in ./set.js, its types beside it in ./set.d.ts for TypeScript, `export declare function {fname}({ts_params}): void`, imported, `import {{ {fname} }} from \"./set.js\"`, and the write called as `{fname}({call_args})`");
     let names: Option<Vec<&str>> = path.iter().map(|p| match p { PathSeg::Name(n) => Some(n.as_str()), _ => None }).collect();
     fn nest(base: &str, ks: &[&str], v: &str) -> String {
@@ -2860,7 +2860,7 @@ fn whole_write_msg(name: &str, path: &[PathSeg], e: &Expr, w: &Whole) -> String 
     }
     let whole = match (&names, path) {
         (Some(ns), _) => Some(format!("`{name} := {}`", nest(name, ns, &v))),
-        (None, [PathSeg::Expr(i)]) => Some(format!("`{name} := {name}.with({}, {v})`", show(i))),
+        (None, [PathSeg::Expr(i)]) => Some(format!("`{name} := {name}.with({}, {v})`", text(i))),
         _ => None,
     };
     if let Some(obj) = &w.obj {
@@ -4821,6 +4821,22 @@ impl<'a> Checker<'a> {
                                 self.syms[s].import_as = Some((n.name.clone(), n.alias.clone(), spec.clone()));
                                 self.syms[s].declared_in = declared.clone();
                                 self.syms[s].ctor_row = rows.is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Fn { name, ctor: true, .. } if *name == n.name)));
+                            }
+                        }
+                        // R10-4 (2026-12-05, re-check 10): a method's row (`export fn default.createInstance(…)`, MO-8t) is
+                        // bound as the name it is written by: it is the import's too, so a message prints its way through
+                        if js {
+                            let pre = format!("{}.", n.alias);
+                            let methods: Vec<(String, SId)> = self.envs[env].vars.iter().filter(|(k, _)| k.starts_with(&pre)).map(|(k, &v)| (k.clone(), v)).collect();
+                            for (k, m) in methods {
+                                if self.syms[m].import_as.is_some() {
+                                    continue;
+                                }
+                                let row = format!("{}{}", n.name, &k[n.alias.len()..]);
+                                let rows = declared.as_ref().and_then(|p| self.opts.declarations.get(p));
+                                self.syms[m].ctor_row = rows.is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Fn { name, ctor: true, .. } if *name == row)));
+                                self.syms[m].import_as = Some((row, k, spec.clone()));
+                                self.syms[m].declared_in = declared.clone();
                             }
                         }
                     }
@@ -9761,14 +9777,17 @@ impl<'a> Checker<'a> {
             Some(Side::Client) => "client ",
             None => "",
         };
-        let imp = if name == "default" {
-            format!("import pure {alias} from {}", serde_json::to_string(&from).unwrap_or_default())
-        } else if name == alias {
-            format!("import pure {{ {name} }} from {}", serde_json::to_string(&from).unwrap_or_default())
+        // R10-4: a method's row is pure at the import of its object (`import pure i18next from "i18next"`)
+        let o_name = name.split('.').next().unwrap_or(&name).to_string();
+        let o_alias = alias.split('.').next().unwrap_or(&alias).to_string();
+        let imp = if o_name == "default" {
+            format!("import pure {o_alias} from {}", serde_json::to_string(&from).unwrap_or_default())
+        } else if o_name == o_alias {
+            format!("import pure {{ {o_name} }} from {}", serde_json::to_string(&from).unwrap_or_default())
         } else {
-            format!("import pure {{ {name} as {alias} }} from {}", serde_json::to_string(&from).unwrap_or_default())
+            format!("import pure {{ {o_name} as {o_alias} }} from {}", serde_json::to_string(&from).unwrap_or_default())
         };
-        let at_import = if name == "default" { format!("`{imp}`, in place of its import") } else { format!("`{imp}`, with {alias} taken out of the import that names it") };
+        let at_import = if o_name == "default" { format!("`{imp}`, in place of its import") } else { format!("`{imp}`, with {o_alias} taken out of the import that names it") };
         let bound = self.bound_calls.get(&call);
         if let Some(g) = &y.generated {
             return match bound {
@@ -11053,6 +11072,46 @@ impl<'a> Checker<'a> {
     /// writer throws: its written type names an element, another object of the platform's, a value JavaScript makes with
     /// methods of its own or a class a row declares (`whole_object`); or, for `source x := e`, its first value is no record
     /// and no list — `null`, a number, a string, `new C(…)`. `ref/src/check.ts` `heldWhole`.
+    /// AC-1f, R10-3 (2026-12-05, re-check 10): a spread argument gives as many arguments as its list holds, at places the
+    /// checker does not see: refused where a place has a rule of its own — a fn of the language, an action, a server
+    /// function, a function of the language, a call that makes something where it is written (RG-6), a row whose
+    /// parameters from the spread's place on carry a word. `ref/src/check.ts` `spreadArgs`.
+    fn spread_args(&mut self, e: &Expr, s: Option<SId>, env: EId) {
+        let ExprKind::Call { f, args, make, .. } = &e.k else { return };
+        let Some(at) = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))) else { return };
+        let name = match &f.k {
+            ExprKind::Id(n) => n.clone(),
+            _ => show(f),
+        };
+        let why = match s.map(|s| &self.syms[s]) {
+            Some(y) if y.kind == SymKind::Fn && y.fn_decl.is_some() => Some(format!("{name} is a fn of the language, whose parameters are its own")),
+            Some(y) if y.kind == SymKind::Action => Some(format!("{name} is an action, whose arguments are counted")),
+            Some(y) if y.kind == SymKind::Server => Some(format!("{name} is a server function, whose arguments are sent one by one")),
+            None if matches!(&f.k, ExprKind::Id(n) if self.lang(env, n).is_some()) => Some(format!("{name} is a function of the language")),
+            Some(y) if y.instantiating => Some(format!("{name}(…) makes something where it is called (RG-6), and its row says how each argument is given")),
+            Some(y) if y.params.as_ref().is_some_and(|ps| ps.iter().enumerate().any(|(i, p)| i >= at && p.r#ref)) || y.cbs.iter().enumerate().any(|(i, c)| i >= at && c.is_some()) || y.draft_args.iter().any(|&i| i >= at) => {
+                Some(format!("{name}'s row gives a parameter from the spread's place on a word of its own (a callback, `ref`, `draft`), which is checked argument by argument"))
+            }
+            _ => None,
+        };
+        let Some(why) = why else { return };
+        let ExprKind::Spread(inner) = &args[at].k else { return };
+        let list = self.src_of(inner);
+        let mut shown: Vec<String> = args[..at].iter().map(|a| self.src_of(a)).collect();
+        shown.push(format!("{list}[0]"));
+        shown.push(format!("{list}[1]"));
+        let new = if *make { "new " } else { "" };
+        self.err("ARGUMENT_COUNT", "AC-1f", format!("{new}{name}({}...{list}): a spread gives as many arguments as the list holds, at places this call cannot check — {why}: write the arguments out, `{new}{name}({})`, or give the list itself to a parameter that takes one", if at > 0 { "…, " } else { "" }, shown.join(", ")));
+    }
+    /// The text an expression is written as, in the module's source (`show` where it has no place there): what a message
+    /// prints to be pasted. `ref/src/check.ts` `srcOf`.
+    fn src_of(&self, x: &Expr) -> String {
+        if x.span.is_none() || self.opts.src.is_empty() {
+            show(x)
+        } else {
+            x.span.text(self.opts.src).to_string()
+        }
+    }
     fn held_whole(&self, t: SId) -> Option<Whole> {
         let y = &self.syms[t];
         if y.kind != SymKind::Source || y.js_draft || y.imported.is_some() {
@@ -11700,6 +11759,7 @@ impl<'a> Checker<'a> {
                     if !ctx.imperative {
                         self.js_given(f, args, s, env); // B3
                     }
+                    self.spread_args(e, s, env); // AC-1f, R10-3
                     if let (Some(SymKind::Action), Some(n)) = (kind, arity) {
                         if args.len() > n || args.len() < arity_min.unwrap_or(n) {
                             let takes = match (arity_min, n) {
@@ -12136,7 +12196,8 @@ impl<'a> Checker<'a> {
                         }
                         // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
                         if let Some(w) = tsym.filter(|_| !target.path.is_empty()).and_then(|t| self.held_whole(t)) {
-                            self.err("WRITE_TO_NON_SOURCE", "ST-1", whole_write_msg(&target.name, &target.path, e, &w));
+                            let msg = whole_write_msg(&target.name, &target.path, e, &w, &|x| self.src_of(x));
+                            self.err("WRITE_TO_NON_SOURCE", "ST-1", msg);
                             for p in &target.path {
                                 if let PathSeg::Expr(x) = p {
                                     self.expr(x, env, ctx, None);

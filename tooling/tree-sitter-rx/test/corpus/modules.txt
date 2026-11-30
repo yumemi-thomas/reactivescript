@@ -2233,3 +2233,21 @@ export pure fn pair(): [() => string, io ((t: string) => boolean)]
                     (type_annotation
                       (predefined_type))))
                 (predefined_type)))))))))
+
+========================================
+A default and named exports in one import (R10-3)
+========================================
+
+import dayjs, { Dayjs } from "dayjs"
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier)
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_fragment))))

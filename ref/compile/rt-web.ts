@@ -336,6 +336,9 @@ const cutSaid = new Set<string>();
  *  a record written at the call ("l") is the call's own, and so is every list or record written in it (the sixth
  *  review's N6-3: `send({ rows: todos, opts: {} })`, whose callee fills in `opts`, was refused in development and ran in
  *  production): of it only what it holds of a store is read — each store's plain value, where it was met. */
+/** R10-3 (2026-12-05): a spread argument's items (`f(...xs)`) are each lent as the list is — the compiler's `k*` is the
+ *  letter `k` for every argument from the spread's place on. */
+const spreadKinds = (kinds: string, n: number): string => kinds.endsWith("*") ? kinds.slice(0, -2) + kinds[kinds.length - 2].repeat(Math.max(0, n - (kinds.length - 2))) : kinds;
 function lendArgs(kinds: string, args: unknown[]): [number, Shots][] {
   const seen = new Map<object, unknown>(), found: [object, string][][] = [];
   for (let i = 0; i < kinds.length && i < args.length; i++) { const k = kinds[i]; if (k === "s" || k === "e" || k === "l") { const f: [object, string][] = []; args[i] = plainOf(args[i], seen, DEV && k === "l" ? f : undefined); found[i] = f; } }
@@ -368,6 +371,7 @@ function lendChecked(to: string, kinds: string, shots: [number, Shots][], method
   }
 }
 function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
+  kinds = spreadKinds(kinds, args.length);
   const shots = lendArgs(kinds, args);
   if (!shots.length) return f(...args);
   const r = f(...args);
@@ -377,6 +381,7 @@ function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, .
 /** SV-7a (2026-12-03): `new C(…)` of a class a JavaScript import gives — its constructor is lent what it is given, as a
  *  JS fn is (what it keeps is the plain value it was given, made again when what it was made from changes) */
 function lentNew(c: new (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
+  kinds = spreadKinds(kinds, args.length);
   const shots = lendArgs(kinds, args);
   const r = new c(...args);
   if (shots.length) lendChecked(to, kinds, shots, false);
@@ -387,6 +392,7 @@ function lentNew(c: new (...xs: unknown[]) => unknown, to: string, kinds: string
  *  (`xs.indexOf(row)`, `s.includes(q)`), and what its method is given is given as it is; any other object is
  *  JavaScript's. */
 function lentOn(o: any, key: string | number, how: string, to: string, kinds: string, ...args: unknown[]): unknown {
+  kinds = spreadKinds(kinds, args.length);
   if (o == null && how.includes("?")) return undefined;
   const f = o[key];
   if (how.includes("v") && (o === null || typeof o !== "object" || Array.isArray(o) || isStore(o) || Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null)) return f.apply(o, args);
@@ -420,6 +426,7 @@ function lendFn<T>(f: T, to: string): T {
  *  before and after, as an argument is. A receiver that is no list is JavaScript's, and the function is lent as a value
  *  (`lendFn`). */
 function lendEach(o: any, key: string, how: string, to: string, kinds: string, ...args: unknown[]): unknown {
+  kinds = spreadKinds(kinds, args.length);
   if (o == null && how.includes("?")) return undefined;
   const m = o[key];
   if (!(Array.isArray(o) || isStore(o))) { for (let i = 0; i < kinds.length && i < args.length; i++) if (kinds[i] === "f") args[i] = lendFn(args[i], to); return m.apply(o, args); }

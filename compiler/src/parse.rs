@@ -4060,6 +4060,40 @@ fn parse_decl(c: &mut Cursor) -> R<Decl> {
     d.set_span(Span::new(start, c.i));
     Ok(d)
 }
+/// An argument of a call or of `new`: an expression, or a spread of one (R10-3, 2026-12-05: `Math.max(...xs)`,
+/// `new SortAll(...lists)`; which calls take one is the checker's, AC-1f).
+fn parse_arg(c: &mut Cursor) -> R<Expr> {
+    let s0 = c.i;
+    if c.eat("...") {
+        c.ws(true);
+        let x = parse_expr(c)?;
+        return Ok(ex(s0, ExprKind::Spread(Box::new(x)), c));
+    }
+    parse_expr(c)
+}
+/// `{ a, b as c }` of an import, after its `{`: each name, bound.
+fn import_braced(c: &mut Cursor, names: &mut Vec<ImportName>) -> R<()> {
+    c.ws(true);
+    while !c.starts_with("}") {
+        let name = c.ident_or("import name")?;
+        c.ws(true);
+        let mut alias = name.clone();
+        if c.keyword("as") {
+            c.ws(true);
+            alias = c.bound("alias")?;
+            c.ws(true);
+        }
+        c.binds(alias.clone());
+        c.imported.insert(alias.clone());
+        names.push(ImportName { name, alias });
+        if !c.eat(",") {
+            break;
+        }
+        c.ws(true);
+    }
+    c.expect("}")?;
+    Ok(())
+}
 fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     if c.keyword("export") {
         c.ws(true);
@@ -4172,29 +4206,26 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.imported.insert(n.clone());
             ns = Some(n);
         } else if c.eat("{") {
-            c.ws(true);
-            while !c.starts_with("}") {
-                let name = c.ident_or("import name")?;
-                c.ws(true);
-                let mut alias = name.clone();
-                if c.keyword("as") {
-                    c.ws(true);
-                    alias = c.bound("alias")?;
-                    c.ws(true);
-                }
-                c.binds(alias.clone());
-                c.imported.insert(alias.clone());
-                names.push(ImportName { name, alias });
-                if !c.eat(",") {
-                    break;
-                }
-                c.ws(true);
-            }
-            c.expect("}")?;
+            import_braced(c, &mut names)?;
         } else {
             let name = c.bound("import name")?;
             c.imported.insert(name.clone());
-            names.push(ImportName { name: "default".into(), alias: name });
+            names.push(ImportName { name: "default".into(), alias: name.clone() });
+            // R10-3 (2026-12-05, re-check 10): `import dayjs, { Dayjs } from "dayjs"` — a default and named exports in one
+            // import, as JavaScript writes it: the same import as `import { default as dayjs, Dayjs }`
+            c.ws(true);
+            if c.eat(",") {
+                c.ws(true);
+                if c.eat("{") {
+                    import_braced(c, &mut names)?;
+                } else if c.starts_with("*") {
+                    let m = regex::Regex::new(r#"^\*\s*as\s+([A-Za-z_$][\w$]*)\s*from\s*(["'][^"']*["'])"#).unwrap().captures(&c.src[c.i..]).map(|m| (m[1].to_string(), m[2].to_string()));
+                    let (nsn, from) = m.unwrap_or_else(|| ("Ns".into(), "\"…\"".into()));
+                    return c.fail(&format!("import {name}, * as …: a default and a namespace are imported apart, on two lines — `import {name} from {from}` and `import * as {nsn} from {from}` (09 MO-6d)"));
+                } else {
+                    return c.fail(&format!("import {name}, …: after a default import's name comes the record of the module's other names, `import {name}, {{ a, b }} from \"m\"`"));
+                }
+            }
         }
         c.ws(true);
         if !c.keyword("from") {
@@ -5311,7 +5342,7 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
             c.ws(true);
             let mut args = vec![];
             while !c.starts_with(")") {
-                args.push(parse_expr(c)?);
+                args.push(parse_arg(c)?);
                 c.ws(true);
                 if !c.eat(",") {
                     break;
@@ -5495,7 +5526,7 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.ws(true);
         let mut args = vec![];
         while !c.starts_with(")") {
-            args.push(parse_expr(c)?);
+            args.push(parse_arg(c)?);
             c.ws(true);
             if !c.eat(",") {
                 break;

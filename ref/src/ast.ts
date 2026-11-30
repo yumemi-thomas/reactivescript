@@ -58,7 +58,7 @@ export type Expr =
   | { k: "fn"; params: string[]; body: Expr; stmts?: Stmt[]; ptypes?: (string | undefined)[] }   // ptypes: a parameter's TypeScript type (07 §3), types only   // stmts: a statement-bodied arrow (imperative scope, 07 §5)
   | { k: "draft"; seed: Expr; body: Stmt[] }                  // ST-3: the only writes in reactive scope, to `d`
   | { k: "use"; name: string }                                 // RG-7b: the nearest provision above
-  | { k: "spread"; e: Expr }                                   // only inside an array literal
+  | { k: "spread"; e: Expr }                                   // inside an array literal, and an argument of a call or of `new` (R10-3)
   | { k: "omit"; e: Expr; keys: string[] }                      // RG-4b: an object rest, `{ a, ...rest } = e` (the parser's own; Solid's `omit`)
   | { k: "throw"; e: Expr }                                    // R-f-3: a failure; an expression in reactive scope too
   | { k: "catch"; e: Expr; name?: string; classes?: string[]; alt: Expr }

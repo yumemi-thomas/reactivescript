@@ -325,3 +325,23 @@ k = n > 0
         left: (identifier)
         right: (number))
       alternative: (number))))
+
+========================================
+A spread argument (R10-3)
+========================================
+
+m = Math.max(...xs, 0)
+
+---
+
+(program
+  (equation
+    name: (identifier)
+    value: (call_expression
+      function: (member_expression
+        object: (identifier)
+        property: (property_identifier))
+      arguments: (arguments
+        (spread_element
+          (identifier))
+        (number)))))

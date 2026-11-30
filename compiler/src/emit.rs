@@ -2196,6 +2196,17 @@ impl<'p> Gen<'p> {
     }
     /// MO-10i (2026-11-29): a read of the program's state as a whole value — a source by its name or a path below it, or a
     /// path of the props — which only a write changes. `ref/compile/emit.ts` `stateRead`.
+    /// MO-10i: what each argument of a call is lent (`lent_kind`'s letters, the runtime's `kinds`), up to a spread; a spread's
+    /// items each as the list is (R10-3, 2026-12-05: `k*`, the letter for every argument from the spread's place on).
+    /// `ref/compile/emit.ts` `callKinds`.
+    fn call_kinds(&self, args: &[Expr]) -> String {
+        let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
+        let head: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect();
+        match args.get(upto).and_then(|a| self.lent_kind.get(&(a.id())).copied()) {
+            Some(k) if k != '-' => format!("{head}{k}*"),
+            _ => head.trim_end_matches('-').to_string(),
+        }
+    }
     fn state_read(&self, e: &Expr, env: Env) -> bool {
         match &e.k {
             ExprKind::Id(n) => self.lookup(env, n).is_some_and(|b| b.kind == Kind::Src),
@@ -2547,8 +2558,7 @@ impl<'p> Gen<'p> {
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
                 }
-                let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
-                let kinds: String = if js { args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string() } else { String::new() };
+                let kinds: String = if js { self.call_kinds(args) } else { String::new() };
                 if !kinds.is_empty() {
                     return Ok(rtc("lentNew", [fx, str(fn_name(f)), str(kinds)].into_iter().chain(xs).collect()));
                 }
@@ -2707,8 +2717,7 @@ impl<'p> Gen<'p> {
                     for a in args {
                         xs.push(self.expr(a, env, &sub)?);
                     }
-                    let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
-                    let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
+                    let kinds: String = self.call_kinds(args);
                     if !kinds.is_empty() {
                         return Ok(rtc("lentOn", [ox, kx, str(if *opt { "?" } else { "" }.to_string()), str(fn_name(f)), str(kinds)].into_iter().chain(xs).collect()));
                     }
@@ -2732,8 +2741,7 @@ impl<'p> Gen<'p> {
                 }
                 // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a
                 // development build. `ref/compile/emit.ts` the same.
-                let upto = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))).unwrap_or(args.len());
-                let kinds: String = args[..upto].iter().map(|a| self.lent_kind.get(&(a.id())).copied().unwrap_or('-')).collect::<String>().trim_end_matches('-').to_string();
+                let kinds: String = self.call_kinds(args);
                 if let (false, ExprKind::Member { p, opt, .. }) = (each.is_empty(), &f.k) {
                     let ox = on.clone().expect("a receiver");
                     let at = each.find('f').unwrap_or(0);
@@ -2858,7 +2866,8 @@ impl<'p> Gen<'p> {
                 E::Un(static_op(op), Box::new(self.expr(x, env, &sub)?))
             }
             ExprKind::Draft { .. } => return fail("a draft is an equation's whole expression"),
-            ExprKind::Spread(_) => return fail("spread outside an array literal"),
+            // R10-3 (2026-12-05): an argument of a call or of `new` (an item of a list is the list's own)
+            ExprKind::Spread(x) => E::Spread(Box::new(self.expr(x, env, ctx)?)),
             ExprKind::ServerFn { .. } => undef(),
         })
     }

@@ -649,6 +649,14 @@ class Gen {
    *  lent — "s" a source's value as it is, "e" a value made from the state, "l" a list or a record written at the call
    *  around one, "d" a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`) */
   private lentKind = new Map<Expr, "s" | "d" | "e" | "l">();
+  /** MO-10i: what each argument of a call is lent (`lentKind`'s letters, the runtime's `kinds`), up to a spread; a spread's
+   *  items each as the list is (R10-3, 2026-12-05: `k*`, the letter for every argument from the spread's place on).
+   *  compiler/src/emit.rs `call_kinds`. */
+  private callKinds(args: Expr[]): string {
+    const at = args.findIndex(a => a.k === "spread"), head = args.slice(0, at < 0 ? undefined : at).map(a => this.lentKind.get(a) ?? "-").join("");
+    const k = at < 0 ? undefined : this.lentKind.get(args[at]);
+    return k ? `${head}${k}*` : head.replace(/-+$/, "");
+  }
   /** MO-10i: closures written where a JS fn hands their parameters a draft, with those positions. */
   private draftClosures = new Map<Expr, number[]>();
   /** MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name → (callee's
@@ -857,7 +865,7 @@ class Gen {
           const js = this.jsCallee(e.f, env), b = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
           if (js) e.args.forEach((a, i) => { if (b?.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, e.f.k === "id" ? e.f.name : ""); this.toJs(a); });
           const callee = this.expr(e.f, env, { ...sub, callee: true }), args = e.args.map(go);
-          const spread = e.args.findIndex(a => a.k === "spread"), kinds = js ? e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "") : "";
+          const kinds = js ? this.callKinds(e.args) : "";
           if (kinds) return `__rt.lentNew(${[callee, JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
           return `new ${callee}(${args.join(", ")})`;
         }
@@ -896,7 +904,7 @@ class Gen {
         this.raw.add(e.f);
         if (e.f.k === "member") {
           const o = arrowed(e.f.o, rawGo(e.f.o)), args = e.args.map(go);
-          const spread = e.args.findIndex(a => a.k === "spread"), kinds = lendOn === undefined ? "" : e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+          const kinds = lendOn === undefined ? "" : this.callKinds(e.args);
           if (each) return `__rt.lendEach(${[o, JSON.stringify(e.f.p), JSON.stringify(e.f.opt ? "?" : ""), JSON.stringify(this.fnName(e.args[each.indexOf("f")])), JSON.stringify(each), ...args].join(", ")})`;
           if (kinds) return `__rt.lentOn(${[o, JSON.stringify(e.f.p), JSON.stringify((e.f.opt ? "?" : "") + lendOn), JSON.stringify(e.f.o.k === "id" ? `${e.f.o.name}.${e.f.p}` : e.f.p), JSON.stringify(kinds), ...args].join(", ")})`;
           return `${o}${e.f.opt ? "?." : "."}${e.f.p}(${args.join(", ")})`;
@@ -904,13 +912,13 @@ class Gen {
         if (e.f.k === "index" && jsBy) {
           // N6-2: an item of a JavaScript list or object, called — on it (its `this`), lent what it is given
           const o = arrowed(e.f.o, rawGo(e.f.o)), key = rawGo(e.f.i), args = e.args.map(go);
-          const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+          const kinds = this.callKinds(e.args);
           if (kinds) return `__rt.lentOn(${[o, key, JSON.stringify(e.f.opt ? "?" : ""), JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
           return `${o}${e.f.opt ? "?.[" : "["}${key}](${args.join(", ")})`;
         }
         const callee = e.f.k === "id" ? this.expr(e.f, env, { ...sub, callee: true }) : arrowed(e.f, go(e.f)), args = e.args.map(go);
         // MO-10i (2026-11-30): a JS fn given what it is lent — the call is the runtime's, which checks it in a development build
-        const spread = e.args.findIndex(a => a.k === "spread"), kinds = e.args.slice(0, spread < 0 ? undefined : spread).map(a => this.lentKind.get(a) ?? "-").join("").replace(/-+$/, "");
+        const kinds = this.callKinds(e.args);
         if (kinds && e.f.k === "id") return `__rt.lent(${[callee, JSON.stringify(e.f.name), JSON.stringify(kinds), ...args].join(", ")})`;
         if (kinds && jsBy) return `__rt.lent(${[callee, JSON.stringify(this.fnName(e.f)), JSON.stringify(kinds), ...args].join(", ")})`;
         return `${callee}(${args.join(", ")})`;   // an arrow called where it is written keeps its parentheses
@@ -943,7 +951,7 @@ class Gen {
       }
       case "un": return this.asks(e, env, false) ?? `(${e.op}${/^[a-z]/.test(e.op) ? " " : ""}${arrowed(e.e, rawGo(e.e))})`;
       case "draft": throw new CompileError("a draft is an equation's whole expression");
-      case "spread": throw new CompileError("spread outside an array literal");
+      case "spread": return `...${go(e.e)}`;   // R10-3 (2026-12-05): an argument of a call or of `new` (an item of a list is the list's own)
       case "omit": return `__rt.omit(${[go(e.e), ...e.keys.map(k => J(k))].join(", ")})`;   // RG-4b: Solid's live view
     }
   }

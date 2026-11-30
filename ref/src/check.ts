@@ -692,18 +692,18 @@ type Whole = { obj?: string; first?: string; record?: boolean; ty?: string };
 /** ST-1, R10-1 (2026-12-05): WRITE_TO_NON_SOURCE for a path into a source the runtime holds whole — what does the
  *  write: a whole value written to the source (a record that begins as `null`), or a helper of JavaScript's that sets the
  *  property (an element's, an instance's: no state of the program's), its module, its `.d.ts` and its call printed whole. */
-export function wholeWriteMsg(name: string, path: (string | Expr)[], e: Expr, w: Whole): string {
-  const ptext = path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join(""), v = show(e);
+export function wholeWriteMsg(name: string, path: (string | Expr)[], e: Expr, w: Whole, text: (x: Expr) => string = show): string {
+  const ptext = path.map(p => typeof p === "string" ? `.${p}` : `[${text(p)}]`).join(""), v = text(e);
   const last = [...path].reverse().find((p): p is string => typeof p === "string") ?? "value";
   const fn = `set${last[0].toUpperCase()}${last.slice(1)}`.replace(/[^\w$]/g, "");
   const vty = e.k === "lit" ? (typeof e.v === "string" ? "string" : typeof e.v === "number" ? "number" : typeof e.v === "boolean" ? "boolean" : "any") : e.k === "tpl" ? "string" : "any";
   // (a computed key is a parameter of the helper's: `(o, k0, v) => { o.rows[k0].done = v }`)
   const keys = path.filter((p): p is Expr => typeof p !== "string"), kps = keys.map((_, i) => `k${i}`);
   let ki = 0; const jpath = path.map(p => typeof p === "string" ? `.${p}` : `[k${ki++}]`).join("");
-  const helper = `set in JavaScript — a helper in a \`.js\` module of the app's, \`export const ${fn} = (${["o", ...kps, "v"].join(", ")}) => { o${jpath} = v }\` in ./set.js, its types beside it in ./set.d.ts for TypeScript, \`export declare function ${fn}(${[`o: ${w.ty ?? "any"}`, ...kps.map(k => `${k}: any`), `v: ${vty}`].join(", ")}): void\`, imported, \`import { ${fn} } from "./set.js"\`, and the write called as \`${fn}(${[name, ...keys.map(show), v].join(", ")})\``;
+  const helper = `set in JavaScript — a helper in a \`.js\` module of the app's, \`export const ${fn} = (${["o", ...kps, "v"].join(", ")}) => { o${jpath} = v }\` in ./set.js, its types beside it in ./set.d.ts for TypeScript, \`export declare function ${fn}(${[`o: ${w.ty ?? "any"}`, ...kps.map(k => `${k}: any`), `v: ${vty}`].join(", ")}): void\`, imported, \`import { ${fn} } from "./set.js"\`, and the write called as \`${fn}(${[name, ...keys.map(text), v].join(", ")})\``;
   const names = path.every(p => typeof p === "string") ? path as string[] : undefined;
   const nest = (base: string, ks: string[]): string => ks.length ? `{ ...${base}, ${ks[0]}: ${nest(`${base}.${ks[0]}`, ks.slice(1))} }` : v;
-  const one = path.length === 1 && typeof path[0] !== "string" ? `\`${name} := ${name}.with(${show(path[0] as Expr)}, ${v})\`` : undefined;
+  const one = path.length === 1 && typeof path[0] !== "string" ? `\`${name} := ${name}.with(${text(path[0] as Expr)}, ${v})\`` : undefined;
   const whole = names ? `\`${name} := ${nest(name, names)}\`` : one;
   if (w.obj) return `${name}${ptext} := …: ${name} holds ${/^([AEIOU]|HTML|SVG|URL|RTC|IDB|MIDI)/.test(w.obj) ? "an" : "a"} ${w.obj}, which is no record and no list: the runtime keeps it whole, as a signal keeps a number (ST-1), and a path written into it is no change of ${name} — a property of an element or of a JavaScript object (a video's \`volume\`, a canvas's \`width\`, an instance's field) is no state of the program's: it is ${helper}`;
   return `${name}${ptext} := …: ${name} begins as ${w.first}, so the runtime holds it whole, as a signal (ST-1: a source is a store, written along its paths, only when its first value is a record or a list), and a path written into it is no change it can make — ${w.record ? "" : "for a record or a list, "}${whole ? `write it whole, ${whole}` : `write it whole, a new value made from it (\`${name} := …\`)`}${w.record ? "" : `; for an element or a JavaScript object, its property is ${helper}`}`;
@@ -2052,7 +2052,10 @@ class Checker {
         else if (d.declared) this.importDeclared(d, env);                                                         // MO-8: a JS module's declaration file
         else if (d.from === "") for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true });   // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
         else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5
-        for (const { name, alias } of d.names) { const s = env.vars.get(alias); if (s) { this.importSyms.add(s); if (!d.resolved && d.from !== "") { this.jsImports.add(s); s.importAs = { name, alias, from: d.from }; if (d.declared) { s.declaredIn = d.declared; s.ctorRow = (this.opts.declarations?.get(d.declared) ?? []).some(y => y.kind === "fn" && y.name === name && !!y.ctor); } } } }
+        for (const { name, alias } of d.names) { const s = env.vars.get(alias); if (s) { this.importSyms.add(s); if (!d.resolved && d.from !== "") { this.jsImports.add(s); s.importAs = { name, alias, from: d.from }; if (d.declared) { s.declaredIn = d.declared; s.ctorRow = (this.opts.declarations?.get(d.declared) ?? []).some(y => y.kind === "fn" && y.name === name && !!y.ctor); } } }
+          // R10-4 (2026-12-05, re-check 10): a method's row (`export fn default.createInstance(…)`, MO-8t) is bound as the
+          // name it is written by (`i18next.createInstance`): it is the import's too, so a message prints its way through
+          if (!d.resolved && d.from !== "") for (const [k, m] of env.vars) if (k.startsWith(`${alias}.`) && !m.importAs) { const row = name + k.slice(alias.length); m.importAs = { name: row, alias: k, from: d.from }; if (d.declared) { m.declaredIn = d.declared; m.ctorRow = (this.opts.declarations?.get(d.declared) ?? []).some(y => y.kind === "fn" && y.name === row && !!y.ctor); } } }
         continue;
       }
       if (d.k === "typedecl") { const m = /^type\s+\w+\s*=\s*([\s\S]*)$/.exec(d.text ?? ""); if (m && scalarType(m[1].trim())) this.scalarAliases.add(d.name); continue; }   // AC-1g: a local alias of a plain value
@@ -4967,8 +4970,10 @@ class Checker {
     // compute, and no row of it is `pure` (MO-10i); a row is printed in its own form, its side with it. The crate's the same
     if (s.draftArgs?.length) return ` — ${name} changes what it is given in place (its row's \`draft\` parameter, MO-10i), so it is no value to compute and no row of it is \`pure\`: call it from a handler or an action, or in a store's setter (\`setX((d) => { ${alias}(d.items) })\`)`;
     const side = s.side === "server" ? "server " : s.side === "client" ? "client " : "";
-    const imp = name === "default" ? `import pure ${alias} from ${JSON.stringify(from)}` : name === alias ? `import pure { ${name} } from ${JSON.stringify(from)}` : `import pure { ${name} as ${alias} } from ${JSON.stringify(from)}`;
-    const atImport = name === "default" ? `\`${imp}\`, in place of its import` : `\`${imp}\`, with ${alias} taken out of the import that names it`;
+    // R10-4: a method's row is pure at the import of its object (`import pure i18next from "i18next"`)
+    const oName = name.split(".")[0], oAlias = alias.split(".")[0];
+    const imp = oName === "default" ? `import pure ${oAlias} from ${JSON.stringify(from)}` : oName === oAlias ? `import pure { ${oName} } from ${JSON.stringify(from)}` : `import pure { ${oName} as ${oAlias} } from ${JSON.stringify(from)}`;
+    const atImport = oName === "default" ? `\`${imp}\`, in place of its import` : `\`${imp}\`, with ${oAlias} taken out of the import that names it`;
     const bound = this.boundCalls.get(call);
     if (s.generated !== undefined) {
       const g = s.generated;
@@ -5220,6 +5225,7 @@ class Checker {
           if (s?.kind === "action") e.args.forEach((a, i) => this.argsGiven(s, i).push({ e: a, env }));   // R-io-3f
           this.markCallbacks(e.args, s?.cbs);
           if (ctx.scope === "reactive") this.jsGiven(e, s, env);   // B3
+          this.spreadArgs(e, s, env);   // AC-1f, R10-3
           if (s?.kind === "action" && s.arity !== undefined && (e.args.length > s.arity || e.args.length < (s.arityMin ?? s.arity))) this.err("ARGUMENT_COUNT", "AC-1f", `${e.f.name} takes ${s.arityMin !== undefined ? `${s.arityMin} to ${s.arity} arguments` : s.arity === 0 ? "no arguments" : s.arity === 1 ? "1 argument" : `${s.arity} arguments`} and is called with ${e.args.length}: an action's parameters are its whole input — pass each one, and nothing it does not declare`);
           this.model.call(s);
           if (s && (s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) && s.foreign !== "comp") this.unplaced(e, env, s);   // MO-11s, MO-11u
@@ -5389,7 +5395,7 @@ class Checker {
             target = this.resolve(s.target.name, env, ctx);
             if (!target && (lang(env, s.target.name) === "fn" || lang(env, s.target.name) === "log")) this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is a function of the language: only sources are written — declare a source of another name, \`source ${s.target.name}2 := …\``);   // ref/mutants F11: the compilers refused it (`len is not a source`), the checker said nothing
             { const whole = target && s.target.path.length ? this.heldWhole(target) : undefined;   // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
-              if (whole) { this.err("WRITE_TO_NON_SOURCE", "ST-1", wholeWriteMsg(s.target.name, s.target.path, s.e, whole)); s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break; } }
+              if (whole) { this.err("WRITE_TO_NON_SOURCE", "ST-1", wholeWriteMsg(s.target.name, s.target.path, s.e, whole, x => this.srcOf(x))); s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break; } }
             if (target?.kind === "source") { let ws = this.srcWrites.get(target); if (!ws) this.srcWrites.set(target, (ws = [])); ws.push({ path: s.target.path, e: s.e, env, line: this.line }); }   // R-io-3f
             if (ctx.inAction && s.k === "write" && target?.kind === "source") this.actionWritten.add(target);   // R-11: an action holds its writes until its body returns
             if (target?.jsDraft && s.k === "write" && s.target.path.length) {                  // MO-10i: a path of a library's draft: the library's write, not a source's
@@ -5494,6 +5500,30 @@ class Checker {
    *  `source x := e`, its first value is no record and no list — `null`, a number, a string, `new C(…)` — which is what the
    *  runtime decides it by (`plainData`, ST-1). `undefined` where neither says so: a call's answer, a name's value, a
    *  record or a list. */
+  /** AC-1f, R10-3 (2026-12-05, re-check 10): a spread argument (`Math.max(...xs)`, `new SortAll(...lists)`) gives as many
+   *  arguments as its list holds, at places the checker does not see. It is taken where nothing is checked place by place —
+   *  a built-in, a JavaScript function or method, a class a JavaScript import gives, a closure — and what JavaScript is
+   *  given is lent item by item (the runtime's `k*`); it is refused where a place has a rule of its own: a fn of the language
+   *  (its parameters are its own), an action (its arguments are counted), a server function, a function of the language,
+   *  a call that makes something where it is written (RG-6), and a row whose parameters from the spread's place on carry a
+   *  word (a callback, `ref`, `draft`). */
+  private spreadArgs(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
+    const at = e.args.findIndex(a => a.k === "spread"); if (at < 0) return;
+    const name = e.f.k === "id" ? e.f.name : show(e.f);
+    const why = s?.kind === "fn" && s.fnDecl ? `${name} is a fn of the language, whose parameters are its own`
+      : s?.kind === "action" ? `${name} is an action, whose arguments are counted`
+      : s?.kind === "server" ? `${name} is a server function, whose arguments are sent one by one`
+      : !s && e.f.k === "id" && lang(env, e.f.name) ? `${name} is a function of the language`
+      : s?.instantiating ? `${name}(…) makes something where it is called (RG-6), and its row says how each argument is given`
+      : s && ((s.params ?? []).some((p, i) => i >= at && p.ref) || (s.cbs ?? []).some((c, i) => i >= at && !!c) || (s.draftArgs ?? []).some(i => i >= at)) ? `${name}'s row gives a parameter from the spread's place on a word of its own (a callback, \`ref\`, \`draft\`), which is checked argument by argument`
+      : undefined;
+    if (!why) return;
+    const lead = e.args.slice(0, at).map(a => this.srcOf(a)), list = this.srcOf((e.args[at] as Extract<Expr, { k: "spread" }>).e);
+    this.err("ARGUMENT_COUNT", "AC-1f", `${e.make ? "new " : ""}${name}(${at ? "…, " : ""}...${list}): a spread gives as many arguments as the list holds, at places this call cannot check — ${why}: write the arguments out, \`${e.make ? "new " : ""}${name}(${[...lead, `${list}[0]`, `${list}[1]`].join(", ")})\`, or give the list itself to a parameter that takes one`);
+  }
+  /** The text an expression is written as, in the module's source (`show` where it has no place there): what a message prints
+   *  to be pasted. */
+  srcOf(x: Expr): string { const sp = spanOf(x); return sp && this.src ? this.src.slice(sp[0], sp[1]) : show(x); }
   heldWhole(t: Sym): Whole | undefined {
     if (t.kind !== "source" || t.jsDraft || t.imported || !t.made) return undefined;
     const { e, ty, env } = t.made;

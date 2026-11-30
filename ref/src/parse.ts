@@ -1104,6 +1104,9 @@ function parseDestructuringDecl(c: Cursor): Decl[] {
 /** One declaration, or the several a destructuring declares. */
 function parseDecls1(c: Cursor): Decl[] { c.ws(); return destructuringAhead(c) ? parseDestructuringDecl(c) : [parseDecl(c)]; }
 
+/** An argument of a call or of `new`: an expression, or a spread of one (R10-3, 2026-12-05: `Math.max(...xs)`, `new
+ *  SortAll(...lists)`; which calls take one is the checker's, AC-1f). */
+function parseArg(c: Cursor): Expr { const s0 = c.i; if (c.eat("...")) { c.ws(); return ex(s0, { k: "spread", e: parseExpr(c) }, c); } return parseExpr(c); }
 function parseDecl(c: Cursor): Decl { c.ws(); const start = c.i; return ex(start, parseDeclAt(c), c); }
 function parseDeclAt(c: Cursor): Decl {
   c.ws();
@@ -1140,8 +1143,17 @@ function parseDeclAt(c: Cursor): Decl {
         c.fail(`import * as ${ns}: a namespace names a module's components and types, applied as <${cap}.Item> and written ${cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, \`import { ${used.length ? used.join(", ") : "…"} } from "${from}"\` (\`import pure { … }\` for what only computes: the word is said name by name, 09 MO-6d)`); }
       c.binds(ns); c.imported.add(ns);
     }
-    else if (c.eat("{")) { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.bound("alias"); c.ws(); } c.binds(alias); names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); }
-    else { const name = c.bound("import name"); names.push({ name: "default", alias: name }); c.imported.add(name); }
+    const braced = () => { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.bound("alias"); c.ws(); } c.binds(alias); names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); };
+    if (ns === undefined && c.eat("{")) braced();
+    else if (ns === undefined) {
+      const name = c.bound("import name"); names.push({ name: "default", alias: name }); c.imported.add(name);
+      // R10-3 (2026-12-05, re-check 10): `import dayjs, { Dayjs } from "dayjs"` — a default and named exports in one
+      // import, as JavaScript writes it: the same import as `import { default as dayjs, Dayjs }`
+      c.ws(); if (c.eat(",")) { c.ws();
+        if (c.eat("{")) braced();
+        else if (c.startsWith("*")) { const rest = /^\*\s*as\s+([A-Za-z_$][\w$]*)\s*from\s*(["'][^"']*["'])/.exec(c.src.slice(c.i)); c.fail(`import ${name}, * as …: a default and a namespace are imported apart, on two lines — \`import ${name} from ${rest?.[2] ?? '"…"'}\` and \`import * as ${rest?.[1] ?? "Ns"} from ${rest?.[2] ?? '"…"'}\` (09 MO-6d)`); }
+        else c.fail(`import ${name}, …: after a default import's name comes the record of the module's other names, \`import ${name}, { a, b } from "m"\``); }
+    }
     c.ws(); if (!c.keyword("from")) c.fail("from"); c.ws();
     const from = parsePrimary(c); if (from.k !== "lit" || typeof from.v !== "string") c.fail("module path");
     const save = c.i; c.ws(false);
@@ -1915,7 +1927,7 @@ function parsePostfix(c: Cursor): Expr {
     else if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = ex(start, { k: "index", o: e, i }, c); }
     else if (c.peek() === "(") {
       c.i++; c.ws(); const args: Expr[] = [];
-      while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+      while (!c.startsWith(")")) { args.push(parseArg(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
       c.expect(")"); e = ex(start, { k: "call", f: e, args, ...(targs ? { targs } : {}) }, c); targs = undefined;
     } else if (/^[ \t]*`/.test(c.src.slice(c.i))) { c.ws(false); c.fail(TAGGED); }   // the fourth review's N4-7: read as two statements, it was mis-compiled
     else return e;
@@ -1973,7 +1985,7 @@ function parsePrimary(c: Cursor): Expr {
     if (c.startsWith(".")) c.fail(`\`new ${name}.…\`: \`new\` makes a built-in .rx binds by its own name (\`new Date(…)\`, 10 SV-7a); a member of a namespace (\`Intl.NumberFormat\`) is made in a JavaScript module the program imports, or the value's own method does it (\`n.toLocaleString(…)\`)`);
     if (!c.startsWith("(")) c.fail(`\`new ${name}\` is written with its arguments, \`new ${name}(…)\` (10 SV-7a)`);
     c.i++; c.ws(); const args: Expr[] = [];
-    while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    while (!c.startsWith(")")) { args.push(parseArg(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
     c.expect(")"); return ex(start, { k: "call", f, args, make: true }, c);
   }
   if (c.eat("[")) {
