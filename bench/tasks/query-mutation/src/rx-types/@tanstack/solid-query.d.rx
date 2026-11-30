@@ -2,12 +2,13 @@
 // @tanstack/solid-query 6 (Solid 2.0): the words its types cannot show, over the declaration drafted from them (09 MO-8y)
 // — the client's context, its provider and the hooks that read it where they are called; the query's `data`, which
 // waits for the first answer and throws the query's error where it is read (09 MO-10m); and the two functions the app
-// calls that do something (MO-10b): each is called from a handler. The mutation's callbacks need no word: the draft
-// types `onSuccess` as a function that answers nothing, which is a handler (MO-10g). `useMutation` reads the client when
+// calls that do something (MO-10b): each is called from a handler. The mutation's `onSuccess` is a handler: TanStack
+// calls it when the mutation settles, and the draft cannot prove it (a field carries its word as a parameter does, and
+// one with none is a function the library may call while it computes: MO-10g, 2026-12-02). `useMutation` reads the client when
 // it first runs, not where it is called (rx-verify: with no provider the call neither throws nor warns), so its row says
 // no `uses`. Every type is the package's own.
 export context queryClient
 extend component QueryClientProvider provides(queryClient)
 extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
 extend fn useQueryClient: { invalidateQueries: io } uses(queryClient)
-extend fn useMutation: { mutate: io }
+extend fn useMutation(options: { onSuccess: handler }): { mutate: io }

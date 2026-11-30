@@ -1443,6 +1443,7 @@ function parseExprNoCatch(c: Cursor): Expr {
   const cond = parseCoalesce(c);
   c.ws(false);
   if (c.startsWith(":=")) c.fail("W-2: write in reactive scope (no statement position)");   // U: the grammar has no position for a write here
+  ternaryContinues(c);
   if (c.peek() === "?" && c.peek(1) !== ".") {                         // E-11: `c ? a : b`, TS verbatim (ruled 2026-10-22: the only spelling)
     c.i++; c.ws(); const t = parseExprNoCatch(c); c.ws(); c.expect(":"); c.ws(); const f = parseExprNoCatch(c);
     return ex(spanOf(cond)?.[0] ?? start, { k: "if", c: cond, t, f }, c);
@@ -1861,6 +1862,13 @@ function typeArgsAt(s: string, i: number): { text: string; end: number } | null 
 function chainContinues(c: Cursor) {
   const save = c.i; c.ws();
   const on = c.src.slice(save, c.i).includes("\n") && ((c.peek() === "." && /^[A-Za-z_$]/.test(c.peek(1))) || (c.startsWith("?.") && !/[0-9]/.test(c.peek(2))));
+  if (!on) c.i = save;
+}
+/** 07 §3 (2026-12-02, the seventh review's b02): a choice may go on on the next line, a line that begins with `?` (not
+ *  `?.`, `??`): Prettier's layout of a long one (`cond\n  ? a\n  : b`). No line of .rx could begin so before. */
+function ternaryContinues(c: Cursor) {
+  const save = c.i; c.ws();
+  const on = c.src.slice(save, c.i).includes("\n") && c.peek() === "?" && c.peek(1) !== "." && c.peek(1) !== "?";
   if (!on) c.i = save;
 }
 /** 07 §3 (2026-11-30, the fourth review's N4-7): `pick` and a template right after it, on its line, were read as two

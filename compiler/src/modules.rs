@@ -22,6 +22,8 @@ pub struct ModuleSet {
     pub declaration_uses: Vec<DeclarationUse>,
     /// MO-8y: a project's declaration read over a generated draft — from which of its rows on they are the draft's
     pub drafted: HashMap<String, usize>,
+    /// MO-8y: a project's declaration read over another — the exports it has an `extend` row of
+    pub extended: HashMap<String, Vec<String>>,
     /// SV-5a: each declaration's identity, the same in every checkout and on every machine (`package_relative`): after
     /// the nearest named package's name (`shop/src/err.d.rx`), else its path below the project root (`err.d.rx`)
     pub declaration_ids: HashMap<String, String>,
@@ -199,6 +201,7 @@ struct Loader<'r> {
     declarations: IndexMap<String, Vec<JsDecl>>,
     declaration_uses: Vec<DeclarationUse>,
     drafted: HashMap<String, usize>,
+    extended: HashMap<String, Vec<String>>,
     /// MO-8y: the declaration each project's declaration is read over
     below: HashMap<String, String>,
     declaration_ids: HashMap<String, String>,
@@ -569,6 +572,7 @@ impl Loader<'_> {
                             if drafted {
                                 self.drafted.insert(dts.clone(), read_over.own);
                             }
+                            self.extended.insert(dts.clone(), read_over.extended.clone());
                             self.below.insert(dts.clone(), base);
                         }
                         context_sources(&dts, &mut ds, &*self.read);
@@ -1130,9 +1134,9 @@ pub fn given_on(set: &mut ModuleSet) {
     }
 }
 fn load_program(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, conformance: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], drafted: HashMap::new(), below: HashMap::new(), declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![], strict_errors: HashMap::new() };
+    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], drafted: HashMap::new(), extended: HashMap::new(), below: HashMap::new(), declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), printed: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![], strict_errors: HashMap::new() };
     l.visit(entry, &[])?;
-    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, drafted: l.drafted, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, strict_errors: l.strict_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
+    let mut set = ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, drafted: l.drafted, extended: l.extended, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors, strict_errors: l.strict_errors, host: None, through: HashSet::new(), under: HashSet::new(), hosted: HashSet::new(), placed: HashSet::new(), conformance };
     given_on(&mut set); // L2/B4
     Ok(set)
 }

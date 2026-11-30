@@ -4933,6 +4933,7 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
     if c.starts_with(":=") {
         return c.fail("W-2: write in reactive scope (no statement position)");
     }
+    ternary_continues(c);
     if c.peek() == '?' && c.peek_at(1) != '.' {
         c.bump();
         c.ws(true);
@@ -5258,6 +5259,16 @@ fn chain_continues(c: &mut Cursor) {
     let r = c.rest();
     let next = |n: usize| r[n..].chars().next().unwrap_or('\0');
     let on = c.src[save..c.i].contains('\n') && ((r.starts_with('.') && (next(1).is_ascii_alphabetic() || next(1) == '_' || next(1) == '$')) || (r.starts_with("?.") && !next(2).is_ascii_digit()));
+    if !on {
+        c.i = save;
+    }
+}
+/// 07 §3 (2026-12-02, the seventh review's b02): a choice may go on on the next line, a line that begins with `?` (not
+/// `?.`, `??`): Prettier's layout of a long one (`cond\n  ? a\n  : b`). No line of .rx could begin so before.
+fn ternary_continues(c: &mut Cursor) {
+    let save = c.i;
+    c.ws(true);
+    let on = c.src[save..c.i].contains('\n') && c.peek() == '?' && c.peek_at(1) != '.' && c.peek_at(1) != '?';
     if !on {
         c.i = save;
     }

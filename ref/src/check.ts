@@ -385,6 +385,7 @@ type Sym = {
   needs?: string[];                    // MO-12b: the JS contexts a declared hook reads (keys) — a use at each call
   gives?: string[];                    // MO-12c: the JS contexts a declared factory's component provides to what it renders
   generated?: string;                  // MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
+  extended?: string;                   // MO-8y (N7-1): a JS fn whose row a project's declaration of its package extends: the package's specifier — a word the row lacks is added in that `extend` row
   rowParams?: [string, string | undefined][];
   noRow?: boolean;                     // N5-6 (2026-12-01): a name the package's draft has no row for — the package is declared, the name is not   // C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the way-through hint prints the one to mark)
   makes?: boolean;                     // MO-8l: …whose row says itself that a call makes something
@@ -565,19 +566,44 @@ type EffRead = { via: string; paths: string[][]; eq?: boolean };
 type EffWrite = { t: Sym; st: Stmt; how: string; path: string[]; konst?: string; refresh?: boolean; /** N5-5: the platform's call that delivered it in a microtask (a promise's reaction, `queueMicrotask`, a MutationObserver's) */ micro?: string; /** made by the apply's cleanup (what it answers, run before the next run) or by what `onSettled`/`onFlush`, a microtask, are given (run after it, in the same flush): a constant written there rests */ cleanup?: true; /** N4-4: the import whose callback the run counted as called, no declaration saying it runs later (the message's way through) */ given?: Given };
 /** C-3 (2026-11-30, the fourth review's N4-4): a JS fn of an import that was given a function the run then counted as
  *  called — the first on the way to the write — and what its import is. */
-type Given = { name: string; s: Sym; i: number };
+type Given = { name: string; s: Sym; i: number; /** N7-1: the field of an options record written at the call */ field?: string };
 /** C-3 (2026-11-30, the fourth review's N4-4): the way through, where the loop was counted through a callback given to a
  *  JS fn that no declaration says calls it later — the word, and where it is written for this import. The crate's
  *  `later_hint`. */
 function laterHint(g: Given): string {
-  const { name: n, s, i } = g, own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
+  const { name: n, s, i, field } = g, what = field !== undefined ? "that field" : "that parameter", own = " — JavaScript's own timers, listeners and observers are the language's built-ins, whose callbacks are known to run later (`setTimeout`, `requestAnimationFrame`, `el.addEventListener`, `new IntersectionObserver`: 10 SV-7a)";
   // (2026-12-01, the fifth review's N5-3, N5-5) a microtask is not "later": what follows an `await`, a promise's reaction and
   // queueMicrotask run before the page renders again; and the row offered is the parameter as the declaration writes it
-  const head = `. If ${n}(…) calls it in a later task — a timer, a listener, a frame; not in a promise's reaction or after an \`await\`, which run before the page renders again — that parameter is \`handler\` (09 MO-10g)`;
-  const p = s.rowParams?.[i];
-  if (s.undeclared !== undefined) { const local = s.undeclared.startsWith("."), out = local ? `${s.undeclared.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${s.undeclared}.d.rx`; return `${head}: ${s.undeclared} has no declaration — \`npx rx-declare ${s.undeclared} --out ${out}\` proves the word from the code (09 MO-8v); where it cannot, mark that parameter in the row it writes${own}`; }
-  if (s.generated !== undefined) return `${head}, which the draft of ${s.generated} could not prove: say so over the draft, in rx-types/${s.generated}.d.rx, \`extend fn ${n}(${p?.[0] ?? "…"}: handler)\` (09 MO-8y)${own}`;
-  return `${head}: its declaration says so${p?.[1] !== undefined ? `, \`${p[0]}: handler ${p[1]}\` in ${n}'s row` : ", the parameter written `handler`"}${own}`;
+  const head = `. If ${n}(…) calls it in a later task — a timer, a listener, a frame; not in a promise's reaction or after an \`await\`, which run before the page renders again — ${what} is \`handler\` (09 MO-10g)`;
+  return `${head}${handlerSpelling(n, s, i, field)}${own}`;
+}
+/** MO-10g: where the word `handler` is written for a parameter of a declared fn, or for a field of its options record
+ *  (N7-1): the row a person wrote, an `extend` row over a draft, or the command that drafts a declaration. The crate's
+ *  `handler_spelling`. */
+function handlerSpelling(n: string, s: Sym, i: number, field: string | undefined): string {
+  const what = field !== undefined ? "that field" : "that parameter", p = s.rowParams?.[i];
+  if (s.undeclared !== undefined) { const local = s.undeclared.startsWith("."), out = local ? `${s.undeclared.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${s.undeclared}.d.rx`; return `: ${s.undeclared} has no declaration — \`npx rx-declare ${s.undeclared} --out ${out}\` proves the word from the code (09 MO-8v); where it cannot, mark ${what} in the row it writes`; }
+  if (s.extended !== undefined) return `: say so in its \`extend\` row, in rx-types/${s.extended}.d.rx — \`(${p?.[0] ?? "…"}: ${field !== undefined ? `{ ${field}: handler }` : "handler"})\` after \`extend fn ${n}\` (09 MO-8y)`;   // (the row states no type: the word goes there)
+  if (s.generated !== undefined) return `, which the draft of ${s.generated} could not prove: say so over the draft, in rx-types/${s.generated}.d.rx, \`extend fn ${n}(${p?.[0] ?? "…"}: ${field !== undefined ? `{ ${field}: handler }` : "handler"})\` (09 MO-8y)`;
+  if (field !== undefined) { const ft = p?.[1] !== undefined ? fieldTy(p[1], field) : undefined; return `: its declaration says so, ${ft !== undefined ? `\`${field}: handler ${ft}\` in the record of ${n}'s row` : `the field \`${field}\` written \`handler\` in ${n}'s row`}`; }
+  return `: its declaration says so${p?.[1] !== undefined ? `, \`${p[0]}: handler ${p[1]}\` in ${n}'s row` : `, ${what} written \`handler\``}`;
+}
+/** N7-3 (2026-12-02, the seventh review's b06): the spelling that works for a statement closure written where the component
+ *  computes and called later, from an event (a library's listener, d3's `.on("zoom", …)`): an action of the component, given
+ *  by name — with the closure's own parameters, under a name nothing in scope has. The crate's `action_spelling`. */
+function actionSpelling(params: string[], ptypes: (string | undefined)[] | undefined, env: Env): string {
+  let name = "handle"; for (let k = 2; env.lookup(name) || lang(env, name); k++) name = `handle${k}`;
+  const ps = params.map((p, i) => ptypes?.[i] !== undefined ? `${p}: ${ptypes[i]}` : p);
+  return `. Where it runs later — called from an event, as a listener a library adds — it is an action of the component, given by name: \`action ${name}(${ps.join(", ")}) { … }\`, with this closure's statements as its body, declared in the component, and \`${name}\` written where the closure is`;
+}
+/** N7-1: the type a record type, as a row writes it, gives a field (`{ onChange: (v: number) => void }` at `onChange`). The
+ *  crate's `field_ty`. */
+function fieldTy(t: string, k: string): string | undefined {
+  for (const seg0 of splitTop(t, "&")) {
+    const seg = seg0.trim(); if (!(seg.length >= 2 && seg.startsWith("{") && seg.endsWith("}"))) continue;
+    for (const f of members(seg.slice(1, -1))) { const at = f.indexOf(":"); if (at >= 0 && !f.slice(0, at).includes("(") && fieldName(f.slice(0, at)) === k) return f.slice(at + 1).trim(); }
+  }
+  return undefined;
 }
 /** W-1a (2026-11-30, the fourth review's N4-6): what a `try` body may throw to its `catch` — each `throw`'s value in it,
  *  and in what it nests (a nested `try`'s body only where nothing catches there). `throw todos[0]` then `catch (e) {
@@ -1100,7 +1126,7 @@ export type ModSig = { file: string; exports: Map<string, ExportSig>; hosted?: H
 export type Reexport = { from: string; names: { name: string; alias: string }[] };   // MO-11u: hosted, the calls of `renders(H)` fns that were given components; hosts, the applications of such an H the module itself roots (its mounted view, a root of a library's own)
 /** MO-10f, MO-8y: what every object has, which may answer the object itself — no field of a result whose type is named, not written out. */
 const OBJECT_MEMBERS = new Set(["valueOf", "toJSON", "toString", "toLocaleString", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__proto__"]);
-type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; drafted?: Map<string, number>; spa?: boolean; whole?: boolean; hosted?: boolean; dependency?: boolean; through?: Set<string>; placed?: Set<string>; under?: Set<string>; conformance?: boolean; /** what the module's types stand for, its own and what it imports from `.rx` */ types?: Types };   // placed, under: MO-14h — the components a host's view places (`module#Name`), and the JS components its declaration says the host renders through: a component given to a fn that `renders(H)`, H among them, is checked where the view places it   // through: MO-14f, in a host's view — the JS components the host renders through (`declaration#Name`)   // dependency: MO-1c, the module is not the program's entry: its default component is a component like any other, mounted by no one   // hosted: MO-14d, a JS host renders the module's components: its default component is no mounted view   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
+type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; drafted?: Map<string, number>; /** MO-8y: a project's declaration read over another — the exports it has an `extend` row of */ extended?: Map<string, string[]>; spa?: boolean; whole?: boolean; hosted?: boolean; dependency?: boolean; through?: Set<string>; placed?: Set<string>; under?: Set<string>; conformance?: boolean; /** what the module's types stand for, its own and what it imports from `.rx` */ types?: Types };   // placed, under: MO-14h — the components a host's view places (`module#Name`), and the JS components its declaration says the host renders through: a component given to a fn that `renders(H)`, H among them, is checked where the view places it   // through: MO-14f, in a host's view — the JS components the host renders through (`declaration#Name`)   // dependency: MO-1c, the module is not the program's entry: its default component is a component like any other, mounted by no one   // hosted: MO-14d, a JS host renders the module's components: its default component is no mounted view   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
 
 export function check(p: Program, opts: Opts = {}): Diagnostic[] { const c = new Checker(opts); c.run(p); return [...c.diags, ...judgeHosted([c.signature(p)], [], !!opts.spa)]; }
 export function checkWithSignature(p: Program, opts: Opts = {}): { diags: Diagnostic[]; advice: Diagnostic[]; sig: ModSig; model: Model; peeks: PeekFacts } { const c = new Checker(opts); c.run(p); return { diags: c.diags, advice: c.advice, sig: c.signature(p), model: c.model.build(opts.file ?? "main.rx"), peeks: c.peekFacts(p) }; }
@@ -1110,7 +1136,7 @@ export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: 
   const models = new Map<string, Model>();                              // CP-6: each module's resolved model
   const hostSigs: ModSig[] = [];   // MO-11u: the modules of a host's view (MO-14), judged with this program
   const facts: [string, PeekFacts][] = []; const advice: Diagnostic[] = [];   // advice: 99, the advisory rows — about a correct program, never an error
-  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, drafted: set.drafted, spa, whole, hosted: !!set.hosted?.has(path), dependency: path !== set.entry, through: set.through, placed: set.placed, under: set.under, conformance: set.conformance, types: typesOf(set, path) }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
+  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, drafted: set.drafted, extended: set.extended, spa, whole, hosted: !!set.hosted?.has(path), dependency: path !== set.entry, through: set.through, placed: set.placed, under: set.under, conformance: set.conformance, types: typesOf(set, path) }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
   // MO-14d: a module the host's declaration imports is one a JS host renders (CP-4d), whatever the build found
   if (whole) { const all = [...new Set([...hosts, ...(set.hosted ?? [])])]; diags.push(...resolvePeeks(facts, set, all)); diags.push(...hostExports(sigs, all, spa, set.placed)); }
   if (set.host) {   // MO-14c: the host's view, checked as a program of its own; what it says is the declaration's
@@ -2080,11 +2106,12 @@ class Checker {
       // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is above everything it renders
       const rendersIn = (): Pick<Sym, "rendersIn"> => { if (x.kind !== "fn" || x.renders === undefined) return {}; const h = decls.find(y => y.kind === "comp" && y.name === x.renders); return { rendersIn: { key: `${d.declared}#${x.renders}`, name: x.renders, credit: h?.kind === "comp" ? [...new Set([...jsKeys(h.uses), ...jsKeys(h.provides)])] : [] } }; };
       rowOf(x);
+      const extended = generated === undefined && this.opts.extended?.get(d.declared!)?.includes(name) ? d.from : undefined;   // MO-8y (N7-1): the row a project's declaration extends
       const pure = x.pure || stated;
       if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
-      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
+      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(extended ? { extended } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(extended ? { extended } : {}), ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
@@ -2826,7 +2853,12 @@ class Checker {
             if (w && w !== "settles" && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) val(f.spread, scope, locals, now); else val(f.v, scope, locals, w.includes(f.key) ? { ...now, lazy: true } : now); } return; }
             // a function given to a JS fn no declaration says calls it later counts as called (default-deny): the import is
             // what the message names as the way through (N4-4)
-            const g = at.given ?? (e.f.k === "id" && (x.k === "fn" || x.k === "id") && !locals.has(e.f.name) ? (s => s?.kind === "import" && !s.standin ? { name: (e.f as { name: string }).name, s, i } : undefined)(scope.lookup(e.f.name)) : undefined);
+            const imp = e.f.k === "id" && !locals.has(e.f.name) ? (s => s?.kind === "import" && !s.standin ? s : undefined)(scope.lookup(e.f.name)) : undefined, fname = (e.f as { name: string }).name;
+            // N7-1 (2026-12-02): a callback in a field of an options record written at the call carries the field's word as a
+            // parameter does, and none counts it in the run: the field is named, and the word that would say it is later is
+            // offered for that field
+            if (imp && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) { val(f.spread, scope, locals, now); continue; } const named = f.v.k === "fn" || f.v.k === "id"; val(f.v, scope, locals, { st: at.st, how: named ? via(at.how, `what ${show(e.f)}(…) is given at \`${f.key}\``) : at.how, cleanup: at.cleanup, given: at.given ?? (named ? { name: fname, s: imp, i, field: f.key } : undefined), micro: at.micro }); } return; }
+            const g = at.given ?? (imp && (x.k === "fn" || x.k === "id") ? { name: fname, s: imp, i } : undefined);
             val(x, scope, locals, { st: at.st, how: x.k === "fn" || x.k === "id" ? via(at.how, `what ${show(e.f)}(…) is given`) : at.how, cleanup: at.cleanup, given: g, micro: at.micro });
           });
           return;
@@ -4660,10 +4692,13 @@ class Checker {
    *  goes. Given anywhere else — a plain attribute or prop, a spread's field that is none, a JavaScript argument its
    *  declaration does not mark `handler` — it is the closure of reactive scope SC-3 refuses, as one written there is. `ok`:
    *  the paths of the value that may hold one. A closure written there itself is SC-3's own. */
-  private closureGiven(e: Expr, env: Env, ok: (path: string) => boolean, where: string) {
+  private closureGiven(e: Expr, env: Env, ok: (path: string) => boolean, where: string, word?: { name: string; s: Sym; i: number }) {
     if (e.k === "fn") return;
     const p = [...this.actionParts(e, env, true)].find(p => !ok(p)); if (p === undefined) return;
-    this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(e)} holds a statement closure${p === "" ? "" : ` (\`${p}\`)`}, given ${where}: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken — an \`on…\` attribute or prop, \`ref\`, a parameter declared \`handler\``);
+    // N7-1 (2026-12-02): the word that says it runs later, for the parameter or the options' field that holds it (a record
+    // in the record: no row word reaches it)
+    const more = word && !p.includes(".") ? `. If ${word.name}(…) calls it only later, from an event — a timer, a listener; not while it computes — ${p === "" ? "that parameter" : "that field"} is \`handler\` (09 MO-10g)${handlerSpelling(word.name, word.s, word.i, p === "" ? undefined : p)}` : "";
+    this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(e)} holds a statement closure${p === "" ? "" : ` (\`${p}\`)`}, given ${where}: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken — an \`on…\` attribute or prop, \`ref\`, a parameter declared \`handler\`${more}`);
   }
   /** MO-10g (2026-11-29): an action — or what holds one: a record of actions, a handler prop handed on — given to a JS
    *  component's prop its declaration types a function without `handler`. The library may call it while it computes, and
@@ -4681,7 +4716,7 @@ class Checker {
     e.args.forEach((a, i) => {
       const c = s.cbs?.[i]; if (c?.[0]) return;
       const ok = (p: string) => p !== "" && !!c?.[1].includes(p.split(".")[0]);
-      this.closureGiven(a, env, ok, `to ${name}(…), JavaScript that may call it while it computes`);
+      this.closureGiven(a, env, ok, `to ${name}(…), JavaScript that may call it while it computes`, { name, s, i });
       // MO-10g (2026-11-29): an action there too, as at a JS component's prop — one mistake, one answer (the second review's
       // N6: a closure was refused where the same callback given as an action was accepted)
       // …where the row types the position as a function the library computes with: a record of handlers handed on to
@@ -4692,7 +4727,7 @@ class Checker {
         const closures = this.actionParts(a, env, true);   // (a statement closure there is said above, once)
         const pure = (p: string) => p === "" ? pureAt[0] : pureAt[1].includes(p.split(".")[0]);
         const p = [...this.actionParts(a, env, false)].find(p => pure(p) && !closures.has(p));
-        if (p !== undefined) this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(a)} holds an action${p === "" ? "" : ` (\`${p}\`)`}, given to ${name}(…), JavaScript that may call it while it computes: an action called in an owned scope is refused as a write there is (Solid's ACTION_CALLED_IN_OWNED_SCOPE) — it goes where a handler is taken: a parameter its declaration marks \`handler\`, or a field of its options typed to answer nothing (MO-10g)`);
+        if (p !== undefined) this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(a)} holds an action${p === "" ? "" : ` (\`${p}\`)`}, given to ${name}(…), JavaScript that may call it while it computes: an action called in an owned scope is refused as a write there is (Solid's ACTION_CALLED_IN_OWNED_SCOPE) — it goes where a handler is taken: a parameter or a field of its options that its declaration marks \`handler\` (MO-10g)${p.includes(".") ? "" : handlerSpelling(name, s, i, p === "" ? undefined : p.split(".")[0])}`);
       }
     });
   }
@@ -4974,7 +5009,7 @@ class Checker {
         { const it = this.itemOf.get(e); const p = it && e.params[it.k]; if (it && p !== undefined) inner.vars.get(p)!.itemSrc = { e: it.e, env: it.env };   // W2: it holds what an item of the list holds (read once every write is known)
           const h = this.handedOf.get(e); if (h) e.params.forEach((q, j) => { if (!(it && j === it.k) && (h.only === undefined || h.only === j)) inner.vars.get(q)!.mayGet = h.srcs; }); }   // W2: an item of what a calling method runs over
         if (e.stmts) {
-          if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", this.jsProp?.e === e ? `a statement-bodied closure given ${this.jsProp.tail}` : "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"); return; }
+          if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", this.jsProp?.e === e ? `a statement-bodied closure given ${this.jsProp.tail}` : `a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)${actionSpelling(e.params, e.ptypes, env)}`); return; }
           const why = ctx.server ? null : inferredAction(e.stmts);                          // AC-1b: an arrow that guesses, or writes and awaits, is an action
           this.stmts(e.stmts, inner, { scope: "imperative", server: ctx.server, inAction: !!why });
           if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at });
@@ -6301,9 +6336,10 @@ function tyNothing(r0: string): boolean {
   for (const p of ["Promise<", "PromiseLike<"]) if (r.startsWith(p) && r.endsWith(">")) return tyNothing(r.slice(p.length, -1));
   return false;
 }
-/** MO-10g (2026-11-29): where a declared fn's row types a callback the library computes with, by parameter: the parameter
- *  itself a function with no `handler`, and the fields of an options record it writes that are functions answering a
- *  value. What an action may not be given to; a position the row does not type as a function (`options: object`, a named
+/** MO-10g (2026-11-29; 2026-12-02, the seventh review's N7-1): where a declared fn's row types a callback the library may
+ *  call while it computes, by parameter: the parameter itself a function with no `handler`, and the fields of an options
+ *  record it writes that are functions with no `handler` — a field carries its word exactly as a parameter does (until
+ *  2026-12-02 a field typed to answer nothing was a handler with no word, as a JS component's prop is). What an action may not be given to; a position the row does not type as a function (`options: object`, a named
  *  type's field) says nothing, and takes what it is given. The crate's `pure_callbacks`. */
 export function pureCallbacks(ptypes: (string | undefined)[] | undefined, cbs: ([boolean, string[]] | null)[] | undefined): ([boolean, string[]] | null)[] {
   return (ptypes ?? []).map((t0, i) => {
@@ -6315,36 +6351,11 @@ export function pureCallbacks(ptypes: (string | undefined)[] | undefined, cbs: (
       for (const f of members(seg.slice(1, -1))) {
         const at = f.indexOf(":"); if (at < 0 || f.slice(0, at).includes("(")) continue;
         const name = fieldName(f.slice(0, at)), ty = f.slice(at + 1).trim();
-        if (fnType(ty) && tyAnswersValue(ty) && !marked?.[1].includes(name)) fields.push(name);
+        if (fnType(ty) && !marked?.[1].includes(name)) fields.push(name);
       }
     }
     return whole || fields.length ? [whole, fields] as [boolean, string[]] : null;
   });
-}
-/** MO-10g (2026-11-29): where a declared fn takes callbacks — what its row marks `handler` (`cbs`), and the fields of an
- *  options record it writes (alone, or after `&`: `Options<T> & { onSuccess?: (…) => void }`) whose type is a function that
- *  answers nothing: a handler with no word, as a JS component's prop of that type is. A parameter that is itself a
- *  function keeps the pure default (a primitive's compute). The crate's `option_handlers`. */
-export function optionHandlers(ptypes: (string | undefined)[] | undefined, cbs: ([boolean, string[]] | null)[] | undefined): ([boolean, string[]] | null)[] | undefined {
-  const out: ([boolean, string[]] | null)[] = cbs ? cbs.map(c => c ? [c[0], [...c[1]]] : null) : [];
-  (ptypes ?? []).forEach((t, i) => {
-    if (t === undefined) return;
-    const fields: string[] = [];
-    for (const seg0 of splitTop(t, "&")) {
-      const seg = seg0.trim(); if (!(seg.length >= 2 && seg.startsWith("{") && seg.endsWith("}"))) continue;
-      for (const f of members(seg.slice(1, -1))) {
-        const at = f.indexOf(":"); if (at < 0 || f.slice(0, at).includes("(")) continue;   // (a method's signature)
-        const ty = f.slice(at + 1).trim();
-        if (fnType(ty) && !tyAnswersValue(ty)) fields.push(fieldName(f.slice(0, at)));
-      }
-    }
-    if (!fields.length) return;
-    while (out.length <= i) out.push(null);
-    const [whole, fs] = out[i] ?? [false, []];
-    for (const f of fields) if (!fs.includes(f)) fs.push(f);
-    out[i] = [whole, fs];
-  });
-  return out.some(Boolean) ? out : cbs;
 }
 /** MO-10b: an item of a tuple type, as written: `[A, b: B]` at 1 is `B`. */
 function tyItem(t: string, k: number): string | undefined {

@@ -10,7 +10,7 @@ import type { ModSig } from "./check.ts";
 import { parseSignature, SignatureError } from "./signature.ts";
 import { scoped } from "./scope.ts";
 
-export type ModuleSet = { entry: string; /** CP-4c: loaded for the scenario runners, where `fetch` and `fail` are the scenario prelude's: the check and the build read the one mark */ conformance: boolean; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; drafted?: Map<string, number>; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string>; printed?: Set<string>; host?: HostView; hosted?: Set<string>; placed?: Set<string>; through?: Set<string>; under?: Set<string> };   // under: MO-14h, in the program's set and the host's — the JS components the declaration says the host renders through, for a fn's `renders(H)`   // through: MO-14f, in the host's own set — the JS components the host renders through, `declaration#Name`   // MO-14: host, the JS host's view above this program (its declaration, and the program that stands for it); hosted: the modules it imports; placed: the components it places, `path#Name`
+export type ModuleSet = { entry: string; /** CP-4c: loaded for the scenario runners, where `fetch` and `fail` are the scenario prelude's: the check and the build read the one mark */ conformance: boolean; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; drafted?: Map<string, number>; /** MO-8y: a project's declaration read over another — the exports it has an `extend` row of */ extended?: Map<string, string[]>; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string>; printed?: Set<string>; host?: HostView; hosted?: Set<string>; placed?: Set<string>; through?: Set<string>; under?: Set<string> };   // under: MO-14h, in the program's set and the host's — the JS components the declaration says the host renders through, for a fn's `renders(H)`   // through: MO-14f, in the host's own set — the JS components the host renders through, `declaration#Name`   // MO-14: host, the JS host's view above this program (its declaration, and the program that stands for it); hosted: the modules it imports; placed: the components it places, `path#Name`
 /** MO-14: a host declaration found above a program — `file`, the `host.d.rx`; `entry`, the module that stands for the
  *  host's view in the checker (never written: the declaration lowered onto a factory's words); `set`, that program. */
 export type HostView = { file: string; entry: string; set: ModuleSet; /** spec/99 *Where a diagnostic is*: the lines from the row's first to the tree's first — the row's text, and what is before the tree on that line, is the factory call the declaration was lowered to, so an anchor there is not the declaration's — and the tree's first column in the lowered program and in the declaration (an anchor on that line is moved by their difference) */ rowLines: [number, number]; treeCols: [number, number] };   // printed: MO-13a, the signatures a JS import's marked `.d.rx` gave, by `.rx` path   // declarationIds: SV-5a, `packageRelative`   // declarations: MO-8, by `.d.rx` path; signatures: MO-9, by `.rx` path
@@ -217,7 +217,7 @@ export function loadModules(entry: string, read: (path: string) => string | unde
   return set;
 }
 function loadProgram(entry: string, read: (path: string) => string | undefined, conformance: boolean): ModuleSet {
-  const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const drafted = new Map<string, number>(); const below = new Map<string, string>();   /* MO-8y: a project's declaration read over a generated draft (from which of its rows on they are the draft's), and the declaration each is read over */ const signatures = new Map<string, ModSig>(); const printed = new Set<string>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
+  const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const drafted = new Map<string, number>(); const extended = new Map<string, string[]>(); const below = new Map<string, string>();   /* MO-8y: a project's declaration read over a generated draft (from which of its rows on they are the draft's), and the declaration each is read over */ const signatures = new Map<string, ModSig>(); const printed = new Set<string>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
   const state = new Map<string, "busy" | "done">();
   /** MO-6e, a package (2026-11-26): a name a module known by its signature re-exports (`export { Root } from "./root.rx"`
    *  in its `.d.rx`) is the declaring module's — its signature beside, read in place, through any chain —, so an import of
@@ -275,7 +275,7 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
         if (!declarations.has(dts)) { const src = read(dts); if (src !== undefined) { try {
           // MO-8y: a project's declaration of a package is read over the one below it
           const over = declared(dts, src, read); const ds = over.rows;
-          if (over.below) { below.set(dts, over.below.file); if (over.below.drafted) drafted.set(dts, over.own); }
+          if (over.below) { below.set(dts, over.below.file); if (over.below.drafted) drafted.set(dts, over.own); extended.set(dts, over.extended ?? []); }
           contextSources(dts, ds, read);
           // SV-5a: the declaration's identity; two that would name an error class alike are not told apart
           const id = packageRelative(dts, read);
@@ -317,7 +317,7 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
     state.set(path, "done"); order.push(path);
   };
   visit(entry, []);
-  const set: ModuleSet = { entry, conformance, programs, order, diags, declarations, drafted, signatures, declarationIds, printed };
+  const set: ModuleSet = { entry, conformance, programs, order, diags, declarations, drafted, extended, signatures, declarationIds, printed };
   givenOn(set);   // L2/B4
   return set;
 }

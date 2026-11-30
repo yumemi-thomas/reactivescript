@@ -494,6 +494,8 @@ pub struct Declared {
     pub rows: Vec<JsDecl>,
     pub own: usize,
     pub below: Option<(String, bool)>,
+    /// the exports the file has an `extend` row of (N7-1: where a word the row lacks is written)
+    pub extended: Vec<String>,
 }
 
 /// MO-8y: what a project's declaration of a package (`<dir>/rx-types/<spec>.d.rx`) is read over — the package it
@@ -522,7 +524,7 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
             c.i = e.span.start as usize;
             return c.fail(&format!("extend {} {}: no declaration is below this file — an `extend` row adds words to the row a package's own declaration, a shared one or a generated draft has (09 MO-8k, MO-8y; drafts are written by rx-tsc, the Vite plugin and the editor before the program is read). Write the row whole, `export {} {}(…)`", if e.comp { "component" } else { "fn" }, e.name, if e.comp { "component" } else { "fn" }, e.name));
         }
-        return Ok(Declared { own: rows.len(), rows, below: None });
+        return Ok(Declared { own: rows.len(), rows, below: None, extended: vec![] });
     };
     let theirs = parse_declarations(&base_text).map_err(|e| ParseError(format!("{}: {}", base_file, e.0), None, Some(base_file.clone()), e.3))?;
     let fail = |e: &Extend, msg: String| -> ParseError {
@@ -552,7 +554,7 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
     let named: std::collections::HashSet<String> = rows.iter().filter(|d| !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. })).map(|d| d.name().to_string()).collect();
     rows.extend(theirs.into_iter().filter(|d| !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. }) && !named.contains(d.name())));
     let drafted = crate::parse::is_generated(&base_file);
-    Ok(Declared { rows, own, below: Some((base_file, drafted)) })
+    Ok(Declared { rows, own, below: Some((base_file, drafted)), extended: extends.iter().map(|e| e.name.clone()).collect() })
 }
 
 #[cfg(test)]

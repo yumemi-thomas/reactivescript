@@ -238,7 +238,7 @@ function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
 /** What a declaration file reads as: its rows, how many of them are its own (`own`: the file's `export` rows and the rows
  *  its `extend` rows made, their lines the file's; the rest are the rows below, as that file has them), and the
  *  declaration below with whether it is a generated draft. */
-export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean } };
+export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean }; /** the exports the file has an `extend` row of (N7-1: where a word the row lacks is written) */ extended?: string[] };
 
 /** MO-8y: the declaration below a project's (`<dir>/rx-types/<spec>.d.rx`): MO-8k's places 2 to 4, found from the folder
  *  that holds `rx-types/`. Undefined for any other file, and where nothing is below. */
@@ -278,5 +278,5 @@ export function declared(file: string, text: string, read: (path: string) => str
   // the file's rows in the file's order
   const own = [...rows, ...made].map((d, i) => [d, i] as const).sort((a, b) => a[0].line - b[0].line || a[1] - b[1]).map(x => x[0]);
   const names = new Set(own.flatMap(d => named(d) ? [d.name] : []));
-  return { rows: [...own, ...theirs.filter(d => named(d) && !names.has(d.name))], own: own.length, below: { file: baseFile, drafted: isGenerated(baseFile) } };
+  return { rows: [...own, ...theirs.filter(d => named(d) && !names.has(d.name))], own: own.length, below: { file: baseFile, drafted: isGenerated(baseFile) }, extended: extend.map(e => e.name) };
 }
