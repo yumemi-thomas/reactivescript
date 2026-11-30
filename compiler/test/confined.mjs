@@ -14,7 +14,7 @@
 // writes by accident, they are what a review writes to find the edge of a rule.
 // Needs what bench/run.mjs needs (the crate, the runtime's build, bench/.out/ws).   node compiler/test/confined.mjs
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import { ws, workspace, both, Runner } from "../../bench/harness.mjs";
 
@@ -42,6 +42,8 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export fn fillIn(o: any): string",
   "export fn record(x: any): void",
   "export fn lastResult(): string",
+  "export class Bag(xs: string[]): { n: number; add: (x: string) => number }",
+  "export class Keeper(xs: string[]): { add: (x: string) => number } instantiates",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -70,6 +72,9 @@ export const fillIn = o => { o.opts.tries ??= 1; return cloneable(o.rows) + "/" 
 let last = "none";
 export const record = x => { last = cloneable(x); };
 export const lastResult = () => last;
+// R10-1, R10-2: a class instance a source holds; a library that keeps what it is given and pushes into it later (Fuse)
+export class Bag { constructor(xs) { this.xs = xs; this.n = 0; } add(x) { this.xs.push(x); return this.xs.length; } }
+export class Keeper { constructor(xs) { this.kept = xs; } add(x) { this.kept.push(x); return this.kept.length; } }
 export const Run = props => { props.go(); return ""; };
 // a store whose setter takes its draft back: every object it hands the callback is revoked when the setter returns
 export const createStore = init => {
@@ -91,7 +96,7 @@ export const createLabel = text => { const made = "[" + text + "]"; return () =>
 `);
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 700)}`}`); };
-const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel, other, pick, fns, makeBox, tagRow, fillIn, record, lastResult } from "./lib.js"\n';
+const head = 'import { createStore, makeClock, createLabel, createWatcher, createFailing, Run, sink, reverseIt, clone, same, cloneable, tagFirst, makeChannel, other, pick, fns, makeBox, tagRow, fillIn, record, lastResult, Bag, Keeper } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `p${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => d.code).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => d.code).join(",") || "accepted"}`;
@@ -282,6 +287,48 @@ export default component App() {
     }
   }
 }
+
+// ---------------------------------------------------------------- R10-1: a path into what a source holds whole (re-check 10)
+// A source whose value is no record and no list is a signal, and its path writer throws ("a path write to an atomic
+// source"): accepted, `video.volume := $0` in an effect halted the page at mount (r10/c1 R12c), and `canvas.width :=` in a
+// handler threw on every click (R10). Refused, WRITE_TO_NON_SOURCE, with the JavaScript helper that sets it printed whole.
+{
+  const el = (ty, decl, body) => `export default component App() {\n  source el: ${ty} | null := null\n  source vol := 1\n${decl}  <div class="b"><canvas ref={(x: ${ty}) => { el := x }} width="100" /><button class="w" onClick={() => { ${body} }}>w</button></div>\n}\n`;
+  refused("an element's property by the source that holds it, in a handler (r10 R10)", "WRITE_TO_NON_SOURCE", el("HTMLCanvasElement", "", "if (el) { el.width := 300 }"));
+  refused("…in an effect, the element read by its name (R12c)", "WRITE_TO_NON_SOURCE", el("HTMLCanvasElement", "  effect (vol) { if (el) { el.width := $0 * 300 } }\n", ""));
+  refused("…under peek (R12b)", "WRITE_TO_NON_SOURCE", el("HTMLCanvasElement", "  effect (vol) { if (peek(el)) { el.width := $0 * 300 } }\n", ""));
+  refused("a class instance's field (R11, signature_pad's `pad.penColor = …`)", "WRITE_TO_NON_SOURCE", `export default component App() {\n  source bag: Bag | null := null\n  effect () { bag := new Bag(["a"]) }\n  <button onClick={() => { if (bag) { bag.n := 7 } }}>set</button>\n}\n`);
+  refused("a record that begins as null (its slot is a signal too)", "WRITE_TO_NON_SOURCE", `type User = { name: string }\nexport default component App() {\n  source user: User | null := null\n  <button onClick={() => { if (user) { user.name := "x" } }}>set</button>\n}\n`);
+  { const r = both(file(el("HTMLVideoElement", "  effect (el, vol) { if ($0) { el.width := $1 } }\n", "")));
+    check("an effect's input written by path (R12): WRITE_TO_NON_SOURCE, not a loop across instants", r.agree && r.crate.diagnostics.some(d => d.code === "WRITE_TO_NON_SOURCE") && !r.crate.diagnostics.some(d => d.code === "EFFECT_WRITES_OWN_SOURCE"), show(r)); }
+  // the printed helper, pasted as printed: its module, its `.d.ts`, its import, its call — accepted, and it sets the property
+  const { appliers } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "paste-apply.mjs")).href);
+  const { APPLY } = appliers({ repo: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), ws });
+  const f = file(el("HTMLCanvasElement", "", "if (el) { el.width := 300 }")), r = both(f), m = r.crate.diagnostics.find(d => d.code === "WRITE_TO_NON_SOURCE");
+  let pasted = false; try { if (m) { APPLY.setter({ code: m.code, msg: m.message, file: path.basename(f), line: m.line }, dir); pasted = true; } } catch (e) { check("…its helper is printed whole, to paste", false, e.message); }
+  if (pasted) {
+    const r2 = both(f);
+    check("…the helper pasted as printed is accepted by both checkers", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length, show(r2));
+    if (!r2.crate.diagnostics.length) for (const production of [false, true]) {
+      const h = new Runner(dir, path.basename(f), undefined, { production }); const page = await h.open(await h.serve());
+      await page.click(".w"); await new Promise(res => setTimeout(res, 150));
+      const w = await page.evaluate(() => document.querySelector("canvas")?.width);
+      check(`…and it sets the canvas's width, in Solid's ${production ? "production" : "development"} build`, w === 300 && !h.problems.length, { w, problems: h.problems });
+      await h.close();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- R10-2: what is made where the component is made, lent
+// `k = new Keeper(peek(items))` under `instantiates` handed the library the store itself: what it pushed into it later was
+// dropped in production (said 2, 2). Lent as a call in a handler is: said 3, 4 (compiler/test/lending.mjs: every way)
+{ const h = accepted("a library that keeps what it is made with and pushes into it later, made where the component is made (r10 R01a)", `export default component App() {\n  source items: string[] := ["a", "b"]\n  source said := 0\n  k = new Keeper(peek(items))\n  <div class="b"><button class="add" onClick={() => { said := k.add("z") }}>add</button>{items.join(",")} {said}</div>\n}\n`);
+  if (h) for (const production of [false, true]) {
+    const r = new Runner(dir, path.basename(h.entry), undefined, { production }); const page = await r.open(await r.serve()); const seen = [];
+    for (let i = 0; i < 2; i++) { await page.click(".add"); await new Promise(res => setTimeout(res, 120)); seen.push(await r.text(page, ".b")); }
+    check(`…in Solid's ${production ? "production" : "development"} build what it kept grows (3, 4) and the source does not`, JSON.stringify(seen) === JSON.stringify(["adda,b 3", "adda,b 4"]) && !r.problems.length, { seen, problems: r.problems });
+    await r.close();
+  } }
 
 // ---------------------------------------------------------------- RFC 14, RFC 34: what is read once
 const clock = body => `export default component App() {\n  source n := 0\n  clock = makeClock()\n${body}\n  <button class="b" onClick={() => { n := n + 1 }}>add</button>\n}\n`;
