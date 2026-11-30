@@ -96,6 +96,66 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
     if (/^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(/.test(line))
       return ["CALL_AT_TOP", "a call is not a declaration (07 §2): what runs when values change is `effect (x) { … }`, a value computed by a call is an equation, `x = f(…)`, and a handler's statements run in `() => { … }`"];
   }
+  return jsForm(src, p, line, rest, before, msg, name);
+}
+/** ref/syntax/run.mjs (re-check 10's A, 2026-12-05): a form of JavaScript or TypeScript that .rx leaves out, met in the
+ *  packages' own examples, said with what .rx writes in its place — each was a bare PARSE ("declaration near …"). The
+ *  crate's `js_form`, rule for rule. */
+function jsForm(src: string, p: number, line: string, rest: string, before: string, msg: string, name: string): [string, string] | null {
+  const prev = src.slice(0, src.slice(0, p).lastIndexOf("\n") + 1).split("\n").slice(-4).join("\n") + line;
+  let m: RegExpExecArray | null;
+  if ((m = /^import\s+type\s+\{\s*([A-Za-z_$][\w$]*)[^}]*\}\s*from\s*["']([^"']+)["']/.exec(line) ?? /^import\s*\{[^}]*\btype\s+([A-Za-z_$][\w$]*)[^}]*\}\s*from\s*["']([^"']+)["']/.exec(line) ?? /^import\s+type\s+(?:\*\s+as\s+)?([A-Za-z_$][\w$]*)\s+from\s*["']([^"']+)["']/.exec(line)))
+    return ["PARSE", `\`import type\` is TypeScript's: a type a module exports is named where it is written, \`import("${m[2]}").${m[1]}\` (\`source x: import("${m[2]}").${m[1]} := …\`, a parameter's type), and an import names values, \`import { a } from "${m[2]}"\` (07 §2)`];
+  if ((m = /^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)))
+    return ["PARSE", `a module exports what it declares, written without \`const\`: \`export ${m[1]} = …\` (an equation), \`export source ${m[1]} := …\`, \`export fn ${m[1]}(…) => …\` (09 MO-1)`];
+  if (/^export\s+(?:const|let|var)\s*[{[]/.test(line))
+    return ["PARSE", "a module exports what it declares, each name an equation of its own: `export a = o.a` (09 MO-1)"];
+  if (/^export\s+default\s+(?!component\b)/.test(line))
+    return ["PARSE", "a module's default export is its component, `export default component App() { … }`; a value is exported by its name, `export x = …` (09 MO-1c)"];
+  if (/^export\s*\*/.test(line))
+    return ["PARSE", "a module re-exports by name, `export { a, b } from \"./m.rx\"` (an .rx module's names); what a JavaScript module exports is imported where it is used, `import { a } from \"m\"` (09 MO-6e)"];
+  if (/^(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\b/.test(line))
+    return ["PARSE", "`class` is not .rx: a class is JavaScript's, written in a `.js` module and imported, `import { Store } from \"./store.js\"` — `new Store(…)` reads its row (10 SV-7a)"];
+  if (/^(?:export\s+)?(?:declare\s+)?(?:const\s+)?enum\b/.test(line))
+    return ["PARSE", "`enum` is not .rx: a set of values is a union of literals, `type Color = \"red\" | \"green\"` (07 §2)"];
+  if (/^(?:export\s+)?(?:declare\s+)?interface\b/.test(prev.split("\n").slice(-2).join("\n")) || /(?:^|\n)\s*(?:export\s+)?interface\b/.test(prev))
+    return ["PARSE", "`interface` is TypeScript's: a record type is written `type Props = { … }` (07 §2)"];
+  if (/^for\s+await\b/.test(line))
+    return ["PARSE", "`for await` is not .rx: what a stream gives is an async question, `x = await* s` (ST-6b), or JavaScript's to run in a `.js` module"];
+  if (/^(?:while|do)\b/.test(line))
+    return ["PARSE", "`while` is not .rx: a loop goes through what it is over, `for (const x of xs) { … }`, or over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }` (07 §5)"];
+  if (/^(?:break|continue)\b|^[A-Za-z_$][\w$]*\s*:\s*(?:for|while|do)\b/.test(line))
+    return ["PARSE", "`break` and a loop's label are not .rx: a loop goes through its whole list — loop over the part it needs, `xs.slice(0, n)`, `xs.filter(…)`, or leave the handler with `return` (07 §5)"];
+  if (/(?:^|[\s(=,:{])function\b\s*\*?\s*[A-Za-z_$]*\s*\(/.test(prev))
+    return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`, and a function given to another is a closure, `(x) => …`"];
+  if (/[{,]\s*(?:get|set|async)\s+[A-Za-z_$][\w$]*\s*\(|[{,]\s*(?!(?:if|for|while|switch|catch|function)\b)[A-Za-z_$][\w$]*\s*\([^()]*\)\s*\{/.test(line))
+    return ["PARSE", "a record's fields are values in .rx: a function is a closure in a field, `{ m: () => … }`; a getter is JavaScript's to write (a helper in a `.js` module that makes the record, `({ get size() { … } })`) (07 §2)"];
+  if (msg.startsWith("expression") && rest.startsWith(","))
+    return ["PARSE", "`a, b` — the comma operator — is not .rx: write each as a statement of its own, `a(); b()` (07 §5)"];
+  if (/\?\.$/.test(before) && rest.startsWith("(") || rest.startsWith("?.(") || /\?\.\(/.test(line))
+    return ["PARSE", "`f?.()` is not .rx: call it where it is there, `if (f) { f() }` (07 §3)"];
+  if (/[A-Za-z0-9_$)\]]!$/.test(before.trimEnd()) && /^(\s|;|\)|,|\}|\]|$)/.test(rest))
+    return ["PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)"];
+  if (/\(\s*[[{][^()]*[\]}]\s*(?:,[^()]*)?\)\s*=>/.test(line))
+    return ["PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)"];
+  if (/\(\s*(?:[A-Za-z_$][\w$]*\s*,\s*)*\.\.\.[A-Za-z_$][\w$]*\s*\)\s*=>/.test(line))
+    return ["PARSE", "a closure's parameters are names, one for each argument, `(a, b) => …` — a rest parameter is JavaScript's (07 §3)"];
+  if (/(?:\?\?|\|\||&&)=/.test(line))
+    return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} ?? v\` (W-1, W-6); .rx has no \`??=\`, \`||=\` or \`&&=\``];
+  if (/\[\s*,/.test(line))
+    return ["PARSE", "a list has no holes in .rx: write what is skipped, `[undefined, cleanup]`, or read a part by its index, `xs[1]` (07 §3)"];
+  if (/^import\b[^;]*\bwith\s*\{/.test(line))
+    return ["PARSE", "an import has no attributes in .rx: `import data from \"./data.json\"` — the bundler reads a JSON module by its name (07 §1)"];
+  if (msg.startsWith("expected a declaration or markup") || msg.startsWith("declaration")) {
+    if (/^[A-Za-z_$][\w$.[\]"']*\s*(?:[-+*\/%]|\*\*|\?\?|\|\||&&)?=(?:[^=>]|$)/.test(line))
+      return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${/^[A-Za-z_$][\w$.]*/.exec(line)?.[0] ?? "x"} := …\` (W-1); a module's top level and a component's body hold declarations, not statements (07 §2)`];
+    if (/^(?:if|try|for|switch|throw|await)\b/.test(line) || (msg.startsWith("declaration after markup") && /(?:^|\n)\s*(?:if|try|for|switch|throw|await)\b/.test(prev)))
+      return ["PARSE", "a module's top level and a component's body hold declarations, not statements: a value is an equation, `x = await f()`, what follows values runs in `effect (x) { … }`, and what an event does in a handler, `() => { … }` (07 §2)"];
+    if (/^</.test(line) && /;$/.test(line))
+      return ["PARSE", "markup is written without `;`, as the view of a component — `export default component App() { <… /> }` (09 MO-1c, 07 §4)"];
+    if (/^(?:[A-Za-z_$][\w$.]*|"[^"]*"|'[^']*')\s*;?$/.test(line))
+      return ["PARSE", "a value on its own is no declaration: name it, `x = …` (an equation), or show it where the view is, `<p>{…}</p>` (07 §2)"];
+  }
   return null;
 }
 /** The forms the words of N4-8's hint begin (`hint`). The crate's `word_form`. */
@@ -1119,7 +1179,7 @@ function parseDeclAt(c: Cursor): Decl {
       c.expect("}"); c.ws();
       if (!c.keyword("from")) c.fail("export { … } from \"./m.rx\": a module re-exports what another declares (a name of its own is exported where it is declared, `export fn f`)"); c.ws();
       const from = parsePrimary(c); if (from.k !== "lit" || typeof from.v !== "string") c.fail("module path");
-      if (!/\.rx$/.test(from.v)) c.fail(`export { … } from ${JSON.stringify(from.v)}: a re-export names an .rx module — what a JavaScript module exports is declared by a declaration file, and imported`);
+      if (!/\.rx$/.test(from.v)) c.fail(`export { … } from ${JSON.stringify(from.v)}: a re-export names an .rx module — what a JavaScript module exports is declared by a declaration file, and imported where it is used, \`import { ${names.map(n => n.name === n.alias ? n.name : `${n.name} as ${n.alias}`).join(", ")} } from ${JSON.stringify(from.v)}\``);   // (re-check 10's A: it printed no spelling)
       return { k: "import", names, from: from.v, pure: false, line, reexport: true };
     }
     // a declaration starts at its `export` (2026-11-29, rsvelte P4: the crate's line is its span's start)
