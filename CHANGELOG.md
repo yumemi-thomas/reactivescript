@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+**Re-check 9: a printed fix works over the corpus of declarations, not over cases** (spec/10 SV-7a; 09 MO-8v, MO-8y,
+MO-10g; 02 W-1a; 99)
+
+- **Fixed: `x = new C(…)` over a class's row that `instantiates`** is constructed, `new` (both emitters called it as a
+  function: the io message's first spelling for a class and the guide's `new ReactiveMap(initial)` threw at mount).
+  RG-6's instantiation lends what it gives a JS import and passes a rest parameter every argument.
+- **Fixed: printed `extend` rows that did not parse.** An `extend` row takes a rest parameter as the row writes it
+  (`(...args: handler)`); a list's items are the parameter's, and the message prints its word (`(source: handler)`, not
+  `{ 0: handler }`); for a project's own row it prints where the word goes as the row writes it (`after \`onIdle?:\``),
+  with the row's side, and no `pure` for a fn with a `draft` parameter.
+- **Fixed: a closure where a handler is taken is imperative scope** whatever its body — `listen(() => bump())` was
+  `ACTION_CALLED_IN_OWNED_SCOPE` with the word written — and so are the items of a list the parameter takes (in an effect
+  too). `ACTION_CALLED_IN_OWNED_SCOPE` in a closure given to a JS fn prints the parameter's word (it printed nothing).
+- **Fixed: what a method of a JavaScript class's instance answers** is JavaScript's, not a row of the source that holds
+  the instance (signature_pad's `let d = pad.toData(); d.pop()` was `MUTATION_IN_PLACE`).
+- **Changed: an accessor of a function is drafted as the function it is** (`createUndoHistory(source: Many<Accessor<…>>)`),
+  so the README's list form types and a closure there is the accessor; a closure that answers a closure that writes (an
+  undo history's source) prints the helper that makes it, which no row word can say.
+- **Added: compiler/test/corpus.mjs**, a CI step (`corpus`): every row of the benchmark's declarations, the calls that meet
+  each declaration-related refusal, each printed spelling pasted as printed, compiled, a sample run in Chromium; counts
+  and failures in compiler/test/corpus.json (a ratchet). On ac97fe44's checkers 647 of 3,510 trials failed; now 0.
+  pasted.mjs's appliers are shared with it (compiler/test/paste-apply.mjs), and its new cases run in Chromium.
+
 **Re-check 8's fresh sample: a library's class, a key map, and a fix that works when pasted** (spec/10 SV-7a; 09 MO-8k,
 MO-8z, MO-10g; 99)
 

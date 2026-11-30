@@ -271,6 +271,44 @@ then `n++` failed as a block at `n++` and as a record at `let`, and the record's
 second sign), or `x--` read as `x - -…` (at what follows the line). Both were found by solidjs/reactivescript#98
 (3805aeb0); S-parse-hints.
 
+## A message's spelling holds over the declarations programs import (2026-12-04, re-check 9's C2)
+
+Every fresh sample of apps a review ran found a library shape where a printed
+spelling did not parse, was not accepted, or was accepted and broke at
+mount (re-check 9: an `instantiates` class row that dropped `new`, `extend
+class C(...args: handler)` and `(source: { 0: handler })` as PARSE).
+Fixing the shapes one at a time did not converge, so the property is held
+over the corpus itself: `compiler/test/corpus.mjs` takes every row of a
+function or a class in the benchmark's declarations — the drafts rx-tsc
+writes for its install and the hand-written `.d.rx` of its tasks, coverage
+and probes — and synthesizes, for each, the calls that meet each
+declaration-related refusal: the call bound where the component is made
+(`IO_IN_REACTIVE`, pasted three ways: `import pure`, `extend pure` or the
+row's own word, `instantiates`), and a closure that writes, an expression
+closure that calls an action and a closure that writes an effect's input,
+at each place the row types a callback (a parameter, a field, an index
+signature, an item of a list, the rest). Each message is pasted as printed
+by the same appliers as `pasted.mjs` (compiler/test/paste-apply.mjs), until
+both checkers accept; a suggestion fails where nothing in its backticks can
+be pasted, where what it pastes does not parse or names no row, where the
+same refusal stands after it, or where the program is not accepted at the
+end. Every accepted program is compiled, and a class must be constructed;
+a sample is run in Chromium, in both builds, over a stand-in package that
+keeps each callback and calls it on an event. `compiler/test/corpus.json`
+records the counts and each failure with its reason; `scripts/ci`'s
+`corpus` step fails on a failure it does not record and on a recorded one
+that passes (a ratchet). On 2026-12-04: 1,072 rows in 346 declaration
+files, 4,626 trials, 3,510 of which meet their refusal, 3,988 suggestions
+pasted. On ac97fe44's checkers 647 of the 3,510 failed: 553 an action called
+in a closure, with no way through printed; 51 a printed `extend` row that did
+not parse (`...args`, `{ 0: handler }`); 23 a class not constructed (R9-1); 15
+a field printed as no row writes it (its `?` dropped, its types' names
+expanded); 2 a `pure` row for a fn with a `draft` parameter, 3 a row printed
+without its side or not found, 1 a paste that changed a field of the result.
+After this round's fixes, 0; and the Chromium sample (40 trials, every
+shape, the classes first) runs 40 of 40 — with ac97fe44's compiler 21 of 40
+(a class's mount throws, and the rest are refused).
+
 ## A message's spelling is pasted (2026-12-03, re-check 8's C2)
 
 A message that prints a way through prints one that works as printed: the
