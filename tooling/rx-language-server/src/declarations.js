@@ -90,7 +90,8 @@ function hasOwnTypes(root, pkg) {
 /** Whether a module `exports` names has a declaration beside it (`./dist/x.js` and `./dist/x.d.ts`, `.mjs` and `.d.mts`),
  *  which TypeScript reads for it where no condition says `types`. */
 function besideTargets(at, exports) {
-  const targets = []; const walk = x => { if (typeof x === "string") targets.push(x); else if (x && typeof x === "object") for (const v of Object.values(x)) walk(v); };
+  // (the targets TypeScript resolves an import with, under `bundler`: not a `require` or `node` condition's)
+  const targets = []; const walk = x => { if (typeof x === "string") targets.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) if (k !== "require" && k !== "node") walk(v); };
   walk(exports);
   return targets.some(t => /\.[cm]?js$/.test(t) && real.existsSync(path.join(at, t.replace(/\.([cm]?)js$/, ".d.$1ts"))));
 }
