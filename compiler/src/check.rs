@@ -2787,10 +2787,20 @@ pub fn called_paths_of<'e>(params: &[String], decls: &'e [Decl], tail: &'e Expr,
     v.visit(tail, true, &names);
     v.out.iter().map(|p| item_path(p)).collect()
 }
+/// N8-3 (2026-12-03): a declaration's file as the program names it — beside a module the import names by its folder
+/// (`./lib/x.d.rx`), a project's `rx-types/…`, a package's own by its path below `node_modules/` (ref's `rowFile`).
+fn row_file(declared: &str, from: &str) -> String {
+    let base = declared.rsplit('/').next().unwrap_or(declared);
+    match from.rfind('/') {
+        Some(i) if from.starts_with('.') => format!("{}/{base}", &from[..i]),
+        _ if declared.contains("node_modules/") => declared.rsplit("node_modules/").next().unwrap_or(declared).to_string(),
+        _ => declared.rsplit_once("rx-types/").map_or(base.to_string(), |(_, r)| format!("rx-types/{r}")),
+    }
+}
 /// SV-7a: `new X(…)` of what is neither a built-in made so nor a JavaScript import (ref's `madeMsg`).
 fn made_msg(x: &str) -> String {
     let n: String = x.chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
-    format!("new {x}(…): `new` makes a built-in that is made so — `new Date(…)`, an observer (`new IntersectionObserver(…)`, `ResizeObserver`, `MutationObserver`, `PerformanceObserver`), `new AbortController()` — or a class a JavaScript import gives (`import {{ Chart }} from \"chart.js\"`, then `new Chart(…)`: its constructor, called, by its row's words as any call is) (10 SV-7a). {x} is neither: a class of JavaScript's own (`Map`, `URL`) or of the program's is made in a `.js` module of the app's own — `export const make{n} = (...args) => new {x}(...args)` — imported, and called as `make{n}(…)`")
+    format!("new {x}(…): `new` makes a built-in that is made so — `new Date(…)`, an observer (`new IntersectionObserver(…)`, `ResizeObserver`, `MutationObserver`, `PerformanceObserver`), `new AbortController()` — or a class a JavaScript import gives (`import {{ Chart }} from \"chart.js\"`, then `new Chart(…)`: its constructor, called, by its row's words as any call is) (10 SV-7a). {x} is neither: a class of JavaScript's own (`Map`, `URL`) or of the program's is made in a `.js` module of the app's own — `export const make{n} = (...args) => new {x}(...args)` in ./made.js, its row `export fn make{n}(...args: any[]): InstanceType<typeof {x}>` in ./made.d.rx beside it — imported, `import {{ make{n} }} from \"./made.js\"`, and called as `make{n}(…)`")
 }
 pub fn show(e: &Expr) -> String {
     match &e.k {
@@ -3465,6 +3475,10 @@ pub struct Checker<'a> {
     /// MO-10g: the prop being walked of a JS component whose declaration types it a function without `handler` — its
     /// expression, and what a write or an action given there is told
     js_prop: Option<(NodeId, String)>,
+    /// N8-3 (2026-12-03): a statement closure written as a JS fn's argument where its row does not say `handler`: what its
+    /// message says of the call, with the word and where it goes (the action spelling is no way through there: an action
+    /// given to JavaScript that may call it while it computes is refused as the closure is)
+    given_tail: HashMap<NodeId, String>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
     draft_fns: IdMap<Vec<usize>>,
     /// MO-10i: the closures being walked (ids, innermost last), and the last id given
@@ -4044,6 +4058,7 @@ impl<'a> Checker<'a> {
             results: HashMap::new(),
             callback_fns: Default::default(),
             js_decl: Default::default(),
+            given_tail: HashMap::new(),
             js_prop: None,
             draft_fns: Default::default(),
             fn_stack: vec![],
@@ -5371,7 +5386,7 @@ impl<'a> Checker<'a> {
                     if x.instance(generated.is_some(), *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
-                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, crate::dts::js_str(from)));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
                         s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None, opt: false }).collect());
@@ -5404,7 +5419,7 @@ impl<'a> Checker<'a> {
                     }
                     let xpure = &(*xpure || stated == Some(true));
                     if *pure && !xpure {
-                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
+                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure fn {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, crate::dts::js_str(from)));
                     }
                     if let Some(sd) = side {
                         if generated.is_none() && *xside != Some(*sd) {
@@ -6006,7 +6021,7 @@ impl<'a> Checker<'a> {
                 reads_outside_peek(Node::E(init), &mut reads);
                 let hit = reads.iter().find(|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind.reactive())).cloned();
                 if let Some(h) = hit {
-                    self.err("SNAPSHOT_INITIALIZER", "E-4", format!("source {} := … reads {} outside peek(…): write the snapshot as one (DV-6)", name, h));
+                    self.err("SNAPSHOT_INITIALIZER", "E-4", format!("source {} := … reads {} outside peek(…): write the snapshot as one, `source {} := peek({})` (DV-6) — or, for a source that follows it and that a write overrides, `source {} = {}` (ST-5)", name, h, name, show(init), name, show(init)));
                 }
                 let c2 = Ctx { in_fn: ctx.in_fn, ..Ctx::reactive() };
                 self.comp("seed", env, Some(name.clone()), None, |c| {
@@ -6882,12 +6897,32 @@ impl<'a> Checker<'a> {
             };
             return format!(", which the draft of {g} could not prove: say so over the draft, in rx-types/{g}.d.rx, `extend {kind} {ename}({at})` (09 MO-8y)");
         }
+        // (N8-3, 2026-12-03: the row's file, as the import names its folder — the place a paste goes)
+        let row_of = match (&sy.declared_in, &sy.import_as) {
+            (Some(file), Some((_, _, from))) => {
+                let base = file.rsplit('/').next().unwrap_or(file);
+                let shown = match from.rfind('/') {
+                    Some(i) if from.starts_with('.') => format!("{}/{base}", &from[..i]),
+                    _ if file.contains("node_modules/") => file.rsplit("node_modules/").next().unwrap_or(file).to_string(),
+                    _ => file.rsplit_once("rx-types/").map_or(base.to_string(), |(_, r)| format!("rx-types/{r}")),
+                };
+                format!("{n}'s row, in {shown}")
+            }
+            _ => format!("{n}'s row"),
+        };
+        // N8-3: a row that takes the rest (`...args: any[]`, as a row written by hand starts) says nothing of a callback:
+        // the callback's parameter is written before the rest, at its place
+        if let Some(r) = sy.row_params.iter().position(|(n, _)| n.starts_with("...")).filter(|&r| field.is_none() && i >= r) {
+            let (rest, rty) = &sy.row_params[r];
+            let pad: String = (r..i).map(|k| format!("a{k}: any, ")).collect();
+            return format!(": its declaration says so — {n}'s row takes the rest, `{rest}: {}`, which says nothing of a callback: the callback's parameter is written before it, `{pad}callback: handler (...args: any[]) => unknown`, before `{rest}` in {row_of}", rty.as_deref().unwrap_or("any[]"));
+        }
         match (p, field) {
-            (Some((name, Some(ty))), None) => format!(": its declaration says so, `{name}: handler {ty}` in {n}'s row"),
+            (Some((name, Some(ty))), None) => format!(": its declaration says so, `{name}: handler {ty}` in {row_of}"),
             (Some((_, Some(ty))), Some(k)) => match (field_ty(ty, k), &keyed) {
-                (Some(ft), _) => format!(": its declaration says so, `{k}: handler {ft}` in the record of {n}'s row"),
-                (None, Some((key, kt))) => format!(": its declaration says so, `{key}: handler {kt}` in the record of {n}'s row — its index signature, the word of every field the record does not name"),
-                (None, None) => format!(": its declaration says so, the field `{k}` written `handler` in {n}'s row"),
+                (Some(ft), _) => format!(": its declaration says so, `{k}: handler {ft}` in the record of {row_of}"),
+                (None, Some((key, kt))) => format!(": its declaration says so, `{key}: handler {kt}` in the record of {row_of} — its index signature, the word of every field the record does not name"),
+                (None, None) => format!(": its declaration says so, the field `{k}` written `handler` in {row_of}"),
             },
             _ => format!(": its declaration says so, {what} written `handler`"),
         }
@@ -7176,7 +7211,9 @@ impl<'a> Checker<'a> {
                 }
                 kids(w);
             }
-            ExprKind::Call { f, args, .. } => {
+            ExprKind::Call { f, args, make, .. } => {
+                // (the callee as the program writes it: `new Watcher(…)` is a call of its constructor, SV-7a)
+                let callee = if *make { format!("new {}", show(f)) } else { show(f) };
                 // `f.bind(…)` handed on is `f` handed on
                 if at.lazy {
                     if let ExprKind::Member { o, p, .. } = &f.k {
@@ -7232,7 +7269,7 @@ impl<'a> Checker<'a> {
                         RwWhen::Settles => {
                             let solid = matches!(&f.k, ExprKind::Id(n) if !locals.borrow().contains_key(n) && self.lookup(scope, n).is_none() && matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)));
                             let micro = at.micro.clone().or_else(|| (!solid).then(|| show(f)));
-                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false, given: at.given.clone(), micro })
+                            self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", callee)), cleanup: true, lazy: false, given: at.given.clone(), micro })
                         }
                         RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
                             let ExprKind::Rec(fs) = &x.k else { unreachable!() };
@@ -7248,7 +7285,7 @@ impl<'a> Checker<'a> {
                                     Field::Kv { key, v } if crate::parse::field_marked(&fields, key) => self.rw_val(w, v, scope, locals, &RwAt { lazy: true, ..now.clone() }),
                                     Field::Kv { key, v } => {
                                         let named = import.is_some() && matches!(origins::unspread(v).k, ExprKind::Fn { .. } | ExprKind::Id(_));
-                                        let how = if named { Self::rw_via(&at.how, &format!("what {}(…) is given at `{key}`", show(f))) } else { at.how.clone() };
+                                        let how = if named { Self::rw_via(&at.how, &format!("what {}(…) is given at `{key}`", callee)) } else { at.how.clone() };
                                         let given = at.given.clone().or_else(|| import.as_ref().filter(|_| named).map(|(n, s)| (n.clone(), *s, i, Some(key.clone()))));
                                         self.rw_val(w, v, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given, micro: at.micro.clone() });
                                     }
@@ -7271,7 +7308,7 @@ impl<'a> Checker<'a> {
                                         Field::Spread(sp) => self.rw_val(w, sp, scope, locals, &now),
                                         Field::Kv { key, v } => {
                                             let named = matches!(origins::unspread(v).k, ExprKind::Fn { .. } | ExprKind::Id(_));
-                                            let how = if named { Self::rw_via(&at.how, &format!("what {}(…) is given at `{key}`", show(f))) } else { at.how.clone() };
+                                            let how = if named { Self::rw_via(&at.how, &format!("what {}(…) is given at `{key}`", callee)) } else { at.how.clone() };
                                             let given = at.given.clone().or_else(|| named.then(|| (n.clone(), *s, i, Some(key.clone()))));
                                             self.rw_val(w, v, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given, micro: at.micro.clone() });
                                         }
@@ -7279,7 +7316,7 @@ impl<'a> Checker<'a> {
                                 }
                                 continue;
                             }
-                            let how = if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) { Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))) } else { at.how.clone() };
+                            let how = if matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_)) { Self::rw_via(&at.how, &format!("what {}(…) is given", callee)) } else { at.how.clone() };
                             let given = at.given.clone().or_else(|| import.filter(|_| matches!(x.k, ExprKind::Fn { .. } | ExprKind::Id(_))).map(|(n, s)| (n, s, i, None)));
                             self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how, cleanup: at.cleanup, lazy: false, given, micro: at.micro.clone() });
                         }
@@ -8952,6 +8989,10 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let fields: Vec<String> = c.map(|c| c.1).unwrap_or_default();
+            if matches!(a.k, ExprKind::Fn { stmts: Some(_), .. }) {
+                let tail = format!("to {name}(…), JavaScript that may call it while it computes: a closure made in reactive scope is a pure function (SC-3) unless it goes where a handler is taken. If {name}(…) calls it only later, from an event — a timer, a listener; not while it computes — that parameter is `handler` (09 MO-10g){}", self.handler_spelling(name, s, i, None));
+                self.given_tail.insert(a.id(), tail);
+            }
             let ok = |p: &str| !p.is_empty() && crate::parse::field_marked(&fields, p.split('.').next().unwrap_or(""));
             // N7-1 (2026-12-02): the word that says it runs later, for the parameter or the options' field that holds it
             self.closure_given_or(a, env, &ok, &format!("to {name}(…), JavaScript that may call it while it computes"), Some((name, s, i)));
@@ -9581,10 +9622,10 @@ impl<'a> Checker<'a> {
             return match bound {
                 // N7-3 (2026-12-02, the seventh review's b09): what is bound and then only read is a value the call computes —
                 // `import pure` first; `instantiates` calls it once, and what it answers is never computed again
-                Some(n) if !self.handed.contains(n) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. What it answers is bound to {n}, which is only read, not called or handed on: if the call computes a value from what it is given, say so at the import, {at_import} — it is then computed again when what it reads changes. `extend {kind} {name} instantiates` (in rx-types/{g}.d.rx) is for a call that makes what lives with the component, state or an effect: it is called once, where it is bound, and what it answers is not computed again (MO-8l, MO-8y)"),
+                Some(n) if !self.handed.contains(n) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. What it answers is bound to {n}, which is only read, not called or handed on: if the call computes a value from what it is given, say so at the import, {at_import}, or over the draft, in rx-types/{g}.d.rx, `extend pure {kind} {name}` — it is then computed again when what it reads changes. `extend {kind} {name} instantiates` (in rx-types/{g}.d.rx) is for a call that makes what lives with the component, state or an effect: it is called once, where it is bound, and what it answers is not computed again (MO-8l, MO-8y)"),
                 // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store made
                 // here it gives up INSTANTIATION_NOT_BOUND)
-                Some(_) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend {kind} {name} instantiates` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, {at_import}, which gives that check up (MO-8l, MO-8y)"),
+                Some(_) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend {kind} {name} instantiates` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, {at_import}, or over the draft, `extend pure {kind} {name}`, which gives that check up (MO-8l, MO-8y)"),
                 None => format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, say so at the import, {at_import}, or over the draft, in rx-types/{g}.d.rx, `extend pure {kind} {name}` (MO-8l, MO-8y)"),
             };
         }
@@ -9593,6 +9634,11 @@ impl<'a> Checker<'a> {
         if let Some(u) = &y.undeclared {
             let out = if u.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(u, "")) } else { format!("rx-types/{u}.d.rx") };
             return format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: `npx rx-declare {u} --out {out}` drafts it from its types (a `.d.ts` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is `ref` (`[ref T, (v: T) => void]`, as `createSignal`'s reading — `() => T` says only that it is a function) and the row is `export pure {kind} {name}` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*). Where what it answers is a plain value (a loader, a formatter), {at_import} says the same");
+        }
+        // N8-3: a row the project's declaration extends: the word goes in that `extend` row, which states no type (MO-8y)
+        if let Some(g) = &y.extended {
+            let inst = if bound.is_some() { format!(", or `instantiates` at its end where what it answers lives with the component (state, an effect), `extend {kind} {name}(…) instantiates`") } else { String::new() };
+            return format!(" — its row is the draft's, said over by its `extend` row in rx-types/{g}.d.rx: where calling it only computes, that row says so, `extend pure {kind} {name}`{inst} (MO-8y)");
         }
         // N8-3: a declaration's own row says io — the row is changed where it is, or said over by the project's (MO-8y)
         let Some(file) = &y.declared_in else { return String::new() };
@@ -9606,7 +9652,7 @@ impl<'a> Checker<'a> {
         let base = file.rsplit('/').next().unwrap_or(file);
         let shown = match from.rfind('/') {
             Some(i) if from.starts_with('.') => format!("{}/{base}", &from[..i]),
-            _ => base.to_string(),
+            _ => file.rsplit_once("rx-types/").map_or(base.to_string(), |(_, r)| format!("rx-types/{r}")),
         };
         format!(" — its row in {shown} says it is io (`export {kind} {name}`, as a draft writes a row nothing proves `pure`): where calling it only computes, the row is `export pure {kind} {name}` — written in {shown}, since `pure` on the import cannot lower a declared row (IMPORT_ROW_MISMATCH, MO-8b){make}")
     }
@@ -11514,6 +11560,7 @@ impl<'a> Checker<'a> {
                     if !ctx.imperative && !self.callback_fns.contains(&(e.id())) {
                         let msg = match &self.js_prop {
                             Some((id, tail)) if *id == e.id() => format!("a statement-bodied closure given {tail}"),
+                            _ if self.given_tail.contains_key(&(e.id())) => format!("a statement-bodied closure given {}", self.given_tail[&(e.id())]),
                             _ => format!("a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function){}", self.action_spelling(params, ptypes, env)),
                         };
                         self.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", msg);

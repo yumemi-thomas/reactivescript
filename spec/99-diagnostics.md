@@ -271,6 +271,36 @@ then `n++` failed as a block at `n++` and as a record at `let`, and the record's
 second sign), or `x--` read as `x - -…` (at what follows the line). Both were found by solidjs/reactivescript#98
 (3805aeb0); S-parse-hints.
 
+## A message's spelling is pasted (2026-12-03, re-check 8's C2)
+
+A message that prints a way through prints one that works as printed: the
+text in its backticks, put where the message says (a row in the file it
+names, the import as the program writes it, a command, the program's own
+line respelled), makes the program accepted by both checkers and rx-tsc.
+It is a property of the tool, held over every code and not over the apps a
+review met: `compiler/test/pasted.mjs` reads the codes off the sources of
+both checkers and the language server (`pasted-cases.mjs` `inventory`),
+and fails where a code whose message prints a spelling has neither a case
+that pastes it nor a line in `OPEN` saying why not (a ratchet: an entry
+that gains a case must come off). The declarations' codes are met in each
+place a callee's row can be — a parameter, an options field, an index
+signature, a class's constructor, a local module with a draft and without,
+a package with types and without — and the respellings in the guide's own
+`before` programs. Where a message cannot print a fix that works (the fix
+is the program's intent: which name, which value, which region), it says
+what to write in words and prints no spelling that would fail. Decided
+with it: the io message prints the import whole (`import pure Fuse from
+"fuse.js"`, `import pure { a as b } from "m"`) and the row by its export's
+name, kind and file (`extend class default instantiates`, `export pure fn
+makeFuse` in `./fuseglue.d.rx`, the words of an existing `extend` row); a
+closure given to a JS fn's parameter names that parameter's `handler`; a row
+that takes the rest says where the callback's parameter is written;
+`rx-declare` with no types prints the rows to write by hand and makes the
+folder `--out` names; and the editor's recovering parse (CP-8e) reports the
+habit a failed declaration noted before its failure, as the strict parse
+does (rx-tsc said "regular expression" where `rxc` said
+`MARKUP_AS_EXPRESSION`).
+
 ## Where a diagnostic is
 
 (2026-11-29; `spec/archive/positions-2026-11-29.md`, *Stage 2*.) A diagnostic has a **line** — the line it is said on,

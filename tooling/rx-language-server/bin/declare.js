@@ -104,7 +104,12 @@ if (!spec) { process.stderr.write("usage: rx-declare <module> [--out file.d.rx] 
     // (2026-12-01, the sixth review's N6-10) a module with no types to draft from: one line, naming the file to write
     if (e?.code === "RX_NO_TYPES") {
       const local = spec.startsWith(".") || spec.startsWith("/"), dts = local ? spec.replace(/\.[cm]?[jt]sx?$/, "") + ".d.ts" : undefined;
-      process.stderr.write(`rx-declare: ${spec}: no TypeScript types to draft from — ${local ? `write ${dts} beside it (what each export takes and answers; \`tsc --declaration --allowJs --emitDeclarationOnly ${spec}\` writes a first one from the code)` : `the package ships none: install its @types package, or write its .d.rx by hand`}, then run rx-declare again\n`);
+      // N8-3 (2026-12-03): a package with no types is declared by hand — the rows to start from, one an export its code
+      // exports, each the row that says least (io, `any`), in the file the messages name
+      let names; try { names = require("../src/words.js").names(spec, process.cwd()); } catch { names = undefined; }
+      const out = outAt >= 0 ? args[outAt + 1] : `rx-types/${spec}.d.rx`;
+      const rows = (names ?? []).filter(n => /^[A-Za-z_$][\w$]*$/.test(n)).sort().map(n => `\`export fn ${n}(...args: any[]): any\``);
+      process.stderr.write(`rx-declare: ${spec}: no TypeScript types to draft from — ${local ? `write ${dts} beside it (what each export takes and answers; \`tsc --declaration --allowJs --emitDeclarationOnly ${spec}\` writes a first one from the code), then run rx-declare again` : `the package ships none: install its @types package and run rx-declare again, or write ${out} by hand${rows.length ? ` — a row an export, the row that says least, ${rows.join(", ")} (an export the program constructs with \`new\` is a class's, \`export class C(...args: any[]): any\`), with \`pure\` where calling it only computes and \`handler\` before a callback it calls later; TypeScript then types the import from it` : ""}`}\n`);
       process.exit(1);
     }
     if (e?.code !== "RX_DRAFT_UNREADABLE") throw e;

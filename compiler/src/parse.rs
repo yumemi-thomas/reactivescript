@@ -878,7 +878,7 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
                 }
                 Ok(_) => break,
                 Err(e) => {
-                    c.errors.truncate(n);
+                    let e = first_cause(&mut c, n, e);
                     c.errors.push(e);
                     c.i = at;
                     skip_line(&mut c);
@@ -896,8 +896,9 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
                     skip_line(&mut c);
                 }
                 Err(e) => {
-                    // what the failed attempt noted on the way is moot: the declaration is out
-                    c.errors.truncate(n);
+                    // what the failed attempt noted on the way is moot: the declaration is out — but for a habit it named
+                    // before the failure, which is what the failure followed from (N8-3)
+                    let e = first_cause(&mut c, n, e);
                     c.errors.push(e);
                     c.i = at;
                     skip_line(&mut c);
@@ -915,6 +916,17 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
     let mut p = Program { decls, view, legacy_view, names: leaves(&c), lines: c.index() };
     crate::scope::namespaces(&mut p); // MO-6d
     (p, c.errors)
+}
+/// N8-3 (2026-12-03): of a declaration the editor's parse could not read, the error it is told: the failure, unless the
+/// attempt noted a habit of JavaScript's before it (`xs.map((x) => <li/>)`: markup where an expression is read, noted and
+/// read as nothing, after which `</li>` failed as a regular expression) — then that, as the strict parse says (one
+/// verdict on every surface: the spelling the habit's message prints was lost in the editor and rx-tsc).
+fn first_cause(c: &mut Cursor, n: usize, e: ParseError) -> ParseError {
+    let noted = c.errors.drain(n..).filter(|x| x.1.is_some() && x.3 != "PARSE").min_by_key(|x| x.1);
+    match noted {
+        Some(x) if x.1 < e.1 => x,
+        _ => e,
+    }
 }
 /// On to the next line that starts at column 0 with something other than a closing brace (where a declaration may).
 fn skip_line(c: &mut Cursor) {
