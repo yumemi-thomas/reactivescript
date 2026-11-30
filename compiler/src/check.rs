@@ -441,6 +441,8 @@ struct Sym<'a> {
     row_key: Option<String>,
     /// MO-10i: the same, for its result's function parts (tuple index or field)
     part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>,
+    /// MO-10i, N7-3 (2026-12-02): the fields of an options record whose callbacks a JS fn gives a library's draft
+    field_drafts: Vec<(usize, String, Vec<usize>)>,
     /// MO-10i: a callback's parameter the library declares a draft: its paths are written
     js_draft: bool,
     /// MO-11k, W-1a: a view lambda's parameter: what the component hands its render prop, the component's own value
@@ -570,6 +572,7 @@ impl<'a> Sym<'a> {
             draft_args: vec![],
             row_key: None,
             part_drafts: vec![],
+            field_drafts: vec![],
             js_draft: false,
             handed: false,
             draft_fn: None,
@@ -3144,6 +3147,51 @@ fn peeks_in<'a>(n: Node<'a>, out: &mut Vec<&'a Expr>) {
         }
     }
 }
+/// N7-3 (2026-12-02): the names a module hands on — called (`f()`), a method's receiver (`x.m()`, `x.a.m()`), a call's
+/// argument (`g(x)`), a component's prop (`<Field of={x}>`) — as against one that is only read. `ref/src/check.ts`
+/// `handedNames`.
+fn handed_names(p: &Program) -> HashSet<String> {
+    fn root(e: &Expr) -> Option<&str> {
+        let mut r = e;
+        while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
+            r = o;
+        }
+        if let ExprKind::Id(n) = &r.k { Some(n.as_str()) } else { None }
+    }
+    fn walk(n: Node, out: &mut HashSet<String>) {
+        match n {
+            Node::E(Expr { k: ExprKind::Call { f, args, .. }, .. }) => {
+                if let Some(r) = root(f) {
+                    out.insert(r.to_string());
+                }
+                for a in args {
+                    if let ExprKind::Id(x) = &origins::unspread(a).k {
+                        out.insert(x.clone());
+                    }
+                }
+            }
+            Node::M(Markup { kind: MarkupKind::El { tag, attrs, .. }, .. }) if tag.starts_with(|c: char| c.is_ascii_uppercase()) || tag.contains('.') => {
+                for a in attrs {
+                    if let ExprKind::Id(x) = &origins::unspread(&a.e).k {
+                        out.insert(x.clone());
+                    }
+                }
+            }
+            _ => {}
+        }
+        for c in crate::ast::children(n, false) {
+            walk(c, out);
+        }
+    }
+    let mut out = HashSet::new();
+    for d in &p.decls {
+        walk(Node::D(d), &mut out);
+    }
+    for m in &p.view {
+        walk(Node::M(m), &mut out);
+    }
+    out
+}
 /// MO-11q, 07 §4: `<wardic.div>`, where wardic is a name of the module — a tag that begins with a small letter is an
 /// element's, and a member component is applied through a name with a capital.
 fn member_tag_lowercase(tag: &str) -> String {
@@ -3152,6 +3200,26 @@ fn member_tag_lowercase(tag: &str) -> String {
     let mut cs = head.chars();
     let cap: String = cs.next().map(|c| c.to_uppercase().collect::<String>() + cs.as_str()).unwrap_or_default();
     format!("<{tag}> is not {head}'s member {}: a tag is a component's by its capital (07 §4), so this is an element named \"{tag}\", which no element is — import {head} under a capital, `import {{ {head} as {cap} }}`, and apply the member, <{cap}{rest}> (declared `export component {tag}(…)`, MO-11q)", rest.trim_start_matches('.'))
+}
+/// N7-3 (2026-12-02): `<ctx.Provider>` where `ctx` is a value the component made — the one-line JS hand-back that works,
+/// under names nothing in scope has. `ref/src/check.ts` `memberTagLocal`.
+fn member_tag_local(tag: &str, bound: &dyn Fn(&str) -> bool) -> String {
+    let (head, m) = tag.split_once('.').unwrap_or((tag, ""));
+    let mut cs = m.chars();
+    let low: String = cs.next().map(|c| c.to_lowercase().collect::<String>() + cs.as_str()).unwrap_or_default();
+    let mut cs = m.chars();
+    let cap: String = cs.next().map(|c| c.to_uppercase().collect::<String>() + cs.as_str()).unwrap_or_default();
+    let free = |n: String| -> String {
+        let mut x = n.clone();
+        let mut k = 2;
+        while bound(&x) {
+            x = format!("{n}{k}");
+            k += 1;
+        }
+        x
+    };
+    let (f, c) = (free(format!("{low}Of")), free(cap.clone()));
+    format!("<{tag}> is not {head}'s member {m}: a tag is a component's by its capital (07 §4), so this is an element named \"{tag}\", which no element is — and {head} is a value made here, not an import: a component that is a field of what a call answers is applied through a name of its own, which a JS module of the app's hands back. Write `export const {f} = (made) => made.{m}` in ./{low}.js and `export pure fn {f}(made: {{ {m}: Component }}): Component` in ./{low}.d.rx beside it, then `import {{ {f} }} from \"./{low}.js\"`, `{c} = {f}({head})` in the component, and <{c}> here (MO-11q)")
 }
 /// MO-11a, MO-8k: what UNKNOWN_COMPONENT says for a JS import — where its declaration goes, and for a package how to draft one.
 pub fn unknown_js_component(tag: &str, from: Option<&str>, no_row: bool) -> String {
@@ -3365,7 +3433,13 @@ pub struct Checker<'a> {
     acc_fns: IdMap<(Option<&'a Expr>, &'a Expr, EId)>,
     rx_given: HashSet<NodeId>,
     /// a call that is the whole of an equation (`form = createForm(…)`): bound where the block is made, as an instantiation is
-    bound_calls: HashSet<NodeId>,
+    bound_calls: HashMap<NodeId, String>,
+    /// N7-3 (2026-12-02): a closure written in a field of an options record given to a declared JS fn: the fn's name, its
+    /// symbol, the argument's place and the field — where the word that says what its parameter is would be written
+    field_closures: HashMap<NodeId, (String, SId, usize, String, Vec<String>)>,
+    /// N7-3 (2026-12-02): the names of the module that are handed on — called, a method's receiver, a call's argument, a
+    /// component's prop — as against a name that is only read (`input = getInput(form)`, read as `input.email`)
+    handed: HashSet<String>,
     action_args: HashMap<(SId, usize), Vec<(&'a Expr, EId)>>,
     opaque_seen: std::cell::RefCell<Vec<SId>>,
     called_memo: HashMap<(SId, usize), IndexSet<String>>,
@@ -3944,7 +4018,9 @@ impl<'a> Checker<'a> {
             origin_busy: RefCell::new(HashMap::new()),
             acc_fns: Default::default(),
             rx_given: HashSet::new(),
-            bound_calls: HashSet::new(),
+            bound_calls: HashMap::new(),
+            handed: HashSet::new(),
+            field_closures: HashMap::new(),
             action_args: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
@@ -4266,6 +4342,7 @@ impl<'a> Checker<'a> {
         self.lines = p.lines.clone();
         self.nss = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
         self.scope = scope_facts(&p.decls, &p.view);
+        self.handed = handed_names(p);
         self.through_pre(p);
         let r = self.region(None, "program", false, None);
         let root = self.env(None, r);
@@ -5250,7 +5327,7 @@ impl<'a> Checker<'a> {
                     bind_comp(self, x, alias);
                     continue;
                 }
-                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, .. } => {
+                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, field_drafts: xfield_drafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, .. } => {
                     // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is
                     // above everything it renders
                     let renders_in = |c: &mut Self| -> Option<(String, String, Vec<String>)> {
@@ -5281,6 +5358,7 @@ impl<'a> Checker<'a> {
                         s.gives = js_keys(self, xprovides);
                         s.nests = xnests.clone();
                         s.drafts = xdrafts.clone();
+                    s.field_drafts = xfield_drafts.clone();
                         s.part_drafts = xpart_drafts.clone();
                         s.held = xheld.clone();
                         s.waits = xwaits.clone();
@@ -5323,6 +5401,7 @@ impl<'a> Checker<'a> {
                     s.listens = xlistens.clone();
                         s.pure_cbs = pure_callbacks(xptypes, xcbs);
                     s.drafts = xdrafts.clone();
+                    s.field_drafts = xfield_drafts.clone();
                     s.draft_args = xdraft_args.clone();
                     s.part_drafts = xpart_drafts.clone();
                     s.pure_fn = *xpure;
@@ -6002,7 +6081,7 @@ impl<'a> Checker<'a> {
                     return;
                 }
                 if matches!(e.k, ExprKind::Call { .. }) {
-                    self.bound_calls.insert(e.id());
+                    self.bound_calls.insert(e.id(), name.clone());
                 }
                 self.comp(kind, env, Some(name.clone()), None, |c| c.expr(e, env, reactive, None));
                 self.keep(e, env);
@@ -6709,6 +6788,30 @@ impl<'a> Checker<'a> {
         let what = if field.is_some() { "that field" } else { "that parameter" };
         let head = format!(". If {n}(…) calls it in a later task — a timer, a listener, a frame; not in a promise's reaction or after an `await`, which run before the page renders again — {what} is `handler` (09 MO-10g)");
         format!("{head}{}{own}", self.handler_spelling(n, s, i, field))
+    }
+    /// N7-3 (2026-12-02, the seventh review's b04): a parameter of a callback written in a field of a declared fn's options
+    /// record, written through — the field as its row would say that the library gives it its draft (`patch: handler (draft
+    /// draft: S, msg: T) => void`), and where that is written. `ref/src/check.ts` `draftFieldHint`.
+    fn draft_field_hint(&self, t: SId, pname: &str) -> Option<String> {
+        let (n, s, i, k, params) = self.field_closures.get(&self.syms[t].of_fn?)?.clone();
+        let j = params.iter().position(|p| p == pname)?;
+        let sy = &self.syms[s];
+        let (rp, rt) = sy.row_params.get(i).cloned()?;
+        let ft = field_ty(rt.as_deref()?, &k)?;
+        let ft = ft.strip_prefix("handler ").map(|x| x.trim_start().to_string()).unwrap_or(ft);
+        let inner = crate::parse::fn_params_text_pub(&ft)?;
+        let ps: Vec<String> = split_top(&inner, ",").iter().map(|x| js_trim(x).to_string()).collect();
+        if j >= ps.len() {
+            return None;
+        }
+        let rest = &ft[ft.find("=>")?..];
+        let marked: Vec<String> = ps.iter().enumerate().map(|(q, x)| if q == j && !x.starts_with("draft ") { format!("draft {x}") } else { x.clone() }).collect();
+        let field = format!("{k}: handler ({}) {rest}", marked.join(", "));
+        let at = match (&sy.generated, &sy.extended) {
+            (Some(g), _) | (None, Some(g)) => format!(" in its row, written whole in rx-types/{g}.d.rx (an `extend` row states no type) as the draft has it but for that field"),
+            _ => format!(", in the record of {n}'s row"),
+        };
+        Some(format!(" — {pname} is a parameter of the callback written at `{k}`, given to {n}(…): a field of it is written only when the library declares it a draft (MO-10i), `{field}` ({rp}'s field){at}; `handler` there says the library calls it later, from an event (MO-10g)"))
     }
     /// MO-10g: where the word `handler` is written for a parameter of a declared fn, or for a field of its options record
     /// (N7-1): the row a person wrote, an `extend` row over a draft, or the command that drafts a declaration.
@@ -8098,6 +8201,17 @@ impl<'a> Checker<'a> {
             if o.yes {
                 continue;
             }
+            // N7-3 (2026-12-02, the seventh review's b09): a peek among the arguments of a drafted io call bound here, which
+            // IO_IN_REACTIVE names: the row's word decides what it is — `instantiates` calls it once, where it is made, and
+            // `peek` is then the spelling (`createForm({ initialInput: peek(props.initial) })`); the message's two ways
+            // were refused once that word was written (the call is said once, by IO_IN_REACTIVE)
+            if let ExprKind::Call { f, .. } = &e.k {
+                if let ExprKind::Id(n) = &f.k {
+                    if self.bound_calls.contains_key(&e.id()) && self.lookup(env, n).is_some_and(|s| self.syms[s].io && self.syms[s].generated.is_some()) {
+                        continue;
+                    }
+                }
+            }
             let mut ps = vec![];
             peeks_in(Node::E(e), &mut ps);
             for p in ps {
@@ -8823,6 +8937,41 @@ impl<'a> Checker<'a> {
     }
     fn call_marks(&mut self, f: &'a Expr, args: &'a [Expr], env: EId) {
         self.callee_ids.insert(f.id());
+        // MO-10i, N7-3 (2026-12-02): a callback written in a field of an options record a JS fn gives its library's draft
+        // (`createWSStore(ws, { patch: (draft, msg) => { … } })`): its parameter is the draft, as a callback parameter's is
+        let field_drafts = match &f.k {
+            ExprKind::Id(n) => self.lookup(env, n).map(|t| self.syms[t].field_drafts.clone()).unwrap_or_default(),
+            _ => vec![],
+        };
+        if let ExprKind::Id(n) = &f.k {
+            if let Some(t) = self.lookup(env, n).filter(|&t| self.syms[t].kind == SymKind::Import || self.syms[t].foreign.is_some()) {
+                for (i, a) in args.iter().enumerate() {
+                    if let ExprKind::Rec(fs) = &a.k {
+                        for fl in fs {
+                            if let Field::Kv { key, v } = fl {
+                                if let ExprKind::Fn { params, .. } = &v.k {
+                                    self.field_closures.insert(v.id(), (n.clone(), t, i, key.clone(), params.clone()));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (i, k, ps) in field_drafts {
+            let Some(ExprKind::Rec(fs)) = args.get(i).map(|a| &a.k) else { continue };
+            for fl in fs {
+                if let Field::Kv { key, v } = fl {
+                    if *key == k {
+                        if matches!(v.k, ExprKind::Fn { .. }) {
+                            self.draft_fns.insert(v.id(), ps.clone());
+                        } else {
+                            self.err("DRAFT_ESCAPES", "MO-10i", format!("{}(…) hands the callback at `{k}` a library's draft: write the callback there, as a closure (`{k}: (d) => {{ … }}`) — a function made elsewhere would be given the draft where the checker cannot see what it does with it", show(f)));
+                        }
+                    }
+                }
+            }
+        }
         // MO-10i: the callbacks this call hands a library's draft — by the callee's own name, or a part read off
         // a result (`st[1](…)`). Each is a closure written here, so its parameter is known to be the draft
         let drafts = match &f.k {
@@ -11130,9 +11279,21 @@ impl<'a> Checker<'a> {
                             // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store
                             // made here it gives up INSTANTIATION_NOT_BOUND)
                             let gen = match s.map(|s| (self.syms[s].generated.clone(), self.syms[s].undeclared.clone())) {
-                                Some((Some(g), _)) if self.bound_calls.contains(&e.id()) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend fn {fname} instantiates` — it is then called only where it is bound; if it only computes a value, say that at the import, `import pure {{ … }}`, which gives that check up (MO-8l, MO-8y)"),
+                                // N7-3 (2026-12-02, the seventh review's b09): what is bound and then only read is a value the call
+                                // computes — `import pure` first; `instantiates` calls it once, and what it answers is never
+                                // computed again (b09b: a form's input read so was lost)
+                                Some((Some(g), _)) if self.bound_calls.get(&e.id()).is_some_and(|n| !self.handed.contains(n)) => {
+                                    let n = &self.bound_calls[&e.id()];
+                                    format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. What it answers is bound to {n}, which is only read, not called or handed on: if the call computes a value from what it is given, say so at the import, `import pure {{ … }}` — it is then computed again when what it reads changes. `extend fn {fname} instantiates` (in rx-types/{g}.d.rx) is for a call that makes what lives with the component, state or an effect: it is called once, where it is bound, and what it answers is not computed again (MO-8l, MO-8y)")
+                                }
+                                Some((Some(g), _)) if self.bound_calls.contains_key(&e.id()) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend fn {fname} instantiates` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, `import pure {{ … }}`, which gives that check up (MO-8l, MO-8y)"),
                                 Some((Some(g), _)) => format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, say so at the import, `import pure {{ … }}`, or declare it `pure fn` in rx-types/{g}.d.rx (MO-8l)"),
-                                Some((None, Some(u))) => format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4): if calling it writes nothing (a loader, a formatter), say so at the import, `import pure {{ … }}`"),
+                                // N7-3 (2026-12-02, the seventh review's b11): `import pure` alone reads every answer as a value; the
+                                // row says what a part is (a signal's reading is `ref`), and the command drafts it from the types
+                                Some((None, Some(u))) => {
+                                    let out = if u.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(&u, "")) } else { format!("rx-types/{u}.d.rx") };
+                                    format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: `npx rx-declare {u} --out {out}` drafts it from its types (a `.d.ts` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is `ref` (`[ref T, (v: T) => void]`, as `createSignal`'s reading — `() => T` says only that it is a function) and the row is `export pure fn` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*). Where what it answers is a plain value (a loader, a formatter), `import pure {{ … }}` at the import says the same")
+                                }
                                 _ => String::new(),
                             };
                             self.err(code, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
@@ -11667,6 +11828,8 @@ impl<'a> Checker<'a> {
                                 } else if k == SymKind::Value && !target.path.is_empty() && target.name.starts_with('$') {
                                     // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate := $1`)
                                     format!(" — {} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => {{ el.playbackRate = r }}`, then `setRate($0, r)`)", target.name)
+                                } else if let Some(h) = (k == SymKind::Value && !target.path.is_empty()).then(|| self.draft_field_hint(t, &target.name)).flatten() {
+                                    h
                                 } else if k == SymKind::Value && !target.path.is_empty() {
                                     " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string()
                                 } else if k == SymKind::Props || k == SymKind::Value || self.syms[t].param {
@@ -12485,9 +12648,14 @@ impl<'a> Checker<'a> {
                     // MO-11q, 07 §4: `<wardic.div>`, where wardic is bound, is no member component by its small letter: it was
                     // compiled as an element of that name, silently. Where the head is no name, it is an element (07 §4)
                     if let Some(dot) = tag.find('.').filter(|d| *d > 0) {
-                        let bound = self.lookup(env, &tag[..dot]).is_some();
-                        if bound {
-                            self.err("UNKNOWN_COMPONENT", "MO-11q", member_tag_lowercase(tag));
+                        let head = self.lookup(env, &tag[..dot]);
+                        if let Some(h) = head {
+                            // N7-3 (2026-12-02, the seventh review's b02): a value the component made (`ctx = createDragContext(…)`,
+                            // `<ctx.Provider>`, a library's README) cannot be imported under a capital: the member is handed
+                            // back by a JS module of the app's own, and applied through that name
+                            let local = self.syms[h].kind != SymKind::Import && !tag[dot + 1..].contains('.');
+                            let msg = if local { member_tag_local(tag, &|n| self.lookup(env, n).is_some()) } else { member_tag_lowercase(tag) };
+                            self.err("UNKNOWN_COMPONENT", "MO-11q", msg);
                         }
                     }
                     for a in attrs {

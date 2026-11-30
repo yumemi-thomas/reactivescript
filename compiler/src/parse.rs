@@ -1167,7 +1167,7 @@ pub type Listens = (usize, Option<String>, usize, Option<usize>);
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String> },
+    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, /** N7-3: the fields of an options record whose callbacks are given a library's draft: (parameter, field, positions) */ field_drafts: Vec<(usize, String, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, span: Span, fields: Vec<String> },
     Type { name: String, span: Span, text: String },
@@ -1348,8 +1348,15 @@ pub fn obligations(d: &JsDecl) -> Vec<String> {
 /// MO-10i: a function type's parameter list (`(a: A, b: B) => R` → `a: A, b: B`), or None.
 fn fn_params_text(t: &str) -> Option<String> {
     let t = t.js_trim();
+    // N7-3 (2026-12-02, the seventh review's b04): `handler (draft state: T) => void` — a callback the library calls later
+    // with its draft: the two words compose
+    let t = t.strip_prefix("handler").filter(|r| r.starts_with(|c: char| c.is_whitespace())).map(|r| r.js_trim()).unwrap_or(t);
     let end = t.starts_with('(').then(|| closes(t, 0)).flatten()?;
     t[end..].js_trim_start().starts_with("=>").then(|| t[1..end - 1].to_string())
+}
+/// MO-10i: a function type's parameter list, for the checker's messages.
+pub fn fn_params_text_pub(t: &str) -> Option<String> {
+    fn_params_text(t)
 }
 /// MO-10i: the positions of a function type's parameters written `draft` (`(draft state: T) => void` → [0]).
 fn draft_params(t: Option<&str>) -> Vec<usize> {
@@ -3386,10 +3393,31 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         // MO-10i: callbacks whose parameters are a library's drafts, by position; the word is the .d.rx's, not TypeScript's
         let drafts: Vec<(usize, Vec<usize>)> = ptypes.iter().enumerate().filter_map(|(i, t)| { let ds = draft_params(t.as_deref()); (!ds.is_empty()).then_some((i, ds)) }).collect();
         let part_drafts = draft_parts(ret.as_deref());
+        // N7-3 (2026-12-02, the seventh review's b04): a field of an options record whose callback is given the library's
+        // draft (`createWSStore(ws, { patch: handler (draft state: S, msg: T) => void })`), by parameter and field
+        let field_drafts: Vec<(usize, String, Vec<usize>)> = ptypes
+            .iter()
+            .enumerate()
+            .flat_map(|(i, t)| {
+                let t = t.as_deref().map(|t| t.js_trim()).unwrap_or("");
+                let fields = if t.len() >= 2 && t.starts_with('{') && t.ends_with('}') { crate::parse::members(&t[1..t.len() - 1]) } else { vec![] };
+                fields
+                    .into_iter()
+                    .filter_map(|f| {
+                        let c = f.find(':')?;
+                        if f[..c].contains('(') {
+                            return None;
+                        }
+                        let ds = draft_params(Some(f[c + 1..].js_trim()));
+                        (!ds.is_empty()).then(|| (i, field_name(&f[..c]), ds))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_draft(&t)))).collect();
         let ret = ret.map(|t| strip_handler(&strip_draft(&t)));
         let makes = written || !uses.is_empty();
-        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, part_drafts, draft_args, renders, io_parts: vec![] };
+        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, field_drafts, part_drafts, draft_args, renders, io_parts: vec![] };
         // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the
         // library's own types say the rest (13 TY-4b)
         if !fns.insert(row.name().to_string()) {

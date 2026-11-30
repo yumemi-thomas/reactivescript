@@ -173,7 +173,8 @@ pub fn platform_target(ty: &str) -> bool {
 /// the listeners of those types run in the call, so a listener added in the same apply is part of the run: `dispatchEvent`
 /// and `click()` any type (an activation runs `input`, `change`, `submit` too); `abort()` an AbortSignal's `abort`;
 /// `focus()`/`blur()` the focus events; `requestSubmit()` `submit`; `reset()` `reset`; `checkValidity()`/`reportValidity()`
-/// `invalid`. `Some(&[])`: any type. `ref/src/names.ts` `syncDispatch`.
+/// `invalid`; `showPopover()`/`hidePopover()`/`togglePopover()` `beforetoggle` (2026-12-02). `Some(&[])`: any type.
+/// `ref/src/names.ts` `syncDispatch`.
 pub fn sync_dispatch(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
         "dispatchEvent" | "click" => &[],
@@ -182,6 +183,8 @@ pub fn sync_dispatch(name: &str) -> Option<&'static [&'static str]> {
         "requestSubmit" => &["submit", "formdata"],
         "reset" => &["reset"],
         "checkValidity" | "reportValidity" => &["invalid"],
+        // (2026-12-02, the seventh review's N7-4: a popover's `beforetoggle` is fired in the call)
+        "showPopover" | "hidePopover" | "togglePopover" => &["beforetoggle"],
         _ => return None,
     })
 }

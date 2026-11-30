@@ -8,7 +8,7 @@ import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, sp
 import type { Diagnostic } from "./errors.ts";
 import { styleScope } from "./style.ts";
 import { childrenParam, fnText, expandType, otherMention, shown, shownIn, usedIn, typesOf, viewUses, viewNotShown, takesView, viewCtx, genericCtx, declaresViewFn, type ViewUses, type ModuleSet, type Shown, type Types } from "./modules.ts";
-import { closes, splitTop, members, fieldName, fnType, fieldRows, instance, isGenerated, isViewType, litJs, isRegexLit, type JsDecl, type Shape } from "./parse.ts";
+import { closes, splitTop, members, fieldName, fnParamsText, fnType, fieldRows, instance, isGenerated, isViewType, litJs, isRegexLit, type JsDecl, type Shape } from "./parse.ts";
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
@@ -393,6 +393,7 @@ type Sym = {
   undeclared?: string;                 // MO-8k: a JS import with no declaration in any of the four places: its specifier
   pureFn?: boolean;                    // MO-11g: a JS fn declared or imported `pure` that makes nothing: among a factory's arguments it hands the components it is given on
   drafts?: [number, number[]][];       // MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
+  fieldDrafts?: [number, string, number[]][];   // MO-10i, N7-3: the fields of an options record whose callbacks a JS fn gives a library's draft
   partDrafts?: Record<string, [number, number[]][]>;   // MO-10i: the same, for its result's function parts (tuple index or field)
   jsDraft?: boolean;                   // MO-10i: a callback's parameter the library declares a draft: its paths are written
   handed?: boolean;                    // MO-11k, W-1a: a view lambda's parameter: what the component hands its render prop, the component's own value
@@ -1015,11 +1016,36 @@ export function subExprs(e: Expr): Expr[] {
   return out;
 }
 /** E-5a: the outermost `peek`s of an expression, outside closures (a closure's body is read when it is called). */
+/** N7-3 (2026-12-02): the names a module hands on — called (`f()`), a method's receiver (`x.m()`, `x.a.m()`), a call's
+ *  argument (`g(x)`), a component's prop (`<Field of={x}>`) — as against one that is only read. The crate's `handed_names`. */
+function handedNames(p: Program): Set<string> {
+  const out = new Set<string>();
+  const root = (e: Expr): string | undefined => { let r = e; while (r.k === "member" || r.k === "index") r = r.o; return r.k === "id" ? r.name : undefined; };
+  const unspread = (e: Expr): Expr => e.k === "spread" ? e.e : e;
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) { x.forEach(walk); return; } if (!x || typeof x !== "object") return;
+    const o = x as Record<string, unknown>;
+    if (o.k === "call") { const c = o as Extract<Expr, { k: "call" }>; const r = root(c.f); if (r !== undefined) out.add(r); for (const a of c.args) { const u = unspread(a); if (u.k === "id") out.add(u.name); } }
+    if (o.k === "el" && typeof o.tag === "string" && (/^[A-Z]/.test(o.tag) || o.tag.includes("."))) for (const a of o.attrs as { e: Expr }[]) { const u = unspread(a.e); if (u.k === "id") out.add(u.name); }
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(p.decls); walk(p.view);
+  return out;
+}
 /** MO-11q, 07 §4: `<wardic.div>`, where wardic is a name of the module — a tag that begins with a small letter is an
  *  element's, and a member component is applied through a name with a capital. */
 export function memberTagLowercase(tag: string): string {
   const head = tag.slice(0, tag.indexOf(".")); const cap = head[0].toUpperCase() + head.slice(1); const rest = tag.slice(head.length);
   return `<${tag}> is not ${head}'s member ${rest.slice(1)}: a tag is a component's by its capital (07 §4), so this is an element named "${tag}", which no element is — import ${head} under a capital, \`import { ${head} as ${cap} }\`, and apply the member, <${cap}${rest}> (declared \`export component ${tag}(…)\`, MO-11q)`;
+}
+/** N7-3 (2026-12-02, the seventh review's b02): `<ctx.Provider>` where `ctx` is a value the component made (a library's
+ *  README: `ctx = createDragContext(…)`) — the one-line JS hand-back that works, under names nothing in scope has. The
+ *  crate's `member_tag_local`. */
+export function memberTagLocal(tag: string, bound: (n: string) => boolean): string {
+  const dot = tag.indexOf("."), head = tag.slice(0, dot), m = tag.slice(dot + 1), low = m ? m[0].toLowerCase() + m.slice(1) : "", cap = m ? m[0].toUpperCase() + m.slice(1) : "";
+  const free = (n: string) => { let x = n; for (let k = 2; bound(x); k++) x = `${n}${k}`; return x; };
+  const f = free(`${low}Of`), c = free(cap);
+  return `<${tag}> is not ${head}'s member ${m}: a tag is a component's by its capital (07 §4), so this is an element named "${tag}", which no element is — and ${head} is a value made here, not an import: a component that is a field of what a call answers is applied through a name of its own, which a JS module of the app's hands back. Write \`export const ${f} = (made) => made.${m}\` in ./${low}.js and \`export pure fn ${f}(made: { ${m}: Component }): Component\` in ./${low}.d.rx beside it, then \`import { ${f} } from "./${low}.js"\`, \`${c} = ${f}(${head})\` in the component, and <${c}> here (MO-11q)`;
 }
 /** MO-11a, MO-8k: what UNKNOWN_COMPONENT says for a JS import — where its declaration goes, and for a package how to draft one. */
 export function unknownJsComponent(tag: string, from?: string, noRow = false): string {
@@ -1399,7 +1425,7 @@ class Checker {
   run(p: Program) {
     this.nss = p.decls.flatMap(d => d.k === "import" && d.ns ? [d.ns] : []);
     const src = SOURCES.get(p); if (src !== undefined) { this.pos = positions(src); this.src = src; }
-    this.program = p;
+    this.program = p; this.handed = handedNames(p);
     { const f = scopeFacts(p); this.argCalls = f.argCalls; this.idCounts = f.mentions; } this.throughPre(p);
     const root = new Env(null, this.region(null, "program"), !!this.opts.conformance); this.rootEnv = root;
     if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.at = p.view[0] && this.tagAt(p.view[0]); this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
@@ -2110,8 +2136,8 @@ class Checker {
       const pure = x.pure || stated;
       if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
-      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(extended ? { extended } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(extended ? { extended } : {}), ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
+      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(extended ? { extended } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.fieldDrafts ? { fieldDrafts: x.fieldDrafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(extended ? { extended } : {}), ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.fieldDrafts ? { fieldDrafts: x.fieldDrafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
@@ -2372,7 +2398,8 @@ class Checker {
   private clientCall(e: Expr, env: Env): boolean { const f = e.k === "catch" ? e.e : e; return f.k === "call" && f.f.k === "id" && env.lookup(f.f.name)?.side === "client"; }
   private awaitedCalls = new WeakSet<Expr>();
   /** A call that is the whole of an equation (`form = createForm(…)`): bound where the block is made, as an instantiation is. */
-  private boundCalls = new WeakSet<Expr>();
+  private fieldClosures = new WeakMap<Expr, { name: string; s: Sym; i: number; key: string }>();   // N7-3: a closure written in a field of an options record given to a declared JS fn
+  private boundCalls = new WeakMap<Expr, string>(); private handed = new Set<string>();   // N7-3: the names the module hands on (called, a method's receiver, a call's argument, a component's prop)
   private serverExprs = new WeakMap<Expr, Sym>();
   private decl(d: Decl, env: Env, ctx: Ctx) {
     const reactive: Ctx = { scope: "reactive", inFn: ctx.inFn };
@@ -2409,7 +2436,7 @@ class Checker {
           if (ps) { if (made) made.updater = ps; if (d.exported) this.err("DRAFT_ESCAPES", "MO-10i", `${d.name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter`); } }
         if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         if (ctx.lifted) { this.expr(d.e, env, { ...reactive, lifted: true }); this.rowCheck(d.name, d.type, env); return; }   // E-9b: a part of the fn's result, no equation of its own
-        if (d.e.k === "call") this.boundCalls.add(d.e);
+        if (d.e.k === "call") this.boundCalls.set(d.e, d.name);
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); this.eqSites.push({ name: d.name, e: d.e, env, line: d.line }); return;
       }
       case "provide": {
@@ -3379,6 +3406,9 @@ class Checker {
     for (const k of this.keptPeeks) {
       const o = this.chOf(k.e, k.env, "out");
       if (o.yes) continue;
+      // N7-3 (2026-12-02, the seventh review's b09): a peek among the arguments of a drafted io call bound here, which
+      // IO_IN_REACTIVE names: the row's word decides what it is (`instantiates`: read once where it is made, which `peek` says)
+      if (k.e.k === "call" && k.e.f.k === "id" && this.boundCalls.has(k.e)) { const f = k.env.lookup(k.e.f.name); if (f?.io && f.generated !== undefined) continue; }
       for (const p of peeksIn(k.e)) {
         const pc = this.chOf(p.e, k.env, "all");
         if (!pc.yes && !pc.deps.size) continue;
@@ -3540,6 +3570,11 @@ class Checker {
     this.calleeIds.add(f);
     // MO-10i: the callbacks this call hands a library's draft — by the callee's own name, or a part read off a result
     // (`st[1](…)`). Each is a closure written here, so its parameter is known to be the draft
+    // MO-10i, N7-3 (2026-12-02): a callback written in a field of an options record a JS fn gives its library's draft
+    // (`createWSStore(ws, { patch: (draft, msg) => { … } })`): its parameter is the draft, as a callback parameter's is
+    if (f.k === "id") { const t = env.lookup(f.name); if (t && (t.kind === "import" || t.foreign !== undefined)) args.forEach((a, i) => { if (a.k === "rec") for (const fl of a.fields) if (!("spread" in fl) && fl.v.k === "fn") this.fieldClosures.set(fl.v, { name: (f as { name: string }).name, s: t, i, key: fl.key }); }); }
+    for (const [i, k, ps] of f.k === "id" ? env.lookup(f.name)?.fieldDrafts ?? [] : []) { const a = args[i]; if (a?.k !== "rec") continue;
+      for (const fl of a.fields) if (!("spread" in fl) && fl.key === k) { if (fl.v.k === "fn") this.draftFns.set(fl.v, ps); else this.err("DRAFT_ESCAPES", "MO-10i", `${show(f)}(…) hands the callback at \`${k}\` a library's draft: write the callback there, as a closure (\`${k}: (d) => { … }\`) — a function made elsewhere would be given the draft where the checker cannot see what it does with it`); } }
     const drafts = f.k === "id" ? env.lookup(f.name)?.drafts ?? [] : this.partDraftsOf(f, env) ?? [];
     for (const [i, ps] of drafts) {
       const a = args[i];
@@ -4709,6 +4744,21 @@ class Checker {
     const p = [...this.actionParts(e, env, false)][0]; if (p === undefined) return;
     this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", `${show(e)} holds an action${p === "" ? "" : ` (\`${p}\`)`}, given ${tail}`);
   }
+  /** N7-3 (2026-12-02, the seventh review's b04): a parameter of a callback written in a field of a declared fn's options
+   *  record, written through — the field as its row would say that the library gives it its draft (`patch: handler (draft
+   *  draft: S, msg: T) => void`), and where that is written. The crate's `draft_field_hint`. */
+  private draftFieldHint(t: Sym, pname: string): string | undefined {
+    const c = t.ofFn ? this.fieldClosures.get(t.ofFn) : undefined; if (!c || t.ofFn?.k !== "fn") return undefined;
+    const j = t.ofFn.params.indexOf(pname); if (j < 0) return undefined;
+    const rp = c.s.rowParams?.[c.i]; if (rp?.[1] === undefined) return undefined;
+    let ft = fieldTy(rp[1], c.key); if (ft === undefined) return undefined; ft = ft.replace(/^handler\s+/, "");
+    const inner = fnParamsText(ft); if (inner === null) return undefined;
+    const ps = splitTop(inner, ",").map(x => x.trim()); if (j >= ps.length) return undefined;
+    const at = ft.indexOf("=>"); if (at < 0) return undefined;
+    const field = `${c.key}: handler (${ps.map((x, q) => q === j && !x.startsWith("draft ") ? `draft ${x}` : x).join(", ")}) ${ft.slice(at)}`;
+    const g = c.s.generated ?? c.s.extended;
+    return ` — ${pname} is a parameter of the callback written at \`${c.key}\`, given to ${c.name}(…): a field of it is written only when the library declares it a draft (MO-10i), \`${field}\` (${rp[0]}'s field)${g !== undefined ? ` in its row, written whole in rx-types/${g}.d.rx (an \`extend\` row states no type) as the draft has it but for that field` : `, in the record of ${c.name}'s row`}; \`handler\` there says the library calls it later, from an event (MO-10g)`;
+  }
   /** B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`. */
   private jsGiven(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
     if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;   // MO-6g: a stand-in takes a closure where a handler is taken
@@ -4982,11 +5032,14 @@ class Checker {
           const s = env.lookup(e.f.name);
           if (ctx.scope === "reactive" && (s?.io || lang(env, e.f.name) === "log")) {
             if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${e.f.name}(…) is io; a fn is pure by definition`);
-            else this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${s?.generated ? (this.boundCalls.has(e)
+            else this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${s?.generated ? (this.boundCalls.has(e) && !this.handed.has(this.boundCalls.get(e)!)
+              // N7-3 (2026-12-02, the seventh review's b09): what is bound and then only read is a value the call computes — `import pure` first; `instantiates` calls it once, and what it answers is never computed again (b09b: a form's input read so was lost)
+              ? ` — its declaration is a draft generated from ${s.generated}'s types, which says no word the code does not prove. What it answers is bound to ${this.boundCalls.get(e)}, which is only read, not called or handed on: if the call computes a value from what it is given, say so at the import, \`import pure { … }\` — it is then computed again when what it reads changes. \`extend fn ${e.f.name} instantiates\` (in rx-types/${s.generated}.d.rx) is for a call that makes what lives with the component, state or an effect: it is called once, where it is bound, and what it answers is not computed again (MO-8l, MO-8y)`
+              : this.boundCalls.has(e)
               // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store made here it gives up INSTANTIATION_NOT_BOUND)
-              ? ` — its declaration is a draft generated from ${s.generated}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/${s.generated}.d.rx, \`extend fn ${e.f.name} instantiates\` — it is then called only where it is bound; if it only computes a value, say that at the import, \`import pure { … }\`, which gives that check up (MO-8l, MO-8y)`
+              ? ` — its declaration is a draft generated from ${s.generated}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/${s.generated}.d.rx, \`extend fn ${e.f.name} instantiates\` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, \`import pure { … }\`, which gives that check up (MO-8l, MO-8y)`
               : ` — its declaration is a draft generated from ${s.generated}'s types, which never guesses \`pure\`: if calling it writes nothing, say so at the import, \`import pure { … }\`, or declare it \`pure fn\` in rx-types/${s.generated}.d.rx (MO-8l)`)
-              : s?.undeclared !== undefined ? ` — ${s.undeclared} has no declaration, and JavaScript nothing vouches for is io (R-io-4): if calling it writes nothing (a loader, a formatter), say so at the import, \`import pure { … }\`` : ""}`);
+              : s?.undeclared !== undefined ? ` — ${s.undeclared} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: \`npx rx-declare ${s.undeclared} --out ${s.undeclared.startsWith(".") ? `${s.undeclared.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${s.undeclared}.d.rx`}\` drafts it from its types (a \`.d.ts\` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is \`ref\` (\`[ref T, (v: T) => void]\`, as \`createSignal\`'s reading — \`() => T\` says only that it is a function) and the row is \`export pure fn\` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*). Where what it answers is a plain value (a loader, a formatter), \`import pure { … }\` at the import says the same` : ""}`);   // N7-3 (2026-12-02, the seventh review's b11)
             // (2026-12-01, the sixth review's a08) the components it is given: what is above them is not followed
             if (!ctx.inFn && s?.kind !== "action") { const comps: string[] = []; const walk = (x: Expr): void => { if (x.k === "id") { if (env.lookup(x.name)?.kind === "comp" && !comps.includes(x.name)) comps.push(x.name); } else if (x.k === "rec") { for (const f of x.fields) walk("spread" in f ? f.spread : f.v); } else if (x.k === "arr") x.items.forEach(walk); else if (x.k === "call") x.args.forEach(walk); else if (x.k === "spread") walk(x.e); }; e.args.forEach(walk); for (const c of comps) if (!this.ioComps.has(c)) this.ioComps.set(c, [e.f.name, this.line]); }
           }
@@ -5173,7 +5226,7 @@ class Checker {
             const guessable = s.k === "optimistic" && target?.kind === "eq" && !!target.eqDecl && !target.param && !target.imported;   // AC-3: a guess may sit over an equation (Solid's createOptimistic(fn)); it is not a write of the truth
             if (guessable && target!.eqDecl!.deferred) this.err("GUESS_ON_DEFERRED", "AC-3", `${s.target.name} is deferred: its value is a lagging copy (V-16), so nothing would confirm a guess on it — guess the equation it lags`);
             else if (guessable) {}
-            else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && target.val && this.draftChain(target.val.e, target.val.env) ? ` — ${s.target.name} is a copy of what \`${show(target.val.e)}\` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — \`let i = ….findIndex(…); ….[i].field := …\` — or the row in a loop, \`for (const row of …) { if (…) { row.field := … } }\`` : target.kind === "value" && s.target.path.length && this.turnPlace({ k: "id", name: s.target.name }, env) ? ((tp) => ` — ${s.target.name} is a turn of a loop over ${tp.list}, the row as the loop reads it: write it at the row's place, \`let i = ${tp.list}.findIndex(…); ${tp.list}[i]${s.target.path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join("")} := …\`, in the block that declares the source (or through an action it exports)`)(this.turnPlace({ k: "id", name: s.target.name }, env)!) : target.kind === "value" && s.target.path.length && s.target.name.startsWith("$") ? ` — ${s.target.name} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`) is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)` : target.kind === "value" && s.target.path.length ? " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)" : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
+            else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && target.val && this.draftChain(target.val.e, target.val.env) ? ` — ${s.target.name} is a copy of what \`${show(target.val.e)}\` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — \`let i = ….findIndex(…); ….[i].field := …\` — or the row in a loop, \`for (const row of …) { if (…) { row.field := … } }\`` : target.kind === "value" && s.target.path.length && this.turnPlace({ k: "id", name: s.target.name }, env) ? ((tp) => ` — ${s.target.name} is a turn of a loop over ${tp.list}, the row as the loop reads it: write it at the row's place, \`let i = ${tp.list}.findIndex(…); ${tp.list}[i]${s.target.path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join("")} := …\`, in the block that declares the source (or through an action it exports)`)(this.turnPlace({ k: "id", name: s.target.name }, env)!) : target.kind === "value" && s.target.path.length && s.target.name.startsWith("$") ? ` — ${s.target.name} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`) is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)` : target.kind === "value" && s.target.path.length && this.draftFieldHint(target, s.target.name) !== undefined ? this.draftFieldHint(target, s.target.name)! : target.kind === "value" && s.target.path.length ? " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i); a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`) is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)" : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
             else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
           }
           if (s.k === "optimistic") {
@@ -5453,7 +5506,7 @@ class Checker {
           }
           { const c = this.shows(m.tag, env); if (c) { this.showView(m, c.comp, c.view, env); break; } }
           { const u = usedIn(m.tag); if (u !== undefined) { this.showCarried(m, u, env); break; } }
-          { const dot = m.tag.indexOf("."); if (dot > 0) { const head = m.tag.slice(0, dot); const bound = !!env.lookup(head); if (bound) this.err("UNKNOWN_COMPONENT", "MO-11q", memberTagLowercase(m.tag)); } }
+          { const dot = m.tag.indexOf("."); if (dot > 0) { const head = m.tag.slice(0, dot), h = env.lookup(head); if (h) this.err("UNKNOWN_COMPONENT", "MO-11q", h.kind !== "import" && !m.tag.slice(dot + 1).includes(".") ? memberTagLocal(m.tag, n => !!env.lookup(n)) : memberTagLowercase(m.tag)); } }   // N7-3: a value made here is handed back by a JS module
           for (const a of m.attrs) { if (!isHandler(a.name)) this.closureGiven(a.e, env, a.name === "..." ? (p => p !== "" && isHandler(p.split(".")[0])) : (p => p !== ""), a.name === "..." ? `in a spread on <${m.tag}>` : `to <${m.tag} ${a.name}>`);   /* B3 */ if (isHandler(a.name) && a.name !== "ref") this.handlerCalled(a.e, env, a.name); this.comp(isHandler(a.name) ? "handler" : "reader", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: isHandler(a.name) ? "imperative" : "reactive" })); if (!isHandler(a.name)) this.keep(a.e, env); if (!isHandler(a.name)) this.readers.push({ region: env.region, e: a.e, env, line: this.line }); else this.handlers.push({ attrs: m.attrs, kids: m.children, h: a.e, env, region: env.region, line: this.line, what: `<${m.tag}> ${a.name}` }); }
           this.markup(m.children, env);
           break;

@@ -1178,12 +1178,50 @@ export component Search(props: { start: boolean, q: string }) {
   after `=>` was read as answering nothing, so a closure that writes was
   accepted in a prop the library computes with: found with the second
   review's N6, its k28.)
-  *A hook's options (2026-11-29).* The fields of an options record a declared
-  fn takes — written as the parameter's type, or after it (`options:
-  MutationOptions<T> & { onSuccess?: (…) => unknown }`) — are read by the
-  same table: a field typed as a function that answers nothing is a handler
-  with no word, one that answers a value (`queryFn`, `mutationFn`, a
-  comparator, `select`) is pure, and `handler` says it outright. It is the
+  *A hook's options (2026-11-29; revised 2026-12-02, the seventh review's
+  N7-1).* The fields of an options record a declared fn takes — written as
+  the parameter's type, or after it (`options: MutationOptions<T> & {
+  onSuccess?: (…) => unknown }`) — carry their word **exactly as a
+  parameter does**: `handler` (or `listener(…)`) is later, and a field typed
+  as a function with no word is a function the library may call while it
+  computes, whatever it answers — in an effect it is part of the run
+  (default-deny, 02 C-3), and where the component computes a statement
+  closure or an action there is `REACTIVE_WRITE_IN_OWNED_SCOPE`. *Revised,
+  and why:* from 2026-11-29 to 2026-12-02 a field typed to answer nothing
+  was a handler with no word, the JS component's table applied to a fn's
+  record. `rx-declare`'s own draft of `export const watchRecord = (options)
+  => { options.onChange(1); … }` is `watchRecord(options: { onChange: (v:
+  number) => void })` (it calls the field at once, so no word is proven),
+  and `effect (n) { watchRecord({ onChange: (v) => { n := k => k + v } }) }`
+  was accepted by both checkers and rx-tsc, reported a loop in Solid's
+  development build and **hung the production tab**
+  (r7/s/N5-record-callback), where the same callback given as the fn's own
+  parameter was refused. `createX({ onChange, onSuccess, … })` is the
+  ordinary shape of a JS library's API, so a missing word may not mean
+  "later". The cost is a word where a library's option really is called
+  later and its code does not show it: `rx-declare` proves a field's
+  `handler` and `listener(…)` by the same rules as a parameter's (a timer, a
+  listener on what a parameter is given; none for a call now or a
+  microtask: compiler/words, MO-8v), and every message that refuses such a
+  callback prints the word where it is written — `onChange: handler (v:
+  number) => void` in the record of the row, `extend fn
+  createDragContext(options: { onDragEnd: handler })` over a draft, or
+  `(options: { onSuccess: handler })` after the project's own `extend fn
+  useMutation`. Measured over the benchmark's 39 tasks: one good program
+  needed the word (`query-mutation`, TanStack's `onSuccess`: 21 → 24
+  hand-written words in that task); the census's count is in this round's
+  record (spec/archive/known-limits-2026-11-29.md, *2026-12-02*). A JS
+  component's props keep their table above (08 CN-3b).
+  *A field whose callback is given the library's draft (2026-12-02, the
+  seventh review's b04).* `createWSStore(ws, { patch: handler (draft draft:
+  S, msg: T) => void })`: `draft` before a parameter of a field's function
+  type says what a parameter's does (MO-10i), and composes with `handler`
+  on the same callback (`handler (draft state: T) => void`, a parameter's
+  too). Both parsers read it, both checkers take the closure written there
+  as a draft callback, and both emitters copy what it reads of the draft.
+  `@solid-primitives/websocket`'s `createWSStore` hands `patch` its store's
+  draft from a message listener; without the word there was no spelling
+  (seven placements tried, none accepted). It is the
   component's rule for the same reason: an option's callback is the
   library's to call, an edge outside the static graph, with Solid's run-time
   checks behind it (08 CN-3b) — and no rule the tools run proves when
@@ -1191,7 +1229,8 @@ export component Search(props: { start: boolean, q: string }) {
   goes where it is not followed"). A parameter that is itself a function
   keeps the pure default, for the reason above. *And an action is judged as
   a closure is:* given where a declared fn's callback is pure — a function
-  parameter with no word, an option's field that answers a value — an action
+  parameter or an option's field with no word (since 2026-12-02 whatever it
+  answers) — an action
   or what holds one is `REACTIVE_WRITE_IN_OWNED_SCOPE`, as it is at a JS
   component's prop; where a handler is taken, both are accepted. (A closure
   given to `useMutation`'s `onSuccess` was refused and the same callback

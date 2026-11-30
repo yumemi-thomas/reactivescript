@@ -204,6 +204,14 @@ is no step. Both parsers ended the declaration at the break and refused
 the next line (solidjs/reactivescript#98 took the same form, d103f958;
 S-surface-18).
 
+A line that begins with `?` (not `?.`, not `??`) continues the expression
+before it as a choice (2026-12-02, the seventh review's b02): Prettier's
+layout of a long one, `cond\n  ? a\n  : b`, which TypeScript reads as one
+expression; the line with its `:` could already begin with it. No line of
+.rx could begin with `?` before. Both parsers ended the declaration at the
+break (`expected '}' near '? cols'`); tree-sitter's grammar already read it,
+as JavaScript's does (S-surface-23).
+
 Added:
 
 | form | meaning | rule |

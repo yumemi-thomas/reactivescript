@@ -303,3 +303,25 @@ x = a catch => b catch (e: NotFound) => c
       (identifier)
       (type_identifier)
       (identifier))))
+
+========================================
+A choice continued on lines that begin with ? and :
+========================================
+
+k = n > 0
+  ? n * 2
+  : 0
+
+---
+
+(program
+  (equation
+    name: (identifier)
+    value: (ternary_expression
+      condition: (binary_expression
+        left: (identifier)
+        right: (number))
+      consequence: (binary_expression
+        left: (identifier)
+        right: (number))
+      alternative: (number))))

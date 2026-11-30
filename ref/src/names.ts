@@ -94,9 +94,10 @@ export function platformTarget(ty: string): boolean {
  *  the listeners of those types run in the call, so a listener added in the same apply is part of the run:
  *  `dispatchEvent` and `click()` any type (an activation runs `input`, `change`, `submit` too); `abort()` an AbortSignal's
  *  `abort`; `focus()`/`blur()` the focus events; `requestSubmit()` `submit`; `reset()` `reset`; `checkValidity()`/
- *  `reportValidity()` `invalid`. `[]`: any type. The crate's `names::sync_dispatch`. */
+ *  `reportValidity()` `invalid`; `showPopover()`/`hidePopover()`/`togglePopover()` `beforetoggle` (2026-12-02, the seventh
+ *  review's N7-4). `[]`: any type. The crate's `names::sync_dispatch`. */
 export const syncDispatch = (name: string): string[] | undefined =>
-  name === "dispatchEvent" || name === "click" ? [] : name === "abort" ? ["abort"] : name === "focus" || name === "blur" ? ["focus", "focusin", "blur", "focusout"] : name === "requestSubmit" ? ["submit", "formdata"] : name === "reset" ? ["reset"] : name === "checkValidity" || name === "reportValidity" ? ["invalid"] : undefined;
+  name === "dispatchEvent" || name === "click" ? [] : name === "abort" ? ["abort"] : name === "focus" || name === "blur" ? ["focus", "focusin", "blur", "focusout"] : name === "requestSubmit" ? ["submit", "formdata"] : name === "reset" ? ["reset"] : name === "checkValidity" || name === "reportValidity" ? ["invalid"] : name === "showPopover" || name === "hidePopover" || name === "togglePopover" ? ["beforetoggle"] : undefined;
 /** SV-7a: the built-in `name` is where it is mentioned, or nothing where something binds it. */
 export const builtin = (name: string, bound: unknown): Builtin | undefined => bound || !Object.hasOwn(BUILTINS_JS, name) ? undefined : BUILTINS_JS[name];
 /** SV-7a: what UNBOUND says of a member of a built-in that is not bound (`Object.assign`, `Math.foo`). */

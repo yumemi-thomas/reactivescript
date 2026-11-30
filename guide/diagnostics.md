@@ -296,8 +296,10 @@ Solid refuses both at run time (`REACTIVE_WRITE_IN_OWNED_SCOPE`, `ACTION_CALLED_
 declaration. Where you know the library calls such a prop only from an event or after one, write `handler` on it — when the
 declaration is a draft, as an `extend` row in your project's `rx-types/`, which adds the word and restates nothing
 (`extend component Select(props: { onChange: handler })`; `npx rx-verify rx-types/<package>.d.rx` holds it). A hook's
-options are read the same way: a field typed as a function that answers nothing takes a closure that writes or an
-action, one that answers a value takes neither, and `extend fn useThing(options: { onDone: handler })` says otherwise:
+options are not read that way (since 2026-12-02): a field of a fn's options record is what its word says, as a
+parameter is — with no word it is a function the library may call while it computes, so it takes neither a closure
+that writes nor an action, and `extend fn useThing(options: { onDone: handler })` says the library calls it later
+(the message prints that row, or the word in the row you wrote). A component's props:
 
 ```rx before
 -- module: ./picker.d.rx

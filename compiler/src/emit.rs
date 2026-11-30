@@ -133,6 +133,8 @@ struct Bind {
     /// function parts that take such callbacks, by tuple index or field
     drafts: Vec<(usize, Vec<usize>)>,
     part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>,
+    /// MO-10i, N7-3: the fields of an options record whose callbacks a JS fn gives a library's draft
+    field_drafts: Vec<(usize, String, Vec<usize>)>,
     /// MO-10i (2026-11-22): a JS module's name — a draft it is called with is lent, not given; and the parameters its
     /// declaration marks `draft`, which are given the draft itself
     js_fn: bool,
@@ -162,7 +164,7 @@ fn kids_as_value(d: &Decl, types: &Types) -> bool {
     matches!(d, Decl::Component { props_type, tparams, kids_value, .. } if *kids_value || takes_view(props_type.as_deref(), types, "children", tparams.as_deref()) == Some(false))
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, not_fn: false }
+    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], field_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, not_fn: false }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -938,11 +940,12 @@ impl<'p> Gen<'p> {
                     for n in &with_methods(names, declared.as_ref().and_then(|dp| self.set.declarations.get(dp))) {
                         // MO-10a: a declared primitive
                         let x = declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).and_then(|ds| ds.iter().find(|y| y.name() == n.name));
-                        if let Some(JsDecl::Fn { params, refs, shape, drafts, part_drafts, .. }) = x.filter(|x| x.instance(self.set.row_drafted(declared.as_deref().unwrap_or(""), &n.name), *pure)) {
+                        if let Some(JsDecl::Fn { params, refs, shape, drafts, part_drafts, field_drafts, .. }) = x.filter(|x| x.instance(self.set.row_drafted(declared.as_deref().unwrap_or(""), &n.name), *pure)) {
                             let mut b = bind(Kind::Jfn, mg(&n.alias));
                             b.f = Some(FnRef { params: params.iter().enumerate().map(|(i, p)| (p.clone(), refs.get(i).copied().unwrap_or(false))).collect(), decl: None });
                             b.shape = Some(shape.clone());
                             b.drafts = drafts.clone();
+                            b.field_drafts = field_drafts.clone();
                             b.part_drafts = part_drafts.clone();
                             b.js_fn = true;
                             self.set(env, &n.alias, b);
@@ -958,8 +961,9 @@ impl<'p> Gen<'p> {
                         let mut b = val(mg(&n.alias));
                         b.client = *side == Some(crate::ast::Side::Client)
                             || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| *k == n.name && *s == crate::ast::Side::Client));
-                        if let Some(JsDecl::Fn { drafts, part_drafts, draft_args, .. }) = x {
+                        if let Some(JsDecl::Fn { drafts, part_drafts, draft_args, field_drafts, .. }) = x {
                             b.drafts = drafts.clone();
+                            b.field_drafts = field_drafts.clone();
                             b.part_drafts = part_drafts.clone();
                             b.draft_args = draft_args.clone();
                         }
@@ -2489,6 +2493,20 @@ impl<'p> Gen<'p> {
                 for (i, ps) in drafts {
                     if let Some(a) = args.get(i).filter(|a| matches!(a.k, ExprKind::Fn { .. })) {
                         self.draft_closures.insert(a.id(), ps);
+                    }
+                }
+                // N7-3 (2026-12-02): …and a callback written in a field of an options record that its fn hands a draft
+                if let ExprKind::Id(n) = &f.k {
+                    for (i, k, ps) in self.lookup(env, n).map(|b| b.field_drafts).unwrap_or_default() {
+                        if let Some(ExprKind::Rec(fs)) = args.get(i).map(|a| &a.k) {
+                            for fl in fs {
+                                if let Field::Kv { key, v } = fl {
+                                    if *key == k && matches!(v.k, ExprKind::Fn { .. }) {
+                                        self.draft_closures.insert(v.id(), ps.clone());
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 // a method of a draft is the library's own: what it is given goes straight back to it; a builtin that

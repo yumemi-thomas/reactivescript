@@ -254,7 +254,8 @@ What the compiler catches:
 - **A callback the library calls later is `handler`.** With `onSuccess?: handler () => void` in the declared options,
   `onSuccess: () => { saved := saved + 1 }` may write sources, as an `onClick` may. A function type without the word
   is pure: the library might call it while it computes (a comparator, a mapper), so a statement closure there is
-  refused (`REACTIVE_WRITE_IN_OWNED_SCOPE`). The word is the declaration's promise; `rx-verify` checks it by running.
+  refused (`REACTIVE_WRITE_IN_OWNED_SCOPE`), and in an effect it is part of the run — a field of an options record
+  exactly as a parameter (2026-12-02). The word is the declaration's promise; `rx-verify` checks it by running.
   A JS component's props are the other way round, whatever their names: one typed to answer nothing
   (`onChange: (v: string) => void`, the controlled component's half) is a handler with no word — the library calls
   it, and Solid's run-time checks are the backstop there — while one typed to answer a value (`format: (v: number) =>
