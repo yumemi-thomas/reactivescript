@@ -1209,8 +1209,9 @@ export component Search(props: { start: boolean, q: string }) {
   `(options: { onSuccess: handler })` after the project's own `extend fn
   useMutation`. Measured over the benchmark's 39 tasks: one good program
   needed the word (`query-mutation`, TanStack's `onSuccess`: 21 → 24
-  hand-written words in that task); the census's count is in this round's
-  record (spec/archive/known-limits-2026-11-29.md, *2026-12-02*). A JS
+  hand-written words in that task); one coverage entry's word that no
+  program needed now is (solid-codemirror's `onValueChange: handler`,
+  bench/needed.txt); ref/census.ts over 1,865 programs: 0 newly refused. A JS
   component's props keep their table above (08 CN-3b).
   *A field whose callback is given the library's draft (2026-12-02, the
   seventh review's b04).* `createWSStore(ws, { patch: handler (draft draft:

@@ -54,8 +54,9 @@ needs it as a reason any more.
   watchRecord({ onChange: (v) => { n := … } }) }`, rx-declare's own draft) was accepted and hung the production tab;
   it is EFFECT_WRITES_OWN_SOURCE from both checkers and rx-tsc now, its message naming the field and the word where it
   is written. Priced over the benchmark (39 tasks): one good program needed the word (`query-mutation`'s `onSuccess`,
-  21 → 24 hand-written words in that task); the census (ref/census.ts over every program and the benchmark's
-  workspace) is given in the round's report.
+  21 → 24 hand-written words in that task; 425 → 428 in all), and a coverage entry's existing word is needed now
+  (solid-codemirror's `onValueChange: handler`); ref/census.ts over the 1,865 programs of the scenarios and examples,
+  against c8b8f4fc's record: 0 newly refused, 0 newly accepted, 0 other changes (2 added: S-surface-23).
 - *The `instantiates` b09b used* (`extend fn getInput instantiates`, accepted, and the form's input never stored): the
   word is the person's claim (MO-8r), and the checker did what it says — the call is made once, where it is bound, and
   what it answers is what it answered then. `getInput` makes nothing; it reads the form's state, so its answer is a

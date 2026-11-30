@@ -443,7 +443,7 @@
    "codes": []
   },
   {
-   "name": "MO-10g: an option's field typed to answer nothing takes a closure that writes with no word",
+   "name": "MO-10g (revised 2026-12-02, the seventh review's N7-1): an option's field typed to answer nothing, with no word, is a function the library may call while it computes — a closure that writes there is refused, and the message prints the extend row that says otherwise",
    "edits": [
     [
      "/app/rx-types/@demo/query.d.rx",
@@ -456,7 +456,10 @@
      "export fn useMutation(ref options: import(\"@demo/query\").MOptions & { onSuccess?: (...args: Parameters<NonNullable<import(\"@demo/query\").MOptions[\"onSuccess\"]>>) => Promise<unknown> | unknown; pick?: (v: string) => string }): { mutate: (v: string) => void } instantiates"
     ]
    ],
-   "codes": []
+   "codes": [
+    "REACTIVE_WRITE_IN_OWNED_SCOPE"
+   ],
+   "says": "`extend fn useMutation(options: { onSuccess: handler })`"
   },
   {
    "name": "MO-10g: …and one typed to answer a value refuses it",

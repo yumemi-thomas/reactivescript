@@ -18,7 +18,7 @@ primitives-state      1/1 ✓          5/5 ✓          8/8 ✓          8/8 ✓
 primitives-virtual    1/1 ✓          5/5 ✓          6/6 ✓          5/5 ✓          1/1 ✓            2                   2               1              0                0                 0            
 projection-selection  1/1 ✓          4/4 ✓          4/4 ✓          4/4 ✓          —                —                   —               —              —                —                 —            
 query-forward         1/1 ✓          6/6 ✓          6/6 ✓          9/10 ✗         —                11                  0               1              0                0                 0            
-query-mutation        1/1 ✓          5/5 ✓          5/5 ✓          6/6 ✓          —                21                  0               4              0                0                 0            
+query-mutation        1/1 ✓          5/5 ✓          5/5 ✓          6/6 ✓          —                24                  0               4              0                0                 0            
 router-code-routes    1/1 ✓          6/6 ✓          6/6 ✓          11/11 ✓        1/1 ✓            21                  0               6              0                0                 0            
 router-data           1/1 ✓          5/5 ✓          7/7 ✓          10/10 ✓        —                16                  1               6              0                0                 0            
 router-provider       2/2 ✓          5/5 ✓          5/5 ✓          12/12 ✓        1/1 ✓            18                  0               2              0                0                 0            
@@ -40,7 +40,7 @@ ui-sdk-forms          1/1 ✓          5/5 ✓          5/5 ✓          4/4 ✓
 wardic-motion         1/1 ✓          6/6 ✓          10/10 ✓        6/6 ✓          1/1 ✓            13                  0               2              0                0                 0            
 wardic-values         1/1 ✓          5/5 ✓          4/4 ✓          6/6 ✓          —                15                  0               1              0                0                 0            
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-total                 48/48          198/198        310/310        268/270        14/14            425                 11              72             1                0                 0            
+total                 48/48          198/198        310/310        268/270        14/14            428                 11              72             1                0                 0            
 
 Not green (2):
   ✗ effect-derived · bad caught · the effect's own input written through a setter JavaScript made (EFFECT_WRITES_OWN_SOURCE) — crate: accepted / ref: accepted
@@ -77,7 +77,7 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
   query-forward/api.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   query-forward/rx-types/@tanstack/solid-query.d.rx: 11 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   query-mutation/api.d.rx: 4 words by hand, 0 `any` inherited, 0 introduced, 0 by place
-  query-mutation/rx-types/@tanstack/solid-query.d.rx: 17 words by hand, 0 `any` inherited, 0 introduced, 0 by place
+  query-mutation/rx-types/@tanstack/solid-query.d.rx: 20 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-code-routes/host.d.rx: 0 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-code-routes/people.d.rx: 3 words by hand, 0 `any` inherited, 0 introduced, 0 by place
   router-code-routes/rx-types/@tanstack/solid-router.d.rx: 18 words by hand, 0 `any` inherited, 0 introduced, 0 by place
@@ -120,12 +120,12 @@ Declarations (words written by hand over rx-declare's draft; `any`s the library'
 
 Introduced `any`s (09 MO-8q: none, or on bench/any-allowlist.json): none
 
-Read from the code that runs (09 MO-8v): 11 words in the rows the tasks keep, counted apart from the 425 written by hand; 0 contradicted
-  the claims those rows make (one a word of a row): 166 — 11 proven by the generator, 101 held by a probe that fails over a module changed to make the claim false, 54 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 0 held + 2 the author's, handler 5 proven + 5 held + 1 the author's, host 0 proven + 15 held + 2 the author's, instantiates 0 proven + 0 held + 13 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 11 held + 5 the author's, pure 5 proven + 0 held + 28 the author's, ref 0 proven + 17 held + 0 the author's, rejects 0 proven + 8 held + 3 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 36 held + 0 the author's)
+Read from the code that runs (09 MO-8v): 11 words in the rows the tasks keep, counted apart from the 428 written by hand; 0 contradicted
+  the claims those rows make (one a word of a row): 167 — 11 proven by the generator, 101 held by a probe that fails over a module changed to make the claim false, 55 the author's own (bench/needed.txt: a program needs each), 0 mismatched (draft 0 proven + 2 held + 0 the author's, fails 0 proven + 0 held + 2 the author's, handler 5 proven + 5 held + 2 the author's, host 0 proven + 15 held + 2 the author's, instantiates 0 proven + 0 held + 13 the author's, nests 0 proven + 1 held + 0 the author's, pending ref 0 proven + 2 held + 0 the author's, provides 0 proven + 11 held + 5 the author's, pure 5 proven + 0 held + 28 the author's, ref 0 proven + 17 held + 0 the author's, rejects 0 proven + 8 held + 3 the author's, renders 0 proven + 4 held + 0 the author's, uses 1 proven + 36 held + 0 the author's)
   whole drafts: 668 words read (492 handler, 87 instantiates, 56 pure, 33 io); 1174 questions asked (1030 pure, 43 handler, 39 overloads, 20 rejects, 12 nests, 11 uses, 11 renders, 8 draft)
-  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 11 proven, 0 contradicted, 104 the code does not show (bench/audit.txt lists each with what to check)
+  the audit (09 MO-8w: every behaviour word of the tasks' declarations held against the code): 11 proven, 0 contradicted, 105 the code does not show (bench/audit.txt lists each with what to check)
 
-Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 66 drafts, 4856 rows): 671 `any` the libraries' own, 0 introduced, 537 by place — counted written out; as written (09 MO-8x: 54 aliases of a file), 812708 characters of rows for 846907, 637 `any` written for 671
+Whole drafts (09 MO-8q: every export of each module a task declares, drafted by rx-declare; 66 drafts, 4856 rows): 671 `any` the libraries' own, 0 introduced, 537 by place — counted written out; as written (09 MO-8x: 40 aliases of a file), 815545 characters of rows for 846932, 637 `any` written for 671
   effect-derived · ./counter.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
   effect-derived · ./page.js: 1 rows, 0 `any` the library's own, 0 introduced, 0 by place
   file-routes · @solidjs/router: 92 rows, 25 `any` the library's own, 0 introduced, 20 by place

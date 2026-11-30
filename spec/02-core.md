@@ -964,7 +964,10 @@ Function application `f(e…)` covers both language functions and FFI imports;
   the listener's type at once: `dispatchEvent(…)` and `click()` any type,
   `abort()` `abort`, `focus()`/`blur()` the focus events,
   `requestSubmit()` `submit`, `reset()` `reset`, `checkValidity()`/
-  `reportValidity()` `invalid` (`names::sync_dispatch`), on anything. A
+  `reportValidity()` `invalid`, `showPopover()`/`hidePopover()`/
+  `togglePopover()` `beforetoggle` (2026-12-02, the seventh review's N7-4;
+  a handler of the view such a call runs is R12 of the known limits)
+  (`names::sync_dispatch`), on anything. A
   listener that is not later is part of the run, and the message names
   why: "…through the listener given to $1.addEventListener(…), which
   $1.dispatchEvent(…) runs at once, in the same apply", "…nothing says
