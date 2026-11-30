@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Re-check 11, the final round: two cheap fixes, the rest known limits** (spec/06 ST-1; 09 MO-8t;
+spec/archive/known-limits-2026-11-29.md)
+
+- **Fixed: a factory's class instance in a source made by its call, written by path** (`source h := makeWidget()`,
+  then `h.n := 7`) threw "a path write to an atomic source", at mount in an effect (K-1). The runtime sets the property
+  on the object the source holds and counts the source changed; the checkers cannot tell an interface from a record
+  alias, so they do not refuse it. `compiler/test/confined.mjs`.
+- **Fixed: IO_IN_REACTIVE on a class's static method** (`DateTime.fromISO`, `Decimal.max`) printed `export pure fn
+  X.<method>(…)`, which cannot be written (M-1). It prints `import pure { X } from "m"`, and `extend pure class X`
+  where the draft rows the class. `compiler/test/pasted.mjs`'s `io/class-static/*`.
+- **Recorded as known limits:** K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C. README's
+  *Status after review* lists them.
+
 **Re-check 10: the classes the fresh apps came from, not the instances** (spec/06 ST-1, AC-1f; 02 W-1a, E-4; 07 §1c, §1d;
 09 MO-8l, MO-8t, MO-10g; 99)
 

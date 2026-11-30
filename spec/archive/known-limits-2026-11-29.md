@@ -137,3 +137,95 @@ needs it as a reason any more.
     benchmark imports.
   - D — `compiler/test/lending.mjs`: 101 checks, each way × `peek(source)`, an equation, a record around a source, both
     builds; 28 of the 61 it can run fail on 9330f456 (every instantiates case), and its spread programs do not parse there.
+
+### Round L / re-check 11 (2026-12-01, d97e90e4) — the final round
+
+Re-check 11 (`d97e90e4`) found no (a) hole: C1 passes with one (c) item, C2 passes on apps (0 of 8 fresh apps, 1 of 9
+with the luxon probe) and fails its message clause in three places, C3–C5 pass. By the agreed rule the project stops
+here: the two cheap items were fixed in the final round, and every other item is kept below. Each entry says what the
+user sees, the way through, and why it is kept.
+
+**Fixed in the final round.**
+
+- **K-1, a factory's object in a call-initialized source, written by path** (`source h := makeWidget()`, the fn
+  answering a class instance its row types by an interface, then `h.field := v`): it threw "a path write to an atomic
+  source", at mount (`REACTIVITY_HALTED`) in an effect. Fixed in the runtime (06 ST-1, *What a factory answers*): the
+  property is set on the object and the source counts as changed. Not in the checkers: an interface and a `.d.ts`'s
+  record alias are the same opaque name to both, and refusing the first refused the second (compiler/test/pasted/b09's
+  `source wizard: Wizard := loadWizard()`, a record written by path, correctly). `compiler/test/confined.mjs`, with
+  d97e90e4's runtime as the control.
+- **M-1, IO on a class's static method printed a row that cannot be written** (`DateTime.fromISO(s)`, `Decimal.max(a,
+  b)`): the message prints `import pure { DateTime } from "luxon"` and, where the draft rows the class, `extend pure class
+  X` (09 MO-8t, *A class's static*). `compiler/test/pasted.mjs`'s `io/class-static/*`.
+
+**Kept.**
+
+- **K-2: a function written into a source is applied as an updater.**
+  - **What the user sees:** `x := f`, where `f` is a function (a cancel, a burst, a callback), calls `f(previous)` and
+    stores its result, as Solid's setter does. rx-tsc refuses it when `f` is typed (TS2345, W-6). It is accepted, and
+    wrong, when `f` is `any` (an untyped package). Where `f` is a library's function type against the updater type
+    (canvas-confetti's), rx-tsc's TS2345 carries no W-6 hint.
+  - **Workaround:** write `x := () => f`.
+  - **Why kept:** it is W-6, the updater form, which is plain Solid's `setX(fn)`; with `any` there is no type that says
+    `f` is a value and not an updater, and plain Solid does the same there.
+- **M-2: a field written on an `instantiates` equation is refused with no fix printed.**
+  - **What the user sees:** `w = makeWidget()` (instantiates), then `w.field := v`. The message is only "w is an
+    equation: only sources are written".
+  - **Workaround:** a `.js` helper that sets the property, called as `setField(w, v)` — the helper WRITE_TO_NON_SOURCE
+    prints for a source that holds an element.
+  - **Why kept:** uncommon (r11's S02e is its only sighting), the refusal is right, and the final round was limited to
+    K-1 and M-1.
+- **M-3: a `fn` with a destructured parameter is a bare PARSE.**
+  - **What the user sees:** `fn len({ x, y }: P) => …` gives "PARSE param near '{ x, y }…'", with no spelling.
+  - **Workaround:** take the record whole, `fn len(p: P) => Math.hypot(p.x, p.y)`. A closure's pattern parameter prints
+    this itself.
+  - **Why kept:** `ref/syntax`'s forms put a pattern parameter on arrows and components, not on `fn`, so the ratchet
+    did not reach it; the workaround is one edit; out of the final round's scope.
+- **M-4: `while` whose body writes gets a misleading message.**
+  - **What the user sees:** `while (c) { x := x + 1 }` gives ASSIGNMENT, suggesting the `x := x + 1` already written.
+  - **Workaround:** .rx has no `while`. Loop over the steps,
+    `for (const i of Array.from({ length: n }, (_, k) => k)) { … }`.
+  - **Why kept:** `while` is a documented limit of the language (language.md), and `while (a) { f() }` prints the right
+    text; only a body that writes is read as a record first. Rare.
+- **K-3: module-level library setup binds a name.**
+  - **What the user sees:** `marked.use({…})` or `Decimal.set({…})` at the top is CALL_AT_TOP.
+  - **Workaround:** `configured = marked.use({…})`, with `import pure { marked }`. The equation runs once at module
+    load. Or do the setup in a `.js` module the app imports.
+  - **Why kept:** a module's top level holds declarations (CALL_AT_TOP's rule), and the printed route runs (r11 f08's
+    `breaks: true` takes effect); the unread name is cosmetic. R10-6's open note.
+- **S-1: Kobalte 2's Slider warns STRICT_READ_UNTRACKED in development.**
+  - **What the user sees:** the same warnings plain Solid shows, plus one for `value.length`, because the array is a
+    store in `.rx`.
+  - **Workaround:** none needed. It is the library's, and silent in production.
+  - **Why kept:** the read is Kobalte's own, inside `<SliderRoot>` (3 warnings in the plain-Solid control); the extra
+    one follows from ST-2a (a structured source is a store), which is by design (limit 3).
+
+**Open items of fix round L, kept.**
+
+- **L-A1: the syntax ratchet does not paste.**
+  - **What the user sees:** for a JavaScript form `.rx` refuses (`ref/syntax`: 176 instances refused with a spelling,
+    0 bare), the printed `.rx` spelling is checked to be a spelling, not to be accepted when pasted. A printed spelling
+    that does not compile as written is possible there, though none has been found.
+  - **Workaround:** the form's `.rx` spelling in guide/language.md.
+  - **Why kept:** pasting 176 forms needs an applier per form; the declaration codes, where the fresh apps met their
+    refusals, are pasted by corpus.mjs and pasted.mjs. UNMEASURED for the parse forms.
+- **L-A2: `f?.()`, `x!` and destructured parameters are refused with a spelling, not read.**
+  - **What the user sees:** a refusal that prints the `.rx` spelling (an explicit test before the call, no `!`, the
+    record taken whole), for forms TypeScript accepts.
+  - **Workaround:** the printed spelling.
+  - **Why kept:** reading them is a language change (both parsers, both emitters, the spec), left for its own round.
+- **L-B: corpus.mjs does not synthesize every declaration code.**
+  - **What the user sees:** nothing different; what is untested is whether the printed fix pastes, over every row of
+    the benchmark, for CONTEXT_NOT_FOUND (a library hook read where no provider is), REF_PART_CALLED, NOT_EXPORTED,
+    MUTATION_IN_PLACE through `draft` rows, and IMPORT_ROW_MISMATCH after a `handler` row.
+  - **Workaround:** the messages print their fix in words or a spelling (pasted.mjs holds a case or lists the code
+    OPEN with why).
+  - **Why kept:** CONTEXT_NOT_FOUND's fix is a component of the app's own under the provider, which no applier writes;
+    REF_PART_CALLED needs a second module; NOT_EXPORTED's row is the person's (what the export is).
+- **L-C: 66 exports with neither a row nor a reason** (`bench/drafts-complete.mjs` on the repository: 7,020 exports,
+  6,914 rows, 40 reasons; re-check 11's workspace, with its extra packages: 7,157, 7,051, 40).
+  - **What the user sees:** importing one of them (62 of @tiptap/core's command names, which tsrs lists and does not
+    resolve; 4 of graphql's nullable function fields in a structural result) finds no row in the draft.
+  - **Workaround:** a row written by hand in `rx-types/<package>.d.rx`.
+  - **Why kept:** none is imported by a program of the benchmark or a review; resolving them is tsrs's. The 66 are
+    recorded as the ratchet's start, so the count cannot grow.

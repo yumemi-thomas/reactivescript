@@ -11,6 +11,56 @@ they compile to plain Solid 2.0.
 > still change often, and releases follow Solid 2.0's release candidates. See
 > [CONTRIBUTING.md](CONTRIBUTING.md) to run the suite or propose a change.
 
+## Status after review
+
+Eleven review rounds measured the compiler against five fixed criteria. The last one, re-check 11 (at `d97e90e4`),
+found it close but not clean. By the agreed rule the work stops there: the final round made two cheap fixes (K-1, M-1),
+and every other item is a known limit.
+
+**What is guaranteed**, with re-check 11's numbers:
+
+- **C1, sound on ordinary code — pass.** 16 probes of paths into elements and instances, lending, imports and method
+  rows. 13 probe shapes were correct or rightly refused; the other 3 were K-1's (an uncommon conjunction), which the final
+  round fixed in the runtime. The printed helpers and whole writes, pasted, run in both builds. r10's blockers stay
+  closed.
+- **C2, no refusal of correct code without a fix that works — pass on apps.** 0 of 8 fresh apps met a refusal that no
+  printed fix gets through (1 of 9 counting the luxon probe, whose message, M-1, the final round fixed). Correct code met
+  8 message causes, 7 of them pasteable and running; M-1 was the eighth. The message clause's other failures (M-2, M-3)
+  are known limits.
+- **C3, few hand-written words — pass.** 3 words over 8 apps (`pure` at an import), and no JavaScript glue file.
+- **C4, no regressions — pass.** Bench card: good 48/48, types 198/198, runtime 310/310, bad 268/270 (the 2 documented
+  reds), unrepresentable 14/14, 428 hand-written words. Census: 1,867 programs, 0 newly refused and 0 newly accepted.
+- **C5, cost — pass.** Language server, didChange to diagnostics, median of 15 edits on 3,607 lines: 533 / 575 / 545 ms,
+  against 594 / 529 / 533 ms for the round before.
+
+**Known limits** (each with what the user sees, the way through, and why it is kept):
+K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
+[spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
+The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file.
+
+**What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
+way.
+
+- `ref/spellings.ts`: one mistake written through many forms of JavaScript, each refused by both checkers, and the same
+  forms around the program's own values accepted.
+- `ref/census.ts`: what the reference checker says of every program in the repository (1,867), diffed against a record.
+  A newly refused program fails it.
+- `ref/crate.ts`: the two checkers agree on every program, in all 9 modes.
+- `compiler/test/corpus.mjs`: every declaration-related refusal, synthesized over every row of the benchmark, with its
+  printed fix pasted and compiled (0 failing).
+- `compiler/test/pasted.mjs`: every code that prints a spelling has a case pasted as printed and run, or is listed open
+  with why.
+- `compiler/test/lending.mjs`: every way a value reaches JavaScript, in both builds.
+- `ref/syntax/run.mjs`: the forms of 147 packages' documentation, each read or refused with the `.rx` spelling (0 bare
+  PARSE).
+- `bench/drafts-complete.mjs`: every export has a row or a reason (66 recorded, which cannot grow).
+- `bench/run.mjs --check --strict`: the benchmark's card, held.
+
+After the final round, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs, 0 newly refused and
+0 newly accepted against d97e90e4; `ref/crate.ts` agrees in all 9 modes; corpus 7,868 trials, 0 failed; pasted 284
+passed, 0 failed; lending 101 passed; `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare PARSE;
+drafts-complete 66, as recorded; the bench card as above; `scripts/ci` 65 steps passed.
+
 ## Why
 
 In Solid you already write UIs as derivations over signals. Most of what goes
