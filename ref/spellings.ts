@@ -200,12 +200,16 @@ for (const [name, pre, stmt] of [
 
 // ---------------------------------------------------------------- effect (C-3, C-3b)
 const LIB = {
-  "/s/lib.d.rx": "export fn later(f: handler () => void): void\nexport fn run(f: () => void): void\nexport fn doc(): Document\nexport fn emitter(): { addEventListener: (t: string, f: () => void) => void }\n",
-  "/s/lib.js": "export const later = (f) => setTimeout(f, 0);\nexport const run = (f) => f();\nexport const doc = () => document;\nexport const emitter = () => ({ addEventListener: (t, f) => f() });\n",
+  "/s/lib.d.rx": "export fn later(f: handler () => void): void\nexport fn run(f: () => void): void\nexport fn doc(): Document\nexport fn emitter(): { addEventListener: (t: string, f: () => void) => void }\nexport fn listenH(t: EventTarget, kind: string, f: handler () => void): () => void\n",
+  // (the word of 2026-12-01 in a module of its own: imported only where it is used, so the rest reads under a checker before it)
+  "/s/listen.d.rx": "export fn listen(t: EventTarget, kind: string, f: listener(t, kind) () => void): () => void\nexport fn listenAny(t: EventTarget, f: listener(t) () => void): () => void\nexport fn listenOpts(t: EventTarget, o: { cb: listener(t) () => void }): () => void\n",
+  "/s/listen.js": "export const listen = (t, kind, f) => { t.addEventListener(kind, f); return () => t.removeEventListener(kind, f) };\nexport const listenAny = (t, f) => { t.addEventListener(\"x\", f); return () => t.removeEventListener(\"x\", f) };\nexport const listenOpts = (t, o) => { t.addEventListener(\"x\", o.cb); return () => t.removeEventListener(\"x\", o.cb) };\n",
+  "/s/lib.js": "export const later = (f) => setTimeout(f, 0);\nexport const run = (f) => f();\nexport const doc = () => document;\nexport const emitter = () => ({ addEventListener: (t, f) => f() });\nexport const listenH = (t, kind, f) => { t.addEventListener(kind, f); return () => t.removeEventListener(kind, f) };\n",
   "/s/raw.js": "export const raw = (f) => f;\n",
 };
-const effect = (target: string, pre: string[], stmt: string) => `import { later, run, doc, emitter } from "./lib.js"
-import { raw } from "./raw.js"
+const listens = (ss: string[]) => /\blisten(Any|Opts)?\(/.test(ss.join(";")) ? 'import { listen, listenAny, listenOpts } from "./listen.js"\n' : "";
+const effect = (target: string, pre: string[], stmt: string) => `import { later, run, doc, emitter, listenH } from "./lib.js"
+${listens([...pre, stmt])}import { raw } from "./raw.js"
 export default component App() {
   source count := 0
   source other := 0
@@ -290,6 +294,19 @@ const CALLS: ((v: string) => Form)[] = [
   v => ({ name: "listener-focus", pre: [`doc().addEventListener("focusin", ${v})`], x: "doc().body.focus()" }),
   v => ({ name: "listener-abort", pre: ["let ac = new AbortController()", `ac.signal.addEventListener("abort", ${v})`], x: "ac.abort()" }),
   v => ({ name: "listener-dispatch-cleanup", pre: [`doc().addEventListener("x", ${v})`], x: "return () => { doc().dispatchEvent(raw(0)) }" }),
+  // (2026-12-01, the sixth review's N6-1) …and where a declaration says `handler` or `listener(t)`: what a parameter is given
+  // must be one of the platform's targets, and a dispatch in the apply runs a callback any declaration says is later
+  v => ({ name: "declared-untyped", x: `listen(raw(0), "x", ${v})` }),
+  v => ({ name: "declared-emitter", x: `listen(emitter(), "x", ${v})` }),
+  v => ({ name: "declared-any-target", x: `listenAny(raw(0), ${v})` }),
+  v => ({ name: "declared-field-untyped", x: `listenOpts(raw(0), { cb: ${v} })` }),
+  v => ({ name: "declared-field-dispatch", pre: [`listenOpts(doc(), { cb: ${v} })`], x: "doc().dispatchEvent(raw(0))" }),
+  v => ({ name: "declared-dispatch", pre: [`listen(doc(), "x", ${v})`], x: "doc().dispatchEvent(raw(0))" }),
+  v => ({ name: "declared-click", pre: [`listen(doc(), "click", ${v})`], x: "doc().body.click()" }),
+  v => ({ name: "declared-any-type-focus", pre: [`listenAny(doc(), ${v})`], x: "doc().body.focus()" }),
+  v => ({ name: "declared-dispatch-cleanup", pre: [`listen(doc(), "x", ${v})`], x: "return () => { doc().dispatchEvent(raw(0)) }" }),
+  v => ({ name: "handler-dispatch", pre: [`listenH(doc(), "x", ${v})`], x: "doc().dispatchEvent(raw(0))" }),
+  v => ({ name: "handler-click", pre: [`later(${v})`], x: "doc().body.click()" }),
 ];
 /** Where a declaration says a function runs later (controls: accepted, whatever the function writes). */
 const LATER: ((v: string) => Form)[] = [
@@ -307,6 +324,13 @@ const LATER: ((v: string) => Form)[] = [
   v => ({ name: "addEventListener", x: `doc().addEventListener("x", ${v})` }),
   v => ({ name: "addEventListener-other-focus", pre: [`doc().addEventListener("keydown", ${v})`], x: "doc().body.focus()" }),
   v => ({ name: "addEventListener-aborted-later", pre: ["let ac = new AbortController()", `doc().addEventListener("x", ${v}, { signal: ac.signal })`], x: "return () => { ac.abort() }" }),
+  // (2026-12-01, N6-1) a declared listener on one of the platform's targets; another event focused; a declared handler
+  v => ({ name: "declared", x: `listen(doc(), "x", ${v})` }),
+  v => ({ name: "declared-returned", x: `return listen(doc(), "x", ${v})` }),
+  v => ({ name: "declared-other-focus", pre: [`listen(doc(), "keydown", ${v})`], x: "doc().body.focus()" }),
+  v => ({ name: "declared-any-type", x: `listenAny(doc(), ${v})` }),
+  v => ({ name: "declared-field", x: `listenOpts(doc(), { cb: ${v} })` }),
+  v => ({ name: "declared-handler", x: `listenH(doc(), "x", ${v})` }),
 ];
 const E = "EFFECT_WRITES_OWN_SOURCE";
 const uniq = (f: Form) => new Set(f.pre).size === (f.pre ?? []).length;
@@ -318,8 +342,8 @@ for (const v of VALUES("count")) for (const c of LATER) { const f = c(v.x); if (
 for (const [name, body] of [["unused-closure", "let f = () => { count := count + 1 }"], ["unused-alias", "let f = () => { count := count + 1 }; let g = f"], ["cleanup-constant", "return () => { count := 0 }"], ["cleanup-constant-through", "let reset = () => { count := 0 }; return () => { reset() }"], ["cleanup-of-call", "return later(() => { count := count + 1 })"], ["settled-constant", "onSettled(() => { count := 0 })"], ["flush-constant", "onFlush(() => { count := 0 })"], ["settled-then-handler", "onSettled(() => { later(() => { count := count + 1 }) })"], ["cleanup-choice", "return count > 0 ? later(() => { count := count + 1 }) : undefined"]] as [string, string][])
   put("effect-later", name, "accept", E, effect("count", [], body), LIB);
 // two effects that feed each other through a form
-const pair = (pre: string[], stmt: string) => `import { later, run, doc, emitter } from "./lib.js"
-import { raw } from "./raw.js"
+const pair = (pre: string[], stmt: string) => `import { later, run, doc, emitter, listenH } from "./lib.js"
+${listens([...pre, stmt])}import { raw } from "./raw.js"
 export default component App() {
   source count := 0
   source b := 0
@@ -385,6 +409,37 @@ for (const w of WRAPS) { const f = join2(ROWS[0], w); putLend(`wrapped ${f.name}
 // made, a closure: what it answers is R5's, listed)
 for (const [name, x] of [["number", "1"], ["string", "\"x\""], ["literal-record", "{ id: 9, tags: [\"z\"] }"], ["compare", "len(todos) > 0"], ["not", "!flag"], ["template", "`n ${len(todos)}`"], ["js-made", "makeChannel()"], ["closure", "() => todos"]])
   putLend(name, "accept", lend([], x));
+
+// ---------------------------------------------------------------- lend-callee (09 MO-10i, N6-2)
+// A JavaScript function the language calls is lent what it is called with, however the call is written: point-free to a
+// list's own method, held in a local, picked by `?:` or `??`, answered by a call, taken from a list, called through a
+// record a `let` holds, given to a `.rx` closure or to a `.rx` component's prop. Both emitters must lend each
+// (`__rt.lendFn`, `__rt.lendEach`, `__rt.lent`, `__rt.lentOn`), and give a `.rx` closure in the same place as it is.
+const CALLEE_LIB = {
+  "/s/rx-types/callee-lib.d.rx": "export fn save(x: any): void\nexport fn save2(x: any): void\nexport fn pick(): (x: any) => void\nexport const fns: ((x: any) => void)[]\nexport pure fn makeBox(): { put: (x: any) => void }\n",
+};
+const callee = (pre: string[], stmt: string) => `import { save, save2, pick, fns, makeBox } from "callee-lib"
+${HEAD}component Child(props: { onSave: (x: Row[]) => void, rows: Row[] }) {
+  <i onClick={() => { props.onSave(props.rows) }}>.</i>
+}
+export default component App() {
+  source todos: Row[] := [{ id: 1, n: 0, tags: ["a"] }, { id: 2, n: 0, tags: [] }]
+  source flag := true
+  fmt = (t: Row) => t.id
+  <button onClick={() => { ${[...pre, stmt].join("; ")} }}>{len(todos)} {flag}</button>
+  ${stmt.startsWith("<") ? "" : "<Child onSave={(x: Row[]) => { log(len(x)) }} rows={todos} />"}
+}
+`;
+const calleeProgs: Prog[] = [];
+const putCallee = (id: string, expect: Prog["expect"], text: string) => calleeProgs.push({ id: `${expect === "refuse" ? "lend-callee" : "lend-callee-own"} ${id}`, family: expect === "refuse" ? "lend-callee" : "lend-callee-own", expect, code: "lent", files: { "/s/main.rx": text, ...CALLEE_LIB } });
+for (const m of ["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "toSorted"]) putCallee(`point-free ${m}`, "refuse", callee([], `log(todos.${m}(save))`));
+for (const m of ["reduce", "reduceRight"]) putCallee(`point-free ${m}`, "refuse", callee([], `log(todos.${m}(save, 0))`));
+for (const [name, pre, stmt] of [["alias", ["let g = save"], "g(todos)"], ["choice", [], "(flag ? save : save2)(todos)"], ["nullish", [], "(save ?? save2)(todos)"], ["call-answer", [], "pick()(todos)"], ["call-answer-kept", ["let f = pick()"], "f(todos)"], ["item", [], "fns[0](todos)"], ["let-box", ["let b = makeBox()"], "b.put(todos)"], ["given-to-closure", ["let h = (f: (x: Row[]) => void) => { f(todos) }"], "h(save)"], ["alias-point-free", ["let g = save"], "todos.forEach(g)"]] as [string, string[], string][])
+  putCallee(name, "refuse", callee(pre, stmt));
+calleeProgs.push({ id: "lend-callee prop of a .rx component", family: "lend-callee", expect: "refuse", code: "lent", files: { "/s/main.rx": callee([], "log(0)").replace("<Child onSave={(x: Row[]) => { log(len(x)) }} rows={todos} />", "<Child onSave={save} rows={todos} />"), ...CALLEE_LIB } });
+// (controls: the program's own functions in the same places, given the state as it is)
+for (const [name, pre, stmt] of [["closure-map", [], "log(todos.map((t) => t.id))"], ["equation-map", [], "log(todos.map(fmt))"], ["local-forEach", ["let f = (t: Row) => { log(t.id) }"], "todos.forEach(f)"], ["local-alias", ["let g = (x: Row[]) => len(x)"], "log(g(todos))"], ["choice", [], "log((flag ? (x: Row[]) => 1 : (x: Row[]) => 2)(todos))"], ["closure-to-closure", ["let h = (f: (x: Row[]) => void) => { f(todos) }"], "h((x: Row[]) => { log(len(x)) })"]] as [string, string[], string][])
+  putCallee(name, "accept", callee(pre, stmt));
 
 // ---------------------------------------------------------------- run
 { const seen = new Set<string>(); for (const p of progs) { if (seen.has(p.id)) throw new Error(`spellings: two programs named ${p.id}`); seen.add(p.id); } }
@@ -453,7 +508,36 @@ if (lendPicked.length) {
   // (its judge can fail too)
   if (lendJudge("refuse", "--") === "ok" || lendJudge("accept", "ee") === "ok") { bad++; console.log("FAIL the lend judge passes what it must not"); }
 }
+// lend-callee (N6-2): the calls that lend, in what each emitter makes of the handler and the child — each with its callee's
+// name: `__rt.lendFn(…, "save")`, `__rt.lendEach(…, "save", …)`, `__rt.lent(…, "pick(…)", …)`, `__rt.lentOn(…, "fns[…]", …)`
+const calleePicked = filter ? calleeProgs.filter(p => p.id.includes(filter)) : calleeProgs;
+if (calleePicked.length) {
+  const { compileModules } = await import("./compile/emit.ts");
+  // (a method of a value that may be the state's, `lentOn(…, "v", …)` — the child's own `props.onSave(props.rows)`, in every
+  // program; a list's `forEach` given a local — is G's, which the runtime gives as it is to a list: not counted)
+  const lendsIn = (code: string): string => [...code.matchAll(/__rt\.(lendFn|lendEach|lent|lentOn)\(/g)].filter(m => !code.slice(m.index, m.index! + 200).includes('"props.onSave"') && !(m[1] === "lentOn" && /^__rt\.lentOn\([^,]*, "[^"]*", "\??v"/.test(code.slice(m.index, m.index! + 200)))).map(m => m[1]).join(",") || "-";
+  let lowered: Map<string, string> | undefined;
+  if (!refOnly) {
+    const rxc = join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
+    const dir = mkdtempSync(join(tmpdir(), "rx-spellings-")); writeFileSync(join(dir, "in"), JSON.stringify(calleePicked.map(p => ({ id: p.id, entry: "/s/main.rx", files: p.files, conformance: true }))));
+    const fd = openSync(join(dir, "in"), "r");
+    try { const out = JSON.parse(execFileSync(rxc, ["lower"], { stdio: [fd, "pipe", "inherit"], maxBuffer: 1 << 30 }).toString()) as { id: string; files?: Record<string, { dom: string }>; refused?: boolean; error?: string }[]; lowered = new Map(out.map(x => [x.id, x.files ? lendsIn(Object.values(x.files).map(f => f.dom).join("\n")) : x.refused ? "refused" : `error: ${x.error}`])); }
+    finally { closeSync(fd); rmSync(dir, { recursive: true, force: true }); }
+  }
+  const calleeJudge = (expect: Prog["expect"], k: string): string => expect === "refuse" ? (k !== "-" && !k.startsWith("error") && k !== "refused" ? "ok" : `not lent: ${k}`) : k === "-" ? "ok" : `lent: ${k}`;
+  for (const p of calleePicked) {
+    const c = count.get(p.family) ?? { n: 0, ok: 0, unrep: 0 }; count.set(p.family, c); c.n++;
+    const codes = refCodes(p);
+    if (codes.length) { if (codes.some(x => UNREP.has(x))) { c.unrep++; unrep.push(`${p.id}: ${codes.join(",")}`); } else { bad++; console.log(`FAIL ${p.id}\n  refused by the reference checker: ${codes.join(",")}`); } continue; }
+    let a: string; try { a = lendsIn(compileModules(loadModules("/s/main.rx", f => p.files[f], true)).files.get("main.mjs") ?? ""); } catch (e) { a = `error: ${(e as Error).message}`; }
+    const b = lowered?.get(p.id) ?? a, ja = calleeJudge(p.expect, a);
+    if (a !== b) { bad++; console.log(`FAIL ${p.id}\n  the emitters differ: ref ${a} ≠ crate ${b}`); continue; }
+    if (ja !== "ok") { bad++; console.log(`FAIL ${p.id}\n  ${ja}\n  ${p.files["/s/main.rx"].split("\n").find(l => l.includes("onClick={() => {")) ?? ""}`); continue; }
+    c.ok++;
+  }
+  if (calleeJudge("refuse", "-") === "ok" || calleeJudge("accept", "lendFn") === "ok") { bad++; console.log("FAIL the lend-callee judge passes what it must not"); }
+}
 for (const [f, c] of count) console.log(`${f}: ${c.n} programs, ${c.ok} as expected${c.unrep ? `, ${c.unrep} unrepresentable` : ""}`);
 if (unrep.length) console.log(`unrepresentable (${unrep.length}): the language does not write these, so they say nothing either way\n${unrep.map(u => `  ${u}`).join("\n")}`);
-console.log(`spellings: ${picked.length + lendPicked.length} programs through ${refOnly ? "the reference checker (the crate's half UNMEASURED: --ref-only)" : "both checkers"}; ${bad} failed`);
+console.log(`spellings: ${picked.length + lendPicked.length + calleePicked.length} programs through ${refOnly ? "the reference checker (the crate's half UNMEASURED: --ref-only)" : "both checkers"}; ${bad} failed`);
 process.exit(bad ? 1 : 0);
