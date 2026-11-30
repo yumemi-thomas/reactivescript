@@ -717,9 +717,11 @@ class Gen {
       }
       case "call":
         if (e.make) return false;
-        if (e.f.k === "id" && env.lookup(e.f.name)?.jsFn) return false;
+        // what JavaScript answers is its own; a built-in's or the language's answers of what it is given; a closure's, a
+        // `.rx` fn's, an action's — or a function made where it is called — may be anything
+        if (e.f.k === "id") { const b = env.lookup(e.f.name); return b ? !b.jsFn : e.args.some(go); }
         if (e.f.k === "member" || e.f.k === "index") return this.receiver(e.f.o, env) === "js" ? false : go(e.f.o) || e.args.some(go);
-        return e.args.some(go);
+        return true;
       case "member": case "index": return go(e.o);
       case "if": return go(e.t) || go(e.f);
       case "catch": return go(e.e) || go(e.alt);
@@ -734,9 +736,10 @@ class Gen {
    *  an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn). */
   private receiver(o: Expr, env: Env): "js" | "value" | "lang" {
     let r = o; while (r.k === "member" || r.k === "index") r = r.o;
-    if (r.k === "lit" || r.k === "tpl" || r.k === "fn") return "lang";
-    if (r.k === "id") { const b = env.lookup(r.name); if (!b || b.kind === "fn" || b.kind === "ifn" || b.kind === "act" || b.kind === "comp") return "lang"; }
-    return this.mayHold(o, env, 0) ? "value" : "js";
+    // only a name or what a call answers can be JavaScript's: a list or a record written out, a literal, an operator's value
+    // is the language's
+    const jsRoot = r.k === "id" ? (b => !!b && b.kind !== "fn" && b.kind !== "ifn" && b.kind !== "act" && b.kind !== "comp")(env.lookup(r.name)) : r.k === "call" && !r.make;
+    return this.mayHold(o, env, 0) ? "value" : jsRoot ? "js" : "lang";
   }
   private expr0(e: Expr, env: Env, ctx: Ctx): string {
     const sub: Ctx = { ...ctx, tail: false };

@@ -460,9 +460,15 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   `requestIdleCallback` and the Intersection, Resize and Performance
   observers run theirs in a later task or frame (the page renders between:
   a write there of the effect's input is a clock or a re-armed timer, as
-  C-3 allows); a listener given to any value's `addEventListener` runs when
-  its event happens (an `AbortSignal`'s `abort` too; `removeEventListener`
-  calls none). `queueMicrotask`, a promise's reactions (`then`, `catch`,
+  C-3 allows); a listener given to one of the platform's EventTargets runs
+  when its event happens, unless the same apply dispatches it at once
+  (2026-12-01, the fifth review's N5-2: `dispatchEvent`, `click()`,
+  `abort()`, `focus()`… — 02 C-3; the targets are the interfaces a type
+  names — `Window`, `Document`, `Node`, `Element`, `HTML…Element`,
+  `SVG…Element`, `WebSocket`, `Worker`, `MessagePort`, `BroadcastChannel`,
+  `EventSource`, `MediaQueryList`, `XMLHttpRequest`, `FileReader`,
+  `IDB…`, `AbortSignal`, the media, audio and RTC objects, … —
+  `names::platform_target`; `removeEventListener` calls none). `queueMicrotask`, a promise's reactions (`then`, `catch`,
   `finally`, on any value) and a `MutationObserver` deliver in a microtask,
   before the page renders again — `onFlush`'s case (02 C-3, N4-1): a write
   there of the effect's own input froze the page in Chromium (the

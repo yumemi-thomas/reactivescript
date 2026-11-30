@@ -67,12 +67,36 @@ export const BUILTINS_JS: Record<string, Builtin> = {
   MutationObserver: { make: "io", members: {}, settles: [0] },
   AbortController: { make: "io", members: {} },
 };
-/** C-3 (2026-11-30, the fourth review's N4-4): the methods whose callbacks the platform runs on its own terms, whatever
- *  the receiver — EventTarget's `addEventListener` (a listener: when its event happens, `later`; an AbortSignal's
- *  `abort` too; `removeEventListener` calls none) and a promise's reactions (`then`, `catch`, `finally`: a microtask, `settles`). The crate's
- *  `names::platform_method`. */
+/** C-3 (2026-11-30, the fourth review's N4-4): the methods whose callbacks the platform runs on its own terms —
+ *  EventTarget's `addEventListener` (a listener: when its event happens, `later` — 2026-12-01, N5-2: where its receiver is
+ *  one of the platform's targets, `platformTarget`, and the apply dispatches none of its type at once, `syncDispatch`;
+ *  `removeEventListener` calls none) and a promise's reactions (`then`, `catch`, `finally`: a microtask, `settles`). The
+ *  crate's `names::platform_method`. */
 export const platformMethod = (name: string, i: number): true | "settles" | undefined =>
   name === "addEventListener" || name === "removeEventListener" ? (i === 1 ? true : undefined) : name === "then" || name === "catch" || name === "finally" ? "settles" : undefined;
+/** C-3 (2026-12-01, the fifth review's N5-2): the platform's EventTargets whose events the platform dispatches on its own
+ *  terms — a later task, a frame, the user — named by the interface a type says: a DOM node, the window and the document,
+ *  a socket, a worker, a channel, a media query list, a request, an AbortSignal (whose `abort()` in the same apply is
+ *  `syncDispatch`'s). Not `EventTarget` itself, nor any other type: an object of the app's own, or a library's, may call
+ *  its listener at once (an emitter, a BehaviorSubject). A type is one of them where every member of its union is (`null`
+ *  and `undefined` aside), and a member is where any part of its intersection is (`Window & typeof globalThis`). The
+ *  crate's `names::platform_target`. */
+const PLATFORM_EXACT = new Set(["Window", "Document", "Node", "Element", "ShadowRoot", "DocumentFragment", "Text", "WebSocket", "Worker", "SharedWorker", "MessagePort", "BroadcastChannel", "EventSource", "MediaQueryList", "XMLHttpRequest",
+  "XMLHttpRequestUpload", "FileReader", "Notification", "Animation", "MediaRecorder", "MediaSource", "SourceBuffer", "AudioNode", "VisualViewport", "ScreenOrientation", "Screen", "PermissionStatus", "NetworkInformation",
+  "BatteryManager", "FontFaceSet", "Performance", "WakeLockSentinel", "AbortSignal", "OffscreenCanvas", "PaymentRequest", "PictureInPictureWindow", "Clipboard"]);
+export function platformTarget(ty: string): boolean {
+  const named = (n: string) => /^[A-Za-z0-9_]+$/.test(n) && (PLATFORM_EXACT.has(n) || ((n.startsWith("HTML") || n.startsWith("SVG") || n.startsWith("MathML")) && n.endsWith("Element")) || ["IDB", "ServiceWorker", "MediaStream", "RTC", "TextTrack", "SpeechSynthesis", "MIDI"].some(p => n.startsWith(p)) || n.endsWith("AudioContext"));
+  let t = ty.replace(/\s+/g, ""); if (t.startsWith("(") && t.endsWith(")")) t = t.slice(1, -1);
+  const members = t.split("|").filter(m => m && m !== "null" && m !== "undefined");
+  return members.length > 0 && members.every(m => m.split("&").some(p => named(p.replace(/^\(+/, "").replace(/\)+$/, ""))));
+}
+/** C-3 (2026-12-01, the fifth review's N5-2): a method that dispatches an event synchronously, whatever it is called on —
+ *  the listeners of those types run in the call, so a listener added in the same apply is part of the run:
+ *  `dispatchEvent` and `click()` any type (an activation runs `input`, `change`, `submit` too); `abort()` an AbortSignal's
+ *  `abort`; `focus()`/`blur()` the focus events; `requestSubmit()` `submit`; `reset()` `reset`; `checkValidity()`/
+ *  `reportValidity()` `invalid`. `[]`: any type. The crate's `names::sync_dispatch`. */
+export const syncDispatch = (name: string): string[] | undefined =>
+  name === "dispatchEvent" || name === "click" ? [] : name === "abort" ? ["abort"] : name === "focus" || name === "blur" ? ["focus", "focusin", "blur", "focusout"] : name === "requestSubmit" ? ["submit", "formdata"] : name === "reset" ? ["reset"] : name === "checkValidity" || name === "reportValidity" ? ["invalid"] : undefined;
 /** SV-7a: the built-in `name` is where it is mentioned, or nothing where something binds it. */
 export const builtin = (name: string, bound: unknown): Builtin | undefined => bound || !Object.hasOwn(BUILTINS_JS, name) ? undefined : BUILTINS_JS[name];
 /** SV-7a: what UNBOUND says of a member of a built-in that is not bound (`Object.assign`, `Math.foo`). */

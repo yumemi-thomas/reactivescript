@@ -13,7 +13,7 @@ use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_f
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
 static JS_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.[cm]?[jt]sx?$").unwrap());
-use crate::names::{builtin, builtin_member_missing, harness_reason, language, platform_method, scalar, Lang};
+use crate::names::{builtin, builtin_member_missing, harness_reason, language, platform_method, platform_target, scalar, sync_dispatch, Lang};
 use crate::parse::{closes, js_trim, split_top, type_words, JsDecl, Part, Shape as FShape, Words};
 use crate::signature::{Catch, CompSig, ExportSig, HostSite, Hosted, ModSig, Own, PropSig, SigParam, ViewSig, HOLD};
 use indexmap::{IndexMap, IndexSet};
@@ -1267,6 +1267,8 @@ enum RwWhen {
     /// the cleanup is (2026-11-30, the fourth review's N4-1)
     Settles,
     Fields(Vec<String>),
+    /// N5-2: a listener that runs within the run, and why (the text the loop's message names it by)
+    NowBecause(String),
 }
 /// W-1a (2026-11-30, the fourth review's N4-6): what a `try` body may throw to its `catch` — each `throw`'s value in it, and
 /// in what it nests (a nested `try`'s body only where nothing catches there). `ref/src/check.ts` `thrownIn`.
@@ -3011,6 +3013,26 @@ struct EffectRec<'a> {
 struct RunWrites<'a> {
     out: Vec<EffWrite<'a>>,
     followed: HashSet<BusyKey>,
+    /// N5-2 (2026-12-01): the event types the apply dispatches at once, anywhere in it — each with the call that does; ""
+    /// for any type (`rw_scan`)
+    dispatched: IndexMap<String, String>,
+}
+/// N5-2: the calls under `n` that dispatch an event synchronously (`sync_dispatch`), in the reference's order.
+fn rw_scan(n: Node, out: &mut IndexMap<String, String>) {
+    if let Node::E(Expr { k: ExprKind::Call { f, .. }, .. }) = n {
+        if let ExprKind::Member { p, .. } = &f.k {
+            if let Some(ts) = sync_dispatch(p) {
+                let by = format!("{}(…)", show(f));
+                let ts: Vec<&str> = if ts.is_empty() { vec![""] } else { ts.to_vec() };
+                for t in ts {
+                    out.entry(t.to_string()).or_insert_with(|| by.clone());
+                }
+            }
+        }
+    }
+    for c in children(n, true) {
+        rw_scan(c, out);
+    }
 }
 struct ActionRec<'a> {
     name: String,
@@ -6383,7 +6405,11 @@ impl<'a> Checker<'a> {
     /// callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
     /// primitive constant says which (`konst`): C-3b reads it.
     fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<EffWrite<'a>> {
-        let mut w = RunWrites { out: vec![], followed: HashSet::new() };
+        let mut dispatched = IndexMap::new();
+        for st in body {
+            rw_scan(Node::S(st), &mut dispatched);
+        }
+        let mut w = RunWrites { out: vec![], followed: HashSet::new(), dispatched };
         self.rw_stmts(&mut w, body, env, &Default::default(), None, true);
         w.out
     }
@@ -6639,9 +6665,32 @@ impl<'a> Checker<'a> {
     /// options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `Settles`
     /// (2026-11-30, the fourth review's N4-1): after this run, within the same flush — part of the run, as the cleanup is.
     /// `ref/src/check.ts` `later`.
-    fn rw_later(&self, f: &'a Expr, scope: EId, locals: &RwLocals<'a>, i: usize) -> RwWhen {
+    fn rw_later(&self, w: &RunWrites<'a>, f: &'a Expr, args: &'a [Expr], scope: EId, locals: &RwLocals<'a>, i: usize) -> RwWhen {
         // the platform's (2026-11-30, the fourth review's N4-4): a listener (later), a promise's reaction (settles)
-        if let ExprKind::Member { p, .. } = &f.k {
+        if let ExprKind::Member { o, p, .. } = &f.k {
+            if p == "addEventListener" {
+                // N5-2 (2026-12-01): a listener runs later where what it is added to is one of the platform's targets (the
+                // type written or declared for it says so), and nothing in this apply dispatches its event at once
+                if i != 1 {
+                    return RwWhen::Now;
+                }
+                let ty = self.written_ty(o, scope, 0);
+                let ty_ = match args.first().map(|a| &a.k) {
+                    Some(ExprKind::Lit(Lit::Str(t))) => Some(t.as_str()),
+                    _ => None,
+                };
+                let by = w.dispatched.get("").or_else(|| match ty_ {
+                    Some(t) => w.dispatched.get(t),
+                    None => w.dispatched.values().next(),
+                });
+                let given = format!("the listener given to {}(…)", show(f));
+                return match (by, ty) {
+                    (Some(by), _) => RwWhen::NowBecause(format!("{given}, which {by} runs at once, in the same apply")),
+                    (None, None) => RwWhen::NowBecause(format!("{given}: nothing says {} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (`source el: HTMLElement | null`, a declaration's `(): Document`)", show(o))),
+                    (None, Some(t)) if !platform_target(&t) => RwWhen::NowBecause(format!("{given}: {} is `{}`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once", show(o), t.trim())),
+                    _ => RwWhen::Later,
+                };
+            }
             return match platform_method(p, i) {
                 Some(true) => RwWhen::Later,
                 Some(false) => RwWhen::Settles,
@@ -6851,8 +6900,9 @@ impl<'a> Checker<'a> {
                 }
                 for (i, a) in args.iter().enumerate() {
                     let x = origins::unspread(a);
-                    match self.rw_later(f, scope, locals, i) {
+                    match self.rw_later(w, f, args, scope, locals, i) {
                         RwWhen::Later => self.rw_val(w, x, scope, locals, &RwAt { lazy: true, ..now.clone() }),
+                        RwWhen::NowBecause(why) => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &why), cleanup: at.cleanup, lazy: false, given: at.given.clone() }),
                         RwWhen::Settles => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false, given: at.given.clone() }),
                         RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
                             let ExprKind::Rec(fs) = &x.k else { unreachable!() };

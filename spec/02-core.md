@@ -897,8 +897,8 @@ Function application `f(e…)` covers both language functions and FFI imports;
   calls are the language's built-ins (10 SV-7a), and the table says when
   each runs what it is given — a timer's, a frame's, an idle callback's,
   an Intersection, Resize or Performance observer's later (proven later,
-  as `handler` is), a listener given to any value's `addEventListener`
-  when its event happens; `queueMicrotask`'s, a `MutationObserver`'s and a
+  as `handler` is), a listener given to one of the platform's
+  EventTargets when its event happens (2026-12-01, N5-2, below); `queueMicrotask`'s, a `MutationObserver`'s and a
   promise's reactions (`then`, `catch`, `finally`) in a microtask, before
   the page renders — part of the run, as `onSettled`'s are (a write there
   of the effect's input freezes the page: measured, SV-7a); (2) a JS
@@ -912,7 +912,48 @@ Function application `f(e…)` covers both language functions and FFI imports;
   The review's 9 refused programs written with the built-ins are accepted
   by both checkers and rx-tsc and run in Chromium as intended; as written
   (their helpers in a `util.js` with a `.d.ts`) each is still refused, and
-  the message gives the command. *Not covered* (known limit R8): a
+  the message gives the command.
+  *A listener is later on the platform's targets only (2026-12-01, the
+  fifth review's N5-2) — decided.* "A listener given to any value's
+  `addEventListener` runs when its event happens" was an exemption by a
+  method's name, and three loops went through it, accepted by both
+  checkers, "Potential Infinite Loop Detected" in Solid's development
+  build and a frozen tab in production: a listener added and its event
+  dispatched in the same apply (`$1.dispatchEvent(…)`, r5/s/c01), an
+  abort listener and `ac.abort()` (c04: `abort()` dispatches at once),
+  and an object of the app's own whose `addEventListener` calls the
+  listener at once (c03, BehaviorSubject-like). A listener now runs later
+  only where both hold: (1) what it is added to is one of the platform's
+  EventTargets, by the type written or declared for it (W-1a's
+  `writtenTy`: a source's or an equation's type, a declaration's result,
+  `doc(): Document`, `createWS(…): WebSocket`) — a DOM node, the window,
+  the document, a socket, a worker, a channel, a media query list, a
+  request, an AbortSignal (10 SV-7a's list, `names::platform_target`;
+  every member of a union, `null` aside); not `EventTarget` itself (an
+  app's subclass dispatches when it calls), not an object of the app's or
+  a library's own, not a value nothing types; and (2) nothing in the
+  apply — its closures and its cleanup included — dispatches an event of
+  the listener's type at once: `dispatchEvent(…)` and `click()` any type,
+  `abort()` `abort`, `focus()`/`blur()` the focus events,
+  `requestSubmit()` `submit`, `reset()` `reset`, `checkValidity()`/
+  `reportValidity()` `invalid` (`names::sync_dispatch`), on anything. A
+  listener that is not later is part of the run, and the message names
+  why: "…through the listener given to $1.addEventListener(…), which
+  $1.dispatchEvent(…) runs at once, in the same apply", "…nothing says
+  level is one of the platform's EventTargets (a DOM node, the window, a
+  socket, …), whose events come later, and a JavaScript object's own
+  addEventListener may call the listener at once — where it is one, a
+  type written on it says so". The review's 15 programs (n01's socket,
+  n12's `doc()`) and r4's 24 keep their verdicts; `ref/spellings.ts`
+  holds seven new ways to run a listener now (untyped, an emitter, a
+  dispatch, a click, a focus, an abort, a dispatch in the cleanup), each
+  refused through all 14 ways to hold a writer and accepted where it
+  writes what the effect does not read, and three typed controls (another
+  event focused, an abort only in the cleanup) accepted; with the
+  checker of a4889a13 127 of those 224 programs fail. *Not covered:* a
+  `.rx` handler run by the DOM at once (`btn.click()` with the button's
+  `onClick` writing the input, r5/s/c02) is R2's class, listed.
+  *Not covered* (known limit R8): a
   declared `handler` that JavaScript calls in a microtask (`soon` of
   `@reactivescript/std/time`, a helper over a settled promise's `then` or
   after an `await` of one): `handler` is MO-10g's word — no owner, called

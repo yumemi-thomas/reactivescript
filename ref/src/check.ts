@@ -2,7 +2,7 @@
 // Every diagnostic is an error (CN-1a). Codes keep Solid's names where one exists (CN-1b); `rule`
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
-import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing, platformMethod } from "./names.ts";
+import { HARNESS, language, scalar, listOf, builtin, builtinMemberMissing, platformMethod, platformTarget, syncDispatch } from "./names.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import { astJson, hasRegion, instantiates, instantiatesWhy, ownUses, usesNow, spanOf, SOURCES, SPANS, positions } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
@@ -2598,6 +2598,17 @@ class Checker {
     /** `lazy`: what is being read is handed to what runs it later — a function it is, or answers, is not run. */
     type At = { st: Stmt; how: string; cleanup: boolean; lazy?: boolean; given?: Given };
     const via = (how: string, call: string) => how ? `${how} → ${call}` : ` through ${call}`;
+    // N5-2 (2026-12-01): the event types this apply dispatches at once, anywhere in it (its closures too: one it calls
+    // runs now, its cleanup is part of the run) — each with the call that does; "" for any type
+    const dispatched = new Map<string, string>();
+    const scan = (x: unknown): void => {
+      if (!x || typeof x !== "object") return;
+      if (Array.isArray(x)) { for (const y of x) scan(y); return; }
+      const o = x as { k?: string; f?: Expr };
+      if (o.k === "call" && o.f?.k === "member") { const ts = syncDispatch(o.f.p); if (ts) for (const t of ts.length ? ts : [""]) if (!dispatched.has(t)) dispatched.set(t, `${show(o.f)}(…)`); }
+      for (const [k, v] of Object.entries(o)) if (k !== "k") scan(v);
+    };
+    scan(body);
     const push = (w: Omit<EffWrite, "st" | "how">, at: At, how = at.how) => out.push({ ...w, st: at.st, how, ...(at.cleanup ? { cleanup: true as const } : {}), ...(at.given ? { given: at.given } : {}) });
     const stmts = (ss: Stmt[], scope: Env, locals0: Locals, top: At | undefined, apply: boolean) => {
       const locals: Locals = new Map(locals0);
@@ -2681,8 +2692,20 @@ class Checker {
      *  (2026-11-30, the fourth review's N4-1): it runs after this run, but within the same flush — `effect (n) {
      *  onSettled(() => { n := n + 1 }) }` looped at mount, and the `onFlush` form froze the page — so it is part of the
      *  run, as the cleanup is: a write there of what the compute half reads is the loop, and a constant rests. */
-    const later = (e: Extract<Expr, { k: "call" }>, scope: Env, locals: Locals): ((i: number) => true | "settles" | string[] | undefined) => {
+    const later = (e: Extract<Expr, { k: "call" }>, scope: Env, locals: Locals): ((i: number) => true | "settles" | string[] | { now: string } | undefined) => {
       // the platform's (2026-11-30, the fourth review's N4-4): a listener (later), a promise's reaction (settles)
+      if (e.f.k === "member" && e.f.p === "addEventListener") {
+        // N5-2 (2026-12-01): a listener runs later where what it is added to is one of the platform's targets (the type
+        // written or declared for it says so), and nothing in this apply dispatches its event at once
+        const f = e.f, ty = this.writtenTy(f.o, scope), a = e.args[0], type = a?.k === "lit" && typeof a.v === "string" ? a.v : undefined;
+        const by = dispatched.get("") ?? (type !== undefined ? dispatched.get(type) : dispatched.values().next().value);
+        const given = `the listener given to ${show(f)}(…)`;
+        const now = by !== undefined ? `${given}, which ${by} runs at once, in the same apply`
+          : ty === undefined ? `${given}: nothing says ${show(f.o)} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (\`source el: HTMLElement | null\`, a declaration's \`(): Document\`)`
+          : !platformTarget(ty) ? `${given}: ${show(f.o)} is \`${ty.trim()}\`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once`
+          : undefined;
+        return i => i !== 1 ? undefined : now === undefined ? true : { now };
+      }
       if (e.f.k === "member") { const p = e.f.p; return i => platformMethod(p, i); }
       if (e.f.k !== "id" || locals.has(e.f.name)) return () => undefined;
       const s = scope.lookup(e.f.name);
@@ -2734,6 +2757,7 @@ class Checker {
           e.args.forEach((a, i) => {
             const w = when(i), x = a.k === "spread" ? a.e : a;
             if (w === true) { val(x, scope, locals, { ...now, lazy: true }); return; }
+            if (w && typeof w === "object" && !Array.isArray(w)) { val(x, scope, locals, { st: at.st, how: via(at.how, w.now), cleanup: at.cleanup, given: at.given }); return; }
             if (w === "settles") { val(x, scope, locals, { st: at.st, how: via(at.how, `what ${show(e.f)}(…) is given`), cleanup: true, given: at.given }); return; }
             if (w && w !== "settles" && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) val(f.spread, scope, locals, now); else val(f.v, scope, locals, w.includes(f.key) ? { ...now, lazy: true } : now); } return; }
             // a function given to a JS fn no declaration says calls it later counts as called (default-deny): the import is

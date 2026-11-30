@@ -2190,12 +2190,18 @@ impl<'p> Gen<'p> {
                     return false;
                 }
                 match &f.k {
-                    ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.js_fn) => false,
+                    // what JavaScript answers is its own; a built-in's or the language's answers of what it is given; a
+                    // closure's, a `.rx` fn's, an action's — or a function made where it is called — may be anything
+                    ExprKind::Id(n) => match self.lookup(env, n) {
+                        Some(b) if b.js_fn => false,
+                        Some(_) => true,
+                        None => args.iter().any(go),
+                    },
                     ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => match self.receiver(o, env) {
                         Recv::Js => false,
                         _ => go(o) || args.iter().any(go),
                     },
-                    _ => args.iter().any(go),
+                    _ => true,
                 }
             }
             ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => go(o),
@@ -2218,19 +2224,19 @@ impl<'p> Gen<'p> {
         while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
             r = o;
         }
-        match &r.k {
-            ExprKind::Lit(_) | ExprKind::Tpl(_) | ExprKind::Fn { .. } => return Recv::Lang,
-            ExprKind::Id(n) => match self.lookup(env, n) {
-                None => return Recv::Lang,
-                Some(b) if matches!(b.kind, Kind::Fn | Kind::Ifn | Kind::Act | Kind::Comp) => return Recv::Lang,
-                _ => {}
-            },
-            _ => {}
-        }
+        // only a name or what a call answers can be JavaScript's: a list or a record written out, a literal, an operator's
+        // value is the language's
+        let js_root = match &r.k {
+            ExprKind::Id(n) => self.lookup(env, n).is_some_and(|b| !matches!(b.kind, Kind::Fn | Kind::Ifn | Kind::Act | Kind::Comp)),
+            ExprKind::Call { make: false, .. } => true,
+            _ => false,
+        };
         if self.may_hold(o, env, 0) {
             Recv::Value
-        } else {
+        } else if js_root {
             Recv::Js
+        } else {
+            Recv::Lang
         }
     }
     fn expr0(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {

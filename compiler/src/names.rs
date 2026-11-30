@@ -130,9 +130,11 @@ pub const BUILTINS: [(&str, Builtin); 27] = [
     ("MutationObserver", observer(&[], &[0])),
     ("AbortController", observer(&[], &[])),
 ];
-/// C-3 (2026-11-30, the fourth review's N4-4): the methods whose callbacks the platform runs on its own terms, whatever the
-/// receiver — EventTarget's `addEventListener` (a listener, when its event happens: `Some(true)`, later; an AbortSignal's
-/// `abort` too; `removeEventListener` calls none) and a promise's reactions (`then`, `catch`, `finally`: a microtask, `Some(false)`, within the flush).
+/// C-3 (2026-11-30, the fourth review's N4-4): the methods whose callbacks the platform runs on its own terms —
+/// EventTarget's `addEventListener` (a listener, when its event happens: `Some(true)`, later — 2026-12-01, N5-2: where its
+/// receiver is one of the platform's targets, `platform_target`, and the apply dispatches none of its type at once,
+/// `sync_dispatch`; `removeEventListener` calls none) and a promise's reactions (`then`, `catch`, `finally`: a microtask,
+/// `Some(false)`, within the flush).
 /// `ref/src/names.ts` `platformMethod`.
 pub fn platform_method(name: &str, i: usize) -> Option<bool> {
     match name {
@@ -140,6 +142,48 @@ pub fn platform_method(name: &str, i: usize) -> Option<bool> {
         "then" | "catch" | "finally" => Some(false),
         _ => None,
     }
+}
+/// C-3 (2026-12-01, the fifth review's N5-2): the platform's EventTargets whose events the platform dispatches on its own
+/// terms — a later task, a frame, the user — named by the interface a type says: a DOM node, the window and the document, a
+/// socket, a worker, a channel, a media query list, a request, an AbortSignal (whose `abort()` in the same apply is
+/// `sync_dispatch`'s). Not `EventTarget` itself, nor any other type: an object of the app's own, or a library's, may call
+/// its listener at once (an emitter, a BehaviorSubject). A type is one of them where every member of its union is
+/// (`null` and `undefined` aside), and a member is where any part of its intersection is (`Window & typeof globalThis`).
+/// `ref/src/names.ts` `platformTarget`.
+pub fn platform_target(ty: &str) -> bool {
+    const EXACT: &[&str] = &[
+        "Window", "Document", "Node", "Element", "ShadowRoot", "DocumentFragment", "Text", "WebSocket", "Worker", "SharedWorker", "MessagePort", "BroadcastChannel", "EventSource", "MediaQueryList", "XMLHttpRequest",
+        "XMLHttpRequestUpload", "FileReader", "Notification", "Animation", "MediaRecorder", "MediaSource", "SourceBuffer", "AudioNode", "VisualViewport", "ScreenOrientation", "Screen", "PermissionStatus", "NetworkInformation",
+        "BatteryManager", "FontFaceSet", "Performance", "WakeLockSentinel", "AbortSignal", "OffscreenCanvas", "PaymentRequest", "PictureInPictureWindow", "Clipboard",
+    ];
+    let named = |n: &str| {
+        !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && (EXACT.contains(&n)
+                || ((n.starts_with("HTML") || n.starts_with("SVG") || n.starts_with("MathML")) && n.ends_with("Element"))
+                || ["IDB", "ServiceWorker", "MediaStream", "RTC", "TextTrack", "SpeechSynthesis", "MIDI"].iter().any(|p| n.starts_with(p))
+                || n.ends_with("AudioContext"))
+    };
+    let t: String = ty.chars().filter(|c| !c.is_whitespace()).collect();
+    let t = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(&t);
+    let members: Vec<&str> = t.split('|').filter(|m| !m.is_empty() && *m != "null" && *m != "undefined").collect();
+    !members.is_empty() && members.iter().all(|m| m.split('&').any(|p| named(p.trim_start_matches('(').trim_end_matches(')'))))
+}
+/// C-3 (2026-12-01, the fifth review's N5-2): a method that dispatches an event synchronously, whatever it is called on —
+/// the listeners of those types run in the call, so a listener added in the same apply is part of the run: `dispatchEvent`
+/// and `click()` any type (an activation runs `input`, `change`, `submit` too); `abort()` an AbortSignal's `abort`;
+/// `focus()`/`blur()` the focus events; `requestSubmit()` `submit`; `reset()` `reset`; `checkValidity()`/`reportValidity()`
+/// `invalid`. `Some(&[])`: any type. `ref/src/names.ts` `syncDispatch`.
+pub fn sync_dispatch(name: &str) -> Option<&'static [&'static str]> {
+    Some(match name {
+        "dispatchEvent" | "click" => &[],
+        "abort" => &["abort"],
+        "focus" | "blur" => &["focus", "focusin", "blur", "focusout"],
+        "requestSubmit" => &["submit", "formdata"],
+        "reset" => &["reset"],
+        "checkValidity" | "reportValidity" => &["invalid"],
+        _ => return None,
+    })
 }
 /// SV-7a: the built-in `name` is where it is mentioned, or nothing where something binds it.
 pub fn builtin(name: &str, bound: bool) -> Option<&'static Builtin> {
