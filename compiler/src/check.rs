@@ -1223,7 +1223,8 @@ struct EffWrite<'a> {
     path: Vec<String>,
     konst: Option<String>,
     refresh: bool,
-    /// made by the apply's cleanup: what it answers, run before the next run
+    /// made by the apply's cleanup (what it answers, run before the next run) or by what `onSettled`/`onFlush` are given
+    /// (run after it, in the same flush): a constant written there rests
     cleanup: bool,
 }
 /// C-3: what a local of an apply's run holds that is not run by being bound: a closure written there (it runs where the
@@ -1252,6 +1253,9 @@ struct RwAt<'a> {
 enum RwWhen {
     Now,
     Later,
+    /// what the language's `onSettled` and `onFlush` are given: after the run, within the same flush — part of the run, as
+    /// the cleanup is (2026-11-30, the fourth review's N4-1)
+    Settles,
     Fields(Vec<String>),
 }
 /// Two paths meet when one is the other, holds it or is inside it.
@@ -6580,13 +6584,15 @@ impl<'a> Checker<'a> {
         }
     }
     /// The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of an
-    /// options record that is one (MO-10g), and what the language's `onSettled` and `onFlush` are given.
+    /// options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `Settles`
+    /// (2026-11-30, the fourth review's N4-1): after this run, within the same flush — part of the run, as the cleanup is.
+    /// `ref/src/check.ts` `later`.
     fn rw_later(&self, f: &'a Expr, scope: EId, locals: &RwLocals<'a>, i: usize) -> RwWhen {
         let ExprKind::Id(n) = &f.k else { return RwWhen::Now };
         if locals.borrow().contains_key(n) {
             return RwWhen::Now;
         }
-        let Some(s) = self.lookup(scope, n) else { return if matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)) { RwWhen::Later } else { RwWhen::Now } };
+        let Some(s) = self.lookup(scope, n) else { return if matches!(self.lang(scope, n), Some(Lang::OnSettled | Lang::OnFlush)) { RwWhen::Settles } else { RwWhen::Now } };
         match self.syms[s].cbs.get(i).and_then(|c| c.as_ref()) {
             None => RwWhen::Now,
             Some((true, _)) => RwWhen::Later,
@@ -6777,6 +6783,7 @@ impl<'a> Checker<'a> {
                     let x = origins::unspread(a);
                     match self.rw_later(f, scope, locals, i) {
                         RwWhen::Later => self.rw_val(w, x, scope, locals, &RwAt { lazy: true, ..now.clone() }),
+                        RwWhen::Settles => self.rw_val(w, x, scope, locals, &RwAt { st: at.st, how: Self::rw_via(&at.how, &format!("what {}(…) is given", show(f))), cleanup: true, lazy: false }),
                         RwWhen::Fields(fields) if matches!(x.k, ExprKind::Rec(_)) => {
                             let ExprKind::Rec(fs) = &x.k else { unreachable!() };
                             for fl in fs {

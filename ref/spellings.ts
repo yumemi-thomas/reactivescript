@@ -7,7 +7,7 @@
 // accept — so that "refuses everything" fails too.
 //   mutation   a row of a source reached through R (60 ways to come by a row) and W (18 ways to hand a value on), then
 //              `.tags.push("x")`; a few rows through every mutating method; a closure or a fn that changes its parameter
-//   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (45 ways to call one)
+//   effect     a function that writes the effect's input, V (14 ways to hold one), run through C (47 ways to call one)
 //   alias      a row put under a second path of the state (R again), read by one path and written by the other
 // A program neither checker can read as the language (PARSE, UNBOUND) is counted apart, as unrepresentable, and listed:
 // it is no evidence either way. The two checkers must give the same codes for every program.
@@ -269,6 +269,9 @@ const CALLS: ((v: string) => Form)[] = [
   v => ({ name: "argument", x: `log((${v})())` }),
   v => ({ name: "cleanup", x: `return ${v}` }),
   v => ({ name: "cleanup-calls", x: `return () => { (${v})() }` }),
+  // (2026-11-30, the fourth review's N4-1) after the run, within the same flush: part of it, as the cleanup is
+  v => ({ name: "onSettled", x: `onSettled(() => { (${v})() })` }),
+  v => ({ name: "onFlush", x: `onFlush(() => { (${v})() })` }),
 ];
 /** Where a declaration says a function runs later (controls: accepted, whatever the function writes). */
 const LATER: ((v: string) => Form)[] = [
@@ -285,7 +288,7 @@ for (const v of VALUES("count")) for (const c of CALLS) { const f = c(v.x), g = 
 for (const v of VALUES("other")) for (const c of CALLS.filter(c => c("").name !== "loop")) { const f = c(v.x), g = { name: `${v.name} > ${f.name}`, pre: [...(v.pre ?? []), ...(f.pre ?? [])], x: f.x }; if (uniq(g)) put("effect-other", g.name, "accept", E, effect("other", g.pre, g.x), LIB); }
 // (a function named in a record or a list written out is taken to run there — "kept" is not proven later; one written there is followed)
 for (const v of VALUES("count")) for (const c of LATER) { const f = c(v.x); if (f.name.startsWith("kept-") && !v.x.startsWith("() =>")) continue; put("effect-later", `${v.name} > ${f.name}`, "accept", E, effect("count", [...(v.pre ?? []), ...(f.pre ?? [])], f.x), LIB); }
-for (const [name, body] of [["unused-closure", "let f = () => { count := count + 1 }"], ["unused-alias", "let f = () => { count := count + 1 }; let g = f"], ["cleanup-constant", "return () => { count := 0 }"], ["cleanup-constant-through", "let reset = () => { count := 0 }; return () => { reset() }"], ["cleanup-of-call", "return later(() => { count := count + 1 })"], ["cleanup-choice", "return count > 0 ? later(() => { count := count + 1 }) : undefined"]] as [string, string][])
+for (const [name, body] of [["unused-closure", "let f = () => { count := count + 1 }"], ["unused-alias", "let f = () => { count := count + 1 }; let g = f"], ["cleanup-constant", "return () => { count := 0 }"], ["cleanup-constant-through", "let reset = () => { count := 0 }; return () => { reset() }"], ["cleanup-of-call", "return later(() => { count := count + 1 })"], ["settled-constant", "onSettled(() => { count := 0 })"], ["flush-constant", "onFlush(() => { count := 0 })"], ["settled-then-handler", "onSettled(() => { later(() => { count := count + 1 }) })"], ["cleanup-choice", "return count > 0 ? later(() => { count := count + 1 }) : undefined"]] as [string, string][])
   put("effect-later", name, "accept", E, effect("count", [], body), LIB);
 // two effects that feed each other through a form
 const pair = (pre: string[], stmt: string) => `import { later, run } from "./lib.js"

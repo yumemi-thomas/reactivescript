@@ -846,8 +846,7 @@ Function application `f(e…)` covers both language functions and FFI imports;
     `handler`, or the field of an options record that is one (09 MO-10g:
     "called when its event happens" — the word a timer's, a listener's and
     a subscription's callback already carries: `export fn every(ms:
-    number, f: handler () => void): () => void`), and what the language's
-    `onSettled` and `onFlush` are given;
+    number, f: handler () => void): () => void`);
   - a closure that is only bound (`let f = () => { … }`) and a record or a
     list written out that is only bound (`let o = { f: () => { … } }`):
     they run where they are named or reached (`f()`, `o.f()`, `later(f)`
@@ -868,6 +867,23 @@ Function application `f(e…)` covers both language functions and FFI imports;
   legal" of both, and the first loops. A call the apply answers
   (`return every(ms, () => { … })`) is computed now; its callback is where
   the declaration puts it.
+  *`onSettled` and `onFlush` (2026-11-30, from the fourth review's N4-1) —
+  decided.* The list above said that what the language's `onSettled` and
+  `onFlush` are given is proven later. It is later, but within the same
+  flush (EF-7: after the change settles; EF-8: "it starts a run of its own
+  after this flush"), so a write there of the effect's own input is the
+  loop C-3 exists to refuse: `effect (n) { onSettled(() => { n := n + 1
+  }) }` looped at mount on Solid's development build ("Potential Infinite
+  Loop Detected"), and the `onFlush` form froze the page with no message —
+  both accepted by both checkers. What they are given is part of the run,
+  as the cleanup is: a write of a value computed from what the compute
+  half reads (directly or through the equations it reads) is refused, and
+  a primitive constant rests (`onSettled(() => { open := false })`: equal
+  the second time, W-3). A write there of a source the effect does not
+  read is untouched (the review's control `s14c`). A `handler` parameter
+  keeps its exemption: an event's callback runs when the event happens, not
+  in the flush. `ref/spellings.ts` generates both shapes in its effect
+  family (each refused by both checkers, a constant beside each accepted).
   *What it costs, measured.* `ref/census.ts`, 1838 programs, 900 with no
   error before: three modules of the examples were newly refused, and each
   is the rule working as written, not a spelling: a timer's or a

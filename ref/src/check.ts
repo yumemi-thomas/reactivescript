@@ -2650,11 +2650,14 @@ class Checker {
       if (v) { followed.add(s); val(v.e, v.env, new Map(), { st: at.st, how: via(at.how, callee ? `${name}()` : name), cleanup: at.cleanup }); }
     };
     /** The argument positions of a call that its declaration says run later: a parameter marked `handler`, a field of
-     *  an options record that is one (MO-10g), and what the language's `onSettled` and `onFlush` are given. */
-    const later = (e: Extract<Expr, { k: "call" }>, scope: Env, locals: Locals): ((i: number) => true | string[] | undefined) => {
+     *  an options record that is one (MO-10g). What the language's `onSettled` and `onFlush` are given is `"settles"`
+     *  (2026-11-30, the fourth review's N4-1): it runs after this run, but within the same flush — `effect (n) {
+     *  onSettled(() => { n := n + 1 }) }` looped at mount, and the `onFlush` form froze the page — so it is part of the
+     *  run, as the cleanup is: a write there of what the compute half reads is the loop, and a constant rests. */
+    const later = (e: Extract<Expr, { k: "call" }>, scope: Env, locals: Locals): ((i: number) => true | "settles" | string[] | undefined) => {
       if (e.f.k !== "id" || locals.has(e.f.name)) return () => undefined;
       const s = scope.lookup(e.f.name);
-      if (!s) { const l = lang(scope, e.f.name); return l === "onSettled" || l === "onFlush" ? () => true : () => undefined; }
+      if (!s) { const l = lang(scope, e.f.name); return l === "onSettled" || l === "onFlush" ? () => "settles" : () => undefined; }
       return i => { const c = s.cbs?.[i]; return !c ? undefined : c[0] ? true : c[1]; };
     };
     /** An expression's value is made: every function it mentions runs now, unless it is where a declaration says it
@@ -2698,7 +2701,8 @@ class Checker {
           e.args.forEach((a, i) => {
             const w = when(i), x = a.k === "spread" ? a.e : a;
             if (w === true) { val(x, scope, locals, { ...now, lazy: true }); return; }
-            if (w && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) val(f.spread, scope, locals, now); else val(f.v, scope, locals, w.includes(f.key) ? { ...now, lazy: true } : now); } return; }
+            if (w === "settles") { val(x, scope, locals, { st: at.st, how: via(at.how, `what ${show(e.f)}(…) is given`), cleanup: true }); return; }
+            if (w && w !== "settles" && x.k === "rec") { for (const f of x.fields) { if ("spread" in f) val(f.spread, scope, locals, now); else val(f.v, scope, locals, w.includes(f.key) ? { ...now, lazy: true } : now); } return; }
             val(x, scope, locals, { st: at.st, how: x.k === "fn" || x.k === "id" ? via(at.how, `what ${show(e.f)}(…) is given`) : at.how, cleanup: at.cleanup });
           });
           return;
