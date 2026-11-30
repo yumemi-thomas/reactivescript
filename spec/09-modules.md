@@ -1107,6 +1107,20 @@ export component Search(props: { start: boolean, q: string }) {
   `REACTIVE_WRITE_IN_OWNED_SCOPE`: a fn's parameter typed as a function without
   the word is the pure function that is safe however the library calls it (a
   comparator, a query's `queryFn`, a primitive's compute).
+  *A listener of what a parameter is (2026-12-01, the sixth review's N6-1).*
+  `f: listener(target) (e: Event) => void` — or `listener(target, type)` —
+  before the function type of a fn's own parameter is `handler` on a
+  condition: the fn adds the callback as a listener to what its parameter
+  `target` is given (for the event `type` names), and a JavaScript object's
+  own `addEventListener` may call it at once, so the callback runs later only
+  where the argument given to `target` is one of the platform's EventTargets
+  by its written type, and the apply dispatches none of its event at once (02
+  C-3). `rx-declare` writes it where the only proof of `handler` is such a
+  listener (MO-8v; std's `on(target, type, f: listener(target, type) …)`).
+  Each name is another parameter of the fn's; not on a field, a prop, a
+  result or a deeper type. More than one library writes it:
+  `@solid-primitives/event-listener`'s `makeEventListener` and
+  `createEventListener`, std's `on`, and any app's `listen(t, type, f)`.
   *A declared component's props (revised 2026-11-29).* On a declared JS
   component a prop typed as a function is what the declaration says, whatever
   its name, and with no word it is a **handler** unless its type answers a

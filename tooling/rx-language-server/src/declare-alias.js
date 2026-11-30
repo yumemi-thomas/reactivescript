@@ -13,11 +13,11 @@
 // the field it is written for.
 "use strict";
 
-const WORD = /(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches)\()/;
+const WORD = /(?:^|[^A-Za-z0-9_$.])(?:(?:handler|draft|ref|io|pending)\s+[A-Za-z_$({\["'`]|(?:fails|catches|listener)\()/;
 // (both asked at a place of the row, not of a copy of the rest of it: a row of a large library is thousands of characters,
 // and a copy for each character made a draft's factoring quadratic in its rows' length)
 const ROW_END = /\s+(?:(?:rejects|uses|provides|nests|renders)\(|instantiates\b)/y;
-const LEAD = /(?:(?:handler|ref|io|pending)\s+|(?:fails|catches)\([^)]*\)\s*)/y;
+const LEAD = /(?:(?:handler|ref|io|pending)\s+|(?:fails|catches|listener)\([^)]*\)\s*)/y;
 const at = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
 const SPACE = /\s/, NAME_START = /[A-Za-z_$]/, NAME_PART = /[\w$]/;
 /** The name a `:` at `i` follows — `([A-Za-z_$][\w$]*)\s*\??\s*$` of the row up to it, read from the `:` backwards. */

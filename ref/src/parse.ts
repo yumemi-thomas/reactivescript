@@ -334,7 +334,7 @@ export function instance(x: JsDecl, drafted: boolean, importPure: boolean): bool
   return !(importPure && drafted) || !!x.refs?.some(Boolean) || shapeHasRef(x.shape) || x.shape === "comp" || !!x.partDrafts || !!x.held || !!x.waits;
 }
 export type JsDecl =
-  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; /** MO-8y: the functions of the result an `extend` row marks `io`, where the row names the result's type and does not write it out */ ioParts?: string[]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; opts?: boolean[]; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]> }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
+  | { kind: "fn"; name: string; pure: boolean; /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes?: true; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; /** MO-10b: `ret` with each `io` before a function part left where it stood */ retIo?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string;  nests?: { kids: string; inside: string }; renders?: string; held?: [string, boolean, string[]][]; /** MO-8y: the functions of the result an `extend` row marks `io`, where the row names the result's type and does not write it out */ ioParts?: string[]; waits?: [boolean, string[]]; cbs?: ([boolean, string[]] | null)[]; /** C-3 (2026-12-01, the sixth review's N6-1): `listener(target[, type])` — the callback's parameter, the field of it where the callback is one, and the indices of `target` and of `type` */ listens?: [number, string | null, number, number | undefined][]; opts?: boolean[]; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]> }   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
   | { kind: "error"; name: string; line: number; fields?: string[] }   // fields: SV-5a, what of an instance is sent (`export error HttpError(status, code?)`; `code?`: it may be absent)
   | { kind: "type"; name: string; line: number; text?: string }
   | { kind: "comp"; name: string; line: number; props: JsProp[]; fails: string[]; content?: ContentShape; uses?: string[]; provides?: string[]; tparams?: string; propsType?: string }   // propsType: MO-8o, the props are a type the library declares, and the record after `&` its fields that carry words   // tparams: MO-8d, a generic component's (`component Select<Option>(…)`)   // MO-11a: a Solid component
@@ -606,12 +606,35 @@ export function parseDeclarations(src: string): JsDecl[] {
     const drafts = ptypes.flatMap((t, i) => { const ds = draftParams(t); return ds.length ? [[i, ds] as [number, number[]]] : []; });
     const partDrafts = draftParts(ret);
     for (const t of [...ptypes, ret]) if (t && TRACKED_WORD.test(maskedStrings(t))) c.fail(gone("tracked"));
+    // C-3 (2026-12-01, the sixth review's N6-1): `listener(target)` / `listener(target, type)` before a callback parameter's
+    // function type — `handler`, on the condition that what `target` is given is one of the platform's EventTargets
+    // (rx-declare writes it where the only proof is the parameter's addEventListener)
+    const listens: [number, string | null, number, number | undefined][] = [];
+    for (let i = 0; i < ptypes.length; i++) {
+      const t = ptypes[i]; if (!t) continue;
+      const at = (n: string) => params.findIndex(p => p.replace(/^\.\.\./, "") === n);
+      // the parameter's own function type, or a field's of a record it is
+      const sites: [string | null, string][] = [[null, t]];
+      if (t.startsWith("{") && t.endsWith("}")) for (const f of membersOf(t.slice(1, -1))) { const c = f.indexOf(":"); if (c >= 0) sites.push([fieldName(f.slice(0, c)), f.slice(c + 1).trim()]); }
+      let text = t;
+      for (const [field, ft] of sites) {
+        const m = LISTENER_WORD.exec(ft); if (!m) continue;
+        const rest = ft.slice(m[0].length), on = m[1], ty = m[2];
+        const j = at(on); if (j < 0 || j === i) c.fail(`\`listener(${on})\` on fn ${name}: ${on} names no other parameter of the fn — it names the parameter whose argument the listener is added to (C-3)`);
+        let k: number | undefined;
+        if (ty !== undefined) { k = at(ty); if (k < 0 || k === i || k === j) c.fail(`\`listener(${on}, ${ty})\` on fn ${name}: ${ty} names no other parameter of the fn — it names the parameter that says the event's type (C-3)`); }
+        if (!rest.startsWith("(")) c.fail(`\`listener(${on})\` on fn ${name}: it goes before a function type, the listener's (C-3)`);
+        text = text.replace(m[0], "handler "); listens.push([i, field, j, k]);
+      }
+      ptypes[i] = text;
+    }
+    for (const t of [...ptypes, ret]) if (t && /\blistener\(/.test(maskedStrings(t))) c.fail(`\`listener(…)\` on fn ${name}: it goes before the function type of a fn's parameter or of a field of a record parameter, \`f: listener(target) (e: Event) => void\` — not in a result or a deeper type (C-3)`);
     for (const t of [...ptypes, ret]) if (t && HANDLER_MISPLACED.test(maskedStrings(t))) c.fail(`\`handler\` on fn ${name}: it goes before a function type, one the library calls later, outside any computation (MO-10g)`);
     for (const t of [...ptypes, ret]) if (t && PURE_MISPLACED.test(maskedStrings(t))) c.fail(`\`pure\` on fn ${name}: a fn's callback is a pure function already unless it says \`handler\` — \`pure\` before a function type is a JS component's prop's word (MO-10g)`);
     for (const t of ptypes) if (t && PENDING_MISPLACED.test(maskedStrings(t))) c.fail(`\`pending\` and \`fails(…)\` on fn ${name}: they go before a \`ref\` part of the result, and say how it is read (MO-10l)`);
     const cbs = callbacks(ptypes);   // MO-10g: before the word is taken out — only a function type marked `handler` is a callback
     for (let i = 0; i < ptypes.length; i++) ptypes[i] = stripHandler(stripDraft(ptypes[i])); ret = stripHandler(stripDraft(ret));
-    const row: Extract<JsDecl, { kind: "fn" }> = { kind: "fn", name, pure, params, rejects, line, ptypes, ret, ...(retIo !== undefined ? { retIo } : {}), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(written || uses ? { makes: true } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(renders !== undefined ? { renders } : {}),  ...(held ? { held } : {}), ...(waits ? { waits } : {}), ...(cbs ? { cbs } : {}), ...(opts.some(Boolean) ? { opts } : {}) };
+    const row: Extract<JsDecl, { kind: "fn" }> = { kind: "fn", name, pure, params, rejects, line, ptypes, ret, ...(listens.length ? { listens } : {}), ...(retIo !== undefined ? { retIo } : {}), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(written || uses ? { makes: true } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(renders !== undefined ? { renders } : {}),  ...(held ? { held } : {}), ...(waits ? { waits } : {}), ...(cbs ? { cbs } : {}), ...(opts.some(Boolean) ? { opts } : {}) };
     // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the library's own types say the rest (13 TY-4b)
     if (out.some(d => d.kind === "fn" && d.name === name)) c.fail(`fn ${name} is declared again: an export has one row. A fn with several signatures is declared by one of them (its words are the fn's), and TypeScript reads the others from the library's own types (MO-8b)`);
     out.push(row);
@@ -646,6 +669,7 @@ function codeOf(line: string): string {
  *  parameter (`[false, ["onSuccess"]]`); null where it takes none. A callback is a function type marked `handler` (revised
  *  2026-11-21): a function type alone says nothing of when the library calls it, so a closure passed there is pure. */
 const isHandler = (t: string) => /^handler\s+\(/.test(t);
+const LISTENER_WORD = /^listener\(\s*([A-Za-z_$][\w$]*)\s*(?:,\s*([A-Za-z_$][\w$]*)\s*)?\)\s*/;
 function callbacks(ptypes: (string | undefined)[]): ([boolean, string[]] | null)[] | undefined {
   const out = ptypes.map((t): [boolean, string[]] | null => {
     if (!t) return null;
@@ -945,6 +969,8 @@ export function memberRanges(s: string): [number, number][] {
   push(); return out;
 }
 export function members(s: string): string[] { return memberRanges(s).map(([a, b]) => s.slice(a, b)); }
+/** `members`, where a local of that name hides it. */
+const membersOf = (s: string): string[] => members(s);
 /** MO-10b: a part of a declared result. `fn`: a function called for what it does — one the row marks `io`, or one whose
  *  type answers nothing or a promise; it is io, called from imperative scope. A function that answers a value and is
  *  not marked is a value like any other: the row's promise is that it only computes (2026-11-26: it was `fn`, io by a

@@ -953,6 +953,67 @@ Function application `f(e…)` covers both language functions and FFI imports;
   checker of a4889a13 127 of those 224 programs fail. *Not covered:* a
   `.rx` handler run by the DOM at once (`btn.click()` with the button's
   `onClick` writing the input, r5/s/c02) is R2's class, listed.
+  *A declared `handler` carries both conditions (2026-12-01, the sixth
+  review's N6-1) — decided.* The two conditions were asked where `.rx`
+  calls `addEventListener` itself, and not where a declaration says
+  `handler`: `rx-declare` proved the word from "given to an argument's
+  `addEventListener`", whatever the argument is, and std's `on` declared
+  it for any `EventTarget`. Four loops went through it, accepted by both
+  checkers and rx-tsc, "Potential Infinite Loop Detected" in Solid's
+  development build and a frozen tab in production: std's `on($1, "ping",
+  …)` and `$1.dispatchEvent(…)` in one apply (r6/s/E1), a drafted
+  `listen(t, type, f)` the same way (E5), `@solid-primitives/
+  event-listener`'s `makeEventListener` through its generated draft (E6),
+  and the same given an object of the app's own whose `addEventListener`
+  calls at once (E7). Now:
+  (1) *A listener added to what a parameter is, is the caller's to say.*
+  `rx-declare` asks again, of a callback it proves `handler`, with every
+  parameter typed as the platform's target taken as unknown: where the
+  proof still holds (a timer, the window's or the document's own, an
+  element the fn finds) the word is `handler`; where it holds only with
+  one such parameter a target, the row says which — `f: listener(target)
+  (e: Event) => void`, and `listener(target, type)` where every listener
+  is added for the event that parameter names (09 MO-10g); where it needs
+  two, no word. The checker reads `listener(t)` as `handler` on one more
+  condition: the argument given to `t` is one of the platform's
+  EventTargets by the type written for it (as for `addEventListener`
+  above: `$1` is its input's type, N6-8). std's `on` says `listener(target,
+  type)`; `onWindow`, `onDocument` keep `handler` (their target is the
+  platform's). Draft format 22.
+  (2) *A same-apply dispatch runs any declared later callback.* For every
+  callback given to a parameter a declaration marks `handler` or
+  `listener(…)`, a dispatch anywhere in the apply (`names::sync_dispatch`)
+  makes it part of the run: of the type `listener(t, type)`'s argument
+  names, where it is a literal; of any type otherwise — the declaration
+  does not say what the callback listens to, and an event bubbles to the
+  window and the document. The message names both: "…through the callback
+  given to on(…), which its declaration says runs later (`listener`):
+  $1.dispatchEvent(…) runs the listeners of its event at once, in the same
+  apply — and it may be one of them"; "…a listener makeEventListener adds
+  to level: nothing says level is one of the platform's EventTargets …".
+  E1, E5, E6 and E7 are refused by both checkers and rx-tsc; their twins
+  without the dispatch (E1c, E5c, E6c, on a `source el: HTMLElement |
+  null`) are accepted and run. *Cost, decided:* a timer's `handler`
+  (`after`, `every`) in an apply that also dispatches (a `click()`, an
+  `abort()` in its cleanup) is refused, though a dispatch cannot run a
+  timer — the declaration does not say the callback is no listener, and
+  the census of the repository's programs and the reviews' finds no such
+  apply (`ref/census.ts`).
+  *`$n` is its input, typed (2026-12-01, the sixth review's N6-8).* The
+  run read `$1` in the module's scope, where no `$1` is, so the type
+  written on the input it names was lost: the close-on-Escape effect
+  `effect (open, el) { … $1.addEventListener("keydown", …) }`, `el` a
+  `source el: HTMLElement | null`, was refused with a message asking for
+  the type already there (r6/s/F1), and accepted with `el` named (F2).
+  `$n` (and a path below it) is now the n-th input's written type in both
+  checkers (`rw_written_ty`/`writtenTy`); F1 is accepted and runs. Where
+  the target comes from a JS module with no `.d.rx` (`doc()` typed by a
+  `.d.ts`, F3), the refusal is right — a `.d.ts` is TypeScript's, and the
+  checker reads none — and the message now gives the command: "doc is
+  imported from ./d.js, which has no `.d.rx` — a `.d.ts` beside it is
+  TypeScript's, which the checker does not read: `npx rx-declare ./d.js
+  --out ./d.d.rx` drafts one, with the type the module answers"; drafted
+  (F3b) it is accepted and runs.
   *A microtask is not later (2026-12-01, the fifth review's N5-3; known
   limit R8, closed).* `handler` was MO-10g's word — no owner, called when
   its event happens — and `rx-declare` proved it of a microtask too, so a

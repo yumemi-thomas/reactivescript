@@ -368,6 +368,7 @@ type Sym = {
   viaField?: boolean;                  // RFC 14: bound from a field of an instance (`w = size.width`), which tracks (MO-10b)
   reader?: boolean;                    // MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
   cbs?: ([boolean, string[]] | null)[];   // MO-10g: where a declared JS fn takes callbacks
+  listens?: [number, string | null, number, number | undefined][];   // C-3 (2026-12-01, the sixth review's N6-1): `listener(target[, type])` — parameter, field, target, type
   unwritten?: true;   // MO-8y: a JS fn whose row marks fields of a result it names by its type and does not write out — and a name bound to such a result: what its other functions do is not said
   ioFields?: string[];   // MO-8y: the functions of such a result an `extend` row marks `io`
   pureCbs?: ([boolean, string[]] | null)[];   // MO-10g: where a declared fn's row types a callback the library computes with — a parameter that is a function with no `handler`, the fields of an options record that are functions answering a value
@@ -2082,8 +2083,8 @@ class Checker {
       const pure = x.pure || stated;
       if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
-      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
+      if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]) } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && optionHandlers(x.ptypes, x.cbs) ? { cbs: optionHandlers(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
@@ -2505,7 +2506,7 @@ class Checker {
       for (const [n, ps] of uses) use(n, ps, scope, via, depth);
     };
     for (const i of d.inputs) visit(i, env, "");
-    const writes = this.runWrites(d.body, env), own = new Set<EffWrite>();
+    const writes = this.runWrites(d.inputs, d.body, env), own = new Set<EffWrite>();
     for (const w of writes) {
       const r = read.get(w.t), hit = r && effFeeds(w, r); if (!r || hit === undefined) continue;
       if (w.cleanup && w.konst !== undefined) continue;                                    // a cleanup's constant: its second write is equal, and tells no reader (W-3) — it rests
@@ -2593,7 +2594,7 @@ class Checker {
    *  while they run (`forEach`, `map`, `some`, … — JavaScript's closed list, not a library's contract) runs now; the
    *  callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
    *  primitive constant says which (`konst`): C-3b reads it. */
-  private runWrites(body: Stmt[], env: Env): EffWrite[] {
+  private runWrites(inputs: Expr[], body: Stmt[], env: Env): EffWrite[] {
     const out: EffWrite[] = [];
     const followed = new Set<object>();                                                    // actions, closures and named values already read
     /** What a local holds that is not run by being bound: a closure written there (it runs where the local is named), a
@@ -2704,11 +2705,11 @@ class Checker {
       if (e.f.k === "member" && e.f.p === "addEventListener") {
         // N5-2 (2026-12-01): a listener runs later where what it is added to is one of the platform's targets (the type
         // written or declared for it says so), and nothing in this apply dispatches its event at once
-        const f = e.f, ty = this.writtenTy(f.o, scope), a = e.args[0], type = a?.k === "lit" && typeof a.v === "string" ? a.v : undefined;
+        const f = e.f, ty = writtenTy(f.o, scope, locals), a = e.args[0], type = a?.k === "lit" && typeof a.v === "string" ? a.v : undefined;
         const by = dispatched.get("") ?? (type !== undefined ? dispatched.get(type) : dispatched.values().next().value);
         const given = `the listener given to ${show(f)}(…)`;
         const now = by !== undefined ? `${given}, which ${by} runs at once, in the same apply`
-          : ty === undefined ? `${given}: nothing says ${show(f.o)} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (\`source el: HTMLElement | null\`, a declaration's \`(): Document\`)`
+          : ty === undefined ? `${given}: nothing says ${show(f.o)} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (\`source el: HTMLElement | null\`, a declaration's \`(): Document\`)${undeclaredRoot(f.o, scope, locals)}`
           : !platformTarget(ty) ? `${given}: ${show(f.o)} is \`${ty.trim()}\`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once`
           : undefined;
         return i => i !== 1 ? undefined : now === undefined ? true : { now };
@@ -2721,7 +2722,51 @@ class Checker {
         // a timer, a frame or idle callback, an observer (10 SV-7a): what the table says of each argument
         const b = builtin(e.f.name, undefined); return i => b?.later?.includes(i) ? true : b?.settles?.includes(i) ? "settles" : undefined;
       }
-      return i => { const c = s.cbs?.[i]; return !c ? undefined : c[0] ? true : c[1]; };
+      return i => {
+        const c = s.cbs?.[i]; if (!c) return undefined;
+        // N6-1 (2026-12-01): a callback a declaration says runs later (`handler`, `listener(…)`) is part of the run where the
+        // apply dispatches an event at once — a listener of any target may be what it was given to (the window's, the
+        // document's: an event bubbles to them), and the declaration does not say which type, unless `listener(t, type)`
+        // names the parameter that does
+        const l0 = s.listens?.find(l => l[0] === i && l[1] === null), listen = l0 ? [l0[2], l0[3]] as const : undefined, ta = listen?.[1] !== undefined ? e.args[listen[1]] : undefined;
+        const type = ta?.k === "lit" && typeof ta.v === "string" ? ta.v : undefined;
+        const by = dispatched.get("") ?? (type !== undefined ? dispatched.get(type) : dispatched.values().next().value);
+        const given = `the callback given to ${show(e.f)}(…), which its declaration says runs later (\`${listen ? "listener" : "handler"}\`)`;
+        if (by !== undefined) return { now: `${given}: ${by} runs the listeners of its event at once, in the same apply — and it may be one of them` };
+        // …and a listener the fn adds to what a parameter is given is later only where that is one of the platform's targets
+        if (listen) {
+          const t0 = e.args[listen[0]]; if (!t0) return undefined;
+          const target = t0.k === "spread" ? t0.e : t0, ty = writtenTy(target, scope, locals);
+          if (ty === undefined) return { now: `${given}, a listener ${show(e.f)} adds to ${show(target)}: nothing says ${show(target)} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (\`source el: HTMLElement | null\`, a declaration's \`(): Document\`)${undeclaredRoot(target, scope, locals)}` };
+          if (!platformTarget(ty)) return { now: `${given}, a listener ${show(e.f)} adds to ${show(target)}: that is \`${ty.trim()}\`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once` };
+        }
+        // …a field's listener, where what its target is given is one of the platform's (a field that is not later is part
+        // of the run)
+        return c[0] ? true : c[1].filter(fd => { const l = s.listens?.find(l => l[0] === i && l[1] === fd); if (!l) return true; const t0 = e.args[l[2]]; if (!t0) return false; const ty = writtenTy(t0.k === "spread" ? t0.e : t0, scope, locals); return ty !== undefined && platformTarget(ty); });
+      };
+    };
+    /** N6-8 (2026-12-01, the sixth review's F3): where what a listener is added to comes from a JS module with no `.d.rx`
+     *  (`doc().addEventListener(…)`, `doc` typed by a `.d.ts`), the command that drafts one — a `.d.ts` is TypeScript's, and
+     *  the checker reads none. */
+    const undeclaredRoot = (e: Expr, scope: Env, locals: Locals): string => {
+      let r = e; for (;;) { if (r.k === "member" || r.k === "index") r = r.o; else if (r.k === "call") r = r.f; else break; }
+      if (r.k !== "id" || locals.has(r.name)) return "";
+      const from = scope.lookup(r.name)?.undeclared; if (from === undefined) return "";
+      const out = from.startsWith(".") ? `${from.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${from}.d.rx`;
+      return `. ${r.name} is imported from ${from}, which has no \`.d.rx\` — a \`.d.ts\` beside it is TypeScript's, which the checker does not read: \`npx rx-declare ${from} --out ${out}\` drafts one, with the type the module answers`;
+    };
+    /** N6-8 (2026-12-01): the type written for what `e` names in a run — `$n` is the n-th input's (the effect's own names
+     *  are read where the apply is declared). */
+    const writtenTy = (e: Expr, scope: Env, locals: Locals): string | undefined => {
+      let r = e; const path: TStep[] = [];
+      for (;;) { if (r.k === "member") { path.push({ field: r.p }); r = r.o; } else if (r.k === "index") { path.push("elem"); r = r.o; } else break; }
+      if (r.k === "id") { const m = /^\$(\d+)$/.exec(r.name);
+        if (m && !locals.has(r.name) && !scope.lookup(r.name)) {
+          const x = inputs[Number(m[1])]; if (!x) return undefined;
+          let t = this.writtenTy(x, env); for (const st of path.reverse()) { if (t === undefined) return undefined; t = tyStep(this.types.get(t.trim()) ?? t, st); }
+          return t;
+        } }
+      return this.writtenTy(e, scope);
     };
     /** An expression's value is made: every function it mentions runs now, unless it is where a declaration says it
      *  runs later (`at.lazy`: this value itself is handed there — a function it is, is not run; what computing it calls is). */

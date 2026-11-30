@@ -217,7 +217,11 @@ function apply(spec, from, lines, why, more = {}) {
     for (const h of asks(line, row)) {
       const v = f.handlers?.[h.field === null ? String(h.index) : `${h.index}.${h.field}`]; if (!v) continue;
       note(row.name, `handler(${h.label})`, v.ok, `${v.why ?? ""}${placed(v)}`);
-      if (v.ok) { ins.push([h.at, "handler "]); took.push(`handler(${h.label})`); count.handler++; }
+      // N6-1 (2026-12-01): a listener added to what a parameter is — the caller's to say: `listener(target[, type])`
+      const pname = i => i === undefined ? undefined : named(line, row.params[i])?.name;
+      const on = pname(v.on), type = pname(v.type);
+      if (v.ok && v.on !== undefined && (on === undefined || row.kind !== "fn")) note(row.name, `handler(${h.label})`, false, "a listener added to what a parameter is, which only a fn's callback says (`listener(target)`)");
+      else if (v.ok) { ins.push([h.at, on !== undefined ? `listener(${on}${type !== undefined ? `, ${type}` : ""}) ` : "handler "]); took.push(`handler(${h.label})`); count.handler++; }
     }
     const tail = line.slice(row.close + 1), result = /^\s*:\s*(.*)$/s.exec(tail)?.[1] ?? "";
     if (row.kind === "fn" && !/\bpure\b/.test(row.words)) {

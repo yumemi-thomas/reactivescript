@@ -357,7 +357,20 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         Some(out)
     }
     /// What the row says each name of an export's parameters is.
-    pub fn bind_row(&self, f: FnAt, types: &[u32]) -> Bind {
+    pub fn bind_row(&self, f: FnAt, types: &[u32]) -> Bind { self.bind_row_but(f, types, &[]) }
+    /// C-3 (2026-12-01, the sixth review's N6-1): whether a type may hold the platform's targets — a parameter typed so is
+    /// what the caller gives, and the row may only say where the caller gives one (`listener(target)`).
+    pub fn targetish(&self, t: u32) -> bool {
+        t == TARGET || match &self.types.0[t as usize] {
+            Ty::Union(m) | Ty::Tuple(m) => m.iter().any(|x| self.targetish(*x)),
+            Ty::Arr(e) | Ty::Rest(e) => self.targetish(*e),
+            Ty::Fn { ret, .. } => self.targetish(*ret),
+            _ => false,
+        }
+    }
+    /// …with the parameters in `unknown` bound to what is not known (`targetish` ones: a target only where the caller
+    /// gives one).
+    pub fn bind_row_but(&self, f: FnAt, types: &[u32], unknown: &[usize]) -> Bind {
         let mut out = Bind::new();
         let Some((params, ..)) = self.parts(f) else { return out };
         self.steps.set(0);
@@ -367,6 +380,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
                 let v = path_to(&p.pattern, s).and_then(|(path, mut defaults)| {
                     if let Some(i) = &p.initializer { defaults.push(i); }
                     // (a package that may make an object of its own with such a method could type it as the platform's)
+                    if unknown.contains(&i) { return None; }
                     let v = self.typed(*types.get(i)?).filter(|_| !self.scan().claims);
                     self.with_defaults(f.module, self.walk(v, &path), &defaults, &Bind::new(), 0)
                 });

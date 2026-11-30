@@ -1,4 +1,4 @@
-export client fn on<E extends Event = Event>(target: EventTarget, type: string, f: handler (e: E) => void, options?: boolean | AddEventListenerOptions): () => void
+export client fn on<E extends Event = Event>(target: EventTarget, type: string, f: listener(target, type) (e: E) => void, options?: boolean | AddEventListenerOptions): () => void
 export client fn onWindow<K extends keyof WindowEventMap>(type: K, f: handler (e: WindowEventMap[K]) => void, options?: boolean | AddEventListenerOptions): () => void
 export client fn onDocument<K extends keyof DocumentEventMap>(type: K, f: handler (e: DocumentEventMap[K]) => void, options?: boolean | AddEventListenerOptions): () => void
 export client fn onMedia(query: string, f: handler (matches: boolean) => void): () => void

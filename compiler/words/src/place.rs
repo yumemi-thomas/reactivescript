@@ -442,7 +442,27 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
     // ---- handler ----
     /// Whether a callback is only ever called where Solid has no owner and no observer, or by the platform as a listener's is;
     /// once at least. (`params`: the types the row gives the parameters.)
-    pub fn handler(&self, f: FnAt, index: usize, field: Option<&str>, params: &[u32]) -> Result<Vec<Why>, Why> {
+    pub fn handler(&self, f: FnAt, index: usize, field: Option<&str>, params: &[u32]) -> Result<Vec<Why>, Why> { self.handler_but(f, index, field, params, &[]).map(|x| x.0) }
+    /// C-3 (2026-12-01, the sixth review's N6-1): where a proof of `handler` holds, whether it rests on the callback being
+    /// given to the addEventListener of what a parameter is — the caller's to say, and a JavaScript object's own
+    /// addEventListener may call it at once. `Ok(None)`: it holds with no parameter a target (a timer, the window's, an
+    /// element the fn finds); `Ok(Some((j, k)))`: only where parameter `j` is one — the row says `listener(j)`, and
+    /// `listener(j, k)` where every such listener's type is what parameter `k` is given; `Err`: on more than one.
+    pub fn listener(&self, f: FnAt, index: usize, field: Option<&str>, params: &[u32]) -> Result<Option<(usize, Option<usize>)>, Why> {
+        let targets: Vec<usize> = (0..params.len()).filter(|p| *p != index && self.targetish(params[*p])).collect();
+        if targets.is_empty() || self.handler_but(f, index, field, params, &targets).is_ok() { return Ok(None); }
+        let mut last = None;
+        for &j in &targets {
+            let rest: Vec<usize> = targets.iter().copied().filter(|x| *x != j).collect();
+            match self.handler_but(f, index, field, params, &rest) {
+                Ok((_, k)) => return Ok(Some((j, k))),
+                Err(w) => last = Some(w),
+            }
+        }
+        let at0 = self.m(f.module).nodes.kind(f.node).span();
+        Err(last.map(|w| Why { why: format!("{} — a listener given to the addEventListener of what more than one parameter is: the caller's, not the code's, to say", w.why), ..w }).unwrap_or_else(|| why(f.module, at0, "a listener given to what more than one parameter is")))
+    }
+    fn handler_but(&self, f: FnAt, index: usize, field: Option<&str>, params: &[u32], unknown: &[usize]) -> Result<(Vec<Why>, Option<usize>), Why> {
         let (mi, m) = (f.module, self.m(f.module));
         let at0 = m.nodes.kind(f.node).span();
         let no = |at: Span, w: &str| Err(why(mi, at, w));
@@ -450,7 +470,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         let Some((fps, ..)) = self.parts(f) else { return no(at0, "it is not read") };
         let Some(p) = fps.items.get(index) else { return no(at0, "it has no such parameter") };
         if uses_arguments(m, f.node) { return no(p.span, "`arguments` may call it"); }
-        let mut c = Calls { bind: self.bind_row(f, params), ..Calls::anyone() };
+        let mut c = Calls { bind: self.bind_row_but(f, params, unknown), ..Calls::anyone() };
         c.root = f;
         self.spent.set(0);
         match (&p.pattern, field) {
@@ -466,7 +486,7 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         self.unpatched()?;
         // (events are the browser's: a server has none)
         if c.listens && self.h.browser { self.quiet(&c.events)?; }
-        Ok(c.later)
+        Ok((c.later, c.ev_param.flatten()))
     }
     /// A record that holds the callback under `field`.
     fn field_later(&self, mi: usize, pat: &'m BindingPattern<'a>, field: &str, c: &mut Calls) -> Result<(), Why> {
@@ -687,16 +707,33 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
         bind.extend(own);
         let mut within = c.within.clone();
         within.push(key);
-        let mut d = Calls { later: vec![], seen: BTreeSet::new(), listens: false, events: Some(BTreeSet::new()), bind, within, root: c.root, any: c.any };
+        let mut d = Calls { later: vec![], seen: BTreeSet::new(), listens: false, events: Some(BTreeSet::new()), bind, within, root: c.root, any: c.any, ev_param: None };
         f(&mut d)?;
         c.later.extend(d.later);
+        // (a listener added in a function the fn calls: its type is that function's parameter, not one of the fn's)
+        if d.listens { c.ev_param = Some(None); }
         if d.listens { match d.events { Some(e) => for n in e { c.listen(Some(n)); }, None => c.listen(None) } }
         Ok(())
     }
     fn listening(&self, mi: usize, k: &'m CallExpression<'a>, adds: bool, i: usize, span: Span, c: &mut Calls) -> Result<(), Why> {
         if i != 1 { return Err(why(mi, span, "an argument of a listener")); }
-        if adds { let n = k.arguments[0].as_expression().and_then(|e| self.text(mi, e, &c.bind)); c.listen(n); c.later.push(why(mi, span, "given to addEventListener")); }
+        if adds {
+            let n = k.arguments[0].as_expression().and_then(|e| self.text(mi, e, &c.bind));
+            // N6-1: the fn's parameter its type is, where it is one
+            let p = k.arguments[0].as_expression().and_then(|e| self.param_of(mi, e, c.root));
+            c.ev_param = Some(match c.ev_param { None => p, Some(q) if q == p => p, _ => None });
+            c.listen(n);
+            c.later.push(why(mi, span, "given to addEventListener"));
+        }
         Ok(())
+    }
+    /// N6-1: the index of the parameter of `root` an expression names, where it names one.
+    fn param_of(&self, mi: usize, e: &Expression<'a>, root: FnAt) -> Option<usize> {
+        if mi != root.module { return None; }
+        let Expression::Identifier(i) = unwrap(e) else { return None };
+        let s = self.m(mi).symbol(i)?;
+        let (params, ..) = self.parts(root)?;
+        params.items.iter().position(|p| matches!(&p.pattern, BindingPattern::BindingIdentifier(b) if b.symbol_id.get() == Some(s)))
     }
     /// A promise of the language's, made there.
     fn promise(&self, mi: usize, e: &Expression<'a>) -> bool {
@@ -816,9 +853,11 @@ pub struct Calls {
     root: FnAt,
     /// Anyone's call is asked about, not one callback's: a name the module exports is everyone's.
     any: bool,
+    /// N6-1: the parameter of the fn read that every listener's event type is (`Some(None)`: one that is not)
+    ev_param: Option<Option<usize>>,
 }
 impl Calls {
-    pub fn anyone() -> Self { Calls { later: vec![], seen: BTreeSet::new(), listens: false, events: Some(BTreeSet::new()), bind: Bind::new(), within: vec![], root: FnAt { module: usize::MAX, node: NodeId::ROOT }, any: true } }
+    pub fn anyone() -> Self { Calls { later: vec![], seen: BTreeSet::new(), listens: false, events: Some(BTreeSet::new()), bind: Bind::new(), within: vec![], root: FnAt { module: usize::MAX, node: NodeId::ROOT }, any: true, ev_param: None } }
     fn listen(&mut self, event: Option<String>) { self.listens = true; match event { Some(e) => { if let Some(s) = &mut self.events { s.insert(e); } } None => self.events = None } }
 }
 /// The name a pattern binds, whatever its default.

@@ -402,7 +402,7 @@ function wider(ts, sym, pkg) {
   if (!hit && own && pkg && pkg !== own) for (const d of wideIndex(ts, own).deps) { hit = look(d); if (hit) break; }
   return hit;
 }
-const WORDS = /\b(?:handler|pending|ref|draft)\s+[\w({[]|\bfails\s*\(/;
+const WORDS = /\b(?:handler|pending|ref|draft)\s+[\w({[]|\b(?:fails|listener)\s*\(/;
 /** MO-8m: a type as text only TypeScript reads — the library's own names (`nameOf`), the platform's, primitives and
  *  literals, arrays, tuples, unions and intersections of those, with their type arguments. `{ text }`, or `{ why }` where
  *  some part cannot be named. A record or a function type is not such a text where the checker would read it as a row
@@ -1313,7 +1313,7 @@ function draft(T, spec, from, how) {
   const overloaded = new Set();   // the fns with several signatures: a row is one of them (the shortest), and has no one place
   const exportedIn = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1] ?? /^\/\/ TODO ([\w$.]+):/.exec(l)?.[1];
   let head, lines, contexts, plainRows;
-  const held = new Set(), bare0 = l => l.replace(/^(export (?:(?:server|client) )*)pure fn /, "$1fn ").replace(/\bhandler \(/g, "(").replace(/ (?:instantiates|uses\([^)]*\)|provides\([^)]*\))(?= |$)/g, "");   // the rows TypeScript held, without the words it does not read
+  const held = new Set(), bare0 = l => l.replace(/^(export (?:(?:server|client) )*)pure fn /, "$1fn ").replace(/\bhandler \(/g, "(").replace(/\blistener\([^)]*\) \(/g, "(").replace(/ (?:instantiates|uses\([^)]*\)|provides\([^)]*\))(?= |$)/g, "");   // the rows TypeScript held, without the words it does not read
   const plain = () => plainRows ??= rows(false);   // the rows every draft had
   if (how.refs !== false) {
     // MO-8m: a row that names the library's types is kept where TypeScript holds it against the module (TY-6, checked

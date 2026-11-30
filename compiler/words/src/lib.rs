@@ -182,7 +182,20 @@ fn export(mods: &Modules, loaded: &[Loaded], x: &Value, name: &str) -> Value {
     for h in x["handlers"].as_array().into_iter().flatten() {
         let (i, field) = (h[0].as_u64().unwrap_or(0) as usize, h[1].as_str());
         let rs: Vec<Result<Vec<Why>, Why>> = places.iter().zip(&fns).map(|(p, f)| p.handler(*f, i, field, &params)).collect();
-        let v = match rs.iter().find_map(|r| r.as_ref().err()) { Some(w) => { let mut v = said(mods, w); v["ok"] = json!(false); v } None => { let mut v = rs[0].as_ref().ok().and_then(|l| l.first()).map(|w| said(mods, w)).unwrap_or(json!({})); v["ok"] = json!(true); v } };
+        // N6-1 (2026-12-01): where the proof rests on a listener added to what a parameter is, the row says which
+        // (`listener(target)`), and the same under every host read; a proof that needs more than one is none
+        let ls: Vec<Result<Option<(usize, Option<usize>)>, Why>> = if rs.iter().all(|r| r.is_ok()) { places.iter().zip(&fns).map(|(p, f)| p.listener(*f, i, field, &params)).collect() } else { vec![] };
+        let ls_ok: Option<Vec<Option<(usize, Option<usize>)>>> = ls.iter().map(|r| r.as_ref().ok().copied()).collect();
+        let bad_l = match &ls_ok { Some(v) if v.windows(2).all(|w| w[0].map(|x| x.0) == w[1].map(|x| x.0)) => None, Some(_) => Some(Why { why: "the listener is added to what one parameter is under one host and another under another".into(), module: 0, at: 0, micro: false }), None => ls.iter().find_map(|r| r.as_ref().err()).cloned() };
+        let v = match rs.iter().find_map(|r| r.as_ref().err()).or(bad_l.as_ref()) { Some(w) => { let mut v = said(mods, w); v["ok"] = json!(false); v } None => {
+            let mut v = rs[0].as_ref().ok().and_then(|l| l.first()).map(|w| said(mods, w)).unwrap_or(json!({})); v["ok"] = json!(true);
+            if let Some(Some((j, k))) = ls_ok.as_ref().and_then(|v| v.first().copied()) {
+                // (the type's parameter only where every host read says the same)
+                let k = if ls_ok.as_ref().is_some_and(|v| v.iter().all(|x| x.and_then(|x| x.1) == k)) { k } else { None };
+                v["on"] = json!(j);
+                if let Some(k) = k { v["type"] = json!(k); }
+            }
+            v } };
         hs.insert(match field { Some(f) => format!("{i}.{f}"), None => i.to_string() }, v);
     }
     out.insert("handlers".into(), Value::Object(hs));

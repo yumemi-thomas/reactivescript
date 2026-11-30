@@ -373,6 +373,9 @@ struct Sym<'a> {
     waits: Option<(bool, Vec<String>)>,
     /// MO-10g: where a declared JS fn takes callbacks, by parameter
     cbs: Vec<Option<(bool, Vec<String>)>>,
+    /// C-3 (2026-12-01, the sixth review's N6-1): a callback parameter written `listener(target[, type])`, by parameter:
+    /// the index of `target`, and of `type`
+    listens: Vec<crate::parse::Listens>,
     /// MO-12b: the JS contexts a declared hook reads (keys) — a use at each call
     /// R-io-3: an import — the parts of its value (a fn's: of its result) that are actions, as paths
     action_parts: Vec<String>,
@@ -534,6 +537,7 @@ impl<'a> Sym<'a> {
             pure_cbs: vec![],
             waits: None,
             cbs: vec![],
+            listens: vec![],
             action_parts: vec![],
             cl_parts: vec![],
             call_parts: vec![],
@@ -3027,6 +3031,9 @@ struct RunWrites<'a> {
     /// N5-2 (2026-12-01): the event types the apply dispatches at once, anywhere in it — each with the call that does; ""
     /// for any type (`rw_scan`)
     dispatched: IndexMap<String, String>,
+    /// N6-8 (2026-12-01): the effect's inputs, which `$n` names — the type written for one is `$n`'s
+    inputs: &'a [Expr],
+    in_env: EId,
 }
 /// N5-2: the calls under `n` that dispatch an event synchronously (`sync_dispatch`), in the reference's order.
 fn rw_scan(n: Node, out: &mut IndexMap<String, String>) {
@@ -5232,7 +5239,7 @@ impl<'a> Checker<'a> {
                     bind_comp(self, x, alias);
                     continue;
                 }
-                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, drafts: xdrafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, .. } => {
+                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, .. } => {
                     // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is
                     // above everything it renders
                     let renders_in = |c: &mut Self| -> Option<(String, String, Vec<String>)> {
@@ -5266,6 +5273,7 @@ impl<'a> Checker<'a> {
                         s.held = xheld.clone();
                         s.waits = xwaits.clone();
                         s.cbs = option_handlers(xptypes, xcbs);
+                        s.listens = xlistens.clone();
                         s.pure_cbs = pure_callbacks(xptypes, xcbs);
                         s.ret_ty = xret_io.clone().or_else(|| xret.clone());
                         s.unwritten = !xheld.is_empty() && xret.as_deref().is_none_or(|t| ty_fields(t).is_none());
@@ -5298,6 +5306,7 @@ impl<'a> Checker<'a> {
                     s.rejects = Some(fails.clone().or_else(|| rejects.clone()).unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
                     s.side = xside.or(if generated.is_some() { side.or(d_side.filter(|s| *s == Side::Server)) } else { None });
                     s.cbs = option_handlers(xptypes, xcbs);
+                    s.listens = xlistens.clone();
                         s.pure_cbs = pure_callbacks(xptypes, xcbs);
                     s.drafts = xdrafts.clone();
                     s.draft_args = xdraft_args.clone();
@@ -6206,7 +6215,7 @@ impl<'a> Checker<'a> {
         for i in inputs {
             self.osw_visit(i, env, "", 0, &mut read, &mut seen);
         }
-        let writes = self.run_writes(body, env);
+        let writes = self.run_writes(inputs, body, env);
         let mut own: HashSet<SId> = HashSet::new();
         let mut refused: HashSet<usize> = HashSet::new();
         for (k, w) in writes.iter().enumerate() {
@@ -6421,12 +6430,12 @@ impl<'a> Checker<'a> {
     /// while they run (`forEach`, `map`, `some`, … — JavaScript's closed list, not a library's contract) runs now; the
     /// callback a store's setter is given too. `refresh x` asks `x` again. Each write has its path (N1), and a write of a
     /// primitive constant says which (`konst`): C-3b reads it.
-    fn run_writes(&self, body: &'a [Stmt], env: EId) -> Vec<EffWrite<'a>> {
+    fn run_writes(&self, inputs: &'a [Expr], body: &'a [Stmt], env: EId) -> Vec<EffWrite<'a>> {
         let mut dispatched = IndexMap::new();
         for st in body {
             rw_scan(Node::S(st), &mut dispatched);
         }
-        let mut w = RunWrites { out: vec![], followed: HashSet::new(), dispatched };
+        let mut w = RunWrites { out: vec![], followed: HashSet::new(), dispatched, inputs, in_env: env };
         self.rw_stmts(&mut w, body, env, &Default::default(), None, true);
         w.out
     }
@@ -6697,7 +6706,7 @@ impl<'a> Checker<'a> {
                 if i != 1 {
                     return RwWhen::Now;
                 }
-                let ty = self.written_ty(o, scope, 0);
+                let ty = self.rw_written_ty(w, o, scope, locals);
                 let ty_ = match args.first().map(|a| &a.k) {
                     Some(ExprKind::Lit(Lit::Str(t))) => Some(t.as_str()),
                     _ => None,
@@ -6709,7 +6718,7 @@ impl<'a> Checker<'a> {
                 let given = format!("the listener given to {}(…)", show(f));
                 return match (by, ty) {
                     (Some(by), _) => RwWhen::NowBecause(format!("{given}, which {by} runs at once, in the same apply")),
-                    (None, None) => RwWhen::NowBecause(format!("{given}: nothing says {} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (`source el: HTMLElement | null`, a declaration's `(): Document`)", show(o))),
+                    (None, None) => RwWhen::NowBecause(format!("{given}: nothing says {} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (`source el: HTMLElement | null`, a declaration's `(): Document`){}", show(o), self.undeclared_root(o, scope, locals))),
                     (None, Some(t)) if !platform_target(&t) => RwWhen::NowBecause(format!("{given}: {} is `{}`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once", show(o), t.trim())),
                     _ => RwWhen::Later,
                 };
@@ -6735,11 +6744,105 @@ impl<'a> Checker<'a> {
                 _ => RwWhen::Now,
             };
         };
-        match self.syms[s].cbs.get(i).and_then(|c| c.as_ref()) {
-            None => RwWhen::Now,
-            Some((true, _)) => RwWhen::Later,
-            Some((false, fields)) => RwWhen::Fields(fields.clone()),
+        let cb = self.syms[s].cbs.get(i).and_then(|c| c.as_ref());
+        if cb.is_none() {
+            return RwWhen::Now;
         }
+        // N6-1 (2026-12-01): a callback a declaration says runs later (`handler`, `listener(…)`) is part of the run where
+        // the apply dispatches an event at once — a listener of any target may be what it was given to (the window's, the
+        // document's: an event bubbles to them), and the declaration does not say which type, unless `listener(t, type)`
+        // names the parameter that does
+        let listen = self.syms[s].listens.iter().find(|l| l.0 == i && l.1.is_none()).map(|l| (l.2, l.3));
+        let ty_ = listen.and_then(|(_, k)| k).and_then(|k| match args.get(k).map(|a| &a.k) {
+            Some(ExprKind::Lit(Lit::Str(t))) => Some(t.as_str()),
+            _ => None,
+        });
+        let by = w.dispatched.get("").or_else(|| match ty_ {
+            Some(t) => w.dispatched.get(t),
+            None => w.dispatched.values().next(),
+        });
+        let word = if listen.is_some() { "listener" } else { "handler" };
+        let given = format!("the callback given to {}(…), which its declaration says runs later (`{word}`)", show(f));
+        if let Some(by) = by {
+            return RwWhen::NowBecause(format!("{given}: {by} runs the listeners of its event at once, in the same apply — and it may be one of them"));
+        }
+        // …and a listener the fn adds to what a parameter is given is later only where that is one of the platform's targets
+        if let Some((j, _)) = listen {
+            let Some(t) = args.get(j) else { return RwWhen::Now };
+            let target = origins::unspread(t);
+            match self.rw_written_ty(w, target, scope, locals) {
+                None => return RwWhen::NowBecause(format!("{given}, a listener {} adds to {}: nothing says {} is one of the platform's EventTargets (a DOM node, the window, a socket, …), whose events come later, and a JavaScript object's own addEventListener may call the listener at once — where it is one, a type written on it says so (`source el: HTMLElement | null`, a declaration's `(): Document`){}", show(f), show(target), show(target), self.undeclared_root(target, scope, locals))),
+                Some(ty) if !platform_target(&ty) => return RwWhen::NowBecause(format!("{given}, a listener {} adds to {}: that is `{}`, not one of the platform's EventTargets (whose events come later) — its own addEventListener may call the listener at once", show(f), show(target), ty.trim())),
+                _ => {}
+            }
+        }
+        match cb {
+            Some((true, _)) => RwWhen::Later,
+            // …a field's listener, where what its target is given is one of the platform's (a field that is not later is
+            // part of the run)
+            Some((false, fields)) => RwWhen::Fields(
+                fields
+                    .iter()
+                    .filter(|fd| match self.syms[s].listens.iter().find(|l| l.0 == i && l.1.as_deref() == Some(fd.as_str())) {
+                        None => true,
+                        Some(l) => args.get(l.2).map(origins::unspread).and_then(|t| self.rw_written_ty(w, t, scope, locals)).is_some_and(|ty| platform_target(&ty)),
+                    })
+                    .cloned()
+                    .collect(),
+            ),
+            None => RwWhen::Now,
+        }
+    }
+    /// N6-8 (2026-12-01, the sixth review's F3): where what a listener is added to comes from a JS module with no `.d.rx`
+    /// (`doc().addEventListener(…)`, `doc` typed by a `.d.ts`), the command that drafts one — a `.d.ts` is TypeScript's, and
+    /// the checker reads none.
+    fn undeclared_root(&self, e: &Expr, scope: EId, locals: &RwLocals<'a>) -> String {
+        let mut r = e;
+        while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } | ExprKind::Call { f: o, .. } = &r.k {
+            r = o;
+        }
+        let ExprKind::Id(n) = &r.k else { return String::new() };
+        if locals.borrow().contains_key(n) {
+            return String::new();
+        }
+        match self.lookup(scope, n).and_then(|s| self.syms[s].undeclared.clone()) {
+            Some(from) => {
+                let out = if from.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(&from, "")) } else { format!("rx-types/{from}.d.rx") };
+                format!(". {n} is imported from {from}, which has no `.d.rx` — a `.d.ts` beside it is TypeScript's, which the checker does not read: `npx rx-declare {from} --out {out}` drafts one, with the type the module answers")
+            }
+            None => String::new(),
+        }
+    }
+    /// N6-8 (2026-12-01): the type written for what `e` names in a run — `$n` is the n-th input's (the effect's own
+    /// names are read where the apply is declared).
+    fn rw_written_ty(&self, w: &RunWrites<'a>, e: &'a Expr, scope: EId, locals: &RwLocals<'a>) -> Option<String> {
+        let mut r = e;
+        let mut path: Vec<TStep> = vec![];
+        loop {
+            match &r.k {
+                ExprKind::Member { o, p, .. } => {
+                    path.push(TStep::Field(p.clone()));
+                    r = o;
+                }
+                ExprKind::Index { o, .. } => {
+                    path.push(TStep::Elem);
+                    r = o;
+                }
+                _ => break,
+            }
+        }
+        if let ExprKind::Id(n) = &r.k {
+            if let Some(k) = n.strip_prefix('$').and_then(|k| k.parse::<usize>().ok()) {
+                if !locals.borrow().contains_key(n) && self.lookup(scope, n).is_none() {
+                    let mut t = self.written_ty(w.inputs.get(k)?, w.in_env, 0)?;
+                    for st in path.iter().rev() {
+                        t = ty_step(&self.opts.types.get(t.trim()).cloned().unwrap_or(t), st)?;
+                    }
+                    return Some(t);
+                }
+            }
+        }
+        self.written_ty(e, scope, 0)
     }
     /// MO-10i: a store's setter writes the store, at the paths its callback writes of the draft.
     #[allow(clippy::too_many_arguments)]

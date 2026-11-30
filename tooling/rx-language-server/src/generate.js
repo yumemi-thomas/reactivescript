@@ -33,7 +33,9 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // as TypeScript resolves it, and the callback fields of a named options type are written after it (MO-10g, 2026-11-29).
 // 21: no `handler` where a callback is delivered in a microtask — a promise's reaction, queueMicrotask, a MutationObserver,
 // what follows an `await` (02 C-3 reads the word as "after this run", which that is not; the fifth review's N5-3)
-const FORMAT = 21;
+// 22: `listener(target)` / `listener(target, type)` where the only proof of `handler` is a listener added to what a
+// parameter is — later only where the caller gives one of the platform's EventTargets (02 C-3; the sixth review's N6-1)
+const FORMAT = 22;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
