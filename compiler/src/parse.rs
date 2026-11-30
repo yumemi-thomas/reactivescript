@@ -169,11 +169,13 @@ fn switch_groups(c: &mut Cursor) -> R<Vec<(Vec<Expr>, bool, Vec<Stmt>)>> {
                     *broke = true;
                     return Ok(());
                 }
+                let at = c.i;
                 body.push(parse_stmt(c)?);
                 body.append(&mut c.pending);
                 c.ws(true);
                 c.eat(";");
                 c.ws(true);
+                c.progress(at, "expression")?;
             }
             Ok(())
         }
@@ -370,6 +372,17 @@ impl<'a> Cursor<'a> {
     pub fn expect(&mut self, s: &str) -> R<()> {
         if !self.eat(s) {
             return self.fail(&format!("expected '{}'", s));
+        }
+        Ok(())
+    }
+    /// Every loop of the parser that reads parts one after another (statements, declarations, a case's statements, a
+    /// record's fields) reads something on each turn, or stops: a turn that read nothing is a parse error where it stands
+    /// (the fourth review's N4-2: an editor's parse reads a missing expression as an empty one, and `switch (n) { case 2: n
+    /// = 3 }` read the empty statement before `=` for ever — `rxc check` never answered, the WebAssembly build ran out of
+    /// memory). `what` is the failure's text, as the loop's own would say it. `ref/src/parse.ts` `Cursor.progress`.
+    pub fn progress(&self, at: usize, what: &str) -> R<()> {
+        if self.i == at {
+            return self.fail(what);
         }
         Ok(())
     }
@@ -749,10 +762,12 @@ fn program(c: &mut Cursor) -> R<Program> {
     let mut decls = vec![];
     c.ws(true);
     while !c.eof() && looks_like_decl(c) {
+        let at = c.i;
         decls.extend(parse_decls1(c)?);
         c.ws(true);
         c.eat(";");
         c.ws(true);
+        c.progress(at, "declaration")?;
     }
     let view = parse_markup(c, Close::Top)?;
     c.ws(true);
@@ -822,7 +837,14 @@ pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
         } else {
             let (at, n) = (c.i, c.errors.len());
             match parse_decls1(&mut c) {
-                Ok(d) => decls.extend(d),
+                Ok(d) if c.i > at => decls.extend(d),
+                Ok(_) => {
+                    // a declaration that read nothing (N4-2's class): the line is left out, as a failed one is
+                    if let Err(e) = c.progress(at, "declaration") {
+                        c.errors.push(e);
+                    }
+                    skip_line(&mut c);
+                }
                 Err(e) => {
                     // what the failed attempt noted on the way is moot: the declaration is out
                     c.errors.truncate(n);
@@ -4233,9 +4255,11 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if c.starts_with("import ") {
                 return c.fail(IMPORT_IN_BLOCK);
             }
+            let at = c.i;
             decls.extend(parse_decls1(c)?);
             c.ws(true);
             c.eat(";");
+            c.progress(at, "declaration")?;
         }
         c.ws(true);
         let tail = parse_expr(c)?;
@@ -4326,9 +4350,7 @@ fn parse_block_stmts(c: &mut Cursor) -> R<Vec<Stmt>> {
         c.ws(true);
         c.eat(";");
         c.ws(true);
-        if c.i == at {
-            return c.fail("expression"); // an editor's parse reads a missing expression as an empty one: no statement is there
-        }
+        c.progress(at, "expression")?; // an editor's parse reads a missing expression as an empty one: no statement is there
     }
     Ok(out)
 }
@@ -4341,11 +4363,13 @@ pub fn parse_stmts(src: &str) -> R<Vec<Stmt>> {
     let mut out = vec![];
     c.ws(true);
     while !c.eof() {
+        let at = c.i;
         out.push(parse_stmt(&mut c)?);
         out.append(&mut c.pending);
         c.ws(true);
         c.eat(";");
         c.ws(true);
+        c.progress(at, "expression")?;
     }
     Ok(out)
 }
@@ -5724,9 +5748,11 @@ fn parse_block_body(c: &mut Cursor) -> R<(Vec<Decl>, Vec<Markup>)> {
         if c.starts_with("import ") {
             return c.fail(IMPORT_IN_BLOCK);
         }
+        let at = c.i;
         decls.extend(parse_decls1(c)?);
         c.ws(true);
         c.eat(";");
+        c.progress(at, "declaration")?;
     }
     Ok((decls, parse_markup(c, Close::Brace)?))
 }
@@ -5941,6 +5967,22 @@ mod recovering {
             assert_eq!(kept(s), parsed(s), "{s}");
         }
         assert_ne!(kept(a), kept(&b));
+    }
+
+    /// The fourth review's N4-2: `=` in a `switch`'s case was read, by the editor's parse, as an empty statement before it,
+    /// for ever (`rxc check` never answered; the WebAssembly build ran out of memory). Every loop that reads parts one
+    /// after another reads something on each turn or stops (`Cursor::progress`): each form answers ASSIGNMENT, as
+    /// `ref/` does, in both parses.
+    #[test]
+    fn a_turn_that_reads_nothing_is_a_parse_error() {
+        for body in ["switch (n) { case 2: n = 3 }", "switch (n) { case 2: { n = 3; break } }", "switch (n) { case 2: n = 3; break }", "switch (n) { default: n += 1 }", "if (n == 2) { n = 3 }", "n = 3", "let r = 1; r = 2"] {
+            let src = format!("export default component App() {{\n  source n := 0\n  <button onClick={{() => {{ {body} }}}}>{{n}}</button>\n}}\n");
+            let strict = parse_program(&src).expect_err(&src);
+            assert_eq!(strict.3, "ASSIGNMENT", "{body}: {}", strict.0);
+            let (_, errs) = parse_program_recovering(&src);
+            assert!(errs.iter().any(|e| e.3 == "ASSIGNMENT"), "{body}: {errs:?}");
+        }
+        assert_eq!(parse_stmts("switch (n) { case 2: n = 3 }").expect_err("a statement").3, "ASSIGNMENT");
     }
 
     #[test]

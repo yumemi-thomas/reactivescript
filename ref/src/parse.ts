@@ -123,6 +123,11 @@ export class Cursor {
   startsWith(s: string) { return this.src.startsWith(s, this.i); }
   eat(s: string) { if (this.startsWith(s)) { this.i += s.length; return true; } return false; }
   expect(s: string) { if (!this.eat(s)) this.fail(`expected '${s}'`); }
+  /** Every loop of the parser that reads parts one after another (statements, declarations, a case's statements) reads
+   *  something on each turn, or stops: a turn that read nothing is a parse error where it stands (the fourth review's N4-2:
+   *  the crate's editor parse read the empty statement before `=` in `switch (n) { case 2: n = 3 }` for ever). The crate's
+   *  `Cursor::progress`. */
+  progress(at: number, what: string) { if (this.i === at) this.fail(what); }
   fail(msg: string): never {
     const h = hint(this.src, this.i, msg);
     const near = [...this.src.slice(this.i, this.i + 40)].slice(0, 20).join("").split("\n")[0];
@@ -272,7 +277,7 @@ export function namespaces(p: Program): Program {
 function program(c: Cursor): Program {
   const decls: Decl[] = [];
   c.ws();
-  while (!c.eof() && looksLikeDecl(c)) { decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); c.ws(); }
+  while (!c.eof() && looksLikeDecl(c)) { const at = c.i; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); c.ws(); c.progress(at, "declaration"); }
   viewAt = c.i;
   const view = parseMarkup(c, null);
   c.ws();
@@ -1133,7 +1138,7 @@ function parseDeclAt(c: Cursor): Decl {
     if (c.eat("=>")) { c.ws(); return { k: "fn", name, params, decls: [], tail: parseExpr(c), line, ret, ...(tparams ? { tparams } : {}) }; }
     c.expect("{");
     const decls: Decl[] = [];
-    for (;;) { c.ws(); if (!looksLikeDecl(c)) break; if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK); decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); }
+    for (;;) { c.ws(); if (!looksLikeDecl(c)) break; if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK); const at = c.i; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); c.progress(at, "declaration"); }
     c.ws(); const tail = parseExpr(c); c.ws(); c.expect("}");
     return { k: "fn", name, params, decls, tail, line, ret, ...(tparams ? { tparams } : {}) };
   }
@@ -1169,7 +1174,7 @@ export function parseBlock(c: Cursor): Stmt[] {
   const out: Stmt[] = [];
   c.stmtDepth++;
   try {
-    while (!c.startsWith("}")) { out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); }
+    while (!c.startsWith("}")) { const at = c.i; out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); c.progress(at, "expression"); }
   } finally { c.stmtDepth--; }
   c.expect("}");
   return out;
@@ -1182,7 +1187,7 @@ export function parseStmts(src: string): Stmt[] {
   c.stmtDepth = 1;                                                     // a handler's statements
   const out: Stmt[] = [];
   c.ws();
-  while (!c.eof()) { out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); }
+  while (!c.eof()) { const at = c.i; out.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); c.progress(at, "expression"); }
   return out;
 }
 
@@ -1283,7 +1288,7 @@ function parseStmt0(c: Cursor): Stmt {
         const read = (ends: () => boolean): void => {
           while (!ends()) {
             if (/^break\b/.test(c.src.slice(c.i))) { c.keyword("break"); c.ws(false); c.eat(";"); c.ws(); if (!ends()) c.fail("`break` ends a case, as its last statement: a `switch` of .rx has no other jump (07 §5)"); broke = true; return; }
-            body.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws();
+            const at = c.i; body.push(parseStmt(c), ...c.pendingStmts.splice(0)); c.ws(); c.eat(";"); c.ws(); c.progress(at, "expression");
           }
         };
         if (c.peek() === "{") { c.i++; c.ws(); read(() => c.startsWith("}")); c.expect("}"); c.ws(); c.eat(";"); c.ws(); }   // a case's statements in braces, `case "a": { … }`
@@ -2040,7 +2045,7 @@ function parseBlockBody(c: Cursor): { decls: Decl[]; body: Markup[] } {
     c.ws();
     if (!looksLikeDecl(c)) break;
     if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK);
-    decls.push(...parseDecls1(c)); c.ws(); c.eat(";");
+    const at = c.i; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); c.progress(at, "declaration");
   }
   return { decls, body: parseMarkup(c, "}") };
 }

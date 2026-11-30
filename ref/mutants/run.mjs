@@ -13,7 +13,7 @@
 //      rx-tsc, which must answer (clean or TypeScript's errors), not crash
 // The failures known are ref/mutants/expected-failures.json, each with its mutant (cases/<id>.rx) and cause: one not listed,
 // or a listed one that passes or has changed, fails the run — the list only shrinks. Listed mutants run whatever --per says.
-//   node ref/mutants/run.mjs [--per n (1)] [--tsc n (40)] [--full (--per 4 --tsc 300)] [--seed s] [--filter text] [--ops a,b] [--record] [--json out.json]
+//   node ref/mutants/run.mjs [--per n (1)] [--syntax-per n (8)] [--tsc n (40)] [--full (--per 4 --syntax-per 24 --tsc 300)] [--seed s] [--filter text] [--ops a,b] [--record] [--json out.json]
 // env: RXC (default compiler/target/$RX_PROFILE/rxc), RX_JOBS (processes per lane), MUT_TIMEOUT (ms per mutant and lane,
 // 15000), MUT_WORKER (another worker.ts: a planted copy, for a positive control).
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, rmSync, existsSync, readdirSync, cpSync } from "node:fs";
@@ -29,7 +29,7 @@ const repo = join(here, "../..");
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const full = args.includes("--full");   // the full run: --per 4 --tsc 300
-const PER = Number(opt("--per", full ? 4 : 1)), SEED = opt("--seed", "rx-mutants-1"), filter = opt("--filter"), record = args.includes("--record");
+const PER = Number(opt("--per", full ? 4 : 1)), PER_SYNTAX = Number(opt("--syntax-per", full ? 24 : 8)), SEED = opt("--seed", "rx-mutants-1"), filter = opt("--filter"), record = args.includes("--record");
 const OPS_RUN = opt("--ops") ? opt("--ops").split(",") : Object.keys(OPS);
 const TSC = Number(opt("--tsc", full ? 300 : 40));
 const rxc = process.env.RXC ?? join(repo, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
@@ -47,7 +47,7 @@ const outDir = join(here, ".out"), tree = realpathSync(mkdtempSync(join(tmpdir()
 rmSync(outDir, { recursive: true, force: true }); mkdirSync(outDir, { recursive: true });
 process.on("exit", () => rmSync(tree, { recursive: true, force: true }));
 const skipDir = (n) => n === "node_modules" || n.startsWith(".") || n === "dist" || n === "build";
-for (const d of ["examples", "bench/tasks"]) cpSync(join(repo, d), join(tree, d), { recursive: true, filter: (s) => !skipDir(basename(s)) || s === join(repo, d) });
+for (const d of ["examples", "bench/tasks", "ref/mutants/syntax"]) cpSync(join(repo, d), join(tree, d === "ref/mutants/syntax" ? "syntax" : d), { recursive: true, filter: (s) => !skipDir(basename(s)) || s === join(repo, d) });
 cpSync(join(repo, "bench/package.json"), join(tree, "bench/package.json"));
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".rx") && !e.name.endsWith(".d.rx") ? [join(d, e.name)] : []);
 const modules = walk(tree).map(p => relative(tree, p)).sort();
@@ -162,7 +162,9 @@ const mutants = new Map();
 for (const rel of sources) {
   if (filter && !rel.includes(filter)) continue;
   const src = readFileSync(join(tree, rel), "utf8");
-  for (const m of mutate(rel, src, { per: PER, seed: SEED, ops: OPS_RUN })) { const id = idOf(rel, m.op, m.text); if (!mutants.has(id)) mutants.set(id, { id, rel, ...m, src }); }
+  // the syntax module (syntax/, README.md): the newer statement forms, broken harder — a fuzz pass, each mutant under the
+  // lanes' time and memory limits (a parse that does not end is a hang, and a failure)
+  for (const m of mutate(rel, src, { per: rel.startsWith("syntax/") ? PER_SYNTAX : PER, seed: SEED, ops: OPS_RUN })) { const id = idOf(rel, m.op, m.text); if (!mutants.has(id)) mutants.set(id, { id, rel, ...m, src }); }
 }
 const stale = [];
 for (const [id, w] of Object.entries(list)) {

@@ -6,8 +6,8 @@ benchmark writes by hand (`bench/`). This suite asks the same of the programs no
 implementations, like `ref/test262/` (deterministic, a process per lane, a list of failures that only shrinks).
 
 ```
-node ref/mutants/run.mjs                 # one mutant per module and operator, and every listed one; rx-tsc on 40 (scripts/ci: `mutants`)
-node ref/mutants/run.mjs --full          # four per module and operator, rx-tsc on 300: the full run (not in CI)
+node ref/mutants/run.mjs                 # one mutant per module and operator (eight of the syntax module), and every listed one; rx-tsc on 40 (scripts/ci: `mutants`)
+node ref/mutants/run.mjs --full          # four per module and operator (24 of the syntax module), rx-tsc on 300: the full run (not in CI)
 node ref/mutants/run.mjs --filter <text> # the modules whose path holds the text, and the listed mutants whose id or module does
 node ref/mutants/run.mjs --record        # rewrites expected-failures.json and cases/ from the run, keeping each cause
 ```
@@ -49,6 +49,17 @@ mutant's id is its operator and a hash of its module's path and its text.
 | `literal` | a number changed, a string emptied, `true`/`false`, `null`/`undefined` |
 | `number-form` | a number written in another form: hex, binary, octal, BigInt, exponent, separators, a leading or trailing dot, a leading zero |
 | `insert-unary` | `!`, `-`, `+`, `~`, `typeof`, `void`, `!!` or `- -` put before an operand |
+| `insert-stmt` | a statement JavaScript writes put first in a block of statements (an arrow's body, an apply's, an action's), with a name of the module: a `switch` whose case assigns (`case 2: n = 3`, in braces, with `break`, `default: n += 1`), `n++`, `let t = n; t = 3`, `new Date(n)`, `n as number`, `const [a, b] = n`, `if (n) n = 1` |
+
+**The syntax module** (2026-11-30, the fourth review's N4-2). `syntax/forms.rx` holds the statement forms of imperative
+scope a JavaScript hand writes first — a `switch` with its clauses (one in braces, two labels on one body, `default`),
+`as`, a destructuring `let`, `new Date(…)`, a loop, a `try` — in one handler that both checkers accept. It is copied
+into the tree as `syntax/` and drawn harder than the others (`--syntax-per`, 8; 24 in the full run): a fuzz pass over
+the newer syntax, each mutant under the lanes' time and memory limits, so a parse that does not end is a *hang* and a
+failure, not a stuck run. The review's hang — `switch (n) { case 2: n = 3 }`, which the crate's editor parse read as an
+empty statement before `=` for ever (`rxc check` never answered, the WebAssembly build ran out of memory) — was the class
+"a loop of the parser that reads nothing on a turn": every such loop of both parsers now reads something or stops
+(`Cursor::progress`, `Cursor.progress`), a turn that read nothing being a parse error where it stands.
 
 **Parser-dependent.** What the lexer and the parser accept of number literals, operators and unary forms is being changed
 (2026-11-29): the verdicts of `number-form`, `insert-unary` and `binary-op` mutants may move with it, on either side. The run
@@ -170,6 +181,10 @@ The suite was shown to find what it is for (see the commit that added it), each 
 - **a, a panic and a hang planted in the crate's parser** (`parse_program`, `parse_program_recovering`: a panic where the
   text holds `Q(`, a spin where it holds `>>>`): 24 mutants fail with *crate-check: crash — exit 101* (each `rename-fresh`
   mutant whose renamed name is called) and 5 with *crate-check: hang* (killed at `MUT_TIMEOUT`), the other mutants as before.
+- **a, the parser's progress guard taken out** (2026-11-30: `compiler/src/parse.rs` as it was before it, built as a
+  second `rxc`, `RXC=` it, `--filter syntax`, `MUT_TIMEOUT=10000`): 5 of the syntax module's 132 mutants fail with
+  *crate-check: hang — no answer in 10000 ms (killed)* — two `assign-swap` in the `switch`, an `insert-unary`, two
+  `insert-stmt` `switch (x) { case 2: x = 3 }` — and the run exits 1 in 45 s; with the guard, 132 pass.
 - **a, a worker that hangs or grows** (`MUT_WORKER`: `ref/`'s lane spinning on `swap-lines` mutants, allocating 128 MB
   buffers on `literal` ones): *ref-check: hang* and *ref-check: memory — 2,516 MB resident, past 2,048 MB (killed)*, and the
   next mutants answered by the worker started in its place.

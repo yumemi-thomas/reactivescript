@@ -24,6 +24,7 @@ export const OPS = {
   "literal": "a literal changed (a number, a string emptied, true/false, null/undefined)",
   "number-form": "a number written in another form (hex, BigInt, exponent, separators, a leading or trailing dot, a leading zero)",
   "insert-unary": "a unary operator put before an operand (! - + ~ typeof void)",
+  "insert-stmt": "a statement JavaScript writes put first in a block of statements (a `switch` whose case assigns, `n++`, `new`, `as`, a `let` reassigned)",
 };
 export const PARSER_DEPENDENT = new Set(["number-form", "insert-unary", "binary-op"]);
 
@@ -32,6 +33,9 @@ const SWAPPABLE = ["source", "effect", "action", "fn", "component", "let", "expo
 const WORDS = ["peek", "latest", "source", "effect", "await", "refresh", "loading", "errored", "str", "len", "map", "filter", "sum", "fetch", "fail", "log", "until", "onSettled", "key", "this", "undefined"];
 const BINARY = ["+", "-", "*", "/", "%", "**", "==", "!=", "===", "!==", "<", ">", "<=", ">=", "&&", "||", "??", "&", "|", "^", "<<", ">>", ">>>", "in", "instanceof"];
 const UNARY = ["!", "-", "+", "~", "typeof ", "void ", "!!", "- -"];
+/** 2026-11-30 (the fourth review's N4-2: `switch (n) { case 2: n = 3 }` hung the crate's parser): the statements a
+ *  JavaScript hand writes, `N` a name of the module — each a parse error, a refusal or a program, never a hang. */
+const STMTS = ["switch (N) { case 2: N = 3 }", "switch (N) { case 1: { N = 2; break } }", "switch (N) { default: N += 1 }", "switch (N) { case 1: break; case 2: }", "switch (N) { case 1: N++; break }", "let t = N; t = 3", "let q = new Date(N)", "let r = N as number", "N++", "const [a, b] = N", "if (N) N = 1", "switch (N) { case N: return }"];
 const PUNCT = [">>>=", "...", "===", "!==", "**=", ">>>", "<<=", ">>=", "&&=", "||=", "??=", ":=", "=>", "==", "!=", "<=", ">=", "&&", "||", "??", "?.", "**", "++", "--", "+=", "-=", "*=", "/=", "%=", "<<", ">>", "</", "/>"];
 
 /** Tokens of a module, roughly: identifiers, numbers, strings, templates, punctuation; comments and white space are skipped.
@@ -121,6 +125,11 @@ function candidates(op, src, toks) {
         : [`${t.t}e0`, t.t.startsWith("0.") ? t.t.slice(1) : `${t.t}0`, `${t.t}n`, t.t.replace(".", "._"), `${t.t}.`];
       return forms.filter(f => f !== t.t).map(f => edit(t.s, t.t, f));
     });
+    case "insert-stmt": {
+      // after each `{` that opens a block of statements: an arrow's body, an apply's, an action's
+      const at = toks.flatMap((t, i) => t.t === "{" && (toks[i - 1]?.t === "=>" || (toks[i - 1]?.t === ")" && /\b(effect|action)\b/.test(src.slice(src.lastIndexOf("\n", t.s) + 1, t.s)))) ? [t.e] : []);
+      return at.flatMap(i => names.flatMap(n => STMTS.map(f => edit(i, "", ` ${f.replaceAll("N", n)};`))));
+    }
     case "insert-unary": return toks.filter(t => t.kind === "num" || t.kind === "str" || isName(t) || t.t === "(").flatMap(t => UNARY.map(u => edit(t.s, "", u)));
   }
   throw new Error(`unknown operator ${op}`);

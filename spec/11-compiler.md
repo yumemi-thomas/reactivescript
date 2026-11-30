@@ -643,7 +643,15 @@ TY-1c), so every position has to cross between `.rx` and the projection.
 - **CP-8e (the editor).** An editor's parse recovers: a declaration that
   does not parse is a parse error on its line and is skipped to the next
   line that starts at column 0, and a missing expression is an empty name,
-  so the rest of the module still checks and projects. On a module that
+  so the rest of the module still checks and projects. An empty name
+  reads nothing, so every loop of the parser that reads parts one after
+  another (statements, a case's statements, declarations) reads something
+  on each turn or stops: a turn that read nothing is a parse error where it
+  stands, in both parsers (2026-11-30, the fourth review's N4-2: `switch
+  (n) { case 2: n = 3 }` read the empty statement before `=` for ever —
+  `rxc check` and the language server never answered, the WebAssembly
+  build ran out of memory; `ref/mutants`' syntax module is the fuzz pass
+  that holds it, with a hang a failure). On a module that
   parses, the recovering parse gives the strict parse's tree and no errors
   (`rxc conform` checks it on every program). `rxc serve` answers a
   language server a line at a time: per file, with the editor's unsaved
