@@ -4082,7 +4082,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
                 // module's components and types, not its values: the named import to write, of what this module calls
                 let from = regex::Regex::new(r#"^\s*from\s*["']([^"']+)["']"#).unwrap().captures(&c.src[c.i..]).map(|m| m[1].to_string()).unwrap_or_else(|| "…".into());
                 let mut used: Vec<String> = vec![];
-                for m in regex::Regex::new(&format!(r"(?:^|[^\w$.]){}\.([A-Za-z_$][\w$]*)", regex::escape(&n))).unwrap().captures_iter(c.src) {
+                for m in regex::Regex::new(&format!(r"(?:^|[^A-Za-z0-9_$.]){}\.([A-Za-z_$][A-Za-z0-9_$]*)", regex::escape(&n))).unwrap().captures_iter(c.src) {
                     if !used.contains(&m[1].to_string()) {
                         used.push(m[1].to_string());
                     }

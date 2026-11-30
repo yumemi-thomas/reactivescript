@@ -16461,13 +16461,75 @@
           "type": "FIELD",
           "name": "kind",
           "content": {
-            "type": "STRING",
-            "value": "handler"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "handler"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "listener_word"
+              }
+            ]
           }
         },
         {
           "type": "SYMBOL",
           "name": "function_type"
+        }
+      ]
+    },
+    "listener_word": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "PREC",
+            "value": 1,
+            "content": {
+              "type": "STRING",
+              "value": "listener("
+            }
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "target",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ","
+                },
+                {
+                  "type": "FIELD",
+                  "name": "type",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": ")"
         }
       ]
     },

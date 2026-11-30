@@ -1106,7 +1106,7 @@ function parseDeclAt(c: Cursor): Decl {
       // (2026-12-01, the sixth review's a01: `import * as v from "valibot"`, `v.object(…)`) a namespace names a module's
       // components and types, not its values: the named import to write, of what this module calls
       if (!/^[A-Z]/.test(ns)) { const cap = ns[0].toUpperCase() + ns.slice(1), from = /^\s*from\s*["']([^"']+)["']/.exec(c.src.slice(c.i))?.[1] ?? "…";
-        const used: string[] = []; for (const m of c.src.matchAll(new RegExp(`(?:^|[^\\w$.])${ns.replace(/\$/g, "\\$")}\\.([A-Za-z_$][\\w$]*)`, "g"))) if (!used.includes(m[1])) used.push(m[1]);
+        const used: string[] = []; for (const m of c.src.matchAll(new RegExp(`(?:^|[^A-Za-z0-9_$.])${ns.replace(/\$/g, "\\$")}\\.([A-Za-z_$][A-Za-z0-9_$]*)`, "g"))) if (!used.includes(m[1])) used.push(m[1]);
         c.fail(`import * as ${ns}: a namespace names a module's components and types, applied as <${cap}.Item> and written ${cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, \`import { ${used.length ? used.join(", ") : "…"} } from "${from}"\` (\`import pure { … }\` for what only computes: the word is said name by name, 09 MO-6d)`); }
       c.binds(ns); c.imported.add(ns);
     }

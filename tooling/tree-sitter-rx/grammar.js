@@ -817,7 +817,11 @@ module.exports = grammar(tsx, {
     ref_type: $ => prec.right(seq($.ref_modifier, $.type)),
 
     // `onSubmit: handler (e: Event) => void`: called later, outside any computation (MO-10g)
-    callback_type: $ => seq(field('kind', 'handler'), $.function_type),
+    callback_type: $ => seq(field('kind', choice('handler', $.listener_word)), $.function_type),
+    // `f: listener(target, type) (e: Event) => void`: `handler` where what the parameter `target` is given is one of the
+    // platform's EventTargets (02 C-3, 09 MO-10g; 2026-12-01)
+    // (one token, `listener(`: a parameter or a field may be named `listener`)
+    listener_word: $ => seq(token(prec(1, 'listener(')), field('target', $.identifier), optional(seq(',', field('type', $.identifier))), ')'),
 
     // `write: io (text: string) => boolean`, `): io ((name: string) => boolean)`: a function part of a result that does
     // something, whatever it answers (MO-10b) — before its type, or before the parentheses a whole result's is drafted in

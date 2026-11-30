@@ -2159,7 +2159,8 @@ impl<'p> Gen<'p> {
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
         let x = self.expr1(e, env, ctx)?;
         // N6-2: a JavaScript function the language calls, lent what it is called with
-        let x = if self.wrap_fn.contains(&(e.id())) { rtc("lendFn", vec![x, str(fn_name(e))]) } else { x };
+        // (its own position kept on the value inside, as on any expression)
+        let x = if self.wrap_fn.contains(&(e.id())) { rtc("lendFn", vec![if e.span.is_none() { x } else { E::At(e.span.start, Box::new(x)) }, str(fn_name(e))]) } else { x };
         // the position it is written at, for the source map (a spread's is its operand's: it is no expression of its own)
         Ok(match x {
             _ if e.span.is_none() => x,

@@ -7,7 +7,7 @@
 // kept only where a person vouches for the row (EF-5a; a draft's result is a type, MO-8l). An `extend` row adds a
 // word, and this row has none to add; the three types are the ones it names.
 extend fn createEventListener instantiates
-export fn makeEventListener<Target extends TargetWithEventMap, EventMap extends EventMapOf<Target>, EventType extends keyof EventMap>(target: Target, type_: EventType, handler: handler (event: EventMap[EventType]) => void, options?: EventListenerOptions): () => void
+export fn makeEventListener<Target extends TargetWithEventMap, EventMap extends EventMapOf<Target>, EventType extends keyof EventMap>(target: Target, type_: EventType, handler: listener(target, type_) (event: EventMap[EventType]) => void, options?: EventListenerOptions): () => void
 export type TargetWithEventMap = import("@solid-primitives/event-listener").TargetWithEventMap
 export type EventMapOf<Target> = import("@solid-primitives/event-listener").EventMapOf<Target>
 export type EventListenerOptions = import("@solid-primitives/event-listener").EventListenerOptions
