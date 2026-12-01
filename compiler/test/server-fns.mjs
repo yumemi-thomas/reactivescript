@@ -163,7 +163,10 @@ function startApp(name, on) {
   writeFileSync(at("db.js"), DB); writeFileSync(at("db.d.rx"), DB_RX);
   writeFileSync(at("users.rx"), USERS_RX);
   // the router's row for `query`, beside the task's hand-written ones (SF-1d: the wrapper is `pure`)
-  writeFileSync(path.join(dir, "rx-types/@solidjs/router.d.rx"), readFileSync(path.join(dir, "rx-types/@solidjs/router.d.rx"), "utf8") + `export type CachedFunction<T extends (...args: any) => any> = import("@solidjs/router").CachedFunction<T>\nexport pure fn query<T extends (...args: any) => any>(fn_: T, name: string): CachedFunction<T>\n`);
+  // (since 2026-12-01 the task has no router declaration of its own — the shared one says what it said, 09 MO-15c — so the
+  // file is begun here when it is not there)
+  const routerDecl = path.join(dir, "rx-types/@solidjs/router.d.rx"); mkdirSync(path.dirname(routerDecl), { recursive: true });
+  writeFileSync(routerDecl, (existsSync(routerDecl) ? readFileSync(routerDecl, "utf8") : "//@ for @solidjs/router ^2.0.1\n") + `export type CachedFunction<T extends (...args: any) => any> = import("@solidjs/router").CachedFunction<T>\nexport pure fn query<T extends (...args: any) => any>(fn_: T, name: string): CachedFunction<T>\n`);
   for (const [f, src] of [["routes/(app)/u/[id].rx", USER], ["routes/(app)/e/[id].rx", ERRORS], ["routes/(app)/w.rx", WHEN], ["routes/(app)/q/[id].rx", QPAGE]]) { mkdirSync(path.dirname(at(f)), { recursive: true }); writeFileSync(at(f), src); }
   const layout = at("routes/(app).rx");
   writeFileSync(layout, readFileSync(layout, "utf8").replace(/<nav>.*<\/nav>/, LINKS));

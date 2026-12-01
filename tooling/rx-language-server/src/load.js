@@ -8,6 +8,13 @@ const { pathToFileURL } = require("node:url");
 function declares(file) {
   const abs = path.resolve(file); const parts = abs.split(path.sep); const i = parts.lastIndexOf("rx-types");
   if (i > 0) return { spec: parts.slice(i + 1).join("/").replace(/\.d\.rx$/, ""), from: parts.slice(0, i).join(path.sep) };
+  // MO-8k, MO-15c: a shared declaration, `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx` — the package's,
+  // as the loader finds it, asked from the folder that holds that node_modules
+  const j = parts.lastIndexOf("@rx-types");
+  if (j > 1 && parts[j - 1] === "node_modules" && parts.length > j + 2) {
+    const dir = parts[j + 1], name = dir.includes("__") ? `@${dir.replace("__", "/")}` : dir, sub = parts.slice(j + 2).join("/").replace(/\.d\.rx$/, "");
+    return { spec: sub === "index" ? name : `${name}/${sub}`, from: parts.slice(0, j - 1).join(path.sep) };
+  }
   const stem = abs.replace(/\.d\.rx$/, "");
   if (fs.existsSync(stem) && fs.statSync(stem).isFile()) return { spec: `./${path.basename(stem)}`, from: path.dirname(abs) };   // `x.tsx.d.rx`
   const ext = [".js", ".mjs", ".jsx", ".ts", ".tsx", ".mts"].find(x => fs.existsSync(stem + x));

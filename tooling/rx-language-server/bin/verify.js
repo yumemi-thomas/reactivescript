@@ -168,6 +168,8 @@ async function verifyModule(file, rows, js, probeMod, probeFile, mutation) {
   if (!js) {
     const parts = path.resolve(file).split(path.sep); const at = parts.lastIndexOf("rx-types");
     if (at > 0) { const spec = parts.slice(at + 1).join("/").slice(0, -".d.rx".length); js = require("../src/load.js").resolveModule(spec, parts.slice(0, at).join(path.sep)) || undefined; }
+    // MO-8k's third place, a shared declaration (`node_modules/@rx-types/<scope>__<name>/…`, MO-15c): the package's
+    else { const d = require("../src/load.js").declares(file); if (d && !d.spec.startsWith(".")) js = require("../src/load.js").resolveModule(d.spec, d.from) || undefined; }
   }
   const checked = rows.filter(r => ["fn", "component", "error", "const"].includes(r.kind));
   if (!js) return { results: checked.map(r => ({ line: r.line, ob: "exists", status: "mismatch", what: `${r.name}: no JS module beside ${path.basename(file)}, and it is not a project's declaration of a package that resolves (rx-types/<package>.d.rx)` })) };

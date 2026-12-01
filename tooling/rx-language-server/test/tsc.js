@@ -52,7 +52,8 @@ function run(...edits) {
 }
 
 // what a run printed besides its warnings (advice, which never changes the exit status): nothing, for a clean program
-const bare = out => out.replace(/^.* - warning [A-Z_]+: .*\n/gm, "").replace(/\nFound \d+ ReactiveScript warnings? \(advice[^\n]*\n(?:[A-Z_]+: why, and the fix — [^\n]*\n)*/, "").trim() === "";
+// (and the count of words it rests on, MO-15b: a note, never an error)
+const bare = out => out.replace(/^words: \d+ claimed, .*\(MO-15b\)\n/gm, "").replace(/^.* - warning [A-Z_]+: .*\n/gm, "").replace(/\nFound \d+ ReactiveScript warnings? \(advice[^\n]*\n(?:[A-Z_]+: why, and the fix — [^\n]*\n)*/, "").trim() === "";
 let pass = 0, fail = 0;
 function check(name, ok, got) {
   if (ok) pass++; else fail++;
@@ -487,6 +488,17 @@ check("...whose types hold: a wrong argument is TypeScript's error on the .rx", 
   check("a `ref` part tested and read again: TypeScript's \"possibly null\", and the message says to read it once", twice.status !== 0 && /where\.rx\(4,\d+\): error TS(2531|18047): .* — w\.error is read through the library's accessor wherever it is written .*`v = w\.error`/.test(twice.out), twice);
   const once = run(...lib, where('w.error?.code ?? "ok"'));
   check("...and read once, it passes", once.status === 0 && bare(once.out), once);
+}
+
+// 09 MO-15b: the words a program rests on — a claimed one makes the summary line and, with --rx-words, its own line; the
+// exit status is unchanged. (`import pure` of a module with no declaration is a claim; a row's word the code proves is not.)
+{
+  const words = (...args) => { const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), ...args], { cwd: ws, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
+  run({ file: "lib.d.rx", text: () => "export fn twice(n: number): number instantiates\n" }, { file: "twice.rx", text: () => 'import { twice } from "./lib.js"\nexport component Twice() {\n  t = twice(2)\n  <p>{t}</p>\n}\n' });
+  const said = words(), listed = words("--rx-words");
+  check("a claimed word: the summary line, and the exit status unchanged", said.status === 0 && /^words: \d+ claimed, \d+ proven \(\d+ read from the code by rx-declare, 0 held by rx-verify's record\) — in \d+ declarations? and \d+ `import pure`; rx-tsc --rx-words lists the claimed ones \(MO-15b\)$/m.test(said.out) && !/ - claimed /.test(said.out) && /^words: [1-9]/m.test(said.out), said);
+  check("...and --rx-words lists it with its file and line", listed.status === 0 && /^lib\.d\.rx:1 - claimed instantiates on twice: /m.test(listed.out), listed);
+  fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

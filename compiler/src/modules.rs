@@ -568,10 +568,11 @@ impl Loader<'_> {
                         // MO-8y: a project's declaration of a package is read over the one below it
                         let read_over = read_over(&dts, &src, &*self.read).map_err(|e| if e.2.is_some() { e } else { ParseError(format!("{}: {}", dts, e.0), e.1, Some(dts.clone()), e.3) })?;
                         let mut ds = read_over.rows;
-                        if let Some((base, drafted)) = read_over.below {
-                            if drafted {
-                                self.drafted.insert(dts.clone(), read_over.own);
-                            }
+                        // (MO-8y: the rows below a project's declaration that a draft has; MO-15c: those after `//@ drafted below`)
+                        if let Some(n) = read_over.drafted_from {
+                            self.drafted.insert(dts.clone(), n);
+                        }
+                        if let Some((base, _)) = read_over.below {
                             self.extended.insert(dts.clone(), read_over.extended.clone());
                             self.below.insert(dts.clone(), base);
                         }

@@ -977,6 +977,32 @@ export default component App() {
 }
 ```
 
+### FALSE_WORD
+
+Reported by the runtime in a development build only, the first time a word of a declaration's row is shown false
+(09 MO-15a); never by a checker, and never in production. A `.d.rx` word — `handler`, `listener(…)`, `instantiates`,
+`pure`, or `import pure` — is believed by both checkers; a false one is accepted, and the harm is at run time. The
+development build watches each import whose row says one:
+
+```text
+FALSE_WORD [MO-15a] `handler` on its parameter 1 is false: onNow(…) called it before it returned, in an effect's
+apply — the word says it is called later (a timer, an event), and it lets the callback write where that is refused.
+The row: the row of onNow in ./lib.js. Write the row without the word before its parameter 1 …
+```
+
+- `handler` / `listener(…)`: the callback was called before the fn returned, from an effect's apply or where the
+  component is made. Take the word off; the checker then reads the callback as part of the call and says what to
+  write instead (an action, or an equation).
+- `instantiates`: the call answered a value (or plain data read from something live it was given) — nothing was made,
+  and what it read is frozen where the component was made — or it was made while a computation tracks. If it only
+  reads, `import pure { f }` (its answer then follows what it reads); if it makes state, a row whose result is `ref`.
+- `pure` / `import pure`: called twice with the same arguments, it answered otherwise (the first three calls of each
+  fn are made twice). Take the word off: the call is then io, made in a handler, an action, or through `peek(…)`.
+  A `pure` fn that changes what it was lent is the lend guard's error (MO-10i), which says the word is false too.
+
+Each is said once a word and a row; the program goes on as the production build would. `rx-tsc --rx-words` lists the
+words a program rests on that nothing showed (MO-15b).
+
 ### EFFECT_RELAY_TEAR
 
 State computed from other state is an equation, not a source an effect keeps in step (C-3a). An effect's block that

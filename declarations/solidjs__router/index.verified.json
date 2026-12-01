@@ -1,0 +1,656 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 10,
+  "inputs": {
+    "package @solidjs/router": "2.0.1",
+    "probe": "1b172e692ce79cdb"
+  },
+  "rows": {
+    "f964d5bbbc95d31c": {
+      "line": 7,
+      "name": "useHref",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useHref: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useHref: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useHref: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useHref: its fields read as declared"
+        },
+        "callbacks:to": {
+          "status": "na",
+          "what": "useHref: to is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "36d2252a509e25c0": {
+      "line": 8,
+      "name": "useIsRouting",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useIsRouting: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useIsRouting: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useIsRouting: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "72fe7a3483536deb": {
+      "line": 9,
+      "name": "useLinkState",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useLinkState: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useLinkState: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useLinkState: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "callbacks:href": {
+          "status": "na",
+          "what": "useLinkState: href is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "bf9f6d7407e66ce9": {
+      "line": 10,
+      "name": "useLocation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useLocation: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useLocation: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useLocation: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "d71cc783f262425d": {
+      "line": 11,
+      "name": "useMatch",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useMatch: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useMatch: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useMatch: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useMatch: its fields read as declared"
+        },
+        "callbacks:path": {
+          "status": "na",
+          "what": "useMatch: path is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "1038ce1c00a225f9": {
+      "line": 12,
+      "name": "useNavigate",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useNavigate: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useNavigate: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useNavigate: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "ae9774a4f07be7c3": {
+      "line": 13,
+      "name": "useParams",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useParams: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useParams: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useParams: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "8c441c6de46e58c9": {
+      "line": 14,
+      "name": "useResolvedPath",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useResolvedPath: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useResolvedPath: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useResolvedPath: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useResolvedPath: its fields read as declared"
+        },
+        "callbacks:path": {
+          "status": "na",
+          "what": "useResolvedPath: path is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "e27531a3e2271821": {
+      "line": 15,
+      "name": "useRouteMatches",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useRouteMatches: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useRouteMatches: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useRouteMatches: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "a0a2ecc32bbd0c61": {
+      "line": 16,
+      "name": "useSearchParams",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useSearchParams: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useSearchParams: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useSearchParams: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "fields": {
+          "status": "na",
+          "what": "useSearchParams: no part of its result has a word (ref, pending, fails): nothing is claimed of them"
+        }
+      }
+    },
+    "6bc588ed26b648ff": {
+      "line": 17,
+      "name": "usePreloadRoute",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "usePreloadRoute: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "usePreloadRoute: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "usePreloadRoute: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "f3a5d6fba2f153d9": {
+      "line": 18,
+      "name": "createRouter",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "createRouter: exported, a function"
+        },
+        "provides:router": {
+          "status": "held",
+          "what": "createRouter: provides(router) holds: useHref, which fails without it, runs under it"
+        },
+        "callbacks:config.preload": {
+          "status": "na",
+          "what": "createRouter: config.preload, config.links, config.transformUrl unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:config.links": {
+          "status": "na",
+          "what": "createRouter: config.preload, config.links, config.transformUrl unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:config.transformUrl": {
+          "status": "na",
+          "what": "createRouter: config.preload, config.links, config.transformUrl unmarked, which claims nothing of how the library calls it"
+        },
+        "placement": {
+          "status": "unverified",
+          "what": "createRouter: where it renders what it is given is not run: give a scene in the probe (scene(lib, h))"
+        }
+      }
+    },
+    "7797d6f263ad9b35": {
+      "line": 19,
+      "name": "useSubmissions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useSubmissions: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useSubmissions: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useSubmissions: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "callbacks:filter": {
+          "status": "na",
+          "what": "useSubmissions: filter is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "e6da167b5c70cdf0": {
+      "line": 20,
+      "name": "useAction",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useAction: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useAction: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useAction: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        }
+      }
+    },
+    "1f381238da0232fd": {
+      "line": 21,
+      "name": "useBeforeLeave",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useBeforeLeave: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useBeforeLeave: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "uses:router": {
+          "status": "held",
+          "what": "useBeforeLeave: uses(router) holds: with no provider it fails (Error), and under createRouter it runs"
+        },
+        "callbacks:listener": {
+          "status": "na",
+          "what": "useBeforeLeave: listener is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "5cc83003b5fee411": {
+      "line": 26,
+      "name": "useInRouter",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useInRouter: exported, a function"
+        }
+      }
+    },
+    "0bcab483f997bd66": {
+      "line": 29,
+      "name": "pendingLinks",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "pendingLinks: exported, a function"
+        },
+        "callbacks:router.wrapParams": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router.navigatorFactory": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router.intent": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router._source": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router._routeOwner": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router._match": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router.matches": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router.renderPath": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:router.parsePath": {
+          "status": "na",
+          "what": "pendingLinks: router.wrapParams, router.navigatorFactory, router.intent, router._source, router._routeOwner, router._match, router.matches, router.renderPath, router.parsePath unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "f54b88a96ed8b184": {
+      "line": 30,
+      "name": "eagerPreload",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "eagerPreload: exported, a function"
+        },
+        "pure": {
+          "status": "read",
+          "what": "eagerPreload: pure is read from the code (its own code only computes: what a getter or a callback among its arguments does is the caller's), and no run contradicts it"
+        }
+      }
+    },
+    "17a8ac159733fd1d": {
+      "line": 31,
+      "name": "intentPreload",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "intentPreload: exported, a function"
+        },
+        "pure": {
+          "status": "read",
+          "what": "intentPreload: pure is read from the code (its own code only computes: what a getter or a callback among its arguments does is the caller's), and no run contradicts it"
+        }
+      }
+    },
+    "93d0570ecf84cad6": {
+      "line": 32,
+      "name": "tapPreload",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "tapPreload: exported, a function"
+        },
+        "pure": {
+          "status": "read",
+          "what": "tapPreload: pure is read from the code (its own code only computes: what a getter or a callback among its arguments does is the caller's), and no run contradicts it"
+        }
+      }
+    },
+    "689b1127ce87a2c2": {
+      "line": 33,
+      "name": "viewportPreload",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "viewportPreload: exported, a function"
+        },
+        "pure": {
+          "status": "read",
+          "what": "viewportPreload: pure is read from the code (its own code only computes: what a getter or a callback among its arguments does is the caller's), and no run contradicts it"
+        }
+      }
+    },
+    "b8a8ee75fa030fae": {
+      "line": 34,
+      "name": "_mergeSearchString",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "_mergeSearchString: exported, a function"
+        }
+      }
+    },
+    "31d93030c3fa03fb": {
+      "line": 35,
+      "name": "int",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "int: exported, a function"
+        }
+      }
+    },
+    "365d87690635ee76": {
+      "line": 36,
+      "name": "serverRouteComponent",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "serverRouteComponent: exported, a function"
+        },
+        "callbacks:source": {
+          "status": "na",
+          "what": "serverRouteComponent: source unmarked, which claims nothing of how the library calls it"
+        },
+        "placement": {
+          "status": "unverified",
+          "what": "serverRouteComponent: where it renders what it is given is not run: give a scene in the probe (scene(lib, h))"
+        }
+      }
+    },
+    "3b9df024e7a035b9": {
+      "line": 77,
+      "name": "formAction",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "formAction: exported, a function"
+        },
+        "callbacks:fn_": {
+          "status": "na",
+          "what": "formAction: fn_ unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "ba0844e874740aae": {
+      "line": 78,
+      "name": "defineRoute",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "defineRoute: exported, a function"
+        },
+        "callbacks:route.preload": {
+          "status": "na",
+          "what": "defineRoute: route.preload unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "469f8ae58c0efedb": {
+      "line": 79,
+      "name": "defineRoutes",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "defineRoutes: exported, a function"
+        }
+      }
+    },
+    "622651dbeea8d79b": {
+      "line": 81,
+      "name": "createBeforeLeave",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "createBeforeLeave: exported, a function"
+        }
+      }
+    },
+    "437eb3b0dc56e152": {
+      "line": 83,
+      "name": "action",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "action: exported, a function"
+        },
+        "callbacks:fn_": {
+          "status": "na",
+          "what": "action: fn_ unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "1c8342188134590a": {
+      "line": 88,
+      "name": "query",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "query: exported, a function"
+        }
+      }
+    },
+    "3b67b0497c66313e": {
+      "line": 89,
+      "name": "query.get",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "query.get: exported, a function"
+        }
+      }
+    },
+    "db8eb72b17356eb6": {
+      "line": 90,
+      "name": "query.set",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "query.set: exported, a function"
+        }
+      }
+    },
+    "60272980be38bf98": {
+      "line": 91,
+      "name": "query.clear",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "query.clear: exported, a function"
+        }
+      }
+    },
+    "5229e28123091a0b": {
+      "line": 92,
+      "name": "query.delete",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "query.delete: exported, a function"
+        }
+      }
+    },
+    "4915adf4c702cca5": {
+      "line": 93,
+      "name": "revalidate",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "revalidate: exported, a function"
+        }
+      }
+    },
+    "46ece282a42c982a": {
+      "line": 95,
+      "name": "browserHistory",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "browserHistory: exported, a function"
+        },
+        "fields": {
+          "status": "na",
+          "what": "browserHistory: no part of its result has a word (ref, pending, fails): nothing is claimed of them"
+        }
+      }
+    },
+    "d57c677e248dcceb": {
+      "line": 96,
+      "name": "hashHistory",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "hashHistory: exported, a function"
+        },
+        "fields": {
+          "status": "na",
+          "what": "hashHistory: no part of its result has a word (ref, pending, fails): nothing is claimed of them"
+        }
+      }
+    },
+    "fde50954e4ae1bd8": {
+      "line": 97,
+      "name": "liveQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "liveQuery: exported, a function"
+        }
+      }
+    },
+    "e3553f8bac6fd862": {
+      "line": 98,
+      "name": "memoryHistory",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "memoryHistory: exported, a function"
+        },
+        "fields": {
+          "status": "na",
+          "what": "memoryHistory: no part of its result has a word (ref, pending, fails): nothing is claimed of them"
+        }
+      }
+    }
+  }
+}

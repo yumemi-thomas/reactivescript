@@ -351,11 +351,16 @@ function linkOwn(nm) {
   installCompiler(path.join(rx, "compiler"));
   symlinkSync(path.join(repo, "tooling/rx-language-server"), path.join(rx, "language-server"));
   for (const f of ["package.json", "dist", "rx-lib.d.ts"]) cpSync(path.join(repo, "runtime", f), path.join(rx, "runtime", f), { recursive: true });
-  // and the declaration of Solid itself the repository ships (09 MO-8k, a shared declaration): @rx-types/solid-js, copied
-  // (a link's real path would be this repository's, where a folder named `rx-types` is a project's own declarations)
-  const shared = path.join(nm, "@rx-types"); rmSync(path.join(shared, "solid-js"), { recursive: true, force: true }); mkdirSync(shared, { recursive: true });
-  cpSync(path.join(repo, "declarations/solid-js"), path.join(shared, "solid-js"), { recursive: true });
+  // and the shared declarations the repository ships (09 MO-8k): Solid's own, and since 2026-12-01 the verified ones of the
+  // packages most programs read a context of (MO-15c: @solidjs/router, @tanstack/solid-query), each copied with its
+  // rx-verify record and probe (a link's real path would be this repository's, where a folder named `rx-types` is a
+  // project's own declarations)
+  const shared = path.join(nm, "@rx-types"); mkdirSync(shared, { recursive: true });
+  for (const d of SHARED_DECLARATIONS) { rmSync(path.join(shared, d), { recursive: true, force: true }); cpSync(path.join(repo, "declarations", d), path.join(shared, d), { recursive: true }); }
 }
+/** 09 MO-8k, MO-15c: the shared declarations the repository ships (`declarations/<scope>__<name>`), installed as
+ *  `node_modules/@rx-types/<scope>__<name>`. */
+export const SHARED_DECLARATIONS = readdirSync(path.join(repo, "declarations")).filter(d => existsSync(path.join(repo, "declarations", d, "package.json"))).sort();
 /** A task with a package.json of its own (beside its task.mjs, with its package-lock.json) has an install of its own,
  *  for a library that pins another version of what the workspace holds: installed from that lock into
  *  bench/.out/ws/deps/<id> (once; again when either changes). */
@@ -591,8 +596,10 @@ export class Runner {
     // (one connection to the browser this process was lent, for all its pages: each page is a context of its own)
     this.browser ??= await timed("launch", async () => { if (process.env.RX_BROWSER) try { if (!lent?.isConnected()) lent = await pw().chromium.connect(process.env.RX_BROWSER, { timeout: 5000 }); return lent; } catch { /* gone: one of its own */ } this.own = true; return pw().chromium.launch(); });
     const page = await this.browser.newPage(); this.pages.push(page);
-    page.on("console", m => { if (["error", "warning"].includes(m.type())) this.problems.push(m.text().slice(0, 300)); });
-    page.on("pageerror", e => this.problems.push(String(e).slice(0, 300)));
+    // (`said`: the same, whole — a message whose fix is at its end: 09 MO-15a)
+    this.said ??= [];
+    page.on("console", m => { if (["error", "warning"].includes(m.type())) { this.problems.push(m.text().slice(0, 300)); this.said.push(m.text()); } });
+    page.on("pageerror", e => { this.problems.push(String(e).slice(0, 300)); this.said.push(String(e)); });
     // what a library says on a timer of its own (a development check it defers: `setTimeout(warnIfUnnamed, 300)`) is
     // part of what the page says: the timers a page has set and not yet run are counted, so `settled(page)` can wait
     // for them — a warning of that kind is then seen on every run, where it was seen on the runs that took long enough

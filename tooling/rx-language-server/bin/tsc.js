@@ -39,6 +39,9 @@ const wholeFlag = process.argv.includes("--rx-whole-program");
 // a linter's warnings are made errors in a CI that wants them. Until then rx-tsc dropped it: a CI never saw an effect
 // that derives state, a dropped disposer or a waterfall, which the editor and `rxc check` said (newcomer test 2, entry 4).
 const adviceFlag = process.argv.includes("--rx-fail-on-advice");
+// 09 MO-15b: --rx-words (or --words) lists each word the program rests on that nothing showed
+const wordsFlag = process.argv.includes("--rx-words") || process.argv.includes("--words");
+process.argv = process.argv.filter(a => a !== "--rx-words" && a !== "--words");
 process.argv = process.argv.filter(a => a !== "--rx-fail-on-advice");
 let hostList = [];
 { const at = process.argv.indexOf("--rx-hosts");
@@ -193,6 +196,12 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
       const pkg = G.pkgOf(u.spec), e = byPkg.get(pkg) ?? { drafts: new Map(), importers: [] };
       e.drafts.set(f, { spec: u.spec, file: path.relative(process.cwd(), f), missing }); e.importers.push(path.relative(process.cwd(), u.importer)); byPkg.set(pkg, e); }
     for (const pkg of [...byPkg.keys()].sort()) { const e = byPkg.get(pkg); process.stdout.write(`note: ${G.unsaidNote(pkg, [...e.drafts.values()].sort((a, b) => a.spec < b.spec ? -1 : a.spec > b.spec ? 1 : 0), e.importers)}\n`); } }
+  // 09 MO-15b: the words the program rests on — claimed, or proven by rx-declare's reading or rx-verify's record. The
+  // summary is said where something is claimed (a program that rests on nothing claimed says nothing, as the note
+  // above), and always with --rx-words, which lists each claimed word with its file and line; the exit status is unchanged
+  { const C = require("../src/claims.js"); const c = C.count(uses, analyses().map(a => a.file));
+    if (wordsFlag || c.claimed.length) process.stdout.write(`${C.summary(c)}\n`);
+    if (wordsFlag) for (const l of C.report(c, process.cwd())) process.stdout.write(`${l}\n`); }
   // TY-6: each .d.rx against the JS module it declares
   for (const b of checkBoundaries(checker, options, { uses, named: namedDecls })) {
     // (R3-8) the crate's PARSE of that line, said already: one diagnostic for one mistake
@@ -221,6 +230,10 @@ ReactiveScript checker's errors and advice for each .rx module. It takes tsc's o
                         In the tsconfig: "reactivescript": { "spa": true }
   --rx-whole-program    each program checked from its entry, as a wholeProgram build does (--rx-hosts <file>: the
                         modules a JS host imports with ?rx-lib)
+  --rx-words            list each word the program rests on that nothing showed (a .d.rx row's or an extend
+                        row's \`pure\`, \`handler\`, \`instantiates\`, \`uses\`, …, and \`import pure\`): its file and line. The
+                        summary line (claimed, and proven by rx-declare's reading or rx-verify's record) is printed
+                        whenever a word is claimed; --words is the same
   --rx-inputs <file>    write every file the run read (the Vite front end's production gate)
   --version, -v         rx-tsc's version, and the checker's
 

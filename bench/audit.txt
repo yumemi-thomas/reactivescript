@@ -2,8 +2,7 @@ The tasks' declarations, every behaviour word (pure, handler, draft, rejects, us
 
 11 proven: read from the code, counted as inferred, held by rx-verify where the row's claim is one it reads.
 0 contradicted: a run shows the word false (rx-verify).
-105 the code does not show: a person's word, with the first thing the reading stops at — what to check.
-  file-routes/rx-types/@solidjs/router.d.rx: useParams: uses(router) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
+102 the code does not show: a person's word, with the first thing the reading stops at — what to check.
   file-routes/src/people.d.rx: getPerson: pure — it uses Solid's isServerFunction [@solidjs/router/dist/index.js:2005]
   file-routes/src/people.d.rx: getPerson: rejects(NotFound) — what it throws is not read
   file-routes/src/router.d.rx: Router: provides(router) — not read: it loads virtual:file-routes, which is not read (bench/.out/ws/tasks/file-routes/src/router.ts, node)
@@ -64,7 +63,6 @@ The tasks' declarations, every behaviour word (pure, handler, draft, rejects, us
   router-provider/src/people.d.rx: fetchPerson: pure — a class the module exports, which any importer may change [people.js:9]
   router-provider/src/people.d.rx: fetchPerson: rejects(NotFound) — what it throws is not read
   router-provider/src/router.d.rx: AppRouter: provides(router) — not read: it loads ../pages.rx?rx-lib, which is not read (bench/.out/ws/tasks/router-provider/src/routes/people.$id.tsx, client dev)
-  router-revalidate/rx-types/@solidjs/router.d.rx: useParams: uses(router) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
   router-revalidate/src/db.d.rx: dbPeople: pure — a server fn's row: its code is the server's, and is not read
   router-revalidate/src/db.d.rx: dbPerson: pure — a server fn's row: its code is the server's, and is not read
   router-revalidate/src/db.d.rx: dbPerson: rejects(NotFound) — a server fn's row: its code is the server's, and is not read
@@ -81,7 +79,6 @@ The tasks' declarations, every behaviour word (pure, handler, draft, rejects, us
   router-rx-routes/src/people.d.rx: fetchStamp: rejects(Stale) — what it throws is not read
   router-rx-routes/src/router.d.rx: AppRouter: provides(router) — not read: it loads ./routes/__root.rx?rx-page, which is not read (bench/.out/ws/tasks/router-rx-routes/src/routeTree.gen.ts, client dev)
   ssr-divergence/env.d.rx: whereAmI: pure — it asks where it runs, and answers data
-  start-mode/rx-types/@solidjs/router.d.rx: useParams: uses(router) — no context is shown to be read on every path: check that the fn fails where nothing provides it (rx-verify runs that)
   start-mode/src/people.d.rx: getPerson: pure — it uses Solid's isServerFunction [@solidjs/router/dist/index.js:2005]
   start-mode/src/people.d.rx: getPerson: rejects(NotFound) — what it throws is not read
   start-mode/src/router.d.rx: Router: provides(router) — not read: it loads virtual:file-routes, which is not read (bench/.out/ws/tasks/start-mode/src/router.ts, node)

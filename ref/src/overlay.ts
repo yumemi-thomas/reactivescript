@@ -244,7 +244,11 @@ function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
 /** What a declaration file reads as: its rows, how many of them are its own (`own`: the file's `export` rows and the rows
  *  its `extend` rows made, their lines the file's; the rest are the rows below, as that file has them), and the
  *  declaration below with whether it is a generated draft. */
-export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean }; /** the exports the file has an `extend` row of (N7-1: where a word the row lacks is written) */ extended?: string[] };
+export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean }; /** the exports the file has an `extend` row of (N7-1: where a word the row lacks is written) */ extended?: string[]; /** MO-8y, MO-15c: from which of `rows` on they are a generated draft's — below a project's declaration where that is a draft, and after a `//@ drafted below` line of the file (or of the one below) */ draftedFrom?: number };
+/** MO-15c (2026-12-01): `//@ drafted below` — the rows after this line are rx-declare's draft as it wrote them (a shared
+ *  declaration keeps the draft's rows it says nothing more of): drafted, as a generated draft's are (MO-8l). The line it is
+ *  on (1-based). The crate's `drafted_below`. */
+export const draftedBelow = (text: string): number | undefined => { const i = text.split("\n").findIndex(l => l.trim() === "//@ drafted below"); return i < 0 ? undefined : i + 1; };
 
 /** MO-8y: the declaration below a project's (`<dir>/rx-types/<spec>.d.rx`): MO-8k's places 2 to 4, found from the folder
  *  that holds `rx-types/`. Undefined for any other file, and where nothing is below. */
@@ -266,7 +270,8 @@ export function declared(file: string, text: string, read: (path: string) => str
   if (baseFile === undefined || baseText === undefined || isPrintedSignature(baseText)) {
     const e = extend[0];
     if (e) { const k = e.comp ? "component" : "fn"; failAt(e, `extend ${k} ${e.name}: no declaration is below this file — an \`extend\` row adds words to the row a package's own declaration, a shared one or a generated draft has (09 MO-8k, MO-8y; drafts are written by rx-tsc, the Vite plugin and the editor before the program is read). Write the row whole, \`export ${k} ${e.name}(…)\``); }
-    return { rows, own: rows.length };
+    const m = draftedBelow(text);
+    return { rows, own: rows.length, ...(m === undefined ? {} : { draftedFrom: rows.filter(d => d.line < m).length }) };
   }
   let theirs: JsDecl[];
   try { theirs = parseDeclarations(baseText); } catch (x) { if (x instanceof ParseError) throw Object.assign(new ParseError(`${baseFile}: ${x.message}`), { code: x.code, file: baseFile }); throw x; }
@@ -284,5 +289,7 @@ export function declared(file: string, text: string, read: (path: string) => str
   // the file's rows in the file's order
   const own = [...rows, ...made].map((d, i) => [d, i] as const).sort((a, b) => a[0].line - b[0].line || a[1] - b[1]).map(x => x[0]);
   const names = new Set(own.flatMap(d => named(d) ? [d.name] : []));
-  return { rows: [...own, ...theirs.filter(d => named(d) && !names.has(d.name))], own: own.length, below: { file: baseFile, drafted: isGenerated(baseFile) }, extended: extend.map(e => e.name) };
+  const kept = theirs.filter(d => named(d) && !names.has(d.name)), drafted = isGenerated(baseFile), m = draftedBelow(baseText);
+  const draftedFrom = drafted ? own.length : m === undefined ? undefined : own.length + kept.filter(d => d.line < m).length;   // (MO-15c)
+  return { rows: [...own, ...kept], own: own.length, below: { file: baseFile, drafted }, extended: extend.map(e => e.name), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
 }

@@ -19,12 +19,36 @@ import { scopeFacts } from "../src/scope.ts";
 const EACH = new Set(["map", "forEach", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "toSorted"]);
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
-import { instance, litJs, rowDrafted } from "../src/parse.ts";
+import { instance, litJs, rowDrafted, EVERY_FIELD } from "../src/parse.ts";
 import { devIds, moduleKey } from "./devkeys.ts";
 
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
+/** 09 MO-15a: the words of a JS fn's row a development build checks (`__rt.word`'s last argument). The crate's
+ *  `row_words`. */
+function rowWords(decls: JsDecl[] | undefined, name: string, importPure: boolean, drafted: boolean): string | undefined {
+  const r = decls?.find(y => "name" in y && y.name === name);
+  // (`import pure` over a module no declaration covers: the word is the import's alone)
+  if (!r) return importPure ? "import-pure" : undefined;
+  if (r.kind !== "fn" || r.ctor) return undefined;
+  if (r.side === "server") return undefined;   // (a server fn is not called where the check runs, and a wrapper would keep its module in the client's bundle)
+  // (a drafted row's words are rx-declare's, proven by the code, MO-8v: only `import pure` is the import's claim)
+  if (drafted) return importPure && !r.pure ? "import-pure" : undefined;
+  const out: string[] = [];
+  if (r.pure) out.push("pure"); else if (importPure) out.push("import-pure");
+  if (r.instantiates) out.push("instantiates");
+  const listens = r.listens ?? [], listened = (i: number, f: string | null) => listens.some(([j, lf]) => j === i && lf === f);
+  (r.cbs ?? []).forEach((c, i) => {
+    if (!c) return;
+    const [whole, fields] = c;
+    if (whole && !listened(i, null)) out.push(`handler:${i}`);
+    for (const f of fields) if (f !== EVERY_FIELD && !f.startsWith("!") && !listened(i, f)) out.push(`handler:${i}.${f}`);
+    if (fields.includes(EVERY_FIELD)) out.push(`handler:${i}.${EVERY_FIELD}${fields.filter(f => f.startsWith("!")).join("")}`);
+  });
+  for (const [i, f] of listens) out.push(f === null ? `listener:${i}` : `listener:${i}.${f}`);
+  return out.length ? out.join(" ") : undefined;
+}
 /** Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds. */
 const COPYING = ["slice", "concat", "toSorted", "toReversed", "toSpliced", "filter", "with"];
 /** Honest words, part A: whether a local is written anywhere in what follows its `let` (a whole write or a path's, in a
@@ -335,7 +359,7 @@ class Gen {
     for (const d of decls) if (d.k === "import" && !d.resolved) for (const { name, alias } of d.names) {
       if (d.declared && this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === name)) continue;   // a type its declaration file declares binds nothing
       if (this.typeOnly.has(alias)) continue;
-      const v = inPrelude(d, name, this.mods?.set.conformance) ? `__B.${name}` : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : `w$${alias}`) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
+      const v = inPrelude(d, name, this.mods?.set.conformance) ? `__B.${name}` : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : this.wordOf(`w$${alias}`, d, name)) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
       if (!v) throw new CompileError(`${name} from "${d.from}" is not in the scenario prelude`);
       const js = env.lookup(alias)?.kind === "comp" ? cm(alias) : mg(alias);
       out.push(`${pad}const ${js} = ${v};${this.reg(alias, `{ value: ${js} }`, pad)}`);
@@ -835,6 +859,13 @@ class Gen {
   /** N5-1: what a method is called on — JavaScript's object (a JS import, a library's result, what a JS fn answered, read
    *  along a path), a value that may be the state's (`mayHold`: a list's or a string's own method, or
    *  an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn). */
+  /** 09 MO-15a (2026-12-01): a fn whose row says a word the checkers believe is checked in a development build
+   *  (`__rt.word`); the crate's `row_words`. */
+  private wordOf(js: string, d: Extract<Decl, { k: "import" }>, name: string): string {
+    const rows = d.declared ? this.mods?.set.declarations?.get(d.declared) : undefined;
+    const words = d.side === "server" || d.declaredSide?.[name] === "server" ? undefined : rowWords(rows, name, !!d.pure, !!d.declared && rowDrafted(d.declared, name, rows, this.mods?.set.drafted));
+    return words === undefined ? js : `__rt.word(${js}, ${J(name)}, ${J(d.from)}, ${J(words)})`;
+  }
   /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
    *  (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,
    *  `xs.toSorted()`, …): a container no one else holds. The crate's `own_container`. */

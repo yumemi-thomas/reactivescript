@@ -166,6 +166,58 @@ fn takes_plain(d: &Decl, types: &Types) -> bool {
 fn kids_as_value(d: &Decl, types: &Types) -> bool {
     matches!(d, Decl::Component { props_type, tparams, kids_value, .. } if *kids_value || takes_view(props_type.as_deref(), types, "children", tparams.as_deref()) == Some(false))
 }
+/// 09 MO-15a (2026-12-01): the words of a JS fn's row a development build checks (`__rt.word`'s last argument): `pure`
+/// (the row's) or `import-pure`, `instantiates`, and each callback place marked `handler` or `listener(…)` —
+/// `handler:<i>`, `handler:<i>.<field>`, `listener:<i>`, `listener:<i>.<field>`. None for a class's row (its
+/// constructor is called with `new`) or a row with none of them. A drafted row's words are rx-declare's, proven by the
+/// code (MO-8v): only what the import claims of it, `import pure`, is checked. `ref/compile/emit.ts`'s `rowWords`.
+fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, drafted: bool) -> Option<String> {
+    // (`import pure` over a module no declaration covers: the word is the import's alone)
+    let row = decls.and_then(|ds| ds.iter().find(|y| y.name() == name));
+    let Some(JsDecl::Fn { pure, instantiates, cbs, listens, ctor: false, side, .. }) = row else {
+        return (row.is_none() && import_pure).then(|| "import-pure".to_string());
+    };
+    // (a server fn is not called where the check runs, and a wrapper would keep its module in the client's bundle)
+    if *side == Some(crate::ast::Side::Server) {
+        return None;
+    }
+    if drafted {
+        return (import_pure && !*pure).then(|| "import-pure".to_string());
+    }
+    let mut out: Vec<String> = vec![];
+    if *pure {
+        out.push("pure".into());
+    } else if import_pure {
+        out.push("import-pure".into());
+    }
+    if *instantiates {
+        out.push("instantiates".into());
+    }
+    let listened = |i: usize, f: Option<&str>| listens.iter().any(|(j, lf, ..)| *j == i && lf.as_deref() == f);
+    for (i, c) in cbs.iter().enumerate() {
+        let Some((whole, fields)) = c else { continue };
+        if *whole && !listened(i, None) {
+            out.push(format!("handler:{i}"));
+        }
+        let (every, named): (Vec<&String>, Vec<&String>) = fields.iter().partition(|f| f.as_str() == crate::parse::EVERY_FIELD || f.starts_with('!'));
+        for f in named {
+            if !listened(i, Some(f)) {
+                out.push(format!("handler:{i}.{f}"));
+            }
+        }
+        if every.iter().any(|f| f.as_str() == crate::parse::EVERY_FIELD) {
+            let not: String = every.iter().filter(|f| f.starts_with('!')).map(|f| f.as_str()).collect();
+            out.push(format!("handler:{i}.{}{not}", crate::parse::EVERY_FIELD));
+        }
+    }
+    for (i, f, ..) in listens {
+        out.push(match f {
+            Some(f) => format!("listener:{i}.{f}"),
+            None => format!("listener:{i}"),
+        });
+    }
+    if out.is_empty() { None } else { Some(out.join(" ")) }
+}
 /// Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds.
 const COPYING: [&str; 7] = ["slice", "concat", "toSorted", "toReversed", "toSpliced", "filter", "with"];
 /// Honest words, part A: whether a local is written anywhere in what follows its `let` (a whole write or a path's, in a
@@ -1082,7 +1134,7 @@ impl<'p> Gen<'p> {
             }
         }
         for d in decls {
-            let Decl::Import { resolved: None, names, from, declared_errors, declared_error_fields, declared, .. } = d else { continue };
+            let Decl::Import { resolved: None, names, from, declared_errors, declared_error_fields, declared, pure: import_pure, side: import_side, declared_side, .. } = d else { continue };
             let n0 = out.len();
             for n in names {
                 let (name, alias) = (&n.name, &n.alias);
@@ -1104,7 +1156,14 @@ impl<'p> Gen<'p> {
                         }
                         rtc("jsClass", a)
                     } else {
-                        id(format!("w${alias}"))
+                        // MO-15a: a fn whose row says a word the checkers believe is checked in a development build
+                        let w = id(format!("w${alias}"));
+                        let drafted = declared.as_deref().is_some_and(|dp| self.set.row_drafted(dp, name));
+                        let server = *import_side == Some(crate::ast::Side::Server) || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| k == name && *s == crate::ast::Side::Server));
+                        match row_words(declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).map(|v| v.as_slice()), name, *import_pure, drafted).filter(|_| !server) {
+                            Some(words) => rtc("word", vec![w, str(name.clone()), str(from.clone()), str(words)]),
+                            None => w,
+                        }
                     }
                 } else if declared_errors.as_ref().is_some_and(|e| e.contains(name)) {
                     rtc("jsError", vec![str(name.clone())])

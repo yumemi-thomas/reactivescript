@@ -624,6 +624,10 @@ function handlerSpelling(n: string, s: Sym, i: number, field: string | undefined
   const atField = (k: string) => keyed ? `${pname}: { ${keyed[0]}: handler }` : `${pname}: { ${k}: handler }`;
   if (s.extended !== undefined) return `: say so in its \`extend\` row, in rx-types/${s.extended}.d.rx — \`(${field !== undefined ? atField(field) : `${pname}: handler`})\` after \`extend ${kind} ${ename}\` (09 MO-8y)`;   // (the row states no type: the word goes there)
   if (s.generated !== undefined) return `, which the draft of ${s.generated} could not prove: say so over the draft, in rx-types/${s.generated}.d.rx, \`extend ${kind} ${ename}(${field !== undefined ? atField(field) : `${pname}: handler`})\` (09 MO-8y)`;
+  // MO-15c (2026-12-01): a declaration under node_modules — the package's own, or a shared one (@rx-types) — is not
+  // the program's to edit: the word is said over it, in the project's declaration, as over a draft (MO-8y; the io
+  // message does the same)
+  if (s.declaredIn?.includes("node_modules/") && s.importAs?.from !== undefined && !s.importAs.from.startsWith(".")) return `: its declaration, ${s.declaredIn.split("node_modules/").pop()}, does not say so — say so over it, in rx-types/${s.importAs.from}.d.rx, \`extend ${kind} ${ename}(${field !== undefined ? atField(field) : `${pname}: handler`})\` (09 MO-8y)`;
   // (N8-3, 2026-12-03: the row's file, as the import names its folder — the place a paste goes)
   const rowOf = (() => { const file = s.declaredIn, from = s.importAs?.from; if (file === undefined || from === undefined) return `${n}'s row`; const base = file.split("/").pop()!;
     const shown = from.startsWith(".") && from.includes("/") ? `${from.slice(0, from.lastIndexOf("/"))}/${base}` : file.includes("node_modules/") ? file.split("node_modules/").pop()! : file.includes("rx-types/") ? `rx-types/${file.slice(file.lastIndexOf("rx-types/") + "rx-types/".length)}` : base;

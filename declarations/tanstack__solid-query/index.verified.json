@@ -1,0 +1,1200 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 10,
+  "inputs": {
+    "package @tanstack/solid-query": "6.0.0-rc.6",
+    "probe": "ec72095ed9c761c6"
+  },
+  "rows": {
+    "f9610255db32c4cb": {
+      "line": 7,
+      "name": "useQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useQuery: exported, a function"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useQuery: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
+        "callbacks:queryClient": {
+          "status": "na",
+          "what": "useQuery: queryClient is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "697fecc322ed37da": {
+      "line": 8,
+      "name": "useQueryClient",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useQueryClient: exported, a function"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useQueryClient: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
+        "fields": {
+          "status": "na",
+          "what": "useQueryClient: no part of its result has a word (ref, pending, fails): nothing is claimed of them"
+        },
+        "callbacks:queryClient.mount": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.unmount": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.removeQueries": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resetQueries": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.cancelQueries": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.invalidateQueries": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.refetchQueries": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchQuery": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchInfiniteQuery": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resumePausedMutations": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setDefaultOptions": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setQueryDefaults": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setMutationDefaults": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.clear": {
+          "status": "na",
+          "what": "useQueryClient: queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "96e524318130688d": {
+      "line": 9,
+      "name": "QueryClientProvider",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueryClientProvider: exported, a function"
+        },
+        "provides:queryClient": {
+          "status": "held",
+          "what": "QueryClientProvider: provides(queryClient) holds: useQuery, which fails without it, runs under it"
+        }
+      }
+    },
+    "d61a6594af826db3": {
+      "line": 10,
+      "name": "useIsFetching",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useIsFetching: exported, a function"
+        },
+        "instantiates": {
+          "status": "unverified",
+          "what": "useIsFetching: instantiates not run: with no owner it threw (No QueryClient set, use QueryClientProvider to set)"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useIsFetching: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useIsFetching: its fields read as declared"
+        }
+      }
+    },
+    "972e8dcab8d0526d": {
+      "line": 11,
+      "name": "useInfiniteQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useInfiniteQuery: exported, a function"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useInfiniteQuery: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        }
+      }
+    },
+    "a46a6895e62f4d9b": {
+      "line": 12,
+      "name": "useIsMutating",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useIsMutating: exported, a function"
+        },
+        "instantiates": {
+          "status": "unverified",
+          "what": "useIsMutating: instantiates not run: with no owner it threw (No QueryClient set, use QueryClientProvider to set)"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useIsMutating: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useIsMutating: its fields read as declared"
+        }
+      }
+    },
+    "628d62d1e49e68f2": {
+      "line": 13,
+      "name": "useMutationState",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useMutationState: exported, a function"
+        },
+        "instantiates": {
+          "status": "unverified",
+          "what": "useMutationState: instantiates not run: with no owner it threw (No QueryClient set, use QueryClientProvider to set)"
+        },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useMutationState: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useMutationState: its fields read as declared"
+        },
+        "callbacks:options.select": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.mount": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.unmount": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.removeQueries": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resetQueries": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.cancelQueries": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.invalidateQueries": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.refetchQueries": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchQuery": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchInfiniteQuery": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resumePausedMutations": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setDefaultOptions": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setQueryDefaults": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setMutationDefaults": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.clear": {
+          "status": "na",
+          "what": "useMutationState: options.select, queryClient.mount, queryClient.unmount, queryClient.removeQueries, queryClient.resetQueries, queryClient.cancelQueries, queryClient.invalidateQueries, queryClient.refetchQueries, queryClient.prefetchQuery, queryClient.prefetchInfiniteQuery, queryClient.resumePausedMutations, queryClient.setDefaultOptions, queryClient.setQueryDefaults, queryClient.setMutationDefaults, queryClient.clear unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "6e7c48e2b1fb1a23": {
+      "line": 17,
+      "name": "QueryClient",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueryClient: exported, a function"
+        }
+      }
+    },
+    "467f30f6f5be430d": {
+      "line": 18,
+      "name": "queryOptions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "queryOptions: exported, a function"
+        }
+      }
+    },
+    "299b03d5edaa3d38": {
+      "line": 19,
+      "name": "FLIGHT_DATA_SOURCE",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "FLIGHT_DATA_SOURCE: a value, exported"
+        }
+      }
+    },
+    "bfd826e854c7f56f": {
+      "line": 21,
+      "name": "dehydrateSettled",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dehydrateSettled: exported, a function"
+        },
+        "callbacks:options.serializeData": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateMutation": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateQuery": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldRedactErrors": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "558f859a2e27d710": {
+      "line": 22,
+      "name": "infiniteQueryOptions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "infiniteQueryOptions: exported, a function"
+        }
+      }
+    },
+    "9acc9ba4f39edb31": {
+      "line": 23,
+      "name": "useMutation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useMutation: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useMutation: instantiates holds: with no owner Solid reports it ([NO_OWNER_CLEANUP] onCleanup called outside a reactive conte)"
+        },
+        "callbacks:options.onSuccess": {
+          "status": "na",
+          "what": "useMutation: options.onSuccess is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.onError": {
+          "status": "na",
+          "what": "useMutation: options.onError is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.onSettled": {
+          "status": "na",
+          "what": "useMutation: options.onSettled is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.mount": {
+          "status": "na",
+          "what": "useMutation: queryClient.mount is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.unmount": {
+          "status": "na",
+          "what": "useMutation: queryClient.unmount is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.removeQueries": {
+          "status": "na",
+          "what": "useMutation: queryClient.removeQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resetQueries": {
+          "status": "na",
+          "what": "useMutation: queryClient.resetQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.cancelQueries": {
+          "status": "na",
+          "what": "useMutation: queryClient.cancelQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.invalidateQueries": {
+          "status": "na",
+          "what": "useMutation: queryClient.invalidateQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.refetchQueries": {
+          "status": "na",
+          "what": "useMutation: queryClient.refetchQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchQuery": {
+          "status": "na",
+          "what": "useMutation: queryClient.prefetchQuery is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchInfiniteQuery": {
+          "status": "na",
+          "what": "useMutation: queryClient.prefetchInfiniteQuery is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resumePausedMutations": {
+          "status": "na",
+          "what": "useMutation: queryClient.resumePausedMutations is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setDefaultOptions": {
+          "status": "na",
+          "what": "useMutation: queryClient.setDefaultOptions is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setQueryDefaults": {
+          "status": "na",
+          "what": "useMutation: queryClient.setQueryDefaults is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setMutationDefaults": {
+          "status": "na",
+          "what": "useMutation: queryClient.setMutationDefaults is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.clear": {
+          "status": "na",
+          "what": "useMutation: queryClient.clear is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "f909813615a0ff3f": {
+      "line": 24,
+      "name": "mutationOptions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "mutationOptions: exported, a function"
+        }
+      }
+    },
+    "659fb0bd99c967a4": {
+      "line": 25,
+      "name": "useQueries",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useQueries: exported, a function"
+        },
+        "callbacks:queryClient.mount": {
+          "status": "na",
+          "what": "useQueries: queryClient.mount is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.unmount": {
+          "status": "na",
+          "what": "useQueries: queryClient.unmount is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.removeQueries": {
+          "status": "na",
+          "what": "useQueries: queryClient.removeQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resetQueries": {
+          "status": "na",
+          "what": "useQueries: queryClient.resetQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.cancelQueries": {
+          "status": "na",
+          "what": "useQueries: queryClient.cancelQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.invalidateQueries": {
+          "status": "na",
+          "what": "useQueries: queryClient.invalidateQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.refetchQueries": {
+          "status": "na",
+          "what": "useQueries: queryClient.refetchQueries is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchQuery": {
+          "status": "na",
+          "what": "useQueries: queryClient.prefetchQuery is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.prefetchInfiniteQuery": {
+          "status": "na",
+          "what": "useQueries: queryClient.prefetchInfiniteQuery is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.resumePausedMutations": {
+          "status": "na",
+          "what": "useQueries: queryClient.resumePausedMutations is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setDefaultOptions": {
+          "status": "na",
+          "what": "useQueries: queryClient.setDefaultOptions is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setQueryDefaults": {
+          "status": "na",
+          "what": "useQueries: queryClient.setQueryDefaults is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.setMutationDefaults": {
+          "status": "na",
+          "what": "useQueries: queryClient.setMutationDefaults is unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:queryClient.clear": {
+          "status": "na",
+          "what": "useQueries: queryClient.clear is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "0edc9d8369499b40": {
+      "line": 27,
+      "name": "useIsRestoring",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useIsRestoring: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useIsRestoring: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useIsRestoring: its fields read as declared"
+        }
+      }
+    },
+    "8be3648dafb3cb58": {
+      "line": 55,
+      "name": "CancelledError",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "CancelledError: an Error subclass"
+        }
+      }
+    },
+    "0623232e76c2b748": {
+      "line": 80,
+      "name": "InfiniteQueryObserver",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "InfiniteQueryObserver: exported, a function"
+        }
+      }
+    },
+    "2b2db66c719678c4": {
+      "line": 98,
+      "name": "Mutation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "Mutation: exported, a function"
+        }
+      }
+    },
+    "b614d4123762f3a7": {
+      "line": 99,
+      "name": "MutationCache",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "MutationCache: exported, a function"
+        }
+      }
+    },
+    "45b94a5e309d44e9": {
+      "line": 107,
+      "name": "MutationObserver",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "MutationObserver: exported, a function"
+        }
+      }
+    },
+    "9dc6aa6035373b9a": {
+      "line": 127,
+      "name": "QueriesObserver",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueriesObserver: exported, a function"
+        }
+      }
+    },
+    "066904307afc5c62": {
+      "line": 130,
+      "name": "Query",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "Query: exported, a function"
+        }
+      }
+    },
+    "b1666626eadd848d": {
+      "line": 132,
+      "name": "QueryCache",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueryCache: exported, a function"
+        }
+      }
+    },
+    "1724cce668a3cd1e": {
+      "line": 143,
+      "name": "QueryObserver",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueryObserver: exported, a function"
+        }
+      }
+    },
+    "5a30548c88ed3b1d": {
+      "line": 171,
+      "name": "dataTagErrorSymbol",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dataTagErrorSymbol: a value, exported"
+        }
+      }
+    },
+    "fe4962dc1cbd67af": {
+      "line": 172,
+      "name": "dataTagSymbol",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dataTagSymbol: a value, exported"
+        }
+      }
+    },
+    "82dc8855ec6b2982": {
+      "line": 173,
+      "name": "defaultScheduler",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "defaultScheduler: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "defaultScheduler: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "433bdf52bdb52d99": {
+      "line": 174,
+      "name": "defaultShouldDehydrateMutation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "defaultShouldDehydrateMutation: exported, a function"
+        }
+      }
+    },
+    "7b1aa318f6dcc69a": {
+      "line": 175,
+      "name": "defaultShouldDehydrateQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "defaultShouldDehydrateQuery: exported, a function"
+        }
+      }
+    },
+    "dd66d712bbb8192b": {
+      "line": 176,
+      "name": "dehydrate",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dehydrate: exported, a function"
+        },
+        "callbacks:options.serializeData": {
+          "status": "na",
+          "what": "dehydrate: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateMutation": {
+          "status": "na",
+          "what": "dehydrate: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateQuery": {
+          "status": "na",
+          "what": "dehydrate: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldRedactErrors": {
+          "status": "na",
+          "what": "dehydrate: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "d3ab9314ec9059a8": {
+      "line": 177,
+      "name": "dehydrateQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dehydrateQuery: exported, a function"
+        },
+        "callbacks:serializeData": {
+          "status": "na",
+          "what": "dehydrateQuery: serializeData, shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:shouldRedactErrors": {
+          "status": "na",
+          "what": "dehydrateQuery: serializeData, shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "42e812ce683b5e25": {
+      "line": 178,
+      "name": "environmentManager",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "environmentManager: a value, exported"
+        }
+      }
+    },
+    "dd955b2cf2a9a2c0": {
+      "line": 179,
+      "name": "environmentManager.isServer",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "environmentManager.isServer: exported, a function"
+        }
+      }
+    },
+    "4a67e1cdbc784824": {
+      "line": 180,
+      "name": "environmentManager.setIsServer",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "environmentManager.setIsServer: exported, a function"
+        },
+        "callbacks:isServerValue": {
+          "status": "na",
+          "what": "environmentManager.setIsServer: isServerValue unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "c438682a3719937e": {
+      "line": 181,
+      "name": "experimental_streamedQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "experimental_streamedQuery: exported, a function"
+        },
+        "callbacks:__0.reducer": {
+          "status": "na",
+          "what": "experimental_streamedQuery: __0.reducer unmarked, which claims nothing of how the library calls it"
+        },
+        "pure": {
+          "status": "read",
+          "what": "experimental_streamedQuery: pure is read from the code (its own code only computes: what a getter or a callback among its arguments does is the caller's), which was not run"
+        }
+      }
+    },
+    "0a7a6eec83fc9a46": {
+      "line": 182,
+      "name": "focusManager",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager: a value, exported"
+        }
+      }
+    },
+    "bc527d66df34cf0c": {
+      "line": 183,
+      "name": "focusManager.subscribe",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.subscribe: exported, a function"
+        },
+        "callbacks:listener": {
+          "status": "na",
+          "what": "focusManager.subscribe: listener unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "84a4f1a9346a3287": {
+      "line": 184,
+      "name": "focusManager.hasListeners",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.hasListeners: exported, a function"
+        }
+      }
+    },
+    "3d7c609f2b68e45c": {
+      "line": 187,
+      "name": "focusManager.setEventListener",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.setEventListener: exported, a function"
+        },
+        "callbacks:setup": {
+          "status": "na",
+          "what": "focusManager.setEventListener: setup unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "c76259708856bc15": {
+      "line": 188,
+      "name": "focusManager.setFocused",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.setFocused: exported, a function"
+        }
+      }
+    },
+    "1bac1f0aab3d9455": {
+      "line": 189,
+      "name": "focusManager.onFocus",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.onFocus: exported, a function"
+        }
+      }
+    },
+    "de72c44d4bb3a103": {
+      "line": 190,
+      "name": "focusManager.isFocused",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "focusManager.isFocused: exported, a function"
+        }
+      }
+    },
+    "7471d63f851c7e92": {
+      "line": 191,
+      "name": "hashKey",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "hashKey: exported, a function"
+        }
+      }
+    },
+    "e84da837952305b8": {
+      "line": 192,
+      "name": "hydrate",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "hydrate: exported, a function"
+        }
+      }
+    },
+    "1b9523ac84f93568": {
+      "line": 193,
+      "name": "isCancelledError",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "isCancelledError: exported, a function"
+        }
+      }
+    },
+    "a2cf40b002658e2c": {
+      "line": 194,
+      "name": "isServer",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "isServer: a value, exported"
+        }
+      }
+    },
+    "5112e5a12d59cd35": {
+      "line": 195,
+      "name": "keepPreviousData",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "keepPreviousData: exported, a function"
+        }
+      }
+    },
+    "991169ecabd04b23": {
+      "line": 196,
+      "name": "matchMutation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "matchMutation: exported, a function"
+        },
+        "callbacks:filters.predicate": {
+          "status": "na",
+          "what": "matchMutation: filters.predicate unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "8c3153343624b402": {
+      "line": 197,
+      "name": "matchQuery",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "matchQuery: exported, a function"
+        },
+        "callbacks:filters.predicate": {
+          "status": "na",
+          "what": "matchQuery: filters.predicate unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "189fad5f5bc54555": {
+      "line": 198,
+      "name": "noop",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "noop: exported, a function"
+        }
+      }
+    },
+    "d6d38ca9ff5d8ff9": {
+      "line": 199,
+      "name": "notifyManager",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager: a value, exported"
+        }
+      }
+    },
+    "412192f8da741a08": {
+      "line": 200,
+      "name": "notifyManager.batch",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.batch: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "notifyManager.batch: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "621584c412b3aae0": {
+      "line": 201,
+      "name": "notifyManager.batchCalls",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.batchCalls: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "notifyManager.batchCalls: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "7d263c749aacc7c1": {
+      "line": 202,
+      "name": "notifyManager.schedule",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.schedule: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "notifyManager.schedule: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "f36800e4f1c98275": {
+      "line": 203,
+      "name": "notifyManager.setNotifyFunction",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.setNotifyFunction: exported, a function"
+        },
+        "callbacks:fn_": {
+          "status": "na",
+          "what": "notifyManager.setNotifyFunction: fn_ unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "48b50a985b891004": {
+      "line": 204,
+      "name": "notifyManager.setBatchNotifyFunction",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.setBatchNotifyFunction: exported, a function"
+        },
+        "callbacks:fn_": {
+          "status": "na",
+          "what": "notifyManager.setBatchNotifyFunction: fn_ unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "df010f5519bd40eb": {
+      "line": 205,
+      "name": "notifyManager.setScheduler",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "notifyManager.setScheduler: exported, a function"
+        },
+        "callbacks:fn_": {
+          "status": "na",
+          "what": "notifyManager.setScheduler: fn_ unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "6c2eba56f892986b": {
+      "line": 206,
+      "name": "onlineManager",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager: a value, exported"
+        }
+      }
+    },
+    "b75441550d9bb98d": {
+      "line": 207,
+      "name": "onlineManager.subscribe",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager.subscribe: exported, a function"
+        },
+        "callbacks:listener": {
+          "status": "na",
+          "what": "onlineManager.subscribe: listener unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "a8ef7bd635d345b1": {
+      "line": 208,
+      "name": "onlineManager.hasListeners",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager.hasListeners: exported, a function"
+        }
+      }
+    },
+    "96e91064ce60cf2b": {
+      "line": 211,
+      "name": "onlineManager.setEventListener",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager.setEventListener: exported, a function"
+        },
+        "callbacks:setup": {
+          "status": "na",
+          "what": "onlineManager.setEventListener: setup unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "c10774e718ae138d": {
+      "line": 212,
+      "name": "onlineManager.setOnline",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager.setOnline: exported, a function"
+        }
+      }
+    },
+    "8e9206f5b9761b41": {
+      "line": 213,
+      "name": "onlineManager.isOnline",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "onlineManager.isOnline: exported, a function"
+        }
+      }
+    },
+    "00fd1604c12b9d1d": {
+      "line": 214,
+      "name": "partialMatchKey",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "partialMatchKey: exported, a function"
+        }
+      }
+    },
+    "59b2a34ca1027fbf": {
+      "line": 215,
+      "name": "replaceEqualDeep",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "replaceEqualDeep: exported, a function"
+        }
+      }
+    },
+    "08823e5c74093b00": {
+      "line": 216,
+      "name": "shouldThrowError",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "shouldThrowError: exported, a function"
+        }
+      }
+    },
+    "ce0b5523c141503f": {
+      "line": 217,
+      "name": "skipToken",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "skipToken: a value, exported"
+        }
+      }
+    },
+    "b0453238f364c4ab": {
+      "line": 218,
+      "name": "timeoutManager",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager: a value, exported"
+        }
+      }
+    },
+    "c2f11b7fdc9e6b34": {
+      "line": 219,
+      "name": "timeoutManager.setTimeoutProvider",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager.setTimeoutProvider: exported, a function"
+        },
+        "callbacks:provider.setTimeout": {
+          "status": "na",
+          "what": "timeoutManager.setTimeoutProvider: provider.setTimeout, provider.clearTimeout, provider.setInterval, provider.clearInterval unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:provider.clearTimeout": {
+          "status": "na",
+          "what": "timeoutManager.setTimeoutProvider: provider.setTimeout, provider.clearTimeout, provider.setInterval, provider.clearInterval unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:provider.setInterval": {
+          "status": "na",
+          "what": "timeoutManager.setTimeoutProvider: provider.setTimeout, provider.clearTimeout, provider.setInterval, provider.clearInterval unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:provider.clearInterval": {
+          "status": "na",
+          "what": "timeoutManager.setTimeoutProvider: provider.setTimeout, provider.clearTimeout, provider.setInterval, provider.clearInterval unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "ccbbed0e8786f6f3": {
+      "line": 220,
+      "name": "timeoutManager.setTimeout",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager.setTimeout: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "timeoutManager.setTimeout: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "d91ff056a83f704d": {
+      "line": 221,
+      "name": "timeoutManager.clearTimeout",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager.clearTimeout: exported, a function"
+        }
+      }
+    },
+    "21128c89a95caeb2": {
+      "line": 222,
+      "name": "timeoutManager.setInterval",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager.setInterval: exported, a function"
+        },
+        "callbacks:callback": {
+          "status": "na",
+          "what": "timeoutManager.setInterval: callback unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "77455092e01c85b8": {
+      "line": 223,
+      "name": "timeoutManager.clearInterval",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "timeoutManager.clearInterval: exported, a function"
+        }
+      }
+    },
+    "b61e249d7087842d": {
+      "line": 224,
+      "name": "unsetMarker",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "unsetMarker: a value, exported"
+        }
+      }
+    }
+  }
+}

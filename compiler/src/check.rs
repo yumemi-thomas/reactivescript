@@ -7018,6 +7018,19 @@ impl<'a> Checker<'a> {
             };
             return format!(", which the draft of {g} could not prove: say so over the draft, in rx-types/{g}.d.rx, `extend {kind} {ename}({at})` (09 MO-8y)");
         }
+        // MO-15c (2026-12-01): a declaration under node_modules — the package's own, or a shared one (@rx-types) — is not
+        // the program's to edit: the word is said over it, in the project's declaration, as over a draft (MO-8y; the io
+        // message does the same)
+        if let (Some(file), Some((_, _, from))) = (&sy.declared_in, &sy.import_as) {
+            if file.contains("node_modules/") && !from.starts_with('.') {
+                let at = match field {
+                    Some(k) => at_field(k),
+                    None => format!("{pname}: handler"),
+                };
+                let shown = file.rsplit("node_modules/").next().unwrap_or(file);
+                return format!(": its declaration, {shown}, does not say so — say so over it, in rx-types/{from}.d.rx, `extend {kind} {ename}({at})` (09 MO-8y)");
+            }
+        }
         // (N8-3, 2026-12-03: the row's file, as the import names its folder — the place a paste goes)
         let row_of = match (&sy.declared_in, &sy.import_as) {
             (Some(file), Some((_, _, from))) => {

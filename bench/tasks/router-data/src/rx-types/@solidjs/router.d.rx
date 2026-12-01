@@ -1,10 +1,12 @@
 //@ for @solidjs/router ^2.0.1
-// @solidjs/router 2.0: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
-// type is the package's own, and every export this file does not name is as the draft has it.
-// By hand: the router's context, the factory that provides it and nests its routes, the route helper typed by its
-// path (`pure`), and the submissions a form action has settled, which read the router. `revalidate`, `query` and the
-// cache's own methods (`query.clear()`, `query.delete(key)`: 09 MO-8t) are the draft's rows, io as it writes them.
-export context router
+// @solidjs/router 2.0: the words neither its types nor the shared declaration show, over @rx-types/solidjs__router (09
+// MO-8y, MO-15c: the router's context, the hooks that read it and the factory that provides it are said there, each held
+// by rx-verify's record). By hand: that the factory nests its routes, and the route helper typed by its path (`pure`).
+// `revalidate`, `query` and the cache's own methods (`query.clear()`, `query.delete(key)`: 09 MO-8t) are the draft's rows,
+// io as it writes them.
+// The factory's `provides(router)` and the submissions' `uses(router)` are said again here (both are the shared
+// declaration's too, and counted as held there): rx-verify, run over this file, shows a provider only through a hook of
+// the same file that uses its context, and a hook only under a provider of the same file (MO-15c).
 extend fn createRouter provides(router) nests(children in component)
 extend pure fn defineRoute
 extend fn useSubmissions uses(router)

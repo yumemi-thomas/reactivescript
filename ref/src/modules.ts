@@ -275,7 +275,8 @@ function loadProgram(entry: string, read: (path: string) => string | undefined, 
         if (!declarations.has(dts)) { const src = read(dts); if (src !== undefined) { try {
           // MO-8y: a project's declaration of a package is read over the one below it
           const over = declared(dts, src, read); const ds = over.rows;
-          if (over.below) { below.set(dts, over.below.file); if (over.below.drafted) drafted.set(dts, over.own); extended.set(dts, over.extended ?? []); }
+          if (over.draftedFrom !== undefined) drafted.set(dts, over.draftedFrom);   // (MO-8y; MO-15c: after `//@ drafted below`)
+          if (over.below) { below.set(dts, over.below.file); extended.set(dts, over.extended ?? []); }
           contextSources(dts, ds, read);
           // SV-5a: the declaration's identity; two that would name an error class alike are not told apart
           const id = packageRelative(dts, read);

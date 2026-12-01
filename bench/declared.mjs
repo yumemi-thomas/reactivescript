@@ -6,7 +6,7 @@
 // install (bench/.out/ws), where the draft rx-declare writes is below the file.
 // Given a folder that holds `tasks/` (a copy) and bench/package.json, this puts beside them:
 //   node_modules/              the packages of the benchmark's install, each a link to bench/.out/ws/node_modules's
-//   node_modules/@rx-types/    the shared declarations: solid-js's, copied from declarations/ as the harness copies it
+//   node_modules/@rx-types/    the shared declarations (declarations/: solid-js's, and MO-15c's), copied as the harness copies them
 //   node_modules/.rx-types/    the draft of every package a task's module imports (src/generate.js, as rx-tsc asks it)
 // The drafts are this folder's own: nothing is written into the benchmark's workspace, so a run of the benchmark beside
 // it (bench/generated.mjs empties the workspace's drafts) changes nothing here. A task with an install of its own
@@ -48,8 +48,9 @@ export function link(at) {
     symlinkSync(path.join(install, n), path.join(nm, n), "dir"); packages++;
   }
   // (copied, not linked: a link's real path would be this repository's, where a folder named `rx-types` is a project's own)
-  if (!existsSync(path.join(nm, "@rx-types/solid-js"))) cpSync(path.join(repo, "declarations/solid-js"), path.join(nm, "@rx-types/solid-js"), { recursive: true });
-  for (const n of existsSync(path.join(install, "@rx-types")) ? readdirSync(path.join(install, "@rx-types")) : []) if (n !== "solid-js" && !existsSync(path.join(nm, "@rx-types", n))) symlinkSync(path.join(install, "@rx-types", n), path.join(nm, "@rx-types", n), "dir");
+  const shipped = readdirSync(path.join(repo, "declarations")).filter(d => existsSync(path.join(repo, "declarations", d, "package.json")));   // 09 MO-15c
+  for (const d of shipped) if (!existsSync(path.join(nm, "@rx-types", d))) cpSync(path.join(repo, "declarations", d), path.join(nm, "@rx-types", d), { recursive: true });
+  for (const n of existsSync(path.join(install, "@rx-types")) ? readdirSync(path.join(install, "@rx-types")) : []) if (!shipped.includes(n) && !existsSync(path.join(nm, "@rx-types", n))) symlinkSync(path.join(install, "@rx-types", n), path.join(nm, "@rx-types", n), "dir");
   const specs = new Set(); for (const f of walk(path.join(at, "tasks"))) for (const [spec] of packageImportSites(f)) specs.add(spec);
   return { packages, specs: [...specs].sort() };
 }

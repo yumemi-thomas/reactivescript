@@ -36,7 +36,7 @@ and every other item is a known limit.
 **Known limits** (each with what the user sees, the way through, and why it is kept):
 K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
 [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
-The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file.
+The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file; R1 is closed for `@solidjs/router` and `@tanstack/solid-query` since 2026-12-01 (section *the honest-words round*).
 
 **After the review: two changes in the runtime** (2026-12-01; the first two items of a design study of these limits).
 No checker changed, so nothing is newly refused or newly accepted.
@@ -56,6 +56,30 @@ No checker changed, so nothing is newly refused or newly accepted.
   → 4.3, 46.8 → 25.1 ms a call), and an equation over a JavaScript function about a quarter more (0.70 → 0.85, 8.0 →
   9.8, 43.0 → 55.7 ms). R13 stays open.
 
+**After the review: honest words** (2026-12-01; the design study's item 3, spec/09 MO-15). A `.d.rx` word a person
+writes — `handler`, `listener(…)`, `instantiates`, `pure`, `import pure` — is believed by both checkers; a false one did
+its harm only at run time. No checker rule changed what it accepts: the census is 0 newly refused, 0 newly accepted.
+
+- **A false word is told the first time it matters, in development** (MO-15a, `FALSE_WORD`). Each JS import whose row
+  says one is bound through `__rt.word`: production gets the function itself (no check, no cost a call); development
+  watches the calls — a `handler`/`listener(…)` callback called before the fn returns from an effect's apply or where
+  the component is made, an `instantiates` call that reads something live into a frozen value, a `pure` fn whose first
+  calls answer otherwise. 8 probes of false words: 8 told in development, production unchanged; on 60e12a5e, 0. The
+  49 apps of r7–r11 in both builds: one `FALSE_WORD`, on r7's b09b (the review's false `instantiates` on `getInput`),
+  none on a correct app. Development cost: about 8–10 ns a call of a worded fn; a `pure` fn's first three calls twice.
+- **What a program rests on is counted** (MO-15b). `rx-tsc` prints `words: N claimed, M proven (…)` where a word is
+  claimed; `rx-tsc --rx-words` lists each claimed word with its file and line. The benchmark: 131 claimed, 9 proven →
+  121 claimed, 152 proven; the r7–r11 apps: 66 claimed (43 of them `import pure`), 2 proven, unchanged.
+- **Shared, verified declarations** (MO-15c) for the router and the query client — the two library contexts known
+  limit R1 named: `declarations/solidjs__router`, `declarations/tanstack__solid-query`, each rx-declare's draft with
+  the context words rx-verify holds by running (15 and 7 held, recorded beside the file). R1 is closed for them: a hook
+  outside its provider is `CONTEXT_NOT_FOUND` with no word of the program's. The benchmark's hand-written words 428 →
+  398. Chosen by usage over the benchmark and r4–r11's apps (valibot 9, Formisch 8, router 7, Kobalte 6, TanStack Query
+  4): rx-verify cannot hold `pure` (a run only refutes it), so valibot's builders and Formisch's `createForm` cannot ship
+  as verified.
+- And the development lend guard's own printed fix, `let v = [...xs]; f(v); xs := v`, which it refused, is accepted
+  and correct in both builds (09 MO-10i, *The guard's own fix*).
+
 **What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
 way.
 
@@ -72,6 +96,8 @@ way.
   place stays the helper's (R10: the store's data read raw after it).
 - `compiler/test/loops.mjs`: the nine effect loops the checkers accept, each reporting `EFFECT_LOOP` and leaving the
   page answering in both builds, beside a timer's countdown, a popover that converges and a burst that is no loop.
+- `compiler/test/words-dev.mjs`: a false word of each kind told in development and silent in production, the same
+  words where they are true silent in both, and R1 for the shared declarations (`WORDS_TOOLS`: its positive control).
 - `ref/syntax/run.mjs`: the forms of 147 packages' documentation, each read or refused with the `.rx` spelling (0 bare
   PARSE).
 - `bench/drafts-complete.mjs`: every export has a row or a reason (66 recorded, which cannot grow).
@@ -90,6 +116,15 @@ checks fail); `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare P
 the bench card unchanged (48/48, 198/198, 310/310, 268/270, 14/14, 428 words); the 8 apps of re-check 11 and the 13
 of review 7 show the same frames and console as on eef62e69 in both builds; `scripts/ci` 66 steps passed (the one
 more is `loops`).
+
+After the honest-words round, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs (2,104 with the
+benchmark's), 0 newly refused, 0 newly accepted and 0 other changes against 60e12a5e; `ref/crate.ts` agrees in all 9
+modes; corpus 7,829 trials (the shared declarations' rows now among them), 6,566 met their refusal, all pasted and
+accepted, 0 failed; pasted 288 passed (the four more are the guard's printed fix); lending 104; loops 76; confined 83;
+`compiler/test/words-dev.mjs` 46; syntax 239 forms, 0 bare PARSE; drafts-complete as recorded; mutants, broken and
+srcmap: every failure a listed one; the language server's tests all pass (rx-tsc's 79); the bench card 48/48,
+198/198, 310/310, 268/270 (the 2 documented reds), 14/14, 398 hand-written words; `scripts/ci` 67 steps passed (the
+one more is `words-dev`).
 
 ## Why
 

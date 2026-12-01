@@ -89,4 +89,4 @@ function auditFile(file) {
   return { ...audit(d.spec, d.from, rows, () => require("./rxc.js").declaration(file).code, raw), spec: d.spec, from: d.from };
 }
 
-module.exports = { audit, auditFile };
+module.exports = { audit, auditFile, wordsOf };

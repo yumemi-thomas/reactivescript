@@ -1,6 +1,0 @@
-//@ for @solidjs/router ^2.0.1
-// @solidjs/router 2.0: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
-// type is the package's own, and every export this file does not name is as the draft has it.
-// By hand: the router's context, and that the hook that reads the matched params reads it.
-export context router
-extend fn useParams uses(router)

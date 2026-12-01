@@ -4,6 +4,7 @@
 // comparison (EF-2), actions as generators (AC-1, AC-7), provisions as context (RG-7), and a string-tree renderer
 // for tests. Views are JSX that Solid's compiler lowers onto that renderer (compile/jsx.ts); the browser and the server
 // runtimes are rt-web.ts and rt-server.ts.
+import { word as wordCheck, applying, pureOf } from "./words.ts";
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
@@ -392,7 +393,7 @@ function lendArgs(kinds: string, args: unknown[]): [number, Shots][] {
 /** After the call: the first change to what an argument was lent is put back and refused (MO-10i). `method`: a method's
  *  — no .d.rx row of its own to mark `draft`. `given`: what the callee was given, where it is not its arguments (a list
  *  method's callback is given the list's rows). */
-function lendChecked(to: string, kinds: string, shots: [number, Shots][], method: boolean, given?: string): void {
+function lendChecked(to: string, kinds: string, shots: [number, Shots][], method: boolean, given?: string, note = ""): void {
   for (const [i, s] of shots) {
     const c = changed(s.shot);
     if (c === undefined) { if (s.cut && !cutSaid.has(to)) { cutSaid.add(to); console.warn(`${to}(…) was lent a value larger than a development build checks (${LENT_DEPTH} levels, ${LENT_NODES} entries): a change it makes in place below that is not seen, and would be lost (MO-10i)`); } continue; }
@@ -400,10 +401,10 @@ function lendChecked(to: string, kinds: string, shots: [number, Shots][], method
     const what = `${to}(…) changed what it was given — ${given ?? `its ${ordinal(i)} argument`}${c[0] ? `, at ${c[0]}` : ""} (${c[1]})`;
     const declare = method ? "" : `, or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater`;
     throw new Error(kinds[i] === "s"
-      ? `${what}: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`)${declare} (MO-10i)`
+      ? `${what}: the value of a source (or a prop), which changes only by a write, \`:=\` — Solid drops a change made in place (STORE_WRITE_OUTSIDE_SETTER), so it would be lost. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`)${declare} (MO-10i)${note}`
       : kinds[i] === "d"
         ? `${what}: a copy of a draft, so the change would be lost. If ${to} is meant to change the draft in place, declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`), and it is given the draft itself; if it needs a value of its own to change, pass one (\`${to}([...d.items])\`). (MO-10i)`
-        : `${what}: a value made from the program's state (an equation's, a row of a source, or a list or a record that holds one), which changes only by a write, \`:=\` — a change made in place is lost, or changes what an equation answers behind its back. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`)${declare} (MO-10i)`);
+        : `${what}: a value made from the program's state (an equation's, a row of a source, or a list or a record that holds one), which changes only by a write, \`:=\` — a change made in place is lost, or changes what an equation answers behind its back. If ${to} is meant to change it, give it a copy and write what it made (\`let v = [...xs]; ${to}(v); xs := v\`)${declare} (MO-10i)${note}`);
   }
 }
 function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
@@ -411,7 +412,7 @@ function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, .
   const shots = lendArgs(kinds, args);
   if (!shots.length) return f(...args);
   const r = f(...args);
-  lendChecked(to, kinds, shots, false);
+  lendChecked(to, kinds, shots, false, undefined, pureOf(f));
   return r;
 }
 /** SV-7a (2026-12-03): `new C(…)` of a class a JavaScript import gives — its constructor is lent what it is given, as a
@@ -641,6 +642,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     /** MO-10i (2026-11-30; N5-1): a call that hands JavaScript what it is lent — a JS fn's, a method of a JavaScript
      *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
     lent: lentCall,
+    /** 09 MO-15a: a JS fn whose row says a word the checkers believe — checked in a development build (words.ts) */
+    word: <T>(f: T, name: string, row: string, words: string): T => wordCheck({ dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack }, f, name, row, words),
     lentNew,
     lentOn,
     lendFn,
@@ -661,7 +664,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
       // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
       const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
       const ended = () => { if (!node || isDisposed(node)) undo(); };
-      const run = (vals: unknown[]) => { last = vals; undo(); const r = apply(vals); cleanup = typeof r === "function" ? r as () => void : undefined; };
+      const run = (vals: unknown[]) => { last = vals; undo(); applying.n++; let r: unknown; try { r = apply(vals); } finally { applying.n--; } cleanup = typeof r === "function" ? r as () => void : undefined; };
       // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
       // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
       const stop = breaker(loopLimit(opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);

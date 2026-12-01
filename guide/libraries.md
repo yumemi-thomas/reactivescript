@@ -81,6 +81,14 @@ install it from this repository's folder, `npm i -D <path to the repository>/dec
 `index.d.rx` to your project's `rx-types/solid-js.d.rx`, which is read first. Without either, the rows are a draft from
 Solid's own types (`node_modules/.rx-types/`), and a draft never says `pure`.
 
+The same is shipped for the two library contexts most programs read (09 MO-15c): `@rx-types/solidjs__router` and
+`@rx-types/tanstack__solid-query` (folders `declarations/solidjs__router`, `declarations/tanstack__solid-query`) are the
+drafts written again with the router's and the query client's context — which hooks read it, which component provides
+it — each word held by rx-verify (its record, `index.verified.json`, is beside the file). With them, a router hook
+outside the router, or a query hook outside `QueryClientProvider`, is `CONTEXT_NOT_FOUND`, and you write no `uses` or
+`provides` yourself. `rx-tsc` prints how many of the words your program rests on nothing showed (`words: N claimed, …`),
+and `rx-tsc --rx-words` lists them with their file and line.
+
 ```rx
 // media.d.rx, beside media.js — or shipped by the package beside the file its import resolves to
 export pure fn createToggle(initial: boolean): [ref boolean, (v: boolean) => void]

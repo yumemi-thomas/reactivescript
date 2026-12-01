@@ -2363,6 +2363,125 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
   word keep their row's placement; a placed component applied by hand
   elsewhere is checked there too.
 
+## MO-15 — Honest words: what a claim rests on (2026-12-01)
+
+A `.d.rx` word a person writes — in a row, in an `extend` row, or as `import pure` — is a claim both checkers believe
+(the design study's root 3, *trust*: `handler` and `listener(…)` let a callback write where a write is refused,
+`instantiates` binds a call where the component is made and freezes what it is given, `pure` lets a call into an
+equation). A false one is accepted and does harm only when the program runs: a loop (02 C-3c, `EFFECT_LOOP`), a value
+frozen where the component was made (review 7's b09: Formisch's `getInput`), io computed again whenever the checker
+likes. `rx-declare` writes only what its reading of the code proves (MO-8v), so the claims are a person's. This
+section checks them where they matter, counts them, and moves the common ones into declarations that are shown.
+
+- **MO-15a (Development checks of a row's words).** Each JS import whose row says `pure` (or that `import pure`
+  names), `instantiates`, or `handler` / `listener(…)` on a parameter or on a field of a record parameter is bound
+  through `__rt.word(f, name, specifier, words)` (both emitters; `words` lists them, `handler:<i>[.<field>]`,
+  `listener:<i>[.<field>]`, `instantiates`, `pure` or `import-pure`). In Solid's production build `word` answers `f`
+  itself: nothing is checked, and a call costs nothing more. In a development build it answers a wrapper (a `Proxy`
+  with an `apply` trap: what the import is besides a function — `marked.parse`, `Decimal.set`, a class's statics,
+  `new` — is the import's), made once a function and words, which says a false word once, as an Error whose code is
+  `FALSE_WORD` on the page's `error` event (`reportError`, as `EFFECT_LOOP` is), naming the word, the fn, its row and
+  the write that fixes it. The program goes on as the production build would. What is watched (`ref/compile/words.ts`):
+  - `handler` / `listener(…)`: the callback given there is called before the fn returns, where the call was made in an
+    effect's apply or where a component is made (Solid's owner is set) — the two places the word lets a write through
+    that the checkers would otherwise refuse. *Decided:* a call from a handler or an action is not told — a write there
+    is a handler's anyway, so the false word harms nothing there; `compiler/test/words-dev.mjs` holds that twin.
+  - `instantiates`: the call is made while a computation tracks (it would be made again each time); or it is given
+    something live — a store, an instance of a class, or a list or a record that holds one — and answers a value or plain
+    data only (a primitive, or a non-empty list or record of primitives: a reading of what it was given, frozen where the
+    component was made). *Not told, decided:* `undefined` or an empty list (a hook that registers, or a list that fills
+    later); an object handed out again (a router's hooks answer the router's one store, and the word is true of them:
+    they need the owner); a value answered from nothing live (an id made once for the component, the benchmark's
+    `useTicket`; a context's settings); a function given, or a record of callbacks (a hook's options are no reading).
+    *How it got there, measured:* "answers a primitive" alone missed review 7's own b09b (`getInput(form)` answers the
+    form's input record) and told `useTicket`; counting a function as live told the corpus's stand-in packages, whose
+    callbacks are given in options records.
+  - `pure`: the first three calls of each fn are made twice, untracked, and their answers compared, up to a bound (a
+    function, an instance's own fields as a record's, a Date by its time, 2,000 entries). Not made twice: a call that
+    answered a promise (a second request; the benchmark's router-code-routes logged its rejection twice), and a `pure` row
+    that instantiates (a primitive: a second one would be made with its own cleanup, `compiler/test/confined.mjs`'s
+    `createWatcher`). Untracked because an equation that calls the fn must not be made to read what the answers hold (the
+    benchmark's primitives-state claims `pure` of `createStaticStore`, and its equation was computed again from its own
+    store). A change to what a `pure` fn was lent is the lend guard's error (MO-10i), which now ends `— and f's row says
+    \`pure\` …, which is false … (FALSE_WORD, MO-15a)`.
+  *Which rows are watched.* A drafted row's words are rx-declare's, proven by the code (MO-8v): of it only `import pure`
+  is watched. A row of the project's, an `extend` row, a local module's declaration and the rows a shared declaration says
+  more of are watched. A server fn's row is not (it is not called where the check runs, and a wrapper at the import kept
+  its module in the client's bundle: `compiler/test/server-fns.mjs`).
+  *Measured* (`compiler/test/words-dev.mjs`, Chromium): eight programs, each a word that states what is not so — a
+  `handler` called at once from an effect's apply, one on an options field called where the component is made, a
+  `listener(…)` called at once, an `instantiates` that answers a value, one given a live object that answers plain
+  data, a row's `pure` and an `import pure` that answer otherwise for the same argument, a `pure` fn that sorts what it
+  was lent — each told once in development with its named message, and in production nothing said and the same frame
+  as before; five twins where the word is true or harmless, nothing said in either build. On 60e12a5e (`WORDS_TOOLS`)
+  development tells 0 of 8. Over the r7–r11 apps (49 programs, both builds, Chromium, against 60e12a5e with the same
+  workspace and drafts): `FALSE_WORD` is said once — on r7's b09b, the review's deliberately false `instantiates` on
+  `getInput` — and on no correct app; nothing else differs in either build (a signature pad's pixel count and a debounced
+  search's intermediate frame vary run to run on both sides). The first wrapper was a function of its own and lost what
+  an import is besides a function: r11's f03 (`Decimal`) and f08 (`marked.parse`, `DOMPurify.sanitize`) crashed in
+  development until it became a `Proxy`. *Cost:* production none per call (`word` answers the function: measured within noise of a bare call, 15.1 →
+  17.1 ns for a 15 ns fn, 4.2 → 5.4 ns for a 4 ns one); development about 8–10 ns more a call of a worded fn (15.1 →
+  25.0, 4.2 → 12.6, 8.7 → 18.7 ns; Node, 15 rounds, load 14–18), and a `pure` fn's first three calls cost twice (11.5 →
+  23.3 µs for a fn of 20,000 square roots). *Not checked:* a callback a `handler` place is given that the library calls
+  later but within the same apply (through another call); `instantiates` called again by JavaScript; `uses(c)` and
+  `provides(c)` (a false one is Solid's own "context not found" at run time, or a check that passes in silence — the
+  shared declarations, MO-15c, are the way past it); words of a method row (`obj.method`).
+- **MO-15b (How much a program rests on claims).** `rx-tsc` counts, over the declarations the program consumed and
+  its `import pure`s, each behaviour word (`pure`, `handler(x)` — a `listener(…)` is one —, `instantiates`, `uses(c)`,
+  `provides(c)`, `draft(x)`, `rejects(E)`, `nests(…)`, `renders(H)`, as rx-declare's audit names them) as *proven* — the
+  generated draft of the same module writes it on the same export, or, for a module no draft is read under (a local
+  module's own `.d.rx`), rx-declare's audit says the code shows it (MO-8w) —, *verified* — the declaration's
+  `.verified.json` (MO-8j) holds the claim, for the row as it is now and the library as installed now; or a project's
+  row restates a word the shared declaration under it holds —, or *claimed*: neither. A generated draft's own words are
+  not counted (each is proven by construction). It prints `words: N claimed, M proven (P read from the code by
+  rx-declare, V held by rx-verify's record) — in D declarations and I \`import pure\` (MO-15b)` wherever a word is
+  claimed (a program that rests on nothing claimed says nothing, as the R1 note), and with `--rx-words` (or `--words`)
+  always, followed by one line a claimed word, `<file>:<line> - claimed <word> on <name>: <why>`, sorted by file, line
+  and word. The exit status is unchanged. *Decided:* rx-tsc runs nothing to count (no rx-verify, no probe): the count is
+  a function of the files and the installed packages, so CI can hold it; a word shown by a run is counted only where the
+  run's record is kept beside the declaration.
+- **MO-15c (Shared, verified declarations).** For the packages most programs read a context of, the repository ships
+  declarations that are rx-declare's draft written again with the words the draft cannot prove, each shown by running:
+  `declarations/solidjs__router` (`@rx-types/solidjs__router`) and `declarations/tanstack__solid-query`, each an
+  `index.d.rx`, the probe rx-verify ran (`index.probe.mjs`) and its record (`index.verified.json`), written by
+  `declarations/shared.mjs`. A word rx-verify did not hold is not written (`declarations/shared-not-held.json` lists
+  them with why). The rows that say more than the draft come first; then a line `//@ drafted below` and the draft's
+  other rows as it wrote them, which both loaders read as drafted (`drafted_below`, MO-8y's "from which row on they are
+  the draft's"): `import pure` lowers them as it lowers a draft's row (MO-8b) — without that line `router-revalidate`'s
+  `import pure { query }` was newly refused (`IMPORT_ROW_MISMATCH`). A refusal on a row of a declaration under
+  `node_modules/` — a shared one, or a package's own — prints the word said over it, `extend fn f(x: handler)` in
+  `rx-types/<spec>.d.rx` (MO-8y), as the `io` message already did; the `handler` message printed the row's file below
+  `node_modules/`, which is not the program's to edit (the corpus, over the shared rows: 665 trials met their refusal,
+  665 pasted and accepted). `rx-verify` reads a shared declaration as the
+  package's (`load.js` `declares`, `node_modules/@rx-types/<scope>__<name>/<sub>.d.rx`); the benchmark's workspace and
+  `bench/declared.mjs` install every folder of `declarations/` as they installed Solid's.
+  *Which packages, and why (decided).* Imports from `.rx` modules over the benchmark's 39 tasks and the reviews' apps
+  (r4's and r5's app 1 each, r6 13, r7 20 with its variants, r8 5, r9 8, r10 8, r11 8), each program counted once a
+  package: valibot 9, `@formisch/solid` 8, `@solidjs/router` 7, `@kobalte/core` 6, `@tanstack/solid-query` 4,
+  `@tanstack/solid-router` 4, `@solid-primitives/media` 3, `d3-selection` 3; every other package 2 or fewer. No package
+  is used by every program. Of the head, a word can only be shipped as verified where rx-declare proves it or rx-verify
+  holds it, and rx-verify never holds `pure` (running can only refute it, MO-8j) and holds `instantiates` only by a run
+  with no owner: valibot's builders' `pure` and Formisch's `createForm`'s `instantiates` — the words programs write of
+  them — cannot be verified, so a shared declaration of either would say only what the draft says. Kobalte's are
+  component props, whose default is already `handler` (MO-11a's table), and its 30-odd subpaths are each a declaration.
+  The router and the query client are the two library contexts R1 names, and their words are context words, which
+  rx-verify runs: those two are shipped. *Measured* (rx-verify over the workspace's install, `@solidjs/router` 2.0.1,
+  `@tanstack/solid-query` 6.0.0-rc.6, `node --conditions=browser`, `--dom`): router — `uses(router)` on 14 hooks and
+  `provides(router)` on `createRouter`, all 15 held (each fails with no provider and runs under the router;
+  `createRouter`'s provides shown through `useHref`); query — `provides(queryClient)` on `QueryClientProvider` and
+  `uses(queryClient)` on `useQuery`, `useQueryClient`, `useInfiniteQuery`, `useIsFetching`, `useIsMutating`,
+  `useMutationState`, 7 held; `uses(queryClient)` on `useMutation` and `useQueries` was a mismatch (with no provider
+  they neither throw nor warn: they read the client later) and is not written; `handler` on `useMutation`'s
+  `onSuccess` was not reached by the probe (unverified) and is not written. *What it closes:* R1 for these two
+  packages — a router hook above its router, or a query hook above its client, is `CONTEXT_NOT_FOUND` with the shared
+  declaration alone, with no word written by the program. The benchmark's tasks keep only what the shared declarations
+  do not say: `file-routes`, `router-revalidate` and `start-mode` need no declaration of the router of their own any
+  more, `router-data` keeps `nests` and `defineRoute`'s `pure`, the query tasks keep `data: pending fails(Error)`,
+  `invalidateQueries: io`, `mutate: io` and `onSuccess: handler`.
+  *Risk, said:* a shared declaration rots as the package moves (DefinitelyTyped's problem). Each is pinned (`//@ for`),
+  rx-verify's record names the version it was verified against, and `rx-tsc --rx-strict` refuses a row whose record no
+  longer matches the installed package; `declarations/shared.mjs` writes it again from a new draft.
+
 ## Diagnostics this document adds
 
 | code | bin | rule |
@@ -2386,6 +2505,7 @@ has. Without one, each is checked under a root of its own (11 CP-4d, MO-11s).
 | `UNHANDLED_FAILURE`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`, `CLIENT_QUESTION_UNHELD` by placement | S | MO-10l, MO-11c, MO-11s, MO-11u, MO-14c |
 | `PARSE` of a declaration | U | MO-8b (a second row), MO-8t, MO-10f, MO-10i (`pure` with `draft`), MO-11i, MO-11u, MO-12c, a withdrawn word |
 | `DECLARATION_VERSION`, `DECLARATION_MISMATCH`, `UNVERIFIED_ROW`, `HOST_VIEW_STALE` | tools | MO-8f; MO-8o, 13 TY-6; MO-8j; MO-14g |
+| `FALSE_WORD` (run time, development build) | R | MO-15a |
 
 ## Withdrawn rules
 

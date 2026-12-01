@@ -520,6 +520,27 @@ pub struct Declared {
     pub below: Option<(String, bool)>,
     /// the exports the file has an `extend` row of (N7-1: where a word the row lacks is written)
     pub extended: Vec<String>,
+    /// MO-8y, MO-15c: from which of `rows` on they are a generated draft's — the rows below a project's declaration where
+    /// that is a draft, and where a file (or the one below) says `//@ drafted below`, the rows after that line
+    pub drafted_from: Option<usize>,
+}
+/// MO-15c (2026-12-01): `//@ drafted below` — the rows after this line are rx-declare's draft as it wrote them (a shared
+/// declaration keeps the draft's rows it says nothing more of): drafted, as a generated draft's are (MO-8l). The byte the
+/// line starts at.
+pub fn drafted_below(text: &str) -> Option<usize> {
+    let mut at = 0;
+    for l in text.split_inclusive('\n') {
+        if l.trim() == "//@ drafted below" {
+            return Some(at);
+        }
+        at += l.len();
+    }
+    None
+}
+fn row_start(d: &JsDecl) -> usize {
+    match d {
+        JsDecl::Fn { span, .. } | JsDecl::Error { span, .. } | JsDecl::Type { span, .. } | JsDecl::Comp { span, .. } | JsDecl::Context { span, .. } | JsDecl::Value { span, .. } | JsDecl::Import { span, .. } | JsDecl::Host { span, .. } => span.start as usize,
+    }
 }
 
 /// MO-8y: what a project's declaration of a package (`<dir>/rx-types/<spec>.d.rx`) is read over — the package it
@@ -548,7 +569,8 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
             c.i = e.span.start as usize;
             return c.fail(&format!("extend {} {}: no declaration is below this file — an `extend` row adds words to the row a package's own declaration, a shared one or a generated draft has (09 MO-8k, MO-8y; drafts are written by rx-tsc, the Vite plugin and the editor before the program is read). Write the row whole, `export {} {}(…)`", if e.comp { "component" } else { "fn" }, e.name, if e.comp { "component" } else { "fn" }, e.name));
         }
-        return Ok(Declared { own: rows.len(), rows, below: None, extended: vec![] });
+        let drafted_from = drafted_below(text).map(|m| rows.iter().filter(|d| row_start(d) < m).count());
+        return Ok(Declared { own: rows.len(), rows, below: None, extended: vec![], drafted_from });
     };
     let theirs = parse_declarations(&base_text).map_err(|e| ParseError(format!("{}: {}", base_file, e.0), None, Some(base_file.clone()), e.3))?;
     let fail = |e: &Extend, msg: String| -> ParseError {
@@ -576,9 +598,12 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
     });
     let own = rows.len();
     let named: std::collections::HashSet<String> = rows.iter().filter(|d| !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. })).map(|d| d.name().to_string()).collect();
-    rows.extend(theirs.into_iter().filter(|d| !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. }) && !named.contains(d.name())));
+    let kept: Vec<JsDecl> = theirs.into_iter().filter(|d| !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. }) && !named.contains(d.name())).collect();
     let drafted = crate::parse::is_generated(&base_file);
-    Ok(Declared { rows, own, below: Some((base_file, drafted)), extended: extends.iter().map(|e| e.name.clone()).collect() })
+    // (MO-15c: below a shared declaration, its rows after `//@ drafted below` are the draft's)
+    let drafted_from = if drafted { Some(own) } else { drafted_below(&base_text).map(|m| own + kept.iter().filter(|d| row_start(d) < m).count()) };
+    rows.extend(kept);
+    Ok(Declared { rows, own, below: Some((base_file, drafted)), extended: extends.iter().map(|e| e.name.clone()).collect(), drafted_from })
 }
 
 #[cfg(test)]

@@ -5,7 +5,8 @@
 // not converge, so the shapes are taken from the corpus itself.
 //
 // The corpus: every row of a function or a class in every declaration the benchmark has — the drafts rx-tsc wrote for its
-// install (bench/.out/ws/node_modules/.rx-types) and the hand-written `.d.rx` of its tasks, coverage and probes. For each row
+// install (bench/.out/ws/node_modules/.rx-types), the shared declarations it installs (node_modules/@rx-types, 09 MO-15c)
+// and the hand-written `.d.rx` of its tasks, coverage and probes. For each row
 // the call shapes that meet each declaration-related refusal are synthesized:
 //   - io:  `x = f(…)` (`x = new C(…)`) bound where the component is made and read: IO_IN_REACTIVE, pasted three ways where
 //          the message prints them (`import pure`, `extend pure`, `… instantiates`);
@@ -68,6 +69,13 @@ function files() {
   const pkg = JSON.parse(readFileSync(path.join(repo, "bench/package.json"), "utf8")), deps = new Set(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }));
   const top = spec => spec.split("/").slice(0, spec[0] === "@" ? 2 : 1).join("/");
   for (const f of walk(drafts).filter(f => deps.has(top(path.relative(drafts, f).replace(/\.d\.rx$/, ""))))) out.push({ file: f, spec: path.relative(drafts, f).replace(/\.d\.rx$/, ""), origin: "draft", copy: [] });
+  // 09 MO-15c: the shared declarations the repository ships (other than Solid's own), read in place of those packages'
+  // drafts — the rows a draft of theirs had are theirs now
+  const shared = path.join(ws, "node_modules/@rx-types");
+  for (const d of existsSync(shared) ? readdirSync(shared).filter(d => d !== "solid-js") : []) for (const f of walk(path.join(shared, d))) {
+    const name = d.includes("__") ? `@${d.replace("__", "/")}` : d, sub = path.relative(path.join(shared, d), f).replace(/\.d\.rx$/, "");
+    if (deps.has(name)) out.push({ file: f, spec: sub === "index" ? name : `${name}/${sub}`, origin: "shared", copy: [] });
+  }
   for (const base of ["bench/tasks", "bench/coverage", "bench/probes"]) for (const f of walk(path.join(repo, base), n => n === "node_modules" || n.startsWith(".") || n === "dist")) {
     const rel = path.relative(path.join(repo, base), f), i = f.lastIndexOf(`${path.sep}rx-types${path.sep}`);
     if (i >= 0) { const spec = f.slice(i + "/rx-types/".length).replace(/\.d\.rx$/, ""); out.push({ file: f, spec, origin: `${base}/${rel}`, copy: [[f, `rx-types/${spec}.d.rx`]] }); continue; }
