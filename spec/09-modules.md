@@ -2478,6 +2478,28 @@ section checks them where they matter, counts them, and moves the common ones in
   do not say: `file-routes`, `router-revalidate` and `start-mode` need no declaration of the router of their own any
   more, `router-data` keeps `nests` and `defineRoute`'s `pure`, the query tasks keep `data: pending fails(Error)`,
   `invalidateQueries: io`, `mutate: io` and `onSuccess: handler`.
+  *Solid hooks once called `pure` (2026-12-01).* Of the r7–r11 apps' 43 `import pure` sites, two name a Solid primitive
+  or hook — solid-i18next's `useTranslation` (r10's e02) and an app's wrapper of `@solid-primitives/storage`'s
+  `makePersisted` (r7's b11m) — and three hand-written `pure` rows say it of wrappers (b03's and b11's `persisted`, r9's
+  d06 `undoable` over `@solid-primitives/history`). `declarations/solid-i18next` is shipped: rx-declare's draft (it reads
+  the package's raw `index.jsx`), with `useTranslation`, `useLanguage` and `useI18n` said above the draft with
+  `instantiates`, held by rx-verify (called with no owner, Solid reports the context read); a row is said above when a
+  word asked of it is held even where the draft wrote it too, so the word is the record's and `--rx-strict` accepts it.
+  No context word: the package's context has a default (the global instance, which its README uses with no provider) —
+  `uses` on the hooks is a mismatch, and on `<Trans>` it held only because the probe's global instance was never
+  initialized, so it would refuse a correct program. `makePersisted` (a Solid signal given) and `createUndoHistory` (a
+  source that answers a writing closure) cannot be called from `.rx` (MO-8r, MO-10g) and show no `instantiates`: no
+  declaration; their wrappers' rows are io, with no word (`export fn persisted(…): [ref T, (v: T) => void]`). Each word
+  asked and not written is in `declarations/shared-not-held.json`. The `pure` had been taught: the message for an
+  undeclared module whose call is bound where the component is made now prints the io row, not `export pure fn`, and
+  `IMPORT_ROW_MISMATCH` over an `instantiates` row says the import goes without `pure`. rx-verify runs a `.jsx`-only
+  package compiled also where the probe imports it first and in its own second processes (`instantiates` was "not run").
+  *Measured* (Chromium, both builds): e02 without `import pure` is refused for two true reasons (`IMPORT_ROW_MISMATCH`;
+  `REF_PART_CALLED`, `i18nInstance()` of a `ref` part), and with `i18nInstance.changeLanguage(…)` runs and switches
+  language — it had never mounted (solid-i18next was linked from another install, from whose path Vite resolved its
+  compiled JSX's imports: a harness matter; the benchmark installs solid-i18next 0.0.8 now); b11m with the printed row
+  runs (it was broken in both builds); b03, b11, d06 without their `pure` run as before. rx-tsc over the five apps: 9
+  claimed → 4, proven 1 → 4.
   *Risk, said:* a shared declaration rots as the package moves (DefinitelyTyped's problem). Each is pinned (`//@ for`),
   rx-verify's record names the version it was verified against, and `rx-tsc --rx-strict` refuses a row whose record no
   longer matches the installed package; `declarations/shared.mjs` writes it again from a new draft.

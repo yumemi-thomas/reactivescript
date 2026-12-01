@@ -370,10 +370,15 @@ used correctly. What a single package does, you say without one, in one of three
   ```
 
   ```rx
-  export pure fn persisted(init: string, options?: { name?: string }): [ref string, (v: string) => void]
-  export pure fn createAtom<T>(init: T): [ref T, (v: T) => void]
+  export fn persisted(init: string, options?: { name?: string }): [ref string, (v: string) => void]
+  export fn createAtom<T>(init: T): [ref T, (v: T) => void]
   export pure fn useTicket(): string
   ```
+
+  `persisted` and `createAtom` make a signal: called where the component is made, an io row is all they need, and
+  `pure` is false of them — `pure` lets a call into an equation, made again each time what it reads changes, and each
+  time a new signal (spec/09 MO-15). Review 7's settings apps wrote `export pure fn persisted` from an earlier copy of this
+  page and `import pure { persisted }`, and the development build tells the second (`FALSE_WORD`, MO-15d).
 
   The same module is where these go (each met in more than one library, none with a row of its own):
 

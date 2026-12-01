@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Solid hooks are not `pure`: a shared declaration of solid-i18next, and the messages that taught `pure`** (09 MO-15c;
+spec/archive/known-limits-2026-11-29.md)
+
+- **New: `@rx-types/solid-i18next`** (`declarations/solid-i18next`): rx-declare's draft, with `instantiates` on
+  `useTranslation`, `useLanguage`, `useI18n` held by rx-verify, its record and probe beside it. No context word: the
+  package's context defaults to the global i18next instance. `import pure { useTranslation }` is now
+  `IMPORT_ROW_MISMATCH`, saying the import goes without `pure`.
+- **Changed (messages):** an undeclared module's call bound where the component is made is told its row needs no word
+  (`export fn persisted` is io, called once), not `export pure fn`; guide/libraries.md's wrapper rows lose their false
+  `pure` (`persisted`, `createAtom`).
+- **Fixed (rx-verify):** a package that ships only `.jsx` runs compiled also when the probe imports it first, and in
+  rx-verify's own second processes (`instantiates` was "not run").
+- **Not shipped:** `@solid-primitives/storage`'s `makePersisted` and `@solid-primitives/history`'s `createUndoHistory`,
+  which `.rx` cannot call directly and which show no `instantiates` (declarations/shared-not-held.json).
+- The benchmark installs solid-i18next 0.0.8 and i18next 25.10.10.
+
 **A `pure` answer that goes stale is told, in development** (09 MO-15d; spec/archive/known-limits-2026-11-29.md)
 
 - **New: the re-ask audit (`FALSE_WORD [MO-15d]`, development build only).** A `pure` claim (a row's, an `extend`

@@ -15,5 +15,46 @@
       "word": "handler(options.onSuccess)",
       "why": "rx-verify: the callback was never called by the probe (its act is not reached where the callbacks are checked): unverified, so not written \u2014 a project that needs it keeps its own `extend fn useMutation(options: { onSuccess: handler })`"
     }
+  ],
+  "solid-i18next": [
+    {
+      "name": "useI18n",
+      "word": "uses(i18next)",
+      "why": "rx-verify: with no provider it neither throws nor warns (a mismatch) \u2014 the context has a default, the global i18next instance (index.jsx: createContext({ i18n: () => i18next, \u2026 })), which the package's README uses with no provider"
+    },
+    {
+      "name": "useLanguage",
+      "word": "uses(i18next)",
+      "why": "rx-verify: with no provider it neither throws nor warns (a mismatch) \u2014 the context has a default, the global i18next instance (index.jsx: createContext({ i18n: () => i18next, \u2026 })), which the package's README uses with no provider"
+    },
+    {
+      "name": "useTranslation",
+      "word": "uses(i18next)",
+      "why": "rx-verify: with no provider it neither throws nor warns (a mismatch) \u2014 the context has a default, the global i18next instance (index.jsx: createContext({ i18n: () => i18next, \u2026 })), which the package's README uses with no provider"
+    },
+    {
+      "name": "Trans",
+      "word": "uses(i18next)",
+      "why": "rx-verify held it, and it is not written: with no provider it failed only because the probe's global instance is not initialized \u2014 the context has a default, the global i18next instance (index.jsx: createContext({ i18n: () => i18next, \u2026 })), which the package's README uses with no provider; the word would refuse that program (CONTEXT_NOT_FOUND)"
+    },
+    {
+      "name": "I18nextProvider",
+      "word": "provides(i18next)",
+      "why": "rx-verify held it through Trans, as above; no row uses i18next, so the word would check nothing"
+    }
+  ],
+  "solid-primitives__storage": [
+    {
+      "name": "makePersisted",
+      "word": "instantiates",
+      "why": "rx-verify: called with no owner it returns, and Solid reports nothing (unverified); and an .rx program cannot call it: it takes a Solid signal, which .rx has none of to pass (MO-8r) \u2014 the app's own module makes one (guide/libraries.md), whose row is io: `export fn persisted(\u2026): [ref T, (v: T) => void]`, no `pure`. No declaration is shipped"
+    }
+  ],
+  "solid-primitives__history": [
+    {
+      "name": "createUndoHistory",
+      "word": "instantiates",
+      "why": "rx-verify: called with no owner it returns, and Solid reports nothing (unverified); and an .rx program cannot give it its source: a closure that answers the closure that restores a step, which writes (REACTIVE_WRITE_IN_OWNED_SCOPE, MO-10g) \u2014 the app's own module makes it (r9's undo.js), whose row is io with `instantiates` unsaid. No declaration is shipped; rx-declare's draft already says its result's `ref` parts"
+    }
   ]
 }

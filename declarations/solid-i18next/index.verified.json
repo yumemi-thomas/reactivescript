@@ -1,0 +1,130 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 10,
+  "inputs": {
+    "package solid-i18next": "0.0.8",
+    "probe": "8bd196b3574efaad"
+  },
+  "rows": {
+    "6e13684426966cd9": {
+      "line": 7,
+      "name": "useI18n",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useI18n: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useI18n: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useI18n: its fields read as declared"
+        }
+      }
+    },
+    "62f2efdbd6699dc8": {
+      "line": 8,
+      "name": "useLanguage",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useLanguage: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useLanguage: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useLanguage: its fields read as declared"
+        },
+        "callbacks:i18n.loadResources": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.loadNamespaces": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.loadLanguages": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.reloadResources": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.setDefaultNamespace": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.off": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:i18n.emit": {
+          "status": "na",
+          "what": "useLanguage: i18n.loadResources, i18n.loadNamespaces, i18n.loadLanguages, i18n.reloadResources, i18n.setDefaultNamespace, i18n.off, i18n.emit unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "f9b6bac1303063a3": {
+      "line": 9,
+      "name": "useTranslation",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "useTranslation: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "useTranslation: instantiates holds: with no owner Solid reports it (Context can only be accessed under a reactive root.)"
+        },
+        "fields": {
+          "status": "held",
+          "what": "useTranslation: its fields read as declared"
+        }
+      }
+    },
+    "43e65ab6e0ec4d94": {
+      "line": 13,
+      "name": "I18nextProvider",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "I18nextProvider: exported, a function"
+        },
+        "placement": {
+          "status": "unverified",
+          "what": "I18nextProvider: where it renders the component given as components is not run: give a scene in the probe (scene(lib, h)) that applies it with h.component(…) there (MO-11c, DV-24)"
+        }
+      }
+    },
+    "ca074ba4de5edd46": {
+      "line": 14,
+      "name": "tokenize",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "tokenize: exported, a function"
+        }
+      }
+    },
+    "37d0ba0ba5c1d3c3": {
+      "line": 15,
+      "name": "Trans",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "Trans: exported, a function"
+        },
+        "placement": {
+          "status": "unverified",
+          "what": "Trans: where it renders the component given as components is not run: give a scene in the probe (scene(lib, h)) that applies it with h.component(…) there (MO-11c, DV-24)"
+        }
+      }
+    }
+  }
+}

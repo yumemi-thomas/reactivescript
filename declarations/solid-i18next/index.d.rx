@@ -1,0 +1,20 @@
+// @rx-types/solid-i18next: ReactiveScript's shared declaration of solid-i18next (09 MO-8k, MO-15c). rx-declare's draft of the
+// package, with the words its reading of the code cannot prove — the context its hooks read and its provider gives, a
+// callback called later, what a hook makes that its owner keeps — each shown by running: rx-verify's record beside it
+// (index.verified.json, with the probe it ran, index.probe.mjs). Written by declarations/shared.mjs; a word rx-verify did
+// not hold is not here (declarations/shared-not-held.json says why).
+//@ for solid-i18next ^0.0.8
+export fn useI18n(): ref import("i18next").i18n instantiates
+export fn useLanguage(ref i18n?: import("i18next").i18n & { loadResources?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["loadResources"]>>) => void; loadNamespaces?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["loadNamespaces"]>>) => Promise<void>; loadLanguages?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["loadLanguages"]>>) => Promise<void>; reloadResources?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["reloadResources"]>>) => Promise<void>; setDefaultNamespace?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["setDefaultNamespace"]>>) => void; off?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["off"]>>) => void; emit?: (...args: Parameters<NonNullable<NonNullable<import("i18next").i18n>["emit"]>>) => void }): [ref string, ref string] instantiates
+export fn useTranslation<Ns extends import("i18next").Namespace, KPrefix extends import("i18next").KeyPrefix<Ns> = undefined>(ref ns?: Ns | undefined, ref options?: UseTranslationOptions<KPrefix> | undefined): [import("i18next").TFunction<Ns, KPrefix>, ref import("i18next").i18n, ref boolean] instantiates
+//@ drafted below
+// Read from the code that runs (MO-8v): 3 instantiates — read, not guessed. Which words, and how: `rx-declare --why`; `rx-verify` tells them from the words written by hand, and runs each.
+// Read as it is loaded by `import`, under Node, and under Vite's client and server builds, development and production, with the `solid` condition and without. What `require` loads is not read.
+export component I18nextProvider(props: { i18n?: import("i18next").i18n; components?: Record<string, Component>; inheritComponents?: boolean; children?: View })
+export fn tokenize(input: string): Token[]
+export component Trans<Key extends import("i18next").ParseKeys<Ns, TOpt, KPrefix>, Ns extends import("i18next").Namespace, KPrefix extends import("i18next").KeyPrefix<Ns> = undefined, TContext extends string | undefined = undefined, TOpt extends import("i18next").TOptions = import("i18next").TOptions>(props: TransProps<Key, Ns, KPrefix, TContext, TOpt> & { components?: Record<string, Component> })
+export type I18nextProviderProps = import("solid-i18next").I18nextProviderProps
+export type Token = import("solid-i18next").Token
+export type TransProps<Key extends import("i18next").ParseKeys<Ns, TOpt, KPrefix>, Ns extends import("i18next").Namespace, KPrefix extends import("i18next").KeyPrefix<Ns> = undefined, TContext extends string | undefined = undefined, TOpt extends import("i18next").TOptions = import("i18next").TOptions> = import("solid-i18next").TransProps<Key, Ns, KPrefix, TContext, TOpt>
+export type UseTranslationOptions<KPrefix> = import("solid-i18next").UseTranslationOptions<KPrefix>
+export type UseTranslationReturn<Ns extends import("i18next").Namespace, KPrefix> = import("solid-i18next").UseTranslationReturn<Ns, KPrefix>

@@ -5484,8 +5484,9 @@ impl<'a> Checker<'a> {
                     if x.instance(generated.is_some(), *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
-                            let k = if matches!(x, JsDecl::Fn { ctor: true, .. }) { "class" } else { "fn" }; // (R9-4: a class's row is said as one)
-                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export {k}`, not `export pure {k}`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure {k} {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
+                            // (2026-12-01, MO-15c: a hook or a primitive is no value a `pure` fn computes — review 10's e02
+                            // wrote `import pure { useTranslation }`; the row says what it is, and the import goes without `pure`)
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared `instantiates` in {}: calling it makes what lives with the component (state, an effect, a context it reads), which is no value a `pure` fn computes, and `pure` on the import cannot say otherwise — the import is `import {{ {} }} from {}`, without `pure`, and the call is made once, where the component is made (MO-10a)", name, file, name, serde_json::to_string(from).unwrap_or_default()));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
                         s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None, opt: false }).collect());
@@ -9840,7 +9841,14 @@ impl<'a> Checker<'a> {
         // part is (a signal's reading is `ref`), and the command drafts it from the types
         if let Some(u) = &y.undeclared {
             let out = if u.starts_with('.') { format!("{}.d.rx", JS_EXT.replace(u, "")) } else { format!("rx-types/{u}.d.rx") };
-            return format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: `npx rx-declare {u} --out {out}` drafts it from its types (a `.d.ts` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is `ref` (`[ref T, (v: T) => void]`, as `createSignal`'s reading — `() => T` says only that it is a function) and the row is `export pure {kind} {name}` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*). Where what it answers is a plain value (a loader, a formatter), {at_import} says the same");
+            // (2026-12-01, MO-15c: called where the component is made, an io row is enough — the word the message offered
+            // first was `pure`, which review 7's b11 and b11m wrote of a primitive that makes a signal, falsely)
+            let word = if bound.is_some() {
+                format!("called where the component is made, as here, the row needs no word: `export {kind} {name}` is io, and it is called once — `pure` is false of a primitive that makes a signal or an effect (guide/libraries.md, *A few lines of your own JavaScript*), and is for a {kind} that only computes")
+            } else {
+                format!("the row is `export pure {kind} {name}` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*)")
+            };
+            return format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: `npx rx-declare {u} --out {out}` drafts it from its types (a `.d.ts` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is `ref` (`[ref T, (v: T) => void]`, as `createSignal`'s reading — `() => T` says only that it is a function) and {word}. Where what it answers is a plain value (a loader, a formatter), {at_import} says the same");
         }
         // N8-3: a row the project's declaration extends: the word goes in that `extend` row, which states no type (MO-8y)
         if let Some(g) = &y.extended {

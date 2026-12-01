@@ -115,6 +115,9 @@ async function verify(file) {
   const base = file.slice(0, -".d.rx".length);
   const dir = path.dirname(path.resolve(file));
   const probeFile = [".probe.mjs", ".probe.js"].map(x => base + x).find(f => fs.existsSync(f));
+  // (09 MO-15c, 2026-12-01: a probe that imports a package shipping only `.jsx` — solid-i18next's provider, given to a
+  // hook as its context — loads it compiled too, so the hook it gives and the module run below are one instance)
+  if (probeFile) require("../src/load.js").compileJsx(dir);
   const probeMod = probeFile ? await import(pathToFileURL(path.resolve(probeFile)).href) : null;
   // 09 MO-14: a host declaration (`host.d.rx`) declares no JS module's exports: its view is checked against the probe's scene
   const hostRow = rows.find(r => r.kind === "host");
@@ -590,6 +593,8 @@ function extendNames(file) {
   const files = process.argv.slice(2).filter(a => !flags.includes(a));
   // `--answer <module.js> <export> <probe|->` (rx-verify's own second process, SV-7c): the export called with the probe's
   // arguments, twice; its answer as JSON when it is plain data and steady
+  // (both run the module in a process of their own: a package that ships only `.jsx` runs compiled there too, 09 MO-15c)
+  if (process.argv[2] === "--unowned" || process.argv[2] === "--answer") require("../src/load.js").compileJsx(path.dirname(process.argv[3]));
   if (process.argv[2] === "--unowned") {
     process.on("unhandledRejection", () => {}); process.on("uncaughtException", () => {});
     const [, , , js, name, probeFile] = process.argv; let out = null;

@@ -224,13 +224,15 @@ if (!process.env.PASTED_ONLY) {
   const first = said(d).ds.map(x => x.code);
   check("b11: refused as the review met it (IO_IN_REACTIVE on the app's own helper)", first.includes("IO_IN_REACTIVE"), first);
   // "…`npx rx-declare ./prefs.js --out ./prefs.d.rx` drafts it…; there, a part … is `ref` (`[ref T, (v: T) => void]`, …) and
-  // the row is `export pure fn` if calling it writes nothing"
+  // called where the component is made, as here, the row needs no word: `export fn persisted` is io…" (until 2026-12-01 it
+  // said `export pure fn`, which is false of a primitive that makes a signal: MO-15d told it on b11m)
   pasteAll(d, "IO_IN_REACTIVE", (m, d) => {
     const t = ticks(m.msg), [, js, out] = /^npx rx-declare (\S+) --out (\S+)$/.exec(t.find(x => x.startsWith("npx rx-declare")));
     const r = spawnSync(process.execPath, [path.join(repo, "tooling/rx-language-server/bin/declare.js"), js, "--out", out], { cwd: d, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`rx-declare: ${r.stderr}`);
     const tuple = t.find(x => x.startsWith("[ref ")), fn = /^(\w+)\(…\)/.exec(m.msg)[1];
-    write(d, out, read(d, out).split("\n").map(l => l.startsWith(`export fn ${fn}`) ? l.replace(`export fn ${fn}`, `export pure fn ${fn}`).replace(/\[\(\) => T, \(v: T\) => void\]/, tuple) : l).join("\n"));
+    const row = t.find(x => new RegExp(`^export (?:pure )?fn ${fn}$`).test(x));
+    write(d, out, read(d, out).split("\n").map(l => l.startsWith(`export fn ${fn}`) ? l.replace(`export fn ${fn}`, row).replace(/\[\(\) => T, \(v: T\) => void\]/, tuple) : l).join("\n"));
   });
   if (accepted("b11", d)) await runs("b11", d, f => /theme dark · 20px · fr · emails off/.test(f));
 }

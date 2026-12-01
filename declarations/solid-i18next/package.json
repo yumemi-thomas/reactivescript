@@ -1,0 +1,20 @@
+{
+  "name": "@rx-types/solid-i18next",
+  "version": "0.1.0",
+  "description": "ReactiveScript's shared, verified declaration of solid-i18next (spec/09 MO-8k, MO-15c): rx-declare's draft, with what its hooks make held by rx-verify",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solidjs/reactivescript.git",
+    "directory": "declarations/solid-i18next"
+  },
+  "files": [
+    "index.d.rx",
+    "index.verified.json",
+    "index.probe.mjs",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "solid-i18next": "^0.0.8"
+  }
+}
