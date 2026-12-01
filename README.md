@@ -80,6 +80,12 @@ its harm only at run time. No checker rule changed what it accepts: the census i
 - And the development lend guard's own printed fix, `let v = [...xs]; f(v); xs := v`, which it refused, is accepted
   and correct in both builds (09 MO-10i, *The guard's own fix*).
 
+**After the review: the `pure` track is closed** (2026-12-01, spec/09 MO-15a–f). The 41 `import pure` sites in the
+r7–r11 apps stay claimed: no sound general rule proves them, because their packages export calls that configure them,
+read the clock, or pass through calls the analyser cannot follow. In development, `FALSE_WORD` and the re-ask audit
+watch them. The fix that would prove them (a signal per configuration or instance) is not built. Details:
+[spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *The `pure` track, closed*.
+
 **What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
 way.
 

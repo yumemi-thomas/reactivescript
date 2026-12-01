@@ -468,3 +468,23 @@ first value, awaited and in a handler; refused in a view, an equation that may c
   a `reads` row runs with the probe's arguments only; a stored value that differs between server and browser only after
   a write (storage filled by a handler) is not seen. (5) `extend reads fn` is not a form: a project says `reads` over a
   draft at the import (`import reads`), or with a whole `export reads fn` row.
+
+### 2026-12-01, the `pure` track, closed (09 MO-15a–f)
+
+The work on `pure` (MO-15a–f: 7ef57a24, 257442a1, 370e6003, cb35d6ed, a34a1754) ends here. This is where it stops.
+
+- *What stays claimed.* The 41 `import pure` sites in the r7–r11 review apps (43 less MO-15c's two Solid hooks) stay
+  claims; none is proven. No sound general rule proves them, and the reasons come from the packages, not the apps:
+  - they export calls that configure them: valibot's `setGlobalConfig`, culori's `useMode`, date-fns'
+    `setDefaultOptions`, `marked.use`, `Decimal.set`, i18next's `changeLanguage`. Any module may call one at any time,
+    and an answer kept before it goes stale;
+  - they read the clock (date-fns' `formatDistanceToNow`);
+  - their calls pass through code the analyser cannot follow (date-fns' `constructFrom.bind(…)` handed to `map`).
+- *How they are guarded.* In a development build: MO-15a (`FALSE_WORD`) tells a `pure` fn whose first calls answer
+  otherwise, and MO-15d (the re-ask audit) asks again what rests on a claimed call after the page has had a turn, and
+  reports an answer that has gone stale. Production checks nothing.
+- *The full fix, not built.* The study's item 4 (FABLE-PURE.md): a signal per configuration or instance, written by the
+  configuring export and read by every call that depends on it. It is not built for two reasons. It costs something in
+  production, on every call of a configured package. And it needs the same reader/writer analysis (which export writes
+  what another reads) that MO-15e and MO-15f could not do soundly over these packages.
+

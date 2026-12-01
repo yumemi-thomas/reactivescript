@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**The Vite suite installs Solid's plugin once; the `pure` track is closed**
+
+- **Fixed (CI):** `t-vite` runs `node compiler/test/vite.mjs --install` before its three shards. The flag installs
+  Solid's Vite plugin, TanStack Router's plugin and the packed packages into `compiler/test/.out`, then exits. Before
+  this, each shard installed the plugin when it loaded, so in a fresh workspace three `npm install`s ran into one prefix
+  at once and one shard failed.
+- **Docs:** the `pure` work (MO-15a–f) is closed. The 41 `import pure` sites in the review apps stay claimed and are
+  watched in development; the full fix (a signal per configuration) is not built. See the README's *Status after
+  review* and spec/archive/known-limits-2026-11-29.md.
+
 **`reads`: a call that writes nothing, asked where it is made once** (09 MO-15f, 04 R-io-5;
 spec/archive/known-limits-2026-11-29.md)
 

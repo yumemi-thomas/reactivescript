@@ -4,7 +4,7 @@
 // Solid. Solid's plugin needs built-in `.rx` (solid-vite-plugin PR, see README): SOLID_VITE_PLUGIN names a built
 // checkout of it, else the one pnpm installed in solid-next. The Node-API build first: `npm run build` here,
 // and the runtime's: `npm run build` in ../runtime.
-// Usage: node compiler/test/vite.mjs [filter]   (SOLID_VITE_PLUGIN=dir picks the plugin; without it, the checkout's if it
+// Usage: node compiler/test/vite.mjs [filter | --shard i/n | --install]   (SOLID_VITE_PLUGIN=dir picks the plugin; without it, the checkout's if it
 // loads .rx, else npm's 3.0.1, installed once into .out)
 import { readdirSync, mkdirSync, rmSync, symlinkSync, writeFileSync, cpSync, readFileSync, existsSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
@@ -113,10 +113,19 @@ const TYPED = new Set(["router", "primitives", "tanstack", "tanstack-factory"]);
 /** TanStack Router's Vite plugin (its file-based routing: the generator that writes routeTree.gen.ts), installed once into
  *  .out — a build tool, with no Solid of its own. `examples/tanstack` is built with it. */
 const ROUTER_PLUGIN = "@tanstack/router-plugin@1.169.0";
-async function routerPlugin() {
+function routerPluginDir() {
   const at = path.join(here, ".out/.router-plugin"), dir = path.join(at, "node_modules/@tanstack/router-plugin");
   if (!existsSync(path.join(dir, "package.json"))) { mkdirSync(at, { recursive: true }); execFileSync("npm", ["install", "--prefix", at, "--no-save", "--silent", "--legacy-peer-deps", ROUTER_PLUGIN], { stdio: "inherit" }); }
-  return (await import(pathToFileURL(path.join(dir, "dist/esm/vite.js")).href)).tanstackRouter;
+  return dir;
+}
+const routerPlugin = async () => (await import(pathToFileURL(path.join(routerPluginDir(), "dist/esm/vite.js")).href)).tanstackRouter;
+// `--install`: what the projects install into .out (Solid's plugin, above; the router's; the packed packages), once,
+// and nothing run. scripts/ci.mjs runs it before the three shards, which then only find it there: three shards that
+// each installed the plugin at load ran `npm install` into one prefix at once, and one failed in a fresh workspace.
+if (process.argv.includes("--install")) {
+  routerPluginDir();
+  for (const spec of Object.values(PACKAGES).flat()) packed(spec);
+  process.exit(0);
 }
 /** The plugins an app's own vite.config.ts names before `solid()` (examples/tanstack/vite.config.ts), for this project. */
 const before = async (name, dir) => name === "tanstack" ? [(await routerPlugin())({ target: "solid", routesDirectory: path.join(dir, "src/tanstack/routes"), generatedRouteTree: path.join(dir, "src/tanstack/routeTree.gen.ts"), autoCodeSplitting: false, disableLogging: true })] : [];
