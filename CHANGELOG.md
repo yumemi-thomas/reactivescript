@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**The benchmark installs what `words-dev` claims `pure` of** (09 MO-15d)
+
+- **Fixed (CI):** `bench/package.json` installs date-fns 4.1.0, marked 16.4.2, decimal.js 10.6.0 and chess.js 1.4.0,
+  the versions `compiler/test/words-dev.mjs` was written against: a fresh workspace's `scripts/ci` failed `words-dev`
+  until they were linked by hand from the reviews' installs. No other test resolves a package the benchmark lacks.
+
 **`pure` read a second way: summaries of who owns what is written** (09 MO-15e; compiler/words/DESIGN.md, *Summaries*;
 spec/archive/known-limits-2026-11-29.md)
 
