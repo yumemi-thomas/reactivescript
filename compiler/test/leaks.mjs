@@ -95,13 +95,18 @@ const browser = await req("playwright").chromium.launch();
 for (const [what, mode, contents] of pages) {
   const r = await bundle(ws, { code: contents, dir, conditions: ["browser", mode] });
   const page = await browser.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
+  // What is let go must not wait for a timer: a development build's re-ask audit (09 MO-15d) held what each unmounted
+  // part's equations and calls rested on until its next pass (50 ms to 1 s later); on a fast machine a pass ran during
+  // the collections below and the test passed, on GitHub's it did not (370e6003 → this). So the page's timers of 50 ms
+  // or more never fire (the turns below are 5 ms), and the collections are made at once, the moment the last part is gone.
+  await page.addInitScript(() => { const st = setTimeout; globalThis.setTimeout = (f, ms, ...a) => (ms ?? 0) >= 50 ? 0 : st(f, ms, ...a); globalThis.setInterval = () => 0; });
   await page.setContent(`<div id="app"></div>`); await page.addScriptTag({ type: "module", content: r });
   await page.evaluate(async n => {
     const turn = () => new Promise(r => setTimeout(r, 5));
     for (let i = 0; i < n; i++) { document.getElementById("t").click(); await turn(); document.querySelector("section").click(); await turn(); document.getElementById("t").click(); await turn(); }
   }, N);
   const cdp = await page.context().newCDPSession(page);
-  for (let i = 0; i < 5; i++) { await cdp.send("HeapProfiler.collectGarbage"); await page.waitForTimeout(30); }
+  for (let i = 0; i < 5; i++) await cdp.send("HeapProfiler.collectGarbage");
   if (errors.length) check(what, false, errors); else alive([what, await page.evaluate(count)]);
   await page.close();
 }

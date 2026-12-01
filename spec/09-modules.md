@@ -2534,7 +2534,11 @@ section checks them where they matter, counts them, and moves the common ones in
   person makes (`click`, `input`, `change`, `keydown`, `pointerup`, `submit`, listened to on the window, capture,
   passive) — what a handler changes behind the state shows there — and once a second while anything rests on a claim
   (a timer's change), never more than one pass every 200 ms; each pass asks each live equation and call once, and one
-  that was told, or whose owner is disposed, is dropped. *Production:* none of it — `word` answers `f`, and `__rt.memo`
+  that was told is dropped. *Let go (decided):* what the audit holds for an equation or a call (its fn, its arguments,
+  the copy of its answer) is let go by the computation's own cleanup (`onCleanup`), when it computes again or is
+  disposed — never left for the next pass: an unmounted part's equations, held until a timer fired, kept the part and
+  all it made alive (leaks.mjs, Solid's development build, red on GitHub from 370e6003). When nothing rests on a claim,
+  no timer runs and no listener is on the window. *Production:* none of it — `word` answers `f`, and `__rt.memo`
   is Solid's `createMemo` as before (one `DEV` test where a memo is made). A claimed constructor's instance is not compared itself: in a development build
   `new C(…)` answers the instance behind a `Proxy` whose reads say who reads it — a field read or a method called in an
   equation makes the equation rest on the claim, a method called in a view is kept as a claimed call is, the method

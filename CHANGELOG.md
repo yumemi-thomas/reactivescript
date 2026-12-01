@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**The re-ask audit lets go of an unmounted part at once** (09 MO-15d)
+
+- **Fixed:** in a development build, the re-ask audit (370e6003) held each equation and call resting on a claimed
+  `pure` — its fn, its arguments, the copy of its answer, and through them the part that made it — until its next pass
+  (50 ms to 1 s later). A part unmounted between passes stayed alive with all it made. Each entry is now let go by its
+  computation's `onCleanup`, when it computes again or is disposed, and when nothing rests on a claim the audit's timer
+  is cleared and its window listeners are removed. Words-dev is unchanged (7 stale programs told, the twins silent).
+- **Fixed (CI):** `compiler/test/leaks.mjs` passed locally and failed on GitHub (the development build, 3 to 6 parts
+  kept, against 2 allowed): a pass ran during the local collections, which waited 30 ms between them, but not on the
+  slower runner. Its pages now never fire a timer of 50 ms or more, and the collections run with no wait between them,
+  so nothing waits for a timer to be let go. With the old runtime it fails on every machine.
+
 **The Vite suite installs Solid's plugin once; the `pure` track is closed**
 
 - **Fixed (CI):** `t-vite` runs `node compiler/test/vite.mjs --install` before its three shards. The flag installs

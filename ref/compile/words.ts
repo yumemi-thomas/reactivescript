@@ -33,7 +33,10 @@
 export type WordHost = { dev: boolean; owned: () => boolean; tracking: () => boolean; said: (e: Error) => void; /** a Solid store (its proxy) */ store: (v: unknown) => boolean; /** Solid's untrack: what the check reads, and its second call, subscribe nothing */ untrack: <T>(f: () => T) => T;
   /** MO-15d: the computation that tracks now (Solid's getObserver), the owner a memo is made under (getOwner), whether
    *  either has been disposed, and a root of its own for a call asked again (what it makes is disposed at once) */
-  observer: () => unknown; owner: () => unknown; disposed: (o: unknown) => boolean; root: <T>(f: () => T) => T };
+  observer: () => unknown; owner: () => unknown; disposed: (o: unknown) => boolean; root: <T>(f: () => T) => T;
+  /** Solid's onCleanup, under the computation that runs now: what the audit holds for it is let go when it is computed
+   *  again or disposed, not at the next pass (a part unmounted between passes was kept, with all it made, until one ran) */
+  cleanup: (f: () => void) => void };
 
 /** How many effect applies are running (rt-web.ts and rt.ts count them around `apply`). */
 export const applying = { n: 0 };
@@ -279,9 +282,11 @@ function rests(host: WordHost, claim: Claim, g: unknown, target: unknown, self: 
   if (!host.tracking()) return;
   const obs = host.observer(); if (obs === null || typeof obs !== "object") return;
   let by = callsOf.get(obs); if (!by) { by = new Map(); callsOf.set(obs, by); }
-  const was = by.get(g); if (was) watching.delete(was);
+  const was = by.get(g); if (was) forget(was);
   const c: Call = { k: "call", obs, target, self, args: [...args], claim, snap: host.untrack(() => kept(host, r, { n: 2000 })) };
   by.set(g, c); watching.add(c); started(host);
+  // (the computation that tracks is the owner a cleanup goes on: let go when it runs again or is disposed)
+  if (host.owner() === obs) host.cleanup(() => { if (by.get(g) === c) by.delete(g); forget(c); });
 }
 
 /** What a claimed constructor made (`new C(…)` of a class whose row says \`pure\`, or that \`import pure\` names), as the
@@ -314,20 +319,30 @@ export function equation(host: WordHost, name: string | null, fn: (prev: unknown
     // (the copy is made untracked: an answer's fields may be getters over signals — a static store's, the benchmark's
     // primitives-state — and reading them in the computation subscribed the equation to its own store, which then made
     // a new one at each write)
-    if (e.claims.length && !e.off && !thenable(r)) { e.snap = host.untrack(() => kept(host, r, { n: 2000 })); watching.add(e); started(host); }
-    else watching.delete(e);
+    if (e.claims.length && !e.off && !thenable(r)) { e.snap = host.untrack(() => kept(host, r, { n: 2000 })); watching.add(e); started(host); host.cleanup(() => { e.snap = undefined; forget(e); }); }
+    else forget(e);
     return r;
   };
   return { fn: run, made: acc => { e.acc = acc; } };
 }
 
+const EVENTS = ["click", "input", "change", "keydown", "pointerup", "submit"];
+const onEvent = (): void => { if (watching.size) soon(); };
 function started(host: WordHost): void {
   hostOf = host;
   if (!ticker) { ticker = setInterval(() => soon(), 1000); (ticker as { unref?: () => void }).unref?.(); }
   if (!listening && typeof addEventListener === "function") {
     listening = true;
-    for (const t of ["click", "input", "change", "keydown", "pointerup", "submit"]) addEventListener(t, () => { if (watching.size) soon(); }, { capture: true, passive: true });
+    for (const t of EVENTS) addEventListener(t, onEvent, { capture: true, passive: true });
   }
+}
+/** Nothing rests on a claim: no timer, no listener, no host held. */
+function forget(x: Eq | Call): void {
+  if (!watching.delete(x) || watching.size) return;
+  if (ticker) { clearInterval(ticker); ticker = null; }
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (listening) { listening = false; for (const t of EVENTS) removeEventListener(t, onEvent, { capture: true }); }
+  hostOf = null;
 }
 function soon(): void {
   if (timer || !watching.size) return;
@@ -359,27 +374,26 @@ function pass(): void {
   lastPass = Date.now(); auditCounts.passes++;
   for (const x of [...watching]) {
     if (x.k === "eq") {
-      if (!x.acc || x.off || host.disposed(x.owner)) { watching.delete(x); continue; }
-      if (told.has(staleKey(x.claims))) { watching.delete(x); continue; }
+      if (!x.acc || x.off || host.disposed(x.owner)) { forget(x); continue; }
+      if (told.has(staleKey(x.claims))) { forget(x); continue; }
       let held: unknown; try { held = host.untrack(x.acc); } catch { continue; }   // (pending)
       if (!watching.has(x)) continue;   // (computed again by that read, and resting on nothing now)
       let again: unknown;
       reasking.n++; auditCounts.eqs++;
       try { again = host.root(() => host.untrack(() => x.fn(held))); }
-      catch (e) { if (e === PRE_ASKED) { x.off = true; watching.delete(x); } continue; }
+      catch (e) { if (e === PRE_ASKED) { x.off = true; forget(x); } continue; }
       finally { reasking.n--; }
-      if (thenable(again)) { x.off = true; watching.delete(x); continue; }
-      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, x.claims, x.name && !x.name.startsWith("$") ? `the equation ${x.name}` : "an equation", x.snap, again); watching.delete(x); }
+      if (thenable(again)) { x.off = true; forget(x); continue; }
+      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, x.claims, x.name && !x.name.startsWith("$") ? `the equation ${x.name}` : "an equation", x.snap, again); forget(x); }
     } else {
-      if (host.disposed(x.obs) || told.has(staleKey([x.claim]))) { watching.delete(x); continue; }
+      if (host.disposed(x.obs) || told.has(staleKey([x.claim]))) { forget(x); continue; }
       let again: unknown;
       reasking.n++; auditCounts.calls++;
       try { again = host.root(() => host.untrack(() => Reflect.apply(x.target as (...a: unknown[]) => unknown, x.self, x.args))); }
       catch { continue; }
       finally { reasking.n--; }
-      if (thenable(again)) { watching.delete(x); continue; }
-      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, [x.claim], `${x.claim.name}(…) in a view or an effect's inputs`, x.snap, again); watching.delete(x); }
+      if (thenable(again)) { forget(x); continue; }
+      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, [x.claim], `${x.claim.name}(…) in a view or an effect's inputs`, x.snap, again); forget(x); }
     }
   }
-  if (!watching.size && ticker) { clearInterval(ticker); ticker = null; }
 }

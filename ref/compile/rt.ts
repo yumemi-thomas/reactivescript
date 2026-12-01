@@ -496,7 +496,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
   /** C-3c: where the breaker says its error — the app's (`asyncError`: a runner fails the row with it), as an action's is. */
   const loopSaid = (e: Error): void => { app.asyncError = e; };
   /** 09 MO-15a, MO-15d: what the development checks of a row's words read, and where they say a false one. */
-  const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }) };
+  const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }), cleanup: f => { onCleanup(f); } };
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
   const resetOf = new WeakMap<Acc, () => void>();                           // ST-5: a question source's write, dropped by its own `refresh` (AC-4)

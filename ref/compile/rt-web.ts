@@ -531,7 +531,7 @@ export function slot<T>(make: () => T): T {
  *  failure, a boundary's to show, and the run that was not made has none. */
 const loopSaid = (e: Error): void => { if (typeof reportError === "function") reportError(e); else console.error(e); };
 /** 09 MO-15a: what the development checks of a row's words read, and where they say a false one. */
-const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }) };
+const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }), cleanup: f => { onCleanup(f); } };
 function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; /** C-3c: how many times one effect's apply may run in one turn of the page (1000) */ effectLoopLimit?: number }) {
   loopLimit(opts?.effectLoopLimit);
   const flights = new Map<string, Flight>();
