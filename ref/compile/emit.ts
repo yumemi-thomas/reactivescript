@@ -25,7 +25,21 @@ import { devIds, moduleKey } from "./devkeys.ts";
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
-type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; /** N7-3 */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean; /** N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`jsOrigin`), until it is written again */ jsInit?: boolean; /** N6-2: a JS import its declaration says is no function */ notFn?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+/** Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds. */
+const COPYING = ["slice", "concat", "toSorted", "toReversed", "toSpliced", "filter", "with"];
+/** Honest words, part A: whether a local is written anywhere in what follows its `let` (a whole write or a path's, in a
+ *  statement or a closure's body): a local written again may hold anything. */
+function writtenAgain(ss: Stmt[], name: string): boolean {
+  const go = (v: unknown): boolean => {
+    if (v === null || typeof v !== "object") return false;
+    if (Array.isArray(v)) return v.some(go);
+    const n = v as { k?: string; target?: { name: string; ctx?: unknown } };
+    if ((n.k === "write" || n.k === "optimistic") && n.target && !n.target.ctx && n.target.name === name) return true;
+    return Object.values(v).some(go);
+  };
+  return ss.some(go);
+}
+type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; /** N7-3 */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean; /** N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`jsOrigin`), until it is written again */ jsInit?: boolean; /** N6-2: a JS import its declaration says is no function */ notFn?: boolean; /** honest words, part A (2026-12-01): a `let` local the handler made to be filled (`ownContainer`) that nothing writes again: lent as itself ("o") */ ownInit?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
 
 /** RG-4c: a view given to an .rx component, a function of one parameter. */
 const viewParam = (v: { params: string[] }) => v.params.map(mg).join(", ") || "__s";
@@ -651,7 +665,7 @@ class Gen {
   /** MO-10i (2026-11-30; the fifth review's N5-1): how each argument of a call that hands JavaScript what it is given is
    *  lent — "s" a source's value as it is, "e" a value made from the state, "l" a list or a record written at the call
    *  around one, "d" a draft's copy — read where the call is printed (`__rt.lent`, `lentOn`) */
-  private lentKind = new Map<Expr, "s" | "d" | "e" | "l">();
+  private lentKind = new Map<Expr, "s" | "d" | "e" | "l" | "o">();
   /** MO-10i: what each argument of a call is lent (`lentKind`'s letters, the runtime's `kinds`), up to a spread; a spread's
    *  items each as the list is (R10-3, 2026-12-05: `k*`, the letter for every argument from the spread's place on).
    *  compiler/src/emit.rs `call_kinds`. */
@@ -772,6 +786,9 @@ class Gen {
     // N5-1 (2026-12-01): what JavaScript is lent is decided by where the value comes from, not by its spelling — an
     // equation's, a row, `xs.map((t) => t)`, a list or a record written around a source (`{ type, items }`): Solid's plain
     // value of it, in both builds (`plainOf`)
+    // Honest words, part A (2026-12-01): a local the handler made to be filled (`let v = [...xs]; f(v); xs := v`, what the
+    // guard's own message prints) is its own: given as itself, what it holds of a store put in it as its own copy
+    if (!this.raw.has(e) && this.lent.has(e) && e.k === "id" && (b => b?.kind === "val" && b.letLocal && b.ownInit)(env.lookup(e.name))) { this.lentKind.set(e, "o"); return x; }
     if (!this.raw.has(e) && !this.draftChain(e, env)) { if (this.lent.has(e) && this.mayHold(e, env, 0)) this.lentKind.set(e, e.k === "arr" || e.k === "rec" ? "l" : "e"); return x; }
     if (this.raw.has(e)) return x;
     // a JS fn called with a read of a draft is lent a copy (a change to it would be lost: the call says so in a development
@@ -818,6 +835,15 @@ class Gen {
   /** N5-1: what a method is called on — JavaScript's object (a JS import, a library's result, what a JS fn answered, read
    *  along a path), a value that may be the state's (`mayHold`: a list's or a string's own method, or
    *  an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn). */
+  /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
+   *  (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,
+   *  `xs.toSorted()`, …): a container no one else holds. The crate's `own_container`. */
+  private ownContainer(e: Expr, env: Env): boolean {
+    // (not a pattern's rest, `let { id, ...rest } = row`, which the parser writes `{ ...omit(row, "id") }`)
+    if (e.k === "rec") return !(e.fields.length === 1 && "spread" in e.fields[0] && e.fields[0].spread.k === "omit");
+    if (e.k === "arr") return true;
+    return e.k === "call" && !e.make && e.f.k === "member" && COPYING.includes(e.f.p) && this.receiver(e.f.o, env) === "value";
+  }
   private receiver(o: Expr, env: Env): "js" | "value" | "lang" {
     let r = o; while (r.k === "member" || r.k === "index") r = r.o;
     // only a name or what a call answers can be JavaScript's: a list or a record written out, a literal, an operator's value
@@ -992,7 +1018,7 @@ class Gen {
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}) }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;

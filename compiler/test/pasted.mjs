@@ -295,6 +295,46 @@ if (!process.env.PASTED_ONLY) {
   }
 }
 
+// ---------------------------------------------------------------- the development guard's own printed fix (honest words, part A)
+// The lend guard (09 MO-10i) refuses a JS fn that changes what it was lent and prints the write to make instead,
+// `let v = [...xs]; f(v); xs := v`. Until 2026-12-01 the guard refused that very write in development (the local was
+// a value made from the state, kind "e"), and in production a list of rows came back unchanged. Here the message is
+// taken from the page as the development build throws it, its spelling put in place of the call (`xs` is the
+// argument the call was given, the callee is the message's), and the program run again in both builds.
+if (!process.env.PASTED_ONLY || "guard-fix".includes(process.env.PASTED_ONLY)) {
+  const d = path.join(root, "gen", "guard-fix"); mkdirSync(d, { recursive: true });
+  write(d, "tsconfig.json", (await import("./pasted-cases.mjs")).TSCONFIG_TEXT);
+  write(d, "h.js", "export const pushTo = (xs) => { xs.push(typeof xs[0] === \"string\" ? \"x\" : { n: 9 }); return xs.length }\n");
+  write(d, "h.d.ts", "export declare const pushTo: (xs: any[]) => number;\n");
+  write(d, "h.d.rx", "export fn pushTo(xs: any[]): number\n");
+  write(d, "main.rx", [
+    "import { pushTo } from \"./h.js\"",
+    "export default component App() {",
+    "  source names: string[] := [\"b\", \"a\"]",
+    "  source rows: { n: number }[] := [{ n: 1 }]",
+    "  <div class=\"out\">",
+    "    <button class=\"a\" onClick={() => { pushTo(names) }}>a</button>",
+    "    <button class=\"b\" onClick={() => { pushTo(rows) }}>b</button>",
+    "    <p>{names.join(\",\")} | {rows.map((r) => r.n).join(\",\")}</p>",
+    "  </div>",
+    "}",
+    ""].join("\n"));
+  const steps = [{ click: ".a" }, { click: ".b" }];
+  write(d, "steps.json", JSON.stringify(steps));
+  // the development build, as written: each click is the guard's error; its message, whole, from the page
+  const h = new Runner(d, "main.rx", undefined, { production: false }), msgs = [];
+  try { const page = await h.open(await h.serve()); page.on("pageerror", e => msgs.push(String(e.message ?? e))); await sleep(400); await play(h, page, steps); }
+  catch (e) { msgs.push(`run threw: ${e.message}`); }
+  await h.close().catch(() => {});
+  const fix = msgs.map(m => ({ m, t: ticks(m).find(t => /^let v = .*; \w+\(v\); xs := v$/.test(t)) })).filter(x => x.t);
+  if (check("guard-fix: the development build refuses pushTo(names) and pushTo(rows), and prints the write to make", fix.length === 2, { msgs, problems: h.problems })) {
+    const xs = lines(d);
+    for (const [arg, { t }] of [["names", fix[0]], ["rows", fix[1]]]) { const at = xs.findIndex(l => l.includes(`pushTo(${arg})`)), callee = /; (\w+)\(v\);/.exec(t)[1]; xs[at] = xs[at].replace(`${callee}(${arg})`, t.replaceAll("xs", arg)); }
+    setLines(d, xs);
+    if (accepted("guard-fix", d)) await runs("guard-fix", d, f => /^abb,a,x \| 1,9$/.test(f.split("\n").at(-1)));
+  }
+}
+
 rmSync(root, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

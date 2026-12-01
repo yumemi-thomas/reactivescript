@@ -369,13 +369,29 @@ const cutSaid = new Set<string>();
 /** R10-3 (2026-12-05): a spread argument's items (`f(...xs)`) are each lent as the list is — the compiler's `k*` is the
  *  letter `k` for every argument from the spread's place on. */
 const spreadKinds = (kinds: string, n: number): string => kinds.endsWith("*") ? kinds.slice(0, -2) + kinds[kinds.length - 2].repeat(Math.max(0, n - (kinds.length - 2))) : kinds;
+/** Part A of the honest-words round (2026-12-01): "o", a `let` local the handler made to be filled — a list or a record
+ *  written where it is declared (`let v = [...xs]`, `{ ...st }`) or a list's copy (`xs.slice()`), and never written
+ *  again (the compiler's): what the development guard's message prints, `let v = [...xs]; f(v); xs := v`. It is the
+ *  handler's own, so it is given as itself — what the callee changes of it is what the next write reads — and what it
+ *  holds of a store is put in it, in place, as its own copy (`plainOf`), so a change to a row is the local's too. No
+ *  development check: nothing in it is the state's. A value that is not such a container (a store, a class's
+ *  instance) is lent as "e" is. */
+function ownIn(v: unknown, seen: Map<object, unknown>): boolean {
+  if (v === null || typeof v !== "object" || isStore(v)) return false;
+  if (Array.isArray(v)) { seen.set(v, v); for (let i = 0; i < v.length; i++) { const x = v[i], y = plainOf(x, seen); if (y !== x) v[i] = y; } return true; }
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return false;
+  seen.set(v, v);
+  for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if (!d || !("value" in d) || !d.writable) continue; const y = plainOf(d.value, seen); if (y !== d.value) (v as Record<string, unknown>)[k] = y; }
+  return true;
+}
 function lendArgs(kinds: string, args: unknown[]): [number, Shots][] {
-  const seen = new Map<object, unknown>(), found: [object, string][][] = [];
-  for (let i = 0; i < kinds.length && i < args.length; i++) { const k = kinds[i]; if (k === "s" || k === "e" || k === "l") { const f: [object, string][] = []; args[i] = plainOf(args[i], seen, DEV && k === "l" ? f : undefined); found[i] = f; } }
+  const seen = new Map<object, unknown>(), found: [object, string][][] = [], own: boolean[] = [];
+  for (let i = 0; i < kinds.length && i < args.length; i++) { let k = kinds[i]; if (k === "o") { if (ownIn(args[i], seen)) { own[i] = true; continue; } k = "e"; } if (k === "s" || k === "e" || k === "l") { const f: [object, string][] = []; args[i] = plainOf(args[i], seen, DEV && k === "l" ? f : undefined); found[i] = f; } }
   if (!DEV) return [];
   const shots: [number, Shots][] = [];
   for (let i = 0; i < kinds.length && i < args.length; i++) {
-    if (kinds[i] === "-" || args[i] === null || typeof args[i] !== "object") continue;
+    if (kinds[i] === "-" || own[i] || args[i] === null || typeof args[i] !== "object") continue;
     const s: Shots = { shot: new Map(), cut: false }, budget = { n: LENT_NODES };
     if (kinds[i] === "l") for (const [v, at] of found[i] ?? []) shoot(v, at, s, budget, 0);
     else shoot(args[i], "", s, budget, 0);

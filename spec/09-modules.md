@@ -1764,6 +1764,41 @@ export component Search(props: { start: boolean, q: string }) {
   section: the reviews' four programs, the store's data read raw after
   each change; with `LEND_TOOLS` on eef62e69 its production check fails:
   the data holds `a,x`, the names reversed, three pushes in one row).
+  *The guard's own fix (2026-12-01; the honest-words round, part A) —
+  decided.* The guard's message prints the write to make instead, `let v
+  = [...xs]; f(v); xs := v`, and until this round the guard refused that
+  very program in development: the local `v` was a value made from the
+  state (kind `e`), so what it was lent was read before the call and after
+  and the change `f` was given it to make was the error. In production it
+  worked for a list of primitives only: for a list of rows `f` was lent a
+  list of its own around the rows' plain values, and `xs := v` wrote `v`
+  unchanged. Both emitters now tell a container the handler made to be
+  filled from a value of the state, by where it comes from: a `let` local
+  whose value where it is declared is a list or a record written out
+  (`[...xs]`, `{ ...st }`) or what a list's copying method answers of a
+  value of the language's (`slice`, `concat`, `toSorted`, `toReversed`,
+  `toSpliced`, `filter`, `with`), and which nothing writes again after its
+  `let` — a whole write or a path's, in a statement or a closure's body
+  (`written_again`; a local written again may hold anything, and that one
+  keeps kind `e`). Such a local is lent as itself (kind `o`, in the three
+  runtimes `ownIn`): what it holds of a store is put in it, in place, as
+  its own copy (`plainOf`), and nothing in it is read by the guard — it is
+  the handler's, and what the callee changes of it is what the next write
+  reads. A value that turns out not to be such a container (a store, an
+  instance) is lent as `e` is. *Why not change the message instead:* the
+  other spelling it prints, a `draft` parameter, needs a `.d.rx` row and a
+  write's updater; the copy-and-write-back is the one a person types
+  first, and plain Solid writes it the same way (`const v = [...xs];
+  f(v); setXs(v)`). *Why not reach equations' values too (R13):* a local
+  written out is a container nobody else holds by construction; an
+  equation's array is the memo's, and telling it apart at a call is the
+  question R13 leaves open. `compiler/test/pasted.mjs` (*the development
+  guard's own printed fix*) takes the message from the page as the
+  development build throws it for `pushTo(names)` and `pushTo(rows)`,
+  pastes its spelling in place of each call, and runs the program in both
+  builds (`b,a,x | 1,9`, nothing on the console); on 60e12a5e it fails
+  (development: the guard's error twice, the view unchanged; production:
+  `b,a,x | 1` — the row never came back).
   *Guarantee:* no value `.rx` holds after the callback returns is the
   library's draft or a live part of it, and no `.rx` code names it then.
 - **MO-10k (Confined values).** The rules that keep a value where the checker

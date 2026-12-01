@@ -151,6 +151,9 @@ struct Bind {
     /// N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`js_origin`), until it is
     /// written again
     js_init: bool,
+    /// Honest words, part A (2026-12-01): a `let` local the handler made to be filled — a list or a record written where
+    /// it is declared, or a list's copy (`own_container`) — that nothing writes again: lent as itself ('o')
+    own_init: bool,
     /// N6-2: a JS import its declaration says is no function
     not_fn: bool,
 }
@@ -163,8 +166,25 @@ fn takes_plain(d: &Decl, types: &Types) -> bool {
 fn kids_as_value(d: &Decl, types: &Types) -> bool {
     matches!(d, Decl::Component { props_type, tparams, kids_value, .. } if *kids_value || takes_view(props_type.as_deref(), types, "children", tparams.as_deref()) == Some(false))
 }
+/// Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds.
+const COPYING: [&str; 7] = ["slice", "concat", "toSorted", "toReversed", "toSpliced", "filter", "with"];
+/// Honest words, part A: whether a local is written anywhere in what follows its `let` (a whole write or a path's, in a
+/// statement or a closure's body): a local written again may hold anything.
+fn written_again(ss: &[Stmt], name: &str) -> bool {
+    fn go(n: Node, name: &str) -> bool {
+        if let Node::S(s) = n {
+            if let StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. } = &s.k {
+                if !target.is_ctx() && target.name == name {
+                    return true;
+                }
+            }
+        }
+        children(n, false).into_iter().any(|c| go(c, name))
+    }
+    ss.iter().any(|s| go(Node::S(s), name))
+}
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], field_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, not_fn: false }
+    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], field_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, own_init: false, not_fn: false }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -2272,6 +2292,12 @@ impl<'p> Gen<'p> {
             }
             return Ok(rtc("copy", vec![x]));
         }
+        // Honest words, part A (2026-12-01): a local the handler made to be filled (`let v = [...xs]; f(v); xs := v`, what the
+        // guard's own message prints) is its own: given as itself, what it holds of a store put in it as its own copy
+        if !self.raw.contains(&(e.id())) && self.lent.contains_key(&(e.id())) && matches!(&e.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.kind == Kind::Val && b.let_local && b.own_init)) {
+            self.lent_kind.insert(e.id(), 'o');
+            return Ok(x);
+        }
         // N5-1 (2026-12-01): what JavaScript is lent is decided by where the value comes from, not by its spelling — an
         // equation's, a row, `xs.map((t) => t)`, a list or a record written around a source (`{ type, items }`): Solid's
         // plain value of it, in both builds (`plainOf`)
@@ -2339,6 +2365,19 @@ impl<'p> Gen<'p> {
                 Field::Spread(x) => go(x),
             }),
             _ => true,
+        }
+    }
+    /// Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
+    /// (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,
+    /// `xs.toSorted()`, …): a container no one else holds. `ref/compile/emit.ts`'s `ownContainer`.
+    fn own_container(&self, e: &Expr, env: Env) -> bool {
+        match &e.k {
+            // (not a pattern's rest, `let { id, ...rest } = row`, which the parser writes `{ ...omit(row, "id") }`: what it
+            // holds is the row's, taken apart, not a container written to be filled)
+            ExprKind::Rec(fs) => !matches!(fs.as_slice(), [Field::Spread(x)] if matches!(x.k, ExprKind::Omit { .. })),
+            ExprKind::Arr(_) => true,
+            ExprKind::Call { f, make: false, .. } => matches!(&f.k, ExprKind::Member { o, p, .. } if COPYING.contains(&p.as_str()) && self.receiver(o, env) == Recv::Value),
+            _ => false,
         }
     }
     /// N5-1: what a method is called on — JavaScript's object (a JS import, a library's result, what a JS fn answered,
@@ -2993,6 +3032,7 @@ impl<'p> Gen<'p> {
                     out.push(S::Let(mg(name), Some(x)));
                     let mut b = let_val(mg(name));
                     b.js_init = self.js_origin(e, env, 0);
+                    b.own_init = self.own_container(e, env) && !written_again(&ss[i + 1..], name);
                     self.set(env, name, b);
                 }
                 StmtKind::Expr(e) => {
