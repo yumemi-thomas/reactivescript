@@ -38,6 +38,24 @@ K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
 [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
 The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file.
 
+**After the review: two changes in the runtime** (2026-12-01; the first two items of a design study of these limits).
+No checker changed, so nothing is newly refused or newly accepted.
+
+- **An effect loop the checker cannot see is a named error, not a hung tab** (spec/02 C-3c). R2, R3, R7, R11, R12 and
+  a `handler` written where it is not so were accepted and, in Solid's production build, hung the tab. The runtime now
+  stops an effect whose apply runs 1,000 times in one turn of the page, in both builds, and reports `EFFECT_LOOP
+  [C-3c] src/main.rx:5, effect (n): …` — the module, the line and the inputs, which the compiler passes. Nine review
+  probes: before, 9 of 9 hang production and 1 hangs development with no message; after, 0 hang in either build and
+  all 9 name their effect. The run is still a mistake, now a reported one: the checkers still accept these programs.
+  Cost: nothing measurable per apply (331 → 333 ns in a hot effect), 1.8 µs for each turn of the page in which an
+  effect applies.
+- **What a JavaScript function is lent is a copy of its own** (spec/09 MO-10i, *Lending, step 1*). In production a
+  helper's change in place landed in the store's data, unseen by the view (R10). It lands in the helper's copy now;
+  R10 is closed, and R5's second half with it. Where nothing tracks the call the store is no longer walked: a
+  handler's lend costs about half of what it did (1,000 / 10,000 / 50,000 rows, production Chromium: 0.77 → 0.40, 8.8
+  → 4.3, 46.8 → 25.1 ms a call), and an equation over a JavaScript function about a quarter more (0.70 → 0.85, 8.0 →
+  9.8, 43.0 → 55.7 ms). R13 stays open.
+
 **What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
 way.
 
@@ -50,16 +68,28 @@ way.
   printed fix pasted and compiled (0 failing).
 - `compiler/test/pasted.mjs`: every code that prints a spelling has a case pasted as printed and run, or is listed open
   with why.
-- `compiler/test/lending.mjs`: every way a value reaches JavaScript, in both builds.
+- `compiler/test/lending.mjs`: every way a value reaches JavaScript, in both builds; and that a helper's change in
+  place stays the helper's (R10: the store's data read raw after it).
+- `compiler/test/loops.mjs`: the nine effect loops the checkers accept, each reporting `EFFECT_LOOP` and leaving the
+  page answering in both builds, beside a timer's countdown, a popover that converges and a burst that is no loop.
 - `ref/syntax/run.mjs`: the forms of 147 packages' documentation, each read or refused with the `.rx` spelling (0 bare
   PARSE).
 - `bench/drafts-complete.mjs`: every export has a row or a reason (66 recorded, which cannot grow).
 - `bench/run.mjs --check --strict`: the benchmark's card, held.
 
-After the final round, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs, 0 newly refused and
+After the final round (eef62e69): spellings 4,739 programs, 0 failed; census 1,867 programs, 0 newly refused and
 0 newly accepted against d97e90e4; `ref/crate.ts` agrees in all 9 modes; corpus 7,868 trials, 0 failed; pasted 284
 passed, 0 failed; lending 101 passed; `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare PARSE;
 drafts-complete 66, as recorded; the bench card as above; `scripts/ci` 65 steps passed.
+
+After the two run-time changes, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs (2,104 with
+the benchmark's), 0 newly refused, 0 newly accepted and 0 other changes against eef62e69; `ref/crate.ts` agrees in
+all 9 modes; corpus 7,868 trials, 0 failed; pasted 284 passed, 0 failed; lending 104 passed (the three more are
+R10's, and its production one fails on eef62e69's runtime); loops 76 passed (on eef62e69's runtime 40 of its 58
+checks fail); `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare PARSE; drafts-complete 66, as recorded;
+the bench card unchanged (48/48, 198/198, 310/310, 268/270, 14/14, 428 words); the 8 apps of re-check 11 and the 13
+of review 7 show the same frames and console as on eef62e69 in both builds; `scripts/ci` 66 steps passed (the one
+more is `loops`).
 
 ## Why
 
@@ -108,8 +138,13 @@ development build adds two of its own beside Solid's: a keyed list given two
 rows with one key that a run computed is named on the console (`DUPLICATE_KEY`'s
 data half, [spec/06](spec/06-stores.md) ST-4d), and a value lent to a
 JavaScript function refuses to be changed (MO-10i); a production build has
-neither. A JavaScript component's callbacks are the library's to call, and
-Solid's own run-time checks are the backstop there. A `.rx`
+neither. Two things the runtime does are in both builds, because what they
+keep from happening was production's: an effect whose apply runs 1,000 times
+before the page gets a turn — a loop the checker cannot see — is stopped and
+named (`EFFECT_LOOP`, [spec/02](spec/02-core.md) C-3c), and what a JavaScript
+function is lent is a copy of its own (MO-10i). A JavaScript component's
+callbacks are the library's to call, and Solid's own run-time checks are the
+backstop there. A `.rx`
 program compiles to ordinary Solid 2.0 code over a small runtime of Solid's
 own primitives ([spec/11](spec/11-compiler.md)). In three places a rule is
 kept by construction instead of by refusal, and there the compiled code does

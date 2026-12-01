@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+**After the review: an effect loop is a named error, not a hung tab; what JavaScript is lent is a copy of its own**
+(spec/02 C-3c; 09 MO-10i *Lending, step 1*; 08 CN-3b; 11 CP-4b; spec/archive/known-limits-2026-11-29.md)
+
+- **New: the effect-run breaker, in both builds (`EFFECT_LOOP`).** An effect whose apply changes its own input through
+  something C-3 cannot see — a handler prop, the view's own handler behind a `click()` or a `togglePopover()`, another
+  module's action, a setter JavaScript made, a query client, a dispatch in a helper, a callback a microtask delivers —
+  hung the tab in Solid's production build (and its development build too, where the loop went through a microtask).
+  The runtime now counts each effect's runs in a turn of the page: at 1,000 the effect is not applied again in that
+  turn, is owed one run in the next, and is stopped if that loops again. It reports `EFFECT_LOOP [C-3c] src/main.rx:5,
+  effect (n): …` on the page's `error` event — the module, the line and the inputs, which the compiler now gives the
+  runtime (`__rt.effect`'s fourth argument, both emitters). The nine probes of the reviews (known limits R2, R3, R7,
+  R11, R12, a false `handler`): before, 9 of 9 hang production; after, 0 hang in either build and each names its
+  effect. `createApp({ effectLoopLimit })` sets the count. The checkers are unchanged: the program is still accepted,
+  and the loop is still a mistake — a reported one. `compiler/test/loops.mjs` (in `scripts/ci`), `runtime/test.mjs`.
+- **Changed: a JS fn is handed a copy of what it is lent** (lending, step 1). It was handed Solid's `deep(store)`,
+  which is the store's own objects where nothing was written since: in production a helper's change in place landed
+  in the store's data, unseen by the view, and was sent by the next save (known limit R10, now closed, and R5's second
+  half with it). Where nothing tracks the call (a handler, an action, an effect's apply) the value is now
+  `snapshot(store)` — no subscribing walk — and in every case the callee gets a copy. A handler's lend costs about
+  half of what it did (1,000 / 10,000 / 50,000 rows, production Chromium: 0.77 → 0.40, 8.8 → 4.3, 46.8 → 25.1 ms a call); an equation over a JS fn costs about a quarter more
+  (0.70 → 0.85, 8.0 → 9.8, 43.0 → 55.7 ms a computation: the copy on top of the walk it needs). A development build's error on such a change is as it was.
+  **Behaviour change:** a row a helper answers as it was given, written to a second path (`st.cur :=
+  same(st.rows[0])`), is a row of its own, in both builds; it was the store's own row — one object under two paths —
+  only where that row had never been written. `compiler/test/lending.mjs`.
+- **Known limits:** R2, R3, R7, R11, R12 and R8's remainder now say the named error in place of "the tab hangs", and
+  what is still wrong; R10 closed; R5's stale second half corrected; R13 still open, with its production form said.
+
 **Re-check 11, the final round: two cheap fixes, the rest known limits** (spec/06 ST-1; 09 MO-8t;
 spec/archive/known-limits-2026-11-29.md)
 
