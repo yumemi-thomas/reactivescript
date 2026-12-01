@@ -22,6 +22,14 @@ const app = createApp({ root: document.getElementById("app") });
 app.mount(main(app));
 ```
 
+An effect whose apply changes what the effect reads — through a handler prop, another module's action, a setter
+JavaScript made, a callback a microtask delivers: the loops the checker cannot see — would run for ever before the page
+got a turn. The runtime counts (spec/02 C-3c), in a development build and in a production build: at 1,000 runs in one
+turn of the page the effect is not run again in that turn, and an `Error` whose `code` is `"EFFECT_LOOP"` is reported
+on the page's `error` event (`reportError`: the console, and what listens for uncaught errors), naming the effect's
+module, line and inputs. `createApp({ root, effectLoopLimit: 10000 })` sets another count (`Infinity`: none), for a
+program that does deliver more changes than that in one turn. The server build takes the option and applies no effect.
+
 On the server, an app is a request (spec/10 SV-4): pass it, so a library that
 locates a render by Solid's request event (`@solidjs/router` reads the page's
 URL from it) sees the request being served:

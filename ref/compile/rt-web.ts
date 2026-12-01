@@ -6,6 +6,7 @@ import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
 import { leaves, plainAt } from "./leaves.ts";
+import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { Portal as WebPortal, assign, effect as webEffect, readShallow } from "@solidjs/web";
 import { getObserver, DEV } from "solid-js";
 import {
@@ -479,7 +480,12 @@ export function slot<T>(make: () => T): T {
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
-function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean }) {
+/** C-3c: where the breaker says its error — the page's `error` event, as an uncaught error is reported (what an app's
+ *  error monitoring listens to, and the console). Nothing is thrown: a throw in Solid's effect phase is the effect's own
+ *  failure, a boundary's to show, and the run that was not made has none. */
+const loopSaid = (e: Error): void => { if (typeof reportError === "function") reportError(e); else console.error(e); };
+function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; /** C-3c: how many times one effect's apply may run in one turn of the page (1000) */ effectLoopLimit?: number }) {
+  loopLimit(opts?.effectLoopLimit);
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
   const resetOf = new WeakMap<Acc, () => void>();                           // ST-5: a question source's write, dropped by its own `refresh` (AC-4)
@@ -654,14 +660,18 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     kept,
     firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
     /** `effect (…) { … }`: compute, then apply; fires on a differing value (EF-2); an input that failed doesn't fire it (EF-2a: the failure shows where it's read), and the next answer does; a store enters whole, as a snapshot. */
-    effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown) {
+    effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown, at?: EffectPlace) {
       let last: unknown[] | null = null, node: ReturnType<typeof getOwner> = null, cleanup: (() => void) | undefined;
       // EF-5: the cleanup runs before the next run of the block and when the region ends. Solid calls what the last
       // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
       const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
       const ended = () => { if (!node || isDisposed(node)) undo(); };
+      const run = (vals: unknown[]) => { last = vals; undo(); const r = apply(vals); cleanup = typeof r === "function" ? r as () => void : undefined; };
+      // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
+      // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
+      const stop = breaker(loopLimit(opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);
       createEffect((() => { node = getOwner(); return inputs().map(v => inputWhole(v)); }) as any, { effect: (vals: unknown[]) => {
-        if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { last = vals; undo(); const r = apply(vals); cleanup = typeof r === "function" ? r as () => void : undefined; }
+        if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { if (stop(vals, last)) last = vals; else run(vals); }
         return cleanup && ended;
       }, error: () => { last = null; } } as any);
     },
@@ -868,7 +878,7 @@ const pageApp = (): App => page ?? (madeForJs = { root: null }, page = makeApp(m
  *  importer (a `.tsx` host that used an `.rx` package before the program started), the program's app is that one, so
  *  the two share every module. A second `createApp` is a second app, with instances of its own (09 MO-1b). */
 export function createApp(opts: AppOpts): App {
-  if (page && madeForJs) { Object.assign(madeForJs, opts); madeForJs = null; page.root = opts?.root; return page; }
+  if (page && madeForJs) { loopLimit(opts?.effectLoopLimit); Object.assign(madeForJs, opts); madeForJs = null; page.root = opts?.root; return page; }
   const app = makeApp(opts);
   page ??= app;
   return app;

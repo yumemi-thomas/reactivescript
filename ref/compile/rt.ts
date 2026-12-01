@@ -8,6 +8,7 @@ import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
 import { leaves, plainAt } from "./leaves.ts";
+import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { getObserver } from "@solidjs/signals";
 import { Show, For, Loading, Errored, DEV } from "solid-js";
 import {
@@ -444,7 +445,10 @@ function slot<T>(make: () => T): T {
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
-export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown> } = {}) {
+export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>; /** C-3c: how many times one effect's apply may run in one turn (1000) */ effectLoopLimit?: number } = {}) {
+  loopLimit(opts.effectLoopLimit);
+  /** C-3c: where the breaker says its error — the app's (`asyncError`: a runner fails the row with it), as an action's is. */
+  const loopSaid = (e: Error): void => { app.asyncError = e; };
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
   const resetOf = new WeakMap<Acc, () => void>();                           // ST-5: a question source's write, dropped by its own `refresh` (AC-4)
@@ -606,14 +610,18 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     kept,
     firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
     /** `effect (…) { … }`: compute, then apply; fires on a differing value (EF-2); an input that failed doesn't fire it (EF-2a: the failure shows where it's read), and the next answer does; a store enters whole, as a snapshot. */
-    effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown) {
+    effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown, at?: EffectPlace) {
       let last: unknown[] | null = null, node: ReturnType<typeof getOwner> = null, cleanup: (() => void) | undefined;
       // EF-5: the cleanup runs before the next run of the block and when the region ends. Solid calls what the last
       // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
       const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
       const ended = () => { if (!node || isDisposed(node)) undo(); };
+      const run = (vals: unknown[]) => { last = vals; undo(); const r = apply(vals); cleanup = typeof r === "function" ? r as () => void : undefined; };
+      // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
+      // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
+      const stop = breaker(loopLimit(opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);
       createEffect((() => { node = getOwner(); return inputs().map(v => inputWhole(v)); }) as any, { effect: (vals: unknown[]) => {
-        if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { last = vals; undo(); const r = apply(vals); cleanup = typeof r === "function" ? r as () => void : undefined; }
+        if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { if (stop(vals, last)) last = vals; else run(vals); }
         return cleanup && ended;
       }, error: () => { last = null; } } as any);
     },

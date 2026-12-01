@@ -1225,6 +1225,116 @@ Function application `f(e…)` covers both language functions and FFI imports;
   passes through an action of that module, not followed above) or through
   a prop (a child's effect reads `props.x`, which the checker does not
   trace to the parent's source). (S-check-2.)
+- **C-3c (The run's breaker) — 2026-12-01.** Where C-3 ends, the run is
+  counted. C-3 and C-3b refuse the loops a module's text shows. An apply
+  that changes its own input through what the text does not show — a
+  handler prop, the view's own handler run by a call that dispatches,
+  another module's action, a setter JavaScript made, an event dispatched
+  inside a helper, a callback a microtask delivers behind a word that says
+  "later" — is accepted, and loops when it runs
+  (`spec/archive/known-limits-2026-11-29.md`: R2, R3, R7, R11, R12, and a
+  `handler` written where it is not so). Solid's development build stops a
+  synchronous one after 100,000 flushes ("Potential Infinite Loop
+  Detected"); its production build does not, and neither sees one that
+  passes through a microtask: the tab hung, in production always and in
+  development where the loop was a microtask's, with nothing said. So the
+  runtime counts each effect's runs, in both builds. An effect whose apply
+  has run 1,000 times in one turn of the page is not applied again in that
+  turn — the run is not made, so what it would write is not written, and
+  the loop rests — and an error is reported, `EFFECT_LOOP` (bin R), that
+  names the effect by its module, its line and its inputs as written, and
+  the inputs it was about to run for: `EFFECT_LOOP [C-3c] src/main.rx:5,
+  effect (n): its apply ran 1000 times before the page got a turn, and was
+  about to run again, for n (999 → 1000). …`. The compiler gives the runtime
+  each effect's place (11 CP-4b: the module as a declaration is named, 10
+  SV-5a, so no machine's path; the line of `effect`; each input as the
+  checkers' messages print an expression).
+  *What was decided, and why.*
+  - *A turn is a task of the event loop.* The runtime posts itself a
+    message where the first apply of a turn runs, and the turn is over
+    when it is delivered: a `MessageChannel`'s message and not a timer,
+    which browsers clamp to 4 ms once nested and hold back to a second in
+    a hidden tab — a turn that long would count separate tasks as one.
+    Microtasks do not end a turn, which is the point: a loop through a
+    promise's reaction is inside one.
+  - *The run is not made; nothing is thrown.* A throw in Solid's effect
+    phase is the effect's own failure — a boundary's to show, or the
+    system's halt — and what ends a loop is the write that is not made.
+    The inputs of the run that was not made are kept as the last received
+    (EF-2), so an equal value after it fires nothing.
+  - *One run more, in the next turn,* with what the inputs are then. An
+    effect that was only busy — more changes in one turn than the limit,
+    none of them its own: a JavaScript callback delivering 5,000 rows each
+    in a microtask of its own — ends on its last value and goes on as
+    before. One that meets the limit again in that turn feeds itself: it
+    says so (`…ran 1000 times again in the turn after it was stopped … it
+    feeds itself, and is not run again while its component lives`) and is
+    not applied again until its component is made again. A loop is so
+    stopped after 2,000 runs, a few milliseconds.
+  - *An error, the first time too.* The busy effect's runs between the
+    limit and its last value were not made: an apply that sends or logs
+    each value has lost those. That is said as an error and not as advice.
+  - *The limit is 1,000.* In `.rx` an action's writes are one change and a
+    handler's are one flush, so one effect applied 1,000 times in one turn
+    needs 1,000 separate flushes — JavaScript calling back in a microtask
+    each time. It is met in a millisecond or two, long before Solid's own
+    count, so the error that names the effect is the one shown.
+    `createApp({ effectLoopLimit: n })` sets another (`Infinity`: none),
+    for the program that does deliver more than that on purpose.
+  - *Both builds, one behaviour.* The hang was production's, so the breaker
+    is not a development check (CN-3b is amended). A development build
+    says what each input that moved went from and to; a production build
+    names the inputs only — an error goes where errors are collected, and
+    an input's value is the user's data.
+  - *Where it is said.* In the browser, the page's `error` event
+    (`reportError`): the console, and whatever listens for uncaught errors
+    — an app's error monitoring hears a loop in production. The error is
+    an `Error` whose `code` is `"EFFECT_LOOP"` and whose `effect` is the
+    place. The string-rendering runtime the scenarios run on (`rt.ts`)
+    gives it to its app's error, where a runner reads it.
+  - *The server.* No apply runs there (10 SV-2), so there is no run to
+    count: `effect` takes the place and does nothing with it, and
+    `createApp` takes `effectLoopLimit` so that one set of options serves
+    both sides.
+  - *Not a static check's stand-in (CN-3b).* C-3 and C-3b refuse what they
+    refused, and nothing they refuse is left to the run. The breaker is
+    where the static rule ends, as lending's check is (09 MO-10i).
+  *What is still wrong.* The run is still a mistake — now a reported one.
+  The page answers, and the state it is left with is that of 2,000 runs
+  (a counter at 2000), not a value the program meant; the effect is
+  stopped. The fix is the one C-3 names: an equation, or the write moved
+  to the event. *Not covered:* an effect that is a library's own
+  (`createEffect` in JavaScript: Solid's, as before); a loop that passes
+  through a timer or another later task (the page gets its turns: a clock,
+  which C-3 accepts by design, not a hang); a loop in a server render
+  (none can be written: no apply runs).
+  *Measured* (2026-12-01, Chromium, bench/harness.mjs's Runner; the nine
+  programs of `compiler/test/loops.mjs`, which are the reviews' probes).
+  Before (eef62e69): production, 8 of 9 never reach "load" in 30 s and the
+  ninth's click never returns; development, 8 stop at Solid's count with
+  the view at 99998 and one hangs with no message. After, both builds: all
+  9 open (150–310 ms), rest at 2000 and report the two errors; a countdown
+  on a timer and a popover that converges are unchanged, an effect run
+  exactly 1,000 times in a turn says nothing, and one run 5,000 times in a
+  turn is told once and ends on its last value. *Cost, measured* (2026-12-01, Chromium, Solid's
+  production build, eef62e69 against this, three takes a side run by
+  turns, 1-minute load 10–25; a hot effect, `effect (n) { tick($0) }`,
+  its input written and flushed by a JavaScript helper). What each apply
+  pays is a compare and an increment: 1,000 applies in a turn, 300 turns —
+  331 ns an apply before (322–332 over the takes), 333 ns after (319–341):
+  no difference the takes can tell apart. What a turn pays is the message:
+  one apply a turn, 20,000 turns — 6.2 µs a turn before (6.0–6.3), 8.1 µs
+  after (8.0–8.1): 1.8 µs for each turn of the page in which some effect
+  applies, whatever the number of effects. On the benchmark's runtime
+  tasks, counted with the runtime instrumented (an uncached run of
+  `bench/run.mjs --tasks-only`; 8 of its 39 tasks have an effect): 34
+  applies in 25 turns over 11 pages — some 45 µs in all, below anything
+  the run resolves; its card is the recorded one. The browser build is
+  4.7 kB larger as built (1.3 kB gzipped, with lending's copy), the
+  server's 1.7 kB (the option's check).
+  `compiler/test/loops.mjs` holds it (`LOOP_TOOLS=<checkout>`: its positive
+  control, on eef62e69 40 of its 58 checks fail: every loop's, and the
+  burst's count).
 - **C-3a (State is not derived through an apply) — 2026-11-22.** An apply
   block's own statement that writes a source declared in the effect's own
   block, with a value or a path computed from reactive values, is advice

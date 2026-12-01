@@ -923,6 +923,60 @@ export default component App() {
 }
 ```
 
+### EFFECT_LOOP
+
+Reported by the runtime as the program runs, in a development build and in a production build; not by a checker
+(C-3c). An effect whose apply changes what the effect reads runs again from its own change. Where the module's text
+shows it, that is `EFFECT_WRITES_OWN_SOURCE`, above, and nothing runs. Where it does not — the write is in a handler
+the effect calls through a prop, in the view's own handler that a `click()` or a `togglePopover()` runs at once, in
+another module's action, in a setter JavaScript made (a signal pair, a query client's `setQueryData`), behind an event
+a helper dispatches, or in a callback a library delivers in a microtask — the program is accepted, and loops when it
+runs. The runtime counts: an effect whose apply has run 1,000 times before the page got a turn is not run again in
+that turn, and says so on the page's `error` event (the console, and whatever listens for uncaught errors):
+
+```text
+EFFECT_LOOP [C-3c] src/main.rx:5, effect (n): its apply ran 1000 times before the page got a turn, and was about to
+run again, for n (999 → 1000). It is not run again in this turn, and runs once more in the next with what its inputs
+are then. An apply must not change what its effect reads, itself or through what it calls — …
+```
+
+It names the module, the line and the inputs of the effect as written; a development build also says what the input
+went from and to. The effect is owed one run in the next turn. If that run loops again, a second error says the effect
+feeds itself, and it is not run again while its component lives: the page answers, and what it shows is where the loop
+was stopped (a counter at 2000), not a value the program meant. The loop is still the mistake. Fix it as C-3 says:
+derive the value with an equation, or write it from the event that changes the input — a child calls `onChange` from
+its own handler, not from an effect on the prop; a query's derived value is an equation over it, or its `select`.
+
+An effect that is only busy can meet the same count: one that writes nothing it reads, run more than 1,000 times in
+one turn because JavaScript delivered that many changes each in a microtask of its own. It is told once, the runs
+past the limit are not made, and the run in the next turn is for its last value; it goes on as before. If the program
+means that, give its changes to the source in one write, or raise the count where the app is made:
+`createApp({ root, effectLoopLimit: 10000 })` (`Infinity`: no limit).
+
+The program below is accepted by both checkers, and is stopped when it runs: the child's effect on its prop calls the
+handler prop that writes the parent's source the prop reads.
+
+```text
+component Clamp(props: { value: number; onChange: (v: number) => void }) {
+  effect (props.value) { props.onChange($0 + 1) }
+  <span>{props.value}</span>
+}
+export default component App() {
+  source n := 0
+  <Clamp value={n} onChange={(v: number) => { n := v }} />
+}
+```
+
+```rx after
+component Clamp(props: { value: number; onChange: (v: number) => void }) {
+  <button onClick={() => { props.onChange(props.value + 1) }}>{props.value}</button>
+}
+export default component App() {
+  source n := 0
+  <Clamp value={n} onChange={(v: number) => { n := v }} />
+}
+```
+
 ### EFFECT_RELAY_TEAR
 
 State computed from other state is an equation, not a source an effect keeps in step (C-3a). An effect's block that

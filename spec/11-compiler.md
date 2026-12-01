@@ -174,7 +174,7 @@ record argued each way; this is the decision.
   | `clientQuestion(opts)` | an awaited call into `client` JS (SV-7b) | the `ssrSource: "client"` option |
   | `awaited(v)` | `await e` — the flight the memo returns or the action yields | identity on a promise |
   | `hoisted(name, get)`, `reg(name, entry)` after it | an equation's hoisted awaits, which `refresh` re-asks with it: claimed by its accessor | — |
-  | `effect(n, inputs, apply)` | `effect (…) { … }` (EF, E-12) | `createEffect(compute, { effect, error })` |
+  | `effect(n, inputs, apply, at)` | `effect (…) { … }` (EF, E-12). `at` (since 2026-12-01, 02 C-3c): the effect's place, a list of strings — `"<module>:<line>"`, the module as a declaration is named (10 SV-5a: its path from its package), then each input as written (`["src/main.rx:5", "n", "props.value"]`) — which the runtime's breaker names in `EFFECT_LOOP`; code compiled before it passes none, and is named by its apply's text | `createEffect(compute, { effect, error })` |
   | `action(gen)` | `action f(…) { … }` (AC-1, AC-7); an inferred action, `(ps) => action(function* () { … })()` (AC-1b) | `action` over a generator |
   | `refresh(name, get)`, `affects(get)`, `until(p)` | AC-4, AC-5, AC-6 | `refresh`, `affects`, `until` (`until`: client build only) |
   | `snapshot(get)` | an imperative read (H-10, R-f-7) | `untrack` |

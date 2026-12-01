@@ -92,5 +92,28 @@ for (const f of readdirSync(dir).filter(f => f.endsWith(".md") && f !== "TEMPLAT
   console.log(`${ok ? (skipped ? "SKIP" : "PASS") : "FAIL"} ${sc.name}`); for (const l of lines) console.log(l);
   if (!ok) fail++; else if (skipped) skip++; else pass++;
 }
-console.log(`\n${pass} pass, ${fail} fail, ${skip} skip; ${divergent} recorded divergence(s) (compiled → ${SOLID})`);
-process.exit(fail ? 1 : 0);
+// 02 C-3c: the effect-run breaker on this runtime (rt.ts: what the scenarios above ran on), as rt-web.ts has it
+// (compiler/test/loops.mjs, runtime/test.mjs). No scenario can hold it: a loop has no last frame, and the interpreter
+// has no breaker. An effect whose apply writes its own input — through Solid's setter, as a setter JavaScript made does
+// (known limit R7) — is applied the limit's times, once more in the next turn and the limit's times again, then stopped;
+// each stop is the app's error (`asyncError`, what fails a scenario's row), naming the effect as the compiler gave it.
+let unitFail = 0;
+if (!filter) {
+  const { createRoot, createSignal } = await import("@solidjs/signals");
+  const turn = () => new Promise(r => setTimeout(r, 15));
+  const app = createApp({ effectLoopLimit: 50 }); const [n, setN] = createSignal(0); let runs = 0;
+  const dispose = createRoot((d: () => void) => { app.effect(1, () => [n()], (p: unknown[]) => { runs++; setN((p[0] as number) + 1); }, ["shop/src/main.rx:7", "count"]); return d; });
+  flush(); const first = app.asyncError as (Error & { code?: string; effect?: string }) | null, at1 = runs; app.asyncError = null;
+  await turn(); await turn(); const second = app.asyncError as (Error & { code?: string }) | null; app.asyncError = null;
+  setN(1000); flush(); await turn();
+  const ok = at1 === 50 && first?.code === "EFFECT_LOOP" && first.effect === "shop/src/main.rx:7" && /^EFFECT_LOOP \[C-3c\] shop\/src\/main\.rx:7, effect \(count\): its apply ran 50 times before the page got a turn/.test(first.message)
+    && runs === 100 && second?.code === "EFFECT_LOOP" && /it feeds itself, and is not run again while its component lives/.test(second.message) && app.asyncError === null;
+  console.log(`${ok ? "PASS" : "FAIL"} C-3c: the effect-run breaker (rt.ts)`);
+  console.log(`  ${ok ? "✓" : "✗"} an effect that writes its own input: ${at1} runs, stopped and named; ${runs} after the run it was owed looped again; not run after that${ok ? "" : ` — ${JSON.stringify({ first: first?.message?.slice(0, 200), second: second?.message?.slice(0, 200), later: (app.asyncError as Error | null)?.message?.slice(0, 120) })}`}`);
+  if (!ok) unitFail++;
+  dispose();
+  let refused = false; try { createApp({ effectLoopLimit: 0 }); } catch (e) { refused = /effectLoopLimit/.test((e as Error).message); }
+  console.log(`  ${refused ? "✓" : "✗"} createApp({ effectLoopLimit: 0 }) is refused`); if (!refused) unitFail++;
+}
+console.log(`\n${pass} pass, ${fail} fail, ${skip} skip; ${divergent} recorded divergence(s) (compiled → ${SOLID})${unitFail ? `; ${unitFail} unit check(s) failed` : ""}`);
+process.exit(fail || unitFail ? 1 : 0);

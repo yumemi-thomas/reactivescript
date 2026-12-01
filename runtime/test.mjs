@@ -430,5 +430,48 @@ console.log(JSON.stringify(out));`;
     const o = JSON.parse(execFileSync(process.execPath, ["--conditions=browser", "--input-type=module", "-e", leaf], { cwd: tmp }).toString().trim());
     check("an instance of a class in a field of a record source is a value: read by its own methods, replaced whole, no path written into it (06 ST-1)", o.read === 100 && o.same === true && o.after === 150 && o.written === 7 && /a path write to an atomic value/.test(o.path), JSON.stringify(o));
   }
+  // 02 C-3c (2026-12-01): the effect-run breaker, on the package as it is built. An effect whose apply writes its own
+  // input — here through Solid's own setter, as a setter JavaScript made does (known limit R7) — is not applied past the
+  // limit in one turn of the page, is owed one run in the next, and is stopped where that loops again: twice the limit's
+  // runs in all, and two errors on the page's `error` event (`reportError`), naming the effect as the compiler gave it.
+  // An effect compiled before the compiler gave its place is named by its apply's text. `createApp({ effectLoopLimit })`
+  // sets the limit; the server's build takes the option and the place, and applies nothing (10 SV-2).
+  const loop = `import { createRoot, createSignal } from "solid-js";
+import { createApp } from "@reactivescript/runtime";
+const said = []; globalThis.reportError = e => said.push({ code: e.code, effect: e.effect, message: e.message });
+const turn = () => new Promise(r => setTimeout(r, 15));
+const out = {};
+for (const [key, opts, at] of [["named", { effectLoopLimit: 50 }, ["shop/src/main.rx:7", "count", "props.step"]], ["unnamed", { effectLoopLimit: 20 }, undefined], ["default", {}, ["main.rx:1", "count"]]]) {
+  const app = createApp({ root: null, ...opts }); const [n, setN] = createSignal(0); let runs = 0; said.length = 0;
+  const dispose = createRoot(d => { app.effect(at ? at.length - 1 : 1, () => at && at.length > 2 ? [n(), 1] : [n()], p => { runs++; setN(p[0] + 1); }, at); return d; });
+  await turn(); await turn(); await turn();
+  out[key] = { runs, n: n(), said: said.map(e => ({ ...e })) };
+  dispose();
+}
+// a busy effect: more changes in one turn than the limit, none of them its own
+{ const app = createApp({ root: null, effectLoopLimit: 30 }); const [n, setN] = createSignal(0); const seen = []; said.length = 0;
+  createRoot(() => { app.effect(1, () => [n()], p => { seen.push(p[0]); }, ["main.rx:2", "n"]); });
+  await turn(); let p = Promise.resolve(); for (let i = 1; i <= 100; i++) p = p.then(() => { setN(i); });
+  await turn(); await turn();
+  out.busy = { runs: seen.length, last: seen.at(-1), said: said.map(e => e.message) }; }
+for (const bad of [0, -1, "many", NaN]) { try { createApp({ root: null, effectLoopLimit: bad }); out.bad = (out.bad ?? "") + "accepted "; } catch (e) { out.bad = (out.bad ?? "") + (/effectLoopLimit/.test(e.message) ? "refused " : "threw "); } }
+createApp({ root: null, effectLoopLimit: Infinity });
+console.log(JSON.stringify(out));`;
+  for (const [conds, dev] of [[["browser", "development"], true], [["browser"], false]]) {
+    const r = spawnSync(process.execPath, [...conds.map(c => "--conditions=" + c), "--input-type=module", "-e", loop], { cwd: tmp, encoding: "utf8" });
+    let o; try { o = JSON.parse(r.stdout.trim()); } catch { o = null; }
+    const j = JSON.stringify, build = dev ? "development" : "production";
+    const two = (x, place) => x?.said.length === 2 && x.said.every(e => e.code === "EFFECT_LOOP" && e.message.startsWith(`EFFECT_LOOP [C-3c] ${place}: `)) && /times before the page got a turn/.test(x.said[0].message) && /it feeds itself, and is not run again while its component lives/.test(x.said[1].message);
+    check(`C-3c (${build}): an effect that writes its own input runs the limit's times, once more in the next turn, the limit's times again, and is stopped — two errors that name it`, !!o && o.named.runs === 100 && o.named.n === 100 && two(o.named, "shop/src/main.rx:7, effect (count, props.step)") && o.named.said[0].effect === "shop/src/main.rx:7", o ? j(o.named).slice(0, 700) : r.stderr.slice(0, 700));
+    check(`C-3c (${build}): ${dev ? "the input that moved is said with what it went from and to" : "the input that moved is named, and its value is not said"}`, !!o && (dev ? /for count \(49 → 50\)\./.test(o.named.said[0].message) : /for count\. /.test(o.named.said[0].message) && !/→/.test(o.named.said[0].message)), o ? o.named.said[0]?.message.slice(0, 300) : "");
+    check(`C-3c (${build}): an effect compiled without its place is named by its apply's text; the limit is 1000 where none is given`, !!o && o.unnamed.runs === 40 && two(o.unnamed, "an effect compiled without its place (its apply: p => { runs++; setN(p[0] + 1); })") && o.default.runs === 2000 && two(o.default, "main.rx:1, effect (count)"), o ? j([o.unnamed, o.default.runs]).slice(0, 700) : "");
+    check(`C-3c (${build}): an effect that is only busy is told once, and ends on its last value`, !!o && o.busy.runs === 32 && o.busy.last === 100 && o.busy.said.length === 1 && /runs once more in the next/.test(o.busy.said[0]), o ? j(o.busy).slice(0, 500) : "");
+    check(`C-3c (${build}): createApp({ effectLoopLimit }) is a number of 1 or more, or Infinity`, !!o && o.bad === "refused refused refused refused ", o ? o.bad : "");
+  }
+  {
+    const server = `import { createRoot } from "solid-js";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp({ effectLoopLimit: 5 }); let runs = 0;\ncreateRoot(() => { app.effect(1, () => [1], () => { runs++; }, ["main.rx:1", "n"]); });\nawait new Promise(r => setTimeout(r, 10));\nlet bad = "accepted"; try { createApp({ effectLoopLimit: 0 }); } catch (e) { bad = /effectLoopLimit/.test(e.message) ? "refused" : "threw"; }\nconsole.log(JSON.stringify({ runs, bad }));`;
+    const r = spawnSync(process.execPath, ["--conditions=node", "--input-type=module", "-e", server], { cwd: tmp, encoding: "utf8" });
+    check("C-3c (the server's build): effect takes the place and applies nothing; the option is taken, and refused where it is no count", r.stdout.trim() === '{"runs":0,"bad":"refused"}', (r.stdout + r.stderr).slice(0, 400));
+  }
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 process.exit(fail ? 1 : 0);

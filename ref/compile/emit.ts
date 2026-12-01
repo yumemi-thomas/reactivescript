@@ -12,7 +12,7 @@ import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
 import { inferredAction } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
-import { unwrapServer, litKey } from "../src/check.ts";
+import { unwrapServer, litKey, show } from "../src/check.ts";
 import { scopeFacts } from "../src/scope.ts";
 /** MO-10i (2026-12-01, the sixth review's N6-2): a list's own methods that call a function they are given with the list's
  *  rows (JavaScript's closed list): a JavaScript function given there is lent the rows (`__rt.lendEach`). */
@@ -363,7 +363,10 @@ class Gen {
     for (const d of decls) if (d.k === "effect") {
       const inner = new Env(env);
       out.push(...this.hoistAll(d.inputs, env, pad));
-      out.push(`${pad}__rt.effect(${d.inputs.length}, () => [${d.inputs.map(i => this.expr(i, env, { imp: false })).join(", ")}], ($p) => __rt.untrack(() => {\n${this.stmts(d.body, inner, { imp: true, effect: true }, ind + 1, true)}\n${pad}}));   // SC-2: the apply reads σ, untracked`);
+      // C-3c: the effect's place, for the runtime's breaker to name — its module (as a declaration's identity is, SV-5a:
+      // the path from its package), its line, and each input as written
+      const at = `[${[`${this.mods?.set.declarationIds?.get(this.file) ?? this.file}:${d.line}`, ...d.inputs.map(show)].map(J).join(", ")}]`;
+      out.push(`${pad}__rt.effect(${d.inputs.length}, () => [${d.inputs.map(i => this.expr(i, env, { imp: false })).join(", ")}], ($p) => __rt.untrack(() => {\n${this.stmts(d.body, inner, { imp: true, effect: true }, ind + 1, true)}\n${pad}}), ${at});   // SC-2: the apply reads σ, untracked`);
     }
     if (!exportsTail) out.push(...this.hoistAll(viewReaders(view, t => /^[A-Z]/.test(t)), env, pad));
     const aliases: string[] = [], was = this.siteAliases; this.siteAliases = aliases;   // DEV-8a: the sites of this block's view

@@ -7,6 +7,7 @@
 // Solid's generic error (SV-5).
 import { primsSolid } from "./prims-solid.ts";
 import { leaves } from "./leaves.ts";
+import { loopLimit, type EffectPlace } from "./loop.ts";
 import { Portal as WebPortal } from "@solidjs/web";
 import { getObserver, DEV } from "solid-js";
 import { provideRequestEvent } from "@solidjs/web/storage";
@@ -343,7 +344,8 @@ export function slot<T>(make: () => T): T {
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
-function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; request?: Request } = {}) {
+function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; request?: Request; /** C-3c: the browser's (an effect's apply does not run here): taken, so one set of options serves both sides */ effectLoopLimit?: number } = {}) {
+  loopLimit(opts.effectLoopLimit);
   // SV-4 (2026-11-27, the apps hunt): Solid reads the request event as a Fetch API Request (`headers.get`); Node's own request
   // crashed the render deep inside Solid (`headers.get is not a function`)
   if (opts.request !== undefined && typeof (opts.request as { headers?: { get?: unknown } })?.headers?.get !== "function")
@@ -502,7 +504,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
     firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
     /** SV-2: the apply half runs on the client, after hydration. The compute half is reactive scope — Solid's server runs it;
      *  an input's failure is an answer (E-12), not a server error. */
-    effect(_n: number, inputs: () => unknown[], _apply: (p: unknown[]) => unknown) {
+    effect(_n: number, inputs: () => unknown[], _apply: (p: unknown[]) => unknown, _at?: EffectPlace) {   // C-3c: no apply runs on the server (SV-2), so there is no run to count: the place is the browser's to say
       createEffect((() => { try { return inputs(); } catch (e) { if (e instanceof NotReadyError) throw e; return ERR; } }) as any, { effect() {}, error() {} } as any);
     },
     action(_gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) { return onServer("an action"); },

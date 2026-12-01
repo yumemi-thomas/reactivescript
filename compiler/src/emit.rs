@@ -1265,10 +1265,14 @@ impl<'p> Gen<'p> {
                 ins.push(self.expr(i, env, &reactive())?);
             }
             let apply = self.stmts(body, inner, &Ctx { imp: true, effect: true, ..Ctx::default() }, true)?;
+            // C-3c: the effect's place, for the runtime's breaker to name — its module (as a declaration's identity is, SV-5a:
+            // the path from its package), its line, and each input as written
+            let mut place = vec![str(format!("{}:{}", self.set.declaration_ids.get(&self.file).cloned().unwrap_or_else(|| self.file.clone()), d.line(&self.lines)))];
+            place.extend(inputs.iter().map(|i| str(crate::check::show(i))));
             // SC-2: the apply reads σ, untracked
             out.push(sexpr(rtc(
                 "effect",
-                vec![E::Num(inputs.len() as f64), thunk(E::Arr(ins)), arrow(&["$p"], rtc("untrack", vec![arrow_block(vec![], apply, false)]))],
+                vec![E::Num(inputs.len() as f64), thunk(E::Arr(ins)), arrow(&["$p"], rtc("untrack", vec![arrow_block(vec![], apply, false)])), E::Arr(place)],
             )));
             at(&mut out, n0, d.span().start);
         }
