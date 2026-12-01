@@ -119,32 +119,61 @@ function copyOf(v: any, seen: Map<object, unknown>): unknown {
  *  how it is spelled): "s" a source's value or a prop's, as written; "e" a value made from the state — an equation's, a
  *  row, a local, `xs.map((t) => t)`, a call's answer that may hold what it was given; "l" a list or a record written at
  *  the call around such values (`{ type, items }`); "d" a copy of a draft; "-" given as it is (a function, a literal,
- *  what JavaScript made). Each of "s", "e", "l" is given as Solid's plain value of it, in both builds (`plainOf`): every
- *  store it holds, anywhere in a list or a record, is `deep`'s value of that store — so a record around a source clones,
- *  as the source does. In a development build (Solid's `DEV`) what each lent argument holds is read before the call
+ *  what JavaScript made). Each of "s", "e", "l" is given as its plain value, in both builds (`plainOf`): every store it
+ *  holds, anywhere in a list or a record, is a copy of Solid's plain value of that store — so a record around a source
+ *  clones, as the source does, and what the callee changes of it is its own. In a development build (Solid's `DEV`)
+ *  what each lent argument holds is read before the call
  *  (arrays, plain records, Maps and Sets, a Date's time, `LENT_DEPTH` deep and `LENT_NODES` entries in all) and again
  *  when it returns; a change is the callee's mistake — it would be lost (Solid drops a change made in place,
  *  STORE_WRITE_OUTSIDE_SETTER; a copy's is the copy's) or would change what an equation answers behind its back — so
  *  what was read is put back and an error is thrown, naming the callee, the argument, the place, and the write to make
  *  instead. A list or a record written at the call ("l") is the call's own: a change to it is none, what it holds is
  *  read. Where the check meets its bound with more to read, it says so, once a callee (a change below it is not seen). A
- *  change made after the call returns (a value kept, changed by a timer) is not seen. In production, the plain values
- *  and the call. */
+ *  change made after the call returns (a value kept, changed by a timer) is not seen, and is the copy's. In production,
+ *  the plain values and the call. */
 const LENT_DEPTH = 16, LENT_NODES = 10_000;
 type Shot = Map<object, { at: string; was: unknown[] }>;
 /** `cut`: the bound was met where there was more to read. */
 type Shots = { shot: Shot; cut: boolean };
 const ordinal = (i: number) => ["first", "second", "third", "fourth", "fifth"][i] ?? `${i + 1}th`;
 const step = (v: unknown, k: unknown) => Array.isArray(v) ? `[${String(k)}]` : v instanceof Map || v instanceof Set ? ".…" : /^[A-Za-z_$][\w$]*$/.test(String(k)) ? `.${String(k)}` : `[${JSON.stringify(k)}]`;
-/** N5-1: Solid's plain value of what a value holds — a store (anywhere in a list or a plain record) is `deep`'s value of
- *  it; a list or a plain record that holds one is copied around it; anything else (a primitive, a function, a Date, a
- *  Map, an instance of a class, a DOM node, a library's object) is the value itself. A value met twice is walked once,
- *  so a cycle ends. `found` (the sixth review's N6-3): where it is given, each store's plain value is put there, with the
- *  path it was met at — what of the value is the store's own data. */
+/** MO-10i, lending (2026-12-01; known limit R10): a list's and a plain record's copy, all the way down — an accessor
+ *  kept as it is defined, anything else (a Date, a Map, an instance of a class, a DOM node) itself. A value met twice is
+ *  copied once, so what was one object under two paths is one in the copy, and a cycle ends. */
+function ownCopy(v: unknown, seen: Map<object, unknown>): unknown {
+  if (v === null || typeof v !== "object") return v;
+  const had = seen.get(v); if (had !== undefined) return had;
+  // (a list's copy is its `slice`, so a hole stays one; what is no object is not walked — most of a row is primitives)
+  if (Array.isArray(v)) { const out: unknown[] = v.slice(); seen.set(v, out); for (let i = 0; i < out.length; i++) { const x = out[i]; if (x !== null && typeof x === "object") out[i] = ownCopy(x, seen); } return out; }
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return v;
+  const out: Record<string, unknown> = proto === null ? Object.create(null) : {}; seen.set(v, out);
+  const keys = Object.keys(v);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i], d = Object.getOwnPropertyDescriptor(v, k)!;
+    if (!("value" in d)) { Object.defineProperty(out, k, d); continue; }   // an accessor: defined on the copy, not called
+    const x = d.value; out[k] = x !== null && typeof x === "object" ? ownCopy(x, seen) : x;
+  }
+  return out;
+}
+/** N5-1: the plain value of what a value holds — a store (anywhere in a list or a plain record) is a copy of Solid's
+ *  plain value of it; a list or a plain record that holds one is copied around it; anything else (a primitive, a
+ *  function, a Date, a Map, an instance of a class, a DOM node, a library's object) is the value itself. A value met
+ *  twice is walked once, so a cycle ends. `found` (the sixth review's N6-3): where it is given, each store's plain value
+ *  is put there, with the path it was met at — what of the value is the store's own data.
+ *  Lending, step 1 (2026-12-01; known limit R10). Solid's plain value is `deep(store)` where a computation is tracking
+ *  the call (an equation over a JS fn, a view's hole: the walk is what subscribes it to every row) and `snapshot(store)`
+ *  where nothing tracks (a handler, an action, an effect's apply, a component's body): the same value without the walk
+ *  that subscribes. Either is the store's own objects wherever nothing was written since (Solid's contract), so what is
+ *  handed over is a copy of it (`ownCopy`), in both builds: a change the callee makes in place — in the call or later,
+ *  to what it kept — lands in its copy and never in the store's data behind the store's signals. (Measured, 09 MO-10i:
+ *  a handler's lend, copy included, costs half of what `deep` alone did; where a computation tracks, the copy adds a
+ *  quarter to it.) A development build still reads what was lent before the call and after, and a change is its error:
+ *  it would be lost. */
 function plainOf(v: unknown, seen: Map<object, unknown>, found?: [object, string][], at = ""): unknown {
   if (v === null || typeof v !== "object") return v;
   if (seen.has(v)) return seen.get(v);
-  if (isStore(v)) { const d = deep(v); seen.set(v, d); if (found && d !== null && typeof d === "object") found.push([d as object, at]); return d; }
+  if (isStore(v)) { const d = ownCopy(deep(v), new Map()); seen.set(v, d); if (found && d !== null && typeof d === "object") found.push([d as object, at]); return d; }   // (Solid's server build: `deep` is the value, and nothing subscribes)
   if (Array.isArray(v)) {
     seen.set(v, v); let out: unknown[] | undefined;
     for (let i = 0; i < v.length; i++) { const x = v[i], y = plainOf(x, seen, found, `${at}[${i}]`); if (y !== x) { if (!out) { out = v.slice(); seen.set(v, out); } out[i] = y; } }

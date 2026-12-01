@@ -15,8 +15,12 @@
 // A component reads its props where it renders them and again when they change, and a fresh copy at each read would
 // break what compares identity and give up per-key tracking; here the case asserts what plain Solid does with the same
 // store: the live value, and a change in place Solid's own STORE_WRITE_OUTSIDE_SETTER in development, dropped in production.
+// R10 (lending, step 1, 2026-12-01): what JavaScript is handed is a copy of its own, so in production a change it makes
+// in place is in its copy — the store's data, read by the next thing that reads it raw (a lend, a clone, a save), is
+// what the view shows. On eef62e69 the helper was handed the store's own objects there, and the change landed in them,
+// unseen: the last section holds the reviews' four programs to it.
 // LEND_TOOLS=<a checkout> runs another checkout's compiler and runtime (its bench/harness.mjs and workspace) over the same
-// programs: the positive control (9330f456 fails the instantiates family).
+// programs: the positive control (9330f456 fails the instantiates family; eef62e69 fails R10's production half).
 // Needs what bench/run.mjs needs.   node compiler/test/lending.mjs
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -44,6 +48,10 @@ writeFileSync(path.join(dir, "lib.d.rx"), [
   "export context lib",
   "export component LibProvider(props: { value: any; children?: View }) provides(lib)",
   "export component Reader() uses(lib)",
+  "export fn addTo(o: { list: string[] }): void",
+  "export fn reverseIt(xs: string[]): number",
+  "export fn tagRow(r: { tags: string[] }): number",
+  "export fn shape(x: any): string",
   "",
 ].join("\n"));
 writeFileSync(path.join(dir, "lib.js"), `
@@ -71,11 +79,16 @@ const Lib = createContext();
 export const lib = Lib;
 export const LibProvider = props => Lib({ get value() { return props.value; }, get children() { return props.children; } });
 export const Reader = () => box("cv", probe(useContext(Lib)));
+// R10: helpers that change what they are given, and what the next lend holds
+export const addTo = o => { o.list.push("x"); };
+export const reverseIt = xs => { xs.reverse(); return xs.length; };
+export const tagRow = r => { r.tags.push("x"); return r.tags.length; };
+export const shape = x => JSON.stringify(x);
 `);
 let pass = 0, fail = 0;
 const results = [];
 const check = (name, ok, got) => { ok ? pass++ : fail++; results.push({ name, ok }); console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 900)}`}`); return ok; };
-const head = 'import { probe, grow, Probe, Grow, makeBox, keepFn, Keeper, growFn, Growing, ask, askGrow, Show, GrowShow, LibProvider, Reader } from "./lib.js"\n';
+const head = 'import { probe, grow, Probe, Grow, makeBox, keepFn, Keeper, growFn, Growing, ask, askGrow, Show, GrowShow, LibProvider, Reader, addTo, reverseIt, tagRow, shape } from "./lib.js"\n';
 let seq = 0;
 const file = src => { const f = path.join(dir, `l${++seq}.rx`); writeFileSync(f, head + src); return f; };
 const show = r => `crate: ${r.crate.diagnostics.map(d => `${d.code}@${d.line}`).join(",") || "accepted"} / ref: ${r.ref.diagnostics.map(d => `${d.code}@${d.line}`).join(",") || "accepted"}`;
@@ -189,6 +202,55 @@ for (const [vk, v] of Object.entries(ONCE)) {
       const v1 = await h.text(page, ".v");
       check(`…its change is Solid's own refusal, as in plain Solid: ${production ? "dropped in production" : "STORE_WRITE_OUTSIDE_SETTER in development"}`, v1 === "3,1" && (production ? !h.problems.length : h.problems.some(p => STORE_WARN.test(p))), { v1, problems: h.problems.slice(0, 2) });
     } catch (e) { check(`a component that changes its prop (${production ? "production" : "development"}) runs`, false, String(e.stack ?? e)); }
+    await h.close().catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------- R10: a change in place stays the callee's
+// The sixth review's N6-4 (r6 g05, g07, L2) and known-limits R5's second half, in one program: a JS fn that pushes into,
+// reverses or edits what it is lent — a list in a record written at the call, a child's prop, the rows of a list's own
+// method, a local that names a row. `raw` reads what the next lend is handed: the store's own data.
+{
+  const src = `component Child(props: { items: string[] }) {
+  source n := 0
+  <span><i class="c">{n}</i><button class="rev" onClick={() => { n := reverseIt(props.items) }}>.</button></span>
+}
+export default component App() {
+  source todos: string[] := ["a"]
+  source names: string[] := ["a", "b", "c"]
+  source rows: { id: number; tags: string[] }[] := [{ id: 1, tags: ["a"] }]
+  source said := ""
+  source data := ""
+  <div>
+    <p class="v">{todos.join(",")} | {names.join(",")} | {rows[0].tags.join(",")}</p>
+    <button class="add" onClick={() => { addTo({ list: todos }) }}>.</button>
+    <Child items={names} />
+    <button class="each" onClick={() => { rows.forEach(tagRow) }}>.</button>
+    <button class="local" onClick={() => { let t = rows[0]; said := said + " " + tagRow(t) }}>.</button>
+    <button class="raw" onClick={() => { data := shape({ todos: todos, names: names, rows: rows }) }}>.</button>
+    <p class="s">{said}</p><p class="d">{data}</p>
+  </div>
+}
+`;
+  const entry = accepted("R10: helpers that change what they are lent (a record's list, a prop, a list's rows, a local)", src);
+  const VIEW0 = "a | a,b,c | a", RAW0 = '{"todos":["a"],"names":["a","b","c"],"rows":[{"id":1,"tags":["a"]}]}', CHANGES = [".add", ".rev", ".each", ".local", ".local"];
+  if (entry) for (const production of [false, true]) {
+    const h = new Runner(dir, entry, undefined, { production });
+    try {
+      const page = await h.open(await h.serve()); await sleep(200);
+      const mine = [];
+      for (const c of CHANGES) { const m = h.problems.length; await page.click(c); await sleep(80); mine.push(h.problems.slice(m)); }
+      await page.click(".raw"); await sleep(80);
+      const got = { view: await h.text(page, ".v"), raw: await h.text(page, ".d"), said: await h.text(page, ".s"), child: await h.text(page, ".c") };
+      if (production) {
+        // each helper changed a copy of its own (reverseIt answered its length; tagRow saw its own push, 2 each time — on
+        // eef62e69 the pushes piled up in the store's row: 3, 4), nothing is said, and the store's data is what the view shows
+        check("R10 (production): each change in place is the callee's own — the view and the store's data, read raw, are as they were", got.view === VIEW0 && got.raw === RAW0 && got.said === "2 2" && got.child === "3" && !h.problems.length, { got, problems: h.problems.slice(0, 2) });
+      } else {
+        check("R10 (development): each change in place is the guard's error, naming the callee", mine.every(m => m.length === 1 && GUARD.test(m[0])) && /addTo\(…\)/.test(mine[0][0]) && /reverseIt\(…\)/.test(mine[1][0]) && /tagRow\(…\)/.test(mine[2][0]) && /tagRow\(…\)/.test(mine[3][0]), mine.map(m => m.map(p => p.slice(0, 160))));
+        check("R10 (development): …and the view and the store's data are as they were", got.view === VIEW0 && got.raw === RAW0 && got.said === "" && got.child === "0", got);
+      }
+    } catch (e) { check(`R10 (${production ? "production" : "development"}) runs`, false, String(e.stack ?? e)); }
     await h.close().catch(() => {});
   }
 }

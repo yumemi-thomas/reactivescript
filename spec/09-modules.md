@@ -1604,11 +1604,12 @@ export component Search(props: { start: boolean, q: string }) {
   (before: 0, the proxy was handed over), 10,000 rows 9.6–12.9 ms (before:
   0); the source given directly, unchanged, 0.9 and 8.7–12.4 ms. It is paid
   only where a handler hands JavaScript the state; a helper that needs only
-  a part is given the part. *Production, still:* a
-  helper's change in place lands in Solid's snapshot — the store's own
+  a part is given the part. *Production, until 2026-12-01:* a
+  helper's change in place landed in Solid's snapshot — the store's own
   objects where nothing was written since — unseen by the view (r5/s/g05,
   g07: the view keeps `a`, a later clone reads `a,x`); the development
-  build's error is where that mistake is told (known limit R10). *By what
+  build's error was the one place that mistake was told (known limit R10,
+  closed by *Lending, step 1*, below: the callee is handed a copy). *By what
   the callee is (2026-12-01, the sixth review's N6-2) — decided.* G lent
   what a JS fn's name or a JavaScript object's method was given, and every
   other way to reach a JS fn handed it the store's proxies, in both builds
@@ -1689,6 +1690,80 @@ export component Search(props: { start: boolean, q: string }) {
   and a helper's change through an equation and through a list around it
   (with the marking taken out of the crate's emitter, 3 of its checks fail:
   six `DataCloneError`s in each build, and only Solid's warning).
+  *Lending, step 1: a copy of its own, and no walk where nothing tracks
+  (2026-12-01; known limit R10 closed) — decided.* What was lent was
+  Solid's `deep(store)`: the store's own objects wherever nothing was
+  written since (Solid's contract for `snapshot` and `deep`), so in
+  production a helper's change in place landed in the store's data behind
+  its signals — the view kept the old frame, and the next thing that read
+  the data raw (a lend, a save, a `postMessage`) sent the change (R10).
+  The entry kept it for the cost of a copy. Measured, that reason does not
+  hold: `deep` is a walk that subscribes the caller to every row, then
+  `snapshot`; the walk is the larger part of the time, and a handler has
+  no use for it — without it, and with a full copy for the callee, a
+  handler's lend costs half of what it did. So, in every runtime
+  (`plainOf`):
+  - *where nothing tracks the call* — a handler, an action, an effect's
+    apply, a component's body — a store's plain value is `snapshot(store)`,
+    the same value without the walk (it subscribed nothing there); where a
+    computation is tracking — an equation over a JS fn, a view's hole — it
+    is `deep(store)` as before, whose walk is what computes the equation
+    again when any row changes;
+  - *what is handed over is a copy of that value* (lists and plain records
+    all the way down; a Date, a Map, an instance, a DOM node itself, as
+    `plainOf` leaves them), so a change the callee makes in place — in the
+    call, or later to what it kept — is in its copy and never in the
+    store's data.
+  *In both builds, not production alone.* The development guard needs no
+  store data to compare against: it reads what was lent before the call
+  and after, copy or not, and its error is as it was (the callee, the
+  argument, the place, the write to make). And a copy in one build only
+  would make the two differ again where N4-3 made them agree. Measured
+  (Chromium, both builds, eef62e69 against this): a row a helper answers
+  as it was given, written to a second path (`st.cur := same(st.rows[0])`),
+  then the row written (`st.rows[0].n := …`). Before, in both builds: where
+  the row had never been written, `same` was handed the store's own
+  object, and the two paths were then one object (06 ST-2: the write
+  showed under both, `6 6`); where the row had been written once before,
+  `same` was handed Solid's copy of it, and they were two (`6 7`) — which
+  of the two a program got depended on its history. A copy in production
+  alone would have left the first case `6 6` in development and `5 6` in
+  production. Now, in both builds and whatever was written before: what
+  JavaScript answers of what it was lent is a value of its own, never a
+  second name for a row of the state (`5 6`; `6 7`). C-3's reading of such
+  a write as a link is default-deny, and stays.
+  *The server.* Solid's server build has no proxies: a store there is its
+  state, `plainOf` meets no store, and `deep` answers its argument; the
+  runtime's code is the same, and nothing changes there. A JS fn that
+  changes a source's value in place during a server render changes the
+  request's own state, which that render then shows: UNMEASURED, in either
+  build, and not R10 — nothing there is behind a signal.
+  *Measured* (2026-12-01, Chromium, Solid's production build, eef62e69
+  against this, a JS helper timing the calls from inside the handler, 21
+  samples a way, three takes a side run by turns, 1-minute load 7–12;
+  rows of `{ id, title, done, price, tags: [2] }`; median of the takes'
+  medians, ms a call, at 1,000 / 10,000 / 50,000 rows). *Where nothing
+  tracks* (a handler): the source given, `sink(todos)`, 0.77 → 0.40, 8.8 →
+  4.3, 46.8 → 25.1 (0.49–0.54 of before); a record around it, the same; an
+  equation over it, `sink(sorted)`, 0.89 → 0.55, 9.3 → 5.5, 46.5 → 31.4;
+  a list's own method given a JS fn, `todos.map(format)`, 1.00 → 0.60,
+  10.9 → 7.0, 60.1 → 39.0. After one row was written the numbers are the
+  same within 5%. *Where a computation tracks* (an equation over a JS fn,
+  `sum = total(todos)`, computed again after one row's write): 0.70 →
+  0.85, 8.0 → 9.8, 43.0 → 55.7 (1.21–1.30 of before) — the walk is needed
+  there and the copy is added to it: about 0.2 µs a row, a quarter of
+  `deep`'s, not the few per cent a Node benchmark had suggested. That is
+  the price of closing R10 inside an equation; the way to get it back is
+  step 2 of the design study (a frozen copy kept beside the source), not
+  taken here).
+  *Still open:* an equation's own list is no store, so `addTo({ list:
+  sorted })` (R13) and, in production, `addTo(sorted)` hand the callee the
+  equation's array: telling it from a literal the callee may fill needs
+  each field of a call's record marked by origin in both emitters, and is
+  not taken with this step. `compiler/test/lending.mjs` holds R10 (its last
+  section: the reviews' four programs, the store's data read raw after
+  each change; with `LEND_TOOLS` on eef62e69 its production check fails:
+  the data holds `a,x`, the names reversed, three pushes in one row).
   *Guarantee:* no value `.rx` holds after the callback returns is the
   library's draft or a live part of it, and no `.rx` code names it then.
 - **MO-10k (Confined values).** The rules that keep a value where the checker

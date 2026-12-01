@@ -72,7 +72,14 @@ runtime check.
   given two rows with one key that a run computed is named on the console
   (`DUPLICATE_KEY`'s data half, 06 ST-4d); a production build has
   neither (read again 2026-11-29, the final review, F8: the README said no
-  check becomes a run-time one). A JS component's callback prop is the
+  check becomes a run-time one). Since 2026-12-01 two things the runtime
+  does are in both builds, because what they keep from happening was
+  production's: an effect whose apply has run 1,000 times in one turn of
+  the page is stopped and named (`EFFECT_LOOP`, 02 C-3c — the loops C-3
+  cannot see hung the tab), and what a JS fn is lent is a copy of its own
+  (09 MO-10i, *Lending, step 1* — a helper's change in place landed in the
+  store's data, unseen). Neither stands in for a static check either: C-3
+  and W-1a refuse what they refused. A JS component's callback prop is the
   library's to call (09 MO-10g, 2026-11-29: a handler unless its type
   answers a value or the declaration says `pure`), so a write there in an
   owned scope is Solid's own run-time error. A callback field of the
