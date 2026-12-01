@@ -31,8 +31,11 @@ function rowWords(decls: JsDecl[] | undefined, name: string, importPure: boolean
   const r = decls?.find(y => "name" in y && y.name === name);
   // (`import pure` over a module no declaration covers: the word is the import's alone)
   if (!r) return importPure ? "import-pure" : undefined;
-  if (r.kind !== "fn" || r.ctor) return undefined;
+  if (r.kind !== "fn") return undefined;
   if (r.side === "server") return undefined;   // (a server fn is not called where the check runs, and a wrapper would keep its module in the client's bundle)
+  // (a class's row: its constructor is called with `new`, and only a claim that it is pure is checked — MO-15d asks again
+  // what each `new` made; a drafted row's `pure` is proven, MO-8v)
+  if (r.ctor) return r.pure && !drafted ? "pure" : importPure && !r.pure ? "import-pure" : undefined;
   // (a drafted row's words are rx-declare's, proven by the code, MO-8v: only `import pure` is the import's claim)
   if (drafted) return importPure && !r.pure ? "import-pure" : undefined;
   const out: string[] = [];
@@ -359,7 +362,7 @@ class Gen {
     for (const d of decls) if (d.k === "import" && !d.resolved) for (const { name, alias } of d.names) {
       if (d.declared && this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === name)) continue;   // a type its declaration file declares binds nothing
       if (this.typeOnly.has(alias)) continue;
-      const v = inPrelude(d, name, this.mods?.set.conformance) ? `__B.${name}` : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : this.wordOf(`w$${alias}`, d, name)) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
+      const v = inPrelude(d, name, this.mods?.set.conformance) ? `__B.${name}` : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : this.wordOf(`w$${alias}`, d, name, alias)) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
       if (!v) throw new CompileError(`${name} from "${d.from}" is not in the scenario prelude`);
       const js = env.lookup(alias)?.kind === "comp" ? cm(alias) : mg(alias);
       out.push(`${pad}const ${js} = ${v};${this.reg(alias, `{ value: ${js} }`, pad)}`);
@@ -861,10 +864,10 @@ class Gen {
    *  an object a source or a prop holds), or the language's (a literal, a closure, a built-in, a `.rx` fn). */
   /** 09 MO-15a (2026-12-01): a fn whose row says a word the checkers believe is checked in a development build
    *  (`__rt.word`); the crate's `row_words`. */
-  private wordOf(js: string, d: Extract<Decl, { k: "import" }>, name: string): string {
+  private wordOf(js: string, d: Extract<Decl, { k: "import" }>, name: string, alias: string): string {
     const rows = d.declared ? this.mods?.set.declarations?.get(d.declared) : undefined;
     const words = d.side === "server" || d.declaredSide?.[name] === "server" ? undefined : rowWords(rows, name, !!d.pure, !!d.declared && rowDrafted(d.declared, name, rows, this.mods?.set.drafted));
-    return words === undefined ? js : `__rt.word(${js}, ${J(name)}, ${J(d.from)}, ${J(words)})`;
+    return words === undefined ? js : `__rt.word(${js}, ${J(name === "default" ? alias : name)}, ${J(d.from)}, ${J(words)})`;   // (a default import is named as the program names it)
   }
   /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
    *  (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,

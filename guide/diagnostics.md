@@ -980,7 +980,7 @@ export default component App() {
 ### FALSE_WORD
 
 Reported by the runtime in a development build only, the first time a word of a declaration's row is shown false
-(09 MO-15a); never by a checker, and never in production. A `.d.rx` word — `handler`, `listener(…)`, `instantiates`,
+(09 MO-15a, MO-15d); never by a checker, and never in production. A `.d.rx` word — `handler`, `listener(…)`, `instantiates`,
 `pure`, or `import pure` — is believed by both checkers; a false one is accepted, and the harm is at run time. The
 development build watches each import whose row says one:
 
@@ -999,6 +999,20 @@ The row: the row of onNow in ./lib.js. Write the row without the word before its
 - `pure` / `import pure`: called twice with the same arguments, it answered otherwise (the first three calls of each
   fn are made twice). Take the word off: the call is then io, made in a handler, an action, or through `peek(…)`.
   A `pure` fn that changes what it was lent is the lend guard's error (MO-10i), which says the word is false too.
+- `pure` / `import pure`, gone stale (09 MO-15d): an equation, or a call in a view, that rests on a `pure` call is asked
+  again after the page has had a turn, and answers otherwise than what it holds — though nothing it reads changed:
+
+  ```text
+  FALSE_WORD [MO-15d] `import pure` says format is pure (date-fns), which is false: the equation d, asked again with
+  nothing it reads changed, answers "lundi 30 novembre 2026" where it holds "Monday, November 30th, 2026" — it went
+  stale. … Take format out of `import pure { … }` — its call is then io …
+  ```
+
+  Something else changes what the call answers: configuration another export writes (`setDefaultOptions`,
+  `marked.use`, `Decimal.set`, `dayjs.locale`, `changeLanguage`), or an instance it made that a method changed (a board
+  after `move()`). Take the word off, and keep what the call answers in a source that the handler which changes the
+  configuration (or calls the method) writes again: `source fen := peek(game.fen())`, then `game.move(m); fen :=
+  game.fen()`. Or give the call what it depends on (`format(d, "PPPP", { locale })` with `locale` a source).
 
 Each is said once a word and a row; the program goes on as the production build would. `rx-tsc --rx-words` lists the
 words a program rests on that nothing showed (MO-15b).

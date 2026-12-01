@@ -352,3 +352,23 @@ tasks keep what the shared declarations do not say, and the provider rows their 
   project's own declaration, shows a context only through a provider row of the same file (a probe's own import of the
   package is another instance of it under rx-verify's loader), so three benchmark tasks keep a restated provider row.
 
+### 2026-12-01, the re-ask audit (09 MO-15d): roadmap item 1 of the `pure` study
+
+FABLE-PURE.md's first recommendation. The honest-words round's *what is still wrong* named a `pure` fn whose falsity
+the first three calls do not show; the study measured the commonest form of it — an answer that changes later for the
+same arguments (configuration another export writes: date-fns, marked, decimal.js, dayjs, culori, i18next; or a mutable
+instance: a chess board) — and MO-15a sees none of it. A development build now asks again, after the page has had a
+turn, what rests on a claimed `pure` call and tells `FALSE_WORD [MO-15d]` when it went stale.
+- *What it changes.* Every `pure` claim that stays a claim (the study's 43 sites: 19–43 of them, by how much the
+  analyser of its item 2 will prove) moves from *silent if false* to *told when it goes stale while the page is
+  watched*: `words-dev.mjs` tells 7 of 7 stale programs (0 on 7ef57a24) and keeps 6 true twins silent; over the r7–r11
+  apps one new tell, true (b11m-msg's `import pure` over a primitive), and none on a correct app.
+- *What is still wrong.* It is a run's check: a claim that is false but goes stale only for inputs the run never had,
+  or only while nobody looks, is believed; a method of a claimed import called in a view (`{marked.parse(s)}`) is not
+  asked again (only in an equation), nor a claimed instance's field read in a view; an instance a claimed *fn*
+  answered, changed in place and read by another equation, is not seen (only a constructor's instance is watched
+  through its reads). Production says nothing, by design: the stale page
+  is the production build's as before, and the fix is still the program's (the word off, the answer kept in a source
+  that the handler which changes the configuration writes again). Items 2–4 of the study (the ownership analyser, the
+  weaker word and positions, the signals for configuration and instances) remain open.
+

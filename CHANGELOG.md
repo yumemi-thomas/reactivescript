@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+**A `pure` answer that goes stale is told, in development** (09 MO-15d; spec/archive/known-limits-2026-11-29.md)
+
+- **New: the re-ask audit (`FALSE_WORD [MO-15d]`, development build only).** A `pure` claim (a row's, an `extend`
+  row's, or `import pure`) whose answer changes later for the same arguments — date-fns' `format` after
+  `setDefaultOptions`, `marked.parse` after `marked.use`, `new Decimal(1).div(3)` after `Decimal.set`, a chess board
+  claimed `pure` after `move()` — left the page stale with no sound: MO-15a's check makes the first calls twice at once,
+  and sees none of them. The development runtime now asks again, untracked, each live equation that rests on a claimed
+  `pure` call (and a claimed call made in a view), after the page has had a turn following a click, a key or an input,
+  and once a second; where the answer differs from what it holds it reports `FALSE_WORD [MO-15d]` once on the page's
+  `error` event, naming the import, its specifier and the word, and saying it went stale. It proves nothing — it is
+  *told when it goes stale* in place of *silent if false*. Not asked again: a promise's answer (a loader), a row that
+  also `instantiates`, a drafted row's words, a server row, an equation that reads its own `pre`. A claimed
+  constructor's instance is watched through what reads it, so a mutable instance only handlers call (TanStack Pacer's
+  `Debouncer`) is not told. `compiler/test/words-dev.mjs`: 7 stale programs told (none on 7ef57a24), 6 true twins
+  silent; the r7–r11 apps: one new tell, on the review's deliberately false `import pure { persisted }`, none on a correct
+  app. Cost: development about 25–50 ns more a computation of an equation, 45 ns–1.2 µs more where it rests on a claim,
+  about 0.6 µs an equation asked again in a pass; production none (`__rt.word` answers the function, `__rt.memo` is
+  Solid's `createMemo`).
+- **Changed (development messages):** a default import is named as the program names it (`import pure Decimal from
+  "decimal.js"` says `Decimal`, not `default`), in MO-15a's messages too; a class whose row says `pure`, or that
+  `import pure` names, is bound through `__rt.word` (both emitters), which in production answers the class itself.
+
 **After the review: an effect loop is a named error, not a hung tab; what JavaScript is lent is a copy of its own**
 (spec/02 C-3c; 09 MO-10i *Lending, step 1*; 08 CN-3b; 11 CP-4b; spec/archive/known-limits-2026-11-29.md)
 

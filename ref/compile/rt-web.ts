@@ -2,7 +2,7 @@
 // program can mount on a page — or hydrate one the server runtime (rt-server.ts) streamed. Views are JSX that Solid's
 // compiler lowers (compile/jsx.ts, generate "dom", hydratable); what remains here is the reactive lowering, which must
 // create the same owners in the same order as rt-server.ts so each takes the same hydration id on both sides.
-import { word as wordCheck, applying, pureOf, type WordHost } from "./words.ts";
+import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, type WordHost } from "./words.ts";
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
@@ -531,7 +531,7 @@ export function slot<T>(make: () => T): T {
  *  failure, a boundary's to show, and the run that was not made has none. */
 const loopSaid = (e: Error): void => { if (typeof reportError === "function") reportError(e); else console.error(e); };
 /** 09 MO-15a: what the development checks of a row's words read, and where they say a false one. */
-const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack };
+const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }) };
 function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; /** C-3c: how many times one effect's apply may run in one turn of the page (1000) */ effectLoopLimit?: number }) {
   loopLimit(opts?.effectLoopLimit);
   const flights = new Map<string, Flight>();
@@ -683,7 +683,8 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
       resetOf.set(get as Acc, st.reset);
       return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
     },
-    memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createMemo(named(name, fn) as any, opts as any) as Acc,
+    // MO-15d: in a development build an equation is watched for the claimed \`pure\` calls it rests on, and asked again
+    memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => { if (!DEV) return createMemo(named(name, fn) as any, opts as any) as Acc; const e = equation(WORD_HOST, name, fn); const acc = createMemo(named(name, e.fn) as any, opts as any) as Acc; e.made(acc); return acc; },
     /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
      *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
     // MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
@@ -798,7 +799,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     onFlush: (f: () => void) => onFlush(f),                                 // EF-8
     refresh(name: string, get: Acc) { resetOf.get(get)?.(); const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); },
     affects: (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any),   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
-    preOr: (v: unknown, init: () => unknown) => v === undefined ? init() : v,
+    preOr: (v: unknown, init: () => unknown) => { if (reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; },   // (MO-15d: an equation that reads its own previous value is not asked again)
 
     // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
     // CP-4b (2026-11-24): a factory the dev server's plugin named (`__rxKey`: the module's path and its text's hash) is

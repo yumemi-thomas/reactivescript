@@ -5,6 +5,8 @@
 // production build nothing is said and the page shows what it showed before this round. Beside them, the same words
 // where they are true (a timer's `handler`, a listener on an element, a hook that makes a store, a pure formatter), and a
 // false `handler` called from a click handler (harmless there, not told): nothing said in either build, the same frames.
+// MO-15d: seven programs whose `pure` answer goes stale later (configuration another export writes, an instance a
+// method changed), told once the audit asks again; six true twins asked again and silent.
 // And known limit R1 for the shared declarations (MO-15c): a router or query-client hook outside its provider is refused
 // with no word of the program's.
 // WORDS_TOOLS=<a checkout> runs another checkout's compiler and runtime over the same programs: the positive control
@@ -121,6 +123,124 @@ const TWINS = [
   <div class="out"><button class="b" onClick={() => { n := n + 1 }}>+</button>{s}</div>`), [".b", ".b"], "+#3"],
 ];
 
+// 09 MO-15d: an answer that goes stale later — configuration another export writes, an instance a method changed. The
+// check above (the first calls twice, at once) says nothing of any of them; the re-ask audit asks again what rests on
+// the claim after the page has had a turn, and tells. [name, what, files, clicks, the development message, the frame]
+const BOARD = {
+  "board.js": `export class Board { constructor() { this.side = "w"; this.moves = [] } turn() { return this.side } move(m) { this.moves.push(m); this.side = this.side === "w" ? "b" : "w" } }
+export class Point { constructor(x) { this.x = x } plus(d) { return new Point(this.x + d) } }
+`,
+  "board.d.rx": `export pure class Board(): { turn: () => string; move: (m: string) => void }
+export pure class Point(x: number): { x: number; plus: (d: number) => Point }
+`,
+};
+const DAY = `new Date(2026, 10, 30)`;
+const STALE = [
+  ["stale-format", "date-fns `format` in an equation, after `setDefaultOptions` in a handler", { "main.rx": `import pure { format } from "date-fns"
+import { setDefaultOptions } from "date-fns"
+import { fr } from "date-fns/locale"
+export default component App() {
+  source n := 0
+  d = format(${DAY}, "PPPP")
+  <div class="out"><button class="b" onClick={() => { setDefaultOptions({ locale: fr }); n := n + 1 }}>+</button>{n} {d}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says format is pure \(date-fns\), which is false: the equation d, asked again with nothing it reads changed, answers "lundi 30 novembre 2026" where it holds "Monday, November 30th, 2026" — it went stale\..*Take format out of `import pure \{ … \}`/, "+1 Monday, November 30th, 2026"],
+  ["stale-format-view", "date-fns `format` called in a view, after `setDefaultOptions`", { "main.rx": `import pure { format } from "date-fns"
+import { setDefaultOptions } from "date-fns"
+import { fr } from "date-fns/locale"
+export default component App() {
+  source n := 0
+  <div class="out"><button class="b" onClick={() => { setDefaultOptions({ locale: fr }); n := n + 1 }}>+</button>{n} {format(${DAY}, "PPPP")}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says format is pure \(date-fns\), which is false: format\(…\) in a view or an effect's inputs, asked again .*answers "lundi 30 novembre 2026" where it holds "Monday, November 30th, 2026" — it went stale/, "+1 Monday, November 30th, 2026"],
+  ["stale-marked", "`marked`'s `parse` in an equation, after `use({ breaks: true })`", { "main.rx": `import pure { parse } from "marked"
+import { use as markedUse } from "marked"
+export default component App() {
+  source n := 0
+  h = parse("a\\nb")
+  <div class="out"><button class="b" onClick={() => { markedUse({ breaks: true }); n := n + 1 }}>+</button>{n} {h.includes("<br>") ? "br" : "nl"}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says parse is pure \(marked\), which is false: the equation h, asked again .*answers "<p>a<br>b<\/p>\\n" where it holds "<p>a\\nb<\/p>\\n" — it went stale/, "+1 nl"],
+  ["stale-marked-method", "`marked.parse(…)` of `import pure { marked }` in an equation, after `marked.use(…)`", { "main.rx": `import pure { marked } from "marked"
+export default component App() {
+  source n := 0
+  h = marked.parse("a\\nb")
+  <div class="out"><button class="b" onClick={() => { marked.use({ breaks: true }); n := n + 1 }}>+</button>{n} {h.includes("<br>") ? "br" : "nl"}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says marked is pure \(marked\), which is false: the equation h, asked again .*— it went stale/, "+1 nl"],
+  ["stale-decimal", "`new Decimal(1).div(3)` in an equation, after `Decimal.set({ precision: 5 })`", { "main.rx": `import pure Decimal from "decimal.js"
+export default component App() {
+  source n := 0
+  x = new Decimal(1).div(3).toString()
+  <div class="out"><button class="b" onClick={() => { Decimal.set({ precision: 5 }); n := n + 1 }}>+</button>{n} {x}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says Decimal is pure \(decimal\.js\), which is false: the equation x, asked again .*answers "0\.33333" where it holds "0\.33333333333333333333" — it went stale/, "+1 0.33333333333333333333"],
+  ["stale-instance", "a mutable instance of a class whose row says `pure` (a chess.js-style board), changed by a method in a handler", { ...BOARD, "main.rx": `import { Board } from "./board.js"
+export default component App() {
+  game = new Board()
+  t = game.turn()
+  <div class="out"><button class="b" onClick={() => { game.move("e4") }}>+</button>{t}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `pure` on Board \(the row of Board in \.\/board\.js\), which is false: the equation t, asked again with nothing it reads changed, answers "b" where it holds "w" — it went stale/, "+w"],
+  ["stale-chess", "chess.js's `Chess` claimed pure: the board after `move(\"e4\")`", { "main.rx": `import pure { Chess } from "chess.js"
+export default component App() {
+  game = new Chess()
+  t = game.turn()
+  <div class="out"><button class="b" onClick={() => { game.move("e4") }}>+</button>{t} {game.get("e4")?.type ?? "-"}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says Chess is pure \(chess\.js\), which is false: the equation t, asked again with nothing it reads changed, answers "b" where it holds "w" — it went stale/, "+w -"],
+];
+// what rests on a claim that is true, asked again and silent: valibot's constructors (a fresh schema each call, alike),
+// a formatter whose configuration is frozen where it is made, date-fns' format given its locale (the default changed
+// beside it), an immutable instance, a mutable one only handlers call (r9's d07: TanStack Pacer's Debouncer), an equation that reads its own previous value (not asked again)
+const STALE_TWINS = [
+  ["valibot-schema", { "main.rx": `import pure { object, string, minLength, pipe, safeParse } from "valibot"
+export default component App() {
+  source who := "a"
+  schema = object({ name: pipe(string(), minLength(2)) })
+  ok = safeParse(schema, { name: who }).success
+  <div class="out"><button class="b" onClick={() => { who := who + "b" }}>+</button>{ok ? "ok" : "short"}</div>
+}
+` }, [".b", ".b"], "+ok"],
+  ["frozen-formatter", { "fmt.js": `const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2 })\nexport const money = (x) => "$" + nf.format(x)\n`, "fmt.d.rx": `export pure fn money(x: number): string\n`, "main.rx": `import { money } from "./fmt.js"
+export default component App() {
+  source n := 1
+  s = money(n)
+  <div class="out"><button class="b" onClick={() => { n := n + 1 }}>+</button>{s} {money(n * 2)}</div>
+}
+` }, [".b", ".b"], "+$3.00 $6.00"],
+  ["format-given-its-locale", { "main.rx": `import pure { format } from "date-fns"
+import { setDefaultOptions } from "date-fns"
+import { fr, enUS } from "date-fns/locale"
+export default component App() {
+  source n := 0
+  d = format(${DAY}, "PPPP", { locale: enUS })
+  <div class="out"><button class="b" onClick={() => { setDefaultOptions({ locale: fr }); n := n + 1 }}>+</button>{n} {d}</div>
+}
+` }, [".b"], "+1 Monday, November 30th, 2026"],
+  ["immutable-instance", { ...BOARD, "main.rx": `import { Point } from "./board.js"
+export default component App() {
+  source n := 0
+  p = new Point(1).plus(n)
+  <div class="out"><button class="b" onClick={() => { n := n + 1 }}>+</button>{p.x}</div>
+}
+` }, [".b", ".b"], "+3"],
+  ["instance-in-handlers", { ...BOARD, "main.rx": `import { Board } from "./board.js"
+export default component App() {
+  game = new Board()
+  source shown := "w"
+  <div class="out"><button class="b" onClick={() => { game.move("e4"); shown := game.turn() }}>+</button>{shown}</div>
+}
+` }, [".b", ".b"], "+w"],
+  ["pre-over-a-claim", { "main.rx": `import pure { format } from "date-fns"
+export default component App() {
+  source n := 0
+  log = (pre log -> "") + format(new Date(2026, 10, n + 1), "d")
+  <div class="out"><button class="b" onClick={() => { n := n + 1 }}>+</button>{log}</div>
+}
+` }, [".b", ".b"], "+123"],
+];
+
 async function run(dir, clicks, production) {
   const h = new Runner(dir, "main.rx", undefined, { production });
   try {
@@ -130,7 +250,7 @@ async function run(dir, clicks, production) {
   } catch (e) { return { seen: `run threw: ${String(e.message ?? e).slice(0, 200)}`, problems: [...h.problems], said: [...(h.said ?? [])] }; }
   finally { await h.close().catch(() => {}); }
 }
-const counts = { told: 0, probes: 0 };
+const counts = { told: 0, probes: 0, stale: 0, staleProbes: 0 };
 for (const [name, what, files, clicks, said, rest] of PROBES) {
   if (filter && !name.includes(filter)) continue;
   const dir = stage(name, files); if (!dir) continue;
@@ -142,7 +262,18 @@ for (const [name, what, files, clicks, said, rest] of PROBES) {
   check(`${name} (development): ${what} — told once, naming the word, the fn, its row and the fix`, hit.length >= 1 && dev.said.filter(p => /FALSE_WORD \[/.test(p)).length <= 1, dev);   // (the guard's error is said twice where it halts the mount: the page's error and the mount's)
   check(`${name} (production): nothing said, and the page shows ${JSON.stringify(rest)} as before`, !prod.problems.length && prod.seen === rest, prod);
 }
-for (const [name, files, clicks, rest] of TWINS) {
+for (const [name, what, files, clicks, said, rest] of STALE) {
+  if (filter && !name.includes(filter)) continue;
+  const dir = stage(name, files); if (!dir) continue;
+  counts.staleProbes++;
+  const dev = await run(dir, clicks, false), prod = await run(dir, clicks, true);
+  const hit = dev.said.filter(p => said.test(p));
+  if (hit.length) counts.stale++;
+  if (!hit.length && process.env.WORDS_SHOW) console.log(dev.said);
+  check(`${name} (development): ${what} — told once it went stale, naming the import, the specifier and the word`, hit.length === 1 && dev.said.filter(p => /FALSE_WORD \[/.test(p)).length === 1 && dev.seen === rest, dev);
+  check(`${name} (production): nothing said, and the page shows ${JSON.stringify(rest)} as before`, !prod.problems.length && prod.seen === rest, prod);
+}
+for (const [name, files, clicks, rest] of [...TWINS, ...STALE_TWINS]) {
   if (filter && !name.includes(filter)) continue;
   const dir = stage(name, files); if (!dir) continue;
   for (const production of [false, true]) {
@@ -192,6 +323,6 @@ for (const [name, text] of R1) {
 }
 
 rmSync(root, { recursive: true, force: true });
-console.log(`\nfalse words told in development: ${counts.told} of ${counts.probes}`);
+console.log(`\nfalse words told in development: ${counts.told} of ${counts.probes}; stale answers told (MO-15d): ${counts.stale} of ${counts.staleProbes}`);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

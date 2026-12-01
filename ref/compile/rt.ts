@@ -4,7 +4,7 @@
 // comparison (EF-2), actions as generators (AC-1, AC-7), provisions as context (RG-7), and a string-tree renderer
 // for tests. Views are JSX that Solid's compiler lowers onto that renderer (compile/jsx.ts); the browser and the server
 // runtimes are rt-web.ts and rt-server.ts.
-import { word as wordCheck, applying, pureOf } from "./words.ts";
+import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, type WordHost } from "./words.ts";
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
@@ -495,6 +495,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
   loopLimit(opts.effectLoopLimit);
   /** C-3c: where the breaker says its error — the app's (`asyncError`: a runner fails the row with it), as an action's is. */
   const loopSaid = (e: Error): void => { app.asyncError = e; };
+  /** 09 MO-15a, MO-15d: what the development checks of a row's words read, and where they say a false one. */
+  const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }) };
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
   const resetOf = new WeakMap<Acc, () => void>();                           // ST-5: a question source's write, dropped by its own `refresh` (AC-4)
@@ -631,7 +633,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
       resetOf.set(get as Acc, st.reset);
       return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
     },
-    memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createMemo(named(name, fn) as any, opts as any) as Acc,
+    // MO-15d: in a development build an equation is watched for the claimed \`pure\` calls it rests on, and asked again
+    memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => { if (!DEV) return createMemo(named(name, fn) as any, opts as any) as Acc; const e = equation(WORD_HOST, name, fn); const acc = createMemo(named(name, e.fn) as any, opts as any) as Acc; e.made(acc); return acc; },
     /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
      *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
     // MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
@@ -643,7 +646,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
     lent: lentCall,
     /** 09 MO-15a: a JS fn whose row says a word the checkers believe — checked in a development build (words.ts) */
-    word: <T>(f: T, name: string, row: string, words: string): T => wordCheck({ dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack }, f, name, row, words),
+    word: <T>(f: T, name: string, row: string, words: string): T => wordCheck(WORD_HOST, f, name, row, words),
     lentNew,
     lentOn,
     lendFn,
@@ -747,7 +750,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     onFlush: (f: () => void) => onFlush(f),                                 // EF-8
     refresh(name: string, get: Acc) { resetOf.get(get)?.(); const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); },
     affects: (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any),   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
-    preOr: (v: unknown, init: () => unknown) => v === undefined ? init() : v,
+    preOr: (v: unknown, init: () => unknown) => { if (reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; },   // (MO-15d: an equation that reads its own previous value is not asked again)
 
     // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
     module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { let m = modules.get(key); if (!m) { m = factory(app); modules.set(key, m); } return m; },

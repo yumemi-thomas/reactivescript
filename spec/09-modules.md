@@ -2481,6 +2481,71 @@ section checks them where they matter, counts them, and moves the common ones in
   *Risk, said:* a shared declaration rots as the package moves (DefinitelyTyped's problem). Each is pinned (`//@ for`),
   rx-verify's record names the version it was verified against, and `rx-tsc --rx-strict` refuses a row whose record no
   longer matches the installed package; `declarations/shared.mjs` writes it again from a new draft.
+- **MO-15d (The re-ask audit: a `pure` answer that goes stale).** MO-15a's check makes a `pure` fn's first calls twice,
+  at once: it sees chance and a clock, never an answer that changes *later* for the same arguments — configuration
+  another export writes (date-fns' `format` after `setDefaultOptions`, `marked.parse` after `marked.use`,
+  `new Decimal(1).div(3)` after `Decimal.set`, dayjs after `dayjs.locale`, culori after `useMode`, i18next's `t` after
+  `changeLanguage`), or an instance a claimed call made, or was given, that a method changed (an equation over a
+  chess.js board claimed `pure` keeps the old turn after `move()`). Nothing the computation reads changed, so nothing
+  asks again: the page is stale and says nothing. In a development build the runtime asks again, untracked, what rests
+  on a claimed `pure` call, and compares the answer with what it holds; where they differ it says `FALSE_WORD [MO-15d]`
+  once a row, on the page's `error` event as MO-15a does, naming the import, its specifier and the word, saying it went
+  stale and the write that fixes it. It proves nothing: it turns *silent if false* into *told when it goes stale*.
+  *What rests on a claim* (`ref/compile/words.ts`): an equation (`__rt.memo`) whose last computation called a claimed
+  fn, read a method of a claimed import (`marked.parse` under `import pure { marked }`), or read a field or called a
+  method of an instance a claimed constructor made (below) — asked again whole, its fn called with the value it holds as
+  its previous one; and a claimed call made in a computation that is not an equation (a view's, an effect's inputs), a
+  claimed fn's or a claimed instance's method's — the call itself asked again with the
+  arguments it was given (what a JS fn is given of the state is already a copy, MO-10i), the last one each computation
+  made of each fn. *Compared* with MO-15a's bounded comparison, against what it answered then: a copy of the plain data
+  it answered, made then (so a change a store's write makes to that data later is not the library's), an instance by
+  itself as it is now (an instance changed in place is what went stale). *Not asked again, decided:* a call whose row
+  also says `instantiates` (a second one would be made); one that answered a promise (a loader's: a second request);
+  an equation that answers a promise or is pending; an equation that reads its own previous value (`pre`: asked again
+  it would answer the next one — `__rt.preOr` refuses while the audit asks); a drafted row's words (proven, MO-8v; only
+  `import pure` over it); a server row (none is wrapped). A class's row is now bound through `__rt.word` where its row
+  says `pure` or `import pure` names it (both emitters; in development a `Proxy` with a `construct` trap), and a default import
+  is named as the program names it (`import pure Decimal from "decimal.js"`, not `default`, in MO-15a's messages too).
+  *Lending and loops:* asking again runs untracked under a root of its own, disposed at once: it writes nothing (an
+  equation cannot), subscribes nothing, runs no effect's apply (no `EFFECT_LOOP` count), and what the lend guard throws
+  in it is dropped (the first call said it). *When (decided):* a pass after the page has had a turn following an event a
+  person makes (`click`, `input`, `change`, `keydown`, `pointerup`, `submit`, listened to on the window, capture,
+  passive) — what a handler changes behind the state shows there — and once a second while anything rests on a claim
+  (a timer's change), never more than one pass every 200 ms; each pass asks each live equation and call once, and one
+  that was told, or whose owner is disposed, is dropped. *Production:* none of it — `word` answers `f`, and `__rt.memo`
+  is Solid's `createMemo` as before (one `DEV` test where a memo is made). A claimed constructor's instance is not compared itself: in a development build
+  `new C(…)` answers the instance behind a `Proxy` whose reads say who reads it — a field read or a method called in an
+  equation makes the equation rest on the claim, a method called in a view is kept as a claimed call is, the method
+  run on the instance itself (a private `#x` is the instance's). *Decided, measured:* the first build compared the
+  instance a claimed `new` answered with a new one, and told r9's d07 (`extend pure class Debouncer`: TanStack Pacer's
+  debouncer, made where the component is made and called only by handlers — mutable, and read by nothing, so nothing
+  is stale); asking again what *reads* the instance tells the chess board and leaves d07 silent.
+  *Measured* (`compiler/test/words-dev.mjs`, Chromium): seven stale programs, each accepted by both checkers — date-fns'
+  `format` in an equation and in a view after `setDefaultOptions({ locale: fr })`, `marked`'s `parse` after `use({
+  breaks: true })`, `marked.parse(…)` of `import pure { marked }` after `marked.use(…)`, `new Decimal(1).div(3)` after
+  `Decimal.set({ precision: 5 })`, a board class whose row says `pure` and chess.js's `Chess` under `import pure` after
+  `move("e4")` — each told once in development, naming the import, its specifier and the word, the page showing the stale
+  frame it showed before; in production nothing said and the same frame. Six twins silent in both builds: valibot's
+  builders (a fresh schema each call, alike), a formatter whose `Intl.NumberFormat` is made once, `format` given its
+  locale (the default changed beside it), an immutable instance (`new Point(1).plus(n)`), a mutable one only handlers
+  call, an equation that reads its own previous value over a claimed call. On 7ef57a24 (`WORDS_TOOLS`) 0 of the 7 are
+  told (8 of 8 of MO-15a's, as before). Over the r7–r11 apps (49, both builds, Chromium, against 7ef57a24's run with the
+  same drafts): one `FALSE_WORD [MO-15d]`, on r7's b11m-msg — the review's deliberately false `import pure { persisted }`
+  over a primitive that makes a signal (the page is broken in both builds, and the tell is true) —, none on a correct
+  app; b09b's MO-15a tell as before; nothing else differs but what varies run to run on both sides (a signature pad's
+  pixels, a debounced search's frames, a printed blank line; r10's e02, refused on 7ef57a24's run, is accepted
+  with r10's own draft of solid-i18next and does not mount, Solid's `@solidjs/web` unresolved, in both builds). *Cost, development* (Node, Solid's development build, three runs, load 14–16): every equation about 25–50 ns
+  more a computation (the wrapper, on about 360); one resting on a claimed call 45–145 ns more with a string answer and
+  about 1.1 µs with a record of 20 fields (the copy of what it answered); a view's claimed call kept 140–185 ns (string),
+  1.1–1.2 µs (20 fields); a method of a claimed instance 31–33 ns a call against 1 ns bare (an equation over one 175–195
+  ns more); a pass about 0.6 µs an equation asked again (1.1 µs in a pass of ten) plus the equation's own fn — at most
+  five passes a second while a person acts, one a second otherwise, and none while nothing rests on a claim.
+  *Cost, production:* none.
+  *Not covered:* a method's call of a claimed import in a view (`{marked.parse(s)}`: that read is seen only in an
+  equation; a claimed instance's method in a view is); a field of a claimed instance read in a view; an instance a
+  claimed fn (not a constructor) answered, changed in place later and read by another equation; a claim false only for inputs the run never had, or stale only while nobody looks (the pass runs after the
+  page's own events and once a second). A claimed call that answers a fresh `Map` keyed by fresh objects compares
+  unequal (MO-15a's comparison, which says so).
 
 ## Diagnostics this document adds
 
@@ -2505,7 +2570,7 @@ section checks them where they matter, counts them, and moves the common ones in
 | `UNHANDLED_FAILURE`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`, `CLIENT_QUESTION_UNHELD` by placement | S | MO-10l, MO-11c, MO-11s, MO-11u, MO-14c |
 | `PARSE` of a declaration | U | MO-8b (a second row), MO-8t, MO-10f, MO-10i (`pure` with `draft`), MO-11i, MO-11u, MO-12c, a withdrawn word |
 | `DECLARATION_VERSION`, `DECLARATION_MISMATCH`, `UNVERIFIED_ROW`, `HOST_VIEW_STALE` | tools | MO-8f; MO-8o, 13 TY-6; MO-8j; MO-14g |
-| `FALSE_WORD` (run time, development build) | R | MO-15a |
+| `FALSE_WORD` (run time, development build) | R | MO-15a, MO-15d |
 
 ## Withdrawn rules
 

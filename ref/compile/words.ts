@@ -30,7 +30,10 @@
 //    the fn was lent is the lend guard's error (09 MO-10i), which names the word when the row says it.
 
 /** What the runtime that uses this gives it. */
-export type WordHost = { dev: boolean; owned: () => boolean; tracking: () => boolean; said: (e: Error) => void; /** a Solid store (its proxy) */ store: (v: unknown) => boolean; /** Solid's untrack: what the check reads, and its second call, subscribe nothing */ untrack: <T>(f: () => T) => T };
+export type WordHost = { dev: boolean; owned: () => boolean; tracking: () => boolean; said: (e: Error) => void; /** a Solid store (its proxy) */ store: (v: unknown) => boolean; /** Solid's untrack: what the check reads, and its second call, subscribe nothing */ untrack: <T>(f: () => T) => T;
+  /** MO-15d: the computation that tracks now (Solid's getObserver), the owner a memo is made under (getOwner), whether
+   *  either has been disposed, and a root of its own for a call asked again (what it makes is disposed at once) */
+  observer: () => unknown; owner: () => unknown; disposed: (o: unknown) => boolean; root: <T>(f: () => T) => T };
 
 /** How many effect applies are running (rt-web.ts and rt.ts count them around `apply`). */
 export const applying = { n: 0 };
@@ -51,10 +54,10 @@ export function pureOf(f: unknown): string {
   return ` — and ${w.pure === "import" ? `\`import pure\` says ${w.name} is pure` : `${w.name}'s row says \`pure\` (${w.row})`}, which is false: a pure fn changes nothing it is given. Take the word off (FALSE_WORD, MO-15a)`;
 }
 
-function tell(host: WordHost, key: string, msg: string): void {
+function tell(host: WordHost, key: string, msg: string, tag = "MO-15a"): void {
   if (told.has(key)) return;
   told.add(key);
-  const e = new Error(`FALSE_WORD [MO-15a] ${msg}`) as Error & { code?: string };
+  const e = new Error(`FALSE_WORD [${tag}] ${msg}`) as Error & { code?: string };
   e.code = "FALSE_WORD";
   host.said(e);
 }
@@ -134,11 +137,18 @@ function watched(host: WordHost, cb: unknown): unknown {
  *  the row is, as the declaration is named (10 SV-5a) — `h.d.rx` or `pkg/index.d.rx` — with the fn's name. */
 export function word<T>(host: WordHost, f: T, name: string, row: string, words: string): T {
   if (!host.dev || typeof f !== "function") return f;
-  // (a class is constructed with `new`: its row is SV-7a's, and not checked here)
-  if (/^class\b/.test(Function.prototype.toString.call(f))) return f;
   let byWords = made.get(f as object); if (!byWords) { byWords = new Map(); made.set(f as object, byWords); }
   const had = byWords.get(words); if (had) return had as T;
   const w = parse(words), where = `the row of ${name} in ${row}`;
+  const claim: Claim | null = w.pure && !w.inst ? { name, row, where, pure: w.pure } : null;
+  // (a class is constructed with `new`: its row is SV-7a's, and only a claim that it is pure is checked, by MO-15d's
+  // audit — what reads what each `new` made is asked again later)
+  if (/^class\b/.test(Function.prototype.toString.call(f))) {
+    if (!claim) return f;
+    const c = new Proxy(f as unknown as new (...xs: unknown[]) => object, { construct(target, args: unknown[], nt: unknown): object { const r = Reflect.construct(target, args, nt as new (...xs: unknown[]) => object); return nt === c ? claimed(host, claim, r) : r; } });
+    byWords.set(words, c);
+    return c as unknown as T;
+  }
   let calls = 0;
   // (a Proxy with an `apply` trap, not a function of its own: what the import is besides a function — `marked.parse`,
   // `Decimal.set`, `DOMPurify.sanitize`, a class's statics, `new` — is the import's, as it was; found on r11's f03, f08)
@@ -178,9 +188,192 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
       const again = differs?.again;
       if (differs) tell(host, `pure ${where}`, `${w.pure === "import" ? `\`import pure\` says ${name} is pure` : `\`pure\` on ${name}`}, which is false: called twice with the same arguments it answered ${short(r)}, then ${short(again)} — a pure call is computed again whenever the checker likes, and answers the same. ${w.pure === "import" ? `Take ${name} out of \`import pure { … }\`` : `${where[0].toUpperCase()}${where.slice(1)}: write it without \`pure\``} — its call is then io, made in a handler or an action, or through \`peek(…)\``);
     }
+    // MO-15d: what rests on the claim is asked again later (not an answer that is a promise: a loader's)
+    if (claim && !thenable(r)) rests(host, claim, g, target, self, args, r);
     return r;
-  } });
+  }, construct(target, args: unknown[], nt: unknown): object {
+    // (a constructor that is a function — decimal.js's Decimal — made with `new`)
+    const r = Reflect.construct(target, args, nt as new (...xs: unknown[]) => object);
+    return claim && nt === g ? claimed(host, claim, r) : r;
+  }, ...(claim ? { get(target: object, k: string | symbol, recv: unknown): unknown {
+    // (a method of the claimed import called in an equation — `marked.parse(…)`, `i18next.t(…)` — is the claim's too:
+    // the equation rests on it. Not a call in a view: a method's call is not seen, only its read)
+    const v = Reflect.get(target, k, recv);
+    if (typeof v === "function" && current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim);
+    return v;
+  } } : {}) });
   wordsOf.set(g, { name, row: where, pure: w.pure });
   byWords.set(words, g);
   return g as T;
+}
+
+// 09 MO-15d (2026-12-01): the re-ask audit. The check above makes a `pure` fn's first calls twice, at once: it sees
+// chance and a clock, never an answer that changes later for the same arguments — configuration another export writes
+// (date-fns' `setDefaultOptions`, `marked.use`, `Decimal.set`, `dayjs.locale`, culori's `useMode`, i18next's
+// `changeLanguage`), or an instance a claimed call made, or was given, that a method changed (a chess board after
+// `move()`). Nothing a computation reads changed, so nothing asks again, and the page shows the old answer with no
+// sound. In a development build, what rests on a claimed `pure` call is asked again, untracked, after the page has had
+// a turn, and compared with what it holds; where they differ, FALSE_WORD is said once, as above. It proves nothing: a
+// claim that is false and never goes stale while the page is watched is not told.
+//
+// What rests on a claim, and what is asked again (decided; 09 MO-15d has why):
+//  - an equation (`__rt.memo`) whose last computation called a claimed fn, read a method of a claimed import
+//    (`marked.parse`), or read a field or called a method of an instance a claimed constructor made (`claimed`): the
+//    whole equation, its fn called again with the value it holds as its previous one, compared with what it
+//    answered then (a copy of the plain data it answered, made then, bounded; an instance by itself, as it is now — an
+//    instance changed in place is what went stale). Not an equation that reads its own previous value (`pre`): asked
+//    again it would answer its next one. Not one that answers a promise, nor one that is pending.
+//  - a claimed call made in a computation that is not an equation (a view's, an effect's inputs) — a claimed fn's, or a
+//    method's of a claimed instance: the call itself, with
+//    the arguments it was given (what a JS fn is given of the state is a copy, MO-10i), the last one each computation
+//    made of each fn, compared as above.
+// Not a call whose row also says `instantiates` (a second one would be made), not one that answered a promise (a
+// loader's: a second request), not a drafted row's words (MO-8v: proven; only `import pure` over it is a claim), not a
+// server row (none is wrapped). Asking again runs under a root of its own, disposed at once, and untracked: it writes
+// nothing (an equation cannot), subscribes nothing, and runs no effect's apply (no EFFECT_LOOP); a lent argument the
+// fn changes throws the lend guard's error, which the audit drops (the first call said it).
+// When: a pass is made after the page has had a turn following an event a person makes (a click, a key, an input) —
+// what a handler changes behind the state shows there — and once a second while anything rests on a claim (a timer's
+// change), never more than once every 200 ms. Each pass asks each live equation and call once. Production: none of it
+// (`word` answers `f`, and the memo is Solid's own).
+
+type Claim = { name: string; row: string; where: string; pure: "row" | "import" };
+/** An equation whose last computation rested on a claim. */
+type Eq = { k: "eq"; name: string | null; fn: (prev: unknown) => unknown; acc?: () => unknown; owner: unknown; claims: Claim[]; snap?: unknown; off?: boolean };
+/** A claimed call made in a computation that is not an equation. */
+type Call = { k: "call"; obs: object; target: unknown; self: unknown; args: unknown[]; claim: Claim; snap: unknown };
+
+/** While an audit asks again: what it calls is not noted, and `pre` of the equation's own previous value refuses. */
+export const reasking = { n: 0 };
+/** `pre` asked again: the equation is not audited (`__rt.preOr`). */
+export const PRE_ASKED = Symbol("MO-15d: pre asked again");
+let current: Eq | null = null;
+const watching = new Set<Eq | Call>();
+const callsOf = new WeakMap<object, Map<unknown, Call>>();
+let timer: ReturnType<typeof setTimeout> | null = null, ticker: ReturnType<typeof setInterval> | null = null, lastPass = 0, listening = false, hostOf: WordHost | null = null;
+/** How many passes, equations and calls asked again (for a measurement of the cost). */
+export const auditCounts = { passes: 0, eqs: 0, calls: 0 };
+
+const thenable = (r: unknown): boolean => r !== null && (typeof r === "object" || typeof r === "function") && typeof (r as { then?: unknown }).then === "function";
+/** What an answer held then: a primitive, a function, an instance (a class's, a Map, a Date), a store as itself; a list
+ *  or a plain record copied, up to a bound (past it, itself). */
+function kept(host: WordHost, v: unknown, budget: { n: number }, depth = 0): unknown {
+  if (v === null || typeof v !== "object" || host.store(v) || --budget.n <= 0 || depth > 8) return v;
+  if (Array.isArray(v)) return v.map(x => kept(host, x, budget, depth + 1));
+  const proto = Object.getPrototypeOf(v); if (proto !== Object.prototype && proto !== null) return v;
+  const o: Record<string, unknown> = Object.create(proto);
+  for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); o[k] = d && "value" in d ? kept(host, d.value, budget, depth + 1) : (v as Record<string, unknown>)[k]; }
+  return o;
+}
+
+/** A claimed call was made: the equation computing now rests on it, or the computation that tracks keeps it. */
+function rests(host: WordHost, claim: Claim, g: unknown, target: unknown, self: unknown, args: unknown[], r: unknown): void {
+  if (reasking.n) return;
+  if (current) { if (!current.claims.includes(claim)) current.claims.push(claim); return; }
+  if (!host.tracking()) return;
+  const obs = host.observer(); if (obs === null || typeof obs !== "object") return;
+  let by = callsOf.get(obs); if (!by) { by = new Map(); callsOf.set(obs, by); }
+  const was = by.get(g); if (was) watching.delete(was);
+  const c: Call = { k: "call", obs, target, self, args: [...args], claim, snap: host.untrack(() => kept(host, r, { n: 2000 })) };
+  by.set(g, c); watching.add(c); started(host);
+}
+
+/** What a claimed constructor made (`new C(…)` of a class whose row says \`pure\`, or that \`import pure\` names), as the
+ *  program holds it in a development build: the instance behind a Proxy whose reads say who reads it. A field read, or a
+ *  method called, in an equation makes the equation rest on the claim; a method called in another computation (a view's)
+ *  is kept as a claimed call is, with the instance as its \`this\`. Its methods run on the instance itself (a private
+ *  field \`#x\` is the instance's), the same function on every read. Not the \`new\` itself: an instance made and changed by
+ *  its own methods, which nothing reads (TanStack Pacer's \`Debouncer\`, r9's d07, a handler's to call), is no stale answer. */
+function claimed(host: WordHost, claim: Claim, r: object): object {
+  if (r === null || (typeof r !== "object" && typeof r !== "function")) return r;
+  const methods = new Map<string | symbol, [unknown, unknown]>();
+  const p: object = new Proxy(r, { get(t: object, k: string | symbol): unknown {
+    const v = Reflect.get(t, k, t);
+    if (typeof k === "symbol" || k === "constructor") return v;
+    if (typeof v !== "function") { if (current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim); return v; }
+    const had = methods.get(k); if (had && had[0] === v) return had[1];
+    const m = function (this: unknown, ...a: unknown[]): unknown { const self = this === p ? t : this; const out = Reflect.apply(v as (...xs: unknown[]) => unknown, self, a); if (!thenable(out)) rests(host, claim, m, v, self, a, out); return out; };
+    methods.set(k, [v, m]);
+    return m;
+  }, set(t: object, k: string | symbol, v: unknown): boolean { return Reflect.set(t, k, v, t); } });
+  return p;
+}
+/** `__rt.memo` in a development build: the equation's fn, watched for the claims its computation rests on. */
+export function equation(host: WordHost, name: string | null, fn: (prev: unknown) => unknown): { fn: (prev: unknown) => unknown; made: (acc: () => unknown) => void } {
+  const e: Eq = { k: "eq", name, fn, owner: host.owner(), claims: [] };
+  const run = (prev: unknown): unknown => {
+    const was = current; current = e; e.claims = [];
+    let r: unknown;
+    try { r = fn(prev); } finally { current = was; }
+    // (the copy is made untracked: an answer's fields may be getters over signals — a static store's, the benchmark's
+    // primitives-state — and reading them in the computation subscribed the equation to its own store, which then made
+    // a new one at each write)
+    if (e.claims.length && !e.off && !thenable(r)) { e.snap = host.untrack(() => kept(host, r, { n: 2000 })); watching.add(e); started(host); }
+    else watching.delete(e);
+    return r;
+  };
+  return { fn: run, made: acc => { e.acc = acc; } };
+}
+
+function started(host: WordHost): void {
+  hostOf = host;
+  if (!ticker) { ticker = setInterval(() => soon(), 1000); (ticker as { unref?: () => void }).unref?.(); }
+  if (!listening && typeof addEventListener === "function") {
+    listening = true;
+    for (const t of ["click", "input", "change", "keydown", "pointerup", "submit"]) addEventListener(t, () => { if (watching.size) soon(); }, { capture: true, passive: true });
+  }
+}
+function soon(): void {
+  if (timer || !watching.size) return;
+  timer = setTimeout(() => { timer = null; pass(); }, Math.max(50, lastPass + 200 - Date.now()));
+  (timer as { unref?: () => void }).unref?.();
+}
+const claimsSaid = (cs: Claim[]): string => cs.map(c => c.pure === "import" ? `\`import pure\` says ${c.name} is pure (${c.row})` : `\`pure\` on ${c.name} (${c.where})`).join(", and ");
+const fixOf = (cs: Claim[]): string => cs.map(c => c.pure === "import" ? `take ${c.name} out of \`import pure { … }\`` : `write ${c.where} without \`pure\``).join(", or ");
+/** How what an equation holds and what it answers now differ, in a few words. */
+function differ(held: unknown, again: unknown): string {
+  const cls = (v: unknown): string | null => { if (v === null || typeof v !== "object" || Array.isArray(v)) return null; const p = Object.getPrototypeOf(v); return p && p !== Object.prototype ? (p.constructor?.name || "an instance") : null; };
+  const a = cls(held), b = cls(again);
+  if (a && a === b) return `answers a new ${a} whose fields differ from those of the ${a} it holds (changed in place since it was made)`;
+  const one = (v: unknown): string => Array.isArray(v) ? `a list of ${v.length}` : cls(v) ? `a ${cls(v)}` : short(v);
+  if (Array.isArray(held) && Array.isArray(again) && held.length === again.length) { const i = held.findIndex((x, j) => !same(x, again[j], { n: 2000 }, 0)); if (i >= 0) return `answers a list of ${held.length} whose entry ${i + 1} is ${one(again[i])} where the list it holds has ${one(held[i])}`; }
+  if (held !== null && again !== null && typeof held === "object" && typeof again === "object" && !a && !b && !Array.isArray(held) && !Array.isArray(again)) { const k = [...new Set([...Object.keys(held), ...Object.keys(again)])].find(k => !same((held as Record<string, unknown>)[k], (again as Record<string, unknown>)[k], { n: 2000 }, 0)); if (k !== undefined) return `answers a record whose ${k} is ${one((again as Record<string, unknown>)[k])} where the record it holds has ${one((held as Record<string, unknown>)[k])}`; }
+  return `answers ${one(again)} where it holds ${one(held)}`;
+}
+const staleKey = (cs: Claim[]): string => `stale ${cs.map(c => c.where).join(" ")}`;
+function stale(host: WordHost, cs: Claim[], what: string, held: unknown, again: unknown): void {
+  const fix = fixOf(cs);
+  tell(host, staleKey(cs), `${claimsSaid(cs)}, which is false: ${what}, asked again with nothing it reads changed, ${differ(held, again)} — it went stale. A pure call is not asked again until what it is given changes, and this one answers otherwise for the same arguments since it was asked: configuration another export writes (a locale, a mode, options), or an instance it made or was given that a method changed. The page shows the old answer and says nothing. ${fix[0].toUpperCase()}${fix.slice(1)} — its call is then io: made in a handler or an action, its answer kept in a source and written again where what it depends on changes`, "MO-15d");
+}
+/** One pass now, whatever the timers say (a test's, or a measurement's). */
+export function auditNow(): void { pass(); }
+/** One pass: each live equation and call asked again, untracked, under a root of its own. */
+function pass(): void {
+  const host = hostOf; if (!host) return;
+  lastPass = Date.now(); auditCounts.passes++;
+  for (const x of [...watching]) {
+    if (x.k === "eq") {
+      if (!x.acc || x.off || host.disposed(x.owner)) { watching.delete(x); continue; }
+      if (told.has(staleKey(x.claims))) { watching.delete(x); continue; }
+      let held: unknown; try { held = host.untrack(x.acc); } catch { continue; }   // (pending)
+      if (!watching.has(x)) continue;   // (computed again by that read, and resting on nothing now)
+      let again: unknown;
+      reasking.n++; auditCounts.eqs++;
+      try { again = host.root(() => host.untrack(() => x.fn(held))); }
+      catch (e) { if (e === PRE_ASKED) { x.off = true; watching.delete(x); } continue; }
+      finally { reasking.n--; }
+      if (thenable(again)) { x.off = true; watching.delete(x); continue; }
+      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, x.claims, x.name && !x.name.startsWith("$") ? `the equation ${x.name}` : "an equation", x.snap, again); watching.delete(x); }
+    } else {
+      if (host.disposed(x.obs) || told.has(staleKey([x.claim]))) { watching.delete(x); continue; }
+      let again: unknown;
+      reasking.n++; auditCounts.calls++;
+      try { again = host.root(() => host.untrack(() => Reflect.apply(x.target as (...a: unknown[]) => unknown, x.self, x.args))); }
+      catch { continue; }
+      finally { reasking.n--; }
+      if (thenable(again)) { watching.delete(x); continue; }
+      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, [x.claim], `${x.claim.name}(…) in a view or an effect's inputs`, x.snap, again); watching.delete(x); }
+    }
+  }
+  if (!watching.size && ticker) { clearInterval(ticker); ticker = null; }
 }
