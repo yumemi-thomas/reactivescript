@@ -184,6 +184,69 @@ asked, as of any context read. *Run:* `rx-verify` calls the row with no owner, a
   answer nothing is a handler with no word (MO-10g): a `handler` the reading proves on such a prop changes no verdict,
   and no rule here writes the opposite word (`pure` is a person's)
 
+## Summaries: who owns what is written (`own.rs`, 2026-12-01, 09 MO-15e)
+Where the reading of the call stops — and where it proves the call but not a function the call answers — `pure` is read a
+second way. Every function of every file a host loads is summarised once by what its own code is (its calls, its writes,
+the names it reads, what it does with the values it is given), and a proof composes the summaries from the export down.
+`pure` is **quiet** (the call writes nothing that was there before it, and names no capability) and **determined** (what
+it reads besides what it is given is written by nothing after the modules have loaded), of the call and of every function
+it answers. The verdict is per export and per host, as every word is (a module read under two hosts with other files has
+no word from this reading); it is part of the draft, cached as drafts are (`generate.js`, draft 25).
+
+**What a call runs** is found by name: a function a name is bound to, every function stored under a property's name for
+a method (`*` for one stored under a computed name), every getter or setter of the name read or written, the methods a
+conversion or an iteration may run (`toString`, `valueOf`, `Symbol.toPrimitive`, `toJSON`, `Symbol.iterator`, `next`),
+a function given to a call; and, for a call of what is not known (a parameter of a function of the package, what a
+call answers, a computed member), every function that is a value. A function that is a value is one taken where a call
+of it by name is not. **What it answers** is kept apart: the functions the call makes or names that may outlive it —
+not a callback written in a call of the language's method that calls it now, nor one given to a function of the
+package whose parameter is only called, nor the methods of an instance kept in a local and only read through.
+Each answered function is proven the same way, with what it is given as the caller's, typed where it is the whole
+result and the row types it.
+
+**Where each value comes from** (`Src`): made by the call (a literal, `new`, what a function answers that answers only
+what it made), the package's code, the package's state (a module's, or what an earlier call made), what a function of
+the call was given — *the caller's*, at a path (`.a`, an item, what a callback answers) — or not known. Every operation
+is a need of its value: written, a property read, converted (an operator, a template, a key, a `length`, the language's
+functions and methods that convert), iterated, its names listed, copied (`JSON.stringify`, `structuredClone`), called,
+a method of it called, given to a function the package does not know. A need of the call's own value is met (a write of
+it only along names every object the call makes holds only what the call made under: **owned fields**, the greatest
+such set); of the package's state, met but for a write and a hand-out; of what is not known, never met; of the caller's,
+handed to the function whose parameter the value is — through every call of it, to its callers — and at the export,
+held to the row's type: a write never, a property read where the type is data (`Document` is not: what a platform
+object's getter answers changes with no argument changing), a conversion where it is a primitive, an iteration where it
+is a list, a `Set`, a `Map` or a string, a method where it is the language's for that type (`join` and `toSorted` of a
+list of primitives), a call where the row shows a function that answers something one step down (a parameter, a field
+of a record parameter, a rest parameter's item: MO-8j), and what such a callback is given where it is a primitive or the
+caller's own data with no function in it. A record's type never shows data whose names are listed or copied: what more it
+has may be a getter or a `toJSON`. The three rules of the design (FABLE-PURE.md §4):
+
+- **Owned receiver.** A method's write of `this` is a need of `this`, met where the call it is reached by is made on what
+  the call owns (`new C()`, a literal, a method that answers `this` followed along: `b.add(x).add(y)`).
+- **A scratch name.** A module's name that one function sets before any statement of it reads it or calls a function
+  that touches it, that only functions reached from there by name touch, that something reads, and that no export
+  hands out: what it held when a call began is never read.
+- **State written only at load.** A module's name (or one a closure keeps from the call that made it) whose every write
+  is the module's own code as it loads, giving what is written out there — a primitive, a literal of such values, a
+  function, a class, a `Map` or `Set` of such, a regular expression without g or y, another such constant — whose every
+  other reference reads it and lets nothing it reads go (a table of primitives may be read anywhere), and which no entry
+  of the package hands out. *Assumed:* what the package never hands out is reached by no module outside it — not through
+  a prototype, a built-in or the global object one changes (the built-ins' assumption, `patch.rs`, made of the app as of
+  the package).
+
+**The capability scan** comes first: a global the language does not define (a clock, storage, the network, the page,
+the console, a timer, the global object, `Intl`), `Math.random` called or taken as a value, `Date`, a symbol made, an
+error's `stack`, a host's method (`getHours`, `toLocale…`), a later turn (`Promise`, `async`, `await`, a generator), a
+tag of a template but `String.raw`, `instanceof` of what is not the language's, a class that computes its fields, a
+property a prototype holds and a function writes, what changes as it is used (a regular expression with g or y, an
+iterator) let go. Solid's functions are not read here: the reading of the call reads the six it lists.
+
+*Measured* (2026-12-01): `test/words-cases.js` — the 527 cases and the 3,411 packages whose facts were found by running
+them — none proven falsely; it found 214 false proofs in the first build of this reading (a caller's value converted,
+iterated or called, a field initialiser, `Math.random` taken as a value, a builtin's container of the caller's items,
+a stateful answer, …), each now a rule above, and `own/pure/*` there is each rule with its refused twin. The
+pure census (`bench/pure-census.mjs`) is in 09 MO-15e.
+
 ## Not read, each on purpose
 `this` outside a class's own code; `arguments`; generators; `Date`; `Symbol()`; a getter, a setter, a spread of an object
 that has one; `__proto__`, `prototype`, `constructor`; `.call`/`.apply`/`.bind`; tags; `import()`; `import.meta`; a class with

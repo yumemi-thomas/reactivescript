@@ -2569,6 +2569,46 @@ section checks them where they matter, counts them, and moves the common ones in
   page's own events and once a second). A claimed call that answers a fresh `Map` keyed by fresh objects compares
   unequal (MO-15a's comparison, which says so).
 
+- **MO-15e (`pure` proven from a package's code, a second way).** `rx-declare` reads `pure` from the code twice: the
+  reading of the call (MO-8v, `compiler/words/src/eval.rs`), and, where it stops — or proves the call but not a function
+  the call answers — summaries of who owns what is written (`compiler/words/src/own.rs`; `compiler/words/DESIGN.md`,
+  *Summaries*): every function of every file a host loads summarised once, the proof composed from the export down.
+  A row is drafted `pure` where either proves it, and `rx-declare --why` gives the summaries' reason, file and line
+  where both refuse. The word is the same word: **quiet** (the call writes nothing that was there before it, and names
+  no capability: a clock, storage, the network, the page, the console, a timer, the global object, `Intl`, chance, a
+  later turn) and **determined** (what it reads besides what it is given is written by nothing after the modules have
+  loaded), of the call and of every function it answers — MO-10b reads those as reads, called anywhere, so each is
+  proven the same way, with what it is given as the caller's. What it needs of what the caller gives is held to the
+  row's types as the reading of the call holds it: a property read where the type is data, a conversion where it is a
+  primitive, an iteration where it is a list, a call where the row shows a callback that answers something (MO-8j),
+  never a write. Three rules prove what the reading of the call could not: **an owned receiver** (a method's write of
+  `this` met where the call owns the object it is called on, and fields that hold only what the call made), **a scratch
+  name** (a module's name one function sets before anything reads it, touched only by functions that one reaches), and
+  **state written only at load** (a module's name filled only by its own code as it loads, with what is written out
+  there, read and let go by nothing else, handed out by no entry of the package). *Assumed:* what the package never
+  hands out is reached by no module outside it — not through a prototype, a built-in or the global object one changes
+  (the built-ins' assumption, `patch.rs`, made of the app as of the package). *Configuration is not state written at
+  load*: a table an export writes (valibot's global config, which `setGlobalConfig` writes; culori's converters, which
+  `useMode` writes; date-fns' default options) is what the call reads that changes later, so a fn that reads it is not
+  `pure` — that is MO-15d's stale case, and the study's estimate that valibot's and culori's builders would be proven
+  rested on bundles from which those exports had been shaken out. *Not watched:* a drafted row's words are not asked
+  again by MO-15a's or MO-15d's checks, so the summaries carry their own refused twins: `tooling/rx-language-server/test/
+  words/cases.json`'s `own/pure/*` (29: each rule with what breaks it — a module's field shared, a receiver given or let
+  go, a scratch name read first, exported or set by two, a table an export writes or that is filled from where it runs,
+  let go, exported or a stateful regular expression, an answered closure that counts, a platform object's getter, an
+  object lent to the caller's callback, a stateful answer, each capability), run with the 527 cases and the 3,411
+  packages whose facts were found by running them (`test/words-cases.js`): none proven falsely. *Measured* (2026-12-01;
+  `bench/pure-census.mjs`, the 283 modules the tasks declare and the coverage suite drafts): of 2,397 fn rows, 214 proven by the reading of the call (as before), 7 by the summaries (valibot's `title`, `description`, `examples`, `metadata`, `brand`, `flavor`, `readonly`: each answers a literal whose `reference` is the export itself and whose `~run`, where it has one, hands back what it is given — each read by hand), 1,424 refused (1,431 before), 752 not read (the module or the export); none proven before is lost. Its first build proved 9, two of them false and now refused: solid-floating-ui's `activeElement(doc)` (a getter of the platform's `Document`, which nothing tracks) and valibot's `_isValidObjectKey` (`Object.prototype.hasOwnProperty.call(x, k)` runs a proxy's trap on what it is given). The r7–r11
+  review apps' 43 `import pure` sites (41 where the apps take MO-15c's correction of the two that name a Solid primitive)
+  stay claimed, each refused with a reason: valibot's builders (a function each
+  answers reaches what it cannot tell, the global config `setGlobalConfig` writes, an exported regular expression),
+  `getInput` (its code is another under another host), `loadWizard` (storage), `persisted` and `useTranslation` (Solid's
+  primitives, MO-15c), `format` (the host's zone) and `formatDistanceToNow` (the clock), `marked` (a later turn); `zoom`,
+  `micromark` (not read: a `umd` condition, a CommonJS `debug`) and culori (no types to draft from) are not read.
+  `rx-tsc --rx-words` counts `import pure { x }` as proven where the draft the import reads writes `pure fn x`
+  (MO-15b). Claimed and proven, before (370e6003) and after: the 49 r7–r11 apps 66 claimed / 2 proven and 66 / 5 (the three: MO-15c's shared solid-i18next rows that r10's e02 reads; none from the summaries); the benchmark's 39 tasks 121 / 152 and 121 / 152. *Cost:* the summaries are made once a host a draft (valibot's whole draft, about 400 exports,
+  0.7 s more; date-fns 0.2 s; most packages nothing to measure).
+
 ## Diagnostics this document adds
 
 | code | bin | rule |

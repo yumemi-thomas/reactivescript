@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**`pure` read a second way: summaries of who owns what is written** (09 MO-15e; compiler/words/DESIGN.md, *Summaries*;
+spec/archive/known-limits-2026-11-29.md)
+
+- **New: `rx-declare` proves `pure` where the reading of the call stops** (`compiler/words/src/own.rs`). Every function
+  of the package's graph is summarised once — what it calls, what it writes and who owns that, what it reads of a
+  module's state, what it names of the world — and the proof composed from the export down, the functions the call
+  answers proven as calls of their own. Three rules prove what was refused: a method's write of an object the call made
+  (an owned receiver, and fields that hold only what the call made), a module's scratch name set before it is read, and
+  a module's table filled only as it loads with what is written out there. Over the 283 modules the benchmark drafts: 7 rows newly `pure` (valibot's metadata actions and identity transformations), none lost; the adversarial suites (3,938 cases) and 29 new twins, none proven falsely. Where it refuses, `--why`
+  says why with the file and the line (`format: … it calls .getTimezoneOffset(), whose answer is the host's [date-fns/_lib/format/formatters.js:724]`).
+- **Found:** the study's 24–33 of the review apps' 43 `import pure` sites are 0 under sound rules — the configuring
+  exports (valibot's `setGlobalConfig`, culori's `useMode`) write what those builders read; such a `pure` goes stale.
+  The 43 stay claims, each refused with its reason.
+- **Changed:** drafts are written again (draft 25); `rx-tsc --rx-words` counts `import pure { x }` as proven where the
+  draft writes `pure fn x`.
+
 **Solid hooks are not `pure`: a shared declaration of solid-i18next, and the messages that taught `pure`** (09 MO-15c;
 spec/archive/known-limits-2026-11-29.md)
 

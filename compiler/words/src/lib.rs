@@ -7,6 +7,7 @@ pub mod dispatch;
 pub mod eval;
 pub mod graph;
 pub mod patch;
+pub mod own;
 pub mod place;
 pub mod resolve;
 pub mod target;
@@ -95,9 +96,11 @@ pub fn request(params: &Value, read: &Read) -> Value {
         return json!({ "names": all });
     }
     let mut out = Map::new();
+    // the summaries of every function each host loads (own.rs), made once, where some export asks for them
+    let owns: std::cell::OnceCell<Vec<own::Own>> = std::cell::OnceCell::new();
     for x in params["exports"].as_array().into_iter().flatten() {
         let name = x["name"].as_str().unwrap_or("");
-        out.insert(name.to_string(), export(&mods, &loaded, x, name));
+        out.insert(name.to_string(), export(&mods, &loaded, &owns, x, name));
     }
     let mut ctx = Map::new();
     let l = &loaded[0];
@@ -116,7 +119,7 @@ fn at(mods: &Modules, w: &str, m: usize, at: u32) -> Value { if m >= mods.len() 
 fn said(mods: &Modules, w: &Why) -> Value { at(mods, &w.why, w.module, w.at) }
 fn stopped(mods: &Modules, s: &Stop) -> Value { at(mods, &s.why, s.module, s.at) }
 
-fn export(mods: &Modules, loaded: &[Loaded], x: &Value, name: &str) -> Value {
+fn export<'m, 'a, 'r>(mods: &'m Modules<'a, 'r>, loaded: &[Loaded], owns: &std::cell::OnceCell<Vec<own::Own<'m, 'a, 'r>>>, x: &Value, name: &str) -> Value {
     if name.contains('.') { return json!({ "unread": "a method of an object the module exports: any importer may change it" }); }
     let mut types = Types::new();
     let params: Vec<u32> = x["params"].as_array().into_iter().flatten().map(|t| types.read(t)).collect();
@@ -155,6 +158,28 @@ fn export(mods: &Modules, loaded: &[Loaded], x: &Value, name: &str) -> Value {
         }
     }
     let Some(fns) = fns else { out.insert("unplaced".into(), json!("it is no function written out in the module, under a name nothing writes")); return Value::Object(out); };
+
+    // ---- pure, read a second way: summaries of who owns what is written (own.rs), where the reading of the call stops
+    // (also where the call only computes and a function it answers is not shown to: the summaries read those too)
+    if is_fn && !is_class && (out["pure"]["ok"] == false || out["pure"]["parts"].as_array().is_some_and(|p| !p.is_empty())) {
+        let same = loaded.windows(2).all(|w| w[0].files == w[1].files);
+        let r: Result<Vec<own::Shown>, own::No> = if !same { Err(own::No { why: "its code is another under another host".into(), module: mods.len(), at: 0 }) } else {
+            let o = owns.get_or_init(|| loaded.iter().map(|l| own::Own::new(mods, l.host, l.hi, l.entry, &l.files)).collect());
+            o.iter().zip(&fns).map(|(o, f)| o.prove(&types, f.module, f.node, &params, ret)).collect()
+        };
+        match r {
+            Ok(v) => {
+                let rules: BTreeSet<&str> = v.iter().flat_map(|s| s.rules.iter().copied()).collect();
+                let (called, answered) = (v.iter().map(|s| s.called).max().unwrap_or(0), v.iter().map(|s| s.answered).max().unwrap_or(0));
+                let mut why = format!("its call writes only what it makes, names nothing of the world, and reads no state that changes after the modules load ({called} function{} it runs, {answered} it answers", if called == 1 { "" } else { "s" });
+                if !rules.is_empty() { why.push_str(&format!("; {}", rules.iter().copied().collect::<Vec<_>>().join(", "))); }
+                why.push(')');
+                let read = out["pure"]["why"].clone();
+                out.insert("pure".into(), json!({ "ok": true, "makes": false, "owned": false, "parts": [], "by": "summaries", "why": { "why": why }, "read": read }));
+            }
+            Err(e) => { out["pure"]["own"] = at(mods, &e.why, e.module, e.at); }
+        }
+    }
 
     // ---- instantiates: the browser's builds
     let browsers: Vec<usize> = (0..loaded.len()).filter(|i| loaded[*i].host.browser).collect();

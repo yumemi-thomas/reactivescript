@@ -3,7 +3,7 @@
 // `nests(…)`, `renders(H)`) and `import pure` are believed by both checkers. rx-tsc counts, over the declarations the
 // program consumed and its `import pure`s, each word as one of:
 //   proven     rx-declare's reading of the code writes it: the generated draft of the same module has the word on the same
-//              export (a draft writes nothing else), or — a module no draft is read under: a local module's own `.d.rx` —
+//              export (a draft writes nothing else; `import pure { x }` too, where the draft read by the import says `pure fn x`), or — a module no draft is read under: a local module's own `.d.rx` —
 //              rx-declare's audit of the file says the code shows it (MO-8w);
 //   verified   a record rx-verify wrote beside the declaration (`<name>.verified.json`, MO-8j) holds the claim — for the
 //              row as it is now, against the library as it is installed now;
@@ -80,6 +80,8 @@ function count(uses, rxFiles) {
       out.imports++;
       for (const n of m[1].split(",").map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
         if (pureBySpec.get(m[2])?.has(n)) { out.proven++; continue; }
+        // (MO-15e: a generated draft of the module that writes `pure` on the row: the code shows it, the word adds nothing)
+        if (uses.some(u => u.spec === m[2] && u.importer && path.resolve(u.importer) === f && generated(path.resolve(u.file)) && draftWords(path.resolve(u.file)).get(n)?.has("pure"))) { out.proven++; continue; }
         out.claimed.push({ file: f, line: i + 1, name: n, word: "import pure", why: `nothing shows ${n} is pure` });
       }
     });

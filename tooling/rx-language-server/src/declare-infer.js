@@ -235,7 +235,7 @@ function apply(spec, from, lines, why, more = {}) {
       const left = (f.pure?.parts ?? []).find(p => !acting(p) && !marks.includes(p));
       const pure = f.pure?.ok && !left;
       if (pure) for (const at of [...new Set(marks.map(p => line.length - result.length + fnPartAt(result, p.path)))]) { ins.push([at, "io "]); took.push("io"); count.io = (count.io ?? 0) + 1; }
-      note(row.name, "pure", !!pure, left ? `a function it answers (${left.path.join(".") || "itself"}) is not shown to only compute: ${left.why}${placed(left)}` : `${f.pure?.why?.why ?? "not read"}${placed(f.pure?.why)}`);
+      note(row.name, "pure", !!pure, left ? `a function it answers (${left.path.join(".") || "itself"}) is not shown to only compute: ${left.why}${placed(left)}${f.pure?.own ? `; read as summaries of who owns what is written (compiler/words/src/own.rs): ${f.pure.own.why}${placed(f.pure.own)}` : ""}` : `${f.pure?.why?.why ?? "not read"}${placed(f.pure?.why)}${f.pure?.own ? `; read as summaries of who owns what is written (compiler/words/src/own.rs): ${f.pure.own.why}${placed(f.pure.own)}` : ""}`);
       if (pure) { took.push("pure"); count.pure++; }
     }
     for (const [pos, text] of ins.sort((a, b) => b[0] - a[0])) line = line.slice(0, pos) + text + line.slice(pos);

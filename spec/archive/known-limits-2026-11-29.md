@@ -410,3 +410,32 @@ is given, micromark, date-fns, marked, `loadWizard`) or an instance (i18next, da
   `createUndoHistory`'s owner through the wrapper. A Solid primitive a draft does not read as one still gets an `io` row,
   and `import pure` is still accepted over a drafted row (MO-8b); MO-15a/d tell it only at run time.
 
+
+### 2026-12-01, `pure` read a second way (09 MO-15e): roadmap item 2 of the `pure` study
+
+FABLE-PURE.md's second recommendation, the ownership analyser (`compiler/words/src/own.rs`): summaries of every function
+of a host's graph, composed from the export down, with the called functions kept apart from the answered ones, a
+capability scan, owned receivers and fields, a scratch name, and state written only at load — each rule with its
+refused twin in `test/words/cases.json`, `own/pure/*`, beside the 3,938 adversarial cases (none proven falsely).
+- *What it changes.* Over the 283 modules the benchmark drafts (`bench/pure-census.mjs`): 7 rows proven that were refused (valibot's metadata actions and identity transformations), none lost; every refusal of `pure` now says, besides the reading of the call's reason, the summaries' reason with its file and line. Claims on the r7–r11 apps (66 claimed; proven 2 → 5, all three MO-15c's shared solid-i18next rows) and on the benchmark (121 / 152) gain nothing from it.
+- *What it found about the study's estimate.* The study expected 24 → 28 of the r7–r11 apps' 43 `import pure` sites
+  proven (valibot's six builders at four sites, culori's two at two), up to 33. Under general, sound rules **none** is:
+  the study's bundles were tree-shaken to the claimed exports, so the configuring exports had gone — in the package,
+  valibot's `setGlobalConfig` writes the store its builders' answered `validate` reads, and culori's `useMode`,
+  `useParser` and `removeParser` write the tables `interpolate` and `formatHex` read (the study's own `truth.mjs` shows
+  culori's answer change after `useMode`). That is configuration, MO-15d's stale case, not state written at load; a
+  drafted `pure` there would be a false word nothing watches. Each of the 43 is refused with a reason and a line
+  (MO-15e lists them); the claims stay claims, watched by MO-15a and MO-15d.
+- *What is still wrong, or left.* (1) Configuration: a fn `pure` *given* a configuration that only its exports write
+  needs the study's item 4 (a signal the configuring export writes), or a weaker word (item 3); until then such a fn is
+  io in the draft. (2) No heap model beyond owned fields: a write through a field of an object the call made, where that
+  field's name also holds something not made by the call anywhere in the call's code (a spread of what the caller gave
+  poisons every name), is refused — micromark's and marked's tokenizers. (3) A call of what is not known reaches every
+  function that is a value, so a package with one such call is read as a whole (valibot's answered `validate` reaches
+  its async functions). (4) The caller's values are typed only at the export; an answered function's are typed only where
+  it is the whole result and the row types it, so a closure that converts what an earlier call was given is refused.
+  (5) Solid's functions are not read here (the reading of the call reads the six it lists); a `pure` that makes signals
+  stays the reading of the call's. (6) A module the graph cannot read (a CommonJS `debug`, a `umd` condition) gives no
+  word, as before: `zoom` and `micromark`. (7) The census found 214 false proofs in the first build of this reading and
+  each became a rule; the adversarial suites were written against the reading of the call, so a hole particular to the
+  summaries' technique (field names, the load-only rule's escape analysis) is held only by the 29 twins written here.

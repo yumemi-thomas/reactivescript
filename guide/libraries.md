@@ -142,6 +142,16 @@ the import, as for a package with no declaration: `import pure { format } from "
 NotFound } from "api" fails NotFound`. What an import says of a draft stands; of a declaration someone wrote, it must
 agree. A draft is made again when you upgrade the package. So `import { Badge } from "some-solid-kit"` just works.
 
+How the code proves `pure` (09 MO-15e): the function's call, and every function it hands back, writes nothing that was
+there before it — only what the call itself made — names nothing of the world (a clock, storage, the network, the page,
+the console, a timer, chance), and reads nothing a later call of the package could change: a table the module fills as
+it loads is fine, a setting another export writes is not (`setDefaultOptions`, a global config — a `pure` there would go
+stale, and the draft leaves it io; say `import pure` only if you never call that export, and a development build tells
+you if the answer goes stale, MO-15d). What it does with what you give it is held to the package's own types: it may
+read your record, convert your number, call your callback, never change them. Where the word is not written, `npx
+rx-declare <package> --why` says why, with the file and the line: `format: pure not proven — … it calls
+.getTimezoneOffset(), whose answer is the host's (its zone, its locale) [date-fns/_lib/format/formatters.js:724]`.
+
 A draft says only what types show:
 
 - a component you hand to one of its functions is checked under a root of its own (MO-11s): give it its own

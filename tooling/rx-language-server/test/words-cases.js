@@ -1,5 +1,6 @@
 // MO-8v, the adversarial half: code a word must not be written over, and what must not be written.
-//   words/cases.json        functions that do one thing a word must not cover, hidden as code hides it, and their honest twins
+//   words/cases.json        functions that do one thing a word must not cover, hidden as code hides it, and their honest twins;
+//                           `own/pure/*`: each rule of the summaries (compiler/words/src/own.rs) with its refused twin (`by`, `own`)
 //                           (`lost`: honest, and no form the reading lists: no word, and why)
 //   words/adversarial.json  packages whose fact was established by RUNNING them (`fact`): the row that `rx-declare` drafts may
 //                           not match `not`. Two reviews wrote them against the reading that was here before, and 757 were
@@ -26,11 +27,14 @@ cases.forEach((c, i) => {
   const id = c.id.split("/")[2], name = new RegExp(`export (?:const|(?:async )?function\\*?|class) ${id}\\b`).test(c.code) ? id : [...c.code.matchAll(/export (?:const|(?:async )?function\*?) (\w+)/g)].pop()?.[1] ?? "default";
   const f = c.id.replace(/\W/g, "_") + (c.jsx ? ".jsx" : ".js"); fs.writeFileSync(path.join(ws, f), c.code);
   const any = { k: "any" };
-  const r = ask("words", { spec: `./${f}`, from: fs.realpathSync(ws), exports: [{ name, kind: c.component ? "component" : "fn", handlers: c.word === "handler" ? [[c.index, c.field ?? null]] : [], refs: [], plain: [], params: c.types ?? [any, any, any] }] });
+  const r = ask("words", { spec: `./${f}`, from: fs.realpathSync(ws), exports: [{ name, kind: c.component ? "component" : "fn", handlers: c.word === "handler" ? [[c.index, c.field ?? null]] : [], refs: [], plain: [], params: c.types ?? [any, any, any], ret: c.ret ?? any }] });
   const x = r.exports?.[name] ?? {};
   // (a file that changes a built-in, or makes code of text, leaves no word anywhere)
   if (c.ok && !c.lost) ok(`${c.id}: read`, r.exports && !x.unread, r.unread ?? x.unread);
   ok(`${c.id}: ${c.ok && !c.lost ? "" : "no "}${c.word}`, has(x, c.word) === (c.ok && !c.lost), JSON.stringify(x).slice(0, 300));
+  // (own.rs, the summaries: a word they prove says so; a refused twin names the rule it breaks, with a line)
+  if (c.by) ok(`${c.id}: proven by ${c.by}`, x.pure?.by === c.by, JSON.stringify(x.pure).slice(0, 300));
+  if (c.own) ok(`${c.id}: the summaries refuse it (/${c.own}/)`, new RegExp(c.own).test(x.pure?.own?.why ?? "") && x.pure?.own?.line > 0, JSON.stringify(x.pure).slice(0, 300));
 });
 
 ["adversarial", "review"].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, `words/${f}.json`), "utf8"))).forEach((c, i) => {
