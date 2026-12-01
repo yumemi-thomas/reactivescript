@@ -49,7 +49,7 @@ const hashOf = text => crypto.createHash("sha256").update(text).digest("hex").sl
 function claimOf(word) {
   const m = /^([a-z]+)(?:\((.*)\))?$/.exec(word); if (!m) return undefined;
   switch (m[1]) {
-    case "pure": case "rejects": case "draft": return m[1];
+    case "pure": case "reads": case "rejects": case "draft": return m[1];
     case "handler": return `callbacks:${m[2]}`;
     case "uses": case "provides": return `${m[1]}:${m[2]}`;
     case "nests": case "renders": return "placement";
@@ -60,7 +60,7 @@ function claimOf(word) {
 function describe(ob) {
   const [kind, at] = ob.split(/:(.*)/s);
   const AT = { through: c => `the host rendering through ${c}`, provides: c => `provides(${c})`, uses: c => `uses(${c})`, callbacks: c => `callback ${c} (handler or pure)` };
-  const WHAT = { exists: "the export", pure: "pure", rejects: "rejects(…)", fields: "its result's parts (ref, pending, fails)", fails: "fails(…)", draft: "draft", placement: "where it renders what it is given (a factory, nests, renders(H), a component in a prop)" };
+  const WHAT = { exists: "the export", pure: "pure", reads: "reads (it writes nothing)", rejects: "rejects(…)", fields: "its result's parts (ref, pending, fails)", fails: "fails(…)", draft: "draft", placement: "where it renders what it is given (a factory, nests, renders(H), a component in a prop)" };
   return at ? (AT[kind] ?? (x => `${kind} ${x}`))(at) : WHAT[ob] ?? ob;
 }
 

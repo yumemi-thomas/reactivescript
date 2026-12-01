@@ -111,7 +111,7 @@ function kinds(spec, names, dir) {
   const gen = `${path.join(root, "node_modules/.rx-types", spec)}.d.rx`; rmSync(gen, { force: true });
   const base = Object.fromEntries(Object.entries(files).map(([form, x]) => [form, both(x.f)]));
   ensureDeclarations(files.plain.f);
-  const rows = readFileSync(gen, "utf8").split("\n"), rowOf = n => rows.find(l => new RegExp(`^export (pure )?(fn|const|component|type|error|context) (default as )?${n.replace("$", "\\$")}\\b(?!\\.)`).test(l)) ?? rows.find(l => l.startsWith(`export component ${n}.`)) ?? "";
+  const rows = readFileSync(gen, "utf8").split("\n"), rowOf = n => rows.find(l => new RegExp(`^export (pure |reads )?(fn|const|component|type|error|context) (default as )?${n.replace("$", "\\$")}\\b(?!\\.)`).test(l)) ?? rows.find(l => l.startsWith(`export component ${n}.`)) ?? "";
   for (const [form, { f, unit }] of Object.entries(files)) {
     const now = both(f);
     for (const [k, who] of ["crate", "ref"].entries()) {

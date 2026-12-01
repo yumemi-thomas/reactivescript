@@ -510,7 +510,7 @@ fn type_places(d: &crate::parse::JsDecl) -> Vec<(String, String)> {
 fn facts(d: &crate::parse::JsDecl) -> Value {
     use crate::parse::{JsDecl, Part, Shape};
     match d {
-        JsDecl::Fn { pure, params, rejects, side, ptypes, ret, refs, shape, instantiates, uses, provides, nests, held, opts, waits, part_drafts, draft_args, renders, cbs, io_parts, ctor, .. } => {
+        JsDecl::Fn { pure, reads, params, rejects, side, ptypes, ret, refs, shape, instantiates, uses, provides, nests, held, opts, waits, part_drafts, draft_args, renders, cbs, io_parts, ctor, .. } => {
             let ps: Vec<Value> = params
                 .iter()
                 .enumerate()
@@ -569,7 +569,7 @@ fn facts(d: &crate::parse::JsDecl) -> Value {
                     "fields"
                 }
             };
-            json!({ "pure": pure, "side": side.map(|s| s.as_str()), "instantiates": instantiates, "rejects": rejects, "uses": uses, "provides": provides, "nests": nests.as_ref().map(|(kids, inside)| json!({ "kids": kids, "inside": inside })), "renders": renders, "params": ps, "callbacks": cbs, "result": ret, "shape": kind, "parts": parts, "ctor": ctor })
+            json!({ "pure": pure, "reads": reads, "side": side.map(|s| s.as_str()), "instantiates": instantiates, "rejects": rejects, "uses": uses, "provides": provides, "nests": nests.as_ref().map(|(kids, inside)| json!({ "kids": kids, "inside": inside })), "renders": renders, "params": ps, "callbacks": cbs, "result": ret, "shape": kind, "parts": parts, "ctor": ctor })
         }
         JsDecl::Comp { props, fails, uses, provides, props_type, .. } => {
             let ps: Vec<Value> = props.iter().map(|p| json!({ "name": p.name, "type": p.ty, "optional": p.optional, "function": p.callback || p.pure, "handler": p.callback, "render": p.render, "component": p.component, "components": p.components, "view": p.view })).collect();

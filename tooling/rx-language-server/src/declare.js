@@ -1364,7 +1364,7 @@ function draft(T, spec, from, how) {
   return { out, lines, contexts, wide, placed };
   };
   const overloaded = new Set();   // the fns with several signatures: a row is one of them (the shortest), and has no one place
-  const exportedIn = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1] ?? /^\/\/ TODO ([\w$.]+):/.exec(l)?.[1];
+  const exportedIn = l => /^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1] ?? /^\/\/ TODO ([\w$.]+):/.exec(l)?.[1];
   let head, lines, contexts, plainRows;
   const held = new Set(), bare0 = l => l.replace(/^(export (?:(?:server|client) )*)pure (fn|class) /, "$1$2 ").replace(/\bhandler \(/g, "(").replace(/\blistener\([^)]*\) \(/g, "(").replace(/ (?:instantiates|uses\([^)]*\)|provides\([^)]*\))(?= |$)/g, "");   // the rows TypeScript held, without the words it does not read
   const plain = () => plainRows ??= rows(false);   // the rows every draft had
@@ -1451,7 +1451,7 @@ function draft(T, spec, from, how) {
   // where a type with no name would else be said by its place, that the fn has no one signature to take it from
   if (how.causes) for (const l of lines) { const n = exportedIn(l); for (const m of l.matchAll(/any\u00ab([^\u00bb]*)\u00bb/g)) how.causes.push({ name: n, cause: how.refs !== false && overloaded.has(n) && /^(internal-type|generic|generic-computed|callback|function-result)$/.test(m[1]) ? "overload" : m[1] }); }
   // …and for each row, every `any` it writes in the order it writes them, with its cause (null: written by hand): what tells, place by place, the library's own `any`s from the others (`--causes`: `rows`)
-  if (how.anyRows) for (const l of lines) { if (!exportedIn(l) || l.startsWith("//")) continue; const text = l.replace(/^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+[\w$.]+/, "").split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/).filter((_, i) => i % 2 === 0).join("\"\""); how.anyRows.push({ name: exportedIn(l), row: l.replace(/\u00ab[^\u00bb]*\u00bb/g, "").trim(), anys: [...text.matchAll(/\bany\b(?:\u00ab([^\u00bb]*)\u00bb)?/g)].map(m => m[1] ?? null) }); }
+  if (how.anyRows) for (const l of lines) { if (!exportedIn(l) || l.startsWith("//")) continue; const text = l.replace(/^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|component|const|type|context|error)\s+[\w$.]+/, "").split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/).filter((_, i) => i % 2 === 0).join("\"\""); how.anyRows.push({ name: exportedIn(l), row: l.replace(/\u00ab[^\u00bb]*\u00bb/g, "").trim(), anys: [...text.matchAll(/\bany\b(?:\u00ab([^\u00bb]*)\u00bb)?/g)].map(m => m[1] ?? null) }); }
   // MO-8q: the parts of each row said by their place in the library's declaration, counted apart
   if (how.places) for (const l of lines) { const n = exportedIn(l); const k = (l.match(/\b(?:Parameters|ReturnType)</g) ?? []).length; if (n && k) how.places[n] = (how.places[n] ?? 0) + k; }
   // MO-8q: an `any` the draft wrote where the library has a type is said on the row it is in, with why: it is for a

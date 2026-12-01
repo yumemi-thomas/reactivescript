@@ -646,7 +646,7 @@ export function anysWritten(dir) {
 // ---- the declarations a task's checker reasons with (its `.d.rx` files) ----
 const tokens = line => line.match(/[A-Za-z_$][\w$]*|\d+|[^\s\w]/g) ?? [];
 const isWord = t => /^[\w$]/.test(t);
-const exported = line => /^export\s+default\s+component\b/.test(line.trim()) ? "default" : /^(?:export|extend)\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/.exec(line.trim())?.[1];   // default: a host declaration's view (09 MO-14)
+const exported = line => /^export\s+default\s+component\b/.test(line.trim()) ? "default" : /^(?:export|extend)\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|component|const|type|context|error)\s+([\w$.]+)/.exec(line.trim())?.[1];   // default: a host declaration's view (09 MO-14)
 /** 09 MO-14: whether a `.d.rx` is a host declaration (it states the view a JS host makes), and its rows a line each: the
  *  view may be written over several lines, and is measured as one row. */
 export const isHost = text => /^\s*export\s+default\s+component\b/m.test(text);

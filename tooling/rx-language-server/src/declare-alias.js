@@ -70,7 +70,7 @@ function tparams(line) {
   return out;
 }
 const pascal = k => k ? k[0].toUpperCase() + k.slice(1) : "";
-const isRow = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const)\s/.test(l);
+const isRow = l => /^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|class|component|const)\s/.test(l);
 
 /** What one row gives the candidates, in the order it gives them: `plain`, `[text, span]`; `holed`, `[template, span,
  *  hole]`. A row's own: read off its text alone. */

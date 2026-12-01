@@ -18,7 +18,7 @@ function failing(text, first, rows, spec, from, options, lib) {
   try { b = require("./rxc").boundary(file, spec, text); } catch { return null; }
   if (b && typeof b.error === "string") throw unreadable(spec, text, b.error);
   if (!b || typeof b.code !== "string") return null;
-  const name = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1];
+  const name = l => /^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/m.exec(l)?.[1];
   // the line each row entry starts on (1-based), so a check's line names its row
   const starts = []; let at = first + 1;
   for (const r of rows) { starts.push(at); at += r.split("\n").length; }

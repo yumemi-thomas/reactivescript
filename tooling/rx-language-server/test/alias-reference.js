@@ -51,7 +51,7 @@ function tparams(line) {
   return out;
 }
 const pascal = k => k ? k[0].toUpperCase() + k.slice(1) : "";
-const isRow = l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const)\s/.test(l);
+const isRow = l => /^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|component|const)\s/.test(l);
 
 /** The occurrences of each candidate: a text alone, and a text with one hole. */
 function candidates(rows) {

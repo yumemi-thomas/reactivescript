@@ -53,6 +53,9 @@ export const stamp = (x) => x + ":" + ticks++
 export const roll = (x) => x + Math.floor(Math.random() * 1e9)
 export const fmt = (x) => "#" + x
 export const sortIt = (xs) => { xs.sort((a, b) => a - b); return xs.length }
+export const sortR = (xs) => { xs.sort((a, b) => a - b); return xs.length }
+let calls = 0
+export const counted = () => ++calls
 `,
   "lib.d.rx": `export fn onNow(f: handler (v: number) => void): number
 export fn after(ms: number, f: handler (v: number) => void): () => void
@@ -69,6 +72,8 @@ export pure fn stamp(x: number): string
 export fn roll(x: number): number
 export pure fn fmt(x: number): string
 export pure fn sortIt(xs: number[]): number
+export reads fn sortR(xs: number[]): number
+export reads fn counted(): number
 `,
 };
 const app = (imports, body) => ({ ...LIB, "main.rx": `import { ${imports} } from "./lib.js"\nexport default component App() {\n${body}\n}\n` });
@@ -99,6 +104,10 @@ const PROBES = [
   ["pure-mutates", "a row's `pure` whose fn sorts what it was lent in place: the lend guard's error names the word", app("sortIt", `  source xs: number[] := [3, 1, 2]
   len = sortIt(xs)
   <div class="out">{len} {xs.join(",")}</div>`), [], /sortIt\(…\) changed what it was given — its first argument.*\(MO-10i\) — and sortIt's row says `pure` \(the row of sortIt in \.\/lib\.js\), which is false/, "3 3,1,2"],
+  // 09 MO-15f: `reads` says the call writes nothing — of what it is lent too
+  ["reads-mutates", "a row's `reads` whose fn sorts what it was lent, in a source's first value: the lend guard's error names the word", app("sortR", `  source xs: number[] := [3, 1, 2]
+  source len := sortR(peek(xs))
+  <div class="out">{len} {xs.join(",")}</div>`), [], /sortR\(…\) changed what it was given.*sortR's row says `reads` \(the row of sortR in \.\/lib\.js\), which is false/, "3 3,1,2"],
 ];
 // the same words where they are true, and a false `handler` where it harms nothing: nothing said in either build
 const TWINS = [
@@ -118,6 +127,9 @@ const TWINS = [
   <div class="out"><button class="b" onClick={() => { shown := c.inc() }}>+</button>{shown}</div>`), [".b"], "+6"],
   ["instantiates-true-id", app("useTicket", `  t = useTicket()
   <div class="out">{len(t) > 1 ? "id" : "none"}</div>`), [], "id"],
+  // (09 MO-15f: a `reads` call that answers otherwise each time is not called twice, nor asked again: 1, then 2 from the handler)
+  ["reads-true", app("counted", `  source c := counted()
+  <div class="out"><button class="b" onClick={() => { c := counted() }}>+</button>{c}</div>`), [".b"], "+2"],
   ["pure-true", app("fmt", `  source n := 1
   s = fmt(n)
   <div class="out"><button class="b" onClick={() => { n := n + 1 }}>+</button>{s}</div>`), [".b", ".b"], "+#3"],

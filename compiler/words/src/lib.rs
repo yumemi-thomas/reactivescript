@@ -177,7 +177,20 @@ fn export<'m, 'a, 'r>(mods: &'m Modules<'a, 'r>, loaded: &[Loaded], owns: &std::
                 let read = out["pure"]["why"].clone();
                 out.insert("pure".into(), json!({ "ok": true, "makes": false, "owned": false, "parts": [], "by": "summaries", "why": { "why": why }, "read": read }));
             }
-            Err(e) => { out["pure"]["own"] = at(mods, &e.why, e.module, e.at); }
+            Err(e) => {
+                out["pure"]["own"] = at(mods, &e.why, e.module, e.at);
+                // ---- MO-15f, reads: the call is quiet (it writes only what it makes) though not determined — what it reads may
+                // change (the world's clock, locale or storage; state another export writes): asked once, it is honest
+                if same {
+                    let o = owns.get_or_init(|| loaded.iter().map(|l| own::Own::new(mods, l.host, l.hi, l.entry, &l.files)).collect());
+                    let q: Result<Vec<own::Shown>, own::No> = o.iter().zip(&fns).map(|(o, f)| o.prove_quiet(&types, f.module, f.node, &params, ret)).collect();
+                    out.insert("reads".into(), match q {
+                        // (why it is not `pure`: what the summaries refused it for, which a quiet call may do)
+                        Ok(_) => json!({ "ok": true, "why": at(mods, &e.why, e.module, e.at) }),
+                        Err(q) => json!({ "ok": false, "why": at(mods, &q.why, q.module, q.at) }),
+                    });
+                }
+            }
         }
     }
 

@@ -374,6 +374,8 @@ pub enum Decl {
         names: Vec<ImportName>,
         from: String,
         pure: bool,
+        /// MO-15f: `import reads { … }` — the calls write nothing (R-io-5)
+        reads: bool,
         side: Option<Side>,
         span: Span, nid: OwnId,
         fails: Option<Vec<String>>,

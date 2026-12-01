@@ -57,7 +57,7 @@ await Promise.all(Array.from({ length: Math.min(6, undrafted.length) }, async ()
   });
 }));
 
-const ROW = /^(?:export|extend)\s+(?:(?:pure|server|client|declare)\s+)*(?:fn|class|const|component|type|context|error)\s+([\w$]+)/;
+const ROW = /^(?:export|extend)\s+(?:(?:pure|reads|server|client|declare)\s+)*(?:fn|class|const|component|type|context|error)\s+([\w$]+)/;
 const out = { modules: 0, exports: 0, rows: 0, reasons: 0, missing: {} };
 const out0 = { apart: [...apart].filter(([p]) => deps.has(p) && only(p)).length, said: {} };
 for (const [spec, f] of fresh) if (f.said) out0.said[spec] = f.said;
@@ -83,7 +83,7 @@ for (const [spec, file] of [...specs, ...[...fresh].filter(([, f]) => f.text).ma
     if (rows.has(n)) { out.rows++; continue; }
     // (a row the draft wrote and TypeScript refused is the draft's own failure, not a reason: solid-i18next's
     // `useTranslation` named `i18n` bare — counted with the missing, by its own mark)
-    if (new RegExp(`^// left out, TypeScript does not hold it against the module \\(TY-6\\): export (?:(?:pure|server|client) )*(?:fn|class|const|component) ${n.replace(/\$/g, "\\$")}\\b`, "m").test(text)) { miss.push(`${n} (left out: TypeScript refused the row the draft wrote)`); continue; }
+    if (new RegExp(`^// left out, TypeScript does not hold it against the module \\(TY-6\\): export (?:(?:pure|reads|server|client) )*(?:fn|class|const|component) ${n.replace(/\$/g, "\\$")}\\b`, "m").test(text)) { miss.push(`${n} (left out: TypeScript refused the row the draft wrote)`); continue; }
     if (new RegExp(`(^|[^\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`).test(said)) { out.reasons++; continue; }
     miss.push(n);
   }

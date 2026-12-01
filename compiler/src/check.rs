@@ -427,6 +427,13 @@ struct Sym<'a> {
     /// MO-11g: a JS fn declared or imported `pure` that makes nothing: it keeps nothing, and what it is given comes back
     /// only in its result (MO-10k), so among a factory's arguments it hands the components it is given on to the factory
     pure_fn: bool,
+    /// MO-15f: `reads` — a call that writes nothing and reads what may change: accepted where it is asked once, refused where
+    /// an answer is kept (R-io-5); `io` stays set. `reads_why`: why it is not `pure`, as rx-declare read the code; `reads_by`:
+    /// who says it (the draft, a row, the import); `claimed_pure`: the import says `pure` over a draft that says `reads`
+    reads: bool,
+    reads_why: Option<String>,
+    reads_by: Option<&'static str>,
+    claimed_pure: bool,
     /// MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
     generated: Option<String>,
     /// MO-8y (N7-1): a JS fn whose row a project's declaration of its package extends (`extend fn …`): the package's
@@ -574,6 +581,10 @@ impl<'a> Sym<'a> {
             declared_in: None,
             ctor_row: false,
             pure_fn: false,
+            reads: false,
+            reads_why: None,
+            reads_by: None,
+            claimed_pure: false,
             generated: None,
             extended: None,
             row_params: vec![],
@@ -3567,6 +3578,10 @@ pub struct Checker<'a> {
     fn_seq: usize,
     /// ST-5a (bug 42): the plain source whose seed is being walked, and the fn_stack's depth there
     seed: Option<(String, usize)>,
+    /// MO-15f: the fn stack's depth in the equation of the module's top level being walked, where it never changes (R-io-5)
+    once_eq: Option<usize>,
+    /// MO-15f: an io import counted as no changing value while `once_eq_ok` asks E-10's question
+    io_fixed: bool,
     /// MO-10i: a draft path's updater (`d.n := v => v + 1`): applied where it is written, not a closure that runs later
     updaters: IdSet,
     /// MO-10i: the draft callbacks being walked, innermost last (their `fn_stack` ids)
@@ -4145,6 +4160,8 @@ impl<'a> Checker<'a> {
             draft_fns: Default::default(),
             fn_stack: vec![],
             seed: None,
+            once_eq: None,
+            io_fixed: false,
             updaters: Default::default(),
             draft_cbs: vec![],
             io_given: IndexMap::new(),
@@ -4861,13 +4878,16 @@ impl<'a> Checker<'a> {
                     }
                     continue;
                 }
-                Decl::Import { names, pure, fails, side, from, .. } => {
+                Decl::Import { names, pure, reads, fails, side, from, .. } => {
                     let line = &self.lines.of(d.span());
                     for n in names {
                         let mut s = Sym::new(SymKind::Import, &n.alias, region, *line as i64);
                         s.undeclared = Some(from.clone());
                         s.io = !pure;
                         s.pure_fn = *pure;
+                        // MO-15f
+                        s.reads = *reads;
+                        s.reads_by = reads.then_some("import");
                         s.rejects = Some(fails.clone().unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
                         s.side = *side;
                         s.import_as = Some((n.name.clone(), n.alias.clone(), from.clone()));
@@ -5306,7 +5326,7 @@ impl<'a> Checker<'a> {
     }
     /// MO-8: bind a JS import's names from its declaration file.
     fn import_declared(&mut self, d: &'a Decl, env: EId) {
-        let Decl::Import { names, from, pure, fails, side, declared, .. } = d else { return };
+        let Decl::Import { names, from, pure, reads: d_reads, fails, side, declared, .. } = d else { return };
         let line = &self.lines.of(d.span());
         let (d_pure, d_side) = (pure, side);
         let region = self.reg(env);
@@ -5341,6 +5361,8 @@ impl<'a> Checker<'a> {
             s.undeclared = Some(from.clone());
             s.io = !pure;
             s.pure_fn = *pure;
+            s.reads = *d_reads;
+            s.reads_by = d_reads.then_some("import");
             s.rejects = Some(fails.clone().unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
             s.side = *side;
             s
@@ -5469,7 +5491,7 @@ impl<'a> Checker<'a> {
                     bind_comp(self, x, alias);
                     continue;
                 }
-                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, field_drafts: xfield_drafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, opts: xopts, .. } => {
+                JsDecl::Fn { pure: xpure, reads: xreads, reads_why: xreads_why, side: xside, rejects, params: xparams, ptypes: xptypes, io_parts: xio_parts, refs, shape, makes: xmakes, uses: xuses, provides: xprovides, nests: xnests, held: xheld, waits: xwaits, cbs: xcbs, listens: xlistens, drafts: xdrafts, field_drafts: xfield_drafts, part_drafts: xpart_drafts, ret: xret, ret_io: xret_io, draft_args: xdraft_args, renders: xrenders, opts: xopts, .. } => {
                     // MO-11u: `renders(H)` — H is a component of the same declaration; what H itself uses and provides is
                     // above everything it renders
                     let renders_in = |c: &mut Self| -> Option<(String, String, Vec<String>)> {
@@ -5518,8 +5540,14 @@ impl<'a> Checker<'a> {
                         self.bind(env, alias, s);
                         continue;
                     }
-                    let xpure = &(*xpure || stated == Some(true));
-                    if *pure && !xpure {
+                    // MO-15f: a draft that says `reads` has read the code, which reads what may change: `pure` on the import does
+                    // not lower it (where the call is made once that is no matter; where its answer is kept, the call says why, R-io-5)
+                    let xpure = &(*xpure || (stated == Some(true) && !*xreads));
+                    let rd = !*xpure && (*xreads || *d_reads);
+                    if *d_reads && !xpure && !*xreads && generated.is_none() {
+                        let k = if matches!(x, JsDecl::Fn { ctor: true, .. }) { "class" } else { "fn" };
+                        self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-15f", format!("{} is declared io in {} (`export {k}`, not `export reads {k}`); `reads` on the import cannot lower it — where calling it writes nothing, its row says so, `export reads {k} {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `reads`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
+                    } else if *pure && !xpure && !(generated.is_some() && *xreads) {
                         let k = if matches!(x, JsDecl::Fn { ctor: true, .. }) { "class" } else { "fn" }; // (R9-4: a class's row is said as one)
                         self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export {k}`, not `export pure {k}`); `pure` on the import cannot lower it — where calling it only computes, its row says so, `export pure {k} {}` in {}; otherwise the import is `import {{ {} }} from {}`, without `pure`", name, file, name, row_file(declared, from), name, serde_json::to_string(from).unwrap_or_default()));
                     }
@@ -5552,6 +5580,10 @@ impl<'a> Checker<'a> {
                     s.draft_args = xdraft_args.clone();
                     s.part_drafts = xpart_drafts.clone();
                     s.pure_fn = *xpure;
+                    s.reads = rd;
+                    s.reads_why = if rd && *xreads { xreads_why.clone() } else { None };
+                    s.reads_by = rd.then_some(if *xreads { if generated.is_some() { "draft" } else { "row" } } else { "import" });
+                    s.claimed_pure = rd && *xreads && *d_pure;
                     s.makes = *xmakes;
                     s.renders_in = renders_in(self);
                     s.generated = generated.clone();
@@ -6249,7 +6281,13 @@ impl<'a> Checker<'a> {
                 if matches!(e.k, ExprKind::Call { .. }) {
                     self.bound_calls.insert(e.id(), name.clone());
                 }
+                // MO-15f (R-io-5): an equation of the module's top level that never changes is computed once, where the app is made
+                let made = self.envs[env].vars.get(name.as_str()).copied();
+                let once = Some(env) == self.root_env && !ctx.in_fn && made.is_some_and(|m| self.once_eq_ok(m));
+                let was = self.once_eq;
+                self.once_eq = if once { Some(self.fn_stack.len()) } else { None };
                 self.comp(kind, env, Some(name.clone()), None, |c| c.expr(e, env, reactive, None));
+                self.once_eq = was;
                 self.keep(e, env);
                 self.row_check(name, ty.as_deref(), env);
                 self.eq_sites.push((name.clone(), e, env, self.lines.of(d.span()) as i64));
@@ -7833,7 +7871,8 @@ impl<'a> Checker<'a> {
             ts.extend(self.called_reads(e, env).into_iter().map(|(_, t)| t));
             for t in ts {
                 // an .rx fn may read a source: not constant
-                let fixed = (self.syms[t].kind == SymKind::Import && !self.syms[t].io) || matches!(self.syms[t].kind, SymKind::Comp | SymKind::ErrClass);
+                // (MO-15f: a `reads` import is read once where the equation never changes)
+                let fixed = (self.syms[t].kind == SymKind::Import && (!self.syms[t].io || self.syms[t].reads || self.io_fixed)) || matches!(self.syms[t].kind, SymKind::Comp | SymKind::ErrClass);
                 if !fixed && !self.constant_eq(t) {
                     ok = false;
                     break;
@@ -9932,6 +9971,74 @@ impl<'a> Checker<'a> {
         }
         if y.ctor_row { format!("its row says so, `export pure class {name}(…)`") } else { template() }
     }
+    /// MO-15f (R-io-5): whether a call here is made once — a source's first value, an awaited call, an equation of the module's
+    /// top level that never changes (or imperative scope: a handler, an action, an effect's apply) — so that one which writes
+    /// nothing and reads what may change is honest: nothing keeps its answer and waits for it to change. The reference's `once`.
+    fn asked_once(&self, call: NodeId, ctx: Ctx) -> bool {
+        if ctx.imperative {
+            return true;
+        }
+        if ctx.in_fn {
+            return false;
+        }
+        if self.seed.as_ref().is_some_and(|s| self.fn_stack.len() == s.1) {
+            return true;
+        }
+        if self.awaited.contains(&call) && self.fn_stack.is_empty() {
+            return true;
+        }
+        self.once_eq == Some(self.fn_stack.len())
+    }
+    /// MO-15f (R-io-5): where an io import is called once, a call that only reads needs no more than `reads` — said after the
+    /// message's way through, for an import with no declaration or a draft's row. The reference's `readsHint`.
+    /// MO-15f: whether an equation of the top level is made once — E-10's constant, where an io import changes nothing either
+    /// (it is no reactive value). The reference's `onceOk`.
+    fn once_eq_ok(&mut self, s: SId) -> bool {
+        let memo = std::mem::take(&mut self.const_eqs);
+        self.io_fixed = true;
+        let ok = self.constant_eq(s);
+        self.io_fixed = false;
+        self.const_eqs = memo;
+        ok
+    }
+    fn reads_hint(&self, s: SId) -> String {
+        let sy = &self.syms[s];
+        let Some((name, alias, from)) = sy.import_as.as_ref() else { return String::new() };
+        if (sy.generated.is_none() && sy.undeclared.is_none()) || !sy.draft_args.is_empty() {
+            return String::new();
+        }
+        let (o_name, o_alias) = (name.split('.').next().unwrap_or(""), alias.split('.').next().unwrap_or(""));
+        let f = serde_json::to_string(from).unwrap_or_default();
+        let imp = if o_name == "default" { format!("import reads {o_alias} from {f}") } else if o_name == o_alias { format!("import reads {{ {o_name} }} from {f}") } else { format!("import reads {{ {o_name} as {o_alias} }} from {f}") };
+        format!(". It is called once here (R-io-5): one that writes nothing and reads what may change (the clock, a stored value) needs no more than `{imp}`")
+    }
+    /// MO-15f: IO_IN_REACTIVE (IO_IN_FN in a fn) for a `reads` call where its answer is kept — why it is not `pure`, where it
+    /// would be honest, and the word that says otherwise, where it goes. The reference's `readsRefusal`.
+    fn reads_refusal(&mut self, s: SId, call: &str, ctx: Ctx, at: NodeId) {
+        let sy = &self.syms[s];
+        let (name, alias, from) = match sy.import_as.as_ref() { Some((n, a, f)) => (n.clone(), a.clone(), Some(f.clone())), None => (call.to_string(), call.to_string(), None) };
+        let why = match (&sy.reads_why, sy.reads_by) { (Some(w), _) => format!("rx-declare read its code: {w}"), (None, Some("import")) => "its import says `reads`".to_string(), _ => "its row says `reads`".to_string() };
+        let kind = if sy.ctor_row { "class" } else { "fn" };
+        let v = self.bound_calls.get(&at).cloned().unwrap_or_else(|| "x".to_string());
+        let (o_name, o_alias) = (name.split('.').next().unwrap_or("").to_string(), alias.split('.').next().unwrap_or("").to_string());
+        let imp = match &from { None => String::new(), Some(f) => { let f = serde_json::to_string(f).unwrap_or_default(); if o_name == "default" { format!("import pure {o_alias} from {f}") } else if o_name == o_alias { format!("import pure {{ {o_name} }} from {f}") } else { format!("import pure {{ {o_name} as {o_alias} }} from {f}") } } };
+        let claimed = if sy.claimed_pure { " The import says `pure`, and the draft, read from the code, says `reads`: the import does not lower it." } else { "" };
+        let fix = if sy.reads_by == Some("draft") || sy.claimed_pure {
+            format!("say so over the draft, in rx-types/{}.d.rx, `extend pure {kind} {name}` (MO-8y)", sy.generated.clone().or_else(|| from.clone()).unwrap_or_else(|| "…".into()))
+        } else if sy.reads_by == Some("row") {
+            format!("its row says so, `export pure {kind} {name}`{}", sy.declared_in.as_ref().map(|d| format!(", in {}", row_file(d, from.as_deref().unwrap_or("")))).unwrap_or_default())
+        } else if !imp.is_empty() {
+            format!("say so at the import, `{imp}`, in place of `import reads`")
+        } else {
+            "its declaration says so".to_string()
+        };
+        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {alias}(…)`, written again from a handler where it should change), awaited (`{v} = await {alias}(…)`), or in a handler.{claimed} Where what it reads cannot change for what this program gives it, {fix}");
+        if ctx.in_fn {
+            self.err("IO_IN_FN", "R-io-5", format!("{call}(…) writes nothing, but reads what may change ({why}); a fn is computed again only when what it is given changes, so nothing would ask it again — {place}"));
+        } else {
+            self.err("IO_IN_REACTIVE", "R-io-5", format!("{call}(…) writes nothing, but reads what may change ({why}), and is called where its answer is kept: a view or an equation is computed again only when what it is given changes, so nothing will ask it again, and what it shows never updates. A{}", &place[1..]));
+        }
+    }
     fn import_of(&self, e: &Expr, env: EId, depth: usize) -> Option<(SId, EId)> {
         if depth > 32 {
             return None;
@@ -11713,7 +11820,14 @@ impl<'a> Checker<'a> {
                 }
                 // MO-8t: a method of an io import, with no row of its own, is io as its object is
                 if !ctx.imperative && !self.void_method(f, env) && !self.promise_method(f, env) {
-                    if let Some(of) = self.io_member(f, env, 0) {
+                    let of = self.io_member(f, env, 0);
+                    // MO-15f: a method of a `reads` import reads too
+                    let ro = if of.is_some() { if let ExprKind::Member { o, .. } = &f.k { self.import_of(o, env, 0).map(|x| x.0).filter(|&s| self.syms[s].reads) } else { None } } else { None };
+                    if let Some(ro) = ro {
+                        if !self.asked_once(e.id(), ctx) {
+                            self.reads_refusal(ro, &show(f), ctx, e.id());
+                        }
+                    } else if let Some(of) = of {
                         if ctx.in_fn {
                             self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (a method of {of}, which no row says is `pure`); a fn is pure by definition", show(f)));
                         } else {
@@ -11765,7 +11879,11 @@ impl<'a> Checker<'a> {
                         Some(s) => (self.syms[s].io, Some(self.syms[s].kind), self.syms[s].side, self.syms[s].io_via.clone(), self.syms[s].instantiating, self.syms[s].arity),
                         None => (false, None, None, None, false, None),
                     };
-                    if !ctx.imperative && (io || self.lang(env, fname) == Some(Lang::Log)) {
+                    let reads = s.is_some_and(|s| self.syms[s].reads);
+                    if !ctx.imperative && reads && !self.asked_once(e.id(), ctx) {
+                        // MO-15f (R-io-5): a call that writes nothing and reads what may change is honest where it is asked once
+                        self.reads_refusal(s.unwrap(), &format!("{}{}", if *make { "new " } else { "" }, fname), ctx, e.id());
+                    } else if !ctx.imperative && (io || self.lang(env, fname) == Some(Lang::Log)) && !reads {
                         if ctx.in_fn {
                             // (R10-4's B, 2026-12-05: a method's row, `toaster.show`, is the import's too)
                             let gen = s.filter(|&s| self.js_imports.contains(&s) || self.syms[s].import_as.is_some()).map(|s| self.io_fix(s, *make, e.id())).unwrap_or_default();
@@ -11781,7 +11899,8 @@ impl<'a> Checker<'a> {
                                     gen = t.clone();
                                 }
                             }
-                            self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
+                            let hint = match s { Some(s) if code != "ACTION_CALLED_IN_OWNED_SCOPE" && self.asked_once(e.id(), ctx) => self.reads_hint(s), _ => String::new() };
+                            self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}{hint}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                             if code == "IO_IN_REACTIVE" {
                                 let mut comps = vec![];
                                 for a in args {

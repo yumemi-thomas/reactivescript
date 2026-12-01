@@ -41,6 +41,8 @@ function draft(m) {
         const x = /^rx-declare: ([\w$.]+): (pure (proven|not proven)|not read) — (.*)$/.exec(l); if (!x) continue;
         rows[x[1]] = x[2] === "not read" ? { v: "unread", why: x[4] } : x[3] === "proven" ? { v: SUMMARIES.test(x[4]) ? "summaries" : "reading" } : { v: "refused", why: x[4] };
       }
+      // (09 MO-15f: of the refused, those drafted `reads` — quiet, not determined)
+      for (const l of err.split("\n")) { const x = /^rx-declare: ([\w$.]+): reads proven — (.*)$/.exec(l); if (x && rows[x[1]]?.v === "refused") rows[x[1]].reads = x[2]; }
       resolve({ key: m.key, ms: Math.round(performance.now() - t0), rows });
     });
   });
@@ -48,7 +50,7 @@ function draft(m) {
 const out = []; let next = 0;
 await Promise.all(Array.from({ length: jobs }, async () => { while (next < list.length) { const m = list[next++]; out.push(await draft(m)); } }));
 out.sort((a, b) => a.key < b.key ? -1 : 1);
-const tot = { modules: out.length, rows: 0, reading: 0, summaries: 0, refused: 0, unread: 0 };
-for (const o of out) for (const r of Object.values(o.rows)) { tot.rows++; tot[r.v]++; }
+const tot = { modules: out.length, rows: 0, reading: 0, summaries: 0, refused: 0, unread: 0, reads: 0 };
+for (const o of out) for (const r of Object.values(o.rows)) { tot.rows++; tot[r.v]++; if (r.reads !== undefined) tot.reads++; }
 const file = opt("--out"); if (file) writeFileSync(file, JSON.stringify({ tot, modules: out }, null, 1) + "\n");
-console.log(`pure census: ${tot.modules} modules, ${tot.rows} rows: ${tot.reading} proven by the reading, ${tot.summaries} by the summaries, ${tot.refused} refused, ${tot.unread} not read`);
+console.log(`pure census: ${tot.modules} modules, ${tot.rows} rows: ${tot.reading} proven by the reading, ${tot.summaries} by the summaries, ${tot.refused} refused (${tot.reads} of them drafted \`reads\`, MO-15f), ${tot.unread} not read`);

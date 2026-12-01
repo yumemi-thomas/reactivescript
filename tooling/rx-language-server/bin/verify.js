@@ -286,6 +286,26 @@ async function verifyModule(file, rows, js, probeMod, probeFile, mutation) {
         else if (ran && !code.has("pure")) push("pure", "unverified", "pure not contradicted: two calls with the same arguments answer alike, which cannot show a fn is pure");
       }
 
+      // 09 MO-15f, `reads`: refuted by running as `pure` is, by what the call writes — what it is given, the global object, the
+      // page, a timer left to run — never by what it reads (it may ask the clock, chance, a stored value). And 10 SV-7c: a
+      // call that is asked once is asked once on each side, so a plain answer steady on each side that differs between
+      // them refutes it too (a stored value the server cannot read, a clock read at load, are rendered by the server)
+      if (!mutation && x.reads && !x.pure && runnable) {
+        const bad = []; called.add(`${line}:reads`);
+        const seen = watched(createRoot, v, args(), x.params.flatMap((p, i) => p.ref ? [i] : []));
+        try { await seen.result; } catch { /* what it rejects with is the row's rejects(…) */ }
+        const did = [...seen.done()].filter(b => !/^it asked /.test(b)); if (seen.scheduled()) { await new Promise(r => setTimeout(r, 30)); for (const b of seen.done()) if (!did.includes(b) && !/^it asked /.test(b)) did.push(b.replace(/^it /, "it later ")); if (seen.changed()) did.push("what it answered is changed later"); }
+        bad.push(...did.map(b => `declared \`reads\` (it writes nothing), but when it is called ${b}`));
+        if (!bad.length) {
+          let a, b, threw = null, across = null;
+          createRoot(d => { try { a = v(...args()); b = v(...args()); } catch (e) { threw = e; } d(); });
+          if (threw) push("reads", "unverified", `reads not run: it threw (${short(threw, 50)})`);
+          else if (typeof a?.then !== "function" && same(a, b) && (across = x.side ? null : otherSide(js, name, probeFile)) && plain(a) && !same(a, across.value)) bad.push(`declared \`reads\`, and it answers differently on the server and in the browser (${show(across.dom ? a : across.value)} with no window, ${show(across.dom ? across.value : a)} with one): a call made once at the module's top level or as a source's first value is made on both, and the page the server rendered would show the server's (10 SV-7c) — make it \`client\` JS, or give the server what the browser reads`);
+          else push("reads", "unverified", "reads not contradicted: a run shows nothing it writes, which cannot show it writes nothing", { quiet: true });
+        }
+        if (bad.length) push("reads", "mismatch", bad.join("; "));
+      }
+
       // instantiates (MO-10a): where nothing owns what it makes, Solid's development build says so, or it throws; a call that
       // returns with no report needs no owner (a run with one set of arguments: one path). In a process of its own: the build
       if (!mutation && /\)[^()]*\binstantiates\b/.test(row.text.replace(/"(?:[^"\\]|\\.)*"/g, "")) && runnable && x.side !== "server") {

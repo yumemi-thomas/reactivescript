@@ -84,6 +84,10 @@ pub struct Own<'m, 'a, 'r> {
     rules: RefCell<BTreeSet<&'static str>>,
     /// The call converts what a list it made holds: every value it puts in a list is converted.
     items: std::cell::Cell<bool>,
+    /// MO-15f: the call asked about is read for **quiet** alone (`reads`): what it reads of the world (the clock, the host's
+    /// locale and zone, a stored value, chance) and state written after the modules load are allowed — what it writes is
+    /// not. Set while the export's own call is read; what the call answers is read for `pure` (it may be called anywhere).
+    quiet: std::cell::Cell<bool>,
 }
 
 /// The global names that are the language's own (what of each does something is said where it is called).
@@ -107,6 +111,30 @@ fn capability(n: &str) -> &'static str {
         "document" | "Element" | "HTMLElement" | "Node" | "DOMParser" | "MutationObserver" | "ResizeObserver" | "IntersectionObserver" | "getComputedStyle" | "matchMedia" => "the page",
         _ => "a name the language does not define",
     }
+}
+/// MO-15f: the world's names a quiet call may read, and how — each answers what nothing of the program's wrote, and writes
+/// nothing: the clock (`Date`, `performance.now()`), the host's locale and zone (`Intl`'s formatters, `navigator.language`),
+/// a stored value (`localStorage.getItem(…)`), chance (`Math.random()`). Any other use of the name refuses as before.
+fn world_read(n: &str, member: Option<&str>, called: bool, written: bool) -> bool {
+    if written { return false; }
+    match (n, member) {
+        ("Date", _) => true,
+        ("Intl", Some(_)) => true,
+        ("performance", Some("now")) => called,
+        ("navigator", Some("language" | "languages")) => !called,
+        ("localStorage" | "sessionStorage", Some("getItem" | "key")) => called,
+        _ => false,
+    }
+}
+/// …the methods of what those make (a Date, an Intl formatter) that only answer: read as the language's in a quiet call.
+const QUIET_PRIM: &[&str] = &["getTime", "getDate", "getDay", "getFullYear", "getHours", "getMilliseconds", "getMinutes", "getMonth", "getSeconds", "getTimezoneOffset", "getUTCDate", "getUTCDay", "getUTCFullYear", "getUTCHours", "getUTCMilliseconds", "getUTCMinutes", "getUTCMonth", "getUTCSeconds", "getYear", "toISOString", "toJSON", "toDateString", "toTimeString", "toLocaleString", "toLocaleDateString", "toLocaleTimeString", "toUTCString", "toGMTString", "localeCompare", "format", "formatRange", "compare", "select", "selectRange"];
+/// …the statics of those names that only answer.
+fn quiet_static(ns: &str, n: &str) -> Option<Ans> {
+    Some(match (ns, n) {
+        ("Date", "now" | "parse" | "UTC") | ("performance", "now") | ("localStorage" | "sessionStorage", "getItem" | "key") | ("Math", "random") => Ans::Prim,
+        ("Intl", "getCanonicalLocales" | "supportedValuesOf") => Ans::Fresh,
+        _ => return None,
+    })
 }
 /// The built-ins' methods that write what they are called on.
 const MUTATES: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear", "setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setTime", "setUTCDate", "setUTCFullYear", "setUTCHours", "setUTCMilliseconds", "setUTCMinutes", "setUTCMonth", "setUTCSeconds", "setYear", "compile"];
@@ -189,7 +217,7 @@ enum Callee { Fn(Fid), Class(usize, NodeId), Solid(String), Ns(usize), #[allow(d
 impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
     /// Every function of every file a host loads, each read once.
     pub fn new(mods: &'m Modules<'a, 'r>, h: Host, hi: usize, entry: usize, files: &BTreeSet<usize>) -> Self {
-        let mut o = Own { mods, h, hi, funs: vec![], by_node: HashMap::new(), init: HashMap::new(), by_prop: HashMap::new(), getters: HashMap::new(), setters: HashMap::new(), values: vec![], value_set: HashSet::new(), classes: HashMap::new(), at_load: HashSet::new(), proto_data: HashSet::new(), proto_live: HashSet::new(), public: HashSet::new(), this_writes: RefCell::new(None), frozen_memo: RefCell::new(HashMap::new()), answered_memo: RefCell::new(HashMap::new()), rules: RefCell::new(BTreeSet::new()), items: std::cell::Cell::new(false) };
+        let mut o = Own { mods, h, hi, funs: vec![], by_node: HashMap::new(), init: HashMap::new(), by_prop: HashMap::new(), getters: HashMap::new(), setters: HashMap::new(), values: vec![], value_set: HashSet::new(), classes: HashMap::new(), at_load: HashSet::new(), proto_data: HashSet::new(), proto_live: HashSet::new(), public: HashSet::new(), this_writes: RefCell::new(None), frozen_memo: RefCell::new(HashMap::new()), answered_memo: RefCell::new(HashMap::new()), rules: RefCell::new(BTreeSet::new()), items: std::cell::Cell::new(false), quiet: std::cell::Cell::new(false) };
         for &mi in files { o.index(mi); }
         o.value_set = o.values.iter().copied().collect();
         let inits: Vec<Fid> = o.init.values().copied().collect();
@@ -336,6 +364,21 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
         let span = m.nodes.kind(at).span();
         match m.nodes.parent_kind(at) { AstKind::CallExpression(c) => c.callee.span() == span, AstKind::NewExpression(c) => c.callee.span() == span, _ => false }
     }
+    /// MO-15f: a reference to a global that is not the language's, read the way a quiet call may (`world_read`).
+    fn world_ok(&self, mi: usize, r: NodeId, name: &str) -> bool {
+        if !self.quiet.get() { return false; }
+        let m = self.mods.get(mi);
+        let at = m.outer(r);
+        let span = m.nodes.kind(at).span();
+        let (member, mid) = match m.nodes.parent_kind(at) { AstKind::StaticMemberExpression(x) if x.object.span() == span => (Some(x.property.name.to_string()), Some(m.nodes.parent_id(at))), AstKind::ComputedMemberExpression(x) if x.object.span() == span => (Some("*".to_string()), Some(m.nodes.parent_id(at))), _ => (None, None) };
+        let (called, written) = match mid { Some(p) => (self.is_callee(mi, p), m.is_written(p)), None => (self.is_callee(mi, r), m.scoping_write(r)) };
+        world_read(name, member.as_deref(), called, written)
+    }
+    /// MO-15f: `new x.constructor(…)` in a quiet call — what makes another of what `x` is (date-fns' `constructFrom`): the
+    /// caller's class where `x` is the caller's (MO-8j), a class the call ran where it made `x`; else no proof (`needs`).
+    fn ctor_of_value<'b, 'c>(&self, callee: &'b Expression<'c>) -> Option<&'b Expression<'c>> { if !self.quiet.get() { return None; } match unwrap(callee) { Expression::StaticMemberExpression(x) if x.property.name == "constructor" => Some(&x.object), _ => None } }
+    /// …the free name's own kind, where a quiet call may read it.
+    fn world_name(&self, n: &str) -> bool { self.quiet.get() && matches!(n, "Date" | "Intl" | "performance" | "navigator" | "localStorage" | "sessionStorage") }
 
     // ---- what a name is ----
     fn callee_symbol(&self, mi: usize, s: SymbolId) -> Callee {
@@ -397,6 +440,8 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             for &c in &fun.news {
                 let AstKind::NewExpression(n) = m.nodes.kind(c) else { continue };
                 for a in &n.arguments { if let Some(e) = a.as_expression() { if let Some(g) = self.fn_of_expr(mi, e) { todo.push(g); } } }
+                // (MO-15f: the class of a value — the caller's, or one the call made, whose class it ran: `needs` tells which)
+                if self.ctor_of_value(&n.callee).is_some() { continue; }
                 match self.made_by(mi, &n.callee, n.span.start) { Ok(Some((ctor, _))) => todo.extend(ctor), Ok(None) => {} Err(e) => if strict { return Err(e) } else { wild = true } }
             }
             for &x in &fun.members {
@@ -419,9 +464,11 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
     /// What `new X(…)` runs: the constructor (and the methods it makes callable on the instance).
     fn made_by(&self, mi: usize, callee: &Expression, at: u32) -> Result<Option<(Option<Fid>, Vec<Fid>)>, No> {
         let m = self.mods.get(mi);
+        // (MO-15f: an Intl formatter, made by a quiet call — its methods only answer)
+        if self.quiet.get() { if let Expression::StaticMemberExpression(x) = unwrap(callee) { if matches!(unwrap(&x.object), Expression::Identifier(o) if o.name == "Intl" && m.symbol(o).is_none()) { return Ok(None); } } }
         let Expression::Identifier(i) = unwrap(callee) else { return Err(no(mi, at, "it makes what an expression answers (`new`), which is not known")) };
         match m.symbol(i) {
-            None => if builtin_ctor(&i.name) { Ok(None) } else if i.name == "Date" { Err(no(mi, at, "it makes a Date (the clock, or the host's zone)")) } else { Err(no(mi, at, format!("it makes a {} ({})", i.name, capability(&i.name)))) },
+            None => if builtin_ctor(&i.name) || (i.name == "Date" && self.quiet.get()) { Ok(None) } else if i.name == "Date" { Err(no(mi, at, "it makes a Date (the clock, or the host's zone)")) } else { Err(no(mi, at, format!("it makes a {} ({})", i.name, capability(&i.name)))) },
             Some(s) => match self.callee_symbol(mi, s) {
                 Callee::Fn(g) => Ok(Some((Some(g), vec![]))),
                 Callee::Class(cm, cn) => match self.classes.get(&(cm, cn)) {
@@ -446,7 +493,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             Expression::Identifier(i) => match m.symbol(i) {
                 None => {
                     if i.name == "Symbol" { return Err(no(mi, at, "it makes a symbol: a new one each call")); }
-                    if i.name == "Date" { return Err(no(mi, at, "it calls Date (the clock)")); }
+                    if i.name == "Date" { if self.quiet.get() { return Ok(Targets::None); } return Err(no(mi, at, "it calls Date (the clock)")); }
                     if builtin_call(&i.name).is_some() { Ok(Targets::None) } else { Err(no(mi, at, format!("it calls {} ({})", i.name, capability(&i.name)))) }
                 }
                 Some(s) => match self.callee_symbol(mi, s) {
@@ -467,6 +514,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
                 if let Expression::Identifier(o) = obj {
                     if m.symbol(o).is_none() {
                         let n = name.unwrap_or_default();
+                        if self.quiet.get() && quiet_static(&o.name, &n).is_some() { return Ok(Targets::None); }
                         if !SAFE.contains(&o.name.as_str()) { return Err(no(mi, at, format!("it calls {}.{n} ({})", o.name, capability(&o.name)))); }
                         if o.name == "Math" && n == "random" { return Err(no(mi, at, "it calls Math.random (chance)")); }
                         if builtin_static(&o.name, &n).is_some() || (o.name == "Object" && (object_writes(&n) || n == "create")) { return Ok(Targets::None); }
@@ -484,10 +532,10 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
                 let Some(n) = name else { return Ok(Targets::Wild) };
                 if matches!(n.as_str(), "call" | "apply") { return self.targets_of(mi, obj, at); }
                 if n == "bind" { return Err(no(mi, at, "it binds a function (`.bind`)")); }
-                if host_method(&n) { return Err(no(mi, at, format!("it calls .{n}(), whose answer is the host's (its zone, its locale)"))); }
+                if host_method(&n) && !self.quiet.get() { return Err(no(mi, at, format!("it calls .{n}(), whose answer is the host's (its zone, its locale)"))); }
                 let mut v: Vec<Fid> = self.by_prop.get(&n).into_iter().chain(self.by_prop.get("*")).flatten().copied().collect();
                 // (a method that is no function of the code's: what it is given has it, or nothing has: `needs` tells)
-                if v.is_empty() && !builtin_method(&n) { return Ok(Targets::Wild); }
+                if v.is_empty() && !builtin_method(&n) && !(self.quiet.get() && QUIET_PRIM.contains(&n.as_str())) { return Ok(Targets::Wild); }
                 v.sort_unstable(); v.dedup();
                 Ok(Targets::Fns(v))
             }
@@ -517,13 +565,14 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             Expression::ObjectExpression(_) | Expression::ArrayExpression(_) | Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_) | Expression::RegExpLiteral(_)
             | Expression::NumericLiteral(_) | Expression::StringLiteral(_) | Expression::BooleanLiteral(_) | Expression::NullLiteral(_) | Expression::BigIntLiteral(_) | Expression::TemplateLiteral(_)
             | Expression::BinaryExpression(_) | Expression::UnaryExpression(_) | Expression::UpdateExpression(_) => Src::Own,
+            Expression::NewExpression(n) if self.ctor_of_value(&n.callee).is_some() => Src::Own,
             Expression::NewExpression(n) => match self.made_by(mi, &n.callee, n.span.start) { Ok(Some((Some(g), _))) if !self.funs[g].ctor && !self.returns_nothing_or_prim(g) => if self.returns_fresh(cx, g, d + 1) { Src::Own } else { Src::Unknown }, Ok(_) => Src::Own, Err(_) => Src::Unknown },
             Expression::ConditionalExpression(c) => merge(self.src(cx, f, &c.consequent, d + 1), self.src(cx, f, &c.alternate, d + 1)),
             Expression::LogicalExpression(l) => if l.operator == LogicalOperator::And { merge(Src::Own, self.src(cx, f, &l.right, d + 1)) } else { merge(self.src(cx, f, &l.left, d + 1), self.src(cx, f, &l.right, d + 1)) },
             Expression::SequenceExpression(s) => s.expressions.last().map_or(Src::Unknown, |x| self.src(cx, f, x, d + 1)),
             Expression::AssignmentExpression(a) => match a.operator { AssignmentOperator::Assign => self.src(cx, f, &a.right, d + 1), AssignmentOperator::LogicalAnd | AssignmentOperator::LogicalOr | AssignmentOperator::LogicalNullish => Src::Unknown, _ => Src::Own },
             Expression::Identifier(i) => match m.symbol(i) {
-                None => if matches!(i.name.as_str(), "undefined" | "NaN" | "Infinity") { Src::Own } else if SAFE.contains(&i.name.as_str()) { Src::Code } else { Src::Unknown },
+                None => if matches!(i.name.as_str(), "undefined" | "NaN" | "Infinity") { Src::Own } else if SAFE.contains(&i.name.as_str()) || self.world_name(&i.name) { Src::Code } else { Src::Unknown },
                 Some(s) => self.ident_src(cx, f, mi, s, d + 1),
             },
             Expression::ThisExpression(_) => { let t = self.this_of(f); if self.funs[t].ctor { Src::Own } else if cx.called.contains(&t) { Src::Caller(t, Recv::This, vec![]) } else { Src::Unknown } }
@@ -557,7 +606,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
         let m = self.mods.get(mi);
         match unwrap(&c.callee) {
             Expression::Identifier(i) => match m.symbol(i) {
-                None => if matches!(builtin_call(&i.name), Some(Ans::Prim | Ans::Fresh)) { Src::Own } else { Src::Unknown },
+                None => if matches!(builtin_call(&i.name), Some(Ans::Prim | Ans::Fresh)) || (i.name == "Date" && self.quiet.get()) { Src::Own } else { Src::Unknown },
                 Some(s) => match self.callee_symbol(mi, s) {
                     Callee::Fn(g) => if self.returns_fresh(cx, g, d) { Src::Own } else { Src::Unknown },
                     // (what a callback of the caller's answers: what the row says it answers)
@@ -567,12 +616,13 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             e => {
                 let Some(me) = e.as_member_expression() else { return Src::Unknown };
                 let Some(n) = member_name(me) else { return Src::Unknown };
-                if let Expression::Identifier(o) = unwrap(me.object()) { if m.symbol(o).is_none() { return if matches!(builtin_static(&o.name, &n), Some(Ans::Prim | Ans::Fresh)) { Src::Own } else { Src::Unknown }; } }
+                if let Expression::Identifier(o) = unwrap(me.object()) { if m.symbol(o).is_none() { return if matches!(builtin_static(&o.name, &n), Some(Ans::Prim | Ans::Fresh)) || (self.quiet.get() && quiet_static(&o.name, &n).is_some()) { Src::Own } else { Src::Unknown }; } }
                 let pkg: Vec<Fid> = self.by_prop.get(&n).into_iter().chain(self.by_prop.get("*")).flatten().copied().collect();
                 // (a method that answers the object it is called on: `b.add(x).add(y)`)
                 if !pkg.is_empty() && (!builtin_method(&n) || matches!(n.as_str(), "add" | "set" | "sort" | "reverse" | "fill" | "copyWithin")) && pkg.iter().all(|g| self.returns_this(*g)) { return self.src(cx, f, me.object(), d); }
                 if !pkg.iter().all(|g| self.returns_fresh(cx, *g, d)) { return Src::Unknown; }
                 if PRIM.contains(&n.as_str()) { return Src::Own; }
+                if self.quiet.get() && QUIET_PRIM.contains(&n.as_str()) && pkg.is_empty() { return Src::Own; }
                 // (a list's copy holds what the list held)
                 if FRESH.contains(&n.as_str()) || ITEM.contains(&n.as_str()) { let base = self.src(cx, f, me.object(), d); return match base { Src::Own => Src::Unknown, Src::Caller(g, r, mut p) => { p.push(Step::Item); Src::Caller(g, r, p) } Src::State => Src::State, _ => Src::Unknown }; }
                 if !pkg.is_empty() { Src::Own } else { Src::Unknown }
@@ -827,6 +877,17 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
                             continue;
                         } }
                         let recv = s(obj);
+                        // MO-15f: what changes as it is used — an iterator stepped, a regular expression's `lastIndex` — is
+                        // written by a read of it. `pure` refuses such state where it is read (`frozen`), `reads` does not ask
+                        // what it reads: in a quiet call, stepping or testing what the package holds is a write of it
+                        if self.quiet.get() {
+                            let plain_re = |e: &Expression| -> bool { let Expression::Identifier(i) = unwrap(e) else { return false }; let Some(sy) = m.symbol(i) else { return false }; let d = m.scoping.symbol_declaration(sy); match m.nodes.kind(d) { AstKind::VariableDeclarator(v) => match v.init.as_ref().map(unwrap) { Some(Expression::RegExpLiteral(r)) => !r.regex.flags.contains(RegExpFlags::G) && !r.regex.flags.contains(RegExpFlags::Y), Some(Expression::StringLiteral(_) | Expression::NumericLiteral(_) | Expression::TemplateLiteral(_)) => true, _ => false }, _ => false } };
+                            if let Some(k) = n.as_deref() {
+                                if matches!(recv, Src::State | Src::Code) && (matches!(k, "next" | "return" | "throw") || (matches!(k, "test" | "exec") && !plain_re(obj))) { out.push((recv.clone(), Need::Write, at)); }
+                                // (…and a pattern the caller gave may be one: a /g regular expression's `lastIndex` is the caller's)
+                                if matches!(k, "match" | "matchAll" | "replace" | "replaceAll" | "search" | "split") { for (j, a) in args.iter().enumerate() { if let Some(x) = a.as_expression() { if !plain_re(x) { let sx = s(x); if matches!(sx, Src::State) || (j == 0 && matches!(sx, Src::Caller(..) | Src::Unknown)) { out.push((sx, Need::Write, at)); } } } } }
+                            }
+                        }
                         let Some(n) = n else { if !matches!(recv, Src::Own | Src::State) { out.push((recv, Need::Method("*".into()), at)); } every(Need::Lend, &mut out); continue };
                         if matches!(n.as_str(), "call" | "apply") {
                             // (`Object.prototype.hasOwnProperty.call(x, k)`: the language's method, called on x)
@@ -841,7 +902,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
                         let pkg = self.by_prop.contains_key(&n) || self.by_prop.contains_key("*");
                         match &recv {
                             Src::Caller(..) | Src::Unknown => { out.push((recv.clone(), Need::Method(n.clone()), at)); if !builtin_method(&n) { every(Need::Lend, &mut out); } }
-                            _ => if !pkg && !builtin_method(&n) { return Err(no(mi, at, format!("it calls .{n}(), which is no function of the code and no built-in's method"))); },
+                            _ => if !pkg && !builtin_method(&n) && !(self.quiet.get() && QUIET_PRIM.contains(&n.as_str())) { return Err(no(mi, at, format!("it calls .{n}(), which is no function of the code and no built-in's method"))); },
                         }
                         if MUTATES.contains(&n.as_str()) { out.push((recv.clone(), Need::Write, at)); }
                         let cmp = args.first().and_then(|a| a.as_expression()).and_then(|x| self.fn_of_expr(mi, x));
@@ -870,6 +931,9 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
         }
         for &c in &fun.news {
             let AstKind::NewExpression(n) = m.nodes.kind(c) else { continue };
+            if let Some(o) = self.ctor_of_value(&n.callee) { match s(o) { x @ Src::Caller(..) => out.push((x, Need::Read, n.span.start)), Src::Own => {} _ => return Err(no(mi, n.span.start, "it makes another of what it does not know with its constructor (`new x.constructor(…)`)")) } for a in &n.arguments { match a.as_expression() { Some(x) if prim_expr(x) => {} Some(x) => out.push((s(x), Need::Lend, n.span.start)), None => out.push((Src::Unknown, Need::Iter, n.span.start)) } } continue; }
+            // (MO-15f: what an Intl formatter is given, a locale and options, is read: data)
+            if let Expression::StaticMemberExpression(x) = unwrap(&n.callee) { if matches!(unwrap(&x.object), Expression::Identifier(o) if o.name == "Intl" && m.symbol(o).is_none()) { for a in &n.arguments { match a.as_expression() { Some(x) => out.push((s(x), Need::Keys, n.span.start)), None => out.push((Src::Unknown, Need::Iter, n.span.start)) } } continue; } }
             if let Expression::Identifier(i) = unwrap(&n.callee) { if m.symbol(i).is_none() {
                 let need = match i.name.as_str() { "Map" | "Set" | "WeakMap" | "WeakSet" | "Uint8Array" | "Uint16Array" | "Uint32Array" | "Int8Array" | "Int16Array" | "Int32Array" | "Float32Array" | "Float64Array" | "Uint8ClampedArray" | "BigInt64Array" | "BigUint64Array" => Need::Iter, "Object" => Need::Lend, _ => Need::Prim };
                 for a in &n.arguments { match a.as_expression() { Some(x) => out.push((s(x), need.clone(), n.span.start)), None => out.push((Src::Unknown, Need::Iter, n.span.start)) } }
@@ -1165,7 +1229,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             let m = self.mods.get(fun.module);
             for &r in &fun.idents {
                 let AstKind::IdentifierReference(i) = m.nodes.kind(r) else { continue };
-                if m.symbol(i).is_none() && !SAFE.contains(&i.name.as_str()) { return Err(no(fun.module, i.span.start, format!("it names {} ({})", i.name, capability(&i.name)))); }
+                if m.symbol(i).is_none() && !SAFE.contains(&i.name.as_str()) { if self.world_ok(fun.module, r, &i.name) { continue; } return Err(no(fun.module, i.span.start, format!("it names {} ({})", i.name, capability(&i.name)))); }
             }
         }
         Ok(())
@@ -1180,7 +1244,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             for &r in &fun.idents {
                 let AstKind::IdentifierReference(i) = m.nodes.kind(r) else { continue };
                 let Some(s) = m.symbol(i) else {
-                    if !SAFE.contains(&i.name.as_str()) { return Err(no(mi, m.nodes.kind(r).span().start, format!("it reads {} ({})", i.name, capability(&i.name)))); }
+                    if !SAFE.contains(&i.name.as_str()) && !self.world_ok(mi, r, &i.name) { return Err(no(mi, m.nodes.kind(r).span().start, format!("it reads {} ({})", i.name, capability(&i.name)))); }
                     continue;
                 };
                 if i.reference_id.get().is_some_and(|x| !m.scoping.get_reference(x).is_read()) { continue; }
@@ -1189,6 +1253,8 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             for &r in &fun.idents {
                 let AstKind::IdentifierReference(i) = m.nodes.kind(r) else { continue };
                 if m.symbol(i).is_some() || !SAFE.contains(&i.name.as_str()) { continue; }
+                // (MO-15f: chance taken as a value is what a quiet call may read)
+                if self.quiet.get() && i.name == "Math" { continue; }
                 let at = m.outer(r);
                 let span = m.nodes.kind(at).span();
                 let p = m.nodes.parent_kind(at);
@@ -1207,7 +1273,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             }
             for &x in &fun.members {
                 let (k, obj) = match m.nodes.kind(x) { AstKind::StaticMemberExpression(s) => (s.property.name.as_str(), &s.object), _ => continue };
-                if k == "stack" { return Err(no(mi, m.nodes.kind(x).span().start, "it reads an error's `stack`: where it was made")); }
+                if k == "stack" && !self.quiet.get() { return Err(no(mi, m.nodes.kind(x).span().start, "it reads an error's `stack`: where it was made")); }
                 if self.proto_live.contains(k) && !self.is_namespace(mi, obj) { return Err(no(mi, m.nodes.kind(x).span().start, format!("it reads .{k}, which a prototype holds and a function writes after the modules load"))); }
             }
         }
@@ -1228,7 +1294,7 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
                 Origin::Ns(mj) => self.ns_read(cx, mi, r, mj),
                 Origin::Default(mj, d) => match d {
                     ExportDefaultDeclarationKind::FunctionDeclaration(_) | ExportDefaultDeclarationKind::ClassDeclaration(_) => Ok(()),
-                    x => match x.as_expression().map(unwrap) { Some(Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_)) if !self.member_object(mi, r) => Ok(()), _ => Err(no(mj, 0, "it reads a module's default export, which is a value made as it loads")) },
+                    x => match x.as_expression().map(unwrap) { Some(Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_)) if !self.member_object(mi, r) => Ok(()), _ => self.quiet_read(mi, r, no(mj, 0, "it reads a module's default export, which is a value made as it loads")) },
                 },
                 Origin::Solid(n) => Err(no(mi, at, format!("it reads Solid's {n}: what Solid does is not read here"))),
                 _ => Err(no(mi, at, "it reads an import that is not known")),
@@ -1237,17 +1303,44 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
         if !m.at_top(s) {
             let g = self.decl_fn(mi, s);
             if g == f || (self.funs[g].node.is_some() && !self.at_load.contains(&g) && (cx.called.contains(&g) || cx.outer.contains(&g))) { return Ok(()); }
-            let r = self.frozen(mi, s, Some(g))?;
-            self.rules.borrow_mut().insert(r);
+            let w = match self.frozen(mi, s, Some(g)) { Ok(w) => w, Err(e) => return self.quiet_read(mi, r, e) };
+            self.rules.borrow_mut().insert(w);
             return Ok(());
         }
         self.state(cx, mi, r, mi, s)
     }
     fn state(&self, _cx: &Ctx<'_>, mi: usize, r: NodeId, mj: usize, sj: SymbolId) -> Result<(), No> {
         if matches!(self.callee_symbol(mj, sj), Callee::Fn(_) | Callee::Class(..)) && !self.member_object(mi, r) { return Ok(()); }
-        let w = self.frozen(mj, sj, None)?;
+        let w = match self.frozen(mj, sj, None) { Ok(w) => w, Err(e) => return self.quiet_read(mi, r, e) };
         self.rules.borrow_mut().insert(w);
         Ok(())
+    }
+    /// MO-15f: in a quiet call, state that may change after the modules load is read as it is — where the reference lets
+    /// nothing go (`noescape`: only read, compared, converted, given to the language's method that looks for it), or hands
+    /// it back whole (`return o.n`, `() => s`). What is let go may be written through another name — put in a list, given as
+    /// `this` or as a default, called — and the summaries follow the state only by its name: that refuses, as for `pure`.
+    fn quiet_read(&self, mi: usize, r: NodeId, e: No) -> Result<(), No> {
+        if !self.quiet.get() { return Err(e); }
+        if self.noescape(mi, r, 0) || self.handed_back(mi, r) { self.rules.borrow_mut().insert("state read as it is (reads)"); return Ok(()); }
+        Err(e)
+    }
+    /// Whether a reference, through property reads alone, is what a function answers: its `return`, an arrow's body.
+    fn handed_back(&self, mi: usize, r: NodeId) -> bool {
+        let m = self.mods.get(mi);
+        let mut cur = m.outer(r);
+        loop {
+            let p = m.nodes.parent_id(cur);
+            let span = m.nodes.kind(cur).span();
+            match m.nodes.kind(p) {
+                AstKind::StaticMemberExpression(x) if x.object.span() == span && !m.is_written(p) && !self.is_callee(mi, p) => cur = m.outer(p),
+                AstKind::ComputedMemberExpression(x) if x.object.span() == span && !m.is_written(p) && !self.is_callee(mi, p) => cur = m.outer(p),
+                AstKind::ParenthesizedExpression(_) | AstKind::LogicalExpression(_) => cur = p,
+                AstKind::ConditionalExpression(c) if c.test.span() != span => cur = p,
+                AstKind::ReturnStatement(_) => return true,
+                AstKind::ArrowFunctionExpression(x) => return !matches!(x.body, ArrowFunctionBody::FunctionBody(_)) && x.body.span() == span,
+                _ => return false,
+            }
+        }
     }
     /// `ns.x` of an `import * as ns`: the export it names.
     fn ns_read(&self, cx: &Ctx<'_>, mi: usize, r: NodeId, mj: usize) -> Result<(), No> {
@@ -1661,6 +1754,9 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             // (MO-8j: the caller's callback is a parameter, a field of a record parameter, a rest parameter's item)
             let shallow = match need { Need::Call => p.len() <= 1 && (p.first().is_none_or(|x| matches!(x, Step::F(_))) || matches!(r, Recv::Param(i) if tys.zip(types.get(*i)).is_some_and(|(t, ty)| matches!(t.0[*ty as usize], Ty::Rest(_))))), Need::Method(_) => p.is_empty(), _ => true };
             let ok = shallow && match r { Recv::Param(i) => *need != Need::Write && tys.zip(types.get(*i)).is_some_and(|(t, ty)| satisfies(t, *ty, p, need)), Recv::This => false };
+            // (MO-15f: in a quiet call, what is converted, read or listed of the caller's value runs at most the caller's own
+            // conversion or getter, MO-8j — what it answers may change, which a quiet call does not ask; it is no write)
+            let ok = ok || (self.quiet.get() && !answered && matches!(r, Recv::Param(_)) && matches!(need, Need::Prim | Need::Read | Need::Keys));
             if ok { continue; }
             let what = match r { Recv::Param(i) => format!("its {} argument{path}", ordinal(*i)), Recv::This => format!("the object it is a method of{path}") };
             return Err(no(fun.module, at, if *need == Need::Write { format!("{who} changes what it is given ({what})") } else { format!("{who} {} {what}, which the row does not show is {}", need.verb(), need.kind()) }));
@@ -1676,7 +1772,10 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
             // (the whole result, a function the row types: what it is given is what the row says)
             let whole = !answered && self.whole_result(entry, a);
             let (at_types, at_ret): (Vec<u32>, Option<u32>) = match (whole, tys, ret) { (true, Some(t), Some(r)) => match &t.0[r as usize] { Ty::Fn { params, ret, .. } => (params.clone(), Some(*ret)), _ => (vec![], None) }, _ => (vec![], None) };
+            // (MO-15f: a function the call answers may be called anywhere: read for `pure`, quiet or not)
+            let q = self.quiet.replace(false);
             let r = self.check(if at_types.is_empty() { tys.filter(|_| !cx.root_types.is_empty()) } else { tys }, (cx.root, &cx.root_types), a, &at_types, at_ret, outer.clone(), true);
+            self.quiet.set(q);
             if let Err(e) = r { let mut e = e; if !e.why.starts_with("a function it answers") { e.why = format!("a function it answers ({}) {}", self.name_of(a), e.why.trim_start_matches("it ")); } return Err(e); }
             self.answered_memo.borrow_mut().insert(a, Some(Ok(())));
         }
@@ -1705,6 +1804,15 @@ impl<'m, 'a, 'r> Own<'m, 'a, 'r> {
         self.answered_memo.borrow_mut().insert(entry, None);
         let (called, answered) = self.check(Some(tys), (entry, params), entry, params, Some(ret), HashSet::new(), false)?;
         Ok(Shown { called, answered, rules: self.rules.borrow().clone() })
+    }
+    /// MO-15f, `reads`: the export's call is quiet — it writes only what it makes, and what it reads besides its arguments (the
+    /// world's clock, locale, storage, chance, or state written after the modules load) is not asked; every function it
+    /// answers is `pure`.
+    pub fn prove_quiet(&self, tys: &Types, module: usize, node: NodeId, params: &[u32], ret: u32) -> Result<Shown, No> {
+        self.quiet.set(true);
+        let r = self.prove(tys, module, node, params, ret);
+        self.quiet.set(false);
+        r
     }
 }
 fn ordinal(i: usize) -> &'static str { ["first", "second", "third", "fourth", "fifth", "sixth"].get(i).copied().unwrap_or("nth") }

@@ -60,7 +60,7 @@ export function appliers({ repo, ws }) {
     /** `export class C(…) … instantiates` (R9-1): the row in <file>, ended with the word */
     "row-instantiates"(m, d) {
       const t = tick(m.msg, /^export (?:(?:server|client) )?(?:fn|class) [\w$.]+\(…\) … instantiates$/, "`export … (…) … instantiates`"), [, side = "", kind, name] = /^export ((?:server|client) )?(fn|class) ([\w$.]+)/.exec(t), f = named(m.msg, ROWFILE);
-      const xs = lines(d, f), k = xs.findIndex(l => new RegExp(`^export ${side}(?:pure )?${kind} ${name.replace(/[.$]/g, "\\$&")}\\b`).test(l));
+      const xs = lines(d, f), k = xs.findIndex(l => new RegExp(`^export ${side}(?:pure |reads )?${kind} ${name.replace(/[.$]/g, "\\$&")}\\b`).test(l));
       if (k < 0) throw new Error(`${f} has no row \`export ${kind} ${name}\``);
       xs[k] = `${xs[k]} instantiates`; setLines(d, xs, f);
     },
@@ -109,7 +109,7 @@ export function appliers({ repo, ws }) {
       const place = /write `handler` after `([^`]+)` in (?:the record of ([\w$]+), in )?([\w$.]+)'s row/.exec(m.msg);
       if (place) {
         const [, head, pn, fn] = place, f = named(m.msg, ROWFILE), src = read(d, f), esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const row = new RegExp(`^export (?:pure )?(?:server |client )?(?:fn|class|component) ${esc(fn)}\\b`, "m").exec(src); if (!row) throw new Error(`${f} has no row of ${fn}`);
+        const row = new RegExp(`^export (?:pure |reads )?(?:server |client )?(?:fn|class|component) ${esc(fn)}\\b`, "m").exec(src); if (!row) throw new Error(`${f} has no row of ${fn}`);
         let i = row.index + row[0].length, depth = 0;
         for (; i < src.length; i++) { const c = src[i]; if (c === "<") depth++; else if (c === ">" && src[i - 1] !== "=") depth--; else if (c === "(" && depth === 0) break; }
         let j = i + 1; for (let k = 1; j < src.length && k; j++) { const c = src[j]; if ("([{".includes(c)) k++; else if (")]}".includes(c)) k--; if (!k) break; }
@@ -132,7 +132,7 @@ export function appliers({ repo, ws }) {
     before(m, d) {
       const t = tick(m.msg, /(?:^|, )callback: handler /, "`callback: handler …`"), at = /before `([^`]+)` in /.exec(m.msg)?.[1], f = named(m.msg, ROWFILE);
       const fn = /before `[^`]+` in ([\w$.]+)'s row/.exec(m.msg)?.[1]; if (!at || !fn) throw new Error("no `before …` place in a row");
-      const xs = lines(d, f), k = xs.findIndex(l => new RegExp(`^export (?:pure )?(?:fn|class) ${fn.replace(/[.$]/g, "\\$&")}[<(]`).test(l) && l.includes(`${at}:`));
+      const xs = lines(d, f), k = xs.findIndex(l => new RegExp(`^export (?:pure |reads )?(?:fn|class) ${fn.replace(/[.$]/g, "\\$&")}[<(]`).test(l) && l.includes(`${at}:`));
       if (k < 0) throw new Error(`${f} has no row of ${fn} with ${at}`);
       xs[k] = xs[k].replace(`${at}:`, `${t}, ${at}:`); setLines(d, xs, f);
     },

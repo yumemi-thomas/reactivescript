@@ -10,7 +10,7 @@ const path = require("node:path");
 /** The row's parts: `{ head, name, open, close, params: [{ from, to, text }] }` — offsets into the line. */
 function parseRow(line) {
   // (SV-7a, 2026-12-03: a class's row, `export class C(…)`, is a fn's to every reading here — its constructor's — and said apart, `ctor`)
-  const m = /^export\s+((?:(?:pure|server|client)\s+)*)(fn|class|component)\s+([\w$.]+)/.exec(line); if (!m) return undefined;
+  const m = /^export\s+((?:(?:pure|reads|server|client)\s+)*)(fn|class|component)\s+([\w$.]+)/.exec(line); if (!m) return undefined;
   let i = m[0].length;
   const closeOf = (from, o, c) => {   // the index of the bracket that closes the one at `from`
     let d = 0;
@@ -173,7 +173,7 @@ function apply(spec, from, lines, why, more = {}) {
   // ---- contexts (MO-8w): a context a row names is declared by an `export context` row of the draft's own. One the module
   // exports is named after its export, any other after the name the code binds it to. A module that has context rows already
   // keeps them: nothing is named beside them.
-  const ctxNames = new Map(), ctxRows = [], taken = new Set(lines.flatMap(l => l.split("\n")).map(l => /^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/.exec(l)?.[1]).filter(Boolean));
+  const ctxNames = new Map(), ctxRows = [], taken = new Set(lines.flatMap(l => l.split("\n")).map(l => /^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|class|component|const|type|context|error)\s+([\w$.]+)/.exec(l)?.[1]).filter(Boolean));
   const exportedCtx = new Map(Object.entries(r.contexts ?? {}).map(([n, k]) => [k, n]));
   const files = r.files ?? [], roots = new Set(files.map(pkgRoot));
   /** Whether a context is the module's own to declare: made in the package's own files (a relative module: in the file itself). */
@@ -194,7 +194,7 @@ function apply(spec, from, lines, why, more = {}) {
   const at = w => w?.file ? `${rel(w.file)}:${w.line}` : "";
   const placed = w => w?.file ? ` [${at(w)}]` : "";
   const note = (name, word, ok, reason) => { if (why) why.push({ name, word, ok, why: reason }); };
-  const words = {}, out = [], count = { pure: 0, handler: 0, instantiates: 0, uses: 0, provides: 0, ref: 0 };
+  const words = {}, out = [], count = { pure: 0, reads: 0, handler: 0, instantiates: 0, uses: 0, provides: 0, ref: 0 };
   // the second review's N7 (2026-11-29): the exports whose code reads a context that no row says (`uses(c)` is written
   // only where a provider of this module is shown, MO-8w) — what the note about a draft names, in place of every draft
   const reads = [];
@@ -237,9 +237,16 @@ function apply(spec, from, lines, why, more = {}) {
       if (pure) for (const at of [...new Set(marks.map(p => line.length - result.length + fnPartAt(result, p.path)))]) { ins.push([at, "io "]); took.push("io"); count.io = (count.io ?? 0) + 1; }
       note(row.name, "pure", !!pure, left ? `a function it answers (${left.path.join(".") || "itself"}) is not shown to only compute: ${left.why}${placed(left)}${f.pure?.own ? `; read as summaries of who owns what is written (compiler/words/src/own.rs): ${f.pure.own.why}${placed(f.pure.own)}` : ""}` : `${f.pure?.why?.why ?? "not read"}${placed(f.pure?.why)}${f.pure?.own ? `; read as summaries of who owns what is written (compiler/words/src/own.rs): ${f.pure.own.why}${placed(f.pure.own)}` : ""}`);
       if (pure) { took.push("pure"); count.pure++; }
+      // MO-15f (R-io-5): not `pure`, but quiet — the call writes only what it makes, and what it reads may change (the
+      // clock, a stored value, configuration another export writes): `reads`, with why it is not `pure` on the line above
+      else if (f.reads && !/\breads\b/.test(row.words)) {
+        note(row.name, "reads", !!f.reads.ok, f.reads.ok ? `it writes only what it makes; it is not \`pure\`: ${f.reads.why?.why ?? "it reads what may change"}${placed(f.reads.why)}` : `${f.reads.why?.why ?? "not read"}${placed(f.reads.why)}`);
+        if (f.reads.ok) { took.push("reads"); count.reads++; }
+      }
     }
     for (const [pos, text] of ins.sort((a, b) => b[0] - a[0])) line = line.slice(0, pos) + text + line.slice(pos);
     if (took.includes("pure")) line = line.replace(/^export\s+((?:(?:server|client)\s+)*)(fn|class)\b/, (_, w, k) => `export ${w}pure ${k}`);
+    if (took.includes("reads")) line = line.replace(/^export\s+((?:(?:server|client)\s+)*)(fn|class)\b/, (_, w, k) => `export ${w}reads ${k}`);
     // a call that hands back a promise, or what undoes it, is made in an action or an effect too; a capital is a component's (07 §4)
     // (the word `ref`, before a type or a parameter's name: a field may be named `ref`, `{ ref: (el: T) => void }`)
     const makes = row.kind === "fn" && !/\binstantiates\b/.test(line) && (more.written || !REF_WORD.test(line));
@@ -248,6 +255,8 @@ function apply(spec, from, lines, why, more = {}) {
       const ok = f.instantiates.ok && !not;
       note(row.name, "instantiates", ok, not ?? `${f.instantiates.why}${placed(f.instantiates)}`);
       if (ok) { line = `${line} instantiates`; took.push("instantiates"); count.instantiates++; }
+      // (a call that makes what lives with the component is made once where it is bound: `reads` says nothing more there)
+      if (ok && took.includes("reads")) { line = line.replace(/^export\s+((?:(?:server|client)\s+)*)reads (fn|class)\b/, (_, w, k) => `export ${w}${k}`); took.splice(took.indexOf("reads"), 1); count.reads--; }
     }
     // an effect with no `instantiates` beside it belongs to no one: the row says neither
     if (took.includes("pure") && f.pure.owned && !/\binstantiates\b/.test(line) && !REF_WORD.test(line)) { line = line.replace(/^export\s+((?:(?:server|client)\s+)*)pure (fn|class)\b/, (_, w, k) => `export ${w}${k}`); took.splice(took.indexOf("pure"), 1); count.pure--; note(row.name, "pure", false, "it makes an effect or a cleanup, and the row does not say it is made once"); }
@@ -264,6 +273,8 @@ function apply(spec, from, lines, why, more = {}) {
       }
     }
     if (took.length) words[row.name] = took;
+    // (MO-15f: why it is not `pure`, which the checkers print where its answer would be kept: `//@ reads: …` above the row)
+    if (took.includes("reads")) out.push(`//@ reads: ${f.reads.why?.why ?? "it reads what may change"}${f.reads.why?.file ? ` at ${at(f.reads.why)}` : ""}`);
     out.push(line);
   }
   if (ctxRows.length) { const at0 = out.findIndex(l => !l.startsWith("//") || /^\/\/ TODO /.test(l)); out.splice(at0 < 0 ? 0 : at0, 0, ...ctxRows); }

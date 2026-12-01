@@ -52,7 +52,7 @@ function rewrite(draft, s) {
     if (/^\/\/@ (generated|unsaid)\b/.test(line)) continue;                                   // a draft's own marks: this is no draft
     if (!headDone && line.startsWith("//") && !line.startsWith("//@ for ")) continue;          // the draft's head, said again above
     if (!headDone && line.startsWith("//@ for ")) { out.push(head, line, ...(context ? [`export context ${s.context}`] : [])); headDone = true; continue; }
-    const m = /^export (?:pure )?(fn|component) ([\w$.]+)\b/.exec(line);
+    const m = /^export (?:pure |reads )?(fn|component) ([\w$.]+)\b/.exec(line);
     if (!m) { (headDone ? drafted : out).push(line); continue; }
     let l = line;
     const word = (w, name) => !not.has(`${name} ${w}`);

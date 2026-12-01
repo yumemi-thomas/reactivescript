@@ -48,14 +48,17 @@ function ask(lines, factsOf, more = {}) {
   const errors = rows.some(r => r.kind === "error"), comps = rows.some(r => r.kind === "component");
   const byName = new Map(rows.map(r => [r.name, r]));
   const contexts = openContexts(rows, factsOf, more);
-  let held = [];
+  let held = [], why;
   for (const line of lines) {
     const c = /^\/\/ TODO ([\w$.]+): (\{.*\})$/.exec(line);
     if (c) { held.push(JSON.parse(c[2])); continue; }
-    const row = /^export\s/.test(line) ? byName.get(/^export\s+(?:(?:pure|server|client)\s+)*(?:fn|class|component)\s+([\w$.]+)/.exec(line)?.[1]) : undefined;
+    // (MO-15f: a `reads` row's reason stays the line right above it, where both parsers read it)
+    if (line.startsWith("//@ reads: ")) { why = line; continue; }
+    const row = /^export\s/.test(line) ? byName.get(/^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|class|component)\s+([\w$.]+)/.exec(line)?.[1]) : undefined;
     if (row) for (const q of questions(row, held)) out.push(`// TODO ${row.name}: ${q}`);
     for (const h of row ? held.filter(h => h.ask === "note") : []) out.push(`// ${row.name}: ${h.text}`);
     held = [];
+    if (why !== undefined) { out.push(why); why = undefined; }
     out.push(line);
   }
   return out;
@@ -77,7 +80,8 @@ function ask(lines, factsOf, more = {}) {
       const pure = result !== "void" && !x.params.some(p => p.draft) && changes(x, { pure: true }) && !(f && refuted(f));
       const owned = makes && !disposer && !/^Promise\b/.test(result ?? "") && changes(x, { instantiates: true });
       const words = [pure && `\`pure ${x.ctor ? "class" : "fn"}\` if it only computes`, owned && "`instantiates` if every call makes what its owner keeps"].filter(Boolean);
-      if (words.length) q.push(`io as drafted, refused in a view or an equation. ${words.join(", ")}${because(f && (pure ? f.pure?.why : f.instantiates))}`);
+      if (words.length && x.reads) q.push(`\`reads\` as drafted: it writes nothing, and is refused in a view or an equation, where its answer is kept (R-io-5). \`pure ${x.ctor ? "class" : "fn"}\` if what it reads cannot change${because(f && f.pure?.why)}`);
+      else if (words.length) q.push(`io as drafted, refused in a view or an equation. ${words.join(", ")}${because(f && (pure ? f.pure?.why : f.instantiates))}`);
       // ---- handler: where the row, as it is or with the word asked above, reads its callbacks
       const as = pure ? { ...x, pure: true } : owned ? { ...x, instantiates: true } : x;
       // (MO-10g, 2026-11-29: a field of an options record typed to answer nothing is a handler with no word, as a component's

@@ -38,7 +38,7 @@ export type WordHost = { dev: boolean; owned: () => boolean; tracking: () => boo
 /** How many effect applies are running (rt-web.ts and rt.ts count them around `apply`). */
 export const applying = { n: 0 };
 /** Each wrapper's words, for the lend guard's message (`pureOf`). */
-const wordsOf = new WeakMap<object, { name: string; row: string; pure: string | null }>();
+const wordsOf = new WeakMap<object, { name: string; row: string; pure: string | null; reads?: string | null }>();
 const made = new WeakMap<object, Map<string, unknown>>();
 /** The words and rows already told (`<word> <row> <place>`): each once a page. */
 const told = new Set<string>();
@@ -50,6 +50,8 @@ const PURE_TWICE = 3;
 /** The lend guard's note, where the callee's row says `pure` (09 MO-10i, MO-15a). */
 export function pureOf(f: unknown): string {
   const w = typeof f === "function" ? wordsOf.get(f) : undefined;
+  // (MO-15f: `reads` says the call writes nothing — of what it is lent too)
+  if (w?.reads && !w.pure) return ` — and ${w.reads === "import" ? `\`import reads\` says ${w.name} writes nothing` : `${w.name}'s row says \`reads\` (${w.row})`}, which is false: a call that only reads changes nothing it is given. Take the word off (FALSE_WORD, MO-15f)`;
   if (!w?.pure) return "";
   return ` — and ${w.pure === "import" ? `\`import pure\` says ${w.name} is pure` : `${w.name}'s row says \`pure\` (${w.row})`}, which is false: a pure fn changes nothing it is given. Take the word off (FALSE_WORD, MO-15a)`;
 }
@@ -105,15 +107,19 @@ function live(host: WordHost, v: unknown, budget: { n: number }, depth = 0): boo
   for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if (d && "value" in d && live(host, d.value, budget, depth + 1)) return true; }
   return false;
 }
-type Words = { pure: string | null; inst: boolean; later: [string, number, string | null][] };
+type Words = { pure: string | null; reads: string | null; inst: boolean; later: [string, number, string | null][] };
 /** `words`, as the compiler writes it: space-separated — `pure`, `import-pure`, `instantiates`, `handler:<i>`,
  *  `handler:<i>.<field>`, `listener:<i>`, `listener:<i>.<field>` (`<field>` `[…]`: every field the record does not
  *  name, less those after `!`). */
 function parse(words: string): Words {
-  const w: Words = { pure: null, inst: false, later: [] };
+  const w: Words = { pure: null, reads: null, inst: false, later: [] };
   for (const t of words.split(" ")) {
     if (t === "pure") w.pure = "row";
     else if (t === "import-pure") w.pure ??= "import";
+    // MO-15f: `reads` — checked for what it writes (what it is lent refuses to change, naming the word), never called twice
+    // nor asked again: what it reads may change, and the checkers accept it only where it is asked once
+    else if (t === "reads") w.reads = "row";
+    else if (t === "import-reads") w.reads ??= "import";
     else if (t === "instantiates") w.inst = true;
     else { const m = /^(handler|listener):(\d+)(?:\.(.+))?$/.exec(t); if (m) w.later.push([m[1], +m[2], m[3] ?? null]); }
   }
@@ -202,7 +208,7 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
     if (typeof v === "function" && current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim);
     return v;
   } } : {}) });
-  wordsOf.set(g, { name, row: where, pure: w.pure });
+  wordsOf.set(g, { name, row: where, pure: w.pure, reads: w.reads });
   byWords.set(words, g);
   return g as T;
 }

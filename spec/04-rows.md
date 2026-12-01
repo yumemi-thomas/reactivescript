@@ -134,7 +134,42 @@ and where they may not go.
   promise is `pure` in this sense, and is the normal input of an `await`
   equation (R-1). There is no `io` keyword: dirty is the default and is
   inferred; `pure` is the only word, and it points one way. (Ruled
-  2026-10-22.)
+  2026-10-22.) *Two properties (2026-12-01, 09 MO-15f).* `pure` is two
+  things at once, and rx needs them in different places: **quiet** — the
+  call writes nothing that was there before it, uses no capability that
+  acts on the world — and **determined** — its answer depends only on its
+  arguments and on state nothing writes after the modules load. A loader is
+  quiet; its answer is the world's, asked again by `refresh`. `reads`
+  (R-io-5) says quiet alone.
+- **R-io-5 (Asked once) — ruled 2026-12-01, 09 MO-15f.** A call made once
+  needs only quiet: its answer is not kept while what it read changes,
+  because nothing computes it again. The places a call is made once:
+  - an equation of a module's top level that never changes (E-10's
+    constant equation: it awaits nothing, reads no context and no source,
+    and reads only imports, components, error classes and such equations),
+    computed once where the app is made (MO-1b: on the server, once a
+    request);
+  - a source's first value, `source x := f()` (E-4: a snapshot);
+  - an awaited call, `x = await f(id)` (asked again when what it is given
+    changes, or by `refresh`: a loader's answer is the world's);
+  - imperative scope: a handler, an action, an effect's apply block.
+  A JS fn whose row says `export reads fn f(…)` (or that `import reads
+  { f } from "m"` names, or a method of such an import) writes nothing and
+  reads what may change — the clock, the host's locale or zone, a stored
+  value, configuration another export writes. It is accepted in those
+  places, and refused in an equation that may compute again, in a view, in
+  an effect's inputs and in a `fn` (`IO_IN_REACTIVE`, `IO_IN_FN`, R-io-5),
+  with why it is not `pure` and what would fix it: ask it once (`source x
+  := f(…)`, written again from a handler where it should change), or, where
+  what it reads cannot change for what the program gives it, say `pure`
+  where the declaration is written. A call inside a closure made in one of
+  those places is not made there (the closure may be called later). An io
+  call in one of those places is told that `import reads` would do. `reads`
+  is said of JavaScript; an `.rx` module's signature says what each export
+  does. On the server a call made once is made once a request, and again
+  in the browser: what it reads may differ between them (a stored value
+  the server cannot read). That is SV-7c's question, asked of `reads` rows
+  by rx-verify as of `pure` ones.
 
 ## R-pending — absence
 

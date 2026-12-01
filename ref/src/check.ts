@@ -396,6 +396,10 @@ type Sym = {
   /** N8-3 (2026-12-03): a JS import as the program writes it, the declaration file that holds its row, and whether that row is
    *  a class's: what a message prints to be pasted is the import and the row as they are */
   importAs?: { name: string; alias: string; from: string }; declaredIn?: string; ctorRow?: boolean;
+  /** MO-15f: `reads` — a call that writes nothing and reads what may change: accepted where it is asked once, refused where
+   *  an answer is kept (R-io-5); `io` stays set. `readsWhy`: why it is not `pure`, as rx-declare read the code; `readsBy`:
+   *  who says it (the draft, a row, the import); `claimedPure`: the import says `pure` over a draft that says `reads` */
+  reads?: true; readsWhy?: string; readsBy?: "draft" | "row" | "import"; claimedPure?: true;
   pureFn?: boolean;                    // MO-11g: a JS fn declared or imported `pure` that makes nothing: among a factory's arguments it hands the components it is given on
   drafts?: [number, number[]][];       // MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
   fieldDrafts?: [number, string, number[]][];   // MO-10i, N7-3: the fields of an options record whose callbacks a JS fn gives a library's draft
@@ -1418,6 +1422,42 @@ class Checker {
   model = new ModelBuilder();                                           // CP-6: the resolved facts, recorded as the walk resolves them
   private opts: Opts;
   private rootEnv: Env | null = null;
+  /** MO-15f: the fnStack's depth in the equation of the module's top level being walked, where it never changes (R-io-5) */
+  private onceEq?: number;
+  /** MO-15f (R-io-5): whether a call here is made once — a source's first value, an awaited call, an equation of the
+   *  module's top level that never changes (or imperative scope: a handler, an action, an effect's apply) — so that one
+   *  which writes nothing and reads what may change is honest: nothing keeps its answer and waits for it to change */
+  private once(e: Expr, ctx: Ctx): boolean {
+    if (ctx.scope === "imperative") return true;
+    if (ctx.inFn) return false;
+    if (this.seed && this.fnStack.length === this.seed.depth) return true;
+    if (this.awaited.has(e) && !this.fnStack.length) return true;
+    return this.onceEq !== undefined && this.fnStack.length === this.onceEq;
+  }
+  /** MO-15f (R-io-5): where an io import is called once, a call that only reads needs no more than `reads` — said after the
+   *  message's way through, for an import with no declaration or a draft's row (a row written by hand says its own word). */
+  private readsHint(s: Sym): string {
+    const ia = s.importAs; if (!ia || (s.generated === undefined && s.undeclared === undefined) || s.draftArgs?.length) return "";
+    const oName = ia.name.split(".")[0], oAlias = ia.alias.split(".")[0];
+    const imp = oName === "default" ? `import reads ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import reads { ${oName} } from ${JSON.stringify(ia.from)}` : `import reads { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
+    return `. It is called once here (R-io-5): one that writes nothing and reads what may change (the clock, a stored value) needs no more than \`${imp}\``;
+  }
+  /** MO-15f: IO_IN_REACTIVE (IO_IN_FN in a fn) for a `reads` call where its answer is kept — why it is not `pure`, where
+   *  it would be honest, and the word that says otherwise, where it goes. The crate's `reads_refusal`. */
+  private readsRefusal(s: Sym, call: string, ctx: Ctx, at: Expr) {
+    const ia = s.importAs, name = ia?.name ?? call, alias = ia?.alias ?? call;
+    const why = s.readsWhy !== undefined ? `rx-declare read its code: ${s.readsWhy}` : s.readsBy === "import" ? "its import says `reads`" : "its row says `reads`";
+    const kind = s.ctorRow ? "class" : "fn", v = this.boundCalls.get(at) ?? "x";
+    const oName = name.split(".")[0], oAlias = alias.split(".")[0];
+    const imp = ia === undefined ? "" : oName === "default" ? `import pure ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import pure { ${oName} } from ${JSON.stringify(ia.from)}` : `import pure { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
+    const claimed = s.claimedPure ? ` The import says \`pure\`, and the draft, read from the code, says \`reads\`: the import does not lower it.` : "";
+    const fix = s.readsBy === "draft" || s.claimedPure ? `say so over the draft, in rx-types/${s.generated ?? ia?.from ?? "…"}.d.rx, \`extend pure ${kind} ${name}\` (MO-8y)`
+      : s.readsBy === "row" ? `its row says so, \`export pure ${kind} ${name}\`${s.declaredIn ? `, in ${rowFile(s.declaredIn, ia?.from ?? "")}` : ""}`
+      : imp ? `say so at the import, \`${imp}\`, in place of \`import reads\`` : "its declaration says so";
+    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${alias}(…)\`, written again from a handler where it should change), awaited (\`${v} = await ${alias}(…)\`), or in a handler.${claimed} Where what it reads cannot change for what this program gives it, ${fix}`;
+    if (ctx.inFn) this.err("IO_IN_FN", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}); a fn is computed again only when what it is given changes, so nothing would ask it again — ${where}`);
+    else this.err("IO_IN_REACTIVE", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}), and is called where its answer is kept: a view or an equation is computed again only when what it is given changes, so nothing will ask it again, and what it shows never updates. ${where[0].toUpperCase()}${where.slice(1)}`);
+  }
   constructor(opts: Opts = {}) { this.opts = opts; }
   private line_ = 1;
   /** The line diagnostics are said on now. Set from a record or a node's line, it has no node walked (`at`) until one is
@@ -2061,7 +2101,7 @@ class Checker {
         if (d.resolved) this.importRx(d, env);                                                                    // MO-1/MO-3: an .rx module's signature
         else if (d.declared) this.importDeclared(d, env);                                                         // MO-8: a JS module's declaration file
         else if (d.from === "") for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true });   // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
-        else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5
+        else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import" } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5; MO-15f
         for (const { name, alias } of d.names) { const s = env.vars.get(alias); if (s) { this.importSyms.add(s); if (!d.resolved && d.from !== "") { this.jsImports.add(s); s.importAs = { name, alias, from: d.from }; if (d.declared) { s.declaredIn = d.declared; s.ctorRow = (this.opts.declarations?.get(d.declared) ?? []).some(y => y.kind === "fn" && y.name === name && !!y.ctor); } } }
           // R10-4 (2026-12-05, re-check 10): a method's row (`export fn default.createInstance(…)`, MO-8t) is bound as the
           // name it is written by (`i18next.createInstance`): it is the import's too, so a message prints its way through
@@ -2218,7 +2258,7 @@ class Checker {
       this.err("NOT_EXPORTED", "MO-12", `${file} takes context ${n} from "${c.from}", whose declaration declares none: it is declared there as \`export context ${n}\`, in the \`.d.rx\` an import of "${c.from}" finds (MO-12e)`);
       return `${d.declared}#${n}`;
     });
-    const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
+    const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import" } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
     if (d.fails && d.names.some(n => !draftedRow(decls.find(y => y.name === n.name)))) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
     const undoes = (ret: string) => tyUndoes(ret, n => { const y = decls.find(y => y.kind === "type" && y.name === n); return y?.kind === "type" && y.text !== undefined ? aliasText(y.text) : undefined; });   // EF-5a
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
@@ -2236,13 +2276,18 @@ class Checker {
       const rendersIn = (): Pick<Sym, "rendersIn"> => { if (x.kind !== "fn" || x.renders === undefined) return {}; const h = decls.find(y => y.kind === "comp" && y.name === x.renders); return { rendersIn: { key: `${d.declared}#${x.renders}`, name: x.renders, credit: h?.kind === "comp" ? [...new Set([...jsKeys(h.uses), ...jsKeys(h.provides)])] : [] } }; };
       rowOf(x);
       const extended = generated === undefined && this.opts.extended?.get(d.declared!)?.includes(name) ? d.from : undefined;   // MO-8y (N7-1): the row a project's declaration extends
-      const pure = x.pure || stated;
+      // MO-15f: a draft that says `reads` has read the code, which reads what may change: `pure` on the import does not lower it
+      // (where the call is made once that is no matter; where its answer is kept, the call says why, R-io-5)
+      const pure = x.pure || (stated && !x.reads);
+      const reads = !pure && (!!x.reads || !!d.reads);
+      const readsSym: Partial<Sym> = reads ? { reads: true, ...(x.reads && x.readsWhy !== undefined ? { readsWhy: x.readsWhy } : {}), readsBy: x.reads ? (generated !== undefined ? "draft" : "row") : "import", ...(x.reads && d.pure ? { claimedPure: true } : {}) } : {};
       // (2026-12-01, MO-15c: a hook or a primitive is no value a `pure` fn computes — the crate's the same)
       if (base && d.pure && !pure && generated === undefined && instance(x, false, true)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared \`instantiates\` in ${file}: calling it makes what lives with the component (state, an effect, a context it reads), which is no value a \`pure\` fn computes, and \`pure\` on the import cannot say otherwise — the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\`, and the call is made once, where the component is made (MO-10a)`);
-      else if (base && d.pure && !pure) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`pure\` on the import cannot lower it — where calling it only computes, its row says so, \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\``);
+      else if (base && d.reads && !pure && !x.reads && generated === undefined && !instance(x, false, false)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-15f", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`reads\` on the import cannot lower it — where calling it writes nothing, its row says so, \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`reads\``);
+      else if (base && d.pure && !pure && !(generated !== undefined && x.reads)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`pure\` on the import cannot lower it — where calling it only computes, its row says so, \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\``);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
       if (instance(x, generated !== undefined, !!d.pure)) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, ...(generated ? { generated } : {}), ...(extended ? { extended } : {}), ...(x.held?.length && (x.ret === undefined || tyFields(x.ret) === undefined) ? { unwritten: true as const } : {}), ...(x.ioParts ? { ioFields: x.ioParts } : {}), ...(x.makes ? { makes: true } : {}), foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.listens ? { listens: x.listens } : {}), ...(pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), rowOpts: x.opts ?? [], ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.fieldDrafts ? { fieldDrafts: x.fieldDrafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.ret ? { retTy: x.retIo ?? x.ret } : {}), ...rendersIn() }); return; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...(extended ? { extended } : {}), ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), rowOpts: x.opts ?? [] } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.fieldDrafts ? { fieldDrafts: x.fieldDrafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !pure, ...readsSym, ...(extended ? { extended } : {}), ...(x.kind === "fn" && pure ? { pureFn: true } : {}), ...(x.kind === "fn" ? { rowParams: x.params.map((p, j): [string, string | undefined] => [p, x.ptypes?.[j]]), rowOpts: x.opts ?? [] } : {}), ...(x.kind === "fn" && !generated && x.ret !== undefined && undoes(x.ret) !== undefined ? { disposer: undoes(x.ret) } : {}), rejects: new Set(d.fails ?? x.rejects ?? ["Error"]), side: x.side ?? (generated && (base || d.side === "server") ? d.side : undefined), ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.listens ? { listens: x.listens } : {}), ...(x.kind === "fn" && pureCallbacks(x.ptypes, x.cbs).some(Boolean) ? { pureCbs: pureCallbacks(x.ptypes, x.cbs) } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.fieldDrafts ? { fieldDrafts: x.fieldDrafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...rendersIn(),  ...(x.makes ? { makes: true } : {}), ...(x.kind === "fn" && (x.retIo ?? (generated ? undefined : x.ret)) !== undefined ? { retIo: x.retIo ?? x.ret } : {}), ...(generated ? { generated } : {}) });   // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
     };
     const missing: string[] = [];
     for (const { name, alias } of d.names) {
@@ -2547,7 +2592,9 @@ class Checker {
         if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         if (ctx.lifted) { this.expr(d.e, env, { ...reactive, lifted: true }); this.rowCheck(d.name, d.type, env); return; }   // E-9b: a part of the fn's result, no equation of its own
         if (d.e.k === "call") this.boundCalls.set(d.e, d.name);
-        this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); this.eqSites.push({ name: d.name, e: d.e, env, line: d.line }); return;
+        // MO-15f (R-io-5): an equation of the module's top level that never changes is computed once, where the app is made
+        const once = env === this.rootEnv && !ctx.inFn && !!made && this.onceOk(made);
+        { const was = this.onceEq; this.onceEq = once ? this.fnStack.length : undefined; try { this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); } finally { this.onceEq = was; } } this.keep(d.e, env); this.rowCheck(d.name, d.type, env); this.eqSites.push({ name: d.name, e: d.e, env, line: d.line }); return;
       }
       case "provide": {
         this.comp("provide", env, { name: d.name }, () => { this.ownCtx.push(d.name); try { this.expr(d.e, env, reactive); } finally { this.ownCtx.pop(); } }); this.keep(d.e, env);
@@ -3225,6 +3272,10 @@ class Checker {
   /** E-10: an equation that never changes — it awaits nothing, reads no context, and every name it reads is a pure import,
    *  a component, an error class or such an equation (`schema = object({ email: string() })`). */
   private constEqs = new Map<Sym, boolean | null>();
+  /** MO-15f: whether an equation of the top level is made once — E-10's constant, where an io import changes nothing either
+   *  (it is no reactive value): the crate's `once_eq_ok` */
+  private ioFixed = false;
+  private onceOk(s: Sym): boolean { const memo = this.constEqs; this.constEqs = new Map(); this.ioFixed = true; try { return this.constantEq(s); } finally { this.ioFixed = false; this.constEqs = memo; } }
   /** MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions. */
   private draftFns = new Map<Expr, number[]>();
   /** RG-6 (re-check 10's R9-5/R10-6, 2026-12-05): an equation bound to what a declared primitive made, where the component
@@ -3244,7 +3295,7 @@ class Checker {
       const reads = new Set<string>(); readsOutsidePeek(e, reads);
       const ts: Sym[] = []; for (const n of reads) { const t = env.lookup(n); if (t) ts.push(t); }
       for (const [, t] of this.calledReads(e, env)) ts.push(t);                            // a closure the equation calls reads what its body reads
-      ok = ts.every(t => (t.kind === "import" && !t.io) || t.kind === "comp" || t.kind === "errclass" || this.constantEq(t));   // an .rx fn may read a source: not constant
+      ok = ts.every(t => (t.kind === "import" && (!t.io || !!t.reads || this.ioFixed)) || t.kind === "comp" || t.kind === "errclass" || this.constantEq(t));   // an .rx fn may read a source: not constant (MO-15f: a `reads` import is read once where the equation never changes)
     }
     if (ok && this.instanceRead(e, env, false) !== undefined) ok = false;                  // E-10 (ruled 2026-11-22): a read through a value that may be an instance
     this.constEqs.set(s, ok); return ok;
@@ -5213,7 +5264,9 @@ class Checker {
           else this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${callee}(…) ${what ? `${what}, and is` : "is an action,"} called in reactive scope (R-io-3): it would run, and write, while the view computes — call it from a handler or an action`); });
         // MO-8t: a method of an io import, with no row of its own, is io as its object is
         { const of = ctx.scope !== "imperative" && !this.voidMethod(e.f, env) && !this.promiseMethod(e.f, env) ? this.ioMember(e.f, env) : undefined;
-          if (of !== undefined) {
+          const ro = of !== undefined ? this.importOf((e.f as { o: Expr }).o, env)?.s : undefined;   // MO-15f: a method of a `reads` import reads too
+          if (of !== undefined && ro?.reads) { if (!this.once(e, ctx)) this.readsRefusal(ro, show(e.f), ctx, e); }
+          else if (of !== undefined) {
             if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io (a method of ${of}, which no row says is \`pure\`); a fn is pure by definition`);
             else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): it is a method of ${of}, which is io (an import with no declaration, or a declared \`fn\`), and no row says it is \`pure\` — call it from a handler or an action; if it only reads, ${this.memberFix(e.f, env, of)} (MO-8t)`);
           } }
@@ -5235,7 +5288,9 @@ class Checker {
         }
         if (e.f.k === "id") {
           const s = env.lookup(e.f.name);
-          if (ctx.scope === "reactive" && (s?.io || lang(env, e.f.name) === "log")) {
+          // MO-15f (R-io-5): a call that writes nothing and reads what may change is honest where it is asked once
+          if (ctx.scope === "reactive" && s?.reads && !this.once(e, ctx)) this.readsRefusal(s, `${e.make ? "new " : ""}${e.f.name}`, ctx, e);
+          else if (ctx.scope === "reactive" && (s?.io || lang(env, e.f.name) === "log") && !s?.reads) {
             const nw = e.make ? "new " : "";
             if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${nw}${e.f.name}(…) is io; a fn is pure by definition${s && (this.jsImports.has(s) || s.importAs) ? this.ioFix(s, !!e.make, e) : ""}`);   // (R10-4's B, 2026-12-05: a method's row, `toaster.show`, is the import's too)
             else {
@@ -5243,7 +5298,7 @@ class Checker {
               // R9-3: inside a closure given to a JS fn, the innermost one's way through
               const sp = spanOf(e);
               if (s?.kind === "action" && !gen && sp) { const at = this.givenAct.filter(([a, b]) => a <= sp[0] && sp[1] <= b).sort((x, y) => (x[1] - x[0]) - (y[1] - y[0]))[0]; if (at) gen = at[2]; }
-              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${gen}`);
+              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${gen}${s && s.kind !== "action" && this.once(e, ctx) ? this.readsHint(s) : ""}`);
             }
             // (2026-12-01, the sixth review's a08) the components it is given: what is above them is not followed
             if (!ctx.inFn && s?.kind !== "action") { const comps: string[] = []; const walk = (x: Expr): void => { if (x.k === "id") { if (env.lookup(x.name)?.kind === "comp" && !comps.includes(x.name)) comps.push(x.name); } else if (x.k === "rec") { for (const f of x.fields) walk("spread" in f ? f.spread : f.v); } else if (x.k === "arr") x.items.forEach(walk); else if (x.k === "call") x.args.forEach(walk); else if (x.k === "spread") walk(x.e); }; e.args.forEach(walk); for (const c of comps) if (!this.ioComps.has(c)) this.ioComps.set(c, [e.f.name, this.line]); }

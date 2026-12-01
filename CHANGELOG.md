@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+**`reads`: a call that writes nothing, asked where it is made once** (09 MO-15f, 04 R-io-5;
+spec/archive/known-limits-2026-11-29.md)
+
+- **New word: `reads`** (`export reads fn f(…)`, `import reads { f } from "m"`): the call writes nothing that was there
+  before it, and reads what may change (the clock, a stored value, the host's locale, configuration). Accepted where a
+  call is made once — an equation of the module's top level that never changes, a source's first value, an awaited
+  call, a handler — and refused in a view, an equation that may compute again, an effect's inputs and a `fn`
+  (`IO_IN_REACTIVE`/`IO_IN_FN`, R-io-5), saying why it is not `pure`, that nothing will ask it again, and what to write
+  instead. `reads` stays a name everywhere but before `fn`/`class` in a row and after `import`.
+- **New: rx-declare drafts `reads`** where the summaries (`compiler/words/src/own.rs`) prove the call quiet and not
+  `pure`, with the reason on the line above the row (`//@ reads: …`). Two quiet rules of their own: state that may
+  change is read only where nothing of it is let go, and stepping or testing what the package holds is a write.
+- **Changed:** `import pure` over a drafted `reads` row is not believed where the answer would be kept (it is accepted
+  where the call is made once); an io call made once is told that `import reads` would do there; `reads` on the import
+  of a hand-written io row is `IMPORT_ROW_MISMATCH`. Drafts are written again (draft 26).
+- **Checked:** development builds lend a `reads` call what it is given as they do any JS fn, and name the word when it
+  changes it; the call is not made twice nor asked again. rx-verify refutes a `reads` row by what a run shows it writes,
+  and by SV-7c's two sides; rx-tsc counts `reads` and `import reads` (MO-15b).
+- **Not done:** "pure given configuration" (the study's §7.2 third row), which is not sound while a configuring export
+  is handed out; `marked.use` and `Decimal.set` write, and stay io.
+
 **The benchmark installs what `words-dev` claims `pure` of** (09 MO-15d)
 
 - **Fixed (CI):** `bench/package.json` installs date-fns 4.1.0, marked 16.4.2, decimal.js 10.6.0 and chess.js 1.4.0,

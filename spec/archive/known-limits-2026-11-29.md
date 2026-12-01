@@ -439,3 +439,32 @@ refused twin in `test/words/cases.json`, `own/pure/*`, beside the 3,938 adversar
   word, as before: `zoom` and `micromark`. (7) The census found 214 false proofs in the first build of this reading and
   each became a rule; the adversarial suites were written against the reading of the call, so a hole particular to the
   summaries' technique (field names, the load-only rule's escape analysis) is held only by the 29 twins written here.
+
+### 2026-12-01, `reads` and position-sensitive checking (09 MO-15f, 04 R-io-5): roadmap item 3 of the `pure` study
+
+FABLE-PURE.md's third recommendation: a call made once needs only *quiet*, and one weaker word says "writes nothing,
+reads what may change". `reads` is accepted at a module's top level (an equation that never changes), as a source's
+first value, awaited and in a handler; refused in a view, an equation that may compute again, an effect's inputs and a
+`fn`, with why it is not `pure`. rx-declare drafts it where own.rs's quiet reading proves the call quiet and not `pure`.
+- *What it changes.* Over the benchmark's 283 drafted modules, 9 rows drafted `reads` that were io (each read by hand);
+  over the 72 packages r7–r11's apps import, 3, none called by an app. The 49 apps: what the checkers say and the
+  claim counts (66 / 5) unchanged. The false word goes where the apps call a package once: b09's `loadWizard` (a
+  seed: `import reads`, or a plain import over its drafted `export reads fn`) and e02's `i18next.createInstance()` (the
+  top level: `import reads i18next`); both run as before, and an io call made once is told `import reads` would do.
+  Bench card unchanged; census 0 newly refused.
+- *What the study expected and did not get.* (1) c04's `formatDistanceToNow` is not a named refusal: date-fns is not
+  read as quiet — `normalizeDates` hands `constructFrom.bind(…)` to `map`, a call of a parameter fed with the caller's
+  dates, which the summaries cannot follow (a bound function, a callback's parameter); the reading of the call stops
+  at `defaultOptions`, written by `setDefaultOptions`. c04 keeps its `import pure`, watched by MO-15d. (2) `marked.use`
+  and `Decimal.set` are writes of configuration: `reads` is false of them, as `pure` is. f08 and f03 need `import pure`
+  anyway for `marked.parse` and `new Decimal` in equations, so nothing changes there. Position alone removes the false
+  word only where a package is called once and nowhere else: r7's `loadWizard` (a seed) and r10's
+  `i18next.createInstance` (the top level).
+- *What is still wrong, or left.* (1) "pure given configuration" (§7.2's third row) is not built: a configuring export
+  is handed out, so any module may call it at any time; sound only with item 4's signal. (2) The quiet reading's escape
+  rule is conservative: state that may change, read through a call of what it holds or put in a list, refuses even where
+  nothing writes it. (3) A call inside a closure made in a once-position is not once (the closure may be called later),
+  and a `.rx` fn that calls a `reads` fn is refused even where the fn is only called once. (4) rx-verify's SV-7c check of
+  a `reads` row runs with the probe's arguments only; a stored value that differs between server and browser only after
+  a write (storage filled by a handler) is not seen. (5) `extend reads fn` is not a form: a project says `reads` over a
+  draft at the import (`import reads`), or with a whole `export reads fn` row.

@@ -17,10 +17,10 @@ function wordsOf(x) {
   const handlers = comp ? f.props.filter(p => p.handler).map(p => ({ label: p.name, index: 0, field: p.name }))
     : (f.callbacks ?? []).filter(c => c.handler).map(c => ({ label: c.name, index: c.index, field: c.field ?? undefined }));
   const words = {
-    pure: !!f.pure, handlers, drafts: comp ? [] : f.params.flatMap((p, index) => p.draft ? [{ name: p.name, index }] : []),
+    pure: !!f.pure, reads: !!f.reads && !f.pure, handlers, drafts: comp ? [] : f.params.flatMap((p, index) => p.draft ? [{ name: p.name, index }] : []),
     rejects: x.obligations.includes("rejects") ? [...f.rejects].sort() : undefined, uses: f.uses ?? [], provides: f.provides ?? [], nests: f.nests && `${f.nests.kids} in ${f.nests.inside}`, renders: f.renders, instantiates: /\binstantiates\b/.test(x.text.replace(/"(?:[^"\\]|\\.)*"/g, "")),
   };
-  words.all = [words.pure && "pure", ...handlers.map(h => `handler(${h.label})`), ...words.drafts.map(d => `draft(${d.name})`), words.rejects && `rejects(${words.rejects.join(" | ")})`, ...words.uses.map(n => `uses(${n})`), ...words.provides.map(n => `provides(${n})`), words.nests && `nests(${words.nests})`, words.renders && `renders(${words.renders})`, words.instantiates && "instantiates"].filter(Boolean);
+  words.all = [words.pure && "pure", words.reads && "reads", ...handlers.map(h => `handler(${h.label})`), ...words.drafts.map(d => `draft(${d.name})`), words.rejects && `rejects(${words.rejects.join(" | ")})`, ...words.uses.map(n => `uses(${n})`), ...words.provides.map(n => `provides(${n})`), words.nests && `nests(${words.nests})`, words.renders && `renders(${words.renders})`, words.instantiates && "instantiates"].filter(Boolean);
   return words;
 }
 
@@ -54,6 +54,8 @@ function audit(spec, from, rowsIn, text, raw = "") {
     const rowLine = raw.split("\n")[row.line - 1] ?? "";
     const left = f.pure?.ok ? f.pure.parts?.find(p => !require("./declare-infer.js").partSaid(rowLine, p, f)) : undefined;
     if (w.pure) say("pure", f.pure?.ok && !left ? "proven" : "unproven", left ? `a function it answers (${left.path.join(".") || "itself"}) is not shown to only compute: ${left.why}${at(left)}` : `${why?.why ?? "not read"}${at(why)}`);
+    // (MO-15f: `reads` is shown where the call is quiet — or `pure`, which says more)
+    if (w.reads) say("reads", f.reads?.ok || (f.pure?.ok && !left) ? "proven" : "unproven", f.reads?.ok ? `it writes only what it makes${at(f.reads.why)}` : f.pure?.ok && !left ? "the code shows more: it is pure" : `${f.reads?.why?.why ?? why?.why ?? "not read"}${at(f.reads?.why ?? why)}`);
     for (const h of w.handlers) { const v = f.handlers?.[h.field === undefined ? String(h.index) : `${h.index}.${h.field}`]; say(`handler(${h.label})`, v?.ok ? "proven" : "unproven", `${v?.why ?? f.unplaced ?? "not read"}${at(v)}`); }
     for (const d of w.drafts) say(`draft(${d.name})`, "unproven", "whether the code changes what it is given in place, and keeps nothing of it, is not read");
     if (w.rejects) say(`rejects(${w.rejects.join(" | ")})`, "unproven", "what it throws is not read");

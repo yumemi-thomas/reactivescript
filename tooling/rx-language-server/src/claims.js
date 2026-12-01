@@ -39,7 +39,7 @@ function count(uses, rxFiles) {
   const drafted = new Map();   // a draft's rows' words, by export
   const draftWords = d => { if (!drafted.has(d)) { const m = new Map(); try { for (const r of rowsOf(d)) m.set(r.name, new Set([...(m.get(r.name) ?? []), ...wordsOfRow(r)])); } catch { /* unread: nothing proven by it */ } drafted.set(d, m); } return drafted.get(d); };
   // what is proven of each export, kept for `import pure` (by spec)
-  const pureBySpec = new Map();
+  const pureBySpec = new Map(), readsBySpec = new Map();   // (MO-15f: …and of `reads`, kept for `import reads`)
   const shown = new Map();   // each declaration's words that are proven or verified: file → "name word" → by
   const order = [...byFile.keys()].sort((a, b) => (byFile.get(a).under.size - byFile.get(b).under.size) || (a < b ? -1 : a > b ? 1 : 0));   // (a file under another first)
   for (const f of order) {
@@ -69,20 +69,24 @@ function count(uses, rxFiles) {
         if (by !== "claimed") mine.set(`${row.name} ${w}`, by);
         if (by === "proven") out.proven++; else if (by === "verified") out.verified++; else out.claimed.push({ file: f, line: row.line, name: row.name, word: w, why });
         if (w === "pure" && by !== "claimed") (pureBySpec.get(spec) ?? pureBySpec.set(spec, new Set()).get(spec)).add(row.name);
+        if (w === "reads" && by !== "claimed") (readsBySpec.get(spec) ?? readsBySpec.set(spec, new Set()).get(spec)).add(row.name);
       }
     }
   }
-  // `import pure { … }`: a claim of each name, unless the declaration it is read by already shows `pure`
+  // `import pure { … }`: a claim of each name, unless the declaration it is read by already shows `pure`; MO-15f: `import
+  // reads { … }` too, unless it shows `reads` or `pure`
   for (const f of [...new Set(rxFiles.map(x => path.resolve(x)))].sort()) {
     const lines = (read(f) ?? "").split("\n");
     lines.forEach((l, i) => {
-      const m = /^\s*import\s+pure\s*\{([^}]*)\}\s*from\s*"([^"]+)"/.exec(l); if (!m) return;
-      out.imports++;
-      for (const n of m[1].split(",").map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
-        if (pureBySpec.get(m[2])?.has(n)) { out.proven++; continue; }
+      const m = /^\s*import\s+(pure|reads)\s*\{([^}]*)\}\s*from\s*"([^"]+)"/.exec(l); if (!m) return;
+      const [, word, list, spec] = m;
+      if (word === "reads") out.readsImports = (out.readsImports ?? 0) + 1; else out.imports++;
+      const drafted = (n, w) => uses.some(u => u.spec === spec && u.importer && path.resolve(u.importer) === f && generated(path.resolve(u.file)) && draftWords(path.resolve(u.file)).get(n)?.has(w));
+      for (const n of list.split(",").map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+        if (pureBySpec.get(spec)?.has(n) || (word === "reads" && readsBySpec.get(spec)?.has(n))) { out.proven++; continue; }
         // (MO-15e: a generated draft of the module that writes `pure` on the row: the code shows it, the word adds nothing)
-        if (uses.some(u => u.spec === m[2] && u.importer && path.resolve(u.importer) === f && generated(path.resolve(u.file)) && draftWords(path.resolve(u.file)).get(n)?.has("pure"))) { out.proven++; continue; }
-        out.claimed.push({ file: f, line: i + 1, name: n, word: "import pure", why: `nothing shows ${n} is pure` });
+        if (drafted(n, "pure") || (word === "reads" && drafted(n, "reads"))) { out.proven++; continue; }
+        out.claimed.push({ file: f, line: i + 1, name: n, word: `import ${word}`, why: word === "pure" && drafted(n, "reads") ? `rx-declare's draft says ${n} is \`reads\`, not \`pure\`: what it reads may change (MO-15f)` : `nothing shows ${n} ${word === "pure" ? "is pure" : "writes nothing"}` });
       }
     });
   }
@@ -90,7 +94,7 @@ function count(uses, rxFiles) {
   return out;
 }
 /** The summary line. */
-const summary = c => `words: ${c.claimed.length} claimed, ${c.proven + c.verified} proven (${c.proven} read from the code by rx-declare, ${c.verified} held by rx-verify's record) — in ${c.files} declaration${c.files === 1 ? "" : "s"} and ${c.imports} \`import pure\`${c.claimed.length ? "; rx-tsc --rx-words lists the claimed ones" : ""} (MO-15b)`;
+const summary = c => `words: ${c.claimed.length} claimed, ${c.proven + c.verified} proven (${c.proven} read from the code by rx-declare, ${c.verified} held by rx-verify's record) — in ${c.files} declaration${c.files === 1 ? "" : "s"} and ${c.imports} \`import pure\`${c.readsImports ? ` and ${c.readsImports} \`import reads\`` : ""}${c.claimed.length ? "; rx-tsc --rx-words lists the claimed ones" : ""} (MO-15b)`;
 /** One line a claimed word: `<file>:<line> - claimed <word> on <name>: <why>`. */
 const report = (c, cwd) => c.claimed.map(x => `${path.relative(cwd, x.file).split(path.sep).join("/")}:${x.line} - claimed ${x.word} on ${x.name}: ${x.why}`);
 module.exports = { count, summary, report };

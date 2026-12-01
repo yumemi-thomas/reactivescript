@@ -1325,7 +1325,7 @@ pub type Listens = (usize, Option<String>, usize, Option<usize>);
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, /** N7-3: the fields of an options record whose callbacks are given a library's draft: (parameter, field, positions) */ field_drafts: Vec<(usize, String, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String>, /** SV-7a (2026-12-03): a class's row, `export class C(…)` — its constructor's, read by `new C(…)` as a fn's row is by its call */ ctor: bool },
+    Fn { name: String, pure: bool, /** MO-15f: `export reads fn` — writes nothing, reads what may change; and why, where rx-declare said (`//@ reads: …` above the row) */ reads: bool, reads_why: Option<String>, params: Vec<String>, rejects: Option<Vec<String>>, span: Span, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, /** MO-10b: `ret` with each `io` before a function part left where it stood */ ret_io: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, /** MO-8l: the row says so itself — the word, or a context read — and not its types alone */ makes: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, /** C-3 (2026-12-01, the sixth review's N6-1): a callback written `listener(target)` or `listener(target, type)` — a listener the fn adds to what `target` is given (for the event `type` names): later only where that argument is one of the platform's EventTargets */ listens: Vec<Listens>, opts: Vec<bool>, waits: Option<(bool, Vec<String>)>, drafts: Vec<(usize, Vec<usize>)>, /** N7-3: the fields of an options record whose callbacks are given a library's draft: (parameter, field, positions) */ field_drafts: Vec<(usize, String, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, draft_args: Vec<usize>, /** MO-11u: `renders(H)` — the components the fn is given are rendered beneath an application of H, a component this file declares */ renders: Option<String>, /** MO-8y: the functions of the result an `extend` row marks `io` (`: { mutate: io }`), where the row names the result's type and does not write it out */ io_parts: Vec<String>, /** SV-7a (2026-12-03): a class's row, `export class C(…)` — its constructor's, read by `new C(…)` as a fn's row is by its call */ ctor: bool },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, span: Span, fields: Vec<String> },
     Type { name: String, span: Span, text: String },
@@ -1462,9 +1462,13 @@ pub fn obligations(d: &JsDecl) -> Vec<String> {
         out.extend(provides.iter().map(|c| format!("provides:{c}")));
     };
     match d {
-        JsDecl::Fn { params, pure, instantiates, uses, provides, held, waits, shape, ptypes, nests, drafts, part_drafts, draft_args, renders, rejects, cbs, .. } => {
+        JsDecl::Fn { params, pure, reads, instantiates, uses, provides, held, waits, shape, ptypes, nests, drafts, part_drafts, draft_args, renders, rejects, cbs, .. } => {
             if *pure && !*instantiates {
                 out.push("pure".into());
+            }
+            // MO-15f: refuted by running as `pure` is, by what it writes; and SV-7c's two sides
+            if *reads && !*instantiates {
+                out.push("reads".into());
             }
             contexts(&mut out, uses, provides);
             if rejects.is_some() {
@@ -3249,6 +3253,13 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         c.ws(true);
         let pure = c.keyword("pure");
         c.ws(true);
+        // MO-15f (2026-12-01): `export reads fn f(…)` — a call that writes nothing and reads what may change (the clock, a stored
+        // value, configuration): accepted where a call is made once, refused where an answer is kept (R-io-5). A word only before
+        // `fn` or `class`, so `reads` stays a name
+        let reads = !pure && reads_word(c.rest(), true) && c.keyword("reads");
+        if reads {
+            c.ws(true);
+        }
         // SV-7a (2026-12-03): `export class C(…)` — a class's constructor, with a fn's words: `new C(…)` reads it as a call reads a fn's
         let is_fn = c.keyword("fn");
         let ctor = !is_fn && c.keyword("class");
@@ -3326,8 +3337,8 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             c.ws(true);
         }
         c.expect(")")?;
-        if pure && !draft_args.is_empty() {
-            return c.fail(&format!("{}: a fn that changes what it is given (`draft {}`) is not `pure` (MO-10i)", name, params[draft_args[0]]));
+        if (pure || reads) && !draft_args.is_empty() {
+            return c.fail(&format!("{}: a fn that changes what it is given (`draft {}`) is not `{}` (MO-10i{})", name, params[draft_args[0]], if pure { "pure" } else { "reads" }, if reads { ", MO-15f: a `reads` call writes nothing" } else { "" }));
         }
         let save = c.i;
         c.ws(false);
@@ -3583,7 +3594,9 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_draft(&t)))).collect();
         let ret = ret.map(|t| strip_handler(&strip_draft(&t)));
         let makes = written || !uses.is_empty();
-        let row = JsDecl::Fn { name, pure, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, field_drafts, part_drafts, draft_args, renders, io_parts: vec![], ctor };
+        // (MO-15f: why it is not `pure`, as rx-declare writes it on the line above, `//@ reads: …`)
+        let reads_why = if reads { reads_why_above(c.src, row0) } else { None };
+        let row = JsDecl::Fn { name, pure, reads, reads_why, params, rejects, span: Span::new(row0, c.i), side, ptypes, ret, ret_io, refs, shape, instantiates, makes, uses, provides, tparams, nests, held, cbs, listens, opts, waits, drafts, field_drafts, part_drafts, draft_args, renders, io_parts: vec![], ctor };
         // one row an export: a fn with several signatures (TypeScript's overloads) is declared by one of them, and the
         // library's own types say the rest (13 TY-4b)
         if !fns.insert(row.name().to_string()) {
@@ -4266,7 +4279,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
                 let f = serde_json::to_string(&from).unwrap_or_default();
                 return c.fail(&format!("export {{ … }} from {f}: a re-export names an .rx module — what a JavaScript module exports is declared by a declaration file, and imported where it is used, `import {{ {list} }} from {f}`"));
             }
-            return Ok(Decl::Import { ns: None, names, from, pure: false, side: None, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: true, through: None });
+            return Ok(Decl::Import { ns: None, names, from, pure: false, reads: false, side: None, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: true, through: None });
         }
         let mut d = parse_decl(c)?;
         if matches!(d, Decl::Import { .. } | Decl::Effect { .. } | Decl::Provide { .. }) {
@@ -4286,7 +4299,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if from.ends_with(".rx") {
                 return c.fail(&format!("import \"{}\": an .rx module is imported for what it exports, `import {{ … }} from \"{}\"`", from, from));
             }
-            return Ok(Decl::Import { ns: None, names: vec![], from, pure: false, side: None, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None });
+            return Ok(Decl::Import { ns: None, names: vec![], from, pure: false, reads: false, side: None, span: Span::NONE, nid: crate::ast::OwnId::new(), fails: None, resolved: None, prelude: false, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None });
         }
         let side = if IMPORT_SIDE.is_match(c.rest()) {
             if c.keyword("server") {
@@ -4301,6 +4314,12 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.ws(true);
         let pure = c.keyword("pure");
         c.ws(true);
+        // MO-15f (2026-12-01): `import reads { f } from "m"` — what the import calls writes nothing (R-io-5); a word only before
+        // the braces or a default import's name, so `import reads from "m"` is a default import named reads
+        let reads = !pure && reads_word(c.rest(), false) && c.keyword("reads");
+        if reads {
+            c.ws(true);
+        }
         let mut names = vec![];
         let mut ns = None;
         if c.eat("*") {
@@ -4362,7 +4381,10 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let save = c.i;
         c.ws(false);
         let prelude = crate::names::is_prelude(&from);
-        let mk = |fails| Decl::Import { ns, names, from, pure, side, span: Span::NONE, nid: crate::ast::OwnId::new(), fails, resolved: None, prelude, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None };
+        if reads && from.ends_with(".rx") {
+            return c.fail(&format!("import reads … from {:?}: `reads` is said of JavaScript; an .rx module's signature says what each export does (MO-4)", from));
+        }
+        let mk = |fails| Decl::Import { ns, names, from, pure, reads, side, span: Span::NONE, nid: crate::ast::OwnId::new(), fails, resolved: None, prelude, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None };
         if c.keyword("fails") {
             c.ws(true);
             let fails = parse_classes(c)?.unwrap_or_else(|| vec!["Error".to_string()]);
@@ -6704,4 +6726,24 @@ mod recovering {
         crate::dts::declaration_file(&rows);
         assert!(at.elapsed().as_secs() < 5, "{:?}", at.elapsed());
     }
+}
+
+/// MO-15f: whether `reads` is the word here — before `fn`/`class` in a row, before `{` or a default import's name in an import.
+fn reads_word(rest: &str, row: bool) -> bool {
+    let Some(after) = rest.strip_prefix("reads") else { return false };
+    let t = after.trim_start();
+    if t.len() == after.len() { return false; }
+    let word = |s: &str, w: &str| s.strip_prefix(w).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$'));
+    if row { return word(t, "fn") || word(t, "class"); }
+    if t.starts_with('{') { return true; }
+    let n = t.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).unwrap_or(t.len());
+    if n == 0 { return false; }
+    let r = t[n..].trim_start();
+    r.starts_with(',') || word(r, "from")
+}
+/// MO-15f: the reason rx-declare wrote on the line above a `reads` row (`//@ reads: …`).
+fn reads_why_above(src: &str, row0: usize) -> Option<String> {
+    let start = src[..row0.min(src.len())].rfind('\n')?;
+    let prev_start = src[..start].rfind('\n').map_or(0, |i| i + 1);
+    src[prev_start..start].trim().strip_prefix("//@ reads: ").map(|s| s.trim_end().to_string())
 }

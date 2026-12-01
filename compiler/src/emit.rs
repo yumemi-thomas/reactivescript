@@ -171,12 +171,14 @@ fn kids_as_value(d: &Decl, types: &Types) -> bool {
 /// `handler:<i>`, `handler:<i>.<field>`, `listener:<i>`, `listener:<i>.<field>`. Of a class's row (its constructor is
 /// called with `new`), only `pure` or `import-pure` (MO-15d); none for a row with none of them. A drafted row's words are rx-declare's, proven by the
 /// code (MO-8v): only what the import claims of it, `import pure`, is checked. `ref/compile/emit.ts`'s `rowWords`.
-fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, drafted: bool) -> Option<String> {
-    // (`import pure` over a module no declaration covers: the word is the import's alone)
+fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, import_reads: bool, drafted: bool) -> Option<String> {
+    // (`import pure` over a module no declaration covers: the word is the import's alone; MO-15f: `import reads` too)
     let row = decls.and_then(|ds| ds.iter().find(|y| y.name() == name));
-    let Some(JsDecl::Fn { pure, instantiates, cbs, listens, ctor, side, .. }) = row else {
-        return (row.is_none() && import_pure).then(|| "import-pure".to_string());
+    let Some(JsDecl::Fn { pure, reads, instantiates, cbs, listens, ctor, side, .. }) = row else {
+        return (row.is_none() && (import_pure || import_reads)).then(|| if import_pure { "import-pure" } else { "import-reads" }.to_string());
     };
+    // (MO-15f: a drafted row that says `reads` is proven, and `pure` on the import does not lower it — nothing to check)
+    let import_pure = import_pure && !(drafted && *reads);
     // (a server fn is not called where the check runs, and a wrapper would keep its module in the client's bundle)
     if *side == Some(crate::ast::Side::Server) {
         return None;
@@ -187,14 +189,11 @@ fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, drafted: b
         return (*pure && !drafted).then(|| "pure".to_string()).or_else(|| (import_pure && !*pure).then(|| "import-pure".to_string()));
     }
     if drafted {
-        return (import_pure && !*pure).then(|| "import-pure".to_string());
+        return (import_pure && !*pure).then(|| "import-pure".to_string()).or_else(|| (import_reads && !*pure && !*reads).then(|| "import-reads".to_string()));
     }
     let mut out: Vec<String> = vec![];
-    if *pure {
-        out.push("pure".into());
-    } else if import_pure {
-        out.push("import-pure".into());
-    }
+    // (MO-15f: a row's `reads`, or the import's, where no `pure` is said)
+    out.extend([(*pure, "pure"), (import_pure && !*reads, "import-pure"), (*reads, "reads"), (import_reads, "import-reads")].into_iter().find(|w| w.0).map(|w| w.1.to_string()));
     if *instantiates {
         out.push("instantiates".into());
     }
@@ -1139,7 +1138,7 @@ impl<'p> Gen<'p> {
             }
         }
         for d in decls {
-            let Decl::Import { resolved: None, names, from, declared_errors, declared_error_fields, declared, pure: import_pure, side: import_side, declared_side, .. } = d else { continue };
+            let Decl::Import { resolved: None, names, from, declared_errors, declared_error_fields, declared, pure: import_pure, reads: import_reads, side: import_side, declared_side, .. } = d else { continue };
             let n0 = out.len();
             for n in names {
                 let (name, alias) = (&n.name, &n.alias);
@@ -1165,7 +1164,7 @@ impl<'p> Gen<'p> {
                         let w = id(format!("w${alias}"));
                         let drafted = declared.as_deref().is_some_and(|dp| self.set.row_drafted(dp, name));
                         let server = *import_side == Some(crate::ast::Side::Server) || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| k == name && *s == crate::ast::Side::Server));
-                        match row_words(declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).map(|v| v.as_slice()), name, *import_pure, drafted).filter(|_| !server) {
+                        match row_words(declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).map(|v| v.as_slice()), name, *import_pure, *import_reads, drafted).filter(|_| !server) {
                             // (a default import is named as the program names it: `import pure Decimal from "decimal.js"`)
                             Some(words) => rtc("word", vec![w, str(if name == "default" { alias.clone() } else { name.clone() }), str(from.clone()), str(words)]),
                             None => w,

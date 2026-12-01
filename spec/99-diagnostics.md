@@ -99,7 +99,7 @@ named.
 | `SNAPSHOT_ARGUMENT`               | S   | E-10  | S-region-6 |
 | `SNAPSHOT_INITIALIZER`            | S   | E-4 / DV-6 | S-surface-1 |
 | `SNAPSHOT_KEPT`                   | S   | E-5a  | S-surface-6, S-surface-8 |
-| `IO_IN_REACTIVE`                  | S   | IO-2 / R-io-3; 09 MO-8t (2026-11-25): a method whose row says `fn`, a method with no row whose declared type answers nothing or a promise (a declared value's too), a method of an io import; 02 SC-4b (2026-11-26): a handler the component is given, called in reactive scope | S-surface-1, S-module-42, S-view-10 |
+| `IO_IN_REACTIVE`                  | S   | IO-2 / R-io-3; 09 MO-8t (2026-11-25): a method whose row says `fn`, a method with no row whose declared type answers nothing or a promise (a declared value's too), a method of an io import; 02 SC-4b (2026-11-26): a handler the component is given, called in reactive scope; 04 R-io-5 (2026-12-01, 09 MO-15f): a `reads` call where its answer is kept — an equation that may compute again, a view, an effect's inputs (`IO_IN_FN` in a fn) — with why it is not `pure` | S-surface-1, S-module-42, S-view-10, S-module-54 |
 | `ACTION_CALLED_IN_OWNED_SCOPE`    | S   | IO-2 / R-io-3; SC-4b: a handler the component is given, carried in a value or given to what calls it; R-io-3d: an io value followed through every form | S-check-1, S-view-10, S-check-9 |
 | `IO_IN_FN`                        | S   | R-io-2 | S-check-1 |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE`   | U/S | W-2 (a statement position) / SC-3 (a statement-bodied closure in reactive scope) | S-core-1, S-check-1 |
@@ -129,7 +129,7 @@ named.
 | `UNCAUGHT_ACTION_FAILURE`         | S   | R-f-6 / CN-6a (incl. a prop the action reads, checked at each application) | S-action-1, S-fail-2 |
 | `NOT_AN_ERROR_CLASS`              | S   | R-f-1 | S-fail-1 |
 | `WRITE_TO_NON_SOURCE` (MO-2)      | S   | MO-2a: an imported source is read-only | S-module-1 |
-| `IMPORT_ROW_MISMATCH`             | S   | MO-4a: `pure` / `fails` on an `.rx` import | S-module-1 |
+| `IMPORT_ROW_MISMATCH`             | S   | MO-4a: `pure` / `fails` on an `.rx` import; 09 MO-15f: `reads` on the import of a row written by hand that says io | S-module-1, S-module-54 |
 | `MODULE_CYCLE`                    | S   | MO-5  | S-module-1 |
 | `MUTATION_IN_PLACE` (new)         | S   | 02 W-1a: an Array's mutating method (since 2026-11-29 a typed Map's, Set's or Date's too) on an array that is the value of a source, an equation, a prop, a provision or a row (Solid: a signal's array pushed to, a store written outside its setter — silent, or a dev warning). Since 2026-11-29 (the second review) a row is what JavaScript's own operations hand out of the state too — a calling method's callback parameter, what `find` and `at` answer, an item of a shallow copy — and a path of a source whose shape nothing says is refused the methods as a list is Since 2026-11-30 default-deny (the third review): every expression says what its value may hold of the state, and what no rule proves the program's own — a spread of a row, an `entries` pair, a conditional, what a fn or a closure of the module answers, a list the rows were put into — is the state's; `ref/spellings.ts`. | guide/diagnostics.md, `bench/tasks/source-mutation`, S-mutation-rows, S-date-source |
 | `DISPOSER_DROPPED` (new)          | –   | advisory (below): 02 EF-5a, a declared JS call whose result is `() => void`, dropped | guide/diagnostics.md, `bench/tasks/listener-cleanup` |

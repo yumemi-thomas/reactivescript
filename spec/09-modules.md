@@ -2608,6 +2608,88 @@ section checks them where they matter, counts them, and moves the common ones in
   `rx-tsc --rx-words` counts `import pure { x }` as proven where the draft the import reads writes `pure fn x`
   (MO-15b). Claimed and proven, before (370e6003) and after: the 49 r7–r11 apps 66 claimed / 2 proven and 66 / 5 (the three: MO-15c's shared solid-i18next rows that r10's e02 reads; none from the summaries); the benchmark's 39 tasks 121 / 152 and 121 / 152. *Cost:* the summaries are made once a host a draft (valibot's whole draft, about 400 exports,
   0.7 s more; date-fns 0.2 s; most packages nothing to measure).
+- **MO-15f (`reads`: quiet, not determined, asked once) — ruled 2026-12-01.** Roadmap item 3 of the `pure` study
+  (FABLE-PURE.md §4, §7.2, §7.3, §8 row 3). `pure` is two properties (04 R-io-4): *quiet* is needed wherever a call is
+  made, *determined* only where its answer is kept — an equation that may compute again, a view. A call made once needs
+  quiet alone (04 R-io-5: an equation of the module's top level that never changes, a source's first value, an awaited
+  call, a handler), and an app had to write a false `pure` to make one there.
+  - *The word.* `export reads fn f(…)` (and `export reads class`), `import reads { f } from "m"` (and `import reads X
+    from "m"`): the call writes nothing that was there before it, and reads what may change. Contextual — a word only
+    before `fn`/`class` in a row, before the braces or a default's name in an import — so `reads` stays a name. It
+    passes MO-8r: without it a correct program that reads the clock, a stored value, the host's locale or configuration
+    once, where the app or the component is made, cannot be written without claiming more than is true (`pure`), and
+    the mistake Solid programs make — a clock or a stored value read where an answer is kept, a text that never
+    updates — cannot be refused with its reason; for more than one library: date-fns (`formatDistanceToNow`,
+    `isToday`, `isPast`, `startOfToday`), dayjs (`dayjs()`), luxon (`DateTime.now`), i18next's `t`, an app's own
+    storage readers (r7's `loadWizard`). No row may say both `pure` and `reads`, and a `draft` parameter is refused
+    with `reads` as with `pure` (MO-10i).
+  - *Where it is accepted, where refused.* Accepted where a call is made once (R-io-5), refused elsewhere as
+    `IO_IN_REACTIVE` (in a `fn`, `IO_IN_FN`), rule R-io-5, saying why it is not `pure` — rx-declare's reason, written on
+    the line above the row it drafts (`//@ reads: it calls sessionStorage.getItem (storage) at session.js:5`), else
+    "its row says `reads`" — that nothing will ask it again, so what it shows never updates, where a call is made once
+    (`source later := now(…)`, written again from a handler), and what says otherwise: over a draft, `extend pure fn f`
+    in `rx-types/<spec>.d.rx`; a hand-written row, `export pure fn f` there; `import reads`, `import pure` in its place.
+    Each pastes (`compiler/test/corpus.mjs`: a drafted `reads` row's `x = f(…)` where the component is made). `pure`
+    on the import does not lower a drafted `reads` (the draft read the code; the import is believed only where nothing
+    shows otherwise, MO-8l): the call is accepted where it is made once, and refused where its answer is kept, the
+    message saying so. `reads` on the import over a row written by hand that says io is `IMPORT_ROW_MISMATCH` (MO-15f),
+    as `pure` is (MO-8b); over a draft's io row it is the import's word, as `import pure` is. An io call made once is
+    told, after its way through, that `import reads` would do there. A method of a `reads` import reads too (MO-8t).
+  - *rx-declare* writes `reads` where the call is quiet and not `pure` (`compiler/words/src/own.rs`, *quiet*): the
+    summaries read the call again with what a quiet call may read allowed — the clock (`Date`, `performance.now()`),
+    the host's locale and zone (`Intl`'s formatters, a Date's local getters, `toLocale*`, `navigator.language`), a
+    stored value (`localStorage.getItem`, `sessionStorage.getItem`), chance (`Math.random`), state another export
+    writes, what it converts, reads or lists of what it is given (the caller's own code, MO-8j), the caller's class
+    (`new x.constructor(…)`) — and every write refused as for `pure`: what the call did not make, the world's (storage
+    set, the page, the console, a timer, the network, a performance mark, the clipboard), a method of what it is given.
+    Two rules are the quiet reading's own: state that may change is read as it is only where the reference lets nothing
+    go or hands it back whole (`return o.n`) — what is let go (into a list, as `this`, as a default) may be written
+    through another name, which the summaries do not follow — and stepping or testing what the package holds (an
+    iterator's `next`, a regular expression's `test`/`exec`, a `/g` one or a pattern the caller gave handed to
+    `replace`, `split`, `match`) is a write of it (`lastIndex`). A function the call answers is read for `pure`: it may
+    be called anywhere. Not drafted where the row also `instantiates`. `rx-declare --why` gives both reasons.
+  - *Checked.* Development (MO-15a): a `reads` row written by hand and `import reads` are bound through `__rt.word` with
+    `reads`/`import-reads`; the call is never made twice nor asked again (MO-15d: what it reads may change), and what it
+    is lent refuses to change, naming the word (`FALSE_WORD, MO-15f`). A drafted `reads` row is the code's, and `import
+    pure` over it is not believed: nothing to check. rx-verify (`reads` obligation): refuted by what a run shows it
+    writes (what it is given, the global object, the page, a timer left to run — not what it asks of the clock or
+    chance), and by SV-7c's two sides: a plain answer steady on each side that differs between them. rx-tsc
+    (MO-15b) counts `reads` as a word, and `import reads { x }` as proven where the draft shows `reads` or `pure`;
+    `import pure { x }` over a drafted `reads` stays claimed, saying so. The soundness suite (`test/words-cases.js`):
+    each `pure` case of `words/cases.json` says whether the call is quiet (`reads: true`, 23 of them; `own/reads/*`, 15
+    twins: 11 refused — storage set, an iterator the package holds stepped, a `/g` regular expression tested or given
+    to `replace`, configuration set, a Date it holds set, the console, a mark, the clipboard, a method of what it is
+    given, a function it does not know lent what it was given — and 4 honest), and the adversarial packages whose `f`
+    is drafted `reads` are listed, each read by hand, in `words/reads.json` (233: `f` only reads what another export
+    changes, converts what it is given, asks the clock or chance); a draft of `reads` anywhere else fails. Its first
+    build skipped what `pure` asks of state altogether, and the suite found it proving calls that write: own.rs follows
+    state only by its name, and the escape analysis that refuses state let go (`[G].forEach(up)`, a Map keyed by `G`,
+    `G` given as `this` or as a default, a function another export stored called) was that check's — hence the rule
+    above that keeps it; the `/g` regular expressions and the caller's pattern were found the same way. 6,241 checks, none proven falsely.
+  - *Measured* (2026-12-01, against cb35d6ed). The pure census (283 modules, 2,397 fn rows): 214 / 7 / 1,424 / 752 as
+    before, 9 of the 1,424 drafted `reads` (solid-primitives' `ascending`, `descending`, `compare`, `getColorChannels`,
+    `shallowObjectCopy`, `getOccurrence`, valibot's `_isValueMatch`, two tasks' own modules; each read by hand). The 72
+    packages r7–r11's apps import, drafted again: 3 `reads` rows (date-fns' `isExists`, valibot's `_isValueMatch`,
+    `getOccurrence`), the drafts otherwise alike; none is called by an app. Of the 41 `import pure` sites none changes:
+    only `loadWizard` is proven `reads` (storage), and its module has no declaration in the apps; date-fns'
+    `formatDistanceToNow` is not read as quiet (`normalizeDates` hands `constructFrom.bind(…)` to `map`), so c04 is no
+    refusal; `marked.use` and `Decimal.set` write. The 49 apps, both builds, Chromium: what the checkers say is the same
+    for each; the frames alike in 47 of 49 (development) and 48 of 49 (production), e06's debounce and d08's pixels
+    differing as they do run to run. Variants: b09 with `import reads { loadWizard }`, or with the drafted `export reads fn loadWizard` and a plain
+    import, is accepted and runs frame for frame as b09; without either, IO_IN_REACTIVE, which says `import reads` would
+    do; c04 with `import reads { formatDistanceToNow }` is refused at the view, with the reason; e02 with `import reads
+    i18next` loses the IO_IN_REACTIVE its `i18next.createInstance()` at the top level had without `pure`, and keeps its
+    two true refusals (MO-15c). rx-tsc: the 49 apps 66 claimed / 5 proven as before; b09 with the draft 9 / 0 → 8 / 1;
+    the benchmark's 39 tasks 121 / 152 as before. Census 1,875 (2,113 with the benchmark), newly refused 0, newly
+    accepted 0, other changes 0 (8 added, S-module-54).
+  - *Not done: "pure given configuration"* (the study's §7.2 third row). The draft would name the configuring exports
+    the summaries find (`setGlobalConfig`, `useMode`, `marked.use`, `Decimal.set`), and `pure` would hold while they
+    are called only at the module's top level before any equation runs. It is not sound in general: a configuring
+    export is handed out, so any other module of the app may call it at any time (another package, a handler), which
+    is the assumption MO-15e refuses to make; and it needs two words (one on the reader, one on the writer). Item 4 (a
+    signal the configuring export writes) is the full fix. Until then the configuring call itself (`marked.use(…)`,
+    `Decimal.set(…)`) is a write, not `reads`: an app that calls it at the top level and also reads the package in an
+    equation keeps its `import pure`, the claim MO-15d watches.
 
 ## Diagnostics this document adds
 
@@ -2616,10 +2698,10 @@ section checks them where they matter, counts them, and moves the common ones in
 | `TOP_LEVEL_MARKUP` | S | MO-1c |
 | `SHADOWED_IMPORT` | S | MO-1d |
 | `WRITE_TO_NON_SOURCE` | S | MO-2a; MO-10i for a path that is no draft's |
-| `IMPORT_ROW_MISMATCH` | S | MO-4a, MO-8b |
+| `IMPORT_ROW_MISMATCH` | S | MO-4a, MO-8b, MO-15f (`reads` on the import over a row that says io) |
 | `MODULE_CYCLE` | S | MO-5 |
 | `NOT_EXPORTED`, `MODULE_NOT_FOUND` | S | MO-6a, MO-9a; MO-8b (a declared JS module), MO-12a, MO-12e (a context), MO-14f (a host's import from JavaScript) |
-| `IO_IN_REACTIVE`, `IO_IN_FN`, `ACTION_CALLED_IN_OWNED_SCOPE` on a JS call | S | MO-10b, MO-8t, MO-13b |
+| `IO_IN_REACTIVE`, `IO_IN_FN`, `ACTION_CALLED_IN_OWNED_SCOPE` on a JS call | S | MO-10b, MO-8t, MO-13b; MO-15f, 04 R-io-5 (a `reads` call where its answer is kept) |
 | `INSTANTIATION_NOT_BOUND`, `SNAPSHOT_ARGUMENT`, `SNAPSHOT_KEPT` on a primitive | S | MO-10a, MO-10b, MO-10k |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE` in a pure callback (a fn's unmarked parameter, a component's prop marked `pure` or typed to answer a value) | S | MO-10g |
 | `RESULT_AS_VALUE` | S | MO-10f, MO-10l |
@@ -2630,7 +2712,7 @@ section checks them where they matter, counts them, and moves the common ones in
 | `NESTED_NOT_RENDERED` | S | MO-11i, MO-14f |
 | `CONTEXT_NOT_FOUND` | S | MO-7, RG-7b; MO-12b for a hook; MO-11s, MO-11u, MO-14c by placement |
 | `UNHANDLED_FAILURE`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`, `CLIENT_QUESTION_UNHELD` by placement | S | MO-10l, MO-11c, MO-11s, MO-11u, MO-14c |
-| `PARSE` of a declaration | U | MO-8b (a second row), MO-8t, MO-10f, MO-10i (`pure` with `draft`), MO-11i, MO-11u, MO-12c, a withdrawn word |
+| `PARSE` of a declaration | U | MO-8b (a second row), MO-8t, MO-10f, MO-10i (`pure` or `reads` with `draft`), MO-11i, MO-11u, MO-12c, a withdrawn word |
 | `DECLARATION_VERSION`, `DECLARATION_MISMATCH`, `UNVERIFIED_ROW`, `HOST_VIEW_STALE` | tools | MO-8f; MO-8o, 13 TY-6; MO-8j; MO-14g |
 | `FALSE_WORD` (run time, development build) | R | MO-15a, MO-15d |
 

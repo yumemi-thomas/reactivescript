@@ -549,7 +549,7 @@ pub fn decl(j: &mut Json, d: &Decl) {
             j.f_ostr("type", ty.as_deref());
             j.f_flag("exported", *exported);
         }
-        Decl::Import { ns, names, from, pure, side, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, prelude, reexport, through, .. } => {
+        Decl::Import { ns, names, from, pure, reads, side, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, prelude, reexport, through, .. } => {
             j.f_flag("reexport", *reexport);
             if let Some(t) = through {
                 j.key("through");
@@ -571,6 +571,7 @@ pub fn decl(j: &mut Json, d: &Decl) {
             j.end();
             j.f_str("from", from);
             j.f_bool("pure", *pure);
+            j.f_flag("reads", *reads); // MO-15f
             j.f_line(d.span());
             if let Some(f) = fails {
                 j.f_strs("fails", f);

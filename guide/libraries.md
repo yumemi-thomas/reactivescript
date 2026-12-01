@@ -152,6 +152,24 @@ read your record, convert your number, call your callback, never change them. Wh
 rx-declare <package> --why` says why, with the file and the line: `format: pure not proven — … it calls
 .getTimezoneOffset(), whose answer is the host's (its zone, its locale) [date-fns/_lib/format/formatters.js:724]`.
 
+A call that writes nothing but reads what may change — the clock, a stored value, the host's locale, a setting —
+is `reads` (09 MO-15f): `export reads fn loadWizard(): Wizard`, or `import reads { loadWizard } from "./session.js"`.
+It is right where the call is made once, and nothing keeps its answer waiting for it to change: at the module's top
+level (`startedAt = now()`), as a source's first value (`source wizard := loadWizard()`), awaited (`user = await
+fetchUser(id)`), in a handler. In a view or an equation it is refused, because the text it shows would never update:
+
+```
+loadWizard(…) writes nothing, but reads what may change (rx-declare read its code: it calls sessionStorage.getItem
+(storage) at session.js:5), and is called where its answer is kept: … what it shows never updates.
+```
+
+Keep the answer in a source and write it again where it should change (a handler, a timer's callback), or, if what it
+reads really cannot change for the arguments you give it, say `pure` where the declaration is written. A draft writes
+`reads` where the code shows the call is quiet and not `pure`, with the reason on the line above the row
+(`//@ reads: …`); `import pure` over such a row is not believed where the answer would be kept. A call that writes —
+`marked.use(…)`, `Decimal.set(…)`, `setDefaultOptions(…)` — is neither: it is io, and at the top level it needs the
+`import pure` you write for the package's readers, a claim a development build watches (MO-15d).
+
 A draft says only what types show:
 
 - a component you hand to one of its functions is checked under a root of its own (MO-11s): give it its own

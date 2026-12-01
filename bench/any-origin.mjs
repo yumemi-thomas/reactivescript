@@ -40,7 +40,7 @@ export const COST = {
 const FRAG = new Set([K.TypeReference, K.ImportType, K.PropertySignature, K.Parameter, K.FunctionType, K.ArrayType, K.IndexSignature, K.TupleType, K.TypeParameter, K.RestType, K.NamedTupleMember]);
 function places(row, target = n => n.kind === K.AnyKeyword) {
   // (a method's row, `fn toaster.show(…)`, is parsed as a fn of its own: its object's row is elsewhere in the draft)
-  let ds; try { ds = parseDeclarations(row.replace(/^(export\s+(?:(?:pure|server|client)\s+)*fn\s+[\w$]+)\.([\w$]+)/, "$1__$2")); } catch { return null; }
+  let ds; try { ds = parseDeclarations(row.replace(/^(export\s+(?:(?:pure|reads|server|client)\s+)*fn\s+[\w$]+)\.([\w$]+)/, "$1__$2")); } catch { return null; }
   const out = [];
   const scan = (text, role) => {
     if (!text) return;
@@ -153,7 +153,7 @@ for (const m of unres) lines.push(`  ${m.key}: ${m.unresolved.slice(0, 2).join("
 // the same drafts written out, which every count above is of (an alias is a shorter spelling: no `any` moves by it)
 {
   const rowsOf = t => t.split("\n").map(l => l.replace(/\/\/.*$/, "").trim()).filter(Boolean);
-  const anyIn = l => (l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "").replace(/^export\s+(?:(?:pure|server|client)\s+)*(?:fn|component|const|type|context|error)\s+[\w$.]+/, "").match(/\bany\b/g) ?? []).length;
+  const anyIn = l => (l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "").replace(/^export\s+(?:(?:pure|reads|server|client)\s+)*(?:fn|component|const|type|context|error)\s+[\w$.]+/, "").match(/\bany\b/g) ?? []).length;
   const by = mods.map(m => { let e = "", w = ""; try { e = readFileSync(m.draft, "utf8"); w = m.written ? readFileSync(m.written, "utf8") : e; } catch { /* not drafted */ } const er = rowsOf(e), wr = rowsOf(w); let aliases = 0; try { aliases = JSON.parse(readFileSync(m.causes, "utf8")).aliases?.length ?? 0; } catch { /* none */ } return { key: m.key, pkg: m.key.startsWith("@") ? m.key.split("/").slice(0, 2).join("/") : m.key.split(/[/:]/)[0], rows: [er.length, wr.length], bytes: [er.join("\n").length, wr.join("\n").length], any: [er.reduce((n, l) => n + anyIn(l), 0), wr.reduce((n, l) => n + anyIn(l), 0)], aliases }; });
   const sum = (xs, k, i) => xs.reduce((n, x) => n + x[k][i], 0);
   const say = (what, xs) => `  ${what}: ${xs.reduce((n, x) => n + x.aliases, 0)} aliases in ${xs.filter(x => x.aliases).length} of ${xs.length} drafts; rows ${sum(xs, "rows", 0)} → ${sum(xs, "rows", 1)}, characters of rows ${sum(xs, "bytes", 0)} → ${sum(xs, "bytes", 1)} (${(100 * (1 - sum(xs, "bytes", 1) / Math.max(1, sum(xs, "bytes", 0)))).toFixed(1)}% fewer), \`any\` written ${sum(xs, "any", 0)} → ${sum(xs, "any", 1)}`;

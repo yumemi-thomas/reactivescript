@@ -27,19 +27,21 @@ type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
 /** 09 MO-15a: the words of a JS fn's row a development build checks (`__rt.word`'s last argument). The crate's
  *  `row_words`. */
-function rowWords(decls: JsDecl[] | undefined, name: string, importPure: boolean, drafted: boolean): string | undefined {
+function rowWords(decls: JsDecl[] | undefined, name: string, importPure: boolean, importReads: boolean, drafted: boolean): string | undefined {
   const r = decls?.find(y => "name" in y && y.name === name);
-  // (`import pure` over a module no declaration covers: the word is the import's alone)
-  if (!r) return importPure ? "import-pure" : undefined;
+  // (`import pure` over a module no declaration covers: the word is the import's alone; MO-15f: `import reads` too)
+  if (!r) return importPure ? "import-pure" : importReads ? "import-reads" : undefined;
   if (r.kind !== "fn") return undefined;
+  // (MO-15f: a drafted row that says `reads` is proven, and `pure` on the import does not lower it — nothing to check)
+  importPure = importPure && !(drafted && !!r.reads);
   if (r.side === "server") return undefined;   // (a server fn is not called where the check runs, and a wrapper would keep its module in the client's bundle)
   // (a class's row: its constructor is called with `new`, and only a claim that it is pure is checked — MO-15d asks again
   // what each `new` made; a drafted row's `pure` is proven, MO-8v)
   if (r.ctor) return r.pure && !drafted ? "pure" : importPure && !r.pure ? "import-pure" : undefined;
   // (a drafted row's words are rx-declare's, proven by the code, MO-8v: only `import pure` is the import's claim)
-  if (drafted) return importPure && !r.pure ? "import-pure" : undefined;
+  if (drafted) return importPure && !r.pure ? "import-pure" : importReads && !r.pure && !r.reads ? "import-reads" : undefined;
   const out: string[] = [];
-  if (r.pure) out.push("pure"); else if (importPure) out.push("import-pure");
+  if (r.pure) out.push("pure"); else if (importPure && !r.reads) out.push("import-pure"); else if (r.reads) out.push("reads"); else if (importReads) out.push("import-reads");
   if (r.instantiates) out.push("instantiates");
   const listens = r.listens ?? [], listened = (i: number, f: string | null) => listens.some(([j, lf]) => j === i && lf === f);
   (r.cbs ?? []).forEach((c, i) => {
@@ -866,7 +868,7 @@ class Gen {
    *  (`__rt.word`); the crate's `row_words`. */
   private wordOf(js: string, d: Extract<Decl, { k: "import" }>, name: string, alias: string): string {
     const rows = d.declared ? this.mods?.set.declarations?.get(d.declared) : undefined;
-    const words = d.side === "server" || d.declaredSide?.[name] === "server" ? undefined : rowWords(rows, name, !!d.pure, !!d.declared && rowDrafted(d.declared, name, rows, this.mods?.set.drafted));
+    const words = d.side === "server" || d.declaredSide?.[name] === "server" ? undefined : rowWords(rows, name, !!d.pure, !!d.reads, !!d.declared && rowDrafted(d.declared, name, rows, this.mods?.set.drafted));
     return words === undefined ? js : `__rt.word(${js}, ${J(name === "default" ? alias : name)}, ${J(d.from)}, ${J(words)})`;   // (a default import is named as the program names it)
   }
   /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out

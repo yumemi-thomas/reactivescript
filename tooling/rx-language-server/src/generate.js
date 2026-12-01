@@ -42,7 +42,9 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // letter (`i18n`) is named by its module, as any other is (re-check 10's R10-5, 2026-12-05)
 // 25: `pure` read a second way where the reading of the call stops: summaries of who owns what is written
 // (compiler/words/src/own.rs, 09 MO-15e, 2026-12-01)
-const FORMAT = 25;
+// 26: `reads` where the call writes only what it makes and is not `pure` — what it reads may change — with why on the line
+// above (`//@ reads: …`, 09 MO-15f, 2026-12-01)
+const FORMAT = 26;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
