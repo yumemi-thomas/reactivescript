@@ -46,7 +46,7 @@ export const PROGRAMS = [
 const tolerance = bytes => Math.max(256, Math.ceil(bytes * 0.01));
 
 /** One program built for production, alone: `{ raw, gzip, files }` over its JS chunks. */
-async function buildOne(p, vite, solid) {
+export async function buildOne(p, vite, solid, { sourcemap = false } = {}) {
   const dir = path.join(OUT, p.name);
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   // under src/: Solid's server-function pass takes `src/**` by default
@@ -58,7 +58,7 @@ async function buildOne(p, vite, solid) {
     : `import "./${p.jsx}";\n`;
   writeFileSync(path.join(dir, "src/entry.js"), entry);
   writeFileSync(path.join(dir, "index.html"), `<!doctype html><div id="app"></div><script type="module" src="/src/entry.js"></script>\n`);
-  await vite.build({ root: dir, configFile: false, logLevel: "error", mode: "production", resolve: { preserveSymlinks: true }, plugins: [solid(p.serverFunctions ? { serverFunctions: true } : {})], build: { outDir: path.join(dir, "dist"), emptyOutDir: true } });
+  await vite.build({ root: dir, configFile: false, logLevel: "error", mode: "production", resolve: { preserveSymlinks: true }, plugins: [solid(p.serverFunctions ? { serverFunctions: true } : {})], build: { outDir: path.join(dir, "dist"), emptyOutDir: true, sourcemap } });
   const assets = path.join(dir, "dist/assets");
   const js = readdirSync(assets).filter(f => f.endsWith(".js")).sort().map(f => readFileSync(path.join(assets, f)));
   const all = Buffer.concat(js);
