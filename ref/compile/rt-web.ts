@@ -6,9 +6,9 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt } from "./leaves.ts";
+import { leaves, plainAt, held, hold } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
-import { over, applyRuns, runs, gate, newKey, type Key } from "./answers.ts";
+import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
 import { compiledAs } from "./format.ts";
 import { Portal as WebPortal, assign, effect as webEffect, readShallow } from "@solidjs/web";
@@ -41,7 +41,7 @@ const readWhole = (v: unknown) => { if (v !== null && typeof v === "object") Ref
  *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
 const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v === null || typeof v !== "object" || seen.has(v)) return v;
-  if (isStore(v)) return untrack(() => snapshot(v));
+  if (isStore(v)) { held.add(v); return untrack(() => snapshot(v)); }   // (W-1a: the store moves before its next root write, F-C)
   const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
   seen.add(v); let changed = false;
   const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
@@ -121,15 +121,17 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
 /** W-6 for a source whose first value was an array or a record (ST-1: a store behind a signal slot): an updater is given the
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
-const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { leaves(v); if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
+const rootOf = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { ...v });
+const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void) => {
+  // (DV-33: Solid's root write handed another store's proxy takes that store's object as it was made, not what was written to it since: its root read through it — the rows are the same, a proxy below the root is read right)
+  const put = (v: unknown) => { leaves(v); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
-    if (at !== store) return put(v(at));
+    if (at !== store()) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = leaves(v(d)); if (r === undefined || plainData(r)) return r; other = { v: r }; });
-    set(() => other ? other.v : store);
+    move(); edit(d => { let r = leaves(v(d)); if (isStore(r) && r !== d) r = rootOf(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    set(() => other ? other.v : store());
   };
 };
 
@@ -650,13 +652,28 @@ function $dset(app: App, name: string, keys: (string | number)[], v: unknown, gu
 function $source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = source0(name, init, guessed, key); return [g, gate(w)]; }   // AC-1l: every write judged by the run that makes it
 /** ST-1, ST-2a: a source that holds a record or a list: a store behind a signal slot, so the root can be replaced. */
 function storeOf(name: string, init: unknown, key: string | undefined): [Acc, Writer] {
-  const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
+  let [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
+  // W-1a (re-check 15's F-C): a root held elsewhere is left as it is; the source moves to a store whose root is a copy
+  const move = () => { if (key !== undefined || !held.has(store as object)) return; [store, setStore] = createStore((Array.isArray(store) ? [...store] : { ...store }) as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); };
+  // ST-4a with a held root: the rows a key keeps are written where they are (what holds them sees it, as the interpreter's
+  // reconcile does), and the source moves to a root of its own that holds those same rows
+  const keyedMove = (v: unknown): boolean => {
+    if (!Array.isArray(v) || !Array.isArray(store)) return false;
+    const old = store as any[], at = new Map<unknown, number>();
+    old.forEach((r, i) => { const k = r !== null && typeof r === "object" ? r[key!] : undefined; if (k !== undefined && !at.has(k)) at.set(k, i); });
+    const kept = v.map(e => { const k = e !== null && typeof e === "object" && !Array.isArray(e) ? (e as any)[key!] : undefined; const i = k === undefined ? undefined : at.get(k); if (i !== undefined) at.delete(k); return i; });
+    setStore((d: any) => { kept.forEach((i, j) => { if (i !== undefined) (reconcile as any)(v[j], key)(d[i]); }); });
+    [store, setStore] = createStore(v.map((e, j) => kept[j] !== undefined ? old[kept[j]!] : e) as any); rooted(store as object);
+    return true;
+  };
+  const heldKeyed = () => key !== undefined && held.has(store as object);
+  const keyedEdit = (f: (d: unknown) => unknown) => { let r: unknown; setStore(((d: unknown) => { r = f(d); }) as any); if (r !== undefined && r !== null && typeof r === "object" && !isStore(r)) keyedMove(r); };
   const w: Writer = {
     // (ST-4d in development: the rows an updater answers, or leaves in its draft, and the rows a write gives)
-    set: rootSet(store, set as never,
-      v => { oneKeyEach(name, key, v); setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any); },
-      f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (DEV) oneKeyEach(name, key, r === undefined ? d : r); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any)),   // ST-4a: what an updater answers is reconciled by the key, as a written value is
-    path: pathWrite(setStore),
+    set: rootSet(() => store, set as never,
+      v => { oneKeyEach(name, key, v); if (heldKeyed() && keyedMove(v)) return; setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any); },
+      f => heldKeyed() ? keyedEdit(f) : setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (DEV) oneKeyEach(name, key, r === undefined ? d : r); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any), move),   // ST-4a: what an updater answers is reconciled by the key, as a written value is
+    path: pathWrite(f => setStore(f as any)),
     guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
   };
   return [get, w];
@@ -872,8 +889,8 @@ function $serverCall(_app: App, name: string, gen: (...a: unknown[]) => Generato
 }
 function $hoisted(app: App, name: string, get: Acc) { let l = app.hoistedBy.get(name); if (!l) app.hoistedBy.set(name, (l = [])); l.push(get); }
 const $until = (p: () => unknown) => until(p);                                   // AC-6
-const $onSettled = (f: () => void) => onSettled(f);                             // EF-7
-const $onFlush = (f: () => void) => onFlush(f);                                 // EF-8
+const $onSettled = (f: () => void) => onSettled(ownedBy(f));                    // EF-7 (AC-1l (c): what it writes is the run's that registered it)
+const $onFlush = (f: () => void) => onFlush(ownedBy(f));                        // EF-8
 function $refresh(app: App, name: string, get: Acc) { resetOf.get(get)?.(); const key = app.lastKey.get(name); if (key) app.flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); }
 const $affects = (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any);   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
 const $preOr = (v: unknown, init: () => unknown) => { if (DEV && reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; };   // (MO-15d: an equation that reads its own previous value is not asked again)
@@ -987,7 +1004,7 @@ export {
   $clientQuestion as clientQuestion, $serverRef as serverRef, $serverWrap as serverWrap, $serverCall as serverCall, $hoisted as hoisted, $until as until,
   $onSettled as onSettled, $onFlush as onFlush, $refresh as refresh, $affects as affects, $preOr as preOr, $result as result, $parts as parts, $module as module,
   $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
-  $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, site, row, $throw as throw,
+  $snapshot as snapshot, hold, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, site, row, $throw as throw,
   storeEq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
   $questionLayered as questionLayered, $questionGuessedStore as questionGuessedStore, $questionDerived as questionDerived, $questionGuessed as questionGuessed, $questionStore as questionStore, $questionSignal as questionSignal,
   $TypedErrored as TypedErrored,

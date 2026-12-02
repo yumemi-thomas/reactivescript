@@ -49,6 +49,15 @@ export function appliers({ repo, ws }) {
       xs[k] = inst ? `${xs[k]} instantiates` : xs[k].replace(/^extend /, "extend pure "); setLines(d, xs, f);
     },
     /** `(cb: handler)` after `extend fn name`, in the project's `extend` row: its parameters' words, written there */
+    /** re-check 15 (C2): "replace its `extend` row in rx-types/<f>.d.rx with `<row>`" — the export's one row, merged */
+    "extend-replace"(m, d) {
+      const x = /replace its `extend` row in (rx-types\/[^\s`]+?\.d\.rx) with `([^`]+)`/.exec(m.msg); if (!x) throw new Error("no `replace its extend row … with` printed");
+      const [, f, row] = x, [, kind, name] = /^extend (?:(?:pure|reads|server) )*(fn|class|component) ([\w$.]+)/.exec(row) ?? [];
+      if (!kind) throw new Error(`not an extend row: ${row}`);
+      const xs = lines(d, f), k = xs.findIndex(l => new RegExp(`^extend (?:(?:pure|reads|server) )*${kind} ${name.replace(/[.$]/g, "\\$&")}(?![\\w$.])`).test(l));
+      if (k < 0) throw new Error(`${f} has no \`extend ${kind} ${name}\` row`);
+      xs[k] = row; setLines(d, xs, f);
+    },
     "extend-params"(m, d) {
       const p = tick(m.msg, /^\(.*\)$/, "`(… : handler)`"), [, kind, name] = /\(…\)` after `extend (fn|class) ([\w$.]+)`|`\(.*\)` after `extend (fn|class) ([\w$.]+)`/.exec(m.msg)?.slice(2) ?? [];
       const f = named(m.msg, /in (rx-types\/[^\s`,;()]+?\.d\.rx)/g), xs = lines(d, f);

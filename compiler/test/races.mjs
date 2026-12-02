@@ -170,6 +170,27 @@ export default component App() {
   <div class="out"><button class="s" onClick={() => { try { let r = await save("slow"); shown := r } catch (e) { } }}>s</button><button class="f" onClick={() => { try { let r = await save("fast"); shown := r } catch (e) { } }}>f</button>{shown}</div>
 }
 ` }, BOTH, "sffast"],
+  // AC-1l (c) (re-check 15's F-B): a later writer that does not await orders the place — a clear button, a reset action
+  ["clear-after-load", "a slow load, then a clear button that does not await (r15 p05)", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source shown := "none"
+  <div class="out"><button class="s" onClick={() => { try { let r = await save("slow"); shown := r } catch (e) { } }}>s</button><button class="f" onClick={() => { shown := "cleared" }}>f</button>{shown}</div>
+}
+` }, BOTH, "sfcleared"],
+  ["action-reset", "an action that awaits, then a reset action that does not (r15 p06)", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source shown := "none"
+  action fetchIt() { try { let r = await save("slow"); shown := r } catch (e) { } }
+  action reset() { shown := "cleared" }
+  <div class="out"><button class="s" onClick={() => { fetchIt() }}>s</button><button class="f" onClick={() => { reset() }}>f</button>{shown}</div>
+}
+` }, BOTH, "sfcleared"],
+  ["reset-then-load", "a reset, then a load: the load started last, and lands", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source shown := "none"
+  <div class="out"><button class="f" onClick={() => { shown := "cleared" }}>f</button><button class="s" onClick={() => { try { let r = await save("slow"); shown := r } catch (e) { } }}>s</button>{shown}</div>
+}
+` }, `(async () => { document.querySelector(".f").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".s").click() })()`, "fsslow"],
   ["row-handlers-own-keys", "the rows' handlers writing each its own key: both land", { ...SEARCH, "main.rx": `import { save } from "./search.js"
 export default component App() {
   source users: string[] := ["slow", "fast"]

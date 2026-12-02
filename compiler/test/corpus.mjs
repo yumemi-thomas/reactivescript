@@ -218,6 +218,7 @@ function chooseApplier(m, shape) {
   if (m.code === "INSTANTIATION_NOT_BOUND") return has(/^[\w$]+ = (new )?[\w$.]+\(…\)$/) ? { how: "bind" } : null;
   if (m.code === "SNAPSHOT_ARGUMENT") return /pass peek\(…\)/.test(m.msg) ? { how: "peek" } : null;
   // the handler family
+  if (/replace its `extend` row in rx-types\/[^\s`]+?\.d\.rx with `/.test(m.msg)) return { how: "extend-replace" };   // (re-check 15: the row merged)
   if (has(/^export const restoring = /)) return { how: "helper" };
   if (/after `extend (fn|class) /.test(m.msg) && has(/^\(.*\)$/)) return { how: "extend-params" };
   if (has(/(?:^|, )callback: handler /) && /before `[^`]+` in /.test(m.msg)) return { how: "before" };

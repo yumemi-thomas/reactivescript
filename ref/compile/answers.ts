@@ -18,7 +18,7 @@ export type Key = { latest: number; wrote: WeakMap<object, Map<string, { keys: u
 /** A run of a handler that is an action (AC-1b) is also numbered among every such handler's runs in the app (\`fam\`): rule
  *  (a) is judged across all of them — a row's button and another row's, two buttons, a row component's — so the click
  *  that started last writes a place another handler wrote (re-check 14's F1). */
-type Run = { k: Key; n: number; up: Run | null; after: boolean; fam?: { k: Key; n: number } };
+type Run = { k: Key; n: number; up: Run | null; after: boolean; fam?: { k: Key; n: number }; start: number };
 /** The run of an action whose body is running now (set around each step of its generator). */
 let current: Run | null = null;
 export const newKey = (): Key => ({ latest: 0, wrote: new WeakMap() });
@@ -27,18 +27,36 @@ const applies = new WeakMap<object, { k: object; n: number }>();
 /** By effect: by source written, the latest run that wrote it. */
 const applyWrote = new WeakMap<object, WeakMap<object, number>>();
 
+/** (c) (2026-12-02, re-check 15's F-B): by writer, by place, the latest start of a writer that wrote it — a run's start, or,
+ *  for a write no run makes (a handler that does not await, an effect's apply, a callback), the moment it was made —
+ *  and the outermost run that made it. A run's write after its \`await\` is dropped once a writer that started after the
+ *  run has written an overlapping place, whatever family it is of: a "clear" button, a reset action that does not await. */
+let clock = 0;
+const lastBy = new WeakMap<object, Map<string, { keys: unknown[]; start: number; root: Run | null }>>();
+const rootOf = (r: Run): Run => { while (r.up) r = r.up; return r; };
+const noteWrite = (w: object, keys: unknown[], start: number, root: Run | null) => {
+  let by = lastBy.get(w); if (!by) lastBy.set(w, by = new Map());
+  const at = keys.map(String).join("\u0000"), x = by.get(at); if (!x || x.start < start) by.set(at, { keys, start, root });
+};
 const overlaps = (a: unknown[], b: unknown[]): boolean => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (String(a[i]) !== String(b[i])) return false; return true; };
 /** Whether the write of `w` at `keys` made now is dropped (AC-1l); a write that lands is recorded for each run on the chain. */
+/** The run a callback it registered writes for, while it runs (\`onFlush\`, \`onSettled\`: \`ownedBy\`): (c) counts its writes as the run's. */
+let lending: Run | null = null;
+export const ownedBy = <F extends (...a: never[]) => unknown>(f: F): F => { const by = current; return (by ? (...a: Parameters<F>) => { const was = lending; lending = by; try { return f(...a); } finally { lending = was; } } : f) as F; };
 export function dropped(w: object, keys: unknown[], fixed: boolean, functional: boolean): boolean {
-  if (!current) return false;
+  if (!current) { noteWrite(w, keys, lending ? lending.start : ++clock, lending ? rootOf(lending) : null); return false; }
+  const root = rootOf(current);
   if (!functional) for (let r: Run | null = current; r; r = r.up) {
     if (!r.after) continue;
+    const later = lastBy.get(w);
+    if (later) for (const x of later.values()) if (x.start > r.start && x.root !== root && overlaps(x.keys, keys)) return true;
     if (fixed && r.n < r.k.latest) return true;
     const by = r.k.wrote.get(w);
     if (by) for (const x of by.values()) if (x.n > r.n && overlaps(x.keys, keys)) return true;
     const fb = r.fam?.k.wrote.get(w);
     if (fb) for (const x of fb.values()) if (x.n > r.fam!.n && overlaps(x.keys, keys)) return true;
   }
+  noteWrite(w, keys, current.start, root);
   const at = keys.map(String).join("\u0000");
   for (let r: Run | null = current; r; r = r.up) {
     let by = r.k.wrote.get(w); if (!by) r.k.wrote.set(w, by = new Map());
@@ -84,7 +102,7 @@ export function applyRuns(): (vals: unknown[]) => void {
 export function runs<A extends unknown[]>(gen: (...a: A) => Generator<unknown, unknown, unknown>, k: Key = newKey(), fam?: Key): (...a: A) => Generator<unknown, unknown, unknown> {
   judge = dropped;
   return function* (...a: A) {
-    const me: Run = { k, n: ++k.latest, up: current, after: false, ...(fam ? { fam: { k: fam, n: ++fam.latest } } : {}) }, it = gen(...a);
+    const me: Run = { k, n: ++k.latest, up: current, after: false, ...(fam ? { fam: { k: fam, n: ++fam.latest } } : {}), start: ++clock }, it = gen(...a);
     let input: unknown, failed = false, step: IteratorResult<unknown, unknown> | undefined;
     try {
       for (;;) {

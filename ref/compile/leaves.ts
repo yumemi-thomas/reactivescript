@@ -13,13 +13,25 @@ import { markRaw } from "solid-js";
 import { $PROXY } from "@solidjs/signals";
 
 const seen = new WeakSet<object>();
+/** W-1a, ST-2a (re-check 15's F-C, 2026-12-02): the stores a value holds where it is kept — in what a store is given, in
+ *  a local, in an action's argument. A source's store is one object for its life and a root write changes it in place,
+ *  where the language's root write replaces the root: what kept the old root (an undo history, `let before = items`)
+ *  saw the new value. A source whose root store is held here is moved to a fresh store before its next root write
+ *  (`storeOf`); a path write still changes the object every holder shares, as ST-2 says (S-region-3). */
+export const held = new WeakSet<object>();
 /** `v`, with every instance of a class it holds (in its records and lists, at any depth) marked as a leaf of the stores. */
 export function leaves<T>(v: T): T {
   if (v !== null && typeof v === "object") scan(v);
   return v;
 }
+/** A value kept where no store holds it (a local, an argument): the stores in it, as `leaves` marks them. */
+export function hold<T>(v: T): T {
+  if (v !== null && typeof v === "object") { if ((v as { [$PROXY]?: unknown })[$PROXY] === v) held.add(v); else if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) for (const x of Array.isArray(v) ? v : Object.values(v)) if (x !== null && typeof x === "object" && (x as { [$PROXY]?: unknown })[$PROXY] === x) held.add(x); }
+  return v;
+}
 function scan(v: object): void {
-  if (seen.has(v) || (v as { [$PROXY]?: unknown })[$PROXY] === v) return;
+  if ((v as { [$PROXY]?: unknown })[$PROXY] === v) { held.add(v); return; }
+  if (seen.has(v)) return;
   seen.add(v);
   if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x !== null && typeof x === "object") scan(x); } return; }
   const p = Object.getPrototypeOf(v);

@@ -4,6 +4,7 @@
 // pasted as printed and checked again, and the program that comes out is run in Chromium (Solid's development and
 // production builds) and must do what the first one meant.   node compiler/test/habits.mjs   (needs what bench/run.mjs needs)
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ws, workspace, both, Runner } from "../../bench/harness.mjs";
@@ -107,6 +108,19 @@ async function run(name, f, clicks, want) {
     check(`…and sets the title, ${production ? "production" : "development"}`, (await page.title()) === "n 1" && !h.problems.length, { title: await page.title(), problems: h.problems });
     await h.close();
   }
+  // re-check 15's c06 (2026-12-02): the helper as printed failed rx-tsc (TS7016, no declaration for ./page.js) — the message
+  // prints its \`.d.ts\` line too; and a template value was cut at its first \`}\` (\`setTitle(\`${laps.length)\`)
+  const tpl = src.replace('document.title = "n " + $0', "document.title = `${$0} laps`");
+  writeFileSync(path.join(dir, "h15t.rx"), tpl);
+  const r2 = both(path.join(dir, "h15t.rx")), m2 = r2.crate.diagnostics[0]?.message ?? "";
+  check("…a template value printed whole, and the `.d.ts` line, both checkers alike", r2.agree && (r2.ref.diagnostics[0]?.message ?? "").endsWith(m2.slice(m2.indexOf(" — "))) && m2.includes("`setTitle(`${$0} laps`)`") && m2.includes("`export declare const setTitle: (v: string) => void` in ./page.d.ts"), show(r2));
+  const td = path.join(dir, "h15-tsc"); rmSync(td, { recursive: true, force: true }); mkdirSync(td, { recursive: true });
+  const dts = /`(export declare const setTitle: [^`]*)`/.exec(m2)?.[1];
+  writeFileSync(path.join(td, "page.js"), "export const setTitle = (v) => { document.title = v }\n"); writeFileSync(path.join(td, "page.d.ts"), `${dts}\n`);
+  writeFileSync(path.join(td, "main.rx"), 'import { setTitle } from "./page.js"\n' + tpl.replace("document.title = `${$0} laps`", "setTitle(`${$0} laps`)"));
+  writeFileSync(path.join(td, "tsconfig.json"), (await import("./pasted-cases.mjs")).TSCONFIG_TEXT);
+  const t = spawnSync(process.execPath, [path.join(repo, "tooling/rx-language-server/bin/tsc.js"), "-p", "."], { cwd: td, encoding: "utf8", timeout: 300000 });
+  check("…the helper, its `.d.ts` line and the call pasted: rx-tsc clean (the README's tsconfig)", t.status === 0 && !/error/.test(`${t.stdout}${t.stderr}`), `${t.stdout}${t.stderr}`.slice(0, 600));
 }
 
 // (from round D2) a class made inline where its instance is not bound, `client={new QueryClient()}`: the message offered only

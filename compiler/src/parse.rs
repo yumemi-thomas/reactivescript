@@ -775,9 +775,10 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         let root = NAME_ROOT.find(&name).map_or("", |m| m.as_str());
         if let (Some(prop), false) = (PROP_LAST.captures(&name).map(|c| c[1].to_string()), incr) {
             if matches!(root, "window" | "document" | "navigator" | "location" | "history" | "localStorage" | "sessionStorage") {
-                let v = SET_VALUE.captures(rest).map_or("v".to_string(), |c| c[1].to_string());
+                let v = assigned_value(rest).unwrap_or_else(|| "v".to_string());
                 let set = format!("set{}{}", prop[..1].to_uppercase(), &prop[1..]);
-                return Some(("ASSIGNMENT", format!("{name} is a property of the page's own {root}, no state of the program's, so it is not written with `:=` (W-1): it is set in JavaScript — a helper in a `.js` module of the app's own, `export const {set} = (v) => {{ {name} = v }}` in ./page.js, imported (`import {{ {set} }} from \"./page.js\"`) and called in a handler or an effect's apply block, `{set}({v})`")));
+                let ty = if matches!(prop.as_str(), "title" | "cookie" | "hash" | "href" | "search" | "pathname" | "dir" | "lang") { "string" } else { "unknown" };
+                return Some(("ASSIGNMENT", format!("{name} is a property of the page's own {root}, no state of the program's, so it is not written with `:=` (W-1): it is set in JavaScript — a helper in a `.js` module of the app's own, `export const {set} = (v) => {{ {name} = v }}` in ./page.js, with its type for TypeScript, `export declare const {set}: (v: {ty}) => void` in ./page.d.ts, imported (`import {{ {set} }} from \"./page.js\"`) and called in a handler or an effect's apply block, `{set}({v})`")));
             }
         }
         // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
@@ -829,7 +830,56 @@ re!(JF_WHILE, r"^(?:while|do)\b");
 re!(JF_WHILE_ONLY, r"^while\b");
 re!(NAME_ROOT, r"^[A-Za-z_$][A-Za-z0-9_$]*");
 re!(PROP_LAST, r"\.([A-Za-z_$][A-Za-z0-9_$]*)$");
-re!(SET_VALUE, r"^=\s*([^;}\n]+?)\s*(?:[;}\n]|$)");
+/// Re-check 15's c06 (2026-12-02): the value of `x.p = v` as written — to the `;`, the line's end or the block's `}`, its
+/// brackets, strings and template holes kept whole. ref's `assignedValue`.
+fn assigned_value(rest: &str) -> Option<String> {
+    let b: Vec<char> = rest.chars().collect();
+    if b.first() != Some(&'=') {
+        return None;
+    }
+    let mut st: Vec<&str> = vec![];
+    let mut i = 1;
+    while i < b.len() {
+        let c = b[i];
+        let top = st.last().copied();
+        match top {
+            Some("'") | Some("\"") => {
+                if c == '\\' {
+                    i += 1;
+                } else if (c == '\'' && top == Some("'")) || (c == '"' && top == Some("\"")) {
+                    st.pop();
+                }
+            }
+            Some("`") => {
+                if c == '\\' {
+                    i += 1;
+                } else if c == '`' {
+                    st.pop();
+                } else if c == '$' && b.get(i + 1) == Some(&'{') {
+                    st.push("${");
+                    i += 1;
+                }
+            }
+            _ => match c {
+                '\'' => st.push("'"),
+                '"' => st.push("\""),
+                '`' => st.push("`"),
+                '(' | '[' | '{' => st.push("("),
+                ')' | ']' | '}' => {
+                    if st.is_empty() {
+                        break;
+                    }
+                    st.pop();
+                }
+                ';' | '\n' if st.is_empty() => break,
+                _ => {}
+            },
+        }
+        i += 1;
+    }
+    let v: String = b[1..i.min(b.len())].iter().collect::<String>().trim().to_string();
+    if v.is_empty() { None } else { Some(v) }
+}
 re!(ASYNC_BEFORE, r"(?:^|[^A-Za-z0-9_$.])async\s*$");
 re!(ASYNC_REST, r"^(?:\(|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)");
 re!(WHILE_IN, r"(?:^|[^A-Za-z0-9_$.])while\s*\(");

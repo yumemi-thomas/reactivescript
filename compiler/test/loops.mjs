@@ -213,6 +213,7 @@ for (const [name, what, files, drive, want] of CONTROLS) {
 }
 // an effect that writes nothing of its own input, run by a burst of microtasks (each a write and a flush of its own: a
 // parser handing over rows it already has) — as many times as the limit in one turn, and five times as many
+// (re-check 15, AC-1n: a library callback given in a handler writes functionally — the plain write is LATE_CALLBACK_WRITE)
 if (!filter || "ctl-burst".includes(filter)) {
   const dir = stage("ctl-burst", { "burst.js": `export const burst = (n, f) => { let p = Promise.resolve(); for (let i = 0; i < n; i++) p = p.then(() => f(i + 1)) }
 export const record = (v) => { (window.__seen ??= []).push(v) }
@@ -222,7 +223,7 @@ export fn record(v: number): void
 export default component App() {
   source n := 0
   effect (n) { record($0) }
-  <div class="out"><button class="k" onClick={() => { burst(1000, (i: number) => { n := i }) }}>k</button><button class="go" onClick={() => { burst(5000, (i: number) => { n := 1000 + i }) }}>go</button>{n}</div>
+  <div class="out"><button class="k" onClick={() => { burst(1000, (i: number) => { n := _ => i }) }}>k</button><button class="go" onClick={() => { burst(5000, (i: number) => { n := _ => 1000 + i }) }}>go</button>{n}</div>
 }
 ` });
   if (dir) for (const production of [false, true]) {

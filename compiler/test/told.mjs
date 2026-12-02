@@ -162,6 +162,44 @@ export default component App() {
 // (round D2, 2026-12-02: the app's own words, as the refusals print them — no library's words are shipped)
 const QWORDS = rows => ({ "rx-types/@tanstack/solid-query.d.rx": `//@ for @tanstack/solid-query ^6.0.0-rc.6\n${rows.join("\n")}\n` });
 const QCLASS = "extend class QueryClient instantiates", QDATA = "extend fn useQuery: { data: pending fails(Error) }";
+// re-check 15's c02 (2026-12-02): a second \`handler\` field of a hook whose \`extend\` row exists — the row printed merged (an
+// export has one \`extend\` row, MO-8y); as it was, the message printed a second row, which did not parse
+const MUTATION = rows => ({ "main.rx": `import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/solid-query"
+import { addTodo } from "./api.js"
+component Add() {
+  source error := ""
+  source done := 0
+  add = useMutation({ mutationFn: addTodo, onSuccess: () => { done := v => v + 1 }, onError: (e: Error) => { error := e.message } })
+  <button onClick={() => { add.mutate("x") }}>{done}{error}</button>
+}
+export default component App() {
+  client = new QueryClient()
+  <QueryClientProvider client={client}><Add /></QueryClientProvider>
+}
+`, "api.js": "export const addTodo = async (t) => t\n", "api.d.rx": "export fn addTodo(t: string): Promise<string>\n", ...QWORDS(rows) });
+// re-check 15's c05 (2026-12-02): UNHANDLED_FAILURE printed a template; where the reader is a hole of the view, the boundary
+// is printed around it, from its own text
+const DETAIL = hole => ({ "main.rx": `import { fetchBook } from "./api.js"
+component Detail(props: { id: number }) {
+  book = await fetchBook(props.id)
+  <article><p>${hole}, by someone</p></article>
+}
+export default component App() {
+  <main>{loading fallback { <i>…</i> } { <Detail id={1} /> }}</main>
+}
+`, "api.js": "export const fetchBook = async (id) => ({ title: 't' + id })\n", "api.d.rx": "export reads fn fetchBook(id: number): Promise<{ title: string }>\n" });
+// re-check 15's c08 (2026-12-02): a server fn whose body calls a row of the server's own module, \`export server fn\`, was
+// refused with no word printed; \`server reads\` is the word, in that row's file
+const NOTES = word => ({ "main.rx": `import { listAll } from "./db.js"
+server fn listNotes(): string[] {
+  let all = await listAll()
+  return all
+}
+export default component App() {
+  notes = await listNotes()
+  <main>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <i>…</i> } { <ul>{for n in notes { <li>{n}</li> }}</ul> }} }}</main>
+}
+`, "db.js": "export const listAll = async () => ['a']\n", "db.d.rx": "export server " + word + "fn listAll(): Promise<string[]>\n" });
 const PRINTED = /say so in rx-types\/@tanstack\/solid-query\.d\.rx, `extend class QueryClient instantiates`/;
 // F1 of the design review of 2026-12-02: TanStack's hooks take the client as their second argument, and then read no
 // provider — a correct program, which the shared declaration's `uses(queryClient)` refused (CONTEXT_NOT_FOUND)
@@ -220,6 +258,12 @@ CASES.push(
   ["c2-query-client-noword", "`new QueryClient()` where the component is made, with no word (re-check 13's b02): refused, the row printed with its file", QUERY("client = new QueryClient()"), "E IO_IN_REACTIVE@8", PRINTED],
   ["c2-query-client", "the printed row pasted, the app's own", { ...QUERY("client = new QueryClient()"), ...QWORDS([QCLASS]) }, "accepted"],
   ["c2-query-data-unguarded", "a query's `data` read with no errored region, with the app's row of it (round A's gap: accepted)", { ...QUERY("client = new QueryClient()"), "main.rx": QUERY("client = new QueryClient()")["main.rx"].replace(/\{errored fallback\(e\) \{ <p>\{e\.message\}<\/p> \} \{ \{loading fallback \{ <p>…<\/p> \} \{ <Count \/> \}\} \}\}/, "<Count />"), ...QWORDS([QCLASS, QDATA]) }, "E UNHANDLED_FAILURE@5", /a reader of q\.data .*can fail with Error/],
+  ["c15-merged-row", "a second `handler` field where the hook's `extend` row has the first (re-check 15's c02): the merged row printed", MUTATION([QCLASS, "extend fn useMutation(options: { onSuccess: handler })"]), "E REACTIVE_WRITE_IN_OWNED_SCOPE@6", /replace its `extend` row in rx-types\/@tanstack\/solid-query\.d\.rx with `extend fn useMutation\(options: \{ onSuccess: handler; onError: handler \}\)`/],
+  ["c15-merged-row-pasted", "the merged row pasted in its place: accepted", MUTATION([QCLASS, "extend fn useMutation(options: { onSuccess: handler; onError: handler })"]), "accepted"],
+  ["c15-hole-wrap", "a reader that can fail, a hole of the view (re-check 15's c05): the boundary printed around it", DETAIL("{book.title}"), "E UNHANDLED_FAILURE@4", /write `\{errored fallback\(e\) \{ <span>\{e\.message\}<\/span> \} \{ \{book\.title\} \}\}` in place of `\{book\.title\}`/],
+  ["c15-hole-wrap-pasted", "…pasted in its place: accepted", DETAIL("{errored fallback(e) { <span>{e.message}</span> } { {book.title} }}"), "accepted"],
+  ["c15-server-reads", "a server fn over an `export server fn` row (re-check 15's c08): the word printed, in the row's file", NOTES(""), "E IO_IN_REACTIVE@7", /its row says so, `export server reads fn listAll`, in \.\/db\.d\.rx/],
+  ["c15-server-reads-pasted", "…the word written there: accepted", NOTES("reads "), "accepted"],
   ["c2-query-data-noword", "the same with no row of `data`: accepted (not checked: rx-tsc's note says so)", { ...QUERY("client = new QueryClient()"), "main.rx": QUERY("client = new QueryClient()")["main.rx"].replace(/\{errored fallback\(e\) \{ <p>\{e\.message\}<\/p> \} \{ \{loading fallback \{ <p>…<\/p> \} \{ <Count \/> \}\} \}\}/, "<Count />"), ...QWORDS([QCLASS]) }, "accepted"],
   ["c2-query-client-top-noword", "`new QueryClient()` at the module's top level, as TanStack's documentation writes it, with no word: the same row printed", QUERY("", undefined, "client = new QueryClient()\n"), "E IO_IN_REACTIVE@3", PRINTED],
   ["c2-query-client-top", "…and with it pasted", { ...QUERY("", undefined, "client = new QueryClient()\n"), ...QWORDS([QCLASS]) }, "accepted"],
@@ -227,7 +271,7 @@ CASES.push(
   ["c2-query-client-reads", "`import reads` of it, what the guide said: accepted, the row's `instantiates` binds it once", { ...QUERY("client = new QueryClient()", "QueryClientProvider, useQuery } from \"@tanstack/solid-query\"\nimport reads { QueryClient"), ...QWORDS([QCLASS]) }, "accepted"],
   ["d2-router-nests-noword", "a page's failure under a layout's errored, the router's factory with no word: refused, the row printed with its file", ROUTER(null), "E UNHANDLED_FAILURE@8", /say so: `extend fn createRouter nests\(children in component\)` in rx-types\/@solidjs\/router\.d\.rx \(MO-8y\)/],
   ["d2-router-nests", "…the row pasted: the layout's boundary holds the page", ROUTER(["extend fn createRouter nests(children in component)"]), "accepted"],
-  ["d2-router-nests-extended", "…where the app's file extends the row already: the word at its end, printed so", ROUTER(["extend fn createRouter provides(router)"]), "E UNHANDLED_FAILURE@8", /say so: `nests\(children in component\)` at the end of its `extend` row in rx-types\/@solidjs\/router\.d\.rx \(`extend fn createRouter … nests\(children in component\)`, MO-8y\)/],
+  ["d2-router-nests-extended", "…where the app's file extends the row already: the word at its end, printed so", ROUTER(["extend fn createRouter provides(router)"]), "E UNHANDLED_FAILURE@8", /say so: replace its `extend` row in rx-types\/@solidjs\/router\.d\.rx with `extend fn createRouter provides\(router\) nests\(children in component\)`/],   // (re-check 15: the row printed merged)
   ["d2-router-nests-extended-pasted", "…pasted", ROUTER(["extend fn createRouter provides(router) nests(children in component)"]), "accepted"],
   ["d2-context-from-draft", "a module's declaration that takes the router's context from the package (`export context router from \"@solidjs/router\"`, as a file-routes app's router module writes it): the draft declares it (no NOT_EXPORTED), and the hook outside the router is refused", { "main.rx": `import { useHere } from "./here.js"
 component Page() {

@@ -6,6 +6,7 @@
 //! and failure thunks over symbols, and a resolution over the application tree after the walk — so that its verdicts,
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
 
+use crate::hints::*;
 use crate::parse::JsTrim;
 use crate::ast::*;
 use crate::content::{carried_by, misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE, USE};
@@ -444,6 +445,8 @@ struct Sym<'a> {
     /// MO-8y (N7-1): a JS fn whose row a project's declaration of its package extends (`extend fn …`): the package's
     /// specifier — a word the row lacks is added in that `extend` row, which states no type
     extended: Option<String>,
+    /// re-check 15 (C2): that `extend` row as written — a word it lacks is printed merged into it
+    extend_row: Option<String>,
     /// C-3 (2026-12-01, the fifth review's N5-5): a declared JS fn's parameters, each with its type as its row writes it (the
     /// way-through hint prints the one to mark)
     row_params: Vec<(String, Option<String>)>,
@@ -596,6 +599,7 @@ impl<'a> Sym<'a> {
             reads_loader: false,
             generated: None,
             extended: None,
+            extend_row: None,
             row_params: vec![],
             row_opts: vec![],
             no_row: false,
@@ -3633,7 +3637,7 @@ pub struct Checker<'a> {
     src_writes: IndexMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId, i64)>>,
     /// re-check 12's N12-3: a source's list or record written into another source by itself (target, name, source, line,
     /// place, whether it is a record), advised where the first is also written along a path (`aliased_state`)
-    aliased: Vec<(String, String, SId, Vec<String>, i64, Span)>,
+    aliased: Vec<(String, String, SId, Vec<String>, bool, i64, Span)>,
     /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
     /// are handed the draft, the call's arguments): what `alias_links` reads for one object put under two paths
     store_calls: Vec<(SId, Vec<(usize, Vec<usize>)>, &'a [Expr], EId, i64)>,
@@ -5590,7 +5594,8 @@ impl<'a> Checker<'a> {
             }
             let x = decls.iter().find(|y| y.name() == name);
             let generated = by_draft(x);
-            let extended = (generated.is_none() && self.opts.extended.get(declared).is_some_and(|ns| ns.iter().any(|n| n == name))).then(|| from.clone());
+            let extend_row = if generated.is_none() { self.opts.extended.get(declared).and_then(|ns| ns.iter().find_map(|n| n.split_once('\u{0}').filter(|(a, _)| a == name).map(|(_, r)| r.to_string()))) } else { None };
+            let extended = extend_row.is_some().then(|| from.clone());
             // MO-8l: what a draft does not say is not known, so what the import says of it stands, as with no declaration
             let stated = generated.is_some().then_some(*d_pure);
             // MO-8l: a name the draft has no row for
@@ -5660,6 +5665,8 @@ impl<'a> Checker<'a> {
                         s.instantiating = true;
                         s.generated = generated.clone();
                         s.extended = extended.clone();
+                    s.extend_row = extend_row.clone();
+                        s.extend_row = extend_row.clone();
                         s.makes = *xmakes;
                         s.foreign = Some(shape.clone());
                         s.rows = Some(RowsT::Fixed(IndexSet::new()));
@@ -5709,6 +5716,7 @@ impl<'a> Checker<'a> {
                     let mut s = Sym::new(SymKind::Import, alias, region, line);
                     s.io = !xpure;
                     s.extended = extended.clone();
+                    s.extend_row = extend_row.clone();
                     s.row_params = xparams.iter().enumerate().map(|(j, p)| (p.clone(), xptypes.get(j).cloned().flatten())).collect();
                     s.row_opts = xopts.clone();
                     // (MO-8l: a draft's types are no claim — of a draft only a part it marks `io` is read)
@@ -6534,6 +6542,7 @@ impl<'a> Checker<'a> {
                 }
                 self.comp("action", env, Some(name.clone()), None, |c| c.stmts(body, inner, Ctx { in_action: true, ..Ctx::imperative() }));
                 self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64, at: self.at });
+                self.late_callbacks(body, inner); // AC-1n
                 if let Some(ret) = ret {
                     // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's
                     // do, so nothing would hold a change, and its body is checked as a handler's run
@@ -7190,6 +7199,9 @@ impl<'a> Checker<'a> {
             Some((key, _)) => format!("{pname}: {{ {key}: handler }}"),
             None => format!("{pname}: {{ {k}: handler }}"),
         };
+        if let Some(m) = merged_row_say(sy, &MergeAdd { at: Some((pname.to_string(), keyed.as_ref().map(|k| k.0.clone()).or_else(|| field.map(|f| f.to_string())))), ..Default::default() }) {
+            return format!(": say so in its `extend` row — {m}");
+        }
         if let Some(g) = &sy.extended {
             // MO-8y: the row is extended in the project's declaration, which states no type — the word goes in that row
             let at = match field {
@@ -7675,9 +7687,10 @@ impl<'a> Checker<'a> {
     /// Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, `ALIASED_STATE`,
     /// advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack).
     fn aliased_state(&mut self) {
-        for (t, n, k, path, line, at) in std::mem::take(&mut self.aliased) {
-            // a write below what is kept, along its path (`items[0] := …`, `doc.items[i] := …`): a write of it whole replaces it
-            let below = |w: &[PathSeg]| w.len() > path.len() && path.iter().zip(w).all(|(p, q)| matches!(q, PathSeg::Name(x) if x == p));
+        for (t, n, k, path, whole, line, at) in std::mem::take(&mut self.aliased) {
+            // a write below what is kept, along its path (`items[0] := …`, `doc.items[i] := …`): a write of it whole replaces it;
+            // kept whole, the root is the target's own (W-1a), so a write of one of its items' paths (two below)
+            let below = |w: &[PathSeg]| w.len() > path.len() + usize::from(whole) && path.iter().zip(w).all(|(p, q)| matches!(q, PathSeg::Name(x) if x == p));
             let Some((pl, rest)) = self.src_writes.get(&k).and_then(|ws| ws.iter().find(|w| below(w.0))).map(|w| (w.3, &w.0[path.len()..])) else { continue };
             let list = matches!(rest[0], PathSeg::Expr(_));
             let copy = match (rest.len(), list) {
@@ -7688,7 +7701,7 @@ impl<'a> Checker<'a> {
             };
             self.set_line(line);
             self.at = at;
-            self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {n} itself, not a copy: {n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy} in place of `{n}`"));
+            self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {}: {n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy} in place of `{n}`", if whole { format!("{n}'s items themselves, not copies") } else { format!("{n} itself, not a copy") }));
         }
     }
     fn effect_cycles(&mut self) {
@@ -10119,7 +10132,9 @@ impl<'a> Checker<'a> {
             return base;
         }
         let g = y.generated.clone().or_else(|| y.extended.clone());
+        let merged = if y.generated.is_none() { merged_row_say(y, &MergeAdd { tail: Some("instantiates".into()), ..Default::default() }) } else { None };
         let row = match (&g, &y.declared_in) {
+            _ if merged.is_some() => merged.unwrap(),
             (Some(g), _) => format!("`extend class {name} instantiates` in rx-types/{g}.d.rx"),
             (None, Some(f)) if f.contains("node_modules/") => format!("`extend class {name} instantiates` in rx-types/{from}.d.rx"),
             (None, Some(_)) => format!("`instantiates` at the end of its row, `export class {name}(…) … instantiates`"),
@@ -10180,6 +10195,10 @@ impl<'a> Checker<'a> {
             return format!(" — {u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: `npx rx-declare {u} --out {out}` drafts it from its types (a `.d.ts` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is `ref` (`[ref T, (v: T) => void]`, as `createSignal`'s reading — `() => T` says only that it is a function) and {word}. Where what it answers is a plain value (a loader, a formatter), {at_import} says the same");
         }
         // N8-3: a row the project's declaration extends: the word goes in that `extend` row, which states no type (MO-8y)
+        if let (Some(g), Some(r)) = (&y.extended, &y.extend_row) {
+            let inst = if bound.is_some() { format!("; or, where what it answers lives with the component (state, an effect), with `{}`", merge_extend(r, &MergeAdd { tail: Some("instantiates".into()), ..Default::default() })) } else { String::new() };
+            return format!(" — its row is the draft's, said over by its `extend` row in rx-types/{g}.d.rx: where calling it only computes, that row says so — replace it with `{}`{inst} (an export has one `extend` row, MO-8y)", merge_extend(r, &MergeAdd { prefix: Some("pure".into()), ..Default::default() }));
+        }
         if let Some(g) = &y.extended {
             let inst = if bound.is_some() { format!(", or `instantiates` at its end where what it answers lives with the component (state, an effect), `extend {kind} {name}(…) instantiates`") } else { String::new() };
             return format!(" — its row is the draft's, said over by its `extend` row in rx-types/{g}.d.rx: where calling it only computes, that row says so, `extend pure {kind} {name}`{inst} (MO-8y)");
@@ -10300,10 +10319,20 @@ impl<'a> Checker<'a> {
         let Some(t) = self.lookup(env, via.trim_end_matches("(…)")) else { return String::new() };
         let ty = &self.syms[t];
         let Some((name, _, from)) = ty.import_as.as_ref() else { return String::new() };
-        if ty.side.is_some() || !ty.draft_args.is_empty() { return String::new(); }
+        let server = matches!(ty.side, Some(crate::ast::Side::Server));
+        if (ty.side.is_some() && !server) || !ty.draft_args.is_empty() { return String::new(); }
         let kind = if ty.ctor_row { "class" } else { "fn" };
-        let word = if let Some(g) = &ty.extended {
-            format!("say so over the row, `extend reads {kind} {name}`, in rx-types/{g}.d.rx")
+        // (re-check 15's c08: a row of the server's own module, `export server fn` — its word is `server reads`, in its file)
+        let word = if server {
+            match &ty.declared_in {
+                Some(file) if !file.contains("node_modules/") => format!("its row says so, `export server reads {kind} {name}`, in {}", row_file(file, from)),
+                _ => return String::new(),
+            }
+        } else if let Some(g) = &ty.extended {
+            match merged_row_say(ty, &MergeAdd { prefix: Some("reads".into()), ..Default::default() }) {
+                Some(m) => format!("say so over the row: {m}"),
+                None => format!("say so over the row, `extend reads {kind} {name}`, in rx-types/{g}.d.rx"),
+            }
         } else if let Some(g) = &ty.generated {
             format!("say so over the draft, `extend reads {kind} {name}`, in rx-types/{g}.d.rx")
         } else if ty.undeclared.is_some() {
@@ -10330,7 +10359,7 @@ impl<'a> Checker<'a> {
                 return String::new();
             }
             let word = if let Some(g) = &sy.extended {
-                format!("`extend reads {kind} {name}`, in rx-types/{g}.d.rx")
+                merged_row_say(sy, &MergeAdd { prefix: Some("reads".into()), ..Default::default() }).unwrap_or_else(|| format!("`extend reads {kind} {name}`, in rx-types/{g}.d.rx"))
             } else if let Some(file) = &sy.declared_in {
                 if file.contains("node_modules/") { format!("`extend reads {kind} {name}`, in rx-types/{from}.d.rx (read over {})", row_file(file, from)) } else { format!("`export reads {kind} {name}`, in {}", row_file(file, from)) }
             } else {
@@ -11740,6 +11769,206 @@ impl<'a> Checker<'a> {
             return;
         }
     }
+    /// 06 AC-1n (2026-12-02, re-check 15's F-A): a closure a handler or an action gives to what calls it later — a promise's
+    /// `.then`/`.catch`/`.finally`, a JS fn's parameter (or option field) declared `handler` — and that writes a source
+    /// plainly is refused: no run orders its write, so of two clicks the older answer can show. ref's `lateCallbacks`.
+    fn late_callbacks(&mut self, body: &'a [Stmt], env: EId) {
+        let mut said: HashSet<NodeId> = HashSet::new();
+        let mut out: Vec<(Span, String)> = vec![];
+        self.late_walk(body, env, &mut said, &mut out);
+        for (sp, msg) in out {
+            let was = self.at;
+            self.at = sp;
+            self.err("LATE_CALLBACK_WRITE", "AC-1n", msg);
+            self.at = was;
+        }
+    }
+    fn late_plain_writes<'s>(&self, ss: &'s [Stmt], params: &[String], env: EId, out: &mut Vec<&'s Stmt>) {
+        for x in ss {
+            match &x.k {
+                StmtKind::Write { target, e } => {
+                    if !params.contains(&target.name) && !matches!(e.k, ExprKind::Fn { .. }) && (target.is_ctx() || self.lookup(env, &target.name).is_some_and(|t| self.syms[t].kind == SymKind::Source)) {
+                        out.push(x);
+                    }
+                }
+                StmtKind::Sif { t, f, .. } => {
+                    self.late_plain_writes(t, params, env, out);
+                    self.late_plain_writes(f, params, env, out);
+                }
+                StmtKind::For { body, .. } => self.late_plain_writes(body, params, env, out),
+                StmtKind::Try { body, handler, fin, .. } => {
+                    self.late_plain_writes(body, params, env, out);
+                    self.late_plain_writes(handler.as_deref().unwrap_or(&[]), params, env, out);
+                    self.late_plain_writes(fin.as_deref().unwrap_or(&[]), params, env, out);
+                }
+                _ => {}
+            }
+        }
+    }
+    fn late_inner(&self, f: &Expr) -> String {
+        let t = self.src_of(f);
+        let b = match t.find("=>") {
+            Some(i) => t[i + 2..].trim().to_string(),
+            None => t,
+        };
+        if b.starts_with('{') && b.ends_with('}') { b[1..b.len() - 1].trim().to_string() } else { b }
+    }
+    fn late_walk(&self, ss: &'a [Stmt], env: EId, said: &mut HashSet<NodeId>, out: &mut Vec<(Span, String)>) {
+        for x in ss {
+            match &x.k {
+                StmtKind::Expr(e) => self.late_visit(e, None, Some(e), env, said, out),
+                StmtKind::Let { e, .. } | StmtKind::Throw(e) => self.late_visit(e, None, None, env, said, out),
+                StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                    for p in &target.path {
+                        if let PathSeg::Expr(p) = p {
+                            self.late_visit(p, None, None, env, said, out);
+                        }
+                    }
+                    self.late_visit(e, None, None, env, said, out);
+                }
+                StmtKind::Return(Some(e)) => self.late_visit(e, None, None, env, said, out),
+                StmtKind::Sif { c, t, f } => {
+                    self.late_visit(c, None, None, env, said, out);
+                    self.late_walk(t, env, said, out);
+                    self.late_walk(f, env, said, out);
+                }
+                StmtKind::For { e, body, .. } => {
+                    self.late_visit(e, None, None, env, said, out);
+                    self.late_walk(body, env, said, out);
+                }
+                StmtKind::Try { body, handler, fin, .. } => {
+                    self.late_walk(body, env, said, out);
+                    self.late_walk(handler.as_deref().unwrap_or(&[]), env, said, out);
+                    self.late_walk(fin.as_deref().unwrap_or(&[]), env, said, out);
+                }
+                _ => {}
+            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn late_visit(&self, e: &'a Expr, top: Option<&'a Expr>, root: Option<&'a Expr>, env: EId, said: &mut HashSet<NodeId>, out: &mut Vec<(Span, String)>) {
+        if matches!(e.k, ExprKind::Fn { .. }) {
+            return;
+        }
+        if let ExprKind::Call { f, args, .. } = &e.k {
+            let writes = |cb: &'a Expr| -> Vec<&'a Stmt> {
+                let mut w = vec![];
+                if let ExprKind::Fn { params, stmts: Some(ss), .. } = &cb.k {
+                    self.late_plain_writes(ss, params, env, &mut w);
+                }
+                w
+            };
+            let sp = |w: &Stmt, cb: &Expr| match &w.k {
+                StmtKind::Write { e, .. } if !e.span.is_none() => e.span,
+                _ => if cb.span.is_none() { self.at } else { cb.span },
+            };
+            if let ExprKind::Member { o: fo, p: fp, .. } = &f.k {
+                if matches!(fp.as_str(), "then" | "catch" | "finally") && !said.contains(&e.id()) {
+                    if let Some(cb) = args.iter().find(|a| !writes(a).is_empty()) {
+                        said.insert(e.id());
+                        let then: Option<&Expr> = if fp == "then" { Some(e) } else if matches!(&fo.k, ExprKind::Call { f: g, .. } if matches!(&g.k, ExprKind::Member { p, .. } if p == "then")) { Some(fo) } else { None };
+                        let outer: &Expr = match top {
+                            Some(t) if matches!(&t.k, ExprKind::Call { f: g, .. } if matches!(&g.k, ExprKind::Member { o, p, .. } if p == "catch" && std::ptr::eq(o.as_ref(), e))) => t,
+                            _ => e,
+                        };
+                        // (one message for the chain)
+                        if let Some(t) = then {
+                            said.insert(t.id());
+                        }
+                        said.insert(outer.id());
+                        let then_args: &[Expr] = match then.map(|t| &t.k) { Some(ExprKind::Call { args, .. }) => args, _ => &[] };
+                        let ok = then_args.first().filter(|a| matches!(a.k, ExprKind::Fn { .. }));
+                        let ce: Option<&Expr> = match &outer.k {
+                            ExprKind::Call { f: g, args: oa, .. } if matches!(&g.k, ExprKind::Member { p, .. } if p == "catch") => oa.first(),
+                            _ => then_args.get(1),
+                        };
+                        let recv = then.and_then(|t| match &t.k { ExprKind::Call { f: g, .. } => match &g.k { ExprKind::Member { o, .. } => Some(self.src_of(o)), _ => None }, _ => None });
+                        let w = writes(cb)[0];
+                        let StmtKind::Write { target, .. } = &w.k else { unreachable!() };
+                        let ce_fn = ce.filter(|c| matches!(c.k, ExprKind::Fn { .. }));
+                        let pname = |x: &Expr| match &x.k { ExprKind::Fn { params, .. } => params.first().cloned(), _ => None };
+                        let fix = match (&recv, ok) {
+                            (Some(recv), Some(ok)) => {
+                                let t = format!("try {{ {}await {recv}; {} }} catch ({}) {{ {} }}", pname(ok).map(|p| format!("let {p} = ")).unwrap_or_default(), self.late_inner(ok), ce_fn.and_then(pname).unwrap_or_else(|| "e".into()), ce_fn.map(|c| self.late_inner(c)).unwrap_or_default());
+                                Some(collapse_empty_braces(&t))
+                            }
+                            _ => None,
+                        };
+                        let fixed = match &fix {
+                            Some(fx) => format!(": write `{fx}` in place of `{}`", self.src_of(outer)),
+                            None => " — `let r = await …` in place of `.then(r => …)`".to_string(),
+                        };
+                        out.push((sp(w, cb), format!("`{} := …` is written in a promise's `.{fp}` callback: it lands when the promise settles, in the order the promises settle, and nothing orders it — the handler that made it is no action (AC-1b) — so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it in the handler, where the run that started last writes{fixed} (statements after it then run after the answer: move above it what must not wait)", target.name)));
+                    }
+                }
+            }
+            if let ExprKind::Id(fname) = &f.k {
+                if let Some(sym) = self.lookup(env, fname) {
+                    let y = &self.syms[sym];
+                    for (i, a0) in args.iter().enumerate() {
+                        let Some(Some(c)) = y.cbs.get(i) else { continue };
+                        if y.listens.iter().any(|l| l.0 == i) {
+                            continue;
+                        }
+                        let a = match &a0.k { ExprKind::Spread(x) => x.as_ref(), _ => a0 };
+                        let mut cbs: Vec<(&Expr, String)> = vec![];
+                        if c.0 && matches!(a.k, ExprKind::Fn { .. }) {
+                            cbs.push((a, format!("{fname}(…)")));
+                        }
+                        if let ExprKind::Rec(fs) = &a.k {
+                            for fl in fs {
+                                if let Field::Kv { key, v } = fl {
+                                    if c.1.contains(key) && matches!(v.k, ExprKind::Fn { .. }) {
+                                        cbs.push((v, format!("{fname}(…)'s `{key}`")));
+                                    }
+                                }
+                            }
+                        }
+                        for (cb, wh) in cbs {
+                            // (what the call answers, written: a write of what the callback is called with)
+                            let ExprKind::Fn { params: cps0, .. } = &cb.k else { continue };
+                            let ws: Vec<&Stmt> = writes(cb).into_iter().filter(|w| matches!(&w.k, StmtKind::Write { e: we, .. } if late_reads(we, cps0))).collect();
+                            let Some(&w) = ws.first() else { continue };
+                            let StmtKind::Write { target, e: we } = &w.k else { unreachable!() };
+                            let v0 = self.src_of(we);
+                            let selfw = target.path.is_empty() && !target.is_ctx() && word_at(&v0, &target.name);
+                            let v = if selfw { replace_word_all(&v0, &target.name, "cur") } else { v0.clone() };
+                            let arg = if selfw { "cur" } else { "_" };
+                            let mut path = format!("{}{}", if target.is_ctx() { "use " } else { "" }, target.name);
+                            for q in &target.path {
+                                match q {
+                                    PathSeg::Name(n) => path.push_str(&format!(".{n}")),
+                                    PathSeg::Expr(x) => path.push_str(&format!("[{}]", self.src_of(x))),
+                                }
+                            }
+                            let ExprKind::Fn { params: cps, ptypes: cpt, .. } = &cb.k else { unreachable!() };
+                            let ty = cpt.first().cloned().flatten().or_else(|| if c.0 { y.row_params.get(i).and_then(|r| r.1.as_deref()).and_then(late_first_param_type) } else { None });
+                            let call = self.src_of(e);
+                            let cb_text = self.src_of(cb);
+                            let p0 = cps.first();
+                            let await_fix = if root.is_some_and(|r| std::ptr::eq(r, e)) && cps.len() <= 1 && (p0.is_none() || ty.is_some()) && call.contains(&cb_text) {
+                                Some(format!("try {{ {}await new Promise((res) => {}); {} }} catch (e) {{ }}", p0.map(|p| format!("let {p}: {} = ", ty.as_deref().unwrap_or("").trim())).unwrap_or_default(), call.replacen(&cb_text, "res", 1), self.late_inner(cb)))
+                            } else {
+                                None
+                            };
+                            let imp = if self.lookup(env, "Promise").is_some() { String::new() } else { " (with `import { Promise } from \"@reactivescript/std/platform\"`)".to_string() };
+                            let head = format!("`{path} := …` is written in the callback given to {wh}, which its declaration says runs later (`handler`): it lands when {fname} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ");
+                            let msg = match &await_fix {
+                                Some(fx) => format!("{head}Await it in the handler, where the run that started last writes (AC-1l): write `{fx}` in place of `{call}`{imp} (statements after it then run after the answer: move above it what must not wait). Where {fname} calls it many times (a listener), write it functionally instead, `{path} := {arg} => {v}` in place of `{path} := {v0}` (W-6): every call's write lands, and the last to come back shows"),
+                                None => format!("{head}Write it functionally, `{path} := {arg} => {v}` in place of `{path} := {v0}` (W-6): every call's write lands, and the last to come back shows; for the last click to show, call what answers a promise and await it in the handler (`let r = await …; {path} := r`, AC-1l)"),
+                            };
+                            out.push((sp(w, cb), msg));
+                        }
+                    }
+                }
+            }
+        }
+        for c in children(Node::E(e), false) {
+            if let Node::E(x) = c {
+                self.late_visit(x, Some(e), root, env, said, out);
+            }
+        }
+    }
     /// AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
     /// prop's or a context's function, a closure of the component that writes. ref's `givenCallee`.
     fn given_callee(&self, f: &Expr, env: EId, fx: NodeId) -> Option<String> {
@@ -11823,9 +12052,9 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        let mut writers: HashMap<SId, Vec<(String, String, Vec<String>)>> = HashMap::new();
+        let mut writers: HashMap<SId, Vec<(String, String, Vec<String>, usize)>> = HashMap::new();
         let mut said: HashSet<SId> = HashSet::new();
-        for (name, body, env, line, at) in recs.iter() {
+        for (ri, (name, body, env, line, at)) in recs.iter().enumerate() {
             let f = fam(&ActionRec { name: name.clone(), body, env: *env, line: *line, at: *at });
             let (calls, writes) = await_order(body);
             let mut notes: Vec<(&Stmt, EId, Span)> = writes.iter().filter(|(_, after)| *after).map(|(w, _)| (*w, *env, w.span)).collect();
@@ -11876,17 +12105,72 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 let ws = writers.entry(src).or_default();
-                let first = ws.iter().find(|(fa, _, p)| *fa != f.0 && p.iter().enumerate().all(|(i, k)| i >= path.len() || path[i] == *k)).map(|(_, who, _)| who.clone());
-                ws.push((f.0.clone(), f.1.clone(), path));
-                let Some(first) = first else { continue };
+                let first = ws.iter().find(|(fa, _, p, _)| *fa != f.0 && p.iter().enumerate().all(|(i, k)| i >= path.len() || path[i] == *k)).map(|(_, who, _, fi)| (who.clone(), *fi));
+                ws.push((f.0.clone(), f.1.clone(), path, ri));
+                let Some((first, fi)) = first else { continue };
                 said.insert(src);
                 self.set_line(*line);
                 self.at = wat;
                 let n = &target.name;
                 let cap = format!("{}{}", n[..1].to_uppercase(), &n[1..]);
-                self.err("TWO_ASYNC_WRITERS", "AC-1m", format!("{n} is written after an `await` by {first} and by {}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write {n} after an `await` in one action, which both call with what tells them apart: `action load{cap}(which: string) {{ … }}`", f.1));
+                let one = self.one_action(n, (&recs[fi].0, recs[fi].1, recs[fi].2), (name, body, *env)).unwrap_or_else(|| format!("`action load{cap}(which: string) {{ … }}`"));
+                self.err("TWO_ASYNC_WRITERS", "AC-1m", format!("{n} is written after an `await` by {first} and by {}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write {n} after an `await` in one action, which both call with what tells them apart: {one}", f.1));
             }
         }
+    }
+    /// Re-check 15 (C2, 2026-12-02): TWO_ASYNC_WRITERS's one action, ready to paste — where the two are declared actions with
+    /// no parameter whose bodies differ only in literals, those become its parameters, and each call is printed with its
+    /// own. ref's `oneAction`.
+    fn one_action(&self, name: &str, a1: (&String, &[Stmt], EId), a2: (&String, &[Stmt], EId)) -> Option<String> {
+        let decl = |a: &(&String, &[Stmt], EId)| -> bool {
+            a.0 != "(inline)" && !a.0.starts_with("inferred here") && !a.1.is_empty() && self.envs[a.2].parent.and_then(|p| self.lookup(p, a.0)).is_some_and(|s| self.syms[s].arity == Some(0))
+        };
+        if !decl(&a1) || !decl(&a2) || self.opts.src.is_empty() {
+            return None;
+        }
+        let text = |b: &[Stmt]| -> Option<String> {
+            let (x, y) = (b.first()?.span, b.last()?.span);
+            if x.is_none() || y.is_none() {
+                return None;
+            }
+            self.opts.src.get(x.start as usize..y.end as usize).map(str::to_string)
+        };
+        let (t1, t2) = (text(a1.1)?, text(a2.1)?);
+        let (k1, k2) = (lex_lits(&t1), lex_lits(&t2));
+        if k1.len() != k2.len() {
+            return None;
+        }
+        let mut params: Vec<(&str, String, String)> = vec![];
+        let mut at: Vec<(usize, usize, usize)> = vec![];
+        for (x, y) in k1.iter().zip(k2.iter()) {
+            if x.1 == y.1 {
+                continue;
+            }
+            if x.0 == "id" || x.0 != y.0 {
+                return None;
+            }
+            let j = match params.iter().position(|p| p.1 == x.1 && p.2 == y.1) {
+                Some(j) => j,
+                None => {
+                    params.push((if x.0 == "str" { "string" } else { "number" }, x.1.clone(), y.1.clone()));
+                    params.len() - 1
+                }
+            };
+            at.push((x.2, x.2 + x.1.len(), j));
+        }
+        if params.is_empty() {
+            return None;
+        }
+        let ps: Vec<String> = (1..=params.len()).map(|i| format!("v{i}")).collect();
+        let mut body = t1.clone();
+        for (s0, e0, j) in at.iter().rev() {
+            body = format!("{}{}{}", &body[..*s0], ps[*j], &body[*e0..]);
+        }
+        let one = format!("load{}{}", name[..1].to_uppercase(), &name[1..]);
+        let decl_ps = params.iter().enumerate().map(|(i, p)| format!("{}: {}", ps[i], p.0)).collect::<Vec<_>>().join(", ");
+        let c1 = params.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(", ");
+        let c2 = params.iter().map(|p| p.2.clone()).collect::<Vec<_>>().join(", ");
+        Some(format!("`action {one}({decl_ps}) {{ {} }}` in place of the actions {} and {}, and `{one}({c1})` where `{}()` is called, `{one}({c2})` where `{}()` is called", body.trim(), a1.0, a2.0, a1.0, a2.0))
     }
     /// 12 SF-5d (2026-12-02): a value only the browser has (`export client const window: Window`, `@reactivescript/std/platform`)
     /// is read where the browser is and the run is one moment: a handler, an action, an effect's apply block. Anywhere else its
@@ -12600,6 +12884,10 @@ impl<'a> Checker<'a> {
                     if why.is_none() && !ctx.server && stmts_await(ss) {
                         self.await_then_call(e, params, ss, inner);
                     }
+                    // AC-1n
+                    if !ctx.server {
+                        self.late_callbacks(ss, inner);
+                    }
                     return;
                 }
                 // MO-10g (R9-3, 2026-12-04): an expression closure where a handler is taken (`listen(() => bump())`, `cb:
@@ -12968,24 +13256,36 @@ impl<'a> Checker<'a> {
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {
                             self.src_writes.entry(t).or_default().push((&target.path[..], e, env, self.line));
                             // re-check 12's N12-3: a list or a record of the state kept in another source, by itself
-                            let xs: Vec<&Expr> = match &e.k {
-                                ExprKind::Arr(items) if op == "write" => items.iter().collect(),
-                                ExprKind::Rec(fs) if op == "write" => fs.iter().filter_map(|f| if let Field::Kv { v, .. } = f { Some(v) } else { None }).collect(),
+                            // — an item or a field of what is written, or of what an updater answers (re-check 15: `trail := t =>
+                            // [...t, pos]`); or written whole (`saved := form`), whose root is the target's own (W-1a)
+                            let (body, params): (&Expr, &[String]) = match &e.k {
+                                ExprKind::Fn { params, body, stmts: None, .. } => (body, params),
+                                _ => (e, &[]),
+                            };
+                            let mut xs: Vec<(&Expr, bool)> = match &body.k {
+                                ExprKind::Arr(items) if op == "write" => items.iter().map(|x| (x, false)).collect(),
+                                ExprKind::Rec(fs) if op == "write" => fs.iter().filter_map(|f| if let Field::Kv { v, .. } = f { Some((v, false)) } else { None }).collect(),
                                 _ => vec![],
                             };
-                            for x in xs.into_iter().filter(|_| self.syms[t].imported.is_none()) {
+                            if op == "write" && matches!(body.k, ExprKind::Id(_) | ExprKind::Member { .. }) {
+                                xs.push((body, true));
+                            }
+                            for (x, whole) in xs.into_iter().filter(|_| self.syms[t].imported.is_none()) {
                                 let (mut path, mut r) = (vec![], x);
                                 while let ExprKind::Member { o, p, .. } = &r.k {
                                     path.insert(0, p.clone());
                                     r = o;
                                 }
                                 let ExprKind::Id(n) = &r.k else { continue };
+                                if params.contains(n) {
+                                    continue;
+                                }
                                 let Some(k) = self.lookup(env, n) else { continue };
                                 if self.syms[k].kind != SymKind::Source || k == t || self.syms[k].imported.is_some() {
                                     continue;
                                 }
                                 let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
-                                self.aliased.push((target.name.clone(), shown, k, path, self.line, self.at));
+                                self.aliased.push((target.name.clone(), shown, k, path, whole, self.line, self.at));
                             }
                         }
                         // R-11: an action holds its writes until its body returns
@@ -13132,6 +13432,7 @@ impl<'a> Checker<'a> {
                     self.comp("action", env, Some("(inline)".into()), None, |c| c.stmts(body, env, Ctx { in_action: true, ..Ctx::imperative() }));
                     self.actions.push(ActionRec { name: "(inline)".into(), body, env, line: self.line, at: self.at });
                     self.run_checks(body, env, true, &[], false);
+                    self.late_callbacks(body, env); // AC-1n
                 }
                 StmtKind::Sif { c, t, f } => {
                     self.whole_ok.insert(c.id()); // MO-10f: a condition reads no field
@@ -16639,12 +16940,16 @@ impl<'a> Checker<'a> {
             self.set_line(it.line);
             self.at = it.at;
             let suffix = if it.cls == "Error" { String::new() } else { format!(": {}", it.cls) };
+            let shown = match hole_wrap(self.opts.src, it.at, &it.cls) {
+                Some((hole, wrapped)) => format!("write `{wrapped}` in place of `{hole}`"),
+                None => format!("`errored fallback(e{suffix}) {{ … }} {{ … }}` around the reader"),
+            };
             self.err(
                 "UNHANDLED_FAILURE",
                 "R-f-5",
                 format!(
-                    "a reader of {} can fail with {} and no catch or errored boundary above it discharges {} — show it where it is read: `errored fallback(e{}) {{ … }} {{ … }}` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer){}",
-                    it.what, it.cls, it.cls, suffix, self.nests_hint(&it.what)
+                    "a reader of {} can fail with {} and no catch or errored boundary above it discharges {} — show it where it is read: {} (or `await … catch (e) => …` at the await, to make the rejection an answer){}",
+                    it.what, it.cls, it.cls, shown, self.nests_hint(&it.what)
                 ),
             );
         }
@@ -18580,4 +18885,10 @@ fn getter_hint(a: &Expr, read: &str, fname: &str) -> String {
 /// module of the app's that hands it, pasted as printed. The reference's `builtinAsValue`.
 fn builtin_as_value(g: &str) -> String {
     format!(" — to give it to JavaScript as a value (a timer function a primitive takes), export it from a module of the app's: `export const {g}_ = {g}` in ./builtins.js, with its type for TypeScript in ./builtins.d.ts, `export declare const {g}_: typeof {g}`; then `import {{ {g}_ }} from \"./builtins.js\"` and give {g}_")
+}
+
+/// The `extend` row of a symbol with `add` merged, as a message prints it to replace the row in its file.
+fn merged_row_say(y: &Sym, add: &MergeAdd) -> Option<String> {
+    let (r, g) = (y.extend_row.as_ref()?, y.extended.as_ref()?);
+    Some(format!("replace its `extend` row in rx-types/{g}.d.rx with `{}` (an export has one `extend` row, 09 MO-8y)", merge_extend(r, add)))
 }

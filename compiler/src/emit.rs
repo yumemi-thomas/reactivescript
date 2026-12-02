@@ -3106,7 +3106,7 @@ impl<'p> Gen<'p> {
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
                     self.updater_closure(name, s.span.start, e, env);
-                    let x = self.expr(e, env, &sub)?;
+                    let x = if crate::hints::holds_root(e, &|n| self.lookup(env, n).map(|b| b.sub.is_none() && matches!(b.kind, Kind::Acc | Kind::Src)), ctx.dynamic) { rtc("hold", vec![self.expr(e, env, &sub)?]) } else { self.expr(e, env, &sub)? }; // W-1a: a local that may hold a source's store holds it (re-check 15's F-C)
                     out.push(S::Let(mg(name), Some(x)));
                     let mut b = let_val(mg(name));
                     b.answer = self.answer_of(e, env);

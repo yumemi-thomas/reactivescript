@@ -6,18 +6,18 @@
       "files": 1
     },
     "rows": {
-      "raw": 61785,
-      "gzip": 23899,
+      "raw": 62637,
+      "gzip": 24162,
       "files": 1
     },
     "search": {
-      "raw": 109951,
-      "gzip": 41563,
+      "raw": 110629,
+      "gzip": 41781,
       "files": 1
     },
     "page": {
-      "raw": 107926,
-      "gzip": 38557,
+      "raw": 108584,
+      "gzip": 38772,
       "files": 2
     },
     "counter-solid": {
@@ -46,7 +46,7 @@
     },
     "page-solid": {
       "raw": 82334,
-      "gzip": 29622,
+      "gzip": 29623,
       "files": 2,
       "reference": true
     },
@@ -56,8 +56,8 @@
       "files": 1
     },
     "latest": {
-      "raw": 57234,
-      "gzip": 21737,
+      "raw": 57892,
+      "gzip": 21963,
       "files": 1
     },
     "typed": {
@@ -66,13 +66,13 @@
       "files": 1
     },
     "guess": {
-      "raw": 84760,
-      "gzip": 31684,
+      "raw": 86198,
+      "gzip": 32153,
       "files": 1
     },
     "lend": {
-      "raw": 61217,
-      "gzip": 23230,
+      "raw": 62012,
+      "gzip": 23504,
       "files": 1
     },
     "rows-signal-solid": {
@@ -108,31 +108,31 @@
   },
   "rows": {
     "rows": {
-      "create": 7.9,
-      "update": 4.2,
-      "swap": 1.2,
-      "clear": 1.1,
-      "replace10": 87.2
+      "create": 6.7,
+      "update": 3.4,
+      "swap": 1.1,
+      "clear": 0.8,
+      "replace10": 75.4
     },
     "rows-solidstore": {
-      "create": 7.9,
-      "update": 4.1,
-      "swap": 1.2,
-      "clear": 1.1,
-      "replace10": 87.6
+      "create": 6.9,
+      "update": 3.4,
+      "swap": 1,
+      "clear": 0.8,
+      "replace10": 75
     },
     "rows-solid": {
-      "create": 7.2,
-      "update": 3.3,
-      "swap": 0.9,
-      "clear": 0.9,
-      "replace10": 77.8
+      "create": 6.1,
+      "update": 2.8,
+      "swap": 0.7,
+      "clear": 0.8,
+      "replace10": 67.7
     }
   },
   "rowsLoad": [
-    13,
-    13.1,
-    12.7
+    9.2,
+    9.2,
+    7.7
   ],
   "rounds": 5
 }

@@ -27,7 +27,7 @@ export const LAYERS = [
   ["signature", "overlay"],             // 4  a module's signature and .d.rx text (MO-3, MO-9); a project's declaration read over the one below it (MO-8y)
   ["modules"],                          // 5  load, resolve, order (09)
   ["model"],                            // 6  the resolved model, data only (CP-6)
-  ["awaits", "infer"],                  // 7  analyses the checker runs (R-1, AC-1b…e)
+  ["awaits", "infer", "hints"],         // 7  analyses the checker runs (R-1, AC-1b…e); what its messages print from the program's text (round E)
   ["check", "origins", "nests"],                   // 8  the checker, which fills model (08) `origins`: a child of `check` (its own file: where a value may hold the program's state, 02 W-1a, C-3), which reads the checker's tables through `super`; `nests`, a child too (the row a factory's tree of records needs, MO-11i, round D2)
   ["devkeys"],                          // 9  development keys (DEV-2)
   ["js"],                               // 10 the lowered module as a tree (CP-1a)

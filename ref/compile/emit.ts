@@ -908,6 +908,20 @@ class Gen {
   /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
    *  (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,
    *  `xs.toSorted()`, …): a container no one else holds. The crate's `own_container`. */
+  /** W-1a (re-check 15's F-C): a local that may hold a source's whole value — the source itself, by `peek` or `latest`,
+   *  an arm of `?:`/`??`/`||`/`&&`, an item or a field of a list or a record written out — holds its store (`__rt.hold`),
+   *  so that the source's next root write leaves what the local holds as it was. */
+  private holdsRoot(e: Expr, env: Env, dyn: boolean): boolean {
+    switch (e.k) {
+      case "id": { const b = env.lookup(e.name); return b ? !b.sub && (b.kind === "acc" || b.kind === "src") : dyn; }   // (a scenario's row: what the program binds, `dget`)
+      case "peek": case "latest": return this.holdsRoot(e.e, env, dyn);
+      case "if": return this.holdsRoot(e.t, env, dyn) || this.holdsRoot(e.f, env, dyn);
+      case "bin": return (e.op === "??" || e.op === "||" || e.op === "&&") && (this.holdsRoot(e.l, env, dyn) || this.holdsRoot(e.r, env, dyn));
+      case "arr": return e.items.some(x => x.k !== "spread" && this.holdsRoot(x, env, dyn));
+      case "rec": return e.fields.some(f => "v" in f && this.holdsRoot(f.v, env, dyn));
+      default: return false;
+    }
+  }
   private ownContainer(e: Expr, env: Env): boolean {
     // (not a pattern's rest, `let { id, ...rest } = row`, which the parser writes `{ ...omit(row, "id") }`)
     if (e.k === "rec") return !(e.fields.length === 1 && "spread" in e.fields[0] && e.fields[0].spread.k === "omit");
@@ -1091,7 +1105,7 @@ class Gen {
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${this.holdsRoot(s.e, env, !!ctx.dyn) ? `__rt.hold(${e(s.e)})` : e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;

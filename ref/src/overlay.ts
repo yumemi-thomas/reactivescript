@@ -244,7 +244,7 @@ function apply(row: JsDecl, e: Extend, comps: string[]): string | undefined {
 /** What a declaration file reads as: its rows, how many of them are its own (`own`: the file's `export` rows and the rows
  *  its `extend` rows made, their lines the file's; the rest are the rows below, as that file has them), and the
  *  declaration below with whether it is a generated draft. */
-export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean }; /** the exports the file has an `extend` row of (N7-1: where a word the row lacks is written) */ extended?: string[]; /** MO-8y, MO-15c: from which of `rows` on they are a generated draft's — below a project's declaration where that is a draft, and after a `//@ drafted below` line of the file (or of the one below) */ draftedFrom?: number };
+export type Declared = { rows: JsDecl[]; own: number; below?: { file: string; drafted: boolean }; /** the exports the file has an `extend` row of (N7-1: where a word the row lacks is written) */ extended?: string[]; /** each one's row as written (re-check 15: a word it lacks is printed merged into it) */ extendedRows?: Record<string, string>; /** MO-8y, MO-15c: from which of `rows` on they are a generated draft's — below a project's declaration where that is a draft, and after a `//@ drafted below` line of the file (or of the one below) */ draftedFrom?: number };
 /** MO-15c (2026-12-01): `//@ drafted below` — the rows after this line are rx-declare's draft as it wrote them (a shared
  *  declaration keeps the draft's rows it says nothing more of): drafted, as a generated draft's are (MO-8l). The line it is
  *  on (1-based). The crate's `drafted_below`. */
@@ -311,5 +311,5 @@ export function declared(file: string, text: string, read: (path: string) => str
   const names = new Set(own.flatMap(d => named(d) ? [d.name] : []));
   const kept = theirs.filter(d => named(d) && !names.has(d.name)), drafted = isGenerated(baseFile), m = draftedBelow(baseText);
   const draftedFrom = drafted ? own.length : m === undefined ? undefined : own.length + kept.filter(d => d.line < m).length;   // (MO-15c)
-  return { rows: [...own, ...kept], own: own.length, below: { file: baseFile, drafted }, extended: extend.map(e => e.name), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
+  return { rows: [...own, ...kept], own: own.length, below: { file: baseFile, drafted }, extended: extend.map(e => e.name), extendedRows: Object.fromEntries(extend.map(e => [e.name, text.slice(e.start, e.end).trim()])), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
 }

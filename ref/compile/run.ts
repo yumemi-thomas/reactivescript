@@ -77,7 +77,7 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
 }
 
 const filter = process.argv[2];
-const dir = new URL("../../scenarios/", import.meta.url);
+const dir = process.env.RX_SCENARIOS ? pathToFileURL(process.env.RX_SCENARIOS.replace(/\/?$/, "/")) : new URL("../../scenarios/", import.meta.url);   // (RX_SCENARIOS: another folder of them — ref/aliasing.ts's generated ones)
 let pass = 0, fail = 0, skip = 0;
 for (const f of readdirSync(dir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md" && !f.startsWith("OPEN-") && (!filter || f.includes(filter))).sort()) {
   const sc = parseScenario(f.replace(/\.md$/, ""), readFileSync(new URL(f, dir), "utf8"), fileURLToPath(dir));

@@ -146,7 +146,7 @@ const TWINS = [
   effect (n, el) { if ($1 != null) { listen($1, "ping", (e) => { k := k + 1 }) } }
   <div class="out" ref={(e: HTMLElement) => { el := e }}><button class="b" onClick={() => { n := n + 1 }}>+</button>{n} {k}</div>`), [".b"], "+1 0"],
   ["handler-false-in-a-handler", app("onNow", `  source k := 0
-  <div class="out"><button class="b" onClick={() => { onNow((v) => { k := k + v }) }}>+</button>{k}</div>`), [".b"], "+1"],
+  <div class="out"><button class="b" onClick={() => { onNow((v) => { k := cur => cur + v }) }}>+</button>{k}</div>`), [".b"], "+1"],
   ["instantiates-true", app("makeCounter", `  c = makeCounter(5)
   source shown := 0
   <div class="out"><button class="b" onClick={() => { shown := c.inc() }}>+</button>{shown}</div>`), [".b"], "+6"],

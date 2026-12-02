@@ -83,8 +83,8 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=)/.test(rest) || (!walrus && /^=(?![=>])/.test(rest))) {
     // rx-remaining (2026-12-02, B2-6): a property of the page's own objects (`document.title = …`) is no source to write with `:=`
     { const root = /^[A-Za-z_$][\w$]*/.exec(name)?.[0] ?? ""; const prop = /\.([A-Za-z_$][\w$]*)$/.exec(name)?.[1];
-      if (prop && PAGE_OBJECTS.has(root) && !incr) { const v = /^=\s*([^;}\n]+?)\s*(?:[;}\n]|$)/.exec(rest)?.[1] ?? "v"; const set = `set${prop[0].toUpperCase()}${prop.slice(1)}`;
-        return ["ASSIGNMENT", `${name} is a property of the page's own ${root}, no state of the program's, so it is not written with \`:=\` (W-1): it is set in JavaScript — a helper in a \`.js\` module of the app's own, \`export const ${set} = (v) => { ${name} = v }\` in ./page.js, imported (\`import { ${set} } from "./page.js"\`) and called in a handler or an effect's apply block, \`${set}(${v})\``]; } }
+      if (prop && PAGE_OBJECTS.has(root) && !incr) { const v = assignedValue(rest) ?? "v"; const set = `set${prop[0].toUpperCase()}${prop.slice(1)}`, ty = TEXT_PROPS.has(prop) ? "string" : "unknown";
+        return ["ASSIGNMENT", `${name} is a property of the page's own ${root}, no state of the program's, so it is not written with \`:=\` (W-1): it is set in JavaScript — a helper in a \`.js\` module of the app's own, \`export const ${set} = (v) => { ${name} = v }\` in ./page.js, with its type for TypeScript, \`export declare const ${set}: (v: ${ty}) => void\` in ./page.d.ts, imported (\`import { ${set} } from "./page.js"\`) and called in a handler or an effect's apply block, \`${set}(${v})\``]; } }
     return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state${/[.[]/.test(name) ? " — where it is a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`), it is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)" : ""}`];   // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
   }
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
@@ -151,6 +151,24 @@ function callAtTop(src: string, line: string): string {
   return `a call is not a declaration (07 §2): a call made once, where the component is made — a primitive, as Solid writes \`${callee}(…)\` — is bound to a name, \`${name} = ${callee}(…)\`: a JavaScript call bound so is made once, there, whether or not ${name} is read; what runs when values change is \`effect (x) { … }\`, and a handler's statements run in \`() => { … }\``;
 }
 /** The page's own objects (10 SV-7f: \`@reactivescript/std/platform\`'s \`client\` values): a property of one is set in JavaScript. */
+/** Re-check 15's c06 (2026-12-02): the value of \`x.p = v\` as written — to the \`;\`, the line's end or the block's \`}\`, its
+ *  brackets, strings and template holes kept whole (\`\`${laps.length} laps\`\` was cut at its first \`}\`). The crate's \`assigned_value\`. */
+function assignedValue(rest: string): string | undefined {
+  if (!rest.startsWith("=")) return undefined;
+  const st: string[] = []; let i = 1;
+  for (; i < rest.length; i++) {
+    const c = rest[i], top = st[st.length - 1];
+    if (top === "'" || top === '"') { if (c === "\\") i++; else if (c === top) st.pop(); continue; }
+    if (top === "`") { if (c === "\\") i++; else if (c === "`") st.pop(); else if (c === "$" && rest[i + 1] === "{") { st.push("${"); i++; } continue; }
+    if (c === "'" || c === '"' || c === "`") { st.push(c); continue; }
+    if (c === "(" || c === "[" || c === "{") { st.push(c); continue; }
+    if (c === ")" || c === "]" || c === "}") { if (!st.length) break; st.pop(); continue; }
+    if (!st.length && (c === ";" || c === "\n")) break;
+  }
+  const v = rest.slice(1, i).trim(); return v || undefined;
+}
+/** The page's own properties whose value is a string (\`document.title\`, \`location.hash\`): the printed helper's type. */
+const TEXT_PROPS = new Set(["title", "cookie", "hash", "href", "search", "pathname", "dir", "lang"]);
 const PAGE_OBJECTS = new Set(["window", "document", "navigator", "location", "history", "localStorage", "sessionStorage"]);
 /** 07 §5 (2026-12-02, rx-remaining B2-3): what \`while (c) { x := e }\` is in .rx, said from the text at the \`while\`: a step
  *  repeated until a condition holds is a fn that calls itself. Where the loop is one write of one name, and its condition

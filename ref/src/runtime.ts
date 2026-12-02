@@ -116,7 +116,7 @@ type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change:
 /** 06 AC-1l: an action's key (one per declared action made, per closure a handler that is one is made in, per inline action
  *  run): its runs started, and by source the places its runs wrote, with the latest run that wrote each. */
 type ActKey = { latest: number; wrote: Map<Node, Map<string, { keys: string[]; n: number }>> };
-type Own = { k: ActKey; n: number; up: Own | null; after: boolean; fam?: { k: ActKey; n: number } };   // fam: a handler that is an action, numbered among all of them (rule (a) across handlers, re-check 14's F1)
+type Own = { k: ActKey; n: number; up: Own | null; after: boolean; fam?: { k: ActKey; n: number }; start: number };   // fam: a handler that is an action, numbered among all of them (rule (a) across handlers, re-check 14's F1)
 const newActKey = (): ActKey => ({ latest: 0, wrote: new Map() });   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
@@ -382,6 +382,7 @@ export class Runtime {
       if (w.node.question) w.node.overridden = true;                                                      // ST-5: written over
       if (w.path.length === 0) {
         if (w.node.keyBy && Array.isArray(w.value) && Array.isArray(w.node.value)) w = { ...w, value: this.reconcile(w.node.value, w.value, w.node.keyBy) };   // ST-4a on a source: a root write reconciles by key
+        else if (plainBox(w.node.value) && plainBox(w.value) && Array.isArray(w.node.value) === Array.isArray(w.value)) w = { ...w, value: Array.isArray(w.value) ? [...w.value] : { ...(w.value as object) } };   // W-1a, ST-2a (re-check 15's F-C): a list or a record source's root is its own — written another's list (\`saved := form\`, \`items := past[0]\`), it holds that list's items, not the list itself, so a path write of either leaves the other as it is (Solid's store: a root write is written into the store's own root); the items are the same objects (ST-2)
         const d = new Set<Path>(); diffPaths(w.node.value, w.value, "", d);
         if (d.size === 0) continue;
         w.node.prev = w.node.value; w.node.hasPrev = true;
@@ -1205,7 +1206,8 @@ export class Runtime {
   private hook(name: "onSettled" | "onFlush", arg: Expr | undefined, region: Region, env?: Map<string, unknown>): undefined {
     if (this.demandMode) throw new RuleError("IO-2", `${name} in reactive scope`);
     if (!arg || arg.k !== "fn" || arg.params.length) throw new RuleError("HOOK_CALLBACK", `${name} takes a closure, \`${name}(() => { … })\``);
-    const f = this.ev(arg, region, env ?? new Map()) as () => unknown;
+    const f0 = this.ev(arg, region, env ?? new Map()) as () => unknown, by = this.currentRun?.own ?? null;
+    const f = by ? () => { const was = this.lendOwn; this.lendOwn = by; try { return f0(); } finally { this.lendOwn = was; } } : f0;   // AC-1l (c): what it writes is the run's that registered it
     if (name === "onFlush") this.pendingFlush.push(f);
     else this.pendingSettled.push({ f, change: this.currentRun?.change ?? null });
     return undefined;
@@ -1277,7 +1279,17 @@ export class Runtime {
   private actKeys = new WeakMap<object, Map<object, ActKey>>();
   private actKey(home: object, a: object): ActKey { let by = this.actKeys.get(home); if (!by) this.actKeys.set(home, by = new Map()); let k = by.get(a); if (!k) by.set(a, k = newActKey()); return k; }
   /** AC-1l: a new run of the action keyed \`k\`, under the run on the stack. */
-  private ownRun(k: ActKey, handler = false): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false, ...(handler ? { fam: { k: this.handlersKey, n: ++this.handlersKey.latest } } : {}) }; }
+  private ownRun(k: ActKey, handler = false): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false, ...(handler ? { fam: { k: this.handlersKey, n: ++this.handlersKey.latest } } : {}), start: ++this.clock }; }
+  /** AC-1l (c) (re-check 15's F-B): by source, by place, the latest start of a writer that wrote it, and its outermost run
+   *  (null: a write no run makes — a handler that does not await, an effect's apply); ref/compile/answers.ts \`lastBy\`. */
+  private clock = 0;
+  private lendOwn: Own | null = null;
+  private lastBy = new Map<Node, Map<string, { keys: string[]; start: number; root: Own | null }>>();
+  private rootOwn(o: Own): Own { while (o.up) o = o.up; return o; }
+  private noteWrite(b: Node, keys: string[], start: number, root: Own | null) {
+    let by = this.lastBy.get(b); if (!by) this.lastBy.set(b, by = new Map());
+    const at = keys.join("\u0000"), x = by.get(at); if (!x || x.start < start) by.set(at, { keys, start, root });
+  }
   /** AC-1l rule (a) across handlers: every handler that is an action is numbered here too (ref/compile/answers.ts \`fam\`). */
   private handlersKey = newActKey();
   /** AC-1l (one rule since round C1): whether a write of \`b\` at \`keys\` by \`own\`'s run is dropped — after an \`await\`, a
@@ -1285,12 +1297,15 @@ export class Runtime {
    *  (\`fixed\`); a functional write lands. A write that lands is recorded for each run on the chain. (ref/compile/answers.ts) */
   private dropped(own: Own, b: Node, keys: string[], fixed: boolean, functional: boolean): boolean {
     const over = (a: string[], c: string[]) => { for (let i = 0; i < Math.min(a.length, c.length); i++) if (a[i] !== c[i]) return false; return true; };
+    const root = this.rootOwn(own);
     if (!functional) for (let r: Own | null = own; r; r = r.up) {
       if (!r.after) continue;
+      for (const x of this.lastBy.get(b)?.values() ?? []) if (x.start > r.start && x.root !== root && over(x.keys, keys)) return true;   // (c): a writer that started later wrote it
       if (fixed && r.n < r.k.latest) return true;
       for (const x of r.k.wrote.get(b)?.values() ?? []) if (x.n > r.n && over(x.keys, keys)) return true;
       if (r.fam) for (const x of r.fam.k.wrote.get(b)?.values() ?? []) if (x.n > r.fam.n && over(x.keys, keys)) return true;
     }
+    this.noteWrite(b, keys, own.start, root);
     const at = keys.join("\u0000");
     for (let r: Own | null = own; r; r = r.up) {
       let by = r.k.wrote.get(b); if (!by) r.k.wrote.set(b, by = new Map()); const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n });
@@ -1391,7 +1406,7 @@ export class Runtime {
       const value = this.ev(s.e, region, env);
       // AC-1l: the run that started last writes — after its \`await\`, an older run's write is dropped (\`dropped\`)
       const own = (run as Run).own;
-      if (own && this.dropped(own, b, path, !s.target.path.length || (!(run as Run).lent && s.target.path.every(p => typeof p === "string")), typeof value === "function")) return;
+      if (own ? this.dropped(own, b, path, !s.target.path.length || (!(run as Run).lent && s.target.path.every(p => typeof p === "string")), typeof value === "function") : (this.noteWrite(b, path, this.lendOwn ? this.lendOwn.start : ++this.clock, this.lendOwn ? this.rootOwn(this.lendOwn) : null), false)) return;
       this.pendingWrites.push({ node: b, path, value });
     }
   }
@@ -1566,6 +1581,8 @@ export class Runtime {
 /** `{e}`'s text (11 `show`): JSX's — `undefined`, `null` and a boolean show nothing — else the value formatted. */
 export const shownText = (v: unknown): string => v == null || typeof v === "boolean" ? "" : fmt(v);
 export const fmt = (v: unknown): string => v instanceof ErrVal ? "#error" : v instanceof PendingVal ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
+/** A list or a plain record: what a source's store holds as its root (W-1a). */
+const plainBox = (v: unknown): v is object => v !== null && typeof v === "object" && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,
   "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,

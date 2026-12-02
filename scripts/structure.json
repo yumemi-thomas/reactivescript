@@ -35,6 +35,7 @@
     "dts.rs": 389,
     "emit.rs": 3713,
     "extends.rs": 93,
+    "hints.rs": 303,
     "infer.rs": 1229,
     "js.rs": 210,
     "json.rs": 830,

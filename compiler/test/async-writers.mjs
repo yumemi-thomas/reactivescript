@@ -178,7 +178,7 @@ export default component App() {
 ];
 for (const [what, src] of TWO) {
   const r = both(path.join(stage(src), "main.rx"));
-  check(`refused (TWO_ASYNC_WRITERS), by both alike: ${what}`, r.agree && JSON.stringify(codes(r.crate)) === '["TWO_ASYNC_WRITERS"]' && JSON.stringify(codes(r.ref)) === '["TWO_ASYNC_WRITERS"]' && /`action loadShown\(which: string\) \{ … \}`/.test(r.crate.diagnostics[0].message), show(r));
+  check(`refused (TWO_ASYNC_WRITERS), by both alike: ${what}`, r.agree && JSON.stringify(codes(r.crate)) === '["TWO_ASYNC_WRITERS"]' && JSON.stringify(codes(r.ref)) === '["TWO_ASYNC_WRITERS"]' && /`action loadShown\((?:which: string|v1: string)\) \{ [^`]* \}`/.test(r.crate.diagnostics[0].message) && r.crate.diagnostics[0].message === r.ref.diagnostics[0].message, show(r));
 }
 { // the message's way: one action, called from each place with what tells them apart
   const dir = stage(`import { save } from "./search.js"

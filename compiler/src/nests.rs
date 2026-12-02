@@ -42,7 +42,8 @@ impl<'a> Checker<'a> {
         args.iter().for_each(|a| under(self, a, env, &kids, &mut comps));
         let words = format!("nests({kids} in {inside})");
         let fix = match &self.syms[s].extended {
-            // (MO-8y: an export has one `extend` row — the word goes at its end)
+            // (MO-8y: an export has one `extend` row — the word goes at its end, the row printed merged)
+            Some(g) if self.syms[s].extend_row.is_some() => format!("replace its `extend` row in rx-types/{g}.d.rx with `{}` (an export has one `extend` row, 09 MO-8y)", crate::hints::merge_extend(self.syms[s].extend_row.as_deref().unwrap_or_default(), &crate::hints::MergeAdd { tail: Some(words.clone()), ..Default::default() })),
             Some(g) => format!("`{words}` at the end of its `extend` row in rx-types/{g}.d.rx (`extend fn {name} … {words}`, MO-8y)"),
             None if from.starts_with('.') || from.starts_with('/') => format!("`{words}` on {name}'s row in {}", self.syms[s].declared_in.as_deref().and_then(|d| d.rsplit('/').next()).map(str::to_string).unwrap_or_else(|| format!("{from}'s declaration"))),
             None => format!("`extend fn {name} {words}` in rx-types/{from}.d.rx (MO-8y)"),

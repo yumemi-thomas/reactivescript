@@ -518,7 +518,7 @@ pub struct Declared {
     pub rows: Vec<JsDecl>,
     pub own: usize,
     pub below: Option<(String, bool)>,
-    /// the exports the file has an `extend` row of (N7-1: where a word the row lacks is written)
+    /// the exports the file has an `extend` row of (N7-1), each `name\0row`: the row as written (re-check 15: printed merged)
     pub extended: Vec<String>,
     /// MO-8y, MO-15c: from which of `rows` on they are a generated draft's — the rows below a project's declaration where
     /// that is a draft, and where a file (or the one below) says `//@ drafted below`, the rows after that line
@@ -623,7 +623,7 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
     // (MO-15c: below a shared declaration, its rows after `//@ drafted below` are the draft's)
     let drafted_from = if drafted { Some(own) } else { drafted_below(&base_text).map(|m| own + kept.iter().filter(|d| row_start(d) < m).count()) };
     rows.extend(kept);
-    Ok(Declared { rows, own, below: Some((base_file, drafted)), extended: extends.iter().map(|e| e.name.clone()).collect(), drafted_from })
+    Ok(Declared { rows, own, below: Some((base_file, drafted)), extended: extends.iter().map(|e| format!("{}\u{0}{}", e.name, e.span.text(text).trim())).collect(), drafted_from })
 }
 
 #[cfg(test)]
