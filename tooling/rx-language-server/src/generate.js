@@ -228,6 +228,17 @@ function unsaid(text, over = "") {
   if (made.length && !/:\s*pending\b|:\s*fails\(/.test(rows)) out.async = made;   // (the word, before a field's type: `status: "pending"` and a field named `pending` are the library's)
   return out;
 }
+/** Cold start's D5: the `//@ unsaid waits:` line of a shared declaration's package — Solid's async state its code makes
+ *  (declare-infer.js reads the files the drafting loaded; here, the package's own .js files, up to a bound). */
+function sharedWaits(spec, importer) {
+  const fs = require("node:fs"), path = require("node:path"); const made = new Set();
+  let dir = null; for (let d = path.dirname(path.resolve(importer)); ; d = path.dirname(d)) { const c = path.join(d, "node_modules", pkgOf(spec)); if (fs.existsSync(path.join(c, "package.json"))) { dir = fs.realpathSync(c); break; } if (path.dirname(d) === d) return ""; }   // (as Node finds it: a package's `exports` may not list its package.json)
+  const walk = (d, depth) => { if (depth > 4 || made.size > 3) return; let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of es) { if (e.name === "node_modules") continue; const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p, depth + 1); else if (/\.(m?js|cjs)$/.test(e.name)) { let t = ""; try { t = fs.readFileSync(p, "utf8"); } catch { continue; } for (const m of t.matchAll(/\b(createProjection|createAsync|createResource|createOptimisticStore)\b/g)) made.add(m[1]); } } };
+  walk(dir, 0);
+  return made.size ? `//@ unsaid waits: ${[...made].sort().join(", ")}\n` : "";
+}
 const some = (names, n = 4) => names.length <= n ? names.join(", ") : `${names.slice(0, n).join(", ")} and ${names.length - n} more`;
 /** The note for a package whose drafts leave them unsaid — one a package, whatever its subpaths and however many modules
  *  import it (rx-tsc; rx-declare, as it writes one draft). `drafts`: `[{ spec, file?, missing }]`; `importers`: in a
@@ -243,7 +254,8 @@ function unsaidNote(pkg, drafts, importers = []) {
   const by = importers.length ? ` Imported by ${[...new Set(importers)].sort().join(", ")}.` : "";
   const files = drafts.map(d => d.file).filter(Boolean);
   const at = specs.length === 1 ? `rx-types/${specs[0]}.d.rx` : `rx-types/<module>.d.rx (${some(specs)})`;
-  return `${pkg} is declared by ${files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: \`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
+  const shared = files.length && drafts.every(d => d.shared);   // (cold start's D5: a shared declaration, MO-15c)
+  return `${pkg} is declared by ${shared ? `its shared declaration (${some([...new Set(files)].sort(), 2)}), a draft with the words running showed` : files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: \`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
 }
 
-module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, pkgOf, isProjects, GENERATED_ANY, aRun, forget };
+module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, sharedWaits, pkgOf, isProjects, GENERATED_ANY, aRun, forget };

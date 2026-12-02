@@ -532,3 +532,34 @@ Kept, each with what the user sees and why:
   (U3, a TODO in the guide); a write in an action no one can see (U5: the guide's async form says not to keep a
   `submitting` boolean, no advice is printed); the editor and `rxc check` not reporting the client-only
   `ASYNC_OUTSIDE_LOADING_BOUNDARY` that `vite build` enforces (C2-3).
+### 2026-12-02, re-check 12 and the cold start (round A)
+
+What was fixed is in the CHANGELOG and the rules it names (06 AC-1l, AC-1c, AC-1d; 04 R-io-5, R-io-6; 02 W-1a, C-3a;
+09 MO-6d, MO-10i, MO-15a–c; 08 CN-3d). What stays, and why:
+
+- *AC-1l is told only of what a run writes from its own values.* A write that also reads another source (`results :=
+  r.filter((x) => x != selected)`) is not an answer of the run alone, and lands in the order the runs end, as before:
+  dropping it could drop an update. A callback an apply hands out is followed where it is written in the apply (its
+  parameters are its own values); one made elsewhere and passed in is not. The interpreter (`ref/src/runtime.ts`)
+  follows a declared action's runs, not an apply's (no scenario holds the second; the emitted runtime does, and
+  `compiler/test/races.mjs` runs it).
+- *`UNSEEN_WRITE` is advice, not an error.* Made an error, it newly refused four correct programs of the census
+  (`examples/ai/wizard.rx` holds `status := "submitting"` on purpose, and says so; `cover-primitives-promise`,
+  `p-share`), whose first write is only useless. Solid's `SILENT_HOLD` says the same at run time.
+- *STALE_OWN_READ with a key that may be the one written stays refused.* `board.columns[col + by]` after a write of
+  `board.columns[col]` with `by: number` is refused, as `by` may be 0 (the read would then be of the written row, stale).
+  The message says what tells keys apart (`by: -1 | 1`), and the functional write is the other fix. A key of a loop's
+  turn (`rows[i]` in `for i in …`) is not told apart from another turn's.
+- *The development checks of N12-2, N12-4, N12-5 are development checks.* Production says nothing, as of every
+  `FALSE_WORD`. The kept-copy check reads a copy again after the page's events, so a change made in a timer is told at
+  the next event, not at the write.
+- *`ALIASED_STATE` is advice, and reads what is written into a list or a record literal by itself.* A source kept
+  through a call (`history := keep(items)`) or a local is not followed.
+- *A query's data with no region is still accepted.* The note now says so of the shared declaration too; the word that
+  would check it (`data: pending fails(Error)` on `useQuery`) belongs in `declarations/tanstack__solid-query`, round B's.
+  So does `nests(children in component)` on the shared router's `createRouter` (re-check 12's C2-1).
+- *`rxc check` and `ref/check.ts` still check as an SSR build unless given `--spa`.* They read no project; the editor and
+  rx-tsc read the tsconfig, else the vite.config beside it, and say what `vite build` does.
+- *R-io-6 adds no word.* `import pure` over a configured package (date-fns, marked, valibot, i18next's `t`) is true where
+  the program sets the configuration where it starts, if ever, and gives configuration it changes later as an argument;
+  the claim stays a claim (rx-tsc counts it), watched by MO-15d in development.

@@ -175,16 +175,29 @@ function analyze(file, text, prelude) {
 }
 
 /** 08 CN-3d: whether `file`'s project is built for the client alone (Solid's `hydratable: false`), which only the build
- *  knows: the nearest tsconfig.json says so, `"reactivescript": { "spa": true }`, or `rx-tsc --rx-spa` for the run
+ *  knows: the nearest tsconfig.json says so, `"reactivescript": { "spa": true }` (or `false`), else the vite.config beside
+ *  it (\`viteSpa\`), or `rx-tsc --rx-spa` for the run
  *  (RX_SPA=1). The editor and rx-tsc then report what that build refuses (ASYNC_OUTSIDE_LOADING_BOUNDARY). */
 const spaDirs = new Map();
+/** Re-check 12's C2-3 (2026-12-02): where the tsconfig says nothing, the build beside it does. Solid's Vite plugin builds
+ *  for the client alone unless it is asked to hydrate (\`hydratable\`, or \`ssr\`), and the compiler's plugin then refuses
+ *  what CN-3d refuses (compiler/vite.mjs): a project whose vite.config asks for neither is checked as that build is. */
+function viteSpa(dir) {
+  const fs = require("node:fs"), path = require("node:path");
+  for (const n of ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts", "vite.config.cjs", "vite.config.cts"]) {
+    let t; try { t = fs.readFileSync(path.join(dir, n), "utf8"); } catch { continue; }
+    t = t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    return /\bsolid\w*\s*\(/i.test(t) && !/\bhydratable\s*:\s*true\b|\bssr\s*:\s*(true\b|\{)/.test(t);
+  }
+  return false;
+}
 function spaFor(file) {
   if (process.env.RX_SPA === "1") return true;
   const fs = require("node:fs"), path = require("node:path");
   const of = dir => {
     if (spaDirs.has(dir)) return spaDirs.get(dir);
     let v;
-    try { const t = fs.readFileSync(path.join(dir, "tsconfig.json"), "utf8"); let c; try { c = JSON.parse(t); } catch { c = JSON.parse(t.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")); } v = !!c?.reactivescript?.spa; }
+    try { const t = fs.readFileSync(path.join(dir, "tsconfig.json"), "utf8"); let c; try { c = JSON.parse(t); } catch { c = JSON.parse(t.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")); } v = typeof c?.reactivescript?.spa === "boolean" ? c.reactivescript.spa : viteSpa(dir); }
     catch { const up = path.dirname(dir); v = up === dir ? false : of(up); }
     spaDirs.set(dir, v); return v;
   };

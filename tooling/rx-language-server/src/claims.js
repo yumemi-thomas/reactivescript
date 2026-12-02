@@ -78,15 +78,17 @@ function count(uses, rxFiles) {
   for (const f of [...new Set(rxFiles.map(x => path.resolve(x)))].sort()) {
     const lines = (read(f) ?? "").split("\n");
     lines.forEach((l, i) => {
-      const m = /^\s*import\s+(pure|reads)\s*\{([^}]*)\}\s*from\s*"([^"]+)"/.exec(l); if (!m) return;
-      const [, word, list, spec] = m;
+      // (re-check 12: a default import's claim too — \`import pure i18next from "i18next"\`, \`import reads X, { y } from "m"\`:
+      // the default is the row named \`default\`, MO-8u)
+      const m = /^\s*import\s+(pure|reads)\s+(?:([A-Za-z_$][\w$]*)\s*(?:,\s*)?)?(?:\{([^}]*)\})?\s*from\s*"([^"]+)"/.exec(l); if (!m || (!m[2] && m[3] === undefined)) return;
+      const [, word, def, braced, spec] = m; const list = `${def ? `default as ${def},` : ""}${braced ?? ""}`;
       if (word === "reads") out.readsImports = (out.readsImports ?? 0) + 1; else out.imports++;
       const drafted = (n, w) => uses.some(u => u.spec === spec && u.importer && path.resolve(u.importer) === f && generated(path.resolve(u.file)) && draftWords(path.resolve(u.file)).get(n)?.has(w));
-      for (const n of list.split(",").map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+      for (const [n, shown] of list.split(",").map(s => s.trim()).filter(Boolean).map(s => { const [a, b] = s.split(/\s+as\s+/); return [a, a === "default" && b ? b : a]; })) {
         if (pureBySpec.get(spec)?.has(n) || (word === "reads" && readsBySpec.get(spec)?.has(n))) { out.proven++; continue; }
         // (MO-15e: a generated draft of the module that writes `pure` on the row: the code shows it, the word adds nothing)
         if (drafted(n, "pure") || (word === "reads" && drafted(n, "reads"))) { out.proven++; continue; }
-        out.claimed.push({ file: f, line: i + 1, name: n, word: `import ${word}`, why: word === "pure" && drafted(n, "reads") ? `rx-declare's draft says ${n} is \`reads\`, not \`pure\`: what it reads may change (MO-15f)` : `nothing shows ${n} ${word === "pure" ? "is pure" : "writes nothing"}` });
+        out.claimed.push({ file: f, line: i + 1, name: shown, word: `import ${word}`, why: word === "pure" && drafted(n, "reads") ? `rx-declare's draft says ${shown} is \`reads\`, not \`pure\`: what it reads may change (MO-15f)` : `nothing shows ${shown} ${word === "pure" ? "is pure" : "writes nothing"}` });
       }
     });
   }

@@ -5,9 +5,9 @@
 //! module is a tree (`js.rs`), never text (CP-3).
 use crate::ast::{IdMap, IdSet, NodeId, Span};
 
-use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind, TplPart};
+use crate::ast::{instantiates, kept_parts, Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
-use crate::ast::{any_node, children, has_await, own_use, program_nodes, uses_now, Node};
+use crate::ast::{any_node, children, constant, has_await, own_use, program_nodes, uses_now, Node};
 use crate::check::unwrap_server;
 use crate::js::*;
 use crate::modules::{defaulted, given, shown, shown_in, takes_view, type_only, types_of, views_of, Given, ModuleSet, Types};
@@ -156,6 +156,9 @@ struct Bind {
     own_init: bool,
     /// N6-2: a JS import its declaration says is no function
     not_fn: bool,
+    /// AC-1l (2026-12-02): an answer — a `let` of an `await`, a callback's parameter in an effect's apply — that a write of
+    /// a whole source lands only if no later run of the same action (or apply) has written that source (`__rt.over`)
+    answer: bool,
 }
 /// RG-4c: a component whose children are a view or plain content.
 fn takes_plain(d: &Decl, types: &Types) -> bool {
@@ -174,7 +177,7 @@ fn kids_as_value(d: &Decl, types: &Types) -> bool {
 fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, import_reads: bool, drafted: bool) -> Option<String> {
     // (`import pure` over a module no declaration covers: the word is the import's alone; MO-15f: `import reads` too)
     let row = decls.and_then(|ds| ds.iter().find(|y| y.name() == name));
-    let Some(JsDecl::Fn { pure, reads, instantiates, cbs, listens, ctor, side, .. }) = row else {
+    let Some(JsDecl::Fn { pure, reads, instantiates, cbs, listens, ctor, side, draft_args, refs, .. }) = row else {
         return (row.is_none() && (import_pure || import_reads)).then(|| if import_pure { "import-pure" } else { "import-reads" }.to_string());
     };
     // (MO-15f: a drafted row that says `reads` is proven, and `pure` on the import does not lower it — nothing to check)
@@ -220,6 +223,8 @@ fn row_words(decls: Option<&[JsDecl]>, name: &str, import_pure: bool, import_rea
             None => format!("listener:{i}"),
         });
     }
+    // (re-check 12's N12-5, N12-4: a `draft` parameter, watched after the call; a `ref` parameter of a `pure` claim, read-only)
+    out.extend(draft_args.iter().map(|i| format!("draft:{i}")).chain(refs.iter().enumerate().filter(|r| *r.1 && (*pure || import_pure)).map(|(i, _)| format!("ref:{i}"))));
     if out.is_empty() { None } else { Some(out.join(" ")) }
 }
 /// Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds.
@@ -240,7 +245,7 @@ fn written_again(ss: &[Stmt], name: &str) -> bool {
     ss.iter().any(|s| go(Node::S(s), name))
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], field_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, own_init: false, not_fn: false }
+    Bind { kind, js: js.into(), given: None, view_ctx: false, shows: vec![], plain: false, kids_value: false, w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], field_drafts: vec![], js_fn: false, draft_args: vec![], sub: None, shared: None, of: None, let_local: false, js_init: false, own_init: false, not_fn: false, answer: false }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -631,11 +636,19 @@ impl<'p> Gen<'p> {
         self.frames[env].vars.insert(n.to_string(), b);
     }
     /// N6-2: a `let` local written again holds what the write gave it — where it is bound.
+    /// AC-1l: an `await`, or what is computed from the run's own values alone (answers, the action's parameters); not a
+    /// functional write, which reads the source (W-6).
+    fn answer_of(&self, e: &Expr, env: Env) -> bool {
+        let mut ns = IndexSet::new();
+        crate::check::free_names(e, &HashSet::new(), &mut ns);
+        matches!(&e.k, ExprKind::Await { .. }) || (!matches!(&e.k, ExprKind::Fn { .. }) && !ns.is_empty() && ns.iter().all(|n| self.lookup(env, n).is_some_and(|b| b.answer)))
+    }
     fn unset_js_init(&mut self, env: Env, n: &str) {
         let mut e = Some(env);
         while let Some(i) = e {
             if let Some(b) = self.frames[i].vars.get_mut(n) {
                 b.js_init = false;
+                b.answer = false;
                 return;
             }
             e = self.frames[i].parent;
@@ -1255,6 +1268,7 @@ impl<'p> Gen<'p> {
             let penv = self.params(env, params);
             // AC-1i (B10): an action that answers at the call is a plain function, its body a handler's
             let now = ret.is_some();
+            params.iter().for_each(|p| self.frames[penv].vars.get_mut(p).expect("a parameter").answer = !now); // AC-1l: the run's own values
             let body = self.stmts(body, penv, &Ctx { imp: true, gen: !now, ..Ctx::default() }, false)?;
             let gen = E::Func(Box::new(Func { name: None, params: params.iter().map(|p| P::Id(mg(p))).collect(), directives: vec![], body, is_async: false, generator: !now }));
             out.push(konst(mg(name), rtc(if now { "now" } else { "action" }, vec![gen])));
@@ -2900,6 +2914,7 @@ impl<'p> Gen<'p> {
             }
             ExprKind::Fn { params, body, stmts, .. } => {
                 let inner = self.params(env, params);
+                for p in params.iter().filter(|_| ctx.effect) { self.frames[inner].vars.get_mut(p).expect("a parameter").answer = true; }
                 // MO-10i: the parameters a library hands its draft
                 if let Some(ds) = self.draft_closures.get(&(e.id())).cloned() {
                     for j in ds {
@@ -3085,7 +3100,7 @@ impl<'p> Gen<'p> {
                     param_at: cn.as_ref().and(c).filter(|c| !c.span.is_none()).map(|c| c.span.start),
                 });
                 if let (Some(v), StmtKind::Let { name, .. }) = (&v, &s.k) {
-                    self.set(env, name, let_val(v.clone()));
+                    self.set(env, name, Bind { answer: true, ..let_val(v.clone()) });
                 }
                 continue;
             }
@@ -3095,6 +3110,7 @@ impl<'p> Gen<'p> {
                     let x = self.expr(e, env, &sub)?;
                     out.push(S::Let(mg(name), Some(x)));
                     let mut b = let_val(mg(name));
+                    b.answer = self.answer_of(e, env);
                     b.js_init = self.js_origin(e, env, 0);
                     b.own_init = self.own_container(e, env) && !written_again(&ss[i + 1..], name);
                     self.set(env, name, b);
@@ -3182,6 +3198,8 @@ impl<'p> Gen<'p> {
                         call(dot(w, "guess"), if has_path { vec![v, keys] } else { vec![v] })
                     } else if has_path {
                         call(dot(w, "path"), vec![keys, v])
+                    } else if (ctx.gen || ctx.effect) && !target.is_ctx() && self.answer_of(e, env) {
+                        rtc("over", if ctx.gen { vec![w, v] } else { vec![w, v, id("$p")] }) // AC-1l: the later run's answer stands
                     } else {
                         call(dot(w, "set"), vec![v])
                     }));
@@ -3798,21 +3816,6 @@ pub(crate) fn made_component_in(decls: &[Decl], name: &str, declarations: &index
         }
     }
     false
-}
-
-/// An expression written out as a constant: a literal, or an array, a record, a template or a sign over them.
-fn constant(e: &Expr) -> bool {
-    match &e.k {
-        ExprKind::Lit(_) => true,
-        ExprKind::Un { e, .. } => constant(e),
-        ExprKind::Tpl(parts) => parts.iter().all(|p| match p {
-            TplPart::Str(_) => true,
-            TplPart::Expr(e) => constant(e),
-        }),
-        ExprKind::Arr(items) => items.iter().all(constant),
-        ExprKind::Rec(fields) => fields.iter().all(|f| matches!(f, Field::Kv { v, .. } if constant(v))),
-        _ => false,
-    }
 }
 
 /// Whether an expression asks something of the place it is evaluated at: a `use`, an `await` (not in a closure, which is a value).

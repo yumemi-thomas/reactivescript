@@ -1,0 +1,184 @@
+// Re-check 12 and the cold start (2026-12-02): what the checkers said wrongly of the programs they wrote, each held here
+// as both checkers (and, where the finding was rx-tsc's, rx-tsc) say it now, with its fix pasted beside it.
+//  - AC-1c: a write before an `await` in a declared action that the action writes again on every way to its end (a
+//    `submitting` flag reset in `finally`) never shows: UNSEEN_WRITE, advice (examples/ai/wizard.rx writes one on
+//    purpose); its `onFlush` spelling and a transition say nothing.
+//  - AC-1d: STALE_OWN_READ told keys apart — a parameter plus a number, or plus a parameter whose type has no 0 — and
+//    says so where it could not (re-check 12's C2-2, a07's `board.columns[col + by]`).
+//  - W-1a: ALIASED_STATE, advice, where a source's list or record (or a path of one) is written into another source by
+//    itself and written along a path below it (an undo stack, N12-3); the copy it prints, pasted, says nothing.
+//  - C-3a: EFFECT_RELAY_TEAR through a same-module action the apply calls (N12-6).
+//  - R-io-5: the clock and chance, read once (a source's first value, a top-level constant), accepted as a `reads` call
+//    is; in a view, refused (cold start's U3).
+//  - MO-6d: `import * as v` prints an import that pastes where the program has a name of its own (cold start's U1).
+//  - rx-tsc: a default import's `import pure`/`import reads` is counted (re-check 12's C3); a shared declaration whose
+//    package makes state that waits says so in a note (cold start's D5); a project whose vite.config builds for the
+//    client alone is checked as that build is (re-check 12's C2-3).
+// TOLD_TOOLS=<a checkout> runs another checkout's checkers over the same programs (the positive control: 066c21a6 fails
+// each of them). Needs what bench/run.mjs needs.   node compiler/test/told.mjs [filter]
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const TOOLS = process.env.TOLD_TOOLS ? path.resolve(process.env.TOLD_TOOLS) : path.resolve(here, "../..");
+const { ws, workspace, both } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
+if (!process.env.TOLD_TOOLS) workspace();
+const { TSCONFIG_TEXT } = await import("./pasted-cases.mjs");
+const root = path.join(ws, "told"); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true });
+const filter = process.argv[2];
+let pass = 0, fail = 0;
+const check = (name, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n    ${String(typeof got === "string" ? got : JSON.stringify(got)).slice(0, 1200)}`}`); return ok; };
+const stage = (name, files) => {
+  const dir = path.join(root, name); mkdirSync(dir, { recursive: true });
+  for (const [f, text] of Object.entries({ "tsconfig.json": TSCONFIG_TEXT, ...files })) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), text); }
+  return dir;
+};
+const said = r => [...r.crate.diagnostics.map(d => `E ${d.code}@${d.line}`), ...(r.crate.advice ?? []).map(d => `A ${d.code}@${d.line}`)].join(",") || "accepted";
+const saidRef = r => [...r.ref.diagnostics.map(d => `E ${d.code}@${d.line}`), ...(r.ref.advice ?? []).map(d => `A ${d.code}@${d.line}`)].join(",") || "accepted";
+const message = r => [...r.crate.diagnostics, ...(r.crate.advice ?? [])].map(d => d.message ?? d.msg).join(" | ");
+const tsc = dir => { const r = spawnSync(process.execPath, [path.join(TOOLS, "tooling/rx-language-server/bin/tsc.js"), "-p", ".", "--rx-words"], { cwd: dir, encoding: "utf8", timeout: 300000 }); return `${r.stdout}${r.stderr}`; };
+
+// [name, what, main.rx (and other files), what both checkers say ("accepted", or the codes with lines), a message test]
+const API = { "api.js": "export const register = (x) => new Promise((r) => setTimeout(() => r(x), 50))\n", "api.d.rx": "export fn register(x: string): Promise<string>\n" };
+const submit = (before, after = "") => ({ ...API, "main.rx": `import { register } from "./api.js"
+export default component App() {
+  source submitting := false
+  source done := ""
+  action submit(x: string) {
+    ${before}
+    try {
+      let r = await register(x)
+      done := r
+    } catch (e) { }${after ? "" : ` finally {
+      submitting := false
+    }`}
+    ${after}
+  }
+  <button disabled={submitting} onClick={() => { submit("a") }}>{done}</button>
+}
+` });
+const board = (sig, a, b) => ({ "main.rx": `type Col = { name: string; cards: number[] }
+export default component App() {
+  source board: { columns: Col[] } := { columns: [{ name: "a", cards: [1] }, { name: "b", cards: [] }] }
+  action move(${sig}) {
+    ${a}
+    ${b}
+  }
+  <button onClick={() => { move(0, 1) }}>{board.columns.length}</button>
+}
+` });
+const undo = keep => ({ "main.rx": `export default component App() {
+  source items := ["a", "b"]
+  source history: string[][] := []
+  <div class="out">
+    <button class="e" onClick={() => { history := [...history, ${keep}]; items[0] := "X" }}>edit</button>
+    {items.join(",")} {history.length}
+  </div>
+}
+` });
+const CASES = [
+  ["held-finally", "a flag set before the `await` of a declared action, reset in its `finally` (cold start's U5)", submit("submitting := true"), "A UNSEEN_WRITE@6", /submitting := … comes before an `await` in an action.*the screen never shows this value.*`onFlush\(\(\) => \{ submitting := … \}\)`/],
+  ["held-after-try", "the same flag reset after its `try`", submit("submitting := true", "submitting := false"), "A UNSEEN_WRITE@6", /never shows this value/],
+  ["held-finally-pasted", "its fix, the flag written in its own instant", submit("onFlush(() => { submitting := true })"), "accepted"],
+  ["held-transition", "a write before the `await` that the action does not write again (a transition, S-solid-20)", submit("done := \"…\"", "submitting := false"), "accepted"],
+  ["own-read-nonzero", "a key told apart by a parameter whose type has no 0 (re-check 12's a07)", board("col: number, by: -1 | 1", "board.columns[col].cards := []", "board.columns[col + by].cards := [...board.columns[col + by].cards, 1]"), "accepted"],
+  ["own-read-offset", "a key told apart by a number added to a parameter", board("i: number, k: number", "board.columns[i].name := \"x\"", "board.columns[i + 1].name := board.columns[i + 1].name + \"!\""), "accepted"],
+  ["own-read-maybe-zero", "a key that may be the one written (`by: number`), refused, saying what tells keys apart", board("col: number, by: number", "board.columns[col].cards := []", "board.columns[col + by].cards := [...board.columns[col + by].cards, 1]"), "E STALE_OWN_READ@6", /a computed key is told apart from one this change wrote only where it is a parameter plus a number, `i \+ 1`, or plus a parameter whose type has no 0, `by: -1 \| 1`/],
+  ["own-read-local", "a key computed from a local tells nothing apart (a local may be written again)", board("i: number, k: number", "let j = i; board.columns[j].name := \"x\"", "board.columns[j + 1].name := board.columns[j + 1].name + \"!\""), "E STALE_OWN_READ@6"],
+  ["aliased-root", "a source's list kept in another source by itself, then written along a path (re-check 12's p53b)", undo("items"), "A ALIASED_STATE@5", /keeps items itself, not a copy.*`\[\.\.\.items\]` in place of `items`/],
+  ["aliased-root-pasted", "its fix, a copy", undo("[...items]"), "accepted"],
+  ["aliased-path", "a path of a source kept, a path below it written (re-check 12's p53, a07's `board.columns`)", { "main.rx": `export default component App() {
+  source board := { columns: [{ cards: [1] }] }
+  source history: { cards: number[] }[][] := []
+  <button onClick={() => { history := [...history, board.columns]; board.columns[0].cards := [] }}>{history.length}</button>
+}
+` }, "A ALIASED_STATE@4", /`board\.columns\.map\(\(r\) => \(\{ \.\.\.r \}\)\)` in place of `board\.columns`/],
+  ["aliased-whole-writes", "a source kept by itself and only ever written whole: no advice", { "main.rx": `export default component App() {
+  source items := ["a"]
+  source history: string[][] := []
+  <button onClick={() => { history := [...history, items]; items := ["b"] }}>{history.length}</button>
+}
+` }, "accepted"],
+  ["relay-through-action", "an effect derives a source through an action of its block (re-check 12's p14)", { "main.rx": `export default component App() {
+  source qty := 1
+  source total := 10
+  action setTotal(v: number) { total := v }
+  effect (qty) { setTotal($0 * 10) }
+  <button onClick={() => { qty := qty + 1 }}>{qty} {total}</button>
+}
+` }, "A EFFECT_RELAY_TEAR@5", /writes total \(through setTotal\(…\), an action that writes it from what it is given\)/],
+  ["clock-seed", "the clock and chance as a source's first value and a top-level constant (cold start's U3)", { "main.rx": `started = new Date()
+export default component App() {
+  source today := new Date()
+  source r := Math.random()
+  source t := Date.now()
+  <p>{today.getFullYear()} {r} {t} {started.getFullYear()}</p>
+}
+` }, "accepted"],
+  ["clock-view", "the clock in a view, and in an equation, refused: it never ticks there", { "main.rx": `export default component App() {
+  shown = new Date()
+  <p>{shown.getFullYear()} {Date.now()}</p>
+}
+` }, "E IO_IN_REACTIVE@2,E IO_IN_REACTIVE@3", /Read once, as a source's first value \(`source t := new Date\(\)`/],
+  ["namespace-own-name", "`import * as v` beside a name of the program's own (cold start's U1)", { "main.rx": `import * as v from "valibot"
+export default component App() {
+  source email := ""
+  schema = v.object({ email: v.pipe(v.string(), v.email()) })
+  <p>{email}</p>
+}
+` }, "E PARSE@1", /`import \{ object, pipe, string, email as vEmail \} from "valibot"` — email is a name this module declares too, so it is imported as vEmail, and called so/],
+  ["namespace-own-name-pasted", "the import it prints, pasted, with the calls it names", { "main.rx": `import pure { object, pipe, string, email as vEmail } from "valibot"
+export default component App() {
+  source email := ""
+  schema = object({ email: pipe(string(), vEmail()) })
+  <p>{email}</p>
+}
+` }, "accepted"],
+];
+for (const [name, what, files, want, msg] of CASES) {
+  if (filter && !name.includes(filter)) continue;
+  const r = both(path.join(stage(name, files), "main.rx"));
+  const codes = x => x.replace(/@-?\d+/g, "");   // (a PARSE is on line 0 in the reference: its place is the parser's)
+  check(`${name}: ${what} — ${want}`, said(r) === want && codes(saidRef(r)) === codes(want) && (!msg || msg.test(message(r))), `crate: ${said(r)} / ref: ${saidRef(r)} — ${message(r).slice(0, 700)}`);
+}
+
+// rx-tsc
+const RX = [
+  ["words-default-import", "`import reads i18next` counted as a claim (re-check 12's a06)", { "main.rx": `import reads i18next from "i18next"
+export default component App() {
+  source ready := i18next.isInitialized
+  <p>{ready ? "yes" : "no"}</p>
+}
+` }, out => /words: 1 claimed/.test(out) && /claimed import reads on i18next/.test(out)],
+  ["query-note", "the shared declaration of @tanstack/solid-query, whose code makes state that waits: a note says what is not checked (cold start's D5)", { "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { fetchN } from "./api.js"
+component Count() {
+  q = useQuery({ queryKey: ["n"], queryFn: fetchN })
+  <p>{q.data}</p>
+}
+export default component App() {
+  <QueryClientProvider client={new QueryClient()}><Count /></QueryClientProvider>
+}
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => /note: @tanstack\/solid-query is declared by its shared declaration .*data read with no errored or loading boundary above it is not checked/.test(out)],
+  ["spa-from-vite", "a project whose vite.config builds for the client alone: what that build refuses (re-check 12's a08)", { "main.rx": `import { load } from "./api.js"
+export default component App() {
+  n = await load()
+  <p>{n}</p>
+}
+`, "api.js": "export const load = async () => 1\n", "api.d.rx": "export pure fn load(): Promise<number>\n", "vite.config.js": "import solid from \"@solidjs/vite-plugin\"\nexport default { plugins: [solid()] }\n" }, out => /ASYNC_OUTSIDE_LOADING_BOUNDARY/.test(out)],
+  ["ssr-from-vite", "the same with `ssr: true`: no client-only refusal", { "main.rx": `import { load } from "./api.js"
+export default component App() {
+  n = await load()
+  <p>{n}</p>
+}
+`, "api.js": "export const load = async () => 1\n", "api.d.rx": "export pure fn load(): Promise<number>\n", "vite.config.js": "import solid from \"@solidjs/vite-plugin\"\nexport default { plugins: [solid({ ssr: true })] }\n" }, out => !/ASYNC_OUTSIDE_LOADING_BOUNDARY/.test(out)],
+];
+for (const [name, what, files, ok] of RX) {
+  if (filter && !name.includes(filter)) continue;
+  const out = tsc(stage(name, files));
+  check(`rx-tsc ${name}: ${what}`, ok(out), out);
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

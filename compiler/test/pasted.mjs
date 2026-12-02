@@ -199,7 +199,10 @@ if (!process.env.PASTED_ONLY) {
   pasteAll(d, "PARSE", (m, d) => {
     const imp = ticks(m.msg).find(t => /^import \{.*\} from "/.test(t)), from = /from "([^"]+)"/.exec(imp)[1];
     const src = read(d, "main.rx"), ns = new RegExp(`^import \\* as (\\w+) from "${from}"$`, "m").exec(src)[1];
-    write(d, "main.rx", src.replace(new RegExp(`^import \\* as ${ns} from "${from}"$`, "m"), imp).replaceAll(`${ns}.`, ""));
+    // (the cold start's U1: a member the module declares too is imported under another name, `email as vEmail`, and called so)
+    let out = src.replace(new RegExp(`^import \\* as ${ns} from "${from}"$`, "m"), imp);
+    for (const [, name, alias] of imp.matchAll(/(\w+) as (\w+)/g)) out = out.replaceAll(`${ns}.${name}(`, `${alias}(`);
+    write(d, "main.rx", out.replaceAll(`${ns}.`, ""));
   });
   const io = said(d).ds.filter(x => x.code === "IO_IN_REACTIVE");
   check("b09: …then IO_IN_REACTIVE on valibot's builders, createForm and getInput, and no SNAPSHOT_KEPT on the form's seed (a cascade of createForm's)", io.length > 0 && !said(d).ds.some(x => x.code === "SNAPSHOT_KEPT"), said(d).ds.map(x => x.code));
@@ -207,11 +210,13 @@ if (!process.env.PASTED_ONLY) {
   pasteAll(d, "IO_IN_REACTIVE", (m, d) => {
     const fn = /^(\w+)\(…\)/.exec(m.msg)[1], first = ticks(m.msg).find(t => t.startsWith("import pure") || t.startsWith("extend fn"));
     if (first.startsWith("extend fn")) { append(d, /in (rx-types\/\S+?\.d\.rx)/.exec(m.msg)[1], first); return; }
-    const xs = lines(d), at = xs.findIndex(l => /^import \{/.test(l) && new RegExp(`[{,]\\s*${fn}\\s*[,}]`).test(l));
-    const [, names, from] = /^import \{(.*)\} from (".*")$/.exec(xs[at]), rest = names.split(",").map(s => s.trim()).filter(n => n && n !== fn);
+    // (an entry is the name or `name as alias` — the cold start's U1: `email as vEmail`, the name the call is written with)
+    const own = e => e.split(/\s+as\s+/).pop() === fn;
+    const xs = lines(d), at = xs.findIndex(l => /^import \{/.test(l) && /^import \{(.*)\} from/.exec(l)[1].split(",").some(e => own(e.trim())));
+    const [, names, from] = /^import \{(.*)\} from (".*")$/.exec(xs[at]), entries = names.split(",").map(s => s.trim()).filter(Boolean), rest = entries.filter(n => !own(n)), entry = entries.find(own);
     const pure = xs.findIndex(l => l.startsWith("import pure {") && l.endsWith(` from ${from}`));
     // (since 2026-12-03 the message prints the import whole, as the program writes it: `import pure { getInput } from "…"`)
-    if (pure >= 0) xs[pure] = xs[pure].replace(/\}/, `, ${fn} }`); else xs.splice(at, 0, first);
+    if (pure >= 0) xs[pure] = xs[pure].replace(/\}/, `, ${entry} }`); else xs.splice(at, 0, first);
     const at2 = xs.findIndex(l => /^import \{/.test(l) && l.endsWith(` from ${from}`)); if (rest.length) xs[at2] = `import { ${rest.join(", ")} } from ${from}`; else xs.splice(at2, 1);
     setLines(d, xs);
   }, 20);

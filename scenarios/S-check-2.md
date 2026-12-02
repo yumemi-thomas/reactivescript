@@ -175,7 +175,7 @@ Through three effects, and an action: what each run writes is read as in
 C-3.
 
 ```rx
--- accept
+-- accept: advice EFFECT_RELAY_TEAR
 import { later } from "./store"
 export default component App() {
   source count := 0
@@ -191,6 +191,10 @@ export default component App() {
 What the run does not run stays legal: a closure given to a library that
 calls it later, a cleanup that calls a closure (run before the next run,
 not by it), and an action that writes what the compute half does not read.
+That action, `note($0)`, appends what the effect fired for to `log`, as
+`log := xs => [...xs, $0]` in the apply would: the advice C-3a gives the
+direct write (since 2026-12-02, re-check 12's N12-6, it reads a call of an
+action of the block as its writes).
 
 ```rx
 -- accept: advice EFFECT_RELAY_TEAR

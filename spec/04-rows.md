@@ -169,7 +169,35 @@ and where they may not go.
   does. On the server a call made once is made once a request, and again
   in the browser: what it reads may differ between them (a stored value
   the server cannot read). That is SV-7c's question, asked of `reads` rows
-  by rx-verify as of `pure` ones.
+  by rx-verify as of `pure` ones. *The clock itself (2026-12-02, the cold
+  start's U3):* the built-ins that read the clock or chance and write
+  nothing — `new Date()`, `Date()`, `Date.now()`, `Math.random()` — are
+  what a `reads` call is, and are accepted in the same places (`source
+  today := new Date()`, a top-level `startedAt = new Date()`), and refused
+  in the others with the same reason, saying where they are honest; the
+  console and the schedulers (`setTimeout`, …) act on the world, and stay
+  io everywhere outside imperative scope.
+- **R-io-6 (What `pure` is determined by) — taken 2026-12-02, re-check
+  12's C3 and the cold start's U2.** R-io-4's "state nothing writes after
+  the modules load" is said of what the program can see: a call that reads
+  only its arguments, the host's locale and time zone, and configuration
+  set where the program starts (a module's top level, or a JavaScript
+  module of its own imported for its effect) is determined, and `pure` of it
+  is true — date-fns' `format`, `Intl`'s formatters with the default locale,
+  `marked.parse` after `marked.use(…)` at startup, valibot's builders. The
+  host's locale and zone change only by the user's system settings, which
+  a page does not follow (a reload does); configuration the program changes
+  later (a language switch, `setDefaultOptions` from a handler) is no such
+  state, and is given as an argument instead (`format(d, "PP", { locale
+  })`, with `locale` a source), which makes the call determined by its
+  arguments. What changes by itself — the clock, chance, a stored value
+  another tab writes — is never `pure`: `reads`, made once (R-io-5). The
+  development build tells a configuration changed after an answer was kept
+  (09 MO-15d: the answer asked again differs). The messages that offer
+  `pure` say this condition where they offer it. No word is added: the
+  rule says when the existing word is true. A weaker word for "pure given
+  configuration" was weighed and not taken: it would have said what `pure`
+  read so says, and been given the same check.
 
 ## R-pending — absence
 

@@ -215,7 +215,16 @@ and a read under `pending? x ? … : e` (in `e`) or `pending? x || e` that can
 be held only through what `x` is held through (`pending? cart ? "…" :
 count` with `count` computed from `cart`: read only where `cart` is not
 held). Once per computation, on its line. S-posture-1,
-`guide/diagnostics.md`.)
+`guide/diagnostics.md`. The seventh and the eighth (2026-12-02, re-check
+12 and the cold start): `ALIASED_STATE` (02 W-1a) — a source's list or
+record, or a path of one, written by itself into a list or a record
+another source is written (`history := [...history, items]`), where the
+first is also written along a path below what was kept (`items[0] := …`),
+which changes what the second holds (an undo that puts it back puts back
+the changed one) — on the write, with the copy to keep (`[...items]`; a
+copy of each row where a row's field is written); and `UNSEEN_WRITE` (06
+AC-1c) — a declared action's write before an `await` that it writes again
+on every way to its end, never shown — on the write. `compiler/test/told.mjs`.)
 
 *Where advice is said (2026-11-29).* Every surface that reports the
 checker says its advice: `rxc check` as `advice`, the language server as

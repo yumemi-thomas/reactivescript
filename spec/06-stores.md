@@ -4,7 +4,7 @@
 question, drafts, keys, streams, and the imperative forms that tie writes to
 async work: `action`, `guess`, `refresh`, `affects`. Rules cite Solid's
 F-9, F-11 and the derived rules they restate. In `ref/`: ST-1…ST-6,
-AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7.
+AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7. AC-1l (an answer is written by the run that asked last): S-action-7.
 
 ---
 
@@ -355,7 +355,21 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   written in a declared action, which this check does not cover: `action`
   is the author saying "hold it". Guesses and `affects` are not plain writes
   (S-infer-2). The check is the language's, not Solid's (Solid cannot see a
-  body): it adds nothing at run time.
+  body): it adds nothing at run time. *A held write nobody sees
+  (2026-12-02, the cold start's U5):* in a declared action, a whole write
+  that is its source's last when an `await` passes, and is written again
+  after it on every way to the body's end (a `submitting := true` reset in
+  `finally`, or after the `try`), is never shown: its change lands when the
+  body ends, together with the write that replaced it. That is advice,
+  `UNSEEN_WRITE` (99), not an error — a correct program may hold such a
+  write on purpose (`examples/ai/wizard.rx`'s `status := "submitting"`,
+  said so in a comment; the census's four) — and it says the two spellings
+  that show something: `onFlush(() => { x := … })` (EF-8), or `affects` and
+  `pending?` for a flag that is true while the action runs. A way that may
+  end the body where it stands shows the write and is no reason for the
+  advice: a `return`, a `throw`, or a call or an `await` that may reject
+  outside a `try` that has a `catch` or a `finally`. Solid's development
+  build says `SILENT_HOLD` of the same run, in its own words.
 - **AC-1d (Stale own read).** [ruled 2026-10-28] In any imperative run — a
   handler, an apply block, an action body, declared or inferred — reading a
   source that the same change has already written, on some path before the
@@ -366,6 +380,15 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   for an action (AC-1) and the stretch up to the next `await` for a plain
   run, where the `await` ends the change (07 §5). Keys count: after
   `x.a := v`, reading `x.a` or `x` is stale and reading `x.b` is not. A
+  computed key is told apart from another (2026-12-02, re-check 12's C2-2)
+  only where both are an integer, or the same parameter of the run — one
+  nothing in the run declares again or writes — plus an integer (`col`,
+  `i + 1`), or plus a parameter whose type is a union of integers none of
+  which is 0 (`col + by` with `by: -1 | 1`): `board.columns[col + by]`
+  after a write of `board.columns[col]` with `by: number` is refused, since
+  `by` may be 0, and the message says what tells keys apart. A local is no
+  such base (it may be written again); a key of a loop's turn is not
+  either (two turns may name one row). A
   guess is a write the run does not see either (H-10). A functional write
   (`x := v => …`, W-6) reads nothing now; a closure's body runs later,
   except a local closure the run calls, whose reads are the run's;
@@ -583,6 +606,37 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   answers at the call (AC-1i) runs at
   once and is not changed; an inline `action { … }` and an inferred action
   (AC-1b) take no arguments of their own — what they read is named. S-action-6.
+- **AC-1l (An answer is written by the run that asked last) — taken
+  2026-12-02, re-check 12's N12-1.** Two runs of one declared action can be
+  open at once (a search per keystroke), and the older one's `await` can
+  settle last. A write of a whole source whose value is the run's own — an
+  `await`, or what is computed from the run's own values alone: what it
+  awaited, its parameters, the locals it made from them (`results := r`,
+  `n := r.length + q.length`) — lands only if no run of the same action
+  that started later has written that source with its own value already;
+  otherwise it is an older question's answer, and it is dropped, as an
+  equation's older answer is (R-4). The same holds of a callback an
+  effect's apply hands out (to a parameter declared `handler`, a listener):
+  its parameters are what it was called with, and a write of one, by a run
+  of the apply older than one that wrote the source already, is dropped.
+  What reads anything else lands as before, whatever order the runs end in:
+  a write that reads the source it writes (`n := n + 1`, `xs := [...xs,
+  r]`, every run's lands), one that reads another source, a path's write, a
+  guess, a run of another action. A run's own instance counts: two
+  components' actions are two actions. *Why:* the async guide's rule zero
+  (no request ids, no "latest" checks) held only of the equation, and the
+  two spellings a Solid user writes first — the action per keystroke and
+  the callback an effect hands out — showed the older answer, in both
+  builds, with nothing said; refusing them would refuse the guide's own
+  `profile := answer` (section 3), for which the same rule is also right (a
+  later save's answer is the one to show). *Lowering:* each emitter writes
+  such a write `__rt.over(w, v)` in an action's body and `__rt.over(w, v,
+  $p)` in a callback in an apply; the runtime numbers an action's runs (a
+  step of its generator runs as its run) and an apply's (by the inputs it
+  was given), and keeps, by action or effect and by source, the latest run
+  that wrote it (`ref/compile/answers.ts`; the interpreter: the action's
+  run, `runOf`). Solid's own `action` lands each run's writes as they come
+  (DV-32). S-action-7, `compiler/test/races.mjs`.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.

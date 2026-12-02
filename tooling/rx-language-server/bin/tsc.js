@@ -191,10 +191,13 @@ function crateReport(checker, cfg, parsed, options, entryImports = 0) {
   { const G = require("../src/generate.js"); const byPkg = new Map();
     const over = u => uses.filter(o => o.spec === u.spec && o.importer === u.importer && path.resolve(o.file) !== path.resolve(u.file) && G.isProjects(o.file)).map(o => { try { return fs.readFileSync(o.file, "utf8"); } catch { return ""; } }).join("\n");
     for (const u of uses) { const f = path.resolve(u.file); let text; try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
-      if (!G.GENERATED_ANY.test(text)) continue;
+      // cold start's D5 (2026-12-02): a shared declaration (MO-15c) is a draft with words added, and says no more of what
+      // waits than its draft did: what the package's code makes is read off its files, as rx-declare reads it
+      if (!G.GENERATED_ANY.test(text) && /^\/\/@ drafted below$/m.test(text)) text = `${G.sharedWaits(u.spec, u.importer)}${text}`;
+      else if (!G.GENERATED_ANY.test(text)) continue;
       const missing = G.unsaid(text, over(u)); if (!missing.context && !missing.async) continue;
       const pkg = G.pkgOf(u.spec), e = byPkg.get(pkg) ?? { drafts: new Map(), importers: [] };
-      e.drafts.set(f, { spec: u.spec, file: path.relative(process.cwd(), f), missing }); e.importers.push(path.relative(process.cwd(), u.importer)); byPkg.set(pkg, e); }
+      e.drafts.set(f, { spec: u.spec, file: path.relative(process.cwd(), f), missing, shared: !G.GENERATED_ANY.test(text.replace(/^\/\/@ unsaid waits: .*\n/, "")) }); e.importers.push(path.relative(process.cwd(), u.importer)); byPkg.set(pkg, e); }
     for (const pkg of [...byPkg.keys()].sort()) { const e = byPkg.get(pkg); process.stdout.write(`note: ${G.unsaidNote(pkg, [...e.drafts.values()].sort((a, b) => a.spec < b.spec ? -1 : a.spec > b.spec ? 1 : 0), e.importers)}\n`); } }
   // 09 MO-15b: the words the program rests on — claimed, or proven by rx-declare's reading or rx-verify's record. The
   // summary is said where something is claimed (a program that rests on nothing claimed says nothing, as the note

@@ -30,6 +30,34 @@ Query's mutation callbacks in the shared declarations** (re-check 12, the cold s
   why a keyed layer over a query resets a local reorder, and the shape that keeps it; `guide/language.md` says a
   namespace import of JavaScript is refused; README no longer promises a note for a query's `data` read with no
   regions.
+**Re-check 12 and the cold start: answers in order, writes that never show, honest words** (06 AC-1l, AC-1c, AC-1d;
+04 R-io-5, R-io-6; 02 W-1a, C-3a; 09 MO-6d, MO-10i, MO-15a–c; 08 CN-3d)
+
+- **Changed (semantics):** an answer is written by the run that asked last (AC-1l, DV-32). Two runs of one action out
+  at once (a search per keystroke), or two runs of an effect's apply each handing a callback out: a write of a whole
+  source whose value is the run's own (what it awaited, its parameters, locals made from them) lands only if no later
+  run has written that source with its own value. A write that reads anything else lands as before (`n := n + 1`,
+  `xs := [...xs, r]`). Before this, both builds showed the older query's answer, with nothing said.
+- **New advice:** `UNSEEN_WRITE`, a declared action's write before an `await` that it writes again on every way to its
+  end (a `submitting` flag reset in `finally`): never shown. `ALIASED_STATE`, a source's list or record kept by itself in
+  another source and written along a path below it (an undo stack). `EFFECT_RELAY_TEAR` now also through an action of
+  the effect's block.
+- **Fixed:** STALE_OWN_READ tells computed keys apart where it can (a parameter plus a number, `i + 1`, or plus a
+  parameter whose type has no 0, `by: -1 | 1`), and says so where it cannot.
+- **Fixed:** the clock and chance (`new Date()`, `Date.now()`, `Math.random()`) are accepted where a `reads` call is,
+  made once (`source today := new Date()`); refused in a view, as before.
+- **Docs and messages:** `pure` is true of a call determined by its arguments, the host's locale and zone and
+  configuration set where the program starts (R-io-6): `import pure { format } from "date-fns"` is honest where the
+  program never reconfigures date-fns later. The messages that offer `pure` say so; the once-position hint says when
+  `reads` is true and that a configuring call (`i18next.init`) belongs in a JavaScript module imported for its effect.
+- **Fixed (development):** a `draft` the fn keeps and changes later, a `pure` fn that changes what its `ref` parameter
+  reads, and a lent copy a JS fn changes after the call are told (`FALSE_WORD [MO-10i]`, `[MO-15a]`, and the lend
+  guard's "kept what it was given"). Production is unchanged.
+- **Fixed (rx-tsc, editor):** a project whose vite.config builds for the client alone is checked as that build is
+  (`ASYNC_OUTSIDE_LOADING_BOUNDARY`); a default import's `import pure`/`import reads` is counted; a shared declaration
+  whose package makes state that waits gets the note the README promises.
+- **Tests:** `compiler/test/races.mjs` (AC-1l, both builds), `compiler/test/told.mjs` (both checkers and rx-tsc over the
+  reviews' shapes, with their fixes), words-dev +3, S-action-7.
 
 **The re-ask audit lets go of an unmounted part at once** (09 MO-15d)
 

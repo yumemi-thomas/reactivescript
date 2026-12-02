@@ -108,6 +108,29 @@ const PROBES = [
   ["reads-mutates", "a row's `reads` whose fn sorts what it was lent, in a source's first value: the lend guard's error names the word", app("sortR", `  source xs: number[] := [3, 1, 2]
   source len := sortR(peek(xs))
   <div class="out">{len} {xs.join(",")}</div>`), [], /sortR\(…\) changed what it was given.*sortR's row says `reads` \(the row of sortR in \.\/lib\.js\), which is false/, "3 3,1,2"],
+  // re-check 12 (2026-12-02): N12-5, a \`draft\` the fn keeps and changes in a timer; N12-4, a \`pure\` fn that sorts in place
+  // what its \`ref\` parameter reads; N12-2, a copy a JS fn was lent, kept and changed by its next call
+  ["draft-kept", "a `draft` parameter whose fn keeps the draft and changes it in a timer (re-check 12's p10)", { "move.js": "export const moveLater = (list, from, to) => { setTimeout(() => { const [x] = list.splice(from, 1); list.splice(to, 0, x) }, 30) }\n", "move.d.rx": "export fn moveLater<T>(draft list: T[], from: number, to: number): void\n", "main.rx": `import { moveLater } from "./move.js"
+import { createStore } from "solid-js"
+export default component App() {
+  [board, setBoard] = createStore({ columns: ["todo", "doing", "done"] })
+  <div class="out"><button class="b" onClick={() => { setBoard((d) => { moveLater(d.columns, 0, 2) }) }}>+</button>{board.columns.join(",")}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-10i\] `draft` on moveLater's 1st parameter is false: moveLater\(…\) kept the draft it was given and changed it after it returned/, "+todo,doing,done"],
+  ["ref-pure-sorts", "a `pure` row whose fn sorts in place what its `ref` parameter reads (re-check 12's p09)", { "sorted.js": "export const sortedBy = (list, cmp) => () => list().sort(cmp)\n", "sorted.d.rx": "export pure fn sortedBy<T>(ref list: T[], comparator: (a: T, b: T) => number): ref T[]\n", "main.rx": `import { sortedBy } from "./sorted.js"
+export default component App() {
+  source names := ["pear", "apple", "fig"]
+  sorted = sortedBy(names, (a, b) => a.localeCompare(b))
+  <div class="out"><button class="b" onClick={() => { names := [...names, "banana"] }}>+</button>{sorted.join(",")}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15a\] `pure` on sortedBy, which is false: it changed in place what its 1st parameter reads \(`ref`\)/, "+pear,apple,fig,banana"],
+  ["lent-kept", "a JS fn that keeps the copy it was lent and changes it on its next call (re-check 12's p17)", { "keep.js": "let kept = null\nexport const remember = (xs) => { kept = xs }\nexport const appendLater = (x) => { kept.push(x); return kept.length }\n", "main.rx": `import { remember, appendLater } from "./keep.js"
+export default component App() {
+  source items := ["a"]
+  source n := 0
+  <div class="out"><button class="r" onClick={() => { remember(items) }}>r</button><button class="p" onClick={() => { n := appendLater("b") }}>p</button>{items.join(",")} {n}</div>
+}
+` }, [".r", ".p"], /remember\(…\) kept what it was given — its 1st argument, a copy of the program's state — and it was changed after the call returned \(its length is 2 now\)/, "rpa 2"],
 ];
 // the same words where they are true, and a false `handler` where it harms nothing: nothing said in either build
 const TWINS = [

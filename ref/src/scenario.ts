@@ -5,7 +5,7 @@ import { Runtime, RuleError, CheckError } from "./runtime.ts";
 type Row = { instant: number; action: string; frame: string; effects: string[] };
 type Table = { title: string; program: string | null; rows: Row[] };
 type Rejected = { rule: string; program: string; handlers: string[]; warn: boolean; types?: boolean; spa?: boolean; whole?: boolean; hosts?: string[]; app?: boolean };   // app: checked as an app's program, not a conformance build's (CP-4c), an `-- app` line   // whole: checked as the whole program (E-5a), a `-- whole-program` line   // spa: checked as a client-only build (08 CN-3d), a `-- spa` line   // types: refused by the type layer (TY, types/run.ts)
-export type Divergence = { table: string; instant: number; frame: string; effects?: string[]; runner: "oracle" | "server" | "hydrated"; ruled?: true };   // effects: the effect log Solid gives at that instant, when it differs too   // what Solid 2.0 shows where the spec rules otherwise (the client's, or the server render's)
+export type Divergence = { table: string; instant: number; frame: string; effects?: string[]; runner: "oracle" | "solid" | "server" | "hydrated"; ruled?: true };   // "solid" (2026-12-02, DV-32): plain Solid's alone — the oracle's, where the compiled program follows the language and Solid does not   // effects: the effect log Solid gives at that instant, when it differs too   // what Solid 2.0 shows where the spec rules otherwise (the client's, or the server render's)
 export type Scenario = { name: string; program: string; tables: Table[]; rejected: Rejected[]; divergences: Divergence[];
   accepted: { program: string; whole: boolean; advice?: string; untyped?: boolean }[];   // untyped: TypeScript refuses it (a `-- untyped` line; types/run.ts); `-- accept: whole-program` blocks: programs the checker accepts only so (E-5a); `-- accept`: per module
   entry: string; modules: Map<string, string>;
@@ -130,7 +130,7 @@ export function parseScenario(name: string, md: string, baseDir = "."): Scenario
       none(); const ruled = s.title === "Hydration window"; const marks = rest.filter(l => /^\s*[-*] /.test(l));
       if (!marks.length) refuse(s.title, "no row (`- …`)");
       for (const l of marks) {
-        const m = /^- (?:(oracle|server|hydrated) )?"([^"]*)" instant (\d+): `([^`]*)`(?: effects `([^`]*)`)?/.exec(l);
+        const m = /^- (?:(oracle|solid|server|hydrated) )?"([^"]*)" instant (\d+): `([^`]*)`(?: effects `([^`]*)`)?/.exec(l);
         if (!m || ruled === !!m[1]) { refuse(s.title, `a row no runner reads: ${l}`); continue; }
         divergences.push({ runner: ruled ? "hydrated" : m[1] as Divergence["runner"], table: m[2], instant: Number(m[3]), frame: m[4], ...(m[5] !== undefined && !ruled ? { effects: m[5] === "—" || m[5] === "" ? [] : m[5].split(";").map(x => x.trim()) } : {}), ...(ruled ? { ruled: true as const } : {}) });
       }

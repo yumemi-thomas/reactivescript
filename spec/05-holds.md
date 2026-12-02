@@ -596,6 +596,14 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   now states F-3 and what still holds. Changed on the user's decision of
   2026-11-26: F-3 is Solid's deliberate rule, not a bug, so the language
   follows it (a Solid bug would have stayed a DV with a memo).
+- **DV-32 (an action's older answer, landing last, is dropped) — the
+  language's on purpose, 2026-12-02** (06 AC-1l). Solid's `action()` lands
+  each run's writes as its awaits settle, whatever order the runs started
+  in: two runs of a search, the older answering last, end on the older
+  answer. The language keeps the answer of the run that asked last, R-4's
+  rule for an equation applied to an action's own answer (S-action-7: the
+  oracle's frame at instant 4 is `answer to a:2`, the language's `answer to
+  ap:2`). Not a Solid bug, and not to be filed.
 - **DV-31 (an outer boundary keeps a rethrown failure after the inner one
   takes the next) — a Solid bug; open, 2026-11-28**
   (`ref/oracle/repros/dv31-rethrow-then-caught.mjs async own effect`, plain

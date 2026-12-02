@@ -3548,6 +3548,9 @@ pub struct Checker<'a> {
     closure_stack: IdSet,
     /// R-io-3f: every write of a source (its path, the value, the scope), and each action's parameters
     src_writes: IndexMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId, i64)>>,
+    /// re-check 12's N12-3: a source's list or record written into another source by itself (target, name, source, line,
+    /// place, whether it is a record), advised where the first is also written along a path (`aliased_state`)
+    aliased: Vec<(String, String, SId, Vec<String>, i64, Span)>,
     /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
     /// are handed the draft, the call's arguments): what `alias_links` reads for one object put under two paths
     store_calls: Vec<(SId, Vec<(usize, Vec<usize>)>, &'a [Expr], EId, i64)>,
@@ -4154,6 +4157,7 @@ impl<'a> Checker<'a> {
             closure_calls: Default::default(),
             closure_stack: Default::default(),
             src_writes: IndexMap::new(),
+            aliased: vec![],
             store_calls: vec![],
             links_memo: RefCell::new(None),
             ovs: RefCell::new(vec![]),
@@ -4529,6 +4533,7 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         self.effect_cycles();
+        self.aliased_state();
         // 07 CSS-2a
         for (line, msg, at) in style_scope(&p.decls, &p.lines) {
             self.set_line(line);
@@ -7544,6 +7549,25 @@ impl<'a> Checker<'a> {
     /// else makes: the second write is equal, and an equal write tells no reader (W-3). Such a write carries no loop and is
     /// no step of a cycle — `effect (text) { open := true }` beside `effect (open) { text := "" }` settles in two runs. Two
     /// constants written to one place by turns (`if ($0) { on := false } else { on := true }`) do not settle, and count.
+    /// Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, `ALIASED_STATE`,
+    /// advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack).
+    fn aliased_state(&mut self) {
+        for (t, n, k, path, line, at) in std::mem::take(&mut self.aliased) {
+            // a write below what is kept, along its path (`items[0] := …`, `doc.items[i] := …`): a write of it whole replaces it
+            let below = |w: &[PathSeg]| w.len() > path.len() && path.iter().zip(w).all(|(p, q)| matches!(q, PathSeg::Name(x) if x == p));
+            let Some((pl, rest)) = self.src_writes.get(&k).and_then(|ws| ws.iter().find(|w| below(w.0))).map(|w| (w.3, &w.0[path.len()..])) else { continue };
+            let list = matches!(rest[0], PathSeg::Expr(_));
+            let copy = match (rest.len(), list) {
+                (1, true) => format!("`[...{n}]`"),
+                (1, false) => format!("`{{ ...{n} }}`"),
+                (2, true) => format!("`{n}.map((r) => ({{ ...r }}))`"),
+                _ => "a copy as deep as that write goes".to_string(),
+            };
+            self.set_line(line);
+            self.at = at;
+            self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {n} itself, not a copy: {n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy} in place of `{n}`"));
+        }
+    }
     fn effect_cycles(&mut self) {
         let mut g = std::mem::take(&mut self.effect_graph);
         // C-3 (2026-11-30, R3-2): an apply's write that feeds its own compute half through a second name for the place
@@ -7747,6 +7771,30 @@ impl<'a> Checker<'a> {
         );
         self.advice.push(Diagnostic { code: "SNAPSHOT_IN_EFFECT".into(), rule: "EF-1".into(), line: self.line, msg, file: self.opts.file.clone(), at: self.place(self.at) });
     }
+    /// C-3a: a write of `t`, derived from `names`, the apply's own or an action's it calls (`via`).
+    #[allow(clippy::too_many_arguments)]
+    fn relay_tell(&mut self, st: &'a Stmt, t: SId, names: &IndexSet<String>, inputs: &'a [Expr], ins: &IndexSet<String>, locals: &HashSet<String>, via: &str) {
+                    let tn = self.syms[t].name.clone();
+                    let stale = names.iter().find(|n| !is_effect_param(n) && !locals.contains(*n) && !ins.contains(*n)).cloned();
+                    let fix = format!(
+                        "write the equation, `{tn} = …` (or `source {tn} = …`, ST-5, if it is also written by hand; `pre {tn}` for a value built on its last one), or write {tn} from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`"
+                    );
+                    let msg = match stale {
+                        Some(n) => format!(
+                            "the apply block writes {tn}{via} from {n}, which is not one of the effect's inputs: the block runs {}, so {tn} is computed from {n} as it was then and never follows it — {fix}",
+                            if inputs.is_empty() { "once, when the effect is declared (it has no inputs)" } else { "when its inputs change" }
+                        ),
+                        None => format!(
+                            "the apply block writes {tn}{via} from what the effect fired for ({}): state derived through an effect is one instant late — the frame in between shows the new value beside the old {tn}, and the server, which runs no apply block, never computes it — {fix}",
+                            names.iter().cloned().collect::<Vec<_>>().join(", ")
+                        ),
+                    };
+                    let n0 = self.advice.len();
+                    self.advise("EFFECT_RELAY_TEAR", "C-3a", msg);
+                    if self.advice.len() > n0 {
+                        self.relay_advice.push((st, self.advice[n0].line, self.advice[n0].msg.clone()));
+                    }
+    }
     #[allow(clippy::too_many_arguments)]
     fn relay_walk(&mut self, inputs: &'a [Expr], ins: &IndexSet<String>, own: &HashSet<SId>, ss: &'a [Stmt], env: EId, locals0: &HashSet<String>, derived0: &HashSet<String>, advised: &mut bool) {
         let (mut locals, mut derived) = (locals0.clone(), derived0.clone());
@@ -7791,28 +7839,47 @@ impl<'a> Checker<'a> {
                     if names.is_empty() {
                         continue;
                     }
-                    let tn = self.syms[t].name.clone();
-                    let stale = names.iter().find(|n| !is_effect_param(n) && !locals.contains(*n) && !ins.contains(*n)).cloned();
-                    let fix = format!(
-                        "write the equation, `{tn} = …` (or `source {tn} = …`, ST-5, if it is also written by hand; `pre {tn}` for a value built on its last one), or write {tn} from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`"
-                    );
-                    let msg = match stale {
-                        Some(n) => format!(
-                            "the apply block writes {tn} from {n}, which is not one of the effect's inputs: the block runs {}, so {tn} is computed from {n} as it was then and never follows it — {fix}",
-                            if inputs.is_empty() { "once, when the effect is declared (it has no inputs)" } else { "when its inputs change" }
-                        ),
-                        None => format!(
-                            "the apply block writes {tn} from what the effect fired for ({}): state derived through an effect is one instant late — the frame in between shows the new value beside the old {tn}, and the server, which runs no apply block, never computes it — {fix}",
-                            names.iter().cloned().collect::<Vec<_>>().join(", ")
-                        ),
-                    };
-                    let n0 = self.advice.len();
-                    self.advise("EFFECT_RELAY_TEAR", "C-3a", msg);
-                    if self.advice.len() > n0 {
-                        self.relay_advice.push((st, self.advice[n0].line, self.advice[n0].msg.clone()));
+                    self.relay_tell(st, t, &names, inputs, ins, &locals, "");
+                }
+                StmtKind::Expr(e) | StmtKind::Throw(e) => {
+                    self.relay_snapshot(e, inputs, ins, env, &locals, advised);
+                    // re-check 12's N12-6 (2026-12-02): an action of the block called from the apply, which writes a source
+                    // beside it from what it is given and awaits nothing, writes it for the apply (`setTotal($0 * 10)`)
+                    let ExprKind::Call { f, args, .. } = &e.k else { continue };
+                    let ExprKind::Id(fname) = &f.k else { continue };
+                    if locals.contains(fname) {
+                        continue;
+                    }
+                    let Some(c) = self.lookup(env, fname) else { continue };
+                    let (Some(Decl::Action { params, body: abody, .. }), Some(denv)) = (self.syms[c].action_decl, self.syms[c].decl_env) else { continue };
+                    if denv != env || abody.iter().any(|w| crate::ast::has_await(crate::ast::Node::S(w))) {
+                        continue;
+                    }
+                    for w in abody {
+                        let StmtKind::Write { target, e: we } = &w.k else { continue };
+                        if target.is_ctx() || !target.path.is_empty() || params.contains(&target.name) {
+                            continue;
+                        }
+                        let Some(t) = self.lookup(env, &target.name) else { continue };
+                        if self.syms[t].kind != SymKind::Source || self.syms[t].region != self.reg(env) || own.contains(&t) {
+                            continue;
+                        }
+                        let mut ns: IndexSet<String> = IndexSet::new();
+                        free_names(we, &HashSet::new(), &mut ns);
+                        if ns.is_empty() || !ns.iter().all(|n| params.contains(n)) {
+                            continue;
+                        }
+                        let mut names: IndexSet<String> = IndexSet::new();
+                        for n in &ns {
+                            if let Some(x) = params.iter().position(|p| p == n).and_then(|i| args.get(i)) {
+                                names.extend(self.relay_from(x, Some(t), env, &locals, &derived));
+                            }
+                        }
+                        if !names.is_empty() {
+                            self.relay_tell(st, t, &names, inputs, ins, &locals, &format!(" (through {fname}(…), an action that writes it from what it is given)"));
+                        }
                     }
                 }
-                StmtKind::Expr(e) | StmtKind::Throw(e) => self.relay_snapshot(e, inputs, ins, env, &locals, advised),
                 StmtKind::Return(e) => {
                     if let Some(e) = e {
                         self.relay_snapshot(e, inputs, ins, env, &locals, advised);
@@ -9893,7 +9960,7 @@ impl<'a> Checker<'a> {
                 // (2026-11-30, the third review's R3-5: `import pure` was the one word offered, and for a form or a store made
                 // here it gives up INSTANTIATION_NOT_BOUND)
                 Some(_) => format!(" — its declaration is a draft generated from {g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/{g}.d.rx, `extend {kind} {name} instantiates` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, {at_import}, or over the draft, `extend pure {kind} {name}`, which gives that check up (MO-8l, MO-8y)"),
-                None => format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, say so at the import, {at_import}, or over the draft, in rx-types/{g}.d.rx, `extend pure {kind} {name}` (MO-8l, MO-8y)"),
+                None => format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, and what it answers depends only on what it is given and on what does not change while the page is open (the host's locale and time zone, configuration set where the program starts; not the clock), say so at the import, {at_import}, or over the draft, in rx-types/{g}.d.rx, `extend pure {kind} {name}` (MO-8l, MO-8y)"),
             };
         }
         // N7-3 (2026-12-02, the seventh review's b11): `import pure` alone reads every answer as a value; the row says what a
@@ -10030,7 +10097,7 @@ impl<'a> Checker<'a> {
         let (o_name, o_alias) = (name.split('.').next().unwrap_or(""), alias.split('.').next().unwrap_or(""));
         let f = serde_json::to_string(from).unwrap_or_default();
         let imp = if o_name == "default" { format!("import reads {o_alias} from {f}") } else if o_name == o_alias { format!("import reads {{ {o_name} }} from {f}") } else { format!("import reads {{ {o_name} as {o_alias} }} from {f}") };
-        format!(". It is called once here (R-io-5): one that writes nothing and reads what may change (the clock, a stored value) needs no more than `{imp}`")
+        format!(". It is called once here (R-io-5): if calling it writes nothing that was there before — it only reads what may change (the clock, a stored value), or only makes new state of its own (a client, a cache: nothing it registers, starts or configures) — no more than `{imp}` is true. If it writes what was there (a library configured: `init`, `use`, `set…`; something started), no word of a row says so truthfully: make the call in a JavaScript module of your own, imported for its effect where the program starts (`import \"./setup.js\"`, 07 §1a), or from a handler")
     }
     /// MO-15f: IO_IN_REACTIVE (IO_IN_FN in a fn) for a `reads` call where its answer is kept — why it is not `pure`, where it
     /// would be honest, and the word that says otherwise, where it goes. The reference's `readsRefusal`.
@@ -10052,7 +10119,7 @@ impl<'a> Checker<'a> {
         } else {
             "its declaration says so".to_string()
         };
-        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {alias}(…)`, written again from a handler where it should change), awaited (`{v} = await {alias}(…)`), or in a handler.{claimed} Where what it reads cannot change for what this program gives it, {fix}");
+        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {alias}(…)`, written again from a handler where it should change), awaited (`{v} = await {alias}(…)`), or in a handler.{claimed} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — `pure` is true (configuration changed later goes in as an argument, `f(x, {{ locale }})`; the clock, chance and storage change by themselves and are never `pure`, R-io-6): {fix}");
         if ctx.in_fn {
             self.err("IO_IN_FN", "R-io-5", format!("{call}(…) writes nothing, but reads what may change ({why}); a fn is computed again only when what it is given changes, so nothing would ask it again — {place}"));
         } else {
@@ -11381,14 +11448,17 @@ impl<'a> Checker<'a> {
     /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
     /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
     fn builtin_use(&mut self, e: &'a Expr, env: EId, ctx: Ctx) -> bool {
+        // cold start's U3 (2026-12-02): the clock and chance only read, as a `reads` call does, and are honest where a `reads`
+        // call is, made once (R-io-5): `source today := new Date()`, a constant of the module's top level
+        let quiet = |w: &str| matches!(w, "new Date()" | "Date()" | "Date.now" | "Math.random");
         let io = |c: &mut Self, what: String| {
-            if ctx.imperative {
+            if ctx.imperative || (quiet(&what) && c.asked_once(e.id(), ctx)) {
                 return;
             }
             if ctx.in_fn {
                 c.err("IO_IN_FN", "R-io-2", format!("{what} is io ({IO_WHY}); a fn is pure by definition"));
             } else {
-                c.err("IO_IN_REACTIVE", "IO-2", format!("{what} is io ({IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source"));
+                c.err("IO_IN_REACTIVE", "IO-2", format!("{what} is io ({IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source{}", if quiet(&what) { format!(". Read once, as a source's first value (`source t := {}`, written again from a handler where it should change) or a constant of the module's top level, it is honest: nothing waits for it to change (R-io-5)", if what == "Date.now" || what == "Math.random" { format!("{what}()") } else { what.clone() }) } else { String::new() }));
             }
         };
         match &e.k {
@@ -12160,8 +12230,9 @@ impl<'a> Checker<'a> {
                     let v = f.via.clone().unwrap_or_default();
                     self.err("STALE_CAPTURE", "AC-1g", format!("{n} := … after an `await` writes {v}, which is not the server's: {n} is the server's answer, and after the `await` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (`{n} := rs => …`, finding rows there by id). A row passed in, or read from a source before the `await` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (`refresh`)"))
                 }
+                Code::HeldWrite if f.via.as_deref() == Some("declared") => self.advise("UNSEEN_WRITE", "AC-1c", format!("{n} := … comes before an `await` in an action, whose writes land together when its body ends (AC-1), and the action writes {n} again after the `await` on every way to its end (after the `await`, or in a `finally`): the screen never shows this value. To show it while the work runs, write it in its own instant, `onFlush(() => {{ {n} := … }})` (EF-8); for a flag that is true while the action runs, drop the source and read `pending? x` of a source the action `affects` (`affects x`, AC-5)")),
                 Code::HeldWrite => self.err("HELD_WRITE", "AC-1c", format!("{n} := … comes before an `await` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, `guess {n} := …` (a source with a question, ST-5c); for a reset that lands now, `onFlush(() => {{ {n} := … }})` (EF-8); to hold it on purpose, declare the action (`action name() {{ … }}`); or write it after the `await`")),
-                Code::StaleOwnRead => self.err("STALE_OWN_READ", "AC-1d", format!("{} is read after this change wrote {}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (`let v = …; {n} := v`) and read that, or write functionally (`{n} := v => …`, W-6)", match &f.at { Some(a) => format!("{a} is computed from {n}, and it"), None => n.clone() }, if f.at.is_some() { n.as_str() } else { "it" })),
+                Code::StaleOwnRead => self.err("STALE_OWN_READ", "AC-1d", format!("{} is read after this change wrote {}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (`let v = …; {n} := v`) and read that, or write functionally (`{n} := v => …`, W-6){}", match &f.at { Some(a) => format!("{a} is computed from {n}, and it"), None => n.clone() }, if f.at.is_some() { n.as_str() } else { "it" }, if f.via.as_deref() == Some("key") { " (a computed key is told apart from one this change wrote only where it is a parameter plus a number, `i + 1`, or plus a parameter whose type has no 0, `by: -1 | 1`)" } else { "" })),
                 Code::StaleNextRead => {
                     let held = match &f.via {
                         Some(v) => format!("this run calls {v}, so its writes join that action's change"),
@@ -12417,6 +12488,26 @@ impl<'a> Checker<'a> {
                         // R-io-3f
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {
                             self.src_writes.entry(t).or_default().push((&target.path[..], e, env, self.line));
+                            // re-check 12's N12-3: a list or a record of the state kept in another source, by itself
+                            let xs: Vec<&Expr> = match &e.k {
+                                ExprKind::Arr(items) if op == "write" => items.iter().collect(),
+                                ExprKind::Rec(fs) if op == "write" => fs.iter().filter_map(|f| if let Field::Kv { v, .. } = f { Some(v) } else { None }).collect(),
+                                _ => vec![],
+                            };
+                            for x in xs.into_iter().filter(|_| self.syms[t].imported.is_none()) {
+                                let (mut path, mut r) = (vec![], x);
+                                while let ExprKind::Member { o, p, .. } = &r.k {
+                                    path.insert(0, p.clone());
+                                    r = o;
+                                }
+                                let ExprKind::Id(n) = &r.k else { continue };
+                                let Some(k) = self.lookup(env, n) else { continue };
+                                if self.syms[k].kind != SymKind::Source || k == t || self.syms[k].imported.is_some() {
+                                    continue;
+                                }
+                                let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
+                                self.aliased.push((target.name.clone(), shown, k, path, self.line, self.at));
+                            }
                         }
                         // R-11: an action holds its writes until its body returns
                         if ctx.in_action && op == "write" {

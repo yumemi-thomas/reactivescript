@@ -75,7 +75,9 @@ export default component App() {
   what Solid 2.0 shows where the spec rules otherwise; `- server "<table>"
   instant N: …` what Solid's server render shows (10, `ref/ssr/`);
   `- hydrated "<table>" instant N: …` what Solid's client shows once it has
-  taken a served page over (the hydrated run stops there).
+  taken a served page over (the hydrated run stops there); `- solid
+  "<table>" instant N: …` what plain Solid alone shows, where the compiled
+  program follows the language and the oracle's Solid does not (DV-32).
 - `## Hydration window` (10 SV-3b): `- "<table>" instant N: \`frame\` — why`,
   the ruled frame of a client that took the page over while a server
   answer was still out (the node does not follow its inputs until that

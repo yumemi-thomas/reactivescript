@@ -12,7 +12,7 @@ import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
 import { inferredAction } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
-import { unwrapServer, litKey, show } from "../src/check.ts";
+import { unwrapServer, litKey, show, freeNames } from "../src/check.ts";
 import { scopeFacts } from "../src/scope.ts";
 /** MO-10i (2026-12-01, the sixth review's N6-2): a list's own methods that call a function they are given with the list's
  *  rows (JavaScript's closed list): a JavaScript function given there is lent the rows (`__rt.lendEach`). */
@@ -52,6 +52,9 @@ function rowWords(decls: JsDecl[] | undefined, name: string, importPure: boolean
     if (fields.includes(EVERY_FIELD)) out.push(`handler:${i}.${EVERY_FIELD}${fields.filter(f => f.startsWith("!")).join("")}`);
   });
   for (const [i, f] of listens) out.push(f === null ? `listener:${i}` : `listener:${i}.${f}`);
+  // (re-check 12's N12-5, N12-4: a \`draft\` parameter, watched after the call; a \`ref\` parameter of a \`pure\` claim, read-only)
+  for (const i of r.draftArgs ?? []) out.push(`draft:${i}`);
+  if (r.pure || importPure) (r.refs ?? []).forEach((x, i) => { if (x) out.push(`ref:${i}`); });
   return out.length ? out.join(" ") : undefined;
 }
 /** Honest words, part A: a list's methods that answer a new list (ECMAScript's), whatever the list holds. */
@@ -68,7 +71,7 @@ function writtenAgain(ss: Stmt[], name: string): boolean {
   };
   return ss.some(go);
 }
-type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; /** N7-3 */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean; /** N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`jsOrigin`), until it is written again */ jsInit?: boolean; /** N6-2: a JS import its declaration says is no function */ notFn?: boolean; /** honest words, part A (2026-12-01): a `let` local the handler made to be filled (`ownContainer`) that nothing writes again: lent as itself ("o") */ ownInit?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+type Bind = { kind: Kind; js: string; given?: Given; viewCtx?: boolean; shows?: Map<string, boolean>; plain?: boolean; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; /** N7-3 */ fieldDrafts?: [number, string, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[]; /** E-9b: a name of a fn's body that stands where it is read, or is read through the call's names */ sub?: Expr; shared?: number; /** R-11a: its own expression, where it is an equation or a source with a question: what reads it reads ahead if it does */ of?: Expr; ofEnv?: Env; /** N5-1: a keyed equation (a store) */ keyed?: boolean; /** N6-2 (2026-12-01): a `let` local whose value where it was declared is JavaScript's (`jsOrigin`), until it is written again */ jsInit?: boolean; /** N6-2: a JS import its declaration says is no function */ notFn?: boolean; /** honest words, part A (2026-12-01): a `let` local the handler made to be filled (`ownContainer`) that nothing writes again: lent as itself ("o") */ ownInit?: boolean; /** AC-1l: an answer, written over a whole source by `__rt.over` */ answer?: boolean };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
 
 /** RG-4c: a view given to an .rx component, a function of one parameter. */
 const viewParam = (v: { params: string[] }) => v.params.map(mg).join(", ") || "__s";
@@ -385,7 +388,7 @@ class Gen {
     for (const d of decls) if (d.k === "component") out.push(this.component(d, env, ind));
     for (const d of decls) if (d.k === "action") out.push(d.ret !== undefined
       ? `${pad}const ${mg(d.name)} = __rt.now(function (${d.params.map(mg).join(", ")}) {\n${this.stmts(d.body, this.params(env, d.params), { imp: true }, ind + 1)}\n${pad}});${this.reg(d.name, `{ value: ${mg(d.name)} }`, pad)}`   // AC-1i: answers at the call
-      : `${pad}const ${mg(d.name)} = __rt.action(function* (${d.params.map(mg).join(", ")}) {\n${this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, ind + 1)}\n${pad}});${this.reg(d.name, `{ value: ${mg(d.name)} }`, pad)}`);
+      : `${pad}const ${mg(d.name)} = __rt.action(function* (${d.params.map(mg).join(", ")}) {\n${this.stmts(d.body, this.answers(this.params(env, d.params), d.params), { imp: true, gen: true }, ind + 1)}\n${pad}});${this.reg(d.name, `{ value: ${mg(d.name)} }`, pad)}`);
     for (const d of decls) if (d.k === "eq" && unwrapServer(d.e)) { const f = this.serverWrapped(d.name, d.e); out.push(`${pad}const ${mg(d.name)} = __rt.serverWrap(${J(d.name)}, ${f});   // 12 SF-1d: a wrapped server fn, at module level: the function its wrapper answered`); }
     for (const d of decls) if (d.k === "server") { const f = this.serverHoist(d); out.push(`${pad}const ${mg(d.name)} = __rt.serverRef(${J(d.name)}, ${f});   // 12 SF-7a: the call site's (question or request); the function is module-level`); }
     // values in dependency order (E-7: equations are unordered in the source; C-1 makes this a DAG)
@@ -419,6 +422,10 @@ class Gen {
     return out.join("\n");
   }
   private above = new Map<object, string>(); private upSeq = 0;   // RG-7b: a `use` written in its own provision, and the name of what is above it
+  /** AC-1l: an answer (a \`let\` of an \`await\`, a callback's parameter in an effect's apply), a field of one, or an \`await\`. */
+  private answerOf(e: Expr, env: Env): boolean { const ns = new Set<string>(); freeNames(e, new Set(), ns); return e.k === "await" || (e.k !== "fn" && ns.size > 0 && [...ns].every(n => !!env.lookup(n)?.answer)); }   // (not a functional write: it reads the source, W-6)
+  /** AC-1l: an action's parameters are its run's own values. */
+  private answers(e: Env, ps: string[]): Env { for (const p of ps) e.vars.get(p)!.answer = true; return e; }
   private params(env: Env, ps: string[]) { const e = new Env(env); for (const p of ps) e.vars.set(p, { kind: "val", js: mg(p) }); return e; }
 
   private value(d: Decl, env: Env, ind: number): string {
@@ -997,6 +1004,7 @@ class Gen {
         return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
       case "fn": {
         const inner = this.params(env, e.params); let ps = e.params.map(mg).join(", ");
+        if (ctx.effect) for (const p of e.params) inner.vars.get(p)!.answer = true;   // AC-1l: what a callback an apply hands out is called with
         // H-10: what a `ref` closure reads is a snapshot, a prop as a source is — it is called while the view is made, where Solid's development build reports a read nothing tracks
         const once = ctx.ref ? `(${ps}) => __rt.untrack(` : ""; if (once) ps = ""; const end = once && ")";
         { const ds = this.draftClosures.get(e); if (ds) { for (const j of ds) { const p = e.params[j]; if (p !== undefined) inner.vars.set(p, { kind: "val", js: mg(p), draft: true }); } this.raw.add(e.body); } }   // MO-10i: the parameters a library hands its draft; what the callback gives back is the library's
@@ -1050,11 +1058,11 @@ class Gen {
         const h = new Env(env); if (c.name) h.vars.set(c.name, { kind: "val", js: mg(c.name) });
         const ev = c.name ? mg(c.name) : "__e";
         out.push(`${v ? `${pad}let ${v};\n` : ""}${pad}try {\n${set(e(c.e))}\n${pad}} catch (${ev}) {\n${pad}  if (!__rt.isA(${ev}, ${this.classes(c.classes, env)})) throw ${ev};\n${set(this.expr(c.alt, h, { ...ctx, tail: false }))}\n${pad}}`);
-        if (v) env.vars.set(s.name, { kind: "val", js: v, letLocal: true });
+        if (v) env.vars.set(s.name, { kind: "val", js: v, letLocal: true, answer: true });
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;
@@ -1063,7 +1071,7 @@ class Gen {
           const keys = `[${s.target.path.map(p => typeof p === "string" ? J(p) : e(p)).join(", ")}]`;
           if (s.k === "write" && s.target.path.length && !s.target.ctx && env.lookup(s.target.name)?.draft) this.raw.add(s.e);   // MO-10i: a value written to a path of a draft goes straight back to the library
           const v = e(s.e);
-          if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.lookup(s.target.name)?.letLocal) { delete env.lookup(s.target.name)!.jsInit; out.push(`${pad}${env.lookup(s.target.name)!.js} = ${v};`); break; }   // W-1c: a local written again
+          if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.lookup(s.target.name)?.letLocal) { delete env.lookup(s.target.name)!.jsInit; delete env.lookup(s.target.name)!.answer; out.push(`${pad}${env.lookup(s.target.name)!.js} = ${v};`); break; }   // W-1c: a local written again
           if (ctx.dyn && !s.target.ctx && !env.lookup(s.target.name)) { out.push(`${pad}__rt.dset(${J(s.target.name)}, ${keys}, ${v}, ${s.k === "optimistic"});`); break; }
           { const b = s.target.ctx || s.k !== "write" || !s.target.path.length ? undefined : env.lookup(s.target.name);   // MO-10i: a library's draft, written along its path
             if (b && b.kind === "val" && !b.w) {
@@ -1074,7 +1082,8 @@ class Gen {
           let w: string;
           if (s.target.ctx) w = `__rt.use(${this.ref(s.target.name, env, { imp: false, dyn: ctx.dyn })}, __o).w`;
           else { const b = env.lookup(s.target.name); if (!b?.w) throw new CompileError(`W-1: ${s.target.name} is not a source`); w = b.w; }
-          out.push(`${pad}${s.k === "optimistic" ? `${w}.guess(${v}${s.target.path.length ? `, ${keys}` : ""})` : s.target.path.length ? `${w}.path(${keys}, ${v})` : `${w}.set(${v})`};`);
+          const over = (ctx.gen || ctx.effect) && !s.target.ctx && this.answerOf(s.e, env);   // AC-1l: the later run's answer stands
+          out.push(`${pad}${s.k === "optimistic" ? `${w}.guess(${v}${s.target.path.length ? `, ${keys}` : ""})` : s.target.path.length ? `${w}.path(${keys}, ${v})` : over ? `__rt.over(${w}, ${v}${ctx.gen ? "" : ", $p"})` : `${w}.set(${v})`};`);
           break;
         }
         case "refresh": { const b = env.lookup(s.name); out.push(`${pad}__rt.refresh(${J(s.name)}, ${b ? b.js : `__rt.lookup(${J(s.name)}).get`});`); break; }

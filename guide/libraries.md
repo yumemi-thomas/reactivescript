@@ -14,8 +14,8 @@ away:
 
 | The call… | Write | Example |
 | --- | --- | --- |
-| only computes from its arguments (a schema, a parser, a formatter with fixed options) | `import pure { f } from "lib"` | valibot's builders, `marked.parse` |
-| reads the clock, storage, the locale or a setting, and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"` | `loadNotes()`, `now()` |
+| computes from its arguments and from what does not change while the page is open — the host's locale and time zone, configuration set where the program starts (a schema, a parser, a formatter) | `import pure { f } from "lib"` | valibot's builders, `marked.parse`, date-fns `format` |
+| reads what changes by itself — the clock, storage, chance — and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"` | `loadNotes()`, `now()` |
 | makes state, a cache, a listener or a client that lives as long as where you call it | `instantiates` on its row: `extend fn f instantiates` (`extend class C instantiates` for `new C(…)`) | `createForm()`, a primitive |
 | calls your callback later (after a promise, on an event) | `handler` on that parameter or field: `extend fn f(options: { onDone: handler })` | `useMutation`'s `onSuccess` (shipped in `@rx-types/tanstack__solid-query`) |
 | changes the array you pass, in place | `draft` on that parameter: `export fn moveItem(draft list: T[], …)` | `arrayMove(list, …)` |
@@ -36,12 +36,13 @@ in a handler, an action or an effect's apply, and keep what it answers in a sour
    when it turns out false (`FALSE_WORD`, and for `pure` the re-ask audit, MO-15d). Production checks nothing.
 
 Don't write a word only because an error went away. A formatter that reads the host's time zone or locale (date-fns
-`format`, `toLocaleString`) is `reads`, not `pure`, and `reads` is refused in a view because the text would never
-update. If the zone and the locale do not change while the page is open (the usual case), `import pure { format } from
-"date-fns"` is a claim you can make knowingly: the development build re-asks a claimed `pure` and tells you if an answer
-goes stale.
-<!-- TODO(round A, 2026-12-02): the `reads`/date-format design is being changed in parallel; when it lands, replace the
-paragraph above with the spelling it accepts for a formatted date in a view. -->
+`format`, `toLocaleString`) is `pure` in a program that never changes them while the page is open (spec/04 R-io-6): the
+zone and the locale change only by the system's settings, which a page does not follow, and configuration set where
+the program starts (`setDefaultOptions` at the top level) is the same. So `import pure { format } from "date-fns"` is
+true there, and a formatted date in a view is written so. Where the program changes the configuration later (a
+language switch), give it as an argument, `format(d, "PP", { locale })` with `locale` a source: the call then follows
+it. The clock is different: it changes by itself, so a call that reads it is `reads`, refused in a view, where the text
+would never tick. The development build re-asks a claimed `pure` and tells you if an answer goes stale.
 
 Words a library's author writes, not you: `ref`, `uses(c)`/`provides(c)`, `renders(H)`, `nests(…)`, `rejects(E)`,
 `pending fails(E)`. The shared declarations carry them for the router and the query client; you need them only to
@@ -195,6 +196,14 @@ read your record, convert your number, call your callback, never change them. Wh
 rx-declare <package> --why` says why, with the file and the line: `format: pure not proven — … it calls
 .getTimezoneOffset(), whose answer is the host's (its zone, its locale) [date-fns/_lib/format/formatters.js:724]`.
 
+That is what the code proves, not what `pure` asks. `pure` says the answer depends only on what you give it and on what
+does not change while the page is open (04 R-io-6): the host's locale and time zone, and configuration your program sets
+where it starts, if ever. So `import pure { format } from "date-fns"` is true in a program that never calls
+`setDefaultOptions` later: the zone does not change under a page (a reload follows it). Where your program changes the
+configuration later (a language switch), give it as an argument instead, `format(d, "PP", { locale })` with `locale` a
+source: the call is then determined by what it is given. The clock, chance and storage change by themselves, and are
+never `pure`: that is `reads`, below.
+
 A call that writes nothing but reads what may change — the clock, a stored value, the host's locale, a setting —
 is `reads` (09 MO-15f): `export reads fn loadWizard(): Wizard`, or `import reads { loadWizard } from "./session.js"`.
 It is right where the call is made once, and nothing keeps its answer waiting for it to change: at the module's top
@@ -206,17 +215,18 @@ loadWizard(…) writes nothing, but reads what may change (rx-declare read its c
 (storage) at session.js:5), and is called where its answer is kept: … what it shows never updates.
 ```
 
-The clock itself, `source today := new Date()`, is refused as a source's first value; read it through a `reads` import,
-`import reads { now } from "./clock.js"` over `export const now = () => new Date()`, or write the source from an effect.
-<!-- TODO(round A, 2026-12-02): the cold start's U3 asks for the clock to be accepted where a `reads` call is, or for the
-IO_IN_REACTIVE message to say the sentence above; it is part of the `reads` design round A is changing. -->
+The clock itself reads as a `reads` call does (spec/04 R-io-5): `source today := new Date()`, `Date.now()`,
+`Math.random()` are accepted where a call is made once — a source's first value, the module's top level — and refused
+in a view or an equation, where the value would never change.
 
 Keep the answer in a source and write it again where it should change (a handler, a timer's callback), or, if what it
 reads really cannot change for the arguments you give it, say `pure` where the declaration is written. A draft writes
 `reads` where the code shows the call is quiet and not `pure`, with the reason on the line above the row
 (`//@ reads: …`); `import pure` over such a row is not believed where the answer would be kept. A call that writes —
-`marked.use(…)`, `Decimal.set(…)`, `setDefaultOptions(…)` — is neither: it is io, and at the top level it needs the
-`import pure` you write for the package's readers, a claim a development build watches (MO-15d).
+`marked.use(…)`, `Decimal.set(…)`, `setDefaultOptions(…)`, `i18next.init(…)` — is neither, and no word says it truly:
+configure the library where the program starts, in a JavaScript module of your own imported for its effect (`import
+"./setup.js"`, with `i18next.init(…)` in setup.js), or from a handler. A call made once that only makes new state of its
+own (`new QueryClient()`: a cache, nothing it registers or starts) is quiet, and `reads` is true of it.
 
 A draft says only what types show:
 

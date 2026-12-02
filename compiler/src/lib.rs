@@ -19,6 +19,7 @@ pub mod emit;
 pub mod extends;
 pub mod infer;
 pub mod js;
+pub mod keys;
 pub mod json;
 pub mod lex;
 pub mod mapper;

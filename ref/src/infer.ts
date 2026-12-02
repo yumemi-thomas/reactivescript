@@ -171,18 +171,60 @@ export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: strin
 type Path = string[];                                                   // keys from the source; "*" a computed key
 type Dep = { k: string; path: Path; epoch: number; thru?: string };     // AC-1e: a source read, and the awaits passed when it was read; thru: the equation it was read through
 // taint: the source reads each local's value was computed from; epoch: the awaits passed on this path (the most, after a merge)
-type State = { written: Map<string, Path[]>; held: Map<string, [number, number] | undefined>; dead: boolean; taint: Map<string, Dep[]>; epoch: number };
-const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Map(s.held), dead: s.dead, taint: new Map([...s.taint].map(([k, v]) => [k, [...v]])), epoch: s.epoch });
+// last (AC-1c, 2026-12-02): by source, the whole writes that may be its last on this path (a declared action's unseen write)
+type State = { written: Map<string, Path[]>; held: Map<string, [number, number] | undefined>; dead: boolean; taint: Map<string, Dep[]>; epoch: number; last: Map<string, Set<Stmt>> };
+const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Map(s.held), dead: s.dead, taint: new Map([...s.taint].map(([k, v]) => [k, [...v]])), epoch: s.epoch, last: new Map([...s.last].map(([k, v]) => [k, new Set(v)])) });
 const merge = (...ss: State[]): State => {
   const live = ss.filter(s => !s.dead); if (!live.length) return { ...clone(ss[0]), dead: true };
-  const out: State = { written: new Map(), held: new Map(), dead: false, taint: new Map(), epoch: 0 };
+  const out: State = { written: new Map(), held: new Map(), dead: false, taint: new Map(), epoch: 0, last: new Map() };
   for (const s of live) {
+    for (const [k, v] of s.last) out.last.set(k, new Set([...(out.last.get(k) ?? []), ...v]));
     for (const [k, v] of s.written) out.written.set(k, [...(out.written.get(k) ?? []), ...v]); s.held.forEach((sp, h) => { if (!out.held.has(h)) out.held.set(h, sp); });
     for (const [k, v] of s.taint) out.taint.set(k, [...(out.taint.get(k) ?? []), ...v]); out.epoch = Math.max(out.epoch, s.epoch);
   }
   return out;
 };
-const overlaps = (a: Path, b: Path): boolean => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i] && a[i] !== "*" && b[i] !== "*") return false; return true; };
+/** Two keys that may be the same place: equal, either computed and not told apart (\`indexKey\`), or a computed key and a
+ *  name (\`xs[0]\` is \`xs["0"]\`). */
+const samePlace = (x: string, y: string): boolean => {
+  if (x === y || x === "*" || y === "*") return true;
+  const sa = x.startsWith("\u0001"), sb = y.startsWith("\u0001"); if (!sa && !sb) return false; if (sa !== sb) return true;
+  const a = x.slice(1), b = y.slice(1);
+  if (a.startsWith("#") && b.startsWith("#")) return false;
+  if (a.startsWith("#") || b.startsWith("#")) return true;
+  const [p, i] = [a.slice(0, a.lastIndexOf("+")), a.slice(a.lastIndexOf("+") + 1)], [q, j] = [b.slice(0, b.lastIndexOf("+")), b.slice(b.lastIndexOf("+") + 1)];
+  if (p !== q) return true;
+  return (i === "nz") === (j === "nz") && i === "nz" || (i === "nz") !== (j === "nz") && i !== "0" && j !== "0";
+};
+const overlaps = (a: Path, b: Path): boolean => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (!samePlace(a[i], b[i])) return false; return true; };
+const litKey = (i: Expr): string => i.k === "lit" && typeof i.v === "string" ? i.v : "*";
+/** AC-1d (2026-12-02, C2-2): a computed key the run can tell apart from another — an integer, or a parameter nothing in the
+ *  run declares again or writes, plus an integer (\`col\`, \`i + 1\`) or plus a parameter typed without 0 (\`by: -1 | 1\`). */
+const indexKey = (e: Expr, fixed: Set<string>, nonzero: Set<string>): string => {
+  const int = (e: Expr): number | null => e.k === "lit" && typeof e.v === "number" && Number.isInteger(e.v) && Math.abs(e.v) < 1e15 ? e.v : null;
+  if (e.k === "lit" && typeof e.v === "number") { const n = int(e); return n === null ? "*" : `\u0001#${n}`; }
+  if (e.k === "id" && fixed.has(e.name)) return `\u0001${e.name}+0`;
+  if (e.k === "bin" && (e.op === "+" || e.op === "-") && e.l.k === "id" && fixed.has(e.l.name)) {
+    const k = int(e.r); if (k !== null) return `\u0001${e.l.name}+${e.op === "-" ? -k : k}`;
+    if (e.r.k === "id" && fixed.has(e.r.name) && nonzero.has(e.r.name)) return `\u0001${e.l.name}+nz`;
+    return "*";
+  }
+  return litKey(e);
+};
+/** The names a run declares (a \`let\`, a loop's, a closure's or a \`catch\`'s) or writes, anywhere in it. */
+const rebound = (v: unknown, out = new Set<string>()): Set<string> => {
+  if (Array.isArray(v)) { v.forEach(x => rebound(x, out)); return out; }
+  if (!v || typeof v !== "object") return out;
+  const o = v as Record<string, unknown>;
+  if ((o.k === "let" || o.k === "for") && typeof o.name === "string") out.add(o.name);
+  if ((o.k === "write" || o.k === "optimistic") && o.target) out.add((o.target as { name: string }).name);
+  if (o.k === "try" && typeof o.catchName === "string") out.add(o.catchName);
+  if (o.k === "catch" && typeof o.name === "string") out.add(o.name);
+  if (o.k === "fn" && Array.isArray(o.params)) (o.params as string[]).forEach(p => out.add(p));
+  for (const x of Object.values(o)) if (x && typeof x === "object") rebound(x, out);
+  return out;
+};
+const nonzeroType = (t?: string): boolean => !!t && t.split("|").every(m => /^\s*-?\d+\s*$/.test(m) && Number(m) !== 0);
 
 /** AC-1c…AC-1e and AC-1g over one imperative run. `action`: the body is one change across its awaits (AC-1); a plain run's change
  *  ends at each `await` (07 §5). `inferred`: an action by AC-1b, the only kind HELD_WRITE applies to — a declared `action`
@@ -217,6 +259,8 @@ export function exprDeps(e: Expr, out: { k: string; path: string[] }[] = []): { 
 }
 export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = [], inferred = false, opts: RunOpts = {}): Finding[] {
   const out: Finding[] = []; const said = new Set<string>();
+  const again = rebound(stmts), fixed = new Set(bound.filter(p => !again.has(p))), nonzero = new Set(bound.filter((p, i) => fixed.has(p) && nonzeroType(opts.ptypes?.[i])));
+  const ik = (i: Expr) => indexKey(i, fixed, nonzero);
   const report = (code: Finding["code"], name: string, sp: [number, number] | undefined, via?: string, at?: string) => { const k = code + name; if (!said.has(k)) { said.add(k); out.push({ code, name, ...(via ? { via } : {}), ...(at ? { at } : {}), ...(sp ? { sp } : {}) }); } };
   const key = (name: string, ctx?: boolean) => (ctx ? "use " : "") + name;
   // AC-1h: plain writes computed from their own source, in a change that is held — a declared action's body before an
@@ -226,15 +270,23 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
   const nextAt = new Map<string, string>();                                                    // where a write of `next` is, when it is not this run's own statement
   const nextSp = new Map<string, [number, number] | undefined>();                              // the write of `next`, or the call that makes it
   const flushNext = (held: boolean) => { if (opts.collect) opts.collect.push(...next.filter(n => !opts.collect!.includes(n))); else if (held && !inferred) next.forEach(n => report("STALE_NEXT_READ", n, nextSp.get(n), joins ?? undefined, nextAt.get(n))); next = []; joins = null; seen = new Set(); nextAt.clear(); nextSp.clear(); };
+  // AC-1c (2026-12-02, cold start's U5): in a declared action, a whole write that is the source's last when an \`await\`
+  // passes (crossed), and is not the last when the action ends on any path — written again after the \`await\`, in a
+  // \`finally\` — is never shown: its change lands when the body ends, with the write that replaced it. A path that may end
+  // the action where it stands (a return, a throw, a call or an \`await\` that may reject outside a \`try\`) shows it.
+  const crossed = new Map<Stmt, string>(), visible = new Set<Stmt>(); let guard = 0;
+  const unseen = action && !inferred && !opts.collect;
+  const shows = (st: State) => { for (const v of st.last.values()) v.forEach(w => visible.add(w)); };
   const pushNext = (k: string, sp: [number, number] | undefined, at?: string) => { if (!next.includes(k)) { next.push(k); nextSp.set(k, sp); if (at) nextAt.set(k, at); } };
   const walk = (ss: Stmt[], st: State, shadow: Set<string>, cl: Closures, depth: Set<Fn>): State => {
     const sh = new Set(shadow); const local = new Map(cl);
     const read = (e: Expr): void => {
       const path: Path = []; let x = e;
-      while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(x.i.k === "lit" && typeof x.i.v === "string" ? x.i.v : "*"); read(x.i); } x = x.o; }
+      while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(ik(x.i)); read(x.i); } x = x.o; }
       if ((x.k === "id" && !sh.has(x.name)) || x.k === "use") {
         const k = key(x.name, x.k === "use"); const ws = st.written.get(k);
-        if (ws?.some(w => overlaps(w, path))) report("STALE_OWN_READ", k, spanOf(e));
+        const w = ws?.find(w => overlaps(w, path));
+        if (w) report("STALE_OWN_READ", k, spanOf(e), [...w, ...path].some(p => p === "*" || p.startsWith("\u0001")) ? "key" : undefined);   // C2-2: a key the run cannot tell apart from the one written is said so
         seen.add(k);
         if (x.k === "id") for (const d of opts.eqDeps?.(x.name) ?? []) seen.add(d.k);   // AC-1h: an equation reads its sources as committed (not AC-1d's: comparing with the value before a write through an equation is common and right — kobalte's collapsible, radio)
         return;
@@ -261,7 +313,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     // closure's body runs later; an awaited answer is the server's, not a snapshot of a source.
     const deps = (e: Expr, out: Dep[] = []): Dep[] => {
       const path: Path = []; let x = e;
-      while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(x.i.k === "lit" && typeof x.i.v === "string" ? x.i.v : "*"); deps(x.i, out); } x = x.o; }
+      while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(ik(x.i)); deps(x.i, out); } x = x.o; }
       if (x.k === "id" && sh.has(x.name)) { out.push(...(st.taint.get(x.name) ?? [])); return out; }
       if (x.k === "id" || x.k === "use") { out.push({ k: key(x.name, x.k === "use"), path, epoch: st.epoch }); if (x.k === "id") for (const d of opts.eqDeps?.(x.name) ?? []) out.push({ k: d.k, path: d.path, epoch: st.epoch, thru: x.name }); return out; }
       if (x !== e) return deps(x, out);
@@ -285,6 +337,8 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
         case "let": case "expr": {
           read(s.e);
           const d = stmtAwait(s) ? [] : deps(s.e);
+          if (unseen && guard === 0 && JSON.stringify(s.e).includes('"k":"call"') || unseen && guard === 0 && stmtAwait(s)) shows(st);
+          if (unseen && stmtAwait(s)) for (const [k, v] of st.last) v.forEach(w => crossed.set(w, k));
           if (stmtAwait(s)) { st.epoch++; onAwait(); }
           if (s.k === "let") { const c = closureOf(s); sh.add(s.name); st.taint.set(s.name, d); if (c) local.set(s.name, c); else local.delete(s.name); if (s.e.k === "fn" && s.e.stmts && inferredAction(s.e.stmts)) localActions.add(s.name); else localActions.delete(s.name); }
           break;
@@ -295,7 +349,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           if (s.e.k !== "fn") read(s.e);
           if (s.target.path.length && !s.target.ctx && !sh.has(s.target.name) && opts.whole?.(s.target.name)) break;   // ST-1, R10-1
           const k = key(s.target.name, s.target.ctx);
-          const wpath = s.target.path.map(p => typeof p === "string" ? p : p.k === "lit" && typeof p.v === "string" ? p.v : "*");
+          const wpath = s.target.path.map(p => typeof p === "string" ? p : ik(p));
           const back = s.k === "write" && s.e.k !== "fn" && deps(s.e).some(d => d.k === k && d.epoch < st.epoch && overlaps(d.path, wpath));
           if (back) report("STALE_WRITE_BACK", k, spanOf(s));
           else if (s.k === "write" && (s.e.k === "fn" ? seen.has(k) : deps(s.e).some(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)))) { const d = s.e.k === "fn" ? undefined : deps(s.e).find(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)); pushNext(k, spanOf(s), d?.thru ? `through ${d.thru}` : undefined); }
@@ -307,18 +361,22 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
             if (o) report("STALE_CAPTURE", k, spanOf(s), o);
           }
           st.written.set(k, [...(st.written.get(k) ?? []), wpath]);
+          if (unseen && s.k === "write" && !s.target.path.length) { if (guard === 0 && JSON.stringify(s.e).includes('"k":"call"')) shows(st); st.last.set(k, new Set([s])); }
           if (s.k === "write" && inferred && !st.held.has(k)) st.held.set(k, spanOf(s));
           break;
         }
-        case "return": if (s.e) read(s.e); st.dead = true; break;
-        case "throw": read(s.e); st.dead = true; break;
+        case "return": if (s.e) read(s.e); shows(st); st.dead = true; break;
+        case "throw": read(s.e); shows(st); st.dead = true; break;
         case "sif": { read(s.c); const t = walk(s.t, clone(st), sh, local, depth), f = walk(s.f, clone(st), sh, local, depth); Object.assign(st, merge(t, f)); break; }
         // 07 §5: a loop's body may not run, run once, or run again over what its last turn wrote
         case "for": { read(s.e); const bs = new Set([...sh, s.name]); const once = walk(s.body, clone(st), bs, local, depth); const again = walk(s.body, { ...clone(once), dead: false }, bs, local, depth); Object.assign(st, merge(st, once, again)); break; }
         case "try": {
           const before = clone(st);
-          const body = walk(s.body, clone(st), sh, local, depth);
+          const g = s.handler || s.fin ? 1 : 0; guard += g;
+          const body = walk(s.body, clone(st), sh, local, depth); guard -= g;
+          if (s.fin) guard++;
           const caught = s.handler ? walk(s.handler, merge(before, { ...body, dead: false }), s.catchName ? new Set([...sh, s.catchName]) : sh, local, depth) : null;
+          if (s.fin) guard--;
           const end = caught ? merge(body, caught) : body;
           if (s.fin) { const fin = walk(s.fin, merge(before, { ...end, dead: false }), sh, local, depth); Object.assign(st, fin, { dead: fin.dead || end.dead }); }
           else Object.assign(st, end);
@@ -333,7 +391,8 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     return st;
   };
   const taint0 = new Map<string, Dep[]>(); bound.forEach((p, i) => { const t = opts.ptypes?.[i]; if (t && !scalarType(t)) taint0.set(p, [{ k: "param " + p, path: [], epoch: 0 }]); });
-  walk(stmts, { written: new Map(), held: new Map(), dead: false, taint: taint0, epoch: 0 }, new Set(bound), new Map(), new Set());
+  const end = walk(stmts, { written: new Map(), held: new Map(), dead: false, taint: taint0, epoch: 0, last: new Map() }, new Set(bound), new Map(), new Set());
+  if (unseen) { if (!end.dead) shows(end); for (const [w, k] of crossed) if (!visible.has(w)) report("HELD_WRITE", k, spanOf(w), "declared"); }
   flushNext(!!joins);                                                  // a declared action's writes after its last `await` land as it ends — unless it launches an action that waits there: they join that change (AC-1h, D-7; 2026-11-27)
   return out.filter(f => f.code !== "STALE_NEXT_READ" || !said.has("HELD_WRITE" + f.name));
 }

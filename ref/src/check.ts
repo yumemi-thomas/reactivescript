@@ -1448,7 +1448,7 @@ class Checker {
     const ia = s.importAs; if (!ia || (s.generated === undefined && s.undeclared === undefined) || s.draftArgs?.length) return "";
     const oName = ia.name.split(".")[0], oAlias = ia.alias.split(".")[0];
     const imp = oName === "default" ? `import reads ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import reads { ${oName} } from ${JSON.stringify(ia.from)}` : `import reads { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
-    return `. It is called once here (R-io-5): one that writes nothing and reads what may change (the clock, a stored value) needs no more than \`${imp}\``;
+    return `. It is called once here (R-io-5): if calling it writes nothing that was there before — it only reads what may change (the clock, a stored value), or only makes new state of its own (a client, a cache: nothing it registers, starts or configures) — no more than \`${imp}\` is true. If it writes what was there (a library configured: \`init\`, \`use\`, \`set…\`; something started), no word of a row says so truthfully: make the call in a JavaScript module of your own, imported for its effect where the program starts (\`import "./setup.js"\`, 07 §1a), or from a handler`;
   }
   /** MO-15f: IO_IN_REACTIVE (IO_IN_FN in a fn) for a `reads` call where its answer is kept — why it is not `pure`, where
    *  it would be honest, and the word that says otherwise, where it goes. The crate's `reads_refusal`. */
@@ -1462,7 +1462,7 @@ class Checker {
     const fix = s.readsBy === "draft" || s.claimedPure ? `say so over the draft, in rx-types/${s.generated ?? ia?.from ?? "…"}.d.rx, \`extend pure ${kind} ${name}\` (MO-8y)`
       : s.readsBy === "row" ? `its row says so, \`export pure ${kind} ${name}\`${s.declaredIn ? `, in ${rowFile(s.declaredIn, ia?.from ?? "")}` : ""}`
       : imp ? `say so at the import, \`${imp}\`, in place of \`import reads\`` : "its declaration says so";
-    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${alias}(…)\`, written again from a handler where it should change), awaited (\`${v} = await ${alias}(…)\`), or in a handler.${claimed} Where what it reads cannot change for what this program gives it, ${fix}`;
+    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${alias}(…)\`, written again from a handler where it should change), awaited (\`${v} = await ${alias}(…)\`), or in a handler.${claimed} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — \`pure\` is true (configuration changed later goes in as an argument, \`f(x, { locale })\`; the clock, chance and storage change by themselves and are never \`pure\`, R-io-6): ${fix}`;
     if (ctx.inFn) this.err("IO_IN_FN", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}); a fn is computed again only when what it is given changes, so nothing would ask it again — ${where}`);
     else this.err("IO_IN_REACTIVE", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}), and is called where its answer is kept: a view or an equation is computed again only when what it is given changes, so nothing will ask it again, and what it shows never updates. ${where[0].toUpperCase()}${where.slice(1)}`);
   }
@@ -1594,9 +1594,23 @@ class Checker {
     this.keptPeekCheck();
     this.litCheck();
     this.effectCycles();
+    this.aliasedState();
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
 
+  /** Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, \`ALIASED_STATE\`,
+   *  advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack). */
+  private aliased: { t: string; n: string; k: Sym; path: string[]; line: number; at?: [number, number] }[] = [];
+  private aliasedState() {
+    for (const a of this.aliased) {
+      // a write below what is kept, along its path (\`items[0] := …\`, \`doc.items[i] := …\`): a write of it whole replaces it
+      const pw = this.srcWrites.get(a.k)?.find(w => w.path.length > a.path.length && a.path.every((p, i) => w.path[i] === p)); if (!pw) continue;
+      this.line = a.line; this.at = a.at;
+      const below = pw.path.slice(a.path.length), list = typeof below[0] !== "string", n = a.n;
+      const copy = below.length === 1 ? (list ? `[...${n}]` : `{ ...${n} }`) : below.length === 2 && list ? `${n}.map((r) => ({ ...r }))` : `a copy as deep as that write goes`;
+      this.advise("ALIASED_STATE", "W-1a", `\`${a.t} := …\` keeps ${n} itself, not a copy: ${n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — ${n} is written along a path below it (line ${pw.line}), and that write changes what ${a.t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: ${copy.startsWith("a copy") ? copy : `\`${copy}\``} in place of \`${n}\``);
+    }
+  }
   // ---- R-11 (99): a computation that reads ahead beside a plain read of a value that can be held ----
   /** `PROBE_BESIDE_HELD_READ`, advice (DV-21 closed 2026-11-27: Solid's posture, followed). Solid makes a pass that reads
    *  ahead anywhere — a `latest`, a `pending?`, or a read of an equation that does — a reader ahead for every held read in
@@ -3243,6 +3257,16 @@ class Checker {
         advised = true;
         this.advice.push({ code: "SNAPSHOT_IN_EFFECT", rule: "EF-1", line: this.line, ...this.place(this.at), msg: `the apply block reads ${n}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, and sees ${n} as it was then — it is not run again when ${n} changes. Name it as an input (\`effect (${[...d.inputs.map(show), n].join(", ")}) { … }\`, read as \`$${d.inputs.length}\`) to run when it changes; where a reading taken once is meant, say so: \`peek(${n})\``, ...(this.opts.file ? { file: this.opts.file } : {}) });
       };
+      /** C-3a: a write of t, derived from `names`, the apply's own or an action's it calls (`via`). */
+      const relay = (st: Stmt, t: Sym, names: string[], via: string) => {
+            const stale = names.find(n => !/^\$\d+$/.test(n) && !locals.has(n) && !inputs.has(n));
+            const fix = `write the equation, \`${t.name} = …\` (or \`source ${t.name} = …\`, ST-5, if it is also written by hand; \`pre ${t.name}\` for a value built on its last one), or write ${t.name} from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: \`peek(…)\``;
+            const n0 = this.advice.length;
+            this.advise("EFFECT_RELAY_TEAR", "C-3a", stale !== undefined
+              ? `the apply block writes ${t.name}${via} from ${stale}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, so ${t.name} is computed from ${stale} as it was then and never follows it — ${fix}`
+              : `the apply block writes ${t.name}${via} from what the effect fired for (${names.join(", ")}): state derived through an effect is one instant late — the frame in between shows the new value beside the old ${t.name}, and the server, which runs no apply block, never computes it — ${fix}`);
+            if (this.advice.length > n0) this.relayAdvice.push({ st, d: this.advice[n0] });
+      };
       for (const st of ss) {
         if (st.line !== undefined) { this.line = st.line; this.at = spanOf(st); }
         switch (st.k) {
@@ -3255,16 +3279,27 @@ class Checker {
             if (st.target.path.length && this.heldWhole(t)) break;   // ST-1, R10-1: refused, WRITE_TO_NON_SOURCE — no write of the source
             const names = [...new Set([...st.target.path.flatMap(p => typeof p === "string" ? [] : from(p, t)), ...from(st.e, t)])];
             if (!names.length) break;
-            const stale = names.find(n => !/^\$\d+$/.test(n) && !locals.has(n) && !inputs.has(n));
-            const fix = `write the equation, \`${t.name} = …\` (or \`source ${t.name} = …\`, ST-5, if it is also written by hand; \`pre ${t.name}\` for a value built on its last one), or write ${t.name} from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: \`peek(…)\``;
-            const n0 = this.advice.length;
-            this.advise("EFFECT_RELAY_TEAR", "C-3a", stale !== undefined
-              ? `the apply block writes ${t.name} from ${stale}, which is not one of the effect's inputs: the block runs ${d.inputs.length ? "when its inputs change" : "once, when the effect is declared (it has no inputs)"}, so ${t.name} is computed from ${stale} as it was then and never follows it — ${fix}`
-              : `the apply block writes ${t.name} from what the effect fired for (${names.join(", ")}): state derived through an effect is one instant late — the frame in between shows the new value beside the old ${t.name}, and the server, which runs no apply block, never computes it — ${fix}`);
-            if (this.advice.length > n0) this.relayAdvice.push({ st, d: this.advice[n0] });
+            relay(st, t, names, "");
             break;
           }
-          case "expr": case "throw": snapshot(st.e); break;
+          case "expr": case "throw": {
+            snapshot(st.e);
+            // re-check 12's N12-6 (2026-12-02): an action of the block called from the apply, which writes a source beside
+            // it from what it is given and awaits nothing, writes it for the apply (\`effect (qty) { setTotal($0 * 10) }\`)
+            const c = st.e.k === "call" && st.e.f.k === "id" && !locals.has(st.e.f.name) ? env.lookup(st.e.f.name) : undefined;
+            const a = c?.kind === "action" && c.actionDecl && c.declEnv === env ? c.actionDecl : undefined;
+            if (!a || st.e.k !== "call" || JSON.stringify(a.body).includes('"k":"await"')) break;
+            const args = st.e.args;
+            for (const w of a.body) {
+              if (w.k !== "write" || w.target.ctx || w.target.path.length || a.params.includes(w.target.name)) continue;
+              const t = env.lookup(w.target.name); if (t?.kind !== "source" || t.region !== env.region || own.has(t)) continue;
+              const ns = new Set<string>(); freeNames(w.e, new Set(), ns);
+              if (![...ns].every(n => a.params.includes(n)) || !ns.size) continue;
+              const names = [...new Set([...ns].flatMap(n => { const x = args[a.params.indexOf(n)]; return x ? from(x, t) : []; }))];
+              if (names.length) relay(st, t, names, ` (through ${st.e.f.name}(…), an action that writes it from what it is given)`);
+            }
+            break;
+          }
           case "return": if (st.e) snapshot(st.e); break;
           case "sif": snapshot(st.c); walk(st.t, locals, derived); walk(st.f, locals, derived); break;
           case "for": { const l = new Set(locals).add(st.name), dv = new Set(derived); if (from(st.e).length) dv.add(st.name); else { dv.delete(st.name); snapshot(st.e); } walk(st.body, l, dv); break; }
@@ -5068,7 +5103,7 @@ class Checker {
       const g = s.generated;
       if (bound !== undefined && !this.handed.has(bound)) return ` — its declaration is a draft generated from ${g}'s types, which says no word the code does not prove. What it answers is bound to ${bound}, which is only read, not called or handed on: if the call computes a value from what it is given, say so at the import, ${atImport}, or over the draft, in rx-types/${g}.d.rx, \`extend pure ${kind} ${name}\` — it is then computed again when what it reads changes. \`extend ${kind} ${name} instantiates\` (in rx-types/${g}.d.rx) is for a call that makes what lives with the component, state or an effect: it is called once, where it is bound, and what it answers is not computed again (MO-8l, MO-8y)`;
       if (bound !== undefined) return ` — its declaration is a draft generated from ${g}'s types, which says no word the code does not prove. Here what it answers is bound to a name where the block is made, as what a hook makes is: if it makes what lives with the component (state, an effect, a form), say so in rx-types/${g}.d.rx, \`extend ${kind} ${name} instantiates\` — it is then called once, where it is bound, and what it answers is not computed again; if it only computes a value, say that at the import, ${atImport}, or over the draft, \`extend pure ${kind} ${name}\`, which gives that check up (MO-8l, MO-8y)`;
-      return ` — its declaration is a draft generated from ${g}'s types, which never guesses \`pure\`: if calling it writes nothing, say so at the import, ${atImport}, or over the draft, in rx-types/${g}.d.rx, \`extend pure ${kind} ${name}\` (MO-8l, MO-8y)`;
+      return ` — its declaration is a draft generated from ${g}'s types, which never guesses \`pure\`: if calling it writes nothing, and what it answers depends only on what it is given and on what does not change while the page is open (the host's locale and time zone, configuration set where the program starts; not the clock), say so at the import, ${atImport}, or over the draft, in rx-types/${g}.d.rx, \`extend pure ${kind} ${name}\` (MO-8l, MO-8y)`;
     }
     if (s.undeclared !== undefined) { const u = s.undeclared; return ` — ${u} has no declaration, and JavaScript nothing vouches for is io (R-io-4). Its row says what the call is: \`npx rx-declare ${u} --out ${u.startsWith(".") ? `${u.replace(/\.[cm]?[jt]sx?$/, "")}.d.rx` : `rx-types/${u}.d.rx`}\` drafts it from its types (a \`.d.ts\` beside it is TypeScript's, which the checker does not read); there, a part of what it answers that reads a signal is \`ref\` (\`[ref T, (v: T) => void]\`, as \`createSignal\`'s reading — \`() => T\` says only that it is a function) and ${bound !== undefined ? `called where the component is made, as here, the row needs no word: \`export ${kind} ${name}\` is io, and it is called once — \`pure\` is false of a primitive that makes a signal or an effect (guide/libraries.md, *A few lines of your own JavaScript*), and is for a ${kind} that only computes` : `the row is \`export pure ${kind} ${name}\` if calling it writes nothing (guide/libraries.md, *A few lines of your own JavaScript*)`}. Where what it answers is a plain value (a loader, a formatter), ${atImport} says the same`; }   // N7-3 (2026-12-02, the seventh review's b11)
     // N8-3: a row the project's declaration extends: the word goes in that \`extend\` row, which states no type (MO-8y)
@@ -5114,7 +5149,10 @@ class Checker {
    *  (IO-2), and a namespace is read only through its members. True where `e` was one (nothing more to walk of it). The
    *  crate's `builtin_use`. */
   private builtinUse(e: Expr, env: Env, ctx: Ctx): boolean {
-    const io = (what: string) => { if (ctx.scope === "imperative") return; if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${what} is io (${IO_WHY}); a fn is pure by definition`); else this.err("IO_IN_REACTIVE", "IO-2", `${what} is io (${IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source`); };
+    // cold start's U3 (2026-12-02): the clock and chance only read, as a \`reads\` call does, and are honest where a \`reads\`
+    // call is, made once (R-io-5): \`source today := new Date()\`, a constant of the module's top level
+    const quiet = (what: string) => /^(new Date\(\)|Date\(\)|Date\.now|Math\.random)$/.test(what);
+    const io = (what: string) => { if (ctx.scope === "imperative") return; if (quiet(what) && this.once(e, ctx)) return; if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${what} is io (${IO_WHY}); a fn is pure by definition`); else this.err("IO_IN_REACTIVE", "IO-2", `${what} is io (${IO_WHY}) and is in reactive scope (R-io-3): its value would differ between the server and the client and from one computation to the next — call it from a handler, an action or an effect's apply block, and keep what it answers in a source${quiet(what) ? ". Read once, as a source's first value (`source t := " + (what === "Date.now" || what === "Math.random" ? what + "()" : what) + "`, written again from a handler where it should change) or a constant of the module's top level, it is honest: nothing waits for it to change (R-io-5)" : ""}`); };
     if (e.k === "member" && e.o.k === "id") {
       const b = builtin(e.o.name, env.lookup(e.o.name)); if (!b) return false;
       const m = Object.hasOwn(b.members, e.p) ? b.members[e.p] : undefined;
@@ -5384,10 +5422,11 @@ class Checker {
     for (const f of runFindings(stmts, action, bound, inferred, { whole: n => { const t = env.lookup(n); return !!t && !!this.heldWhole(t); }, ...opts })) {   // (ST-1, R10-1: a path into what a source holds whole is no write of it)
       this.onNode(f.sp, line0, at0);   // spec/99 *Where a diagnostic is* (2026-11-29): on the read, the write or the call it is about, on its line
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
-      if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
+      if (f.code === "HELD_WRITE" && f.via === "declared") this.advise("UNSEEN_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in an action, whose writes land together when its body ends (AC-1), and the action writes ${f.name} again after the \`await\` on every way to its end (after the \`await\`, or in a \`finally\`): the screen never shows this value. To show it while the work runs, write it in its own instant, \`onFlush(() => { ${f.name} := … })\` (EF-8); for a flag that is true while the action runs, drop the source and read \`pending? x\` of a source the action \`affects\` (\`affects x\`, AC-5)`);
+      else if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
       else if (f.code === "STALE_NEXT_READ") this.err("STALE_NEXT_READ", "AC-1h", `${f.name} := … ${f.at ? `(${f.at}) ` : ""}is computed from ${f.name}, and it is held: ${f.via ? `this run calls ${f.via}, so its writes join that action's change` : "an action holds its writes"} until the change settles (AC-1). Until then the next run reads the committed ${f.name}, not this write, and computes the same value again (a counter mints one id twice). For the next run to build on the held value while the screen waits, read it with \`latest ${f.name}\` (R-9), or write functionally (\`${f.name} := v => …\`, W-6) when this run doesn't need the value; for the write to show now, give it its own instant, \`onFlush(() => { ${f.name} := … })\` (EF-8)`);
       else if (f.code === "STALE_WRITE_BACK") this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` is computed from ${f.name} as it was read before that \`await\`: whatever changed ${f.name} in between (another action, a reload) is overwritten — write functionally (\`${f.name} := v => …\`, W-6), which applies to ${f.name} as it stands at the write, or guess it (\`guess\`, AC-3) and let the answer replace the guess`);
-      else this.err("STALE_OWN_READ", "AC-1d", `${f.at ? `${f.at} is computed from ${f.name}, and it` : f.name} is read after this change wrote ${f.at ? f.name : "it"}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (\`let v = …; ${f.name} := v\`) and read that, or write functionally (\`${f.name} := v => …\`, W-6)`);
+      else this.err("STALE_OWN_READ", "AC-1d", `${f.at ? `${f.at} is computed from ${f.name}, and it` : f.name} is read after this change wrote ${f.at ? f.name : "it"}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (\`let v = …; ${f.name} := v\`) and read that, or write functionally (\`${f.name} := v => …\`, W-6)${f.via === "key" ? " (a computed key is told apart from one this change wrote only where it is a parameter plus a number, \`i + 1\`, or plus a parameter whose type has no 0, \`by: -1 | 1\`)" : ""}`);
     }
     this.line = line0; this.at = at0;
     // AC-3 (2026-11-22): a guess lives over the hold of what its action waits for
@@ -5490,6 +5529,12 @@ class Checker {
             { const whole = target && s.target.path.length ? this.heldWhole(target) : undefined;   // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
               if (whole) { this.err("WRITE_TO_NON_SOURCE", "ST-1", wholeWriteMsg(s.target.name, s.target.path, s.e, whole, x => this.srcOf(x))); s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break; } }
             if (target?.kind === "source") { let ws = this.srcWrites.get(target); if (!ws) this.srcWrites.set(target, (ws = [])); ws.push({ path: s.target.path, e: s.e, env, line: this.line }); }   // R-io-3f
+            if (target?.kind === "source" && s.k === "write" && !target.imported) for (const x of s.e.k === "arr" ? s.e.items : s.e.k === "rec" ? s.e.fields.flatMap(f => "spread" in f ? [] : [f.v]) : []) {   // re-check 12's N12-3: a list or a record of the state kept in another source, by itself
+              const path: string[] = []; let r = x; while (r.k === "member") { path.unshift(r.p); r = r.o; }
+              if (r.k !== "id") continue; const k = env.lookup(r.name);
+              if (k?.kind !== "source" || k === target || k.imported) continue;
+              this.aliased.push({ t: s.target.name, n: [r.name, ...path].join("."), k, path, line: this.line, at: this.at });
+            }
             if (ctx.inAction && s.k === "write" && target?.kind === "source") this.actionWritten.add(target);   // R-11: an action holds its writes until its body returns
             if (target?.jsDraft && s.k === "write" && s.target.path.length) {                  // MO-10i: a path of a library's draft: the library's write, not a source's
               this.draftHere(target, s.target.name);

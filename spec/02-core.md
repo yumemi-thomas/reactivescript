@@ -1378,9 +1378,15 @@ Function application `f(e…)` covers both language functions and FFI imports;
   or reports to, state its module or its parent declares: that source has
   other writers, and no equation written beside the effect could stand
   for it — an apply is how a value is sent somewhere else, async.md §6).
-  A write C-3 or C-3b already refuses is reported once, as theirs. Writes
-  through an action or a provision are not seen here (C-3 follows an
-  action; this advice reads the apply's own statements). Solid reports the
+  A write C-3 or C-3b already refuses is reported once, as theirs. A call
+  of an action of the effect's own block that awaits nothing is read as
+  its writes (2026-12-02, re-check 12's N12-6: `action setTotal(v) { total
+  := v }; effect (qty) { setTotal($0 * 10) }` tore as the direct write
+  does, and said nothing): a whole write in its body of a source beside
+  it, whose value names only its parameters, is the apply's write of what
+  the call gives those parameters, advised so ("through setTotal(…)").
+  Writes through a provision, or through an action of another module, are
+  not seen here. Solid reports the
   same at run time, graph-proven, as a warning (`EFFECT_RELAY_TEAR`: "it
   is derived state kept one flush late … make it a memo").
   (S-check-2; `bench/tasks/effect-derived`, `projection-selection`.)

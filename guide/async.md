@@ -27,14 +27,16 @@ if error != "" { <p class="error">{error}</p> }
 
 Don't keep a `submitting` boolean. `submitting := true` before the `await` in an action lands only when the action
 ends, together with `submitting := false` in its `finally`, so the screen never shows `true` (an action is one change,
-§3). The pending flag is `affects x` and `pending? x`; why each line is there is §3.
+§3; the checkers say so, `UNSEEN_WRITE`). The pending flag is `affects x` and `pending? x`; why each line is there is §3.
 
 ## Rule zero: don't track requests yourself
 
 Don't write sequence numbers, request ids, "latest token" checks, `if (stillCurrent)` guards, cancellation flags,
 or lists of pending requests. In .rx those are bugs waiting to happen, and they are never needed. The language
 already knows which question is current and which change a write belongs to. If you're reaching for a counter, you
-want one of the moves below.
+want one of the moves below. That holds of an action too: when two runs of one action are out at once (a search per
+keystroke), what the older one awaited does not overwrite what a later one wrote (spec/06 AC-1l). Still, a question
+the screen shows is best an equation (section 1).
 
 ## What lands together, and what waits
 

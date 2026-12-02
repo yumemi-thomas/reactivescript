@@ -110,12 +110,12 @@ function live(host: WordHost, v: unknown, budget: { n: number }, depth = 0): boo
   for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if (d && "value" in d && live(host, d.value, budget, depth + 1)) return true; }
   return false;
 }
-type Words = { pure: string | null; reads: string | null; inst: boolean; later: [string, number, string | null][] };
+type Words = { pure: string | null; reads: string | null; inst: boolean; later: [string, number, string | null][]; drafts: number[]; refs: number[] };
 /** `words`, as the compiler writes it: space-separated — `pure`, `import-pure`, `instantiates`, `handler:<i>`,
  *  `handler:<i>.<field>`, `listener:<i>`, `listener:<i>.<field>` (`<field>` `[…]`: every field the record does not
  *  name, less those after `!`). */
 function parse(words: string): Words {
-  const w: Words = { pure: null, reads: null, inst: false, later: [] };
+  const w: Words = { pure: null, reads: null, inst: false, later: [], drafts: [], refs: [] };
   for (const t of words.split(" ")) {
     if (t === "pure") w.pure = "row";
     else if (t === "import-pure") w.pure ??= "import";
@@ -124,6 +124,8 @@ function parse(words: string): Words {
     else if (t === "reads") w.reads = "row";
     else if (t === "import-reads") w.reads ??= "import";
     else if (t === "instantiates") w.inst = true;
+    else if (/^draft:\d+$/.test(t)) w.drafts.push(+t.slice(6));
+    else if (/^ref:\d+$/.test(t)) w.refs.push(+t.slice(4));
     else { const m = /^(handler|listener):(\d+)(?:\.(.+))?$/.exec(t); if (m) w.later.push([m[1], +m[2], m[3] ?? null]); }
   }
   return w;
@@ -142,6 +144,29 @@ function watched(host: WordHost, cb: unknown): unknown {
   return g;
 }
 
+const ordinalOf = (i: number): string => ["1st", "2nd", "3rd"][i] ?? `${i + 1}th`;
+/** N12-5: the draft a \`draft\` parameter is given, which tells a change made to it once the call has returned. */
+function draftAfter(host: WordHost, d: object, st: { closed: boolean }, name: string, i: number, where: string): object {
+  const late = () => { if (st.closed) tell(host, `draft ${where} ${i}`, `\`draft\` on ${name}'s ${ordinalOf(i)} parameter is false: ${name}(…) kept the draft it was given and changed it after it returned (a timer, a callback, a later call) — a draft is changed only while its call runs, in the write's updater, and a change after that is lost (Solid's STORE_WRITE_OUTSIDE_SETTER). ${where[0].toUpperCase()}${where.slice(1)}. Write the row without \`draft\`, and give it a value of its own to change (\`let v = [...xs]; ${name}(v); xs := v\`)`, "MO-10i"); };
+  return new Proxy(d, {
+    set(t, k, v) { late(); return Reflect.set(t, k, v); },
+    deleteProperty(t, k) { late(); return Reflect.deleteProperty(t, k); },
+    defineProperty(t, k, a) { late(); return Reflect.defineProperty(t, k, a); },
+  });
+}
+/** N12-4: a \`ref\` parameter of a \`pure\` claim: what the accessor reads is the program's state, and a change to it in
+ *  place (\`list().sort(…)\`) is the claim's falsehood, told. */
+function readOnlyRef(host: WordHost, acc: () => unknown, name: string, i: number, where: string, pure: string): () => unknown {
+  const guarded = new WeakMap<object, object>();
+  const changed = () => tell(host, `ref ${where} ${i}`, `${pure === "import" ? `\`import pure\` says ${name} is pure` : `\`pure\` on ${name}`}, which is false: it changed in place what its ${ordinalOf(i)} parameter reads (\`ref\`) — the program's state, which changes only by a write, \`:=\`; Solid drops the change (STORE_WRITE_OUTSIDE_SETTER), and what it answers is not what it shows. ${pure === "import" ? `Take ${name} out of \`import pure { … }\`` : `${where[0].toUpperCase()}${where.slice(1)}: write it without \`pure\``}, or have it change a copy (\`[...list()].sort(…)\` in its JavaScript)`);
+  const guard = (v: unknown): unknown => {
+    if (v === null || typeof v !== "object") return v;
+    let g = guarded.get(v); if (g) return g;
+    g = new Proxy(v, { set(t, k, x) { changed(); return Reflect.set(t, k, x); }, deleteProperty(t, k) { changed(); return Reflect.deleteProperty(t, k); } });
+    guarded.set(v, g); return g;
+  };
+  return new Proxy(acc, { apply: (t, self, a) => guard(Reflect.apply(t, self, a)) });
+}
 /** `__rt.word(f, name, row, words)`: `f` in production; in development the wrapper that checks its words. `row`: where
  *  the row is, as the declaration is named (10 SV-5a) — `h.d.rx` or `pkg/index.d.rx` — with the fn's name. */
 export function word<T>(host: WordHost, f: T, name: string, row: string, words: string): T {
@@ -182,9 +207,14 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
         if (copy) args[i] = copy;
       }
     }
+    // re-check 12's N12-5: a \`draft\` parameter is given a draft that is the call's while it runs, and changed after it
+    // returns, it is told; N12-4: a \`ref\` parameter of a \`pure\` claim reads the program's state, which it cannot change
+    const closing: { closed: boolean }[] = [];
+    for (const i of w.drafts) { const a = args[i]; if (a !== null && typeof a === "object") { const st = { closed: false }; closing.push(st); args[i] = draftAfter(host, a, st, name, i, where); } }
+    if (w.pure) for (const i of w.refs) if (typeof args[i] === "function") args[i] = readOnlyRef(host, args[i] as () => unknown, name, i, where, w.pure);
     let r: unknown;
     try { r = Reflect.apply(target, self, args); }
-    finally { for (const k of keys) open.delete(k); }
+    finally { for (const k of keys) open.delete(k); for (const c of closing) c.closed = true; }
     if (w.inst && r !== undefined && r !== null && host.untrack(() => (typeof r !== "object" || Object.keys(r).length > 0) && args.some(a => live(host, a, { n: 200 })) && plain(host, r, { n: 2000 }))) tell(host, `instantiates ${where} value`, `\`instantiates\` on ${name} is false: ${name}(…) was given something live and answered ${typeof r === "object" ? `${short(r)} of plain data` : `${short(r)}, a value`} — a reading of what it was given, frozen where the component was made, so it will not follow. ${where[0].toUpperCase()}${where.slice(1)}. Write it without \`instantiates\`: \`import pure { ${name} }\` if it only reads (its answer then follows what it reads), or a row whose result is \`ref\``);
     // (a promise is not compared, and a second call would be a second request: not made)
     // (nor a primitive's — a `pure` row that instantiates, a `ref` result: a second call makes a second one, with its own

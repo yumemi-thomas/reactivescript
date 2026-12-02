@@ -3259,3 +3259,79 @@ choice, and a declaration the project cannot yet show by running is a reason to 
 A host declaration (`host.d.rx`, MO-14) is asked for too, though no module imports it: its view and each component
 it imports from JavaScript are rows `rx-verify --record host.d.rx` records, against the scene its probe gives.
 
+
+### ALIASED_STATE
+
+Advice, not an error. A source's list or record (or a path of one) is written by itself into a list or a record another
+source holds, and a path below it is written too. The two sources then hold one object: the path write changes what
+the second holds as well, so an undo stack that puts the old list back puts back the changed one (spec/02 W-1a).
+
+```rx advice
+export default component App() {
+  source items := ["a", "b"]
+  source history: string[][] := []
+  <button onClick={() => { history := [...history, items]; items[0] := "X" }}>{items.join(",")} {history.length}</button>
+}
+```
+
+Keep a copy where you keep it; where a row's field is written, copy each row too (`items.map((r) => ({ ...r }))`):
+
+```rx after
+export default component App() {
+  source items := ["a", "b"]
+  source history: string[][] := []
+  <button onClick={() => { history := [...history, [...items]]; items[0] := "X" }}>{items.join(",")} {history.length}</button>
+}
+```
+
+### UNSEEN_WRITE
+
+Advice, not an error. A declared action writes a source before an `await` and writes it again after it, on every way to
+its end (often in `finally`). An action's writes land together when its body ends (spec/06 AC-1, AC-1c), so the first
+value never reaches the screen: a "submitting" flag that is true only while the request runs never shows. Solid's
+development build says `SILENT_HOLD` of the same run.
+
+```rx advice
+import { register } from "./api.js"
+-- module: ./api.d.rx
+export fn register(x: string): Promise<string>
+-- main
+export default component App() {
+  source submitting := false
+  source done := ""
+  action submit(x: string) {
+    submitting := true
+    try {
+      let r = await register(x)
+      done := r
+    } catch (e) { } finally {
+      submitting := false
+    }
+  }
+  <button disabled={submitting} onClick={() => { submit("a") }}>{done}</button>
+}
+```
+
+Write the value in its own instant, so it lands now and the `finally` takes it back when the action ends; or drop the
+flag and read `pending?` of a source the action declares it `affects` (async.md, section 3):
+
+```rx after
+import { register } from "./api.js"
+-- module: ./api.d.rx
+export fn register(x: string): Promise<string>
+-- main
+export default component App() {
+  source submitting := false
+  source done := ""
+  action submit(x: string) {
+    onFlush(() => { submitting := true })
+    try {
+      let r = await register(x)
+      done := r
+    } catch (e) { } finally {
+      submitting := false
+    }
+  }
+  <button disabled={submitting} onClick={() => { submit("a") }}>{done}</button>
+}
+```

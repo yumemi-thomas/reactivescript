@@ -117,7 +117,14 @@ runtime check.
   advice (99, the advisory rows). With SSR the held mount stays correct
   (CN-3c, SV-1d), so the check is off: `rxc --spa`, and the Vite front end
   turns it on from Solid's options (`generate: "dom"`, `hydratable:
-  false`). (Ryan, 2026-10-30: "The problem with topmost in csr on initial
+  false`). The editor and `rx-tsc` read it where the project says it — the
+  tsconfig's `"reactivescript": { "spa": true }` (or `false`) — and, where
+  it says nothing (2026-12-02, re-check 12's C2-3: a01 and a08 were clean
+  in rx-tsc and refused by `vite build`), off the `vite.config` beside the
+  tsconfig, as Solid's plugin decides it: a config that calls Solid's plugin
+  and asks neither to hydrate (`hydratable: true`) nor for SSR (`ssr:
+  true`, or a record) builds for the client alone, and is checked so
+  (`tooling/rx-language-server/src/rxc.js`, `viteSpa`). (Ryan, 2026-10-30: "The problem with topmost in csr on initial
   load is you see nothing"; "Answer after first paint is fine.. its just a
   transition as normal".) Checked by `rxc` and by `ref/` (`checkModules(set,
   true)`): a scenario's rejected variant with a `-- spa` line is checked as a

@@ -991,3 +991,18 @@ pub fn kept_parts<'a>(e: &'a Expr, me: &str) -> Vec<&'a Expr> {
     }
     out
 }
+
+/// An expression written out as a constant: a literal, or an array, a record, a template or a sign over them.
+pub(crate) fn constant(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Lit(_) => true,
+        ExprKind::Un { e, .. } => constant(e),
+        ExprKind::Tpl(parts) => parts.iter().all(|p| match p {
+            TplPart::Str(_) => true,
+            TplPart::Expr(e) => constant(e),
+        }),
+        ExprKind::Arr(items) => items.iter().all(constant),
+        ExprKind::Rec(fields) => fields.iter().all(|f| matches!(f, Field::Kv { v, .. } if constant(v))),
+        _ => false,
+    }
+}

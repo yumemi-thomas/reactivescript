@@ -8,6 +8,8 @@ import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
 import { leaves, plainAt } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
+import { over, applyRuns, runs } from "./answers.ts";
+import { keep } from "./kept.ts";
 import { Portal as WebPortal, assign, effect as webEffect, readShallow } from "@solidjs/web";
 import { getObserver, DEV } from "solid-js";
 import {
@@ -406,7 +408,7 @@ function lendArgs(kinds: string, args: unknown[]): [number, Shots][] {
 function lendChecked(to: string, kinds: string, shots: [number, Shots][], method: boolean, given?: string, note = ""): void {
   for (const [i, s] of shots) {
     const c = changed(s.shot);
-    if (c === undefined) { if (s.cut && !cutSaid.has(to)) { cutSaid.add(to); console.warn(`${to}(…) was lent a value larger than a development build checks (${LENT_DEPTH} levels, ${LENT_NODES} entries): a change it makes in place below that is not seen, and would be lost (MO-10i)`); } continue; }
+    if (c === undefined) { if (s.cut && !cutSaid.has(to)) { cutSaid.add(to); console.warn(`${to}(…) was lent a value larger than a development build checks (${LENT_DEPTH} levels, ${LENT_NODES} entries): a change it makes in place below that is not seen, and would be lost (MO-10i)`); } if ("sed".includes(kinds[i]) && !getOwner()) keep(s.shot.keys().next().value, to, i, kinds[i]); continue; }   // N12-2: a call made where nothing is owned (a handler, an action, a timer) is read again after the page's next events; one made where a component or a computation is made gives a library what it makes its own state of (an \`instantiates\` hook's first value, a class's)
     for (const [, x] of shots) restore(x.shot);
     const what = `${to}(…) changed what it was given — ${given ?? `its ${ordinal(i)} argument`}${c[0] ? `, at ${c[0]}` : ""} (${c[1]})`;
     const declare = method ? "" : `, or declare that parameter \`draft\` in its .d.rx (\`export fn ${to}(draft list: …)\`) and call it in a write's updater`;
@@ -717,7 +719,8 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
       // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
       const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
       const ended = () => { if (!node || isDisposed(node)) undo(); };
-      const run = (vals: unknown[]) => { last = vals; undo(); applying.n++; let r: unknown; try { r = apply(vals); } finally { applying.n--; } cleanup = typeof r === "function" ? r as () => void : undefined; };
+      const numbered = applyRuns();   // AC-1l: each run's inputs say which run a callback it hands out belongs to
+      const run = (vals: unknown[]) => { last = vals; numbered(vals); undo(); applying.n++; let r: unknown; try { r = apply(vals); } finally { applying.n--; } cleanup = typeof r === "function" ? r as () => void : undefined; };
       // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
       // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
       const stop = breaker(loopLimit(opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);
@@ -728,7 +731,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     },
     /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
     action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) {
-      const run = action(gen as any) as (...a: unknown[]) => Promise<unknown>;
+      const run = action(runs(gen) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own
       return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
     },
     /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
@@ -737,6 +740,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
       return (...a: unknown[]) => { try { return fn(...a); } catch (e) { app.asyncError = e; return undefined; } };
     },
     awaited: (v: unknown) => v instanceof Flight ? v.first : v,
+    over,
     /** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
     // R-f-4a: a rejection a `catch` takes is the await's answer — as the failure, marked; the catch's own answer is computed
     // by the reader of the await (`caught`), outside it, where it reads its sources as any expression does

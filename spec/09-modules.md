@@ -172,7 +172,10 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   lists what to write, from the members the module uses: "…import what
   this module calls by name, and call it so, `import { pipe, object,
   string, … } from "valibot"` (`import pure { … }` for what only
-  computes)".
+  computes)". A member the module declares too (2026-12-02, the cold
+  start's U1: `source email` beside `v.email(…)`) is printed under the
+  namespace's prefix, `email as vEmail`, and called so, so the import
+  pastes.
 - **MO-6e (A re-export; 2026-11-26).** `export { Root, Item as SelectItem }
   from "./root.rx"` makes another module's names this module's exports too,
   so a kit in several modules is one entry (`import * as Select from
@@ -2412,6 +2415,18 @@ section checks them where they matter, counts them, and moves the common ones in
     benchmark's primitives-state claims `pure` of `createStaticStore`, and its equation was computed again from its own
     store). A change to what a `pure` fn was lent is the lend guard's error (MO-10i), which now ends `— and f's row says
     \`pure\` …, which is false … (FALSE_WORD, MO-15a)`.
+  - *(2026-12-02, re-check 12)* `draft` on a parameter (`draft:<i>`, N12-5): the fn is given the draft through a wrapper
+    that says, once the call has returned, a change made to it (`FALSE_WORD [MO-10i]`: it kept the draft and changed it
+    in a timer or a later call, where the change is lost — Solid's STORE_WRITE_OUTSIDE_SETTER). And `ref` on a parameter
+    of a `pure` claim (`ref:<i>`, N12-4): what the accessor answers is given through a wrapper that says a change made to
+    it in place (`list().sort(…)`): the program's state, which a pure fn cannot change. Both forward what they are asked,
+    as the production build does.
+  - *(2026-12-02, re-check 12's N12-2)* a copy lent to a JS fn (MO-10i) that the call left as it was is remembered —
+    weakly, a `WeakRef` and its text when the call returned, the last 32 — and read again after each of the page's
+    events, once its handlers have run (`ref/compile/kept.ts`): one that changed since is told, naming the fn it was lent
+    to (it kept the copy and changed it later: the change is in the copy, and is lost). Nothing the page made is held,
+    and no timer runs: the window listeners are there only while a copy is remembered. Plain Solid's development build
+    said STORE_WRITE_OUTSIDE_SETTER there; the lent copy had said nothing.
   *Which rows are watched.* A drafted row's words are rx-declare's, proven by the code (MO-8v): of it only `import pure`
   is watched. A row of the project's, an `extend` row, a local module's declaration and the rows a shared declaration says
   more of are watched. A server fn's row is not (it is not called where the check runs, and a wrapper at the import kept
@@ -2445,7 +2460,8 @@ section checks them where they matter, counts them, and moves the common ones in
   rx-declare, V held by rx-verify's record) — in D declarations and I \`import pure\` (MO-15b)` wherever a word is
   claimed (a program that rests on nothing claimed says nothing, as the R1 note), and with `--rx-words` (or `--words`)
   always, followed by one line a claimed word, `<file>:<line> - claimed <word> on <name>: <why>`, sorted by file, line
-  and word. The exit status is unchanged. *Decided:* rx-tsc runs nothing to count (no rx-verify, no probe): the count is
+  and word. A default import's word counts as a named one's, as the row named `default` (2026-12-02, re-check 12:
+  `import pure i18next from "i18next"` was counted 0). The exit status is unchanged. *Decided:* rx-tsc runs nothing to count (no rx-verify, no probe): the count is
   a function of the files and the installed packages, so CI can hold it; a word shown by a run is counted only where the
   run's record is kept beside the declaration.
 - **MO-15c (Shared, verified declarations).** For the packages most programs read a context of, the repository ships
@@ -2462,7 +2478,11 @@ section checks them where they matter, counts them, and moves the common ones in
   `node_modules/`, which is not the program's to edit (the corpus, over the shared rows: 665 trials met their refusal,
   665 pasted and accepted). `rx-verify` reads a shared declaration as the
   package's (`load.js` `declares`, `node_modules/@rx-types/<scope>__<name>/<sub>.d.rx`); the benchmark's workspace and
-  `bench/declared.mjs` install every folder of `declarations/` as they installed Solid's.
+  `bench/declared.mjs` install every folder of `declarations/` as they installed Solid's. *What it leaves unsaid
+  (2026-12-02, the cold start's D5):* a shared declaration says no more of what waits than its draft did, so rx-tsc's
+  note of what is not checked (F3, "data read with no errored or loading boundary above it is not checked") is said of
+  it too, read off the package's own files as rx-declare reads them (`generate.js`, `sharedWaits`): the README's
+  promise held only of a generated draft.
   *Which packages, and why (decided).* Imports from `.rx` modules over the benchmark's 39 tasks and the reviews' apps
   (r4's and r5's app 1 each, r6 13, r7 20 with its variants, r8 5, r9 8, r10 8, r11 8), each program counted once a
   package: valibot 9, `@formisch/solid` 8, `@solidjs/router` 7, `@kobalte/core` 6, `@tanstack/solid-query` 4,

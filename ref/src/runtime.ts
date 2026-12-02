@@ -10,7 +10,7 @@ import { instantiates, keptParts, ownUses, readsOwn } from "./ast.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
 import { RuleError, CheckError } from "./errors.ts";
-import { checkModules, unwrapServer } from "./check.ts";
+import { checkModules, unwrapServer, freeNames } from "./check.ts";
 export { RuleError, CheckError };
 import { makeErrorClass, isA, PANIC, wireCopy, wireFailure } from "./failure.ts";
 import { singleModule, shownAll, shownIn, usedIn, heldReads, viewCtxAll, viewsAll, type ModuleSet, type Shown } from "./modules.ts";
@@ -109,7 +109,9 @@ type Binding = Node | { constant: unknown } | CtxBinding | { fn: FnDecl; home: R
 /** An imperative run that may suspend at a statement-level `await` (AC-1). An action run holds its change until it returns. */
 /** A block being executed: a plain block, a `try` body (with its handlers), a catch handler, or a finally. */
 type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown> };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
-type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string } };   // settle: a server function's body — its end settles the call (12 SF-7b)
+type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string };
+  /** 06 AC-1l: a declared action's run — the action, which call of it this is, and the names that hold the run's own values (its parameters, what it awaited, what it computed from them alone) */
+  own?: { k: object; n: number; names: Set<string> } };   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
   scope = new Map<string, Binding>();
@@ -1006,7 +1008,7 @@ export class Runtime {
           return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, args[i])); return f.named ? this.withLocals(f, home, en) : this.evalExpr(f.tail, home, en); };   // lexical: the declaration's names, not the caller's locals
         }
         if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
-        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
+        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true, { k: a, n: this.runOf(a), names: new Set(a.params) }); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
       case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (v == null) { if (e.opt) return undefined; throw new TypeError(`Cannot read properties of ${v} (reading '${e.p}')`); } return (v as any)[e.p]; } this.track(v, e.p); return v[e.p]; }
@@ -1265,8 +1267,13 @@ export class Runtime {
     return this.startRun(stmts, region, env, action);
   }
   /** Start an imperative run (a handler, an apply block, or an action body — AC-1); it may suspend at `await`. */
-  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean): unknown {
-    const run: Run = { frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null };
+  /** 06 AC-1l: by action, how many runs it has had; by action and source, the latest run that wrote it with an answer. */
+  private runs = new WeakMap<object, number>(); private answered = new WeakMap<object, Map<Node, number>>();
+  private runOf(a: object): number { const n = (this.runs.get(a) ?? 0) + 1; this.runs.set(a, n); return n; }
+  /** AC-1l: a value of the run's own — an \`await\`, or an expression that names only what the run holds of its own. */
+  private ownValue(run: Run, e: Expr): boolean { if (!run.own) return false; if (e.k === "await") return true; if (e.k === "fn") return false; const ns = new Set<string>(); freeNames(e, new Set(), ns); return ns.size > 0 && [...ns].every(n => run.own!.names.has(n)); }
+  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, own?: Run["own"]): unknown {
+    const run: Run = { frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(own ? { own } : {}) };
     if (action) { this.openActions.add(run); this.started.push(run); }
     return this.resume(run);
   }
@@ -1289,7 +1296,7 @@ export class Runtime {
           if (!ok && !(c && isA(v, this.classValues(c.classes, region)))) return raise(v);
           let val = v;
           if (!ok) { const en = new Map(env); if (c!.name) en.set(c!.name, v); val = this.ev(c!.alt, region, en); }
-          if (bind) env.set(bind, new Cell(val)); else run.result = val;
+          if (bind) { env.set(bind, new Cell(val)); run.own?.names.add(bind); } else run.result = val;
           return true;
         };
         if (run.flight) {                                                  // resuming after `await`
@@ -1317,8 +1324,8 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") env.set(s.name, new Cell(this.ev(s.e, region, env)));
-            else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env);   // W-1c: a local written again
+            if (s.k === "let") { if (run.own) { if (this.ownValue(run, s.e)) run.own.names.add(s.name); else run.own.names.delete(s.name); } env.set(s.name, new Cell(this.ev(s.e, region, env))); }
+            else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { run.own?.names.delete(s.target.name); (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }
             else if (s.k === "sif") run.frames.push({ stmts: this.ev(s.c, region, env) ? s.t : s.f, i: 0, kind: "block", env: f.env });
@@ -1353,7 +1360,11 @@ export class Runtime {
       if (s.target.ctx) b = this.provisionOf(s.target.name, region);
       if (!b || !(b instanceof Node) || !(b.kind === "source" || b.question)) throw new RuleError("W-1", `write to non-source ${s.target.name}`);
       const path = s.target.path.map(p => typeof p === "string" ? p : String(this.ev(p, region, env)));
-      this.pendingWrites.push({ node: b, path, value: this.ev(s.e, region, env) });
+      const value = this.ev(s.e, region, env);
+      // AC-1l: an answer is written by the run that asked last — an older run's lands only if no later one wrote it
+      const own = (run as Run).own;
+      if (own && !s.target.ctx && !path.length && this.ownValue(run as Run, s.e)) { let by = this.answered.get(own.k); if (!by) this.answered.set(own.k, by = new Map()); if ((by.get(b) ?? 0) > own.n) return; by.set(b, own.n); }
+      this.pendingWrites.push({ node: b, path, value });
     }
   }
   private endRun(run: Run, rejected: boolean, err?: unknown) {

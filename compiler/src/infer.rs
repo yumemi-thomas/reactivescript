@@ -6,7 +6,9 @@
 //! a stale read or a lost update through.
 use crate::ast::{IdSet, NodeId, Span};
 
-use crate::ast::{Expr, ExprKind, Field, Lit, PathSeg, Stmt, StmtKind, TplPart};
+use crate::ast::{Expr, ExprKind, Field, PathSeg, Stmt, StmtKind, TplPart};
+pub use crate::keys::scalar_type;
+use crate::keys::{has_call, index_key, lit_key, nonzero_type, rebound, same_place};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{HashMap, HashSet};
 
@@ -295,22 +297,6 @@ pub struct Finding {
     pub span: Span,
 }
 
-/// AC-1g: a parameter type that names a plain value (an id, a title, a position), not a row: `number`, `string`,
-/// `boolean`, literals, `null` (`scalarType` in `ref/src/infer.ts`).
-pub fn scalar_type(t: &str) -> bool {
-    t.split('|').all(|m| {
-        let m = m.trim();
-        let quoted = m.len() >= 2 && ((m.starts_with('"') && m.ends_with('"') && !m[1..m.len() - 1].contains('"')) || (m.starts_with('\'') && m.ends_with('\'') && !m[1..m.len() - 1].contains('\'')));
-        let num = {
-            let d = m.strip_prefix('-').unwrap_or(m);
-            let mut parts = d.splitn(2, '.');
-            let a = parts.next().unwrap_or("");
-            let b = parts.next();
-            !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) && b.map_or(true, |b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit()))
-        };
-        matches!(m, "number" | "string" | "boolean" | "null" | "undefined") || quoted || num
-    })
-}
 /// AC-1g's inputs: a declared action's parameter types, and which names are sources with a question (answers).
 #[derive(Default)]
 pub struct RunOpts<'o> {
@@ -509,6 +495,8 @@ struct State {
     taint: IndexMap<String, Vec<Dep>>,
     /// AC-1e: the `await`s passed so far on this path (the most of any path into a merge)
     epoch: u32,
+    /// AC-1c (2026-12-02): by source, the whole writes (their spans) that may be its last on this path
+    last: IndexMap<String, Vec<(u32, u32)>>,
 }
 fn merge(ss: &[&State]) -> State {
     let live: Vec<&&State> = ss.iter().filter(|s| !s.dead).collect();
@@ -517,9 +505,10 @@ fn merge(ss: &[&State]) -> State {
         s.dead = true;
         return s;
     }
-    let mut out = State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint: IndexMap::new(), epoch: 0 };
+    let mut out = State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint: IndexMap::new(), epoch: 0, last: IndexMap::new() };
     for s in live {
         out.epoch = out.epoch.max(s.epoch);
+        for (k, v) in &s.last { let o = out.last.entry(k.clone()).or_default(); o.extend(v.iter().filter(|w| !o.contains(w)).copied().collect::<Vec<_>>()); }
         for (k, v) in &s.taint {
             out.taint.entry(k.clone()).or_default().extend(v.iter().cloned());
         }
@@ -538,18 +527,11 @@ fn alive(s: &State) -> State {
     c
 }
 fn overlaps(a: &Path, b: &Path) -> bool {
-    a.iter().zip(b.iter()).all(|(x, y)| x == y || x == "*" || y == "*")
+    a.iter().zip(b.iter()).all(|(x, y)| same_place(x, y))
 }
 fn key(name: &str, ctx: bool) -> String {
     if ctx { format!("use {}", name) } else { name.to_string() }
 }
-fn lit_key(e: &Expr) -> String {
-    match &e.k {
-        ExprKind::Lit(Lit::Str(s)) => s.clone(),
-        _ => "*".into(),
-    }
-}
-
 struct Walker<'o> {
     out: Vec<Finding>,
     said: HashSet<(Code, String)>,
@@ -573,8 +555,18 @@ struct Walker<'o> {
     /// `own_next_writes`: every write computed from its own source, held or not, collected instead of reported
     collect: Option<Vec<String>>,
     whole: Option<&'o dyn Fn(&str) -> bool>,
+    /// AC-1d: the parameters a key is told apart by, and those typed without 0 (`index_key`)
+    fixed: HashSet<String>,
+    nonzero: HashSet<String>,
+    /// AC-1c (2026-12-02, cold start's U5): in a declared action, the whole writes that were their source's last when an
+    /// `await` passed, those a path may end the action with (shown), and how many `try`s with a `catch` or `finally` hold
+    unseen: bool,
+    crossed: IndexMap<(u32, u32), (String, Span)>,
+    visible: HashSet<(u32, u32)>,
+    guard: u32,
 }
 impl<'o> Walker<'o> {
+    fn shows(&mut self, st: &State) { self.visible.extend(st.last.values().flatten().copied()); }
     /// AC-1h: a declared action's body before an `await`, or a plain run's stretch that calls an action by name, is held;
     /// an inferred action's are HELD_WRITE already.
     fn flush_next(&mut self, held: bool) {
@@ -624,7 +616,7 @@ impl<'o> Walker<'o> {
                     x = o;
                 }
                 ExprKind::Index { o, i, .. } => {
-                    path.insert(0, lit_key(i));
+                    path.insert(0, index_key(i, &self.fixed, &self.nonzero));
                     self.read(i, st, sh, local, depth);
                     x = o;
                 }
@@ -637,8 +629,10 @@ impl<'o> Walker<'o> {
             _ => None,
         };
         if let Some(k) = root {
-            if st.written.get(&k).is_some_and(|ws| ws.iter().any(|w| overlaps(w, &path))) {
-                self.report(Code::StaleOwnRead, k.clone(), e.span);
+            if let Some(w) = st.written.get(&k).and_then(|ws| ws.iter().find(|w| overlaps(w, &path))) {
+                // C2-2: a key the run cannot tell apart from the one written is said so
+                let computed = w.iter().chain(path.iter()).any(|p| p == "*" || p.starts_with('\u{1}'));
+                self.report_at(Code::StaleOwnRead, k.clone(), e.span, computed.then(|| "key".into()), None);
             }
             self.seen.insert(k);
             // AC-1h: an equation reads its sources as committed (not AC-1d's: comparing with the value before a write through
@@ -751,7 +745,7 @@ impl<'o> Walker<'o> {
                     x = o;
                 }
                 ExprKind::Index { o, i, .. } => {
-                    path.insert(0, lit_key(i));
+                    path.insert(0, index_key(i, &self.fixed, &self.nonzero));
                     self.deps(i, st, sh, out);
                     x = o;
                 }
@@ -841,6 +835,10 @@ impl<'o> Walker<'o> {
                     if !stmt_await(s) {
                         self.deps(e, &st, &sh, &mut d);
                     }
+                    if self.unseen && self.guard == 0 && (has_call(e) || stmt_await(s)) { self.shows(&st); }
+                    if self.unseen && stmt_await(s) {
+                        st.last.iter().flat_map(|(k, v)| v.iter().map(move |w| (k.clone(), *w))).for_each(|(k, w)| { self.crossed.entry(w).or_insert((k, Span { start: w.0, end: w.1 })); });
+                    }
                     if stmt_await(s) {
                         st.epoch += 1;
                         if self.action {
@@ -903,7 +901,7 @@ impl<'o> Walker<'o> {
                         self.read(e, &mut st, &sh, &local, depth);
                     }
                     let k = key(&target.name, target.is_ctx());
-                    let path: Path = target.path.iter().map(|p| match p { PathSeg::Name(n) => n.clone(), PathSeg::Expr(e) => lit_key(e) }).collect();
+                    let path: Path = target.path.iter().map(|p| match p { PathSeg::Name(n) => n.clone(), PathSeg::Expr(e) => index_key(e, &self.fixed, &self.nonzero) }).collect();
                     let mut back = false;
                     if matches!(s.k, StmtKind::Write { .. }) && !matches!(e.k, ExprKind::Fn { .. }) {
                         let mut d = vec![];
@@ -930,6 +928,10 @@ impl<'o> Walker<'o> {
                             self.report_at(Code::StaleCapture, k.clone(), s.span, Some(n.clone()), None);
                         }
                     }
+                    if self.unseen && matches!(s.k, StmtKind::Write { .. }) && target.path.is_empty() {
+                        if self.guard == 0 && has_call(e) { self.shows(&st); }
+                        st.last.insert(k.clone(), vec![(s.span.start, s.span.end)]);
+                    }
                     st.written.entry(k.clone()).or_default().push(path);
                     if matches!(s.k, StmtKind::Write { .. }) && self.inferred {
                         st.held.entry(k).or_insert(s.span);
@@ -939,10 +941,12 @@ impl<'o> Walker<'o> {
                     if let Some(e) = e {
                         self.read(e, &mut st, &sh, &local, depth);
                     }
+                    self.shows(&st);
                     st.dead = true;
                 }
                 StmtKind::Throw(e) => {
                     self.read(e, &mut st, &sh, &local, depth);
+                    self.shows(&st);
                     st.dead = true;
                 }
                 StmtKind::Sif { c, t, f } => {
@@ -962,7 +966,10 @@ impl<'o> Walker<'o> {
                 }
                 StmtKind::Try { body, catch_name, handler, fin, .. } => {
                     let before = st.clone();
+                    let g = u32::from(handler.is_some() || fin.is_some());
+                    self.guard += g;
                     let b = self.walk(body, st.clone(), &sh, &local, depth);
+                    self.guard = self.guard - g + u32::from(fin.is_some());
                     let caught = handler.as_ref().map(|h| {
                         let mut hs = sh.clone();
                         if let Some(n) = catch_name {
@@ -970,6 +977,7 @@ impl<'o> Walker<'o> {
                         }
                         self.walk(h, merge(&[&before, &alive(&b)]), &hs, &local, depth)
                     });
+                    self.guard -= u32::from(fin.is_some());
                     let end = match &caught {
                         Some(c) => merge(&[&b, c]),
                         None => b,
@@ -1011,7 +1019,11 @@ pub fn own_next_writes(stmts: &[Stmt], bound: &[String], opts: &RunOpts) -> Vec<
     run_walk(stmts, false, bound, false, opts, Some(vec![])).1.unwrap_or_default()
 }
 fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts: &RunOpts, collect: Option<Vec<String>>) -> (Vec<Finding>, Option<Vec<String>>) {
-    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), next_span: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect, whole: opts.whole };
+    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, answered: opts.answered, stateful: opts.stateful, is_action: opts.is_action, next: vec![], joins: None, local_actions: HashSet::new(), seen: Default::default(), next_at: HashMap::new(), next_span: HashMap::new(), stale_of: opts.stale_of, eq_deps: opts.eq_deps, collect, whole: opts.whole, fixed: HashSet::new(), nonzero: HashSet::new(), unseen: false, crossed: IndexMap::new(), visible: HashSet::new(), guard: 0 };
+    w.unseen = action && !inferred && w.collect.is_none();
+    let again = rebound(stmts);
+    w.fixed = bound.iter().filter(|p| !again.contains(*p)).cloned().collect();
+    w.nonzero = bound.iter().enumerate().filter(|(i, _)| opts.ptypes.get(*i).cloned().flatten().is_some_and(|t| nonzero_type(&t))).map(|(_, p)| p.clone()).collect();
     let sh: IndexSet<String> = bound.iter().cloned().collect();
     let mut taint: IndexMap<String, Vec<Dep>> = IndexMap::new();
     for (i, p) in bound.iter().enumerate() {
@@ -1021,7 +1033,12 @@ fn run_walk(stmts: &[Stmt], action: bool, bound: &[String], inferred: bool, opts
             }
         }
     }
-    w.walk(stmts, State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint, epoch: 0 }, &sh, &IndexMap::new(), &[]);
+    let end = w.walk(stmts, State { written: IndexMap::new(), held: IndexMap::new(), dead: false, taint, epoch: 0, last: IndexMap::new() }, &sh, &IndexMap::new(), &[]);
+    if w.unseen && !end.dead { w.shows(&end); }
+    let shown = std::mem::take(&mut w.visible);
+    for (_, (k, sp)) in std::mem::take(&mut w.crossed).into_iter().filter(|(at, _)| !shown.contains(at)) {
+        w.report_at(Code::HeldWrite, k, sp, Some("declared".into()), None);
+    }
     // a declared action's writes after its last `await` land as it ends — unless it launches an action that waits there:
     // they join that change (AC-1h, D-7; 2026-11-27)
     let held = w.joins.is_some();
