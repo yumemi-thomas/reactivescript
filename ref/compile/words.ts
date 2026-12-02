@@ -88,8 +88,15 @@ function same(a: unknown, b: unknown, budget: { n: number }, depth: number): boo
   if (a instanceof Map) { const y = b as Map<unknown, unknown>; if (a.size !== y.size) return false; for (const [k, v] of a) if (!y.has(k) || !same(v, y.get(k), budget, depth + 1)) return false; return true; }
   if (a instanceof Set) { const y = b as Set<unknown>; return a.size === y.size && [...a].every(x => y.has(x)); }
   const ka = Object.keys(a), kb = Object.keys(b as object);
-  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], budget, depth + 1));
+  // (re-check 14's F5: a field an instance's own method changed while a computation read it is its cache — Fuse's
+  // `search()` keeps its last query — and is no evidence: not compared)
+  const memo = readMade.get(targetOf.get(a as object) ?? a as object) ?? readMade.get(targetOf.get(b as object) ?? b as object);
+  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && (memo?.has(k) || same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], budget, depth + 1)));
 }
+/** By instance (the target of a \`claimed\` Proxy): the fields its methods changed while a computation was reading. */
+const readMade = new WeakMap<object, Set<string>>();
+/** A \`claimed\` Proxy's target. */
+const targetOf = new WeakMap<object, object>();
 
 /** Data and nothing else, up to a bound: a primitive, or a list or a plain record (no store, no accessor) of such. */
 function plain(host: WordHost, v: unknown, budget: { n: number }, depth = 0): boolean {
@@ -170,7 +177,17 @@ function readOnlyRef(host: WordHost, acc: () => unknown, name: string, i: number
 /** `__rt.word(f, name, row, words)`: `f` in production; in development the wrapper that checks its words. `row`: where
  *  the row is, as the declaration is named (10 SV-5a) — `h.d.rx` or `pkg/index.d.rx` — with the fn's name. */
 export function word<T>(host: WordHost, f: T, name: string, row: string, words: string): T {
-  if (!host.dev || typeof f !== "function") return f;
+  if (!host.dev) return f;
+  // re-check 14's F2: an `import pure` of a plain object of methods (`export const fmt = { setLocale, money }`) — its
+  // methods are the claim's, kept and asked again as a claimed instance's are (\`claimed\`)
+  if (typeof f !== "function") {
+    if (f === null || typeof f !== "object" || Array.isArray(f) || thenable(f)) return f;
+    const w0 = parse(words); if (!w0.pure || w0.inst) return f;
+    let byW = made.get(f as object); if (!byW) { byW = new Map(); made.set(f as object, byW); }
+    const had0 = byW.get(words); if (had0) return had0 as T;
+    const p0 = claimed(host, { name, row, where: `the row of ${name} in ${row}`, pure: w0.pure }, f as object);
+    byW.set(words, p0); return p0 as T;
+  }
   let byWords = made.get(f as object); if (!byWords) { byWords = new Map(); made.set(f as object, byWords); }
   const had = byWords.get(words); if (had) return had as T;
   const w = parse(words), where = `the row of ${name} in ${row}`;
@@ -227,6 +244,9 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
       const again = differs?.again;
       if (differs) tell(host, `pure ${where}`, `${w.pure === "import" ? `\`import pure\` says ${name} is pure` : `\`pure\` on ${name}`}, which is false: called twice with the same arguments it answered ${short(r)}, then ${short(again)} — a pure call is computed again whenever the checker likes, and answers the same. ${w.pure === "import" ? `Take ${name} out of \`import pure { … }\`` : `${where[0].toUpperCase()}${where.slice(1)}: write it without \`pure\``} — its call is then io, made in a handler or an action, or through \`peek(…)\``);
     }
+    // re-check 14's F5: an instance of a class a claimed fn answers is held as a claimed constructor's is (\`claimed\`),
+    // so what its methods change while a computation reads is known as its cache
+    if (claim && ownInstance(r)) r = claimed(host, claim, r as object);
     // MO-15d: what rests on the claim is asked again later (not an answer that is a promise: a loader's)
     if (claim && !thenable(r)) rests(host, claim, g, target, self, args, r);
     return r;
@@ -280,6 +300,9 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
 //    method's of a claimed instance: the call itself, with
 //    the arguments it was given (what a JS fn is given of the state is a copy, MO-10i), the last one each computation
 //    made of each fn, compared as above.
+//  - (re-check 14) an `import pure` of a plain object of methods, and an instance of a library's class a claimed fn
+//    answers, are held as a claimed constructor's instance is (`claimed`); a field a method changes while a computation
+//    reads is the instance's cache, not compared (`readMade`).
 // Not a call whose row also says `instantiates` (a second one would be made), not one that answered a promise (a
 // loader's: a second request), not a drafted row's words (MO-8v: proven; only `import pure` over it is a claim), not a
 // server row (none is wrapped). Asking again runs under a root of its own, disposed at once, and untracked: it writes
@@ -343,17 +366,43 @@ function rests(host: WordHost, claim: Claim, g: unknown, target: unknown, self: 
  *  its own methods, which nothing reads (TanStack Pacer's \`Debouncer\`, r9's d07, a handler's to call), is no stale answer. */
 function claimed(host: WordHost, claim: Claim, r: object): object {
   if (r === null || (typeof r !== "object" && typeof r !== "function")) return r;
+  if (targetOf.has(r)) return r;
+  const was = proxyOf.get(r); if (was) return was;
   const methods = new Map<string | symbol, [unknown, unknown]>();
   const p: object = new Proxy(r, { get(t: object, k: string | symbol): unknown {
     const v = Reflect.get(t, k, t);
     if (typeof k === "symbol" || k === "constructor") return v;
+    // (a frozen field is handed out as it is: a Proxy may not answer another value for it)
+    const d = Object.getOwnPropertyDescriptor(t, k); if (d && !d.configurable && "value" in d && !d.writable) return v;
     if (typeof v !== "function") { if (current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim); return v; }
     const had = methods.get(k); if (had && had[0] === v) return had[1];
-    const m = function (this: unknown, ...a: unknown[]): unknown { const self = this === p ? t : this; const out = Reflect.apply(v as (...xs: unknown[]) => unknown, self, a); if (!thenable(out)) rests(host, claim, m, v, self, a, out); return out; };
+    const m = function (this: unknown, ...a: unknown[]): unknown {
+      const self = this === p ? t : this;
+      const before = self === t && !reasking.n && (current || host.tracking()) ? fieldsOf(t) : null;
+      const out = Reflect.apply(v as (...xs: unknown[]) => unknown, self, a);
+      if (before) readChanged(t, before);
+      if (!thenable(out)) rests(host, claim, m, v, self, a, out, `${claim.name}.${k}`);
+      return out;
+    };
     methods.set(k, [v, m]);
     return m;
   }, set(t: object, k: string | symbol, v: unknown): boolean { return Reflect.set(t, k, v, t); } });
+  targetOf.set(p, r); proxyOf.set(r, p);
   return p;
+}
+const proxyOf = new WeakMap<object, object>();
+/** An instance of a class of a library's own — not a built-in's (a Map, a Date: their methods need the object itself as
+ *  their receiver), not a plain record, a list or a promise. */
+function ownInstance(r: unknown): boolean {
+  if (r === null || typeof r !== "object" || Array.isArray(r) || thenable(r)) return false;
+  const proto = Object.getPrototypeOf(r); if (proto === null || proto === Object.prototype) return false;
+  const c = (proto as { constructor?: unknown }).constructor;
+  return typeof c === "function" && !/\[native code\]\s*\}$/.test(Function.prototype.toString.call(c));
+}
+const fieldsOf = (t: object): Map<string, unknown> => { const m = new Map<string, unknown>(); for (const k of Object.keys(t)) m.set(k, (t as Record<string, unknown>)[k]); return m; };
+/** The fields a method changed while a computation read: the instance's cache (re-check 14's F5). */
+function readChanged(t: object, before: Map<string, unknown>): void {
+  for (const k of Object.keys(t)) if (!before.has(k) || !Object.is(before.get(k), (t as Record<string, unknown>)[k])) { let s = readMade.get(t); if (!s) readMade.set(t, s = new Set()); s.add(k); }
 }
 /** `__rt.memo` in a development build: the equation's fn, watched for the claims its computation rests on. */
 export function equation(host: WordHost, name: string | null, fn: (prev: unknown) => unknown): { fn: (prev: unknown) => unknown; made: (acc: () => unknown) => void } {

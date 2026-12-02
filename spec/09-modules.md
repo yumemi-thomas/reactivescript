@@ -2615,6 +2615,18 @@ section checks them where they matter, counts them, and moves the common ones in
   the method is handed out behind an `apply` trap (one for each method, the same on every read; `new`, its statics and
   its fields are the method's own), called on the import as before, and kept and asked again as a claimed fn's call is,
   named `marked.parse(…)`. words-dev's `stale-marked-method-view` (told in development, the same frame in production).
+  *Added 2026-12-02 (re-check 14's F2 and F5).* An `import pure` of a plain object of methods (`export const fmt = {
+  setLocale, money }`) was handed out as it was (`word` wrapped only a function): `fmt.money(price)` in a view or an
+  equation after `fmt.setLocale("de")` was stale and silent. It is held as a claimed instance is (the `Proxy` below):
+  its methods' calls are claimed calls, named `fmt.money(…)`; a frozen field is handed out as it is (a `Proxy` may not
+  answer another value for it). An instance of a library's class (not a built-in's: a `Map`, a `Date`, whose methods
+  need the object itself) that a claimed *fn* answers is held the same way (`makeFuse(books)` over `new Fuse(…)`).
+  *A cache is not stale (decided):* a field an instance's method changes while a computation reads it — an equation's
+  or a view's call of `fuse.search(q)`, which keeps its last query and searcher (Fuse 7.5) — is the instance's cache, and
+  is not compared; a field a call outside a computation changes (a handler's `move("e4")`) is compared as before. On
+  5c259e78 c05-books (r8) said `FALSE_WORD [MO-15d]` on a correct page; words-dev's `instance-own-cache` is its twin,
+  and `stale-object-import` (a view) and `stale-object-import-equation` the two stale programs, told in development
+  only (on 5c259e78: the twin told, the two silent).
   *Measured* (`compiler/test/words-dev.mjs`, Chromium): seven stale programs, each accepted by both checkers — date-fns'
   `format` in an equation and in a view after `setDefaultOptions({ locale: fr })`, `marked`'s `parse` after `use({
   breaks: true })`, `marked.parse(…)` of `import pure { marked }` after `marked.use(…)`, `new Decimal(1).div(3)` after

@@ -170,6 +170,15 @@ export pure class Point(x: number): { x: number; plus: (d: number) => Point }
 `,
 };
 const DAY = `new Date(2026, 10, 30)`;
+const FMT = {
+  "fmt.js": `let locale = "en"\nexport const fmt = { setLocale(l) { locale = l }, money(n) { return locale === "en" ? "$" + n : n + " €" } }\n`,
+  "fmt.d.ts": `export declare const fmt: { setLocale(l: string): void; money(n: number): string }\n`,
+};
+// re-check 14's F5: an index that keeps its last query, as Fuse 7.5's \`search()\` does, made by a fn whose row says \`pure\`
+const INDEX = {
+  "idx.js": `class Index { constructor(xs) { this.xs = xs; this._lastQuery = null; this._lastHits = null } search(q) { if (this._lastQuery === q) return this._lastHits; this._lastQuery = q; this._lastHits = this.xs.filter((x) => x.includes(q)); return this._lastHits } }\nexport const makeIndex = (xs) => new Index(xs)\n`,
+  "idx.d.rx": `export pure fn makeIndex(xs: readonly string[]): { search: (q: string) => string[] }\n`,
+};
 const STALE = [
   ["stale-format", "date-fns `format` in an equation, after `setDefaultOptions` in a handler", { "main.rx": `import pure { format } from "date-fns"
 import { setDefaultOptions } from "date-fns"
@@ -231,6 +240,20 @@ export default component App() {
   <div class="out"><button class="b" onClick={() => { game.move("e4") }}>+</button>{t} {game.get("e4")?.type ?? "-"}</div>
 }
 ` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says Chess is pure \(chess\.js\), which is false: the equation t, asked again with nothing it reads changed, answers "b" where it holds "w" — it went stale/, "+w -"],
+  // re-check 14's F2: an `import pure` of a plain object of methods (s20) — its method in a view, and in an equation
+  ["stale-object-import", "`fmt.money(…)` of `import pure { fmt }`, a plain object of methods, in a view, after `fmt.setLocale(\"de\")` (re-check 14's s20)", { ...FMT, "main.rx": `import pure { fmt } from "./fmt.js"
+export default component App() {
+  source price := 5
+  <div class="out"><button class="b" onClick={() => { fmt.setLocale("de") }}>de</button>{fmt.money(price)}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says fmt is pure \(\.\/fmt\.js\), which is false: fmt\.money\(…\) in a view or an effect's inputs, asked again .*answers "5 €" where it holds "\$5" — it went stale/, "de$5"],
+  ["stale-object-import-equation", "the same in an equation", { ...FMT, "main.rx": `import pure { fmt } from "./fmt.js"
+export default component App() {
+  source price := 5
+  shown = fmt.money(price)
+  <div class="out"><button class="b" onClick={() => { fmt.setLocale("de") }}>de</button>{shown}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says fmt is pure \(\.\/fmt\.js\), which is false: the equation shown, asked again .*answers "5 €" where it holds "\$5" — it went stale/, "de$5"],
 ];
 // what rests on a claim that is true, asked again and silent: valibot's constructors (a fresh schema each call, alike),
 // a formatter whose configuration is frozen where it is made, date-fns' format given its locale (the default changed
@@ -274,6 +297,15 @@ export default component App() {
   <div class="out"><button class="b" onClick={() => { game.move("e4"); shown := game.turn() }}>+</button>{shown}</div>
 }
 ` }, [".b", ".b"], "+w"],
+  ["instance-own-cache", { ...INDEX, "main.rx": `import { makeIndex } from "./idx.js"
+export default component App() {
+  source items: string[] := ["dune", "kindred", "solaris"]
+  source q := "d"
+  idx = makeIndex(items)
+  hits = idx.search(q)
+  <div class="out"><button class="b" onClick={() => { q := q == "d" ? "so" : "d" }}>+</button>{hits.join(",")} {idx.search("in").length}</div>
+}
+` }, [".b", ".b", ".b"], "+solaris 1"],
   ["pre-over-a-claim", { "main.rx": `import pure { format } from "date-fns"
 export default component App() {
   source n := 0
