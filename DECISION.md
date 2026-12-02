@@ -3158,3 +3158,52 @@ revised; MO-8w, *A context the package makes*).
 | `ref/census.ts --bench`, e0161287 (drafts by its rules) → this tree, 2,087 programs | newly refused 0, newly accepted 0, other changes 0 |
 | positive control: told.mjs and words-dev.mjs R1 run with e0161287's tools | the 9 cases on changed behaviour fail there (explicit client, the printed rows, R1 with no word) |
 | `scripts/ci`, uncached (`RX_CORES=7`, the fork of Solid's plugin), at 12f188d0 | 71 passed, 0 failed, no step skipped (1,738 s) |
+
+## The platform from std, async by restriction, the habits' messages, one check in `vite` (round D1, 2026-12-02)
+
+The plan of rx-remaining's study (REMAINING.md, steps 2, 3, 5, 6; 7 by STATUS.md), on fork/claude/magical-bell-pfhb1w
+from e0161287, rebased onto round D2 (ffd90c8f), with D2's two message items folded in.
+
+### Decided, and why
+
+- **std covers the platform, by its own names** (10 SV-7f, 12 SF-5d). `@reactivescript/std/platform` exports `window`,
+  `document`, `navigator`, `location`, `history`, `localStorage`, `sessionStorage`, `alert`/`confirm`/`prompt`, `fetch`,
+  `structuredClone`, `crypto`, `performance`, `Promise`, `encodeURIComponent` & co., `URL`, `URLSearchParams`, `Map`,
+  `Set`, `FormData`, `Headers`, so the line a handler is written with stays as written and UNBOUND prints one import.
+  *Taken over* a wrapper per call (`fetchText(…)`): the study's lines are the spelling people write. *Words:* the
+  browser's objects needed one form the language did not have — `export client const` (SF-5d): a value only the browser
+  has, every read io. As an `export const` they would be read as constants (MO-8g, "never io"), so `{window.innerWidth}`
+  in a view would be accepted and stale — the glue file the old UNBOUND message told people to write has that hole
+  today. The word is an existing one (`client`) on an existing row; nothing is newly accepted that was refused. Calls
+  and classes say no word (io); `encodeURIComponent`'s four are `pure`, read from the code by the words reader (written
+  by the global's own name so it can) and run by rx-verify with a probe; `rx-verify --dom` holds the client values, and
+  without a window says "not run" for them (it said MISMATCH). Not taken: `pure class` for `URL`/`Map` (no reader proves
+  a global's class), so `new URL(props.href)` in an equation stays refused.
+- **Async: judged first, then restricted** (06 AC-1m). With F1 in place, probes (click slow, then fast 10 ms later; both
+  builds) found nine ordinary shapes still ending on the older answer: two declared actions on one source; an action
+  and a handler; two actions calling one helper after their `await`; a handler that awaits and writes nothing itself
+  (so is no action and numbered by nothing) calling an action, a prop's function (one component or two), a context's.
+  Two that were right stayed right (handlers in two components on one module source; one action with two arguments).
+  Restricted, not inferred (the user's ruling, 2026-12-02: restrictions with pasteable fixes over wider inference):
+  `AWAIT_THEN_CALL` and `TWO_ASYNC_WRITERS`, both checkers, with what to write. *The fix that was not right:* the first
+  message for a prop's function printed the child's steps as an action of its own; with two components that is two
+  families, and the test showed the older answer still landing — so a given function's message says the waiting is the
+  state's (one action where what it writes is declared), and only an action's call gets the closure's steps as an
+  action. What the restriction does not reach is a known limit (a function given to two components, each calling it
+  after an `await` in an action of its own).
+- **Habits** (07, EF-5, R-f-6): `fn len({ x, y }: P)` is read as a component's props are (RG-4b, one equation per
+  name), so it is accepted; `async` before an arrow, a `while` inside a line (a self-calling fn printed from the loop's
+  own condition and write, and the form where the loop reads another name), `onCleanup(f)` (`return f`, its own text),
+  `document.title = v` (a setter helper with the user's value: the old lead spelling `document.title := …` was
+  refused), `throw new Error` (one fix, no `made.js`), and a handler's UNCAUGHT_ACTION_FAILURE (no caller's `try` that
+  printed "inferred here (AC-1b…)(v)").
+- **`vite` runs the whole check** (13 TY-1a): the dev server runs the rx-tsc gate the build runs — a module whose
+  project's check is stale by content is checked first, a dependency's compile too, and a failure fails the module
+  (Vite's overlay). K-2's W-6 and F3's REF_GIVEN_ACCESSOR no longer reach the browser under `vite`. A check that cannot
+  run there is said once and fails nothing; `RX_TYPECHECK=0` turns it off. *The first-check race:* rx-tsc, the editor
+  and `vite` draft before they check (drafts are written whole, by rename); `rxc` drafts nothing and names the draft to
+  make — re-check 14's race was `rxc` run beside rx-tsc's first drafting.
+- **From round D2:** `client={new QueryClient()}` with a row that says nothing printed only `pure`: a class made where its
+  instance is not bound now leads with `instantiates` (where the row goes) and the binding, `pure` kept for a value
+  computed from its arguments. `import pure` over a draft's `instantiates` (e02) is IMPORT_ROW_MISMATCH: the draft's word
+  is read from the code (MO-8v), so `pure` is a word the code shows false — the mistake MO-8l lets a draft refuse.
