@@ -738,15 +738,18 @@ function $effect(app: App, n: number, inputs: () => unknown[], apply: (p: unknow
   }, error: () => { last = null; } } as any);
 }
 /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
-function $action(app: App, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, k?: Key) {
-  const run = action(runs(gen, k) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own, numbered by the action's key
+function $action(app: App, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, k?: Key, fam?: Key) {
+  const run = action(runs(gen, k, fam) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own, numbered by the action's key
   return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
 }
-/** AC-1b, AC-1l: a handler that is an action — one key per closure made (a row's handler is its own), its runs numbered
- *  as a declared action's: \`(e) => action(__app, function* () { … })()\` with the closure's key. */
+/** By app, the key every handler that is an action shares (AC-1l rule (a), re-check 14's F1). */
+const handlersOf = new WeakMap<App, Key>();
+/** AC-1b, AC-1l: a handler that is an action — one key per closure made for rule (b) (a later run of the same closure has
+ *  started), and the app's key of every such handler for rule (a) (a handler's run that started later wrote the place
+ *  already): \`(e) => action(__app, function* () { … })()\`. */
 function $inferred(app: App, f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>): (...a: unknown[]) => Promise<unknown> {
-  const k = newKey();
-  return (...a: unknown[]) => $action(app, f(...a), k)();
+  const k = newKey(); let fam = handlersOf.get(app); if (!fam) handlersOf.set(app, fam = newKey());
+  return (...a: unknown[]) => $action(app, f(...a), k, fam)();
 }
 /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
  *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */

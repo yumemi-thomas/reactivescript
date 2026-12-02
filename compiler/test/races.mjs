@@ -9,7 +9,8 @@
 // reads its own source after an `await` (`likes := likes + 1`: three quick clicks counted one, N13-4) is refused by both
 // checkers, with the functional write printed; pasted, it counts three.
 // RACES_TOOLS=<a checkout> runs another checkout's compiler and runtime over the same programs: the positive control
-// (c373472e ends N13-1…N13-3 on the older answer and accepts N13-4). Needs what bench/run.mjs needs.
+// (c373472e ends N13-1…N13-3 on the older answer and accepts N13-4; 5c259e78 ends row-handlers and two-buttons on the
+// older click). Needs what bench/run.mjs needs.
 //   node compiler/test/races.mjs [filter]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -154,6 +155,37 @@ export default component App() {
   <div class="out"><input class="q" onInput={(e) => { try { let r = await search(e.target.value); results := r } catch (err) { } }} />{results.join(",")}</div>
 }
 ` }, TYPE, "answer to ap"],
+  // re-check 14, F1: every handler that awaits is judged with every other (rule (a) across handlers): a row's button and
+  // another row's, two buttons written apart — the click that started last shows; a component's own state is its own
+  ["row-handlers", "a list's rows, each a handler that awaits and writes the panel: click the slow row, then the fast (s05c)", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source users: string[] := ["slow", "fast"]
+  source shown := "none"
+  <div class="out">{for u in users { <button class={u} onClick={() => { try { let r = await save(u); shown := r } catch (e) { } }}>{u}</button> }}{shown}</div>
+}
+` }, `(async () => { document.querySelector(".slow").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".fast").click() })()`, "slowfastfast"],
+  ["two-buttons", "two buttons written apart, each a handler that awaits and writes one source (s05)", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source shown := "none"
+  <div class="out"><button class="s" onClick={() => { try { let r = await save("slow"); shown := r } catch (e) { } }}>s</button><button class="f" onClick={() => { try { let r = await save("fast"); shown := r } catch (e) { } }}>f</button>{shown}</div>
+}
+` }, BOTH, "sffast"],
+  ["row-handlers-own-keys", "the rows' handlers writing each its own key: both land", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+export default component App() {
+  source users: string[] := ["slow", "fast"]
+  source done: Record<string, string> := { slow: "", fast: "" }
+  <div class="out">{for u in users { <button class={u} onClick={() => { try { let r = await save(u); done[u] := r } catch (e) { } }}>{u}</button> }}{done.slow},{done.fast}</div>
+}
+` }, `(async () => { document.querySelector(".slow").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".fast").click() })()`, "slowfastslow,fast"],
+  ["instances-own-state", "two instances of one component, each a handler that awaits writing its own source: both land", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+component Box(props: { x: string }) {
+  source mine := "none"
+  <span><button class={props.x} onClick={() => { try { let r = await save(props.x); mine := r } catch (e) { } }}>{props.x}</button>{mine};</span>
+}
+export default component App() {
+  <div class="out"><Box x="slow" /><Box x="fast" /></div>
+}
+` }, `(async () => { document.querySelector(".slow").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".fast").click() })()`, "slowslow;fastfast;"],
   // N13-2: a later run's constant, its "no results", its catch value
   ["cleared", "the box cleared while the first query is out: a constant the later run wrote (q05)", box(`      if (s == "") { results := [] } else { let r = await search(s); results := r }`), CLEAR, ":"],
   ["cleared-early-return", "the box cleared, the later run writing nothing at all: the older answer is still dropped", box(`      if (s == "") { return }

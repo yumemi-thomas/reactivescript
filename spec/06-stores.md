@@ -4,7 +4,7 @@
 question, drafts, keys, streams, and the imperative forms that tie writes to
 async work: `action`, `guess`, `refresh`, `affects`. Rules cite Solid's
 F-9, F-11 and the derived rules they restate. In `ref/`: ST-1…ST-6,
-AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7. AC-1l (an answer is written by the run that asked last): S-action-7.
+AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7. AC-1l (an answer is written by the run that asked last): S-action-7, S-action-8, S-action-9.
 
 ---
 
@@ -633,8 +633,24 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   N13-1…N13-3.** Two runs of one action can be open at once (a search per
   keystroke), and the older one's `await` can settle last. The action is a
   declared one, or a handler that is one (AC-1b: one per closure the program
-  makes, so a row's handler is its own), and a run's own instance counts:
-  two components' actions are two actions. Once a run has passed an
+  makes), and a run's own instance counts: two components' actions are two
+  actions. **Every handler that is an action is also one with every other
+  of the app for (a)** (2026-12-02, re-check 14's F1; the user's ruling: a
+  handler's runs are counted by site, not by closure made): a list's rows,
+  each its own closure, two buttons written apart, a row component's
+  handler — a write after an `await` is dropped once a handler's run that
+  started after it has written an overlapping place, so the last click
+  shows. *What "site" is:* for (a), every handler that awaits, whichever
+  closure, row, button or component instance made it — two inline handlers
+  writing one source are the case the guide's rule zero names, and the run
+  that started last writes; for (b) (a later run that has only started), the
+  closure made: a later click on another row's button, or another
+  instance's, may not write the place at all (each instance's own source is
+  another source), so dropping on its start alone would drop a correct
+  write. *Taken knowingly:* a later click on *another* handler that returns
+  early, writing nothing, does not drop the older click's write. Two
+  declared actions stay two (a run of another action lands): an action is
+  named once. Once a run has passed an
   `await`, a write it makes is **dropped** when a run of the same action
   that started after it (a) has written the same place already — a path
   that overlaps it: the same path, one above it or one below it — or (b)
@@ -676,12 +692,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   source's writer is gated (`ref/compile/answers.ts`, `gate`): the runtime
   numbers an action's runs (a step of its generator runs as its run, under
   the run that called it), a handler that is an action is `__rt.inferred((e)
-  => function* () { … })` (one key per closure), and a path write in an
+  => function* () { … })` (one key per closure, and the app's key of every
+  handler, `fam`), and a path write in an
   action's body whose keys are written out passes `true` (`w.path(keys, v,
   true)`), in both emitters; the interpreter: `Run.own`, `dropped`. An
   inline `action { … }` is a run of its own each time (no two of one). Solid's
   own `action` lands each run's writes as they come (DV-32). S-action-7,
-  S-action-8, `compiler/test/races.mjs`.
+  S-action-8, S-action-9, `compiler/test/races.mjs`.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.

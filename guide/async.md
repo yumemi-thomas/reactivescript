@@ -39,7 +39,13 @@ keystroke, a handler that awaits), the run that started last writes. Once a late
 writes after its `await` is dropped, whatever it writes: its answer, a constant, a `catch` value, the answer through a
 fn, a helper action or a path such as `state.results` (spec/06 AC-1l). What still lands from every run: a functional
 write (`count := v => v + 1`, `log := v => [...v, entry]`), and a path the run's own values choose (`done[id] := …`,
-so two rows saved at once both land). So a count or a list that every run adds to is written functionally — the plain
+so two rows saved at once both land). Every handler that awaits is judged with every other one: a list whose rows
+each have a button, two buttons written apart, a row component's button: when a later click's run has written a place,
+what an older click writes there afterwards is dropped, so the panel shows the last click (re-check 14). A later run of
+the *same* handler drops the older one's writes to the places every run writes as soon as it starts, even if it writes
+nothing (the box cleared); another handler's run drops them once it has written them. A component's own source is its
+own: a click in one instance never drops another instance's write to its state. Two declared actions are two actions:
+a run of `showTeam` does not drop a run of `showUser`, so two buttons that fill one panel call one action. So a count or a list that every run adds to is written functionally — the plain
 `likes := likes + 1` after an `await` is refused (`STALE_NEXT_READ`: runs out together each read the same value), and
 "the last upload to finish" is `lastDone := _ => name`. Still, a question the screen shows is best an equation
 (section 1).

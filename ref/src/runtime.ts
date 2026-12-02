@@ -116,7 +116,7 @@ type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change:
 /** 06 AC-1l: an action's key (one per declared action made, per closure a handler that is one is made in, per inline action
  *  run): its runs started, and by source the places its runs wrote, with the latest run that wrote each. */
 type ActKey = { latest: number; wrote: Map<Node, Map<string, { keys: string[]; n: number }>> };
-type Own = { k: ActKey; n: number; up: Own | null; after: boolean };
+type Own = { k: ActKey; n: number; up: Own | null; after: boolean; fam?: { k: ActKey; n: number } };   // fam: a handler that is an action, numbered among all of them (rule (a) across handlers, re-check 14's F1)
 const newActKey = (): ActKey => ({ latest: 0, wrote: new Map() });   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
@@ -1138,7 +1138,7 @@ export class Runtime {
       }
       case "fn": {
         const imperative = !this.demandMode;                           // SC-3
-        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), k = act ? newActKey() : null; return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return k ? this.startRun(e.stmts!, region, en, true, this.ownRun(k)) : this.runStmts(e.stmts!, region, en, [], false); }; }   // AC-1b: an inferred action; AC-1l: one key per closure made
+        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), k = act ? newActKey() : null; return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return k ? this.startRun(e.stmts!, region, en, true, this.ownRun(k, true)) : this.runStmts(e.stmts!, region, en, [], false); }; }   // AC-1b: an inferred action; AC-1l: one key per closure made
         return (...args: unknown[]) => {
           const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i]));
           if (!imperative) return this.ev(e.body, region, en);
@@ -1277,7 +1277,9 @@ export class Runtime {
   private actKeys = new WeakMap<object, Map<object, ActKey>>();
   private actKey(home: object, a: object): ActKey { let by = this.actKeys.get(home); if (!by) this.actKeys.set(home, by = new Map()); let k = by.get(a); if (!k) by.set(a, k = newActKey()); return k; }
   /** AC-1l: a new run of the action keyed \`k\`, under the run on the stack. */
-  private ownRun(k: ActKey): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false }; }
+  private ownRun(k: ActKey, handler = false): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false, ...(handler ? { fam: { k: this.handlersKey, n: ++this.handlersKey.latest } } : {}) }; }
+  /** AC-1l rule (a) across handlers: every handler that is an action is numbered here too (ref/compile/answers.ts \`fam\`). */
+  private handlersKey = newActKey();
   /** AC-1l (one rule since round C1): whether a write of \`b\` at \`keys\` by \`own\`'s run is dropped — after an \`await\`, a
    *  later run of the same action wrote an overlapping place, or has started and the place is one every run writes
    *  (\`fixed\`); a functional write lands. A write that lands is recorded for each run on the chain. (ref/compile/answers.ts) */
@@ -1287,9 +1289,13 @@ export class Runtime {
       if (!r.after) continue;
       if (fixed && r.n < r.k.latest) return true;
       for (const x of r.k.wrote.get(b)?.values() ?? []) if (x.n > r.n && over(x.keys, keys)) return true;
+      if (r.fam) for (const x of r.fam.k.wrote.get(b)?.values() ?? []) if (x.n > r.fam.n && over(x.keys, keys)) return true;
     }
     const at = keys.join("\u0000");
-    for (let r: Own | null = own; r; r = r.up) { let by = r.k.wrote.get(b); if (!by) r.k.wrote.set(b, by = new Map()); const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n }); }
+    for (let r: Own | null = own; r; r = r.up) {
+      let by = r.k.wrote.get(b); if (!by) r.k.wrote.set(b, by = new Map()); const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n });
+      if (r.fam) { let fb = r.fam.k.wrote.get(b); if (!fb) r.fam.k.wrote.set(b, fb = new Map()); const y = fb.get(at); if (!y || y.n < r.fam.n) fb.set(at, { keys, n: r.fam.n }); }
+    }
     return false;
   }
   private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, own?: Own): unknown {

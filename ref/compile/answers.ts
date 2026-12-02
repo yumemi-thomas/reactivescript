@@ -15,7 +15,10 @@
 /** An action's, or a handler's (made once per closure the program makes): how many runs it has started, and by writer the
  *  places its runs wrote, with the latest run that wrote each. */
 export type Key = { latest: number; wrote: WeakMap<object, Map<string, { keys: unknown[]; n: number }>> };
-type Run = { k: Key; n: number; up: Run | null; after: boolean };
+/** A run of a handler that is an action (AC-1b) is also numbered among every such handler's runs in the app (\`fam\`): rule
+ *  (a) is judged across all of them — a row's button and another row's, two buttons, a row component's — so the click
+ *  that started last writes a place another handler wrote (re-check 14's F1). */
+type Run = { k: Key; n: number; up: Run | null; after: boolean; fam?: { k: Key; n: number } };
 /** The run of an action whose body is running now (set around each step of its generator). */
 let current: Run | null = null;
 export const newKey = (): Key => ({ latest: 0, wrote: new WeakMap() });
@@ -33,11 +36,14 @@ export function dropped(w: object, keys: unknown[], fixed: boolean, functional: 
     if (fixed && r.n < r.k.latest) return true;
     const by = r.k.wrote.get(w);
     if (by) for (const x of by.values()) if (x.n > r.n && overlaps(x.keys, keys)) return true;
+    const fb = r.fam?.k.wrote.get(w);
+    if (fb) for (const x of fb.values()) if (x.n > r.fam!.n && overlaps(x.keys, keys)) return true;
   }
   const at = keys.map(String).join("\u0000");
   for (let r: Run | null = current; r; r = r.up) {
     let by = r.k.wrote.get(w); if (!by) r.k.wrote.set(w, by = new Map());
     const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n });
+    if (r.fam) { let fb = r.fam.k.wrote.get(w); if (!fb) r.fam.k.wrote.set(w, fb = new Map()); const y = fb.get(at); if (!y || y.n < r.fam.n) fb.set(at, { keys, n: r.fam.n }); }
   }
   return false;
 }
@@ -73,11 +79,12 @@ export function applyRuns(): (vals: unknown[]) => void {
 }
 
 /** An action's generator, each step of each run marked as that run's — under the run that called it, if one did. `k`: the
- *  action's key (one per declared action made; one per closure made, for a handler that is an action). */
-export function runs<A extends unknown[]>(gen: (...a: A) => Generator<unknown, unknown, unknown>, k: Key = newKey()): (...a: A) => Generator<unknown, unknown, unknown> {
+ *  action's key (one per declared action made; one per closure made, for a handler that is an action); `fam`: the app's
+ *  key of every handler that is an action, for such a handler. */
+export function runs<A extends unknown[]>(gen: (...a: A) => Generator<unknown, unknown, unknown>, k: Key = newKey(), fam?: Key): (...a: A) => Generator<unknown, unknown, unknown> {
   judge = dropped;
   return function* (...a: A) {
-    const me: Run = { k, n: ++k.latest, up: current, after: false }, it = gen(...a);
+    const me: Run = { k, n: ++k.latest, up: current, after: false, ...(fam ? { fam: { k: fam, n: ++fam.latest } } : {}) }, it = gen(...a);
     let input: unknown, failed = false, step: IteratorResult<unknown, unknown> | undefined;
     try {
       for (;;) {
