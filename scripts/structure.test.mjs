@@ -31,7 +31,7 @@ fails("oversized", run(f => f.set("project.rs", f.get("project.rs") + "\n".repea
 // …and at the margin exactly, it passes
 assert.deepEqual(run(f => f.set("project.rs", f.get("project.rs") + "\n".repeat(room))), [], "a file at its record plus the margin passes");
 // a file shrunk by more than the margin keeps no room
-fails("shrunk", run(f => f.set("names.rs", "")), /^names\.rs: 0 lines, 265 fewer than its record/);
+fails("shrunk", run(f => f.set("names.rs", "")), /^names\.rs: 0 lines, 286 fewer than its record/);
 // a new module, in no layer and with no size
 const added = run(f => f.set("big.rs", "fn a() {}\n"));
 fails("new module", added, /^big: in no layer/);
