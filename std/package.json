@@ -16,7 +16,8 @@
       "types": "./src/now.d.ts",
       "default": "./src/now.js"
     },
-    "./time": "./src/time.js"
+    "./time": "./src/time.js",
+    "./platform": "./src/platform.js"
   },
   "files": [
     "src"

@@ -465,8 +465,9 @@ module.exports = grammar(tsx, {
     // `shape(Item[])`: what a component's content must be
     shape_clause: $ => seq('shape', '(', $.type, ')'),
 
-    // `export const promoteForm: any` (MO-8g)
+    // `export const promoteForm: any` (MO-8g); `export client const window: Window`, a value only the browser has (12 SF-5d)
     const_signature: $ => seq(
+      optional(field('side', $.side)),
       'const',
       field('name', $._binding_name),
       optional(field('type', $.type_annotation)),

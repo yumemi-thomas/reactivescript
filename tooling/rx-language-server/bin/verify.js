@@ -230,6 +230,8 @@ async function verifyModule(file, rows, js, probeMod, probeFile, mutation) {
     // a row that is mounted needs a renderer; where the project has none installed, that row is not run, and the others are
     try {
       const v = at(name);
+      // 12 SF-5d: a value only the browser has is undefined where there is none (the server's case): no evidence either way
+      if (v === undefined && row.kind === "const" && x.client && typeof window === "undefined") { push("exists", "unverified", "a `client` value, which only a browser has: not run (run rx-verify with --dom)"); continue; }
       if (v === undefined) { push("exists", "mismatch", `${path.basename(js)} exports nothing by that name`); continue; }
       if (row.kind === "const") { push("exists", "held", "a value, exported"); continue; }
       if (row.kind === "error") { const ok = typeof v === "function" && v.prototype instanceof Error; push("exists", ok ? "held" : "mismatch", ok ? "an Error subclass" : "declared an error, but is not an Error subclass"); continue; }

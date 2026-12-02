@@ -714,6 +714,17 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
     // 2026-11-30 (the fourth review's N4-8): a word of the language read where a value is — `let latest = 3` binds, and
     // every read of it is the form, which then has no operand (`(latest)`, `latest > 1`): said at the word
+    // rx-remaining (2026-12-02): `onClick={async () => { … }}`, the first thing a Solid user types, and a `while` inside a line
+    if ASYNC_BEFORE.is_match(before) && ASYNC_REST.is_match(rest) {
+        return Some(("PARSE", "`async` is not written in .rx: a closure that awaits is one already — write it without the word, `() => { … }` (07 §3: a handler that writes and awaits is an action; `await` is a statement, `let v = await f(…)`)".into()));
+    }
+    if let Some(m) = WHILE_IN.find_iter(before).last() {
+        let k = m.start() + m.as_str().find("while").unwrap_or(0);
+        if ['"', '\'', '`'].iter().all(|q| before[..k].matches(*q).count() % 2 == 0) {
+            let tail: String = rest.chars().take(200).collect();
+            return Some(("PARSE", while_fix(&format!("{}{tail}", &before[k..]))));
+        }
+    }
     if let Some(w) = WORD_BEFORE.captures(before).map(|c| c[1].to_string()) {
         return Some(("PARSE", format!("`{w}` is a word of the language — {} — so it is no name a value can be read by: call the value something else (`{w}Value`), where it is declared and where it is read (07 §2)", word_form(&w))));
     }
@@ -760,6 +771,15 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         }
     }
     if incr || OP_ASSIGN.is_match(rest) || (!walrus && rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
+        // rx-remaining (2026-12-02, B2-6): a property of the page's own objects (`document.title = …`) is no source to write with `:=`
+        let root = NAME_ROOT.find(&name).map_or("", |m| m.as_str());
+        if let (Some(prop), false) = (PROP_LAST.captures(&name).map(|c| c[1].to_string()), incr) {
+            if matches!(root, "window" | "document" | "navigator" | "location" | "history" | "localStorage" | "sessionStorage") {
+                let v = SET_VALUE.captures(rest).map_or("v".to_string(), |c| c[1].to_string());
+                let set = format!("set{}{}", prop[..1].to_uppercase(), &prop[1..]);
+                return Some(("ASSIGNMENT", format!("{name} is a property of the page's own {root}, no state of the program's, so it is not written with `:=` (W-1): it is set in JavaScript — a helper in a `.js` module of the app's own, `export const {set} = (v) => {{ {name} = v }}` in ./page.js, imported (`import {{ {set} }} from \"./page.js\"`) and called in a handler or an effect's apply block, `{set}({v})`")));
+            }
+        }
         // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
         let el = if name.contains('.') || name.contains('[') { " — where it is a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`), it is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string() } else { String::new() };
         return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state{el}", n = name)));
@@ -806,6 +826,26 @@ re!(JF_INTERFACE_HEAD, r"^(?:export\s+)?(?:declare\s+)?interface\b");
 re!(JF_INTERFACE_ANY, r"(?:^|\n)\s*(?:export\s+)?interface\b");
 re!(JF_FOR_AWAIT, r"^for\s+await\b");
 re!(JF_WHILE, r"^(?:while|do)\b");
+re!(JF_WHILE_ONLY, r"^while\b");
+re!(NAME_ROOT, r"^[A-Za-z_$][A-Za-z0-9_$]*");
+re!(PROP_LAST, r"\.([A-Za-z_$][A-Za-z0-9_$]*)$");
+re!(SET_VALUE, r"^=\s*([^;}\n]+?)\s*(?:[;}\n]|$)");
+re!(ASYNC_BEFORE, r"(?:^|[^A-Za-z0-9_$.])async\s*$");
+re!(ASYNC_REST, r"^(?:\(|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)");
+re!(WHILE_IN, r"(?:^|[^A-Za-z0-9_$.])while\s*\(");
+re!(WHILE_LOOP, r"^while\s*\(([^(){}\n]+)\)\s*\{\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*:=\s*([^;{}\n]+?)\s*;?\s*\}");
+re!(WHILE_NAME, r"[A-Za-z_$][A-Za-z0-9_$]*");
+/// 07 §5 (2026-12-02, rx-remaining B2-3): what `while (c) { x := e }` is in .rx, said from the text at the `while`: a step
+/// repeated until a condition holds is a fn that calls itself. Where the loop is one write of one name, and its condition and
+/// step read that name alone (and numbers), the fn is printed from the loop's own text. ref's `whileFix`.
+fn while_fix(t: &str) -> String {
+    let only = |v: &str, x: &str| WHILE_NAME.find_iter(x).filter(|n| !x[..n.start()].chars().next_back().is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$' || ch == '.')).all(|n| n.as_str() == v);
+    let (c, v, e) = match WHILE_LOOP.captures(t) {
+        Some(m) if only(&m[2], &m[1]) && only(&m[2], &m[3]) && (m[1].contains('<') || m[1].contains('>')) => (js_trim(&m[1]).to_string(), m[2].to_string(), js_trim(&m[3]).to_string()),
+        _ => ("n < 3".to_string(), "n".to_string(), "n + 1".to_string()),
+    };
+    format!("`while` is not .rx (07 §5): a loop goes through what it is over, `for (const x of xs) {{ … }}`, so it ends — and a run reads a source as it was when the run started, so a condition over one would not change. A step repeated until a condition holds is a fn that calls itself, at the module's top, `fn step({v}: number): number => {c} ? step({e}) : {v}`, and its answer written once where the loop was, `{v} := step({v})`")
+}
 re!(JF_BREAK, r"^(?:break|continue)\b|^[A-Za-z_$][\w$]*\s*:\s*(?:for|while|do)\b");
 re!(JF_FUNCTION, r"(?:^|[\s(=,:{])function\b\s*\*?\s*[A-Za-z_$]*\s*\(");
 re!(JF_ACCESSOR, r"[{,]\s*(?:get|set|async)\s+[A-Za-z_$][\w$]*\s*\(");
@@ -931,6 +971,9 @@ fn js_form(src: &str, start: usize, line: &str, rest: &str, before: &str, msg: &
     }
     if JF_FOR_AWAIT.is_match(line) {
         return Some(("PARSE", "`for await` is not .rx: what a stream gives is an async question, `x = await* s` (ST-6b), or JavaScript's to run in a `.js` module".into()));
+    }
+    if JF_WHILE_ONLY.is_match(line) {
+        return Some(("PARSE", while_fix(src[start..].js_trim_start())));
     }
     if JF_WHILE.is_match(line) {
         return Some(("PARSE", "`while` is not .rx: a loop goes through what it is over, `for (const x of xs) { … }`, or over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }` (07 §5)".into()));
@@ -1419,7 +1462,8 @@ pub enum JsDecl {
     /// file's rows name the context that module's declaration declares; `resolved`, that declaration's file (the loader's)
     Context { name: String, span: Span, from: Option<String>, resolved: Option<String> },
     /// MO-8g: a value the module exports (`export const pageSearch: Schema`)
-    Value { name: String, span: Span, ty: Option<String> },
+    /// `client`: SF-5d, `export client const window: Window` — a value only the browser has, whose every read is io
+    Value { name: String, span: Span, ty: Option<String>, client: bool },
     /// MO-14a: a host declaration's import of the `.rx` components the host renders (`(name, alias)`); `span`: the row's text
     Import { names: Vec<(String, String)>, from: String, span: Span },
     /// MO-14b: the view a JS host makes — `export default component provides(c) nests(children in component) = <tree>`;
@@ -3296,7 +3340,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
             } else {
                 None
             };
-            out.push(JsDecl::Value { name, span: Span::new(row0, c.i), ty });
+            out.push(JsDecl::Value { name, span: Span::new(row0, c.i), ty, client: false });
             continue;
         }
         if c.keyword("context") {
@@ -3330,6 +3374,31 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>)> {
         } else {
             None
         };
+        // 12 SF-5d (2026-12-02): `export client const window: Window` — a value only the browser has, whose every read is io
+        if side == Some(Side::Client) && {
+            c.ws(true);
+            c.keyword("const")
+        } {
+            c.type_scope.clear();
+            c.ws(true);
+            let name = c.ident_or("const name")?;
+            c.ws(false);
+            let ty = if c.eat(":") {
+                c.ws(true);
+                let t = parse_type(&mut c, false, true)?;
+                Some(expanded(&c, &al, t)?)
+            } else {
+                None
+            };
+            out.push(JsDecl::Value { name, span: Span::new(row0, c.i), ty, client: true });
+            continue;
+        }
+        if side == Some(Side::Server) && {
+            c.ws(true);
+            c.rest().starts_with("const")
+        } {
+            return c.fail("a value's row has one side, `client` (12 SF-5d): a value only the server has is read in a `server fn` through a `server fn` row");
+        }
         c.ws(true);
         let pure = c.keyword("pure");
         c.ws(true);
@@ -4676,10 +4745,21 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect("(")?;
         c.ws(true);
         let mut params = vec![];
+        // RG-4b (2026-12-02, rx-remaining B2-1): `fn len({ x, y }: P)` — a parameter destructured, as a component's props are:
+        // the parameter is bound to a name of its own (`$$n`), and each name of the pattern is an equation of the body over it
+        let mut pats: Vec<(Pat, String)> = vec![];
         while !c.starts_with(")") {
             let r = c.keyword("ref");
             c.ws(true);
-            let pname = c.bound("param")?;
+            let pname = if !r && (c.peek() == '{' || c.peek() == '[') {
+                let pat = parse_pattern(c)?;
+                c.temps += 1;
+                let t = format!("$${}", c.temps);
+                pats.push((pat, t.clone()));
+                t
+            } else {
+                c.bound("param")?
+            };
             let opt = c.peek() == '?' && c.eat("?");
             // (E-9a, 2026-11-26: a `ref` parameter may be left out too: it reads `undefined`)
             if !opt && params.iter().any(|p: &Param| p.opt) {
@@ -4701,13 +4781,20 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if ret.as_deref().is_some_and(|t| REF_PART.is_match(t)) {
             return c.fail("a fn's result is written as its type, `: number`: `ref` before it is a declaration's word (a `.d.rx` row, a printed signature)");
         }
+        let destructured = |pats: &[(Pat, String)]| -> Vec<Decl> {
+            let mut names = vec![];
+            for (pat, pname) in pats {
+                expand_pattern(pat, Expr::new(ExprKind::Id(pname.clone()), Span::NONE), &mut names, false);
+            }
+            names.into_iter().map(|(name, e, span)| Decl::Eq { name, e, span, nid: crate::ast::OwnId::new(), deferred: false, key: None, ty: None, exported: false }).collect()
+        };
         if c.eat("=>") {
             c.ws(true);
             let tail = parse_expr(c)?;
-            return Ok(Decl::Fn { name, params, decls: vec![], tail, span: Span::NONE, nid: crate::ast::OwnId::new(), ret, exported: false, tparams, named: false });
+            return Ok(Decl::Fn { name, params, decls: destructured(&pats), tail, span: Span::NONE, nid: crate::ast::OwnId::new(), ret, exported: false, tparams, named: false });
         }
         c.expect("{")?;
-        let mut decls = vec![];
+        let mut decls = destructured(&pats);
         loop {
             c.ws(true);
             if !looks_like_decl(c) {

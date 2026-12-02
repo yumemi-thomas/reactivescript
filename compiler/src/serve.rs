@@ -579,7 +579,7 @@ fn facts(d: &crate::parse::JsDecl) -> Value {
         }
         JsDecl::Error { fields, .. } => json!({ "fields": fields }),
         JsDecl::Type { text, .. } => json!({ "type": text }),
-        JsDecl::Value { ty, .. } => json!({ "type": ty }),
+        JsDecl::Value { ty, client, .. } => json!({ "type": ty, "client": client }),
         JsDecl::Context { from, .. } => json!({ "from": from }),
         JsDecl::Import { names, from, .. } => json!({ "names": names.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(), "from": from }),
         JsDecl::Host { provides, nests, .. } => json!({ "provides": provides, "nests": nests.as_ref().map(|(kids, inside)| json!({ "kids": kids, "inside": inside })) }),

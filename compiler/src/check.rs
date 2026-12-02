@@ -338,6 +338,8 @@ struct Sym<'a> {
     imported: Option<String>,
     ctx: Option<CtxInfo>,
     side: Option<Side>,
+    /// 12 SF-5d: an import of a value only the browser has (`export client const window: Window`): every read is io
+    client_value: bool,
     io_via: Option<String>,
     server_rejects: Option<ServerRejects<'a>>,
     fn_decl: Option<&'a Decl>,
@@ -545,6 +547,7 @@ impl<'a> Sym<'a> {
             imported: None,
             ctx: None,
             side: None,
+            client_value: false,
             io_via: None,
             server_rejects: None,
             fn_decl: None,
@@ -3705,6 +3708,8 @@ pub struct Checker<'a> {
     callee_ids: IdSet,
     /// 10 SV-7a: built-ins written as what a call calls; `builtin_made`, after `new`, with whether the call has arguments
     builtin_callees: IdSet,
+    /// EF-5: a name whose UNBOUND its call said already (`onCleanup(f)`, with its own text)
+    said_unbound: IdSet,
     builtin_made: IdMap<bool>,
     /// MO-8l: what a `ref` attribute is, or lists: a call there runs as the element is made, under the region's owner
     ref_calls: IdSet,
@@ -4278,6 +4283,7 @@ impl<'a> Checker<'a> {
             whole_ok: Default::default(),
             callee_ids: Default::default(),
             builtin_callees: Default::default(),
+            said_unbound: Default::default(),
             builtin_made: Default::default(),
             ref_calls: Default::default(),
             fn_srcs: Default::default(),
@@ -5603,12 +5609,13 @@ impl<'a> Checker<'a> {
             };
             match x {
                 JsDecl::Type { .. } | JsDecl::Context { .. } | JsDecl::Import { .. } | JsDecl::Host { .. } => continue, // MO-12a: a JS context is named only by its declaration file's rows; MO-14: a host's rows are the loader's
-                JsDecl::Value { ty, .. } => {
-                    // MO-8g: a value, read as any import, never io
+                JsDecl::Value { ty, client, .. } => {
+                    // MO-8g: a value, read as any import, never io; SF-5d: a client value's every read is io
                     let mut s = Sym::new(SymKind::Import, alias, region, line);
                     s.const_ty = if stated == Some(true) { None } else { ty.clone() }; // MO-8t: its type says what its function fields answer
                     s.pure_fn = stated == Some(true);
-                    s.side = side.filter(|_| generated.is_some());
+                    s.side = if *client { Some(Side::Client) } else { side.filter(|_| generated.is_some()) };
+                    s.client_value = *client;
                     s.io = false;
                     s.rejects = Some(["Error".to_string()].into_iter().collect());
                     self.bind(env, alias, s);
@@ -8827,6 +8834,10 @@ impl<'a> Checker<'a> {
         if ctx.imperative && (lang == Some(Lang::Log) || DOLLAR_PARAM.is_match(name)) {
             return None;
         }
+        if let Some(std) = crate::names::std_platform(name) {
+            self.err("UNBOUND", "SV-7f", std);
+            return None;
+        }
         let why = if let Some(why) = harness_reason(name) { why } else if name == "as" { ": `as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)" } else if JS_ERRORS.split(' ').any(|g| g == name) { ": a failure in .rx is an error class the program declares (R-f-1) — declare one at the module's top, `error Failed(message: string) => message`, and throw it, `throw Failed(\"…\")` (its `message` is what it says); a `catch` or an `errored` region that names `Error` takes every failure" } else if JS_GLOBALS.split(' ').any(|g| g == name) { ": JavaScript's globals are not in scope — export what you use of it from a `.js` module, and import that" } else { " (a component sees its declaration site, not its caller — RG-7a)" };
         self.err("UNBOUND", "SCOPE", format!("{} is not declared here{}", name, why));
         None
@@ -11672,6 +11683,17 @@ impl<'a> Checker<'a> {
     /// 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
     /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
     /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
+    /// 12 SF-5d (2026-12-02): a value only the browser has (`export client const window: Window`, `@reactivescript/std/platform`)
+    /// is read where the browser is and the run is one moment: a handler, an action, an effect's apply block. Anywhere else its
+    /// read is io (what it holds changes and tells nothing; the server has none). ref's `clientValueRead`.
+    fn client_value_read(&mut self, name: &str, ctx: Ctx) {
+        let why = format!("{name} is the browser's own (`export client const {name}`): what it holds changes without telling anything, and the server has none");
+        if ctx.in_fn {
+            self.err("IO_IN_FN", "SF-5d", format!("{why}, so reading it is io; a fn is pure by definition — read it in the handler or the effect that calls the fn, and pass the fn what it read"));
+        } else {
+            self.err("IO_IN_REACTIVE", "SF-5d", format!("{why}, so reading it is io and is in reactive scope (R-io-3): read it in a handler, an action or an effect's apply block (`effect () {{ … }}`), and keep what it answers in a source"));
+        }
+    }
     fn builtin_use(&mut self, e: &'a Expr, env: EId, ctx: Ctx) -> bool {
         // cold start's U3 (2026-12-02): the clock and chance only read, as a `reads` call does, and are honest where a `reads`
         // call is, made once (R-io-5): `source today := new Date()`, a constant of the module's top level
@@ -11727,6 +11749,7 @@ impl<'a> Checker<'a> {
         }
         match &e.k {
             ExprKind::Lit(_) => {}
+            ExprKind::Id(_) if self.said_unbound.contains(&(e.id())) => {}
             ExprKind::Id(name) if self.value_ids.contains(&(e.id())) => self.escape_comp(name, env),
             ExprKind::Id(name) => {
                 self.escape_comp(name, env);
@@ -11740,6 +11763,10 @@ impl<'a> Checker<'a> {
                     // MO-10i: a function that hands its callback a draft is called by its own name, where the callback is written
                     if !self.syms[s].drafts.is_empty() && !self.callee_ids.contains(&(e.id())) {
                         self.err("DRAFT_ESCAPES", "MO-10i", format!("{name} hands its callback a library's draft: it is called by this name, with the callback written in the call (`{name}((d) => {{ … }})`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action"));
+                    }
+                    // SF-5d
+                    if self.syms[s].client_value && !ctx.imperative && !ctx.server {
+                        self.client_value_read(name, ctx);
                     }
                     self.whole_use(e, env);
                     self.read(s, ctx, false, field);
@@ -11960,6 +11987,12 @@ impl<'a> Checker<'a> {
                     self.mark_handed(f, args, env);
                 }
                 self.ref_accessor(f, args, env);
+                // EF-5 (2026-12-02, rx-remaining B2-4): Solid's `onCleanup(f)` in an effect is the apply block's `return f`, said with its own text
+                if matches!(&f.k, ExprKind::Id(g) if g == "onCleanup") && self.lookup(env, "onCleanup").is_none() && self.lang(env, "onCleanup").is_none() && args.len() == 1 {
+                    self.said_unbound.insert(f.id());
+                    let a = self.src_of(&args[0]);
+                    self.err("UNBOUND", "EF-5", format!("onCleanup is not declared here: it is Solid's, and in .rx an effect's cleanup is what its apply block returns, run before its next run and when the effect goes (EF-5) — write `return {a}` as the block's last statement, in place of `onCleanup({a})`"));
+                }
                 // 10 SV-7a
                 if let ExprKind::Id(g) = &f.k {
                     if builtin(g, self.lookup(env, g).is_some()).is_some() {
@@ -11971,7 +12004,10 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if *make && !matches!(&f.k, ExprKind::Id(g) if builtin(g, self.lookup(env, g).is_some()).is_some_and(|b| b.make)) && !self.js_made(f, env) {
-                    self.err("UNBOUND", "SV-7a", made_msg(&show(f)));
+                    // SV-7f: a class of the platform's — the name's UNBOUND prints its import
+                    if !matches!(&f.k, ExprKind::Id(g) if self.lookup(env, g).is_none() && (crate::names::std_platform_kind(g).is_some() || JS_ERRORS.split(' ').any(|x| x == g))) {
+                        self.err("UNBOUND", "SV-7a", made_msg(&show(f)));
+                    }
                 }
                 self.ref_called(f, env);
                 self.call_marks(f, args, env);
@@ -16438,7 +16474,13 @@ impl<'a> Checker<'a> {
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
         for (name, line, f, at) in act_f {
-            if !f.cls.is_empty() {
+            // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's `try` to print)
+            if !f.cls.is_empty() && name.starts_with("inferred here") {
+                self.set_line(line);
+                self.at = at;
+                let why = &name[15..name.len() - 1];
+                self.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", format!("this handler is an action ({why}) and can fail with {}, which it does not catch: nothing awaits a handler, so the failure would reach no one — put the steps that can fail in a `try` of its body, and show the failure in a source: `try {{ … }} catch (e) {{ error := e.message }}`", f.cls.iter().cloned().collect::<Vec<_>>().join(", ")));
+            } else if !f.cls.is_empty() {
                 self.set_line(line);
                 self.at = at;
                 self.err(

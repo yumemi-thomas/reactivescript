@@ -2251,3 +2251,33 @@ import dayjs, { Dayjs } from "dayjs"
           name: (identifier))))
     source: (string
       (string_fragment))))
+
+================================================================================
+A declaration file's row: a value only the browser has (12 SF-5d)
+================================================================================
+
+export client const window: Window
+export fn fetch(input: string): Promise<Response>
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    (const_signature
+      (side)
+      (identifier)
+      (type_annotation
+        (type_identifier))))
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type))))
+      (type_annotation
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))))))

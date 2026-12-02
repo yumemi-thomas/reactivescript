@@ -65,6 +65,27 @@ pub fn harness_reason(name: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+/// 10 SV-7f (2026-12-02): the platform's objects and calls `@reactivescript/std/platform` exports by their own names (its
+/// rows say what each is): `'c'`, the browser's own (12 SF-5d); `'n'`, a class made with `new`; `'f'`, the rest. ref's
+/// `STD_PLATFORM`.
+pub fn std_platform_kind(name: &str) -> Option<char> {
+    match name {
+        "window" | "document" | "navigator" | "location" | "history" | "localStorage" | "sessionStorage" | "alert" | "confirm" | "prompt" => Some('c'),
+        "URL" | "URLSearchParams" | "Map" | "Set" | "FormData" | "Headers" => Some('n'),
+        "fetch" | "structuredClone" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "crypto" | "performance" | "Promise" => Some('f'),
+        _ => None,
+    }
+}
+/// SV-7f: UNBOUND's way through for a name of the platform's. ref's `stdPlatform`.
+pub fn std_platform(name: &str) -> Option<String> {
+    let k = std_platform_kind(name)?;
+    let tail = match k {
+        'c' => ": the browser's own, read in a handler, an action or an effect's apply block (12 SF-5d)".to_string(),
+        'n' => format!(", and made (`new {name}(…)`) where a handler, an action or an effect runs"),
+        _ => String::new(),
+    };
+    Some(format!("{name} is not declared here: JavaScript's globals are not in scope, and the platform's {name} is imported by its own name — `import {{ {name} }} from \"@reactivescript/std/platform\"`{tail} (10 SV-7f)"))
+}
 /// What `import { name } from "./prelude"` names, in an import of the prelude.
 pub fn in_prelude(d: &Decl, name: &str, conformance: bool) -> bool {
     matches!(d, Decl::Import { prelude: true, .. }) && matches!(language(name, false, conformance), Some(Lang::Fn | Lang::Log))

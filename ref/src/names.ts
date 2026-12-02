@@ -17,6 +17,19 @@ const SCALAR = new Set(["len", "str", "sum", "every", "indexOf"]);
 export const scalar = (name: string, bound: unknown): boolean => !bound && SCALAR.has(name);
 /** W-1a: a function of the language that answers a list — of rows made anew, or of its argument's own. */
 export const listOf = (name: string, bound: unknown): "made" | "argument" | undefined => bound ? undefined : name === "map" ? "made" : name === "filter" ? "argument" : undefined;
+/** 10 SV-7f (2026-12-02): the platform's objects and calls \`@reactivescript/std/platform\` exports by their own names (its
+ *  rows say what each is): \`client\`, the browser's own (12 SF-5d); \`class\`, made with \`new\`; \`call\`, the rest. UNBOUND for
+ *  one of them prints its import. The crate's \`names::std_platform\`. */
+export const STD_PLATFORM: Record<string, "client" | "class" | "call"> = {
+  ...Object.fromEntries("window document navigator location history localStorage sessionStorage alert confirm prompt".split(" ").map(n => [n, "client" as const])),
+  ...Object.fromEntries("URL URLSearchParams Map Set FormData Headers".split(" ").map(n => [n, "class" as const])),
+  ...Object.fromEntries("fetch structuredClone encodeURIComponent decodeURIComponent encodeURI decodeURI crypto performance Promise".split(" ").map(n => [n, "call" as const])),
+};
+/** SV-7f: UNBOUND's way through for a name of the platform's. */
+export function stdPlatform(name: string): string | undefined {
+  const k = Object.hasOwn(STD_PLATFORM, name) ? STD_PLATFORM[name] : undefined; if (!k) return undefined;
+  return `${name} is not declared here: JavaScript's globals are not in scope, and the platform's ${name} is imported by its own name — \`import { ${name} } from "@reactivescript/std/platform"\`${k === "client" ? `: the browser's own, read in a handler, an action or an effect's apply block (12 SF-5d)` : k === "class" ? `, and made (\`new ${name}(…)\`) where a handler, an action or an effect runs` : ""} (10 SV-7f)`;
+}
 /** What `import { name } from "./prelude"` names, in an import of the prelude. */
 export const inPrelude = (d: Extract<Decl, { k: "import" }>, name: string, conformance = true): boolean => { const l = d.prelude ? language(name, false, conformance) : undefined; return l === "fn" || l === "log"; };
 /** The scenario prelude's own module, as a specifier. The loader takes the mark off where the program has such a module

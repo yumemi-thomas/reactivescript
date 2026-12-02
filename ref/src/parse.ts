@@ -47,6 +47,11 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   // the second review's N9 (2026-11-29): four habits of JavaScript and TypeScript whose parse error said nothing
   // 2026-11-30 (the fourth review's N4-8): a word of the language read where a value is — `let latest = 3` binds, and
   // every read of it is the form, which then has no operand (`(latest)`, `latest > 1`): said at the word
+  // rx-remaining (2026-12-02): `onClick={async () => { … }}`, the first thing a Solid user types, and a `while` inside a line
+  if (/(?:^|[^\w$.])async\s*$/.test(before) && /^(?:\(|[A-Za-z_$][\w$]*\s*=>)/.test(rest))
+    return ["PARSE", "`async` is not written in .rx: a closure that awaits is one already — write it without the word, `() => { … }` (07 §3: a handler that writes and awaits is an action; `await` is a statement, `let v = await f(…)`)"];
+  { const m = [...before.matchAll(/(?:^|[^\w$.])while\s*\(/g)].pop(); const k = m ? m.index + m[0].indexOf("while") : -1;
+    if (m && [..."\"'`"].every(q => before.slice(0, k).split(q).length % 2 === 1)) return ["PARSE", whileFix(before.slice(k) + rest.slice(0, 200))]; }
   { const w = /(?:^|[^\w$.])(latest|peek|pre|use|loading|errored)\s*$/.exec(before)?.[1];
     if (w) return ["PARSE", `\`${w}\` is a word of the language — ${WORD_FORMS[w]} — so it is no name a value can be read by: call the value something else (\`${w}Value\`), where it is declared and where it is read (07 §2)`]; }
   if (msg.startsWith("expected '}'") && before.trimEnd().endsWith("switch") && rest.startsWith("("))
@@ -75,8 +80,13 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   // (re-check 13's b06, 2026-12-02: `=` read where `:=` is written is no assignment of JavaScript's — the crate's `walrus`)
   const walrus = src.slice(0, i).endsWith(":");
   if (!incr && !walrus && /^=(?![=>])/.test(rest)) { const m = localWrite(src, i, before, rest); if (m) return ["ASSIGNMENT", m]; }
-  if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=)/.test(rest) || (!walrus && /^=(?![=>])/.test(rest)))
+  if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=)/.test(rest) || (!walrus && /^=(?![=>])/.test(rest))) {
+    // rx-remaining (2026-12-02, B2-6): a property of the page's own objects (`document.title = …`) is no source to write with `:=`
+    { const root = /^[A-Za-z_$][\w$]*/.exec(name)?.[0] ?? ""; const prop = /\.([A-Za-z_$][\w$]*)$/.exec(name)?.[1];
+      if (prop && PAGE_OBJECTS.has(root) && !incr) { const v = /^=\s*([^;}\n]+?)\s*(?:[;}\n]|$)/.exec(rest)?.[1] ?? "v"; const set = `set${prop[0].toUpperCase()}${prop.slice(1)}`;
+        return ["ASSIGNMENT", `${name} is a property of the page's own ${root}, no state of the program's, so it is not written with \`:=\` (W-1): it is set in JavaScript — a helper in a \`.js\` module of the app's own, \`export const ${set} = (v) => { ${name} = v }\` in ./page.js, imported (\`import { ${set} } from "./page.js"\`) and called in a handler or an effect's apply block, \`${set}(${v})\``]; } }
     return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state${/[.[]/.test(name) ? " — where it is a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`), it is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)" : ""}`];   // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
+  }
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
     return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`"];
   const local = /^(const|let|var)\b/.exec(line);
@@ -140,6 +150,17 @@ function callAtTop(src: string, line: string): string {
   const stem = name; for (let k = 2; taken(name); k++) name = `${stem}${k}`;
   return `a call is not a declaration (07 §2): a call made once, where the component is made — a primitive, as Solid writes \`${callee}(…)\` — is bound to a name, \`${name} = ${callee}(…)\`: a JavaScript call bound so is made once, there, whether or not ${name} is read; what runs when values change is \`effect (x) { … }\`, and a handler's statements run in \`() => { … }\``;
 }
+/** The page's own objects (10 SV-7f: \`@reactivescript/std/platform\`'s \`client\` values): a property of one is set in JavaScript. */
+const PAGE_OBJECTS = new Set(["window", "document", "navigator", "location", "history", "localStorage", "sessionStorage"]);
+/** 07 §5 (2026-12-02, rx-remaining B2-3): what \`while (c) { x := e }\` is in .rx, said from the text at the \`while\`: a step
+ *  repeated until a condition holds is a fn that calls itself. Where the loop is one write of one name, and its condition
+ *  and step read that name alone (and numbers), the fn is printed from the loop's own text. The crate's \`while_fix\`. */
+function whileFix(t: string): string {
+  const m = /^while\s*\(([^(){}\n]+)\)\s*\{\s*([A-Za-z_$][\w$]*)\s*:=\s*([^;{}\n]+?)\s*;?\s*\}/.exec(t);
+  const only = (v: string, x: string) => [...x.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].every(n => n[0] === v);
+  const [c, v, e] = m && only(m[2], m[1]) && only(m[2], m[3]) && /[<>]/.test(m[1]) ? [m[1].trim(), m[2], m[3].trim()] : ["n < 3", "n", "n + 1"];
+  return `\`while\` is not .rx (07 §5): a loop goes through what it is over, \`for (const x of xs) { … }\`, so it ends — and a run reads a source as it was when the run started, so a condition over one would not change. A step repeated until a condition holds is a fn that calls itself, at the module's top, \`fn step(${v}: number): number => ${c} ? step(${e}) : ${v}\`, and its answer written once where the loop was, \`${v} := step(${v})\``;
+}
 /** ref/syntax/run.mjs (re-check 10's A, 2026-12-05): a form of JavaScript or TypeScript that .rx leaves out, met in the
  *  packages' own examples, said with what .rx writes in its place — each was a bare PARSE ("declaration near …"). The
  *  crate's `js_form`, rule for rule. */
@@ -164,7 +185,8 @@ function jsForm(src: string, p: number, line: string, rest: string, before: stri
     return ["PARSE", "`interface` is TypeScript's: a record type is written `type Props = { … }` (07 §2)"];
   if (/^for\s+await\b/.test(line))
     return ["PARSE", "`for await` is not .rx: what a stream gives is an async question, `x = await* s` (ST-6b), or JavaScript's to run in a `.js` module"];
-  if (/^(?:while|do)\b/.test(line))
+  if (/^while\b/.test(line)) return ["PARSE", whileFix(src.slice(src.slice(0, p).lastIndexOf("\n") + 1).trimStart())];
+  if (/^do\b/.test(line))
     return ["PARSE", "`while` is not .rx: a loop goes through what it is over, `for (const x of xs) { … }`, or over its steps, `for (const i of Array.from({ length: n }, (_, k) => k)) { … }` (07 §5)"];
   if (/^(?:break|continue)\b|^[A-Za-z_$][\w$]*\s*:\s*(?:for|while|do)\b/.test(line))
     return ["PARSE", "`break` and a loop's label are not .rx: a loop goes through its whole list — loop over the part it needs, `xs.slice(0, n)`, `xs.filter(…)`, or leave the handler with `return` (07 §5)"];
@@ -443,7 +465,7 @@ export type JsDecl =
   | { kind: "context"; name: string; line: number; from?: string; resolved?: string }   // from: MO-12e, the context is another module's (`export context router from "@tanstack/solid-router"`); resolved: that module's declaration file (the loader's)
   | { kind: "import"; names: { name: string; alias: string }[]; from: string; line: number; span: [number, number] }   // MO-14a: a host declaration's import of the `.rx` components the host renders — or, from a JS module, of the host's own components an `.rx` component applies (MO-14f); span: the row's text
   | { kind: "host"; line: number; provides?: string[]; nests?: { kids: string; inside: string }; span: [number, number, number] }   // MO-14b: the view a JS host makes — `export default component provides(c) nests(children in component) = <tree>`; span: the row's start, its tree's start and end
-  | { kind: "value"; name: string; line: number; type?: string };   // MO-8g: a value the module exports (`export const pageSearch: Schema`)   // MO-12a: a JS context (Solid's createContext), named by uses(…) and provides(…)
+  | { kind: "value"; name: string; line: number; type?: string; side?: "client" };   // MO-8g; SF-5d: `export client const window: Window`, a value only the browser has: a value the module exports (`export const pageSearch: Schema`)   // MO-12a: a JS context (Solid's createContext), named by uses(…) and provides(…)
 /** MO-11a: a declared JS component's prop — its TypeScript type, what the component discharges for it, and whether it takes a
  *  component value (MO-11c: its type is `Component`). */
 export type JsProp = { name: string; optional: boolean; type?: string; catches?: string[] | "*"; component: boolean; components?: boolean; render?: boolean; callback?: boolean; pure?: boolean; pureWord?: boolean; view?: boolean };   // components: MO-11c (2026-11-24), its type holds a `Component` inside a record or an array (`builtins: { Heading?: Component }`): each component in the literal given to it is applied there   // view: MO-11t, it takes a view (typed `View`, not `children`): a component given to it by name is applied there   // render: MO-11k, a function giving a View; callback: MO-10g, any other function
@@ -653,6 +675,9 @@ export function parseDeclarations(src: string): JsDecl[] {
       out.push({ kind: "context", name, line, ...(from !== undefined ? { from } : {}) }); continue; }
     if (c.keyword("component")) { out.push(parseJsComponent(c, line, al)); continue; }
     const side = c.keyword("server") ? "server" as const : c.keyword("client") ? "client" as const : undefined; c.ws();   // 12 SF-5: runs on one side only
+    // 12 SF-5d (2026-12-02): \`export client const window: Window\` — a value only the browser has, whose every read is io
+    if (side === "client" && c.keyword("const")) { c.typeScope = new Set(); c.ws(); const name = c.ident() ?? c.fail("const name"); c.ws(false); const type = c.eat(":") ? (c.ws(), expanded(c, al, parseType(c, false, true))) : undefined; out.push({ kind: "value", name, line, side, ...(type ? { type } : {}) }); continue; }
+    if (side === "server" && c.startsWith("const")) c.fail("a value's row has one side, `client` (12 SF-5d): a value only the server has is read in a `server fn` through a `server fn` row");
     const pure = c.keyword("pure"); c.ws();
     // MO-15f (2026-12-01): \`export reads fn f(…)\` — a call that writes nothing and reads what may change (the clock, a
     // stored value, configuration): accepted where a call is made once, refused where an answer is kept (R-io-5). A word
@@ -1344,14 +1369,18 @@ function parseDeclAt(c: Cursor): Decl {
   if (c.keyword("fn")) {
     c.ws(); const name = c.bound("fn name"); c.ws(); const tparams = typeParams(c); c.ws(); c.expect("("); c.ws();
     const params: Param[] = [];
-    while (!c.startsWith(")")) { const ref = c.keyword("ref"); c.ws(); const pname = c.bound("param"); const opt = c.peek() === "?" && c.eat("?");   /* E-9a (2026-11-26): a `ref` parameter may be left out too: it reads `undefined` */
+    // RG-4b (2026-12-02, rx-remaining B2-1): `fn len({ x, y }: P)` — a parameter destructured, as a component's props are: the
+    // parameter is bound to a name of its own (`$$n`), and each name of the pattern is an equation of the body over it
+    const pats: [Pat, string][] = [];
+    while (!c.startsWith(")")) { const ref = c.keyword("ref"); c.ws(); const pat = !ref && (c.peek() === "{" || c.peek() === "[") ? parsePattern(c) : undefined; const pname = pat ? `$$${++c.temps}` : c.bound("param"); if (pat) pats.push([pat, pname]); const opt = c.peek() === "?" && c.eat("?");   /* E-9a (2026-11-26): a `ref` parameter may be left out too: it reads `undefined` */
       if (!opt && params.some(p => p.opt)) c.fail("an optional parameter is the last (E-9a): a required one follows"); const type = optType(c); params.push({ name: pname, ref, type, ...(opt ? { opt } : {}) }); c.ws(); if (!c.eat(",")) break; c.ws(); }
     c.expect(")"); const ret = optType(c, true); c.ws();
     // (`ref` before a result's type is a declaration's word, of a JavaScript fn's row and of a printed signature: a fn written here answers a value, and what it reads through a `ref` parameter its caller reads)
     if (ret !== undefined && /^ref\s/.test(ret)) c.fail("a fn's result is written as its type, `: number`: `ref` before it is a declaration's word (a `.d.rx` row, a printed signature)");
-    if (c.eat("=>")) { c.ws(); return { k: "fn", name, params, decls: [], tail: parseExpr(c), line, ret, ...(tparams ? { tparams } : {}) }; }
+    const destructured = (): Decl[] => pats.flatMap(([pat, pname]) => { const names: { name: string; e: Expr; line: number; span?: [number, number] }[] = []; expandPattern(pat, { k: "id", name: pname }, names); return names.map(n => at({ k: "eq" as const, name: n.name, e: n.e, line: n.line }, n.span)); });
+    if (c.eat("=>")) { c.ws(); return { k: "fn", name, params, decls: destructured(), tail: parseExpr(c), line, ret, ...(tparams ? { tparams } : {}) }; }
     c.expect("{");
-    const decls: Decl[] = [];
+    const decls: Decl[] = destructured();
     for (;;) { c.ws(); if (!looksLikeDecl(c)) break; if (c.startsWith("import ")) c.fail(IMPORT_IN_BLOCK); const at = c.i; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); c.progress(at, "declaration"); }
     c.ws(); const tail = parseExpr(c); c.ws(); c.expect("}");
     return { k: "fn", name, params, decls, tail, line, ret, ...(tparams ? { tparams } : {}) };

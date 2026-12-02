@@ -334,7 +334,7 @@ pub fn boundary_checks(decls: &[JsDecl], module: &str, below_types: &[JsDecl]) -
             }
             JsDecl::Comp { name, span: line, props, tparams, props_type, .. } => (name, *line, format!("{}(props: {}) => any", tparams.as_deref().unwrap_or(""), props_text(props, props_type, true))),
             JsDecl::Error { name, span: line, .. } => (name, *line, "abstract new (...args: any[]) => Error".into()),
-            JsDecl::Value { name, span: line, ty } => (name, *line, ty.clone().unwrap_or_else(|| "any".into())),
+            JsDecl::Value { name, span: line, ty, .. } => (name, *line, ty.clone().unwrap_or_else(|| "any".into())),
             JsDecl::Type { .. } | JsDecl::Context { .. } | JsDecl::Import { .. } | JsDecl::Host { .. } => continue,
         };
         let key = name.replace('.', "$$"); // MO-11q: a member (`Dialog.Trigger`), read as a property of its object

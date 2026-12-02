@@ -1928,6 +1928,16 @@
           }
         ]
       },
+      "side": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "side",
+            "named": true
+          }
+        ]
+      },
       "type": {
         "multiple": false,
         "required": false,
