@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+**Install from a checkout; a production bundle without the development checks; the router's layouts and TanStack
+Query's mutation callbacks in the shared declarations** (re-check 12, the cold start)
+
+- **New:** `node scripts/pack-local.mjs` builds the compiler, the runtime and the language server from a checkout and
+  packs them, with the shared declarations, into `.out/local/`. The compiler's tarball carries this machine's native
+  binary (a plain `npm pack` of `compiler/` has none). README's *Install* now starts there and says that npm's 0.3.1
+  packages are behind the repository; nothing is published. The review scorecard moved from README to `STATUS.md`.
+- **Changed:** `@reactivescript/runtime`'s browser build is two files: `dist/web.dev.js` for the `development`
+  condition and `dist/web.js` for production, with every development-only part (the words' checks, `FALSE_WORD` and
+  the re-ask audit; the lending guard; `EFFECT_LOOP`'s values; hot replacement) left out. Production behaviour is the
+  same: Solid's production build has no `DEV` either way. A counter's bundle 60.3 → 55.3 KB gzip, the kanban board
+  63.4 → 58.3 KB, the cold start's three apps 84.4 → 79.3, 69.8 → 64.7, 76.6 → 71.5 KB; `web.js` 80.2 → 50.1 KB.
+  `EFFECT_LOOP`'s production form (the inputs named, no values) stays in production. The runtime still pulls in most
+  of `@solidjs/signals` (spec/archive/known-limits-2026-11-29.md, *round B*).
+- **New words, held by rx-verify:** `@rx-types/solidjs__router`'s `createRouter` `nests(children in component)`: a
+  page under a layout route that wraps `{props.children}` in `errored`/`loading` is covered by those regions (it was
+  refused: re-check 12's C2-1). `@rx-types/tanstack__solid-query`'s `useMutation` `uses(queryClient)` and `handler` on
+  `onSuccess`, `onError` and `onSettled`: the callbacks take a closure that writes with no word of yours, and a
+  `useMutation` outside `QueryClientProvider` is `CONTEXT_NOT_FOUND` (it was accepted, and `mutate` did nothing).
+- **Messages:** `VIEW_FN_MISPLACED` on a view lambda given to a component a JS factory made (`<Router>{view (p) { … }}
+  </Router>`) names the factory and what to write (a layout route). The `PARSE` of `import * as v` imports a name the
+  module declares too under another (`email as vEmail`), so the import it prints pastes. `WRITE_TO_NON_SOURCE` on an
+  imported source says it is no source here. `rx-declare --why` no longer points at a crate's file.
+- **Docs:** `guide/libraries.md` opens with *Which word do I write?* (a table by what the call does, and what to do
+  when you can't tell); `guide/async.md` opens with the submit-with-pending-and-error form; `guide/reference.md` says
+  why a keyed layer over a query resets a local reorder, and the shape that keeps it; `guide/language.md` says a
+  namespace import of JavaScript is refused; README no longer promises a note for a query's `data` read with no
+  regions.
+
 **The re-ask audit lets go of an unmounted part at once** (09 MO-15d)
 
 - **Fixed:** in a development build, the re-ask audit (370e6003) held each equation and call resting on a claimed

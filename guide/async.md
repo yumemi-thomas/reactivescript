@@ -3,6 +3,32 @@
 This is the one page to read before you write code that talks to a server. The rules it cites are in `spec/`; you
 don't need them to follow it.
 
+## The form you'll write first: submit with pending and error
+
+```rx
+source result: Account | null := null
+source error := ""
+
+action submit(form: Signup) {
+  onFlush(() => { error := "" })          // the old error goes at once
+  affects result                          // `pending? result` is true until the action ends
+  try {
+    let account = await register(form)
+    result := account
+  } catch (e) {
+    error := e.message
+    onFlush(() => { error := e.message })   // and stays, even if register threw before its first await
+  }
+}
+
+<button disabled={pending? result} onClick={() => { submit(form) }}>{pending? result ? "Signing up…" : "Sign up"}</button>
+if error != "" { <p class="error">{error}</p> }
+```
+
+Don't keep a `submitting` boolean. `submitting := true` before the `await` in an action lands only when the action
+ends, together with `submitting := false` in its `finally`, so the screen never shows `true` (an action is one change,
+§3). The pending flag is `affects x` and `pending? x`; why each line is there is §3.
+
 ## Rule zero: don't track requests yourself
 
 Don't write sequence numbers, request ids, "latest token" checks, `if (stillCurrent)` guards, cancellation flags,

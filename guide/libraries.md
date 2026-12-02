@@ -4,6 +4,49 @@ A Solid library (solid-primitives, a design system's hooks, your own `create*` h
 one from .rx, declare what it exports once, in a `.d.rx` file, and then use it like .rx. The declaration is checked
 at every use; the JavaScript itself is not checked (it's the library's).
 
+## Which word do I write?
+
+Most library code needs no word: a component, a hook whose context a shared declaration already names (the router's,
+TanStack Query's), a function you call in a handler or an action. A word is asked for where the checker must know what
+a call does because of where it is made: in an equation, in the view, as a source's first value, where the component is
+made. The message names the words that would do; choose by what the call **does**, not by which one makes the error go
+away:
+
+| The call… | Write | Example |
+| --- | --- | --- |
+| only computes from its arguments (a schema, a parser, a formatter with fixed options) | `import pure { f } from "lib"` | valibot's builders, `marked.parse` |
+| reads the clock, storage, the locale or a setting, and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"` | `loadNotes()`, `now()` |
+| makes state, a cache, a listener or a client that lives as long as where you call it | `instantiates` on its row: `extend fn f instantiates` (`extend class C instantiates` for `new C(…)`) | `createForm()`, a primitive |
+| calls your callback later (after a promise, on an event) | `handler` on that parameter or field: `extend fn f(options: { onDone: handler })` | `useMutation`'s `onSuccess` (shipped in `@rx-types/tanstack__solid-query`) |
+| changes the array you pass, in place | `draft` on that parameter: `export fn moveItem(draft list: T[], …)` | `arrayMove(list, …)` |
+
+If none fits (the call writes: `marked.use(…)`, `i18next.changeLanguage(…)`, a `fetch` that saves), it is io: make it
+in a handler, an action or an effect's apply, and keep what it answers in a source.
+
+**When you can't judge the call.** Often you can't tell from outside what a library function does. Then, in order:
+
+1. Ask its code: `npx rx-declare <package> --why` says, for every function, what proved each word, or the first thing
+   in the way, with its file and line (`format: pure not proven — it calls .getTimezoneOffset() …
+   [date-fns/_lib/format/formatters.js:724]`).
+2. If nothing is proven, the word that is always true is **none**: make the call where io is allowed (a handler, an
+   action, an effect's apply) and keep the answer in a source. It costs a source and a write, never a wrong screen.
+3. If you write the word anyway, because you know what the analyser can't read (valibot's builders only compute;
+   your app never calls `marked.use`), it is a **claim**, and it is counted and watched: `rx-tsc` prints `words: N
+   claimed`, `npx rx-verify rx-types/<package>.d.rx` runs it against the package, and the development build tells you
+   when it turns out false (`FALSE_WORD`, and for `pure` the re-ask audit, MO-15d). Production checks nothing.
+
+Don't write a word only because an error went away. A formatter that reads the host's time zone or locale (date-fns
+`format`, `toLocaleString`) is `reads`, not `pure`, and `reads` is refused in a view because the text would never
+update. If the zone and the locale do not change while the page is open (the usual case), `import pure { format } from
+"date-fns"` is a claim you can make knowingly: the development build re-asks a claimed `pure` and tells you if an answer
+goes stale.
+<!-- TODO(round A, 2026-12-02): the `reads`/date-format design is being changed in parallel; when it lands, replace the
+paragraph above with the spelling it accepts for a formatted date in a view. -->
+
+Words a library's author writes, not you: `ref`, `uses(c)`/`provides(c)`, `renders(H)`, `nests(…)`, `rejects(E)`,
+`pending fails(E)`. The shared declarations carry them for the router and the query client; you need them only to
+declare a library of your own (below).
+
 ## Declare it
 
 To start from a draft, run `npx rx-declare <package> --out <name>.d.rx` (the language server's package): it writes
@@ -77,7 +120,7 @@ says which `any`s are the library's own and which are the draft's).
 
 Solid itself needs none of this: its declaration (`createStore`, `snapshot`, `merge`, `omit`, `flush`) is
 `@rx-types/solid-js`, found as an `@types` package is. It is not on npm yet (`npm i -D @rx-types/solid-js` answers 404):
-install it from this repository's folder, `npm i -D <path to the repository>/declarations/solid-js`, or copy its
+install the tarball `node scripts/pack-local.mjs` makes (README, *Install*), or this repository's folder, `npm i -D <path to the repository>/declarations/solid-js`, or copy its
 `index.d.rx` to your project's `rx-types/solid-js.d.rx`, which is read first. Without either, the rows are a draft from
 Solid's own types (`node_modules/.rx-types/`), and a draft never says `pure`.
 
@@ -162,6 +205,11 @@ fetchUser(id)`), in a handler. In a view or an equation it is refused, because t
 loadWizard(…) writes nothing, but reads what may change (rx-declare read its code: it calls sessionStorage.getItem
 (storage) at session.js:5), and is called where its answer is kept: … what it shows never updates.
 ```
+
+The clock itself, `source today := new Date()`, is refused as a source's first value; read it through a `reads` import,
+`import reads { now } from "./clock.js"` over `export const now = () => new Date()`, or write the source from an effect.
+<!-- TODO(round A, 2026-12-02): the cold start's U3 asks for the clock to be accepted where a `reads` call is, or for the
+IO_IN_REACTIVE message to say the sentence above; it is part of the `reads` design round A is changing. -->
 
 Keep the answer in a source and write it again where it should change (a handler, a timer's callback), or, if what it
 reads really cannot change for the arguments you give it, say `pure` where the declaration is written. A draft writes
@@ -424,7 +472,7 @@ used correctly. What a single package does, you say without one, in one of three
   export pure fn createHoverSensor(): { ref: (element: Element) => void; hovered: ref boolean } instantiates
   ```
 
-  A class a library exports needs no module of your own (10 SV-7a, since 2026-12-03): `new Fuse(books, options)` is
+  A class a library exports needs no module of your own (10 SV-7a): `new Fuse(books, options)` is
   a call of its constructor, read by its row as a fn's call is — `rx-declare` drafts `export class Fuse<T>(…): Fuse<T>`,
   io until a word says otherwise, so it is made where an effect, a handler or an action runs, and in an equation it
   takes `import pure Fuse from "fuse.js"`, `extend pure class default` over the draft, or `instantiates` for one that

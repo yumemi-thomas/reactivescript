@@ -22,6 +22,10 @@ which `rx-tsc`, the editor and `vite build`'s type check read — without it the
 
 A Solid library (solid-primitives and the like) is declared once in a `.d.rx` and then used like .rx: `libraries.md`.
 
+A JavaScript namespace import (`import * as v from "valibot"`, `v.object(…)`) is refused: a namespace names a module's
+components and types, not its values. Import the names you call, `import pure { object, string } from "valibot"`, and
+call them so; a name your module declares too is imported under another, `email as vEmail`, which the message prints.
+
 A file's top level is imports, exports and declarations. A `source` at the top level is app state; inside a
 component it is that instance's state. Only the block that declares a source writes it: importers, props, function
 parameters and contexts are read-only, at every path into a store. To let other code write it, hand it an action that

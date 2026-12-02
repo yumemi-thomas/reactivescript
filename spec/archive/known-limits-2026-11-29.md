@@ -488,3 +488,47 @@ The work on `pure` (MO-15a–f: 7ef57a24, 257442a1, 370e6003, cb35d6ed, a34a1754
   production, on every call of a configured package. And it needs the same reader/writer analysis (which export writes
   what another reads) that MO-15e and MO-15f could not do soundly over these packages.
 
+
+### 2026-12-02, round B: install, bundle size, shared declarations, docs (re-check 12, the cold start)
+
+Closed:
+
+- **K-a (TanStack Query's `useMutation` outside its provider).** Now `CONTEXT_NOT_FOUND`: the shared declaration's
+  `useMutation` says `uses(queryClient)`, held by rx-verify once its probe mutates (the hook reads its client when it
+  mutates, so a run that only made it showed nothing). `onSuccess`, `onError` and `onSettled` are `handler`, held.
+- **C2-1 (pages under a router layout with regions).** `createRouter` `nests(children in component)` in
+  `@rx-types/solidjs__router`, held by the probe's scene: re-check 12's a01 v2 is accepted with no word of its own.
+- **The cold start's setup stop (S4–S6, N1).** `scripts/pack-local.mjs` and README's *Install*; proved from a fresh
+  clone (a cold build of the crate, 3.5 minutes), then the cold start's notes app installed by README's lines alone,
+  `rx-tsc` clean, 16 checks passing under `vite` and under `vite build` + `vite preview`.
+
+Kept, each with what the user sees and why:
+
+- **npm's packages are 0.3.1 (2026-11-13), behind the repository.** README says so and installs from a checkout. Not
+  published, by decision (2026-12-02).
+- **The runtime's peer range on Solid is `>2.0.4`; npm's newest is 2.0.4.** The README's lines pass
+  `--legacy-peer-deps`. A client-rendered app runs on 2.0.4; six checks of the runtime's test do not (hydration keys
+  in server-rendered HTML, the values hot replacement keeps), so the range stays until a release passes them
+  (`runtime/npm.mjs` holds it there).
+- **The runtime is not tree-shaken.** After the development parts left the production file (`web.js` 80.2 → 50.1 KB),
+  a counter is 55.3 KB gzip against plain Solid's 12.0 KB (kanban 58.3 against 23.4). By its source map the counter's
+  bundle is about 26 KB of the runtime and about 115 KB of Solid, most of `@solidjs/signals` (the store engine, 32 KB;
+  boundaries, async and lanes, 22 KB; optimistic layers, projections, deferred), where plain Solid's counter takes 21
+  KB of it. Why: the runtime is one `__rt` table that every compiled module is handed, and its helpers choose at run
+  time — `source` makes a signal, a store or an optimistic layer by the value it is given and the writes the compiler
+  saw — so every helper, and every Solid primitive one may call, is reachable from `createApp`. The fix is the
+  compiler's: each module imports the helpers it calls by name (in both emitters, kept alike by `ref/crate.ts`), and
+  `source` is split by what the compiler knows of its shape, so a bundler drops what no module names. Not done in this
+  round: it changes what both emitters print for every program, and the runtime's 2,000 lines with it.
+- **The router README's root layout, `<Router>{view (p) { … }}</Router>`, is refused** (`VIEW_FN_MISPLACED`): the
+  checkers take what `createRouter`'s row hands back, a `Component` with no `children` function, and a component a JS
+  factory made takes no view lambda. The message now says what to write, a layout route with no path; with the
+  `nests` word above its regions hold for its pages. Taking the render prop would need the checkers to read the made
+  component's props from the factory's row (a rule, round A's).
+- **`useQueries` has no `uses(queryClient)`** (with no provider it neither throws nor warns); `useQuery(…).data` has no
+  `pending fails(Error)`: its readers need regions the program writes (README says so now).
+- **Left to round A (rules, and the `reads` design):** a formatted date in a view (`format` reads the host's zone; the
+  guide says `import pure { format }` is a claim, with a TODO for A's spelling); the clock as a source's first value
+  (U3, a TODO in the guide); a write in an action no one can see (U5: the guide's async form says not to keep a
+  `submitting` boolean, no advice is printed); the editor and `rxc check` not reporting the client-only
+  `ASYNC_OUTSIDE_LOADING_BOUNDARY` that `vite build` enforces (C2-3).
