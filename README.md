@@ -11,126 +11,11 @@ they compile to plain Solid 2.0.
 > still change often, and releases follow Solid 2.0's release candidates. See
 > [CONTRIBUTING.md](CONTRIBUTING.md) to run the suite or propose a change.
 
-## Status after review
+## Status
 
-Eleven review rounds measured the compiler against five fixed criteria. The last one, re-check 11 (at `d97e90e4`),
-found it close but not clean. By the agreed rule the work stops there: the final round made two cheap fixes (K-1, M-1),
-and every other item is a known limit.
-
-**What is guaranteed**, with re-check 11's numbers:
-
-- **C1, sound on ordinary code — pass.** 16 probes of paths into elements and instances, lending, imports and method
-  rows. 13 probe shapes were correct or rightly refused; the other 3 were K-1's (an uncommon conjunction), which the final
-  round fixed in the runtime. The printed helpers and whole writes, pasted, run in both builds. r10's blockers stay
-  closed.
-- **C2, no refusal of correct code without a fix that works — pass on apps.** 0 of 8 fresh apps met a refusal that no
-  printed fix gets through (1 of 9 counting the luxon probe, whose message, M-1, the final round fixed). Correct code met
-  8 message causes, 7 of them pasteable and running; M-1 was the eighth. The message clause's other failures (M-2, M-3)
-  are known limits.
-- **C3, few hand-written words — pass.** 3 words over 8 apps (`pure` at an import), and no JavaScript glue file.
-- **C4, no regressions — pass.** Bench card: good 48/48, types 198/198, runtime 310/310, bad 268/270 (the 2 documented
-  reds), unrepresentable 14/14, 428 hand-written words. Census: 1,867 programs, 0 newly refused and 0 newly accepted.
-- **C5, cost — pass.** Language server, didChange to diagnostics, median of 15 edits on 3,607 lines: 533 / 575 / 545 ms,
-  against 594 / 529 / 533 ms for the round before.
-
-**Known limits** (each with what the user sees, the way through, and why it is kept):
-K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
-[spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
-The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file; R1 is closed for `@solidjs/router` and `@tanstack/solid-query` since 2026-12-01 (section *the honest-words round*).
-
-**After the review: two changes in the runtime** (2026-12-01; the first two items of a design study of these limits).
-No checker changed, so nothing is newly refused or newly accepted.
-
-- **An effect loop the checker cannot see is a named error, not a hung tab** (spec/02 C-3c). R2, R3, R7, R11, R12 and
-  a `handler` written where it is not so were accepted and, in Solid's production build, hung the tab. The runtime now
-  stops an effect whose apply runs 1,000 times in one turn of the page, in both builds, and reports `EFFECT_LOOP
-  [C-3c] src/main.rx:5, effect (n): …` — the module, the line and the inputs, which the compiler passes. Nine review
-  probes: before, 9 of 9 hang production and 1 hangs development with no message; after, 0 hang in either build and
-  all 9 name their effect. The run is still a mistake, now a reported one: the checkers still accept these programs.
-  Cost: nothing measurable per apply (331 → 333 ns in a hot effect), 1.8 µs for each turn of the page in which an
-  effect applies.
-- **What a JavaScript function is lent is a copy of its own** (spec/09 MO-10i, *Lending, step 1*). In production a
-  helper's change in place landed in the store's data, unseen by the view (R10). It lands in the helper's copy now;
-  R10 is closed, and R5's second half with it. Where nothing tracks the call the store is no longer walked: a
-  handler's lend costs about half of what it did (1,000 / 10,000 / 50,000 rows, production Chromium: 0.77 → 0.40, 8.8
-  → 4.3, 46.8 → 25.1 ms a call), and an equation over a JavaScript function about a quarter more (0.70 → 0.85, 8.0 →
-  9.8, 43.0 → 55.7 ms). R13 stays open.
-
-**After the review: honest words** (2026-12-01; the design study's item 3, spec/09 MO-15). A `.d.rx` word a person
-writes — `handler`, `listener(…)`, `instantiates`, `pure`, `import pure` — is believed by both checkers; a false one did
-its harm only at run time. No checker rule changed what it accepts: the census is 0 newly refused, 0 newly accepted.
-
-- **A false word is told the first time it matters, in development** (MO-15a, `FALSE_WORD`). Each JS import whose row
-  says one is bound through `__rt.word`: production gets the function itself (no check, no cost a call); development
-  watches the calls — a `handler`/`listener(…)` callback called before the fn returns from an effect's apply or where
-  the component is made, an `instantiates` call that reads something live into a frozen value, a `pure` fn whose first
-  calls answer otherwise. 8 probes of false words: 8 told in development, production unchanged; on 60e12a5e, 0. The
-  49 apps of r7–r11 in both builds: one `FALSE_WORD`, on r7's b09b (the review's false `instantiates` on `getInput`),
-  none on a correct app. Development cost: about 8–10 ns a call of a worded fn; a `pure` fn's first three calls twice.
-- **What a program rests on is counted** (MO-15b). `rx-tsc` prints `words: N claimed, M proven (…)` where a word is
-  claimed; `rx-tsc --rx-words` lists each claimed word with its file and line. The benchmark: 131 claimed, 9 proven →
-  121 claimed, 152 proven; the r7–r11 apps: 66 claimed (43 of them `import pure`), 2 proven, unchanged.
-- **Shared, verified declarations** (MO-15c) for the router and the query client — the two library contexts known
-  limit R1 named: `declarations/solidjs__router`, `declarations/tanstack__solid-query`, each rx-declare's draft with
-  the context words rx-verify holds by running (15 and 7 held, recorded beside the file). R1 is closed for them: a hook
-  outside its provider is `CONTEXT_NOT_FOUND` with no word of the program's. The benchmark's hand-written words 428 →
-  398. Chosen by usage over the benchmark and r4–r11's apps (valibot 9, Formisch 8, router 7, Kobalte 6, TanStack Query
-  4): rx-verify cannot hold `pure` (a run only refutes it), so valibot's builders and Formisch's `createForm` cannot ship
-  as verified.
-- And the development lend guard's own printed fix, `let v = [...xs]; f(v); xs := v`, which it refused, is accepted
-  and correct in both builds (09 MO-10i, *The guard's own fix*).
-
-**After the review: the `pure` track is closed** (2026-12-01, spec/09 MO-15a–f). The 41 `import pure` sites in the
-r7–r11 apps stay claimed: no sound general rule proves them, because their packages export calls that configure them,
-read the clock, or pass through calls the analyser cannot follow. In development, `FALSE_WORD` and the re-ask audit
-watch them. The fix that would prove them (a signal per configuration or instance) is not built. Details:
-[spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *The `pure` track, closed*.
-
-**What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
-way.
-
-- `ref/spellings.ts`: one mistake written through many forms of JavaScript, each refused by both checkers, and the same
-  forms around the program's own values accepted.
-- `ref/census.ts`: what the reference checker says of every program in the repository (1,867), diffed against a record.
-  A newly refused program fails it.
-- `ref/crate.ts`: the two checkers agree on every program, in all 9 modes.
-- `compiler/test/corpus.mjs`: every declaration-related refusal, synthesized over every row of the benchmark, with its
-  printed fix pasted and compiled (0 failing).
-- `compiler/test/pasted.mjs`: every code that prints a spelling has a case pasted as printed and run, or is listed open
-  with why.
-- `compiler/test/lending.mjs`: every way a value reaches JavaScript, in both builds; and that a helper's change in
-  place stays the helper's (R10: the store's data read raw after it).
-- `compiler/test/loops.mjs`: the nine effect loops the checkers accept, each reporting `EFFECT_LOOP` and leaving the
-  page answering in both builds, beside a timer's countdown, a popover that converges and a burst that is no loop.
-- `compiler/test/words-dev.mjs`: a false word of each kind told in development and silent in production, the same
-  words where they are true silent in both, and R1 for the shared declarations (`WORDS_TOOLS`: its positive control).
-- `ref/syntax/run.mjs`: the forms of 147 packages' documentation, each read or refused with the `.rx` spelling (0 bare
-  PARSE).
-- `bench/drafts-complete.mjs`: every export has a row or a reason (66 recorded, which cannot grow).
-- `bench/run.mjs --check --strict`: the benchmark's card, held.
-
-After the final round (eef62e69): spellings 4,739 programs, 0 failed; census 1,867 programs, 0 newly refused and
-0 newly accepted against d97e90e4; `ref/crate.ts` agrees in all 9 modes; corpus 7,868 trials, 0 failed; pasted 284
-passed, 0 failed; lending 101 passed; `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare PARSE;
-drafts-complete 66, as recorded; the bench card as above; `scripts/ci` 65 steps passed.
-
-After the two run-time changes, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs (2,104 with
-the benchmark's), 0 newly refused, 0 newly accepted and 0 other changes against eef62e69; `ref/crate.ts` agrees in
-all 9 modes; corpus 7,868 trials, 0 failed; pasted 284 passed, 0 failed; lending 104 passed (the three more are
-R10's, and its production one fails on eef62e69's runtime); loops 76 passed (on eef62e69's runtime 40 of its 58
-checks fail); `compiler/test/confined.mjs` 83 passed; syntax 239 forms, 0 bare PARSE; drafts-complete 66, as recorded;
-the bench card unchanged (48/48, 198/198, 310/310, 268/270, 14/14, 428 words); the 8 apps of re-check 11 and the 13
-of review 7 show the same frames and console as on eef62e69 in both builds; `scripts/ci` 66 steps passed (the one
-more is `loops`).
-
-After the honest-words round, on this tree: spellings 4,739 programs, 0 failed; census 1,867 programs (2,104 with the
-benchmark's), 0 newly refused, 0 newly accepted and 0 other changes against 60e12a5e; `ref/crate.ts` agrees in all 9
-modes; corpus 7,829 trials (the shared declarations' rows now among them), 6,566 met their refusal, all pasted and
-accepted, 0 failed; pasted 288 passed (the four more are the guard's printed fix); lending 104; loops 76; confined 83;
-`compiler/test/words-dev.mjs` 46; syntax 239 forms, 0 bare PARSE; drafts-complete as recorded; mutants, broken and
-srcmap: every failure a listed one; the language server's tests all pass (rx-tsc's 79); the bench card 48/48,
-198/198, 310/310, 268/270 (the 2 documented reds), 14/14, 398 hand-written words; `scripts/ci` 67 steps passed (the
-one more is `words-dev`).
+Experimental. Eleven review rounds measured the compiler against five fixed criteria (soundness, correct code
+refused, hand-written words, regressions, cost); the scorecard, the known limits and what changed after each round
+are in [STATUS.md](STATUS.md) and [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md).
 
 ## Why
 
@@ -157,9 +42,12 @@ the declaration says:
   own.
 - **Not checked on a draft:** what no type shows — which context a hook
   reads, and which field of a result waits or fails where it is read. A
-  router's hook outside its router and a query's `data` read with no
-  `loading` or `errored` boundary are accepted, as in TypeScript, and
-  `rx-tsc` says so in a note that names the hooks.
+  router's hook outside its router is refused with the shared declaration
+  (`@rx-types/solidjs__router`, `CONTEXT_NOT_FOUND`), and so is a TanStack
+  Query hook outside `QueryClientProvider`. But `useQuery(…).data` waits and
+  throws where it is read, and no declaration says so yet: put its readers
+  inside `errored` and `loading` regions yourself. Without them a failed
+  first load stops the page (Solid's `REACTIVITY_HALTED`).
 - **With the words:** those checks cost the words that ask for them, written
   in the project's `rx-types/<package>.d.rx`, which is read over the draft
   and restates nothing of it ([spec/09](spec/09-modules.md) MO-8y):
@@ -308,23 +196,73 @@ TSX projection ([spec/13](spec/13-types.md)). For whole apps, start with
 ## Install
 
 ReactiveScript 0.1 is experimental. It runs on Solid 2.0 as the repository
-pins it (`ref/SOLID_NEXT`: solid-js 2.0.4), so expect breaking changes as it
-follows Solid's releases.
+pins it (`ref/SOLID_NEXT`, a commit of Solid's `main` after the 2.0.4
+release), so expect breaking changes as it follows Solid's releases.
 
-**In a Solid app (Vite).** Install the compiler and the runtime beside Solid
-2.0 (the runtime because `main.js` below imports it; an app whose entry is an
-`.rx` page, as in Solid's start mode, lists the compiler alone). Name Solid's
-version: npm's `next` tag is an older release candidate (2.0.0-rc.23 on
-2026-11-29), and `latest` is the release the suites run on:
+**npm's packages are behind this repository.** `@reactivescript/compiler`,
+`@reactivescript/runtime` and `@reactivescript/language-server` 0.3.1 on npm
+date from 2026-11-13 and predate this guide (`reads`, the shared
+declarations, `FALSE_WORD` and the rest of the CHANGELOG's *Unreleased*). Until
+the next release, install from a checkout, as below.
+
+**1. Pack the packages from a checkout.** You need Node 22 or later and a Rust
+toolchain ([rustup](https://rustup.rs); the script adds the
+`wasm32-unknown-unknown` target). The first build of the compiler takes a few
+minutes.
 
 ```sh
-npm i solid-js@^2.0.4 @solidjs/web@^2.0.4 @reactivescript/runtime
-npm i -D vite @solidjs/vite-plugin@^3.0.1 @reactivescript/compiler
+git clone https://github.com/solidjs/reactivescript && cd reactivescript
+node scripts/pack-local.mjs
 ```
 
-Keep `solid()` in `vite.config.js` as it is. Solid's Vite plugin
-(3.0.1 or later, as `bench/tasks/start-mode` installs it) finds the compiler
-and compiles `.rx` on its own (spec/11 CP-7).
+It builds the compiler (with this machine's native binary inside its tarball:
+a plain `npm pack` of `compiler/` has none, as a release takes the binary from
+a platform package), the runtime and the language server, and packs them, with
+the shared declarations of `declarations/`, into `.out/local/`. It prints the
+two install lines below with its paths filled in. Nothing is published.
+
+**2. Install them in a Vite app** (`npm create vite@latest my-app -- --template
+vanilla`, or your own), `RX` being the checkout's `.out/local`:
+
+```sh
+npm i --legacy-peer-deps solid-js@2.0.4 @solidjs/web@2.0.4 $RX/reactivescript-runtime-0.3.1.tgz
+npm i -D --legacy-peer-deps vite @solidjs/vite-plugin@^3.0.1 typescript \
+  $RX/reactivescript-compiler-0.3.1.tgz $RX/reactivescript-language-server-0.3.1.tgz $RX/rx-types-solid-js-2.0.0.tgz
+```
+
+Why `--legacy-peer-deps`: the runtime's peer range on Solid is `>2.0.4`,
+because it is built and tested on the pin, which is ahead of npm's 2.0.4.
+On npm's 2.0.4 a client-rendered app works (this is what the line above
+installs), and two things do not: hydration keys in server-rendered HTML
+and the values hot replacement keeps (`runtime/npm.mjs` runs the runtime's
+tests on npm's newest Solid and lists the six checks that fail there). The
+range turns to `>=` the first npm release that passes them. Instead of the
+flag you can put `legacy-peer-deps=true` in the app's `.npmrc`.
+
+Install the runtime with the compiler even where no file of yours imports it:
+the compiler depends on `@reactivescript/runtime@^0.3.1`, and without the
+tarball beside it npm would fetch the older release from the registry. A
+library with a shared declaration (`@solidjs/router`, `@tanstack/solid-query`,
+`solid-i18next`) takes its tarball too, `$RX/rx-types-solidjs__router-0.1.0.tgz`
+and so on ([guide/libraries.md](guide/libraries.md)).
+
+**3. Configure and write the app.** Keep `solid()` in `vite.config.js` as it
+is: Solid's Vite plugin (3.0.1 or later) finds the compiler and compiles
+`.rx` on its own (spec/11 CP-7).
+
+```js
+// vite.config.js
+import { defineConfig } from "vite";
+import solid from "@solidjs/vite-plugin";
+export default defineConfig({ plugins: [solid()] });
+```
+
+```json
+// tsconfig.json (what rx-tsc and the editor read)
+{ "compilerOptions": { "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "strict": true,
+                       "jsx": "preserve", "jsxImportSource": "@solidjs/web", "skipLibCheck": true },
+  "include": ["src"] }
+```
 
 ```rx
 // src/app.rx
@@ -344,6 +282,12 @@ const app = createApp({ root: document.getElementById("app") });
 app.mount(main(app));
 ```
 
+`index.html` loads `/src/main.js` and has an element with `id="app"`. Then
+`npx vite` runs the app with Solid's development build and the runtime's
+checks (`FALSE_WORD`, the lending guard, the re-ask audit), `npx vite build`
+makes the production bundle without them, and `npx rx-tsc --noEmit` checks
+types and the language's rules.
+
 **In an editor.** Install the ReactiveScript extension (publisher
 `solidjs`) from the VS Code Marketplace, or from Open VSX for Cursor
 and VSCodium. It brings highlighting and the language server. Other editors
@@ -355,8 +299,7 @@ can run the language server on its own: `npx @reactivescript/language-server
 plus the checker's errors with their rules.
 
 ```sh
-npm i -D @reactivescript/language-server typescript
-npx rx-tsc --noEmit
+npx rx-tsc --noEmit      # the language server's tarball, installed above
 ```
 
 It reads `tsconfig.json`, whose `include` must name the `.rx` files

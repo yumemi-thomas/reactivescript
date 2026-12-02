@@ -108,7 +108,12 @@ record argued each way; this is the decision.
   helpers below are properties of `__rt`. It is `@reactivescript/runtime`
   (`runtime/`), built from the reference itself, so the package runs what
   every scenario runs; the export condition picks the build, as
-  `@solidjs/web`'s does. The two builds create the same
+  `@solidjs/web`'s does. The client build is two files, as Solid's is
+  (2026-12-02): `development` picks `web.dev.js`, which reads Solid's
+  `DEV` as it runs; any other condition picks `web.js`, where `DEV` is
+  written as undefined (its value under Solid's production build) and
+  what is behind it is not in the file. Behaviour under Solid's
+  production build is the same with either file. The two builds create the same
   owners in the same order (10, Implementation); where the client creates
   one the server has no counterpart for, the server reserves its ids. A
   value-level catch primitive that Solid provided on both sides would

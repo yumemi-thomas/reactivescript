@@ -17,6 +17,10 @@
         "default": "./dist/server.js"
       },
       "browser": {
+        "development": {
+          "types": "./dist/web.d.ts",
+          "default": "./dist/web.dev.js"
+        },
         "types": "./dist/web.d.ts",
         "default": "./dist/web.js"
       },
@@ -28,10 +32,18 @@
         "types": "./dist/server.d.ts",
         "default": "./dist/server.js"
       },
+      "development": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.dev.js"
+      },
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },
     "./web": {
+      "development": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.dev.js"
+      },
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },

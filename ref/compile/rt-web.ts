@@ -420,7 +420,7 @@ function lendChecked(to: string, kinds: string, shots: [number, Shots][], method
 function lentCall(f: (...xs: unknown[]) => unknown, to: string, kinds: string, ...args: unknown[]): unknown {
   kinds = spreadKinds(kinds, args.length);
   const shots = lendArgs(kinds, args);
-  if (!shots.length) return f(...args);
+  if (!DEV || !shots.length) return f(...args);
   const r = f(...args);
   lendChecked(to, kinds, shots, false, undefined, pureOf(f));
   return r;
@@ -431,7 +431,7 @@ function lentNew(c: new (...xs: unknown[]) => unknown, to: string, kinds: string
   kinds = spreadKinds(kinds, args.length);
   const shots = lendArgs(kinds, args);
   const r = new c(...args);
-  if (shots.length) lendChecked(to, kinds, shots, false);
+  if (DEV && shots.length) lendChecked(to, kinds, shots, false);
   return r;
 }
 /** N5-1: a method of an object, `o.m(…)` (`how` has "?": `o?.m(…)`; `key` may be computed, `fns[i](…)`). `how` has "v"
@@ -445,7 +445,7 @@ function lentOn(o: any, key: string | number, how: string, to: string, kinds: st
   if (how.includes("v") && (o === null || typeof o !== "object" || Array.isArray(o) || isStore(o) || Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null)) return f.apply(o, args);
   const shots = lendArgs(kinds, args);
   const r = f.apply(o, args);
-  if (shots.length) lendChecked(to, kinds, shots, true);
+  if (DEV && shots.length) lendChecked(to, kinds, shots, true);
   return r;
 }
 /** MO-10i (2026-12-01, the sixth review's N6-2): a JavaScript function used as a value — given to a `.rx` fn, a `.rx`
@@ -460,7 +460,7 @@ function lendFn<T>(f: T, to: string): T {
   const g = function (this: unknown, ...args: unknown[]): unknown {
     const kinds = "l".repeat(args.length), shots = lendArgs(kinds, args);
     const r = (f as (...xs: unknown[]) => unknown).apply(this, args);
-    if (shots.length) lendChecked(to, kinds, shots, false);
+    if (DEV && shots.length) lendChecked(to, kinds, shots, false);
     return r;
   };
   lentFns.set(f, g); lentFns.set(g, g);
@@ -696,7 +696,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
      *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
     lent: lentCall,
     /** 09 MO-15a: a JS fn whose row says a word the checkers believe — checked in a development build (words.ts) */
-    word: <T>(f: T, name: string, row: string, words: string): T => wordCheck(WORD_HOST, f, name, row, words),
+    word: <T>(f: T, name: string, row: string, words: string): T => DEV ? wordCheck(WORD_HOST, f, name, row, words) : f,   // MO-15a: checked in a development build only
     lentNew,
     lentOn,
     lendFn,
@@ -799,7 +799,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     onFlush: (f: () => void) => onFlush(f),                                 // EF-8
     refresh(name: string, get: Acc) { resetOf.get(get)?.(); const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); },
     affects: (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any),   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
-    preOr: (v: unknown, init: () => unknown) => { if (reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; },   // (MO-15d: an equation that reads its own previous value is not asked again)
+    preOr: (v: unknown, init: () => unknown) => { if (DEV && reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; },   // (MO-15d: an equation that reads its own previous value is not asked again)
 
     // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
     // CP-4b (2026-11-24): a factory the dev server's plugin named (`__rxKey`: the module's path and its text's hash) is

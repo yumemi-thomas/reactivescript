@@ -136,9 +136,21 @@ it never falls back to one app for the process. `node test.mjs` asserts those in
 and, where it is built, the pinned one (`SOLID_NEXT`, or `../../solid-next`).
 
 The peer range is `>2.0.4`: the package is built and tested on Solid at the pin, which is ahead of npm's 2.0.4, and
-its test does not pass on 2.0.4 (typed boundaries on the client, a primitive's owner, the order of cleanups). `node
-npm.mjs` runs the same test on npm's newest Solid: every check passes where that release is in the range; where it
-is not, the job holds the range to it — a release the test passes on that the range leaves out fails the job.
+its test does not pass on 2.0.4 (on 2026-12-02, six checks: hydration keys in server-rendered HTML, and the values hot
+replacement keeps). A client-rendered app runs on npm's 2.0.4 (README's *Install* installs it with
+`--legacy-peer-deps`). `node npm.mjs` runs the same test on npm's newest Solid: every check passes where that release
+is in the range; where it is not, the job holds the range to it — a release the test passes on that the range leaves
+out fails the job.
+
+The browser build is two files (2026-12-02): `dist/web.dev.js` for the `development` condition (where Solid's own is
+its development build) and `dist/web.js` for every other. Every development-only part — the words' checks
+(`FALSE_WORD`, the re-ask audit, spec/09 MO-15a, MO-15d), the lending guard (MO-10i), the values `EFFECT_LOOP` names
+(spec/02 C-3c), the keys and hot replacement (spec/14) — is behind Solid's `DEV`; in `web.js` `DEV` is written as
+undefined, which it is in Solid's production build, so those parts are not in the file and a production bundle does
+not carry them. `build.mjs` refuses a `web.js` that still holds one of their messages.
+
+Not on npm at this version: `node scripts/pack-local.mjs` (the repository's) packs it with the compiler and the
+language server, as README's *Install* says.
 
 Solid is a peer: `solid-js`, `@solidjs/web` and `@solidjs/signals` (the
 runtime reads owner context from `@solidjs/signals`, which `solid-js` runs on;
