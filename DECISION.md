@@ -3040,3 +3040,78 @@ source is (step 4, out of scope), not the runtime.
 | srcmap | 0 differences from its list (no baseline moved: the appended registration maps nothing, the prelude line is not mapped) |
 | review apps (r7–r11's 49 and r12–r13's 28, copied without node_modules, the install's links pointed at this tree's runtime and Solid; both builds, client-only) | against r14's frames: r12–r13 28/28 the same in prod, 27/28 in dev (b08 stopwatch: 1.1 s for 1.2 s); r7–r11: every app both runs accept has r14's frames but d08 (pixel counts) and e06 (debounce timing), as r14 itself reported; five apps r14's `a49` run refused for its declaration files (`extend` with no draft, e01's missing declaration) are accepted here with r14's `.rx-types` and show the frames of r14's base run |
 | `scripts/ci`, uncached | 70 passed, 1 failed (structure: link.rs's record raised to 197 for the prelude walk, emit.rs trimmed to its margin), rerun green |
+
+## Re-check 14, the final round (2026-12-02, by the agreed stop rule)
+
+Re-check 14 (`rx-review-final.noindex/RECHECK-14.md`, at 5c259e78) was close but not clean: F1 and F2 were cheap holes on
+ordinary code, F3–F7 refusals and messages. By the stop rule this round fixes what each finding names and puts the rest
+in the known limits (spec/archive/known-limits-2026-11-29.md, *re-check 14 and the final round*); no open-ended work.
+
+### Decided, and why
+
+- **F1: every handler that awaits is judged with every other, for rule (a)** (06 AC-1l; the user ruled "count per
+  site"). A list's rows, each its own closure, two buttons written apart and a row component's handler showed the older
+  click (s05, s05c). Now a handler's run is numbered, besides by its closure, among every handler that is an action in
+  the app (`fam`, `ref/compile/answers.ts`; the interpreter's `handlersKey`): a write after an `await` is dropped once a
+  handler's run that started later has written an overlapping place. *What "site" means, decided:* for (a), every
+  handler that awaits — two inline handlers writing one source are the case the guide's rule zero names, and the run
+  that started last writes; for (b) (a later run that has only started), the closure made. A counter per source site
+  shared by every instance would have dropped a correct write: two instances of one component, each writing its own
+  source, a later click in one would drop the other's answer (`races.mjs`'s `instances-own-state` holds it). Own-key
+  paths still keep rows apart (`row-handlers-own-keys`). Two declared actions stay two (s06): the guide says to call one.
+  No emitter changed: the runtime's `inferred` and the interpreter's closure carry the family; both builds alike.
+- **F2: an `import pure` of a plain object of methods is held as a claimed instance is** (09 MO-15d). `word()` handed
+  a non-function out as it was, so `fmt.money(price)` after `fmt.setLocale("de")` was stale and silent in development. It
+  is behind `claimed()`'s Proxy now (the same one a claimed constructor's instance has): its methods' calls are claimed
+  calls, named `fmt.money(…)`, kept and asked again; a frozen field is handed out as it is (the Proxy's invariant).
+- **F5: a field an instance's method changes while a computation reads it is the instance's cache, not stale state.**
+  Fuse 7.5's `search()` keeps `_lastQuery` and `_lastSearcher`; the audit compared the instance by itself as it is now
+  and said `FALSE_WORD` on r8's correct c05-books. An instance of a library's class that a claimed fn answers is held
+  behind `claimed()` too (`makeFuse(books)`), its method calls made in a computation diffed shallowly before and after
+  (`readMade`), and those fields not compared; a field a handler's call changes (chess's `move()`) is compared as before,
+  so every stale control is still told. Not taken: skipping `_`-prefixed fields (chess.js keeps its board in `_board`).
+- **F3: Solid's accessor form at a `ref` parameter is `REF_GIVEN_ACCESSOR`** (03 RG-6b, new code, both checkers, the
+  record printed). Accepting it would need the parameter's type to tell an accessor from a function value (round C2's
+  reason); refusing it needs less: a closure with no parameter answering a record literal, at a `ref` parameter whose row
+  type has no `=>` at its top. The message prints `useQuery({ … })` from the program's own text; pasted, accepted, and
+  right in both builds (s16b's form). rx-tsc reports the crate's diagnostic beside TS2769.
+- **F4: a loader's call a closure given to JavaScript answers is asked once** (04 R-io-5). TanStack's `queryFn: () =>
+  fetchTodo(id)` hands the library the promise; the library asks again when it decides, as `refresh` asks an awaited
+  equation, so `reads` is honest there. Known by the closure's form (an expression body, or an arm of `?:`, `??`, `||`,
+  `&&`) and the row (`reads`, a `Promise<…>` result); a `reads` call that answers no promise stays refused there. A
+  loader refused elsewhere is never offered `pure` (R-io-6): the message says what a loader's answer is and where it is
+  honest. `bench/tasks/query-mutation/src/api.d.rx`: `export pure fn fetchTodo` → `export reads fn fetchTodo` (one
+  word for one: the task's hand-written words are 14 before and after — bench/scorecard.json's 17 was already behind at
+  5c259e78, re-check 14's bench-check shows 14; the task's card is otherwise the same).
+- **F6: a server fn whose body only reads is a loader that only reads** (SF-1b, R-io-5): accepted awaited, refused where
+  its answer is kept, as a `reads` row is; never `pure`. One whose body calls io is refused as before and now prints the
+  word that would say the call only reads, where its row is (`export reads fn entries`, in ./db.d.rx; `import reads {
+  entries } from "./db.js"` for a module with no `.d.rx`), or to call it from a handler.
+- **F7: a client-only app's server fns in production are documented, and the build says so.** `vite build` of
+  `solid({ serverFunctions: true })` makes no server; `vite preview` serves files and every call answers 404. Solid's
+  client start mode makes one: `start: { nodeServer: true }`, an `entry-client` that mounts into a node it makes (start
+  mode writes its own `index.html`), `node dist/server/node.js`. guide/libraries.md and the README say it; the front end
+  prints a note once when it lowers a server fn into a client-only build (it is not told the plugin's options, so the note
+  is said in start mode too). Making `vite preview` answer them was not taken: it serves files, by Vite's design.
+- **Messages:** `UNBOUND` for `Error` (and `TypeError`, `RangeError`, …) prints the error class to declare and throw;
+  `ASYNC_OUTSIDE_LOADING_BOUNDARY` says a reader "reads what can have no value yet (a first load: a probe of it waits for
+  a first answer too)" where it said that `pending? results` can have no value.
+- **The editor's grammar reads `reads` where it reads `pure`** (tooling/tree-sitter-rx: `export reads fn`, `import reads
+  { … }`, `extend reads fn`); the bench's first `export reads fn` row was the first in the repository's `.rx` files.
+- **`compiler/test/pasted.mjs` reads a guide fence's modules** (`-- module: ./x.d.rx`, then `-- main`) as the crate's
+  `diagnostics_page.rs` does, so `REF_GIVEN_ACCESSOR`'s guide example declares its rows in the fence and is pasted too.
+- **`proposals/check.mjs`:** the temporary tree is removed with `rmSync`'s retries (ENOTEMPTY, EBUSY), and what is left
+  after them is said, not a failure.
+
+### Measured
+
+| what | result |
+| --- | --- |
+| `compiler/test/races.mjs` | the four new cases (row handlers, two buttons, own keys, instances' own state) pass in both builds; on 5c259e78's runtime `row-handlers` and `two-buttons` fail in both builds |
+| scenarios | S-action-9 (F1, interpreter, compiled by ref and by the crate, served and hydrated; Solid's own as DV-32), S-module-55 (F3), S-module-56 (F4), S-sf-4 (F6); on 5c259e78's ref all four fail |
+| `compiler/test/words-dev.mjs` | 112 passed: `stale-object-import` (a view) and `-equation` told in development, `instance-own-cache` silent; on 5c259e78's words.ts the first two are silent and the twin is told |
+| `compiler/test/server-fns.mjs` | 42 passed: the client-only build's note, no `dist/server`, and in client start mode `node dist/server/node.js` answers the server fn in production |
+| re-check 14's probes and the r12/r13/r7–r11 sets (189 programs, both builds, `bench/harness.mjs`, drafts written first) against the review's runs at 5c259e78 | differ only where intended: s05, s05c end on `bob`; s16a `REF_GIVEN_ACCESSOR`; s16r accepted and right; s17 gains `REF_GIVEN_ACCESSOR` beside its UNHANDLED_FAILURE; s20 told in development; c05-books silent; the rest timing (b08's stopwatch, c06), nanoid's ids (q25), pixel counts (d08) |
+| re-check 14's eight apps, README install with this tree packed (`scripts/pack-local.mjs`), `vite` and `vite build` + `vite preview` | as first written: c02 accepted now (it was refused); c08's two refusals each print a fix, pasted → accepted with `server reads`; c03, c05, c06 as before. Frames the same as the review's in both builds; s20 in a real `vite` dev app: `FALSE_WORD [MO-15d]`; production unchanged. Words: c02 2 claimed (`reads` ×2, true), c08 1 (`server reads`, true): no word forced false |
+| cold start (3 apps) | 15/16/14 checks PASS in dev and prod, as at 5c259e78; rx-tsc 0 errors each |
+| `ref/census.ts --bench`, 5c259e78 → this tree (1,909 programs) | newly refused 1 (S-module-55's wrong variant, intended), newly accepted 3 (S-module-56, S-sf-4, the query-mutation task with its `reads` row), other changes 0 |

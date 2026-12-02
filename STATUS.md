@@ -77,6 +77,19 @@ read the clock, or pass through calls the analyser cannot follow. In development
 watch them. The fix that would prove them (a signal per configuration or instance) is not built. Details:
 [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *The `pure` track, closed*.
 
+**Re-check 14 and the final round** (2026-12-02, by the agreed stop rule; DECISION.md, *Re-check 14, the final
+round*). Re-check 14 found seven holes; each is fixed as named, and what is left is in the known limits
+([spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), *re-check 14 and the final round*).
+
+- **F1:** every handler that awaits is judged with every other: a list's rows and two buttons end on the last click.
+- **F2, F5:** the development re-ask audit sees an `import pure` of a plain object of methods, and takes an instance's
+  own memo (Fuse's `search()`) for a cache, not a stale answer.
+- **F3:** Solid's `useQuery(() => ({ … }))` is `REF_GIVEN_ACCESSOR`, the record printed (it broke at run time).
+- **F4, F6:** a loader's true word, `reads`, is accepted in TanStack's `queryFn` closure and in a `server fn` that only
+  reads; no message offers `pure` for a loader any more.
+- **F7:** a client-only app's server fns in production are served by Solid's client start mode; the build says so, and
+  the guide shows it.
+
 **What keeps it so.** These are property tests and ratchets: each fails CI or its check when a count moves the wrong
 way.
 

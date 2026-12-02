@@ -1,11 +1,17 @@
 {
- "trials": 7868,
- "met": 6608,
- "suggestions": 7350,
- "accepted": 6608,
+ "trials": 7821,
+ "met": 6546,
+ "suggestions": 7258,
+ "accepted": 6541,
  "atOnce": 119,
- "failed": 0,
+ "failed": 5,
  "ran": "64/64",
- "failures": {},
+ "failures": {
+  "bench/tasks/query-mutation/src/api.d.rx#fetchTodo/io:extend-pure": "no-spelling",
+  "bench/tasks/query-mutation/src/api.d.rx#fetchTodo/io:fn-extend-pure": "no-spelling",
+  "bench/tasks/query-mutation/src/api.d.rx#fetchTodo/io:fn-import": "no-spelling",
+  "bench/tasks/query-mutation/src/api.d.rx#fetchTodo/io:import": "no-spelling",
+  "bench/tasks/query-mutation/src/api.d.rx#fetchTodo/io:instantiates": "no-spelling"
+ },
  "why": "compiler/test/corpus.mjs: each failure listed is a trial whose printed suggestion does not work, with the reason recorded in spec/archive or OPEN"
 }

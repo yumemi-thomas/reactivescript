@@ -617,7 +617,7 @@ DV-32). What stays, and why:
   in the action's body, is followed the same way (its keys are not known to be written out).
 - *An inline `action { … }` is a run of its own each time it runs:* two of one are not numbered against each other (no
   program of the census or the review sets has two out at once). A handler that is an action (AC-1b) is numbered per
-  closure the program makes; the scenario harness drives a handler's body, not the closure in the markup, so the
+  closure the program makes (for rule (a), since re-check 14, among every handler of the app too: see the last section); the scenario harness drives a handler's body, not the closure in the markup, so the
   interpreter's half of that is held by `compiler/test/races.mjs` in the browser, not by a scenario.
 - *An effect's callbacks keep round A's rule* (a write of what the callback was called with, by an older run of the
   apply that a later run's write of the same source overtook, is dropped). A constant or a computed value a callback
@@ -628,3 +628,57 @@ DV-32). What stays, and why:
   S-action-1 held the shape and was rewritten; the 2,608 review-set programs that hold an action, an `await`, a guess,
   `refresh` or `affects` do not.
 
+
+### 2026-12-02, re-check 14 and the final round (by the agreed stop rule)
+
+Re-check 14 (`rx-review-final.noindex/RECHECK-14.md`, at 5c259e78) found seven holes (F1–F7) and two messages. The final
+round fixed what each names (DECISION.md, *Re-check 14, the final round*); what follows is what is left, each with what a
+user sees, the way through, and why it is kept. Nothing below is a wrong program accepted that was refused before.
+
+- *F1, the rest: a later click on another handler drops an older click's write only once it has written that place.*
+  Every handler that awaits is judged with every other (06 AC-1l, rule (a) across handlers), so a list's rows, two
+  buttons written apart and a row component's handler end on the last click. Rule (b) — a later run that has only
+  started drops the older run's writes to the places every run writes — stays the closure's own: a later click on
+  another row's button, or another instance's, may write another source altogether (each instance's own state), and
+  dropping on its start would drop a correct write. *What a user sees:* click a slow row, then a row whose handler
+  returns early without writing: the slow row's answer lands. *Way through:* a declared action called by every row
+  (`action show(u: U) { … }`, `onClick={() => show(u)}`), which is one action for both rules.
+- *Two declared actions that write one source are two actions* (s06): a run of `showTeam` does not drop a run of
+  `showUser`, so the older click's answer can show. *Way through:* one action that both buttons call. Kept: an action is
+  named once, and two named actions writing one place may mean both (a log and a status); the guide says it.
+- *F2/F5, the rest: the re-ask audit is advice, and two of its new edges are said.* A plain object an `import pure` names
+  is held behind a Proxy in a development build; a field frozen with `Object.freeze` is handed out as it is (a Proxy may
+  not answer another value for it), so its methods' calls are not kept or asked again. A field an instance's method
+  changes while a computation reads it is taken for the instance's cache and not compared: a method that is not a cache
+  but changes state each time it is read (an iterator's `next()` in a view) is then not told stale. An instance of a
+  built-in class a claimed fn answers (a `Map`, a `Date`) is compared as before, by its fields. Production is unchanged
+  in all of it, and the audit never refuses anything.
+- *F3, the rest: `REF_GIVEN_ACCESSOR` is known by what is written and the row's text.* It is said where a closure with no
+  parameter answers a record literal at a `ref` parameter of a JS fn that instantiates (a hook: `useQuery`,
+  `useMutation`), and the row's type has no `=>` at its top. An accessor that answers a name (`useQuery(() => opts)`)
+  is TypeScript's to refuse (rx-tsc's TS2345 hint, round C2), and a `ref` parameter of a row that does not instantiate is
+  not checked: the library then sees an accessor of an accessor, as before. A named type that is a function's type (`ref
+  pick: Picker`, `type Picker = () => …`) would be refused wrongly; measured, it is said nowhere but where it was meant:
+  the census (1,909 programs) newly refuses only S-module-55's wrong variant, and of the 189 review programs rerun only
+  the review's own accessor form (s16a, and s17, already refused for another reason) meets it.
+- *F4, the rest: `reads` is asked once in a closure given to JavaScript only for a loader's call.* A `reads` row whose
+  result is a promise, answered by an expression closure (or an arm of `?:`, `??`, `||`, `&&` in it). A `reads` call that
+  answers no promise (a stored value, the clock) in such a closure stays `IO_IN_REACTIVE`: a library may keep it from a
+  computation, as an equation would, and the language cannot tell which. A statement closure (`queryFn: async () => {
+  … }`) is refused as before (W-2: a statement closure in reactive scope goes where a handler is taken).
+- *F4, a loader kept where nothing asks it again prints no word to paste.* `compiler/test/corpus.mjs` puts every row's
+  call where its answer is kept and pastes the word the message prints; for a `reads` loader (the bench's
+  `fetchTodo`) the message printed `pure`, false of a server's answer, and prints none now: its fix is the program's —
+  await it (`x = await fetchTodo(…)`), or give it to a library that asks it again — which the corpus does not paste.
+  Its five trials are recorded in compiler/test/corpus.json as failures with this reason.
+- *F6, the rest: a server fn's word is what its body's direct calls say.* A body that calls a fn of the module that calls
+  a `reads` row is judged by that fn (a fn is pure by definition, IO_IN_FN). A server fn's row in a `.d.rx`
+  (`export server reads fn entries`) is believed as written: its body is the server's and not read (`rx-tsc --rx-words`
+  says so).
+- *F7, the rest: `vite preview` of a client-only app does not answer its server fns.* The build says so, once, where it
+  lowers a server fn for the browser, and the guide gives Solid's client start mode (`start: { nodeServer: true }`, an
+  `entry-client` that mounts into a node it makes, `node dist/server/node.js`), measured by `compiler/test/server-fns.mjs`
+  in production. The note is also printed in start mode, where a server is made: a front end is not told Solid's plugin's
+  options.
+- *Kept from the review as it found it:* `new QueryClient()` in a handler is `INSTANTIATION_NOT_BOUND` (s18, round C2's
+  ruling); a client made where the component is made and given on with `peek` is the way.
