@@ -1,23 +1,23 @@
 {
   "sizes": {
     "counter": {
-      "raw": 100987,
-      "gzip": 37440,
+      "raw": 48881,
+      "gzip": 19241,
       "files": 1
     },
     "rows": {
-      "raw": 106062,
-      "gzip": 39503,
+      "raw": 81598,
+      "gzip": 30851,
       "files": 1
     },
     "search": {
-      "raw": 136577,
-      "gzip": 50464,
+      "raw": 130482,
+      "gzip": 48688,
       "files": 1
     },
     "page": {
-      "raw": 156805,
-      "gzip": 55907,
+      "raw": 125064,
+      "gzip": 44639,
       "files": 2
     },
     "counter-solid": {
@@ -46,38 +46,38 @@
     },
     "page-solid": {
       "raw": 82334,
-      "gzip": 29621,
+      "gzip": 29623,
       "files": 2,
       "reference": true
     }
   },
   "rows": {
     "rows": {
-      "create": 6.5,
-      "update": 4,
-      "swap": 1,
-      "clear": 0.8,
-      "replace10": 75.9
+      "create": 7,
+      "update": 3.9,
+      "swap": 1.2,
+      "clear": 1,
+      "replace10": 80.2
     },
     "rows-solidstore": {
-      "create": 6.5,
-      "update": 3.2,
-      "swap": 0.9,
+      "create": 7,
+      "update": 3.5,
+      "swap": 1,
       "clear": 0.9,
-      "replace10": 72.9
+      "replace10": 78.2
     },
     "rows-solid": {
-      "create": 6.1,
-      "update": 2.7,
-      "swap": 0.7,
-      "clear": 0.7,
-      "replace10": 66.1
+      "create": 6.4,
+      "update": 3,
+      "swap": 0.8,
+      "clear": 0.8,
+      "replace10": 69.6
     }
   },
   "rowsLoad": [
-    10.7,
-    21.4,
-    28.3
+    24.4,
+    19,
+    13.9
   ],
   "rounds": 5
 }

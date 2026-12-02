@@ -2876,3 +2876,85 @@ later run's constant or `catch` value (N13-2), the answer through a fn, a helper
 | 149 apps and probes (r7–r11's 49, r12's apps and probes, r13's apps and probes; `rx-c1.noindex/apps/v2`, copied without their `node_modules`) | checkers: newly refused b13-upload (`sent := sent + len(r)` after the upload), p01, q14, q40, q40c — the N13-4 shape each, its printed fix pasted, accepted, counted right in both builds; frames: q01–q05, q12, q13, q55 now end on the last run's answer in both builds; the rest the same (d08's pixels, q25's nanoid, run to run) |
 | full `scripts/ci`, uncached | 68 passed, 3 failed: `structure` (two files past their margin: compacted), `srcmap` (identifiers off their column 91,549 → 91,705, recorded, not attributed one by one), `pasted` (b13 refused: now a paste case); the three rerun green, with cargo-test, ref-crate, races, told |
 | bench `--check --strict` | as committed |
+
+## The runtime as a module, and what the compiler names: the runtime study's steps 0–2 (2026-12-02)
+
+The known limit "The runtime is not tree-shaken" (spec/archive/known-limits-2026-11-29.md) and the study of it
+(`rx-runtime-study.noindex/RUNTIME-STUDY.md`, at c373472e) said: every helper was reachable from `createApp` through one
+table handed to every module, and `source` chose a signal or a store as the program ran, so a counter shipped Solid's
+store engine. The study's steps 0, 1 and 2 are done here; 3 (stateless leaf modules without a factory) and 4 (a list
+source as a signal, a language decision; ST-1 stays) are not.
+
+### Decided, and why
+
+- **Step 0: sizes held, timings said.** `bench/size.mjs` builds the study's four programs (a counter, 1,000 rows, a
+  search with an action and a path guess, a page over server fns) and their plain-Solid twins for production with Vite
+  and Solid's plugin, as an app installs the compiler and the runtime, and holds each program's gzip to `bench/size.json`
+  within 1% (256 bytes at least) in `bench/run.mjs --check`; the rows' timings are recorded with the load, never held
+  (they moved by 20% between two runs on a loaded machine). The page's program is under `src/`: Solid's
+  server-function pass takes `src/**` by default, and outside it the build failed on the front end's guard.
+- **Step 1: a module of named exports; the app handed alone** (spec/11 CP-4b). Design A of the study: the helpers'
+  bodies unchanged, each a named export; the handle keeps what is per app (module instances, prelude, flights, declared
+  classes, `asyncError`, options, the dev handle), so isolation, owner order and hydration ids cannot change. The 21
+  helpers that read the app take it first. `awaited` is among them: the server's decides what may cross by the app's
+  declared classes (SV-5a), and finding the app through the request event instead would differ where a request has two
+  apps. What was keyed by an object one app made became the runtime's; the equation being computed (`currentEq`) is
+  set and restored around a synchronous call, so it is one at a time. rt.ts, the harness's, finds the app of an MO-15d
+  audit and of a portal through a context on its root.
+- **Emitted by one pass in ref, one choke point in the crate.** ref's generator still writes `__rt.name(…)`;
+  `ref/compile/link.ts` rewrites it over the module's syntax tree (oxc), so no string of the program is touched; the
+  crate's `rt()`/`rtc()` print the same (`compiler/src/link.rs`). Prefixed names (`rt$source`, `Rt$Portal` for a tag)
+  so no name of the program or of Solid's output can meet them.
+- **The format is stamped, and an old factory refused where it would fail.** `module.__rxFormat = 2;` after a factory;
+  one named as the compiler names them, or calling `__rt.`, unstamped, is refused with "build it again" (format.ts). A
+  factory a JS host writes itself is taken as before: the first version refused bench/tasks/rx-package's
+  `library(rt => ({ ...__rx(rt), … }))`, a correct program, and was narrowed.
+- **Step 2: the compiler names the way, where what is written says it** (CP-4b, "What the compiler names"). `source` in
+  a production build: `signalSource` of a primitive literal, `storeSource` of a list or record literal; anything else,
+  a guess, and a development build keep `source` (a carried value may be of another shape, DEV-3c). Question sources by
+  their flags (six kinds, the branches of `question`). `==`/`!=` beside a primitive literal print `===`/`!==`: `eq`
+  differs from `===` only between a store and its snapshot, an object. A production app makes no development handle
+  (`devOff`): `devOf`'s carry imported `snapshot`, and with it Solid's store engine, into every program.
+- **Not taken, with the reason:**
+  - *`memo` as `createMemo` in production.* `named` records which flights an equation asked (`refresh`'s `lastKey`);
+    which equations ask none is not syntax (a fn of a JS module can return a flight without an `await`). Its size is a
+    few bytes; nothing to gain against a rule to get wrong.
+  - *`gate` and the latest-wins machinery only where an action awaits.* A source of a module with no action is written
+    by another module's action (an exported source), and the gate is what judges that write (AC-1l); leaving it out needs
+    whole-program knowledge a package compiled apart does not have. `answers.ts` is under 2 KB minified.
+  - *A store test without the store engine* (`action`'s `calledWith`, `eq`, `lent`). A store can reach an action's
+    argument from a JavaScript library that made it, where no store helper of `.rx` registered `snapshot`; registering
+    it from the store helpers would stop copying that argument (AC-1j). Exact only with types (a parameter declared
+    `string`), which the checkers do not have: left. The page pays it (`action add(text: string)`).
+  - *`show` of a string literal as the literal*: Solid's compiler makes a static text of `{"x"}` and a hole of
+    `{show("x")}`, a different template and hydration markers, for no measurable size.
+  - *`mount` without its hydrate path*: `createApp().mount(view, hydrating)` references both `render` and `hydrate`
+    (about 4 KB of @solidjs/web a client-rendered app does not run); splitting it changes the API apps call.
+- **Solid internals.** `snapshot`, `deep` are taken from `solid-js` now (public). Left, each with why: `getContext` and
+  `setContext` from `@solidjs/signals` (a provision set on, and read from, a named owner; the public Provider component
+  adds owners and moves hydration ids); `$PROXY`, `$RECORD` (a store's proxy told from a merge or omit view; `solid-js`
+  exports neither); `solid-internals.ts` (`owner._parent`, the render roots, the request scope's event: finding a JS
+  host's app, MO-13g/h; the study's design B would replace them only for programs started by `createApp`).
+
+### Measured
+
+| what | before (600b4971) | step 1 (586c73ce) | step 2 | plain Solid |
+| --- | --- | --- | --- | --- |
+| counter, gzip | 54.6 KB | 36.6 | **18.8** | 11.7 |
+| 1,000 rows (the list a store), gzip | 56.6 | 38.6 | **30.1** | 21.7 (createStore), 13.8 (a signal) |
+| search, gzip | 58.0 | 49.3 | **47.5** | 35.1 |
+| server-fn page (browser), gzip | 69.8 | 54.6 | **43.6** | 28.9 |
+
+Rows, ms (median of 5 rounds, interleaved, Chromium; load in brackets; not held): at 600b4971 rx create 8.6, update 4.6, swap 1.6, ten replaces 90.2 against Solid's createStore 7.9 / 4.0 / 1.3 / 86.9 [21–40]; after step 2 rx 7.0 / 3.9 / 1.2 / 80.2 against 7.0 / 3.5 / 1.0 / 78.2 [14–24] — the order is the study's: the overhead is the store a list source is (step 4), not the runtime.
+
+| check | result |
+| --- | --- |
+| `crate.ts --lower`, prod and `--dev` | 881/881 programs alike after each step; a plant in the crate's shape rule (records not split) fails 37 |
+| ref's modules after step 1 against 600b4971 | 822/822 the same text, prod and dev, once `rt$x(__app, …)`, `__app`, the import and the stamp are put back (a plant of one helper fails it) |
+| compiled runner (ref, `RX_CRATE=1`, `RX_DEV=1`) | 291/291 each, after each step (10 recorded divergences, as before) |
+| served and hydrated (`npm run ssr`) | 291/291 after each step |
+| `runtime/test.mjs` | 114/114 |
+| `ref/census.ts`, 600b4971 against this tree | 1,877 programs: newly refused 0, newly accepted 0, other changes 0 (a planted error is found) |
+| srcmap | `maps #columns` 91,705 → 91,707 (2 of 154,741 identifiers at their expression's start: a call now begins `rt$x(__app, …`) |
+| review apps r7–r13 | UNMEASURED: not run in this round (their copies need the new runtime installed per app; the census and the four runners cover the emitted text) |
+| `scripts/ci`, uncached | at the step-2 tree: 70 passed, 1 failed — `dev`, whose DEV-1b check compares a development build's text with production's, which now names `signalSource` where development keeps `source`: taught that one difference, rerun green; at step 1: 66 passed, 5 failed, each fixed and rerun (586c73ce). `bench --check --strict`: as bench/scorecard.json |

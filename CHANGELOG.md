@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**A smaller runtime in every bundle** (the runtime study's steps 0–2)
+
+- **Compiled modules import the runtime's helpers by name** (11 CP-4b): a bundler keeps what a program uses. A counter is
+  18.8 KB gzip (was 54.6; plain Solid 11.7), 1,000 rows 30.1 (56.6), a search with an action and a guess 47.5 (58.0), a
+  page over server fns 43.6 (69.8); `bench/size.mjs` holds the four. Behaviour is unchanged.
+- **A package compiled by an older version is refused where an app instantiates it**, saying to build it again: its
+  modules called the runtime through what they were handed, which no runtime hands out now. Rebuild `.rx` packages
+  (`rx-lib`). A JavaScript host's own factory given to `library()` is taken as before.
+
 **Correct code refused, and fixes that did not paste** (re-check 13's C2 and C3, round C2)
 
 - **New words, held by rx-verify:** `@rx-types/tanstack__solid-query`'s `QueryClient` is `instantiates`: `client = new

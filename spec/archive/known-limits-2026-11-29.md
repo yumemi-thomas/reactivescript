@@ -520,6 +520,11 @@ Kept, each with what the user sees and why:
   compiler's: each module imports the helpers it calls by name (in both emitters, kept alike by `ref/crate.ts`), and
   `source` is split by what the compiler knows of its shape, so a bundler drops what no module names. Not done in this
   round: it changes what both emitters print for every program, and the runtime's 2,000 lines with it.
+  *2026-12-02: done in part* (DECISION.md, "The runtime as a module"): the runtime is a module of named exports and
+  each compiled module imports what it names (11 CP-4b); `source` and question sources are split where the first value
+  is written out. bench/size.mjs holds it: counter 54.6 → 18.8 KB gzip, 1,000 rows 56.6 → 30.1, a search 58.0 → 47.5, a
+  server-fn page 69.8 → 43.6. Left: the row timings are the store a list source is (ST-1), not the runtime; an action's
+  argument copy keeps the store engine in a program with an action that takes parameters; `mount` keeps hydration's code.
 - **The router README's root layout, `<Router>{view (p) { … }}</Router>`, is refused** (`VIEW_FN_MISPLACED`): the
   checkers take what `createRouter`'s row hands back, a `Component` with no `children` function, and a component a JS
   factory made takes no view lambda. The message now says what to write, a layout route with no path; with the

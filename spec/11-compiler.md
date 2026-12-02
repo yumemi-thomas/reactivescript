@@ -185,10 +185,28 @@ record argued each way; this is the decision.
   Vite plugin the app's or its own (CP-4a), on the import's own line. The scenario harness's handler rows run with the
   runtime module's namespace as `__rt` and keep `__rt.name(…)`, the app given the same way.
 
+  *What the compiler names (2026-12-02, step 2).* Where the compiler knows from what is written which of a helper's
+  ways it takes, it names that way, so that a program imports only the Solid primitives it needs (a store engine only
+  where something holds a record or a list); each is the helper's own branch, unchanged, and both emitters decide alike
+  (`ref/compile/emit.ts` `sourceShape`, `questionKind`, `primitiveLiteral`; `compiler/src/link.rs`):
+  - `source`, in a production build, where nothing guesses it: `signalSource(name, init)` when the first value is a
+    primitive written out (a string, a number, a boolean, `null`, `undefined`, a BigInt, a negative number — not a
+    regular expression) and there is no key; `storeSource(name, init, key?)` when it is a list or a record literal.
+    Anything else, a guessed source, and a development build (its first value may be a carried one of another shape,
+    14 DEV-3c) is `source`, which decides as the program runs.
+  - a question source, in every build, by its flags: `questionLayered` (guessed, written by path and plainly),
+    `questionGuessedStore`, `questionDerived` (a guess over an equation), `questionGuessed`, `questionStore`,
+    `questionSignal` — the `mode` still passed. `question` keeps choosing.
+  - `a == b` beside a primitive written out is `(a === b)`, `!=` is `(a !== b)`: `eq` differs from `===` only where one
+    side is a store and the other its snapshot, an object.
+  A production build's app makes no development handle (`devOff`, rt-dev.ts: what `devOf` answers without `DEV`), whose
+  carry snapshots stores.
+
   | helper | lowers | over |
   | --- | --- | --- |
   | `source(name, init)` | `source x := e` (ST-1, ST-2a) | `createSignal`; structured: `createStore` behind a signal slot |
-  | `question(name, fn, opts, mode, key?)` | `source x = e` (ST-5), with a guess (AC-3) or path writes | `createSignal(fn)`, `createOptimistic`, `createStore(fn)`, `createOptimisticStore` |
+  | `signalSource(name, init)`, `storeSource(name, init, key?)` | the same, where the compiler knows the first value's shape (step 2, above) | `createSignal`; `createStore` behind a signal slot |
+  | `question(name, fn, opts, mode, key?)`; by kind `questionSignal`, `questionGuessed`, `questionDerived`, `questionStore`, `questionGuessedStore`, `questionLayered` (same arguments) | `source x = e` (ST-5), with a guess (AC-3) or path writes | `createSignal(fn)`, `createOptimistic`, `createStore(fn)`, `createOptimisticStore` |
   | `memo(name, fn, opts)` | an equation (E-1), a hoisted `await` (R-1) | `createMemo` |
   | `deferred(name, fn, opts)` | `deferred x = e` (H-1) | `createDeferred` |
   | `keyed(name, key, fn)` | `x key k = e` (ST-4) | `createMemo` + `createProjection` |

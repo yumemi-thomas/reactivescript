@@ -526,7 +526,23 @@ function $source(name: string, init: unknown, guessed = false, _key?: string): [
   const get: Acc = typeof init === "function" ? () => init : createSignal(init)[0] as Acc;   // Solid's createSignal(f) is a derived signal, which takes an id of its own: a source that begins as a function is a plain one on both sides
   if (guessed) { const [view] = createOptimistic(() => (get as Acc)()); return ro(view as Acc); } return ro(get as Acc);
 }
-function $question(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
+type Mode = { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean };
+/** 11 CP-4b (step 2): the browser's `signalSource` and `storeSource` (rt-web.ts), as `source` makes each here. */
+function $signalSource(_name: string, init: unknown): [Acc, Writer] { return ro(createSignal(init)[0] as Acc); }
+function $storeSource(_name: string, init: unknown, _key?: string): [Acc, Writer] { const [store] = createStore(leaves(init) as any); const [get] = createSignal<unknown>(store); return ro(get as Acc); }
+const qHead = (name: string, compute: (prev: unknown) => unknown, key?: string) => { const fn = named(name, compute); const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); }; return { fn, derive }; };
+/** 11 CP-4b (step 2): a question source of the kind the compiler names (rt-web.ts), as `question` makes each here. */
+function $questionLayered(name: string, compute: (prev: unknown) => unknown, _o: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] { const { derive } = qHead(name, compute, key); const seed = () => (key && !mode.record ? [] : {}); const [truth] = (createStore as any)(derive, seed(), key ? { key } : undefined); const [view] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); return ro(() => view); }
+function $questionGuessedStore(name: string, compute: (prev: unknown) => unknown, _o: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] { const { derive } = qHead(name, compute, key); const [store] = (createOptimisticStore as any)(derive, key && !mode.record ? [] : {}, key ? { key } : undefined); return ro(() => store); }
+function $questionDerived(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, _mode: Mode, key?: string): [Acc, Writer] { const { fn } = qHead(name, compute, key); const [get] = createOptimistic(fn as any, o as any); return ro(get as Acc); }
+function $questionGuessed(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, _mode: Mode, key?: string): [Acc, Writer] { const { fn } = qHead(name, compute, key); const [truth] = createSignal(fn as any, o as any); const [get] = createOptimistic(() => (truth as Acc)()); return ro(get as Acc); }
+function $questionStore(name: string, compute: (prev: unknown) => unknown, _o: { loadingValue?: unknown } | undefined, _mode: Mode, key?: string): [Acc, Writer] {
+  const { fn } = qHead(name, compute, key);
+  const [store] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {});
+  return ro(() => store);
+}
+function $questionSignal(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, _mode: Mode, key?: string): [Acc, Writer] { const { fn } = qHead(name, compute, key); const [get] = createSignal(fn as any, o as any); return ro(get as Acc); }
+function $question(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
   const fn = named(name, compute);
   const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
   if (mode.optimistic && mode.structured && mode.plain && !mode.derived) { const seed = () => (key && !mode.record ? [] : {}); const [truth] = (createStore as any)(derive, seed(), key ? { key } : undefined); const [view] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); return ro(() => view); }   // AC-3 over a plain-written question: the client's layer over the truth, so the owner trees (and hydration keys) match. (Until 2026-11-27 the server showed the truth and made the layer for its owner slot only: Solid's server ran a projection's fn at once and one over a pending store threw NotReadyError out of the component, solidjs/solid#5097, then stopped following its source when hydrated, #5146 — fixed in 2.0.4, which the runtime's peer range now asks for)
@@ -725,6 +741,8 @@ export {
   $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
   $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, $site as site, $row as row, $throw as throw,
   $eq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
+  $questionLayered as questionLayered, $questionGuessedStore as questionGuessedStore, $questionDerived as questionDerived, $questionGuessed as questionGuessed, $questionStore as questionStore, $questionSignal as questionSignal,
+  $signalSource as signalSource, $storeSource as storeSource,
   $TypedErrored as TypedErrored,
 };
 type AppOpts = NonNullable<Parameters<typeof makeApp>[0]>;

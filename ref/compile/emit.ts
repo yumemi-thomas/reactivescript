@@ -123,6 +123,16 @@ function deps(e: unknown, self: string, out = new Set<string>()): Set<string> {
   return out;
 }
 
+/** 11 CP-4b (2026-12-02, the runtime study's step 2): a primitive written out — a string, a number, a boolean, `null`,
+ *  `undefined`, a BigInt, a negative number; not a regular expression (an object). The crate's `primitive_literal`. */
+export const primitiveLiteral = (e: Expr): boolean => (e.k === "lit" && (e.v === null || typeof e.v !== "object")) || (e.k === "un" && e.op === "-" && e.e.k === "lit" && (typeof e.e.v === "number" || typeof e.e.v === "bigint"));
+/** What `source` makes of a first value written out, where nothing guesses it (the caller's): a signal of a primitive
+ *  (with no key), a store of a list or a record; else undefined, and `source` decides as the program runs. */
+const sourceShape = (init: Expr, key: string | undefined): "signalSource" | "storeSource" | undefined => primitiveLiteral(init) && key === undefined ? "signalSource" : init.k === "arr" || init.k === "rec" ? "storeSource" : undefined;
+/** The kind of question source `question` makes of these flags (rt-web.ts `question0`), by the name the runtime exports it as. */
+const questionKind = (optimistic: boolean, structured: boolean, plain: boolean, derived: boolean): string =>
+  optimistic && structured && plain && !derived ? "questionLayered" : optimistic && structured ? "questionGuessedStore" : optimistic && derived ? "questionDerived" : optimistic ? "questionGuessed" : structured ? "questionStore" : "questionSignal";
+
 // ---------------------------------------------------------------- the module
 export function compile(p: Program, opts: { extraStmts?: Stmt[][] } = {}): string { return compileModules(singleModule(p), opts).files.get("main.mjs")!; }
 
@@ -494,17 +504,20 @@ class Gen {
     const pad = " ".repeat(ind * 2);
     const prev = b.prev ? `\n${pad}const ${b.prev} = __rt.pre(${b.js});` : "";
     if (d.k === "source") {
+      // 11 CP-4b (step 2): a production build names the shape of the first value where it is written out (sourceShape)
+      const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key);
+      if (!d.question && shape) return `${pad}const [${b.js}, ${b.w}] = __rt.${shape}(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${shape === "storeSource" && d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       if (!d.question) return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       const lv = this.loadingValue(d.init, env);
       const mode = `{ optimistic: ${this.u.optimistic.has(d.name)}, structured: ${this.u.paths.has(d.name)}, record: ${d.init.k === "rec"}, plain: ${this.u.plain.has(d.name)} }`;
-      return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.question(${J(d.name)}, (__prev) => ${this.expr(d.init, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
+      return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.${questionKind(this.u.optimistic.has(d.name), this.u.paths.has(d.name), this.u.plain.has(d.name), false)}(${J(d.name)}, (__prev) => ${this.expr(d.init, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
     }
     if (d.k !== "eq") throw new CompileError("unreachable");
     for (const x of keptParts(d.e, d.name)) this.kept.add(x);
     if (this.guessedEq(d)) {                                                                   // AC-3 over an equation: createOptimistic(fn) / createOptimisticStore(fn, seed) — derived, its setter only guesses
       const lv = this.loadingValue(d.e, env);
       const mode = `{ optimistic: true, structured: ${this.u.paths.has(d.name) || !!d.key}, derived: true, record: ${d.e.k === "rec"} }`;
-      return `${pad}const [${b.js}, ${b.w}] = __rt.question(${J(d.name)}, (__prev) => ${this.expr(d.e, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
+      return `${pad}const [${b.js}, ${b.w}] = __rt.${questionKind(true, this.u.paths.has(d.name) || !!d.key, false, true)}(${J(d.name)}, (__prev) => ${this.expr(d.e, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
     }
     const reg = `${this.reg(d.name, `{ get: ${b.js} }`, pad)}${prev}`;
     if (b.given?.held) return `${pad}const ${b.js} = ${this.held(d.e, env)};${reg}`;
@@ -1021,6 +1034,8 @@ class Gen {
       case "bin": {
         { const a = this.asks(e, env, false); if (a) return a; if (e.op === "&&") { const l = this.asks(e.l, env, true); if (l) return `(${l} ? ${go(e.r)} : ${go(e.l)})`; } }   // RG-4c: asked, not made; one that was not given is the nothing it is
         if (e.op !== "??" && e.op !== "||" && e.op !== "&&") { this.raw.add(e.l); this.raw.add(e.r); }   // MO-10i: an operator that makes a primitive keeps nothing of what it reads
+        // 11 CP-4b (step 2): beside a primitive literal `==` is `===`: no store equals a primitive (`eq`'s snapshot compares objects)
+        if ((e.op === "==" || e.op === "!=") && (primitiveLiteral(e.l) || primitiveLiteral(e.r))) return `(${go(e.l)} ${e.op}= ${go(e.r)})`;
         if (e.op === "==") return `__rt.eq(${go(e.l)}, ${go(e.r)})`;
         if (e.op === "!=") return `(!__rt.eq(${go(e.l)}, ${go(e.r)}))`;   // parenthesised as any operator is: `(a != b).m()` negates the comparison, not the call (ref/mutants F7)
         const side = (x: Expr) => x.k === "fn" ? `(${go(x)})` : go(x);   // an arrow is no operand of JavaScript's without its parentheses (`a ?? ((e) => 0)`)

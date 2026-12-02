@@ -65,7 +65,12 @@ const inserted = sitesOf(JSON.parse(app(path.join(root, "src/main.rx"), "dom", u
 check("…and an element of the same tag inserted before others, with other attributes, moves no site (DEV-8a)", inserted.length === 4 && sitesOf(dev).every(x => inserted.includes(x)), JSON.stringify([sitesOf(dev), inserted]));
 put("src/main.rx", main("1"));
 check("…and each `for` row is marked with its item (DEV-8b)", Object.values(dev.modules).some(m => /\(v\$r\) => \{\s*rt\$row\(v\$r\);/.test(m.code)) && Object.values(prod.modules).every(m => !m.code.includes("rt$row(") && !m.code.includes("rt$site(")), "");
-check("a development build differs only by `rt$key(__app, …, () => …)` around each source's creating call, and DEV-8's sites and rows (DEV-1b)", Object.keys(prod.modules).every(p => strip(dev.modules[p].code) === prod.modules[p].code), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
+// (11 CP-4b, step 2: a production build names a source's shape where its first value is a primitive or a list or record
+// written out, `signalSource`/`storeSource`; a development build keeps `source`, whose carried value may be of another
+// shape: the one other difference, put back here — none of the programs above keys a source)
+const canon = code => code.replace(/^import \{([^}\n]*)\} from "@reactivescript\/runtime";$/m, (_, names) => `import { ${[...new Set(names.split(",").map(n => n.trim()).filter(Boolean))].sort().join(", ")} } from "@reactivescript/runtime";`);
+const shaped = code => canon(code.replace(/\b(signal|store)Source as rt\$(signal|store)Source\b/g, "source as rt$source").replace(/\brt\$(signal|store)Source\(/g, "rt$source("));
+check("a development build differs only by `rt$key(__app, …, () => …)` around each source's creating call, DEV-8's sites and rows, and production's named shapes (DEV-1b)", Object.keys(prod.modules).every(p => canon(strip(dev.modules[p].code)) === shaped(prod.modules[p].code)), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
 const cli = JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev"], { cwd: root, encoding: "utf8" }));
 check("`rxc app --dev` keys relative to the cwd; --root names another", Object.values(cli.modules).some(m => m.code.includes(`"src/main.rx|App|n"`)) && Object.values(JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev", "--root", "src"], { cwd: root, encoding: "utf8" })).modules).some(m => m.code.includes(`"main.rx|App|n"`)));
 process.exit(fail ? 1 : 0);

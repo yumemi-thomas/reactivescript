@@ -4,7 +4,8 @@
 // `DEV`: against Solid's production build `key` is the call alone, `site` the component itself, `row` nothing,
 // and `hot` hands `main` back.
 import { createMemo, createSignal, flush, getOwner, onCleanup, untrack, NotReadyError, DEV } from "solid-js";
-import { $PROXY, $RECORD, snapshot, createContext, getContext, setContext } from "@solidjs/signals";
+import { snapshot } from "solid-js";
+import { $PROXY, $RECORD, createContext, getContext, setContext } from "@solidjs/signals";   // (Solid's internal API: a context on a named owner; a store's marks)
 
 type Acc = () => unknown;
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
@@ -150,6 +151,10 @@ export function devOf(modules: Map<unknown, unknown>) {
   };
 }
 export type Dev = ReturnType<typeof devOf>;
+/** What `devOf` answers against Solid's production build (`DEV` undefined): a key is its call, nothing is live or carried,
+ *  no instance is the program's — made without the carry, whose snapshot of a store would bring Solid's store engine
+ *  into every production bundle (11 CP-4b, the runtime study's step 2). */
+export const devOff = (): Dev => ({ key: <T>(_k: string, _shape: string, f: () => T): T => f(), live: () => 0, made() {}, run: <T>(f: () => T): T => f(), begin() {}, end: (): Report => ({ carried: [], reset: [] }) });
 
 type Main = (rt: any) => () => unknown;
 type ViteHot = { data: Record<string, any>; invalidate(message?: string): void };

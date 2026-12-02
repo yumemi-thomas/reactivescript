@@ -459,7 +459,6 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
             let mut inner = g.block(&p.decls, &[], root, Some(tail), false)?;
             body.append(&mut g.top);
             let mut fbody = vec![konst("__B", dot(id("__app"), "B"))];
-            // (MO-13i: a runtime older than its package has no `result` to import: the app's build refuses the import, CP-4b)
             fbody.append(&mut inner);
             body.push(S::ExportDefault(Func { name: Some("module".into()), params: vec![P::Id("__app".into())], directives: vec![], body: fbody, is_async: false, generator: false }));
         }
@@ -1686,15 +1685,14 @@ impl<'p> Gen<'p> {
             Decl::Source { name, init, question: false, key, .. } => {
                 let x = self.expr(init, env, &reactive())?;
                 let mut args = vec![str(name.clone()), rtc("untrack", vec![thunk(x)])];
-                if self.u.optimistic.contains(name) {
-                    args.push(E::Bool(true)); // AC-3: a guess over a writable — an optimistic layer derived from it
-                } else if key.is_some() {
-                    args.push(E::Bool(false));
-                }
-                if let Some(k) = key {
+                // 11 CP-4b (step 2): a production build names the first value's shape where it is written out
+                let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some()) };
+                // AC-3: a guess over a writable — an optimistic layer derived from it (`true`); `false` before a key
+                if shape.is_none() { args.extend(if self.u.optimistic.contains(name) { Some(E::Bool(true)) } else { key.as_ref().map(|_| E::Bool(false)) }); }
+                if let (Some(k), None | Some("storeSource")) = (key, shape) {
                     args.push(str(k.clone())); // ST-4a: a new value written to it is reconciled by its key
                 }
-                let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("source", args)))];
+                let mut out = vec![S::Const(pair(), match shape { Some(shape) => rtc(shape, args), None => self.dev_key(d, rtc("source", args)) })];
                 out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
@@ -1707,7 +1705,7 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone()));
                 }
-                let mut out = vec![S::Const(pair(), self.dev_key(d, rtc("question", args)))];
+                let mut out = vec![S::Const(pair(), self.dev_key(d, rtc(crate::link::question_kind(self.u.optimistic.contains(name), self.u.paths.contains(name), self.u.plain.contains(name), false), args)))];
                 out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
@@ -1723,7 +1721,7 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone()));
                 }
-                let mut out = vec![S::Const(pair(), rtc("question", args))];
+                let mut out = vec![S::Const(pair(), rtc(crate::link::question_kind(true, self.u.paths.contains(name) || key.is_some(), false, true), args))];
                 out.extend(self.reg_get(name, b, true, d.span().start));
                 prev(&mut out);
                 Ok(out)
@@ -2972,9 +2970,10 @@ impl<'p> Gen<'p> {
                     self.raw.insert(l.id());
                     self.raw.insert(r.id());
                 }
-                let l = self.expr(l, env, &sub)?;
-                let r = self.expr(r, env, &sub)?;
+                let lit = crate::link::primitive_literal(l) || crate::link::primitive_literal(r); // CP-4b step 2: `==` beside one is `===`
+                let (l, r) = (self.expr(l, env, &sub)?, self.expr(r, env, &sub)?);
                 match op.as_str() {
+                    "==" | "!=" if lit => bin(if op == "==" { "===" } else { "!==" }, l, r),
                     "==" => rtc("eq", vec![l, r]),
                     "!=" => not(rtc("eq", vec![l, r])),
                     op => bin(static_op(op), l, r),

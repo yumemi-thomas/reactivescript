@@ -18,14 +18,18 @@ import {
   Show, For, Loading, Errored, createComponent,
   flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, onCleanup, NotReadyError, getOwner, isDisposed, runWithOwner, createOwner, sharedConfig, omit, reconcile, createRoot,
 } from "solid-js";
-import { getContext, setContext, $PROXY, $RECORD, snapshot, deep } from "@solidjs/signals";
+// (11 CP-4b, 2026-12-02: what Solid's public package exports is taken from it — `snapshot`, `deep`; what it does not is
+// Solid's internal API, named here: a context read and set on a named owner (`provide`, `use`: the public way, a Provider
+// component, would add owners and move hydration ids), and the store proxy's marks that tell a store from a view of one)
+import { snapshot, deep } from "solid-js";
+import { getContext, setContext, $PROXY, $RECORD } from "@solidjs/signals";
 /** A store's proxy (a store, an optimistic store, a projection, or a record or list inside one), not a merge or omit view:
  *  the proxy answers `$PROXY` with itself and has no view record. (Until Solid #4906 this was `v[$TARGET] !== undefined`;
  *  the thin engine answers `$TARGET` with nothing, for every proxy — the same answers on both engines, checked.) */
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
 import { hydrate, render } from "@solidjs/web";
 import { topOwner } from "./solid-internals.ts";
-import { devOf, seeded, seededQuestion, site, row } from "./rt-dev.ts";
+import { devOf, devOff, seeded, seededQuestion, site, row } from "./rt-dev.ts";
 /** 14 DEV-3a: the dev server's hot boundary around a program's entry (rt-dev.ts). */
 export { hot } from "./rt-dev.ts";
 
@@ -576,7 +580,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     /** 09 MO-1b: the app's instance of each module, by its factory's key */
     modules,
     /** 14 DEV-2, DEV-3: keys, and hot replacement's carry; DEV-3: the hot boundary's handle on this app (`hot`) */
-    hot: devOf(modules),
+    hot: DEV ? devOf(modules) : devOff(),
     // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
     // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
     hoistedBy: new Map<string, Acc[]>(),
@@ -630,19 +634,33 @@ function $dset(app: App, name: string, keys: (string | number)[], v: unknown, gu
 /** ST-4a: `source xs key id := …` — a new value written to it is reconciled by its key: a row whose key is kept
  *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
 function $source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = source0(name, init, guessed, key); return [g, gate(w)]; }   // AC-1l: every write judged by the run that makes it
+/** ST-1, ST-2a: a source that holds a record or a list: a store behind a signal slot, so the root can be replaced. */
+function storeOf(name: string, init: unknown, key: string | undefined): [Acc, Writer] {
+  const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
+  const w: Writer = {
+    // (ST-4d in development: the rows an updater answers, or leaves in its draft, and the rows a write gives)
+    set: rootSet(store, set as never,
+      v => { oneKeyEach(name, key, v); setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any); },
+      f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (DEV) oneKeyEach(name, key, r === undefined ? d : r); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any)),   // ST-4a: what an updater answers is reconciled by the key, as a written value is
+    path: pathWrite(setStore),
+    guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
+  };
+  return [get, w];
+}
+const atomicOnly = { path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } };
+/** 11 CP-4b (2026-12-02, the runtime study's step 2): what `source` makes, where the compiler knows it from the first
+ *  value as written in a production build, so that a program imports only the primitives its sources need — a store
+ *  engine only where a source holds a record or a list. `signalSource`: a primitive literal, no guess, no key (a signal,
+ *  as `source` makes of it); `storeSource`: a list or record literal, no guess (a store behind a signal slot, as
+ *  `source`). Anything else, a guess, and a development build (whose carried value may be of another shape, 14 DEV-3c)
+ *  is `source`. */
+function $signalSource(_name: string, init: unknown): [Acc, Writer] { const [get, set] = signalOf(init); return [get, gate({ set: set as (v: unknown) => void, ...atomicOnly })]; }
+function $storeSource(name: string, init: unknown, key?: string): [Acc, Writer] { oneKeyEach(name, key, init); leaves(init); const [g, w] = storeOf(name, init, key); return [g, gate(w)]; }
 function source0(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
   init = seeded(init);                                                // 14 DEV-3c: a value carried across a hot replacement
   oneKeyEach(name, key, init);
   if (plainData(leaves(init))) {
-    const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
-    const w: Writer = {
-      // (ST-4d in development: the rows an updater answers, or leaves in its draft, and the rows a write gives)
-      set: rootSet(store, set as never,
-        v => { oneKeyEach(name, key, v); setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any); },
-        f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (DEV) oneKeyEach(name, key, r === undefined ? d : r); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any)),   // ST-4a: what an updater answers is reconciled by the key, as a written value is
-      path: pathWrite(setStore),
-      guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
-    };
+    const [get, w] = storeOf(name, init, key);
     if (guessed) {                                                    // createOptimisticStore(() => truth) over createStore(v)
       const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); if (key === undefined) byPosition.add(view);
       const acc = () => view; storeAccs.add(acc);
@@ -662,50 +680,72 @@ type Mode = { optimistic: boolean; structured: boolean; derived?: boolean; recor
 /** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
  *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
 function $question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] { const [g, w] = question0(name, compute, opts, mode, key); return [g, gate(w)]; }   // AC-1l
-function question0(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
-  opts = seededQuestion(opts, mode.structured);                      // 14 DEV-3c: a carried answer, shown while it asks again
+/** The parts every kind of question source begins with (ST-5, AC-3). */
+function qHead(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string) {
+  const opts = seededQuestion(opts0, mode.structured);                      // 14 DEV-3c: a carried answer, shown while it asks again
   const fn = named(name, compute);
   const land = (draft: any, v: unknown) => { oneKeyEach(name, key, v); return landDraft(draft, v, key); };   // ST-4d in development: a keyed answer's rows
   const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => land(draft, r instanceof Flight ? await r.first : await r))(); return land(draft, r); };
   const seed = () => key && !mode.record ? [] : {};
-  if (mode.optimistic && mode.structured && mode.plain && !mode.derived) {   // AC-3 with plain writes too: createOptimisticStore(() => truth) over createStore(fn) — writes go to the truth, guesses to the layer
-    const [truth, setTruth] = (createStore as any)(derive, seed(), key ? { key } : undefined); rooted(truth);
-    const tacc = () => truth; storeAccs.add(tacc);
-    const [view, setView] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); rooted(view);
-    const get = () => view; storeAccs.add(get); truthOf.set(get, tacc);   // AC-4: `refresh x` re-asks the truth
-    return [get, { set: v => setTruth((d: any) => typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v), path: pathWrite(setTruth), guess: guessInto(setView) }];
-  }
-  if (mode.optimistic && mode.structured) {                        // AC-3 path targets: createOptimisticStore(fn, seed) — the derive writes its draft; the setter guesses per key
-    const [store, setStore] = (createOptimisticStore as any)(derive, seed(), key ? { key } : undefined); rooted(store);
-    const get = () => store; storeAccs.add(get);
-    const plain = () => { throw new Error("a plain write to an equation"); };
-    return [get, { set: plain, path: plain, guess: guessInto(setStore) }];
-  }
-  if (mode.optimistic && mode.derived) {                             // AC-3 over an equation: createOptimistic(fn), whose setter only guesses
-    const plain = () => { throw new Error("a plain write to an equation"); };
-    const [get, setGuess] = createOptimistic(fn as any, opts as any);
-    return [get as Acc, { set: plain, path: plain, guess: setGuess as any }];
-  }
-  if (mode.optimistic) {
-    const st = standing(fn);                                         // ST-5: a write stands until the question's value changes
-    const [truth, setTruth0] = createSignal(st.compute as any, opts as any);
-    const setTruth = (v: unknown) => { st.wrote(); return (setTruth0 as any)(v); };
-    const [get, setGuess] = createOptimistic(() => truth());
-    truthOf.set(get as Acc, truth as Acc);                            // AC-4: `refresh x` re-asks the truth, not the guess layer over it
-    resetOf.set(get as Acc, st.reset);
-    return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
-  }
-  if (mode.structured) {
-    const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, leaves(v)); } }, {}); rooted(store); rooted(store);
-    const get = () => store; storeAccs.add(get);
-    return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: (keys, v) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; }), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
-  }
+  return { opts, fn, derive, seed };
+}
+function qLayered(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
+  const [truth, setTruth] = (createStore as any)(derive, seed(), key ? { key } : undefined); rooted(truth);
+  const tacc = () => truth; storeAccs.add(tacc);
+  const [view, setView] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); rooted(view);
+  const get = () => view; storeAccs.add(get); truthOf.set(get, tacc);   // AC-4: `refresh x` re-asks the truth
+  return [get, { set: v => setTruth((d: any) => typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v), path: pathWrite(setTruth), guess: guessInto(setView) }];
+}
+function qGuessedStore(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
+  const [store, setStore] = (createOptimisticStore as any)(derive, seed(), key ? { key } : undefined); rooted(store);
+  const get = () => store; storeAccs.add(get);
+  const plain = () => { throw new Error("a plain write to an equation"); };
+  return [get, { set: plain, path: plain, guess: guessInto(setStore) }];
+}
+function qDerived(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
+  const plain = () => { throw new Error("a plain write to an equation"); };
+  const [get, setGuess] = createOptimistic(fn as any, opts as any);
+  return [get as Acc, { set: plain, path: plain, guess: setGuess as any }];
+}
+function qGuessed(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
+  const st = standing(fn);                                         // ST-5: a write stands until the question's value changes
+  const [truth, setTruth0] = createSignal(st.compute as any, opts as any);
+  const setTruth = (v: unknown) => { st.wrote(); return (setTruth0 as any)(v); };
+  const [get, setGuess] = createOptimistic(() => truth());
+  truthOf.set(get as Acc, truth as Acc);                            // AC-4: `refresh x` re-asks the truth, not the guess layer over it
+  resetOf.set(get as Acc, st.reset);
+  return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
+}
+function qStore(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
+  const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, leaves(v)); } }, {}); rooted(store); rooted(store);
+  const get = () => store; storeAccs.add(get);
+  return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: (keys, v) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; }), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
+}
+function qSignal(name: string, compute: (prev: unknown) => unknown, opts0: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const { opts, fn, derive, seed } = qHead(name, compute, opts0, mode, key); void opts; void fn; void derive; void seed;
   const st = standing(fn);                                           // ST-5: a write stands until the question's value changes
   const [get, set0] = createSignal(st.compute as any, opts as any);
   const set = (v: unknown) => { st.wrote(); return (set0 as any)(v); };
   resetOf.set(get as Acc, st.reset);
   return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
 }
+function question0(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const q = mode.optimistic && mode.structured && mode.plain && !mode.derived ? qLayered : mode.optimistic && mode.structured ? qGuessedStore : mode.optimistic && mode.derived ? qDerived : mode.optimistic ? qGuessed : mode.structured ? qStore : qSignal;
+  return q(name, compute, opts, mode, key);
+}
+/** 11 CP-4b (2026-12-02, step 2): a question source of the kind the compiler knows from its flags (`mode`), as
+ *  `question` would make it, so that a program imports only that kind's primitives (`question` keeps choosing). */
+function $questionLayered(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qLayered(n, c, o, m, k); return [g, gate(w)]; }
+function $questionGuessedStore(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qGuessedStore(n, c, o, m, k); return [g, gate(w)]; }
+function $questionDerived(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qDerived(n, c, o, m, k); return [g, gate(w)]; }
+function $questionGuessed(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qGuessed(n, c, o, m, k); return [g, gate(w)]; }
+function $questionStore(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qStore(n, c, o, m, k); return [g, gate(w)]; }
+function $questionSignal(n: string, c: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, m: Mode, k?: string): [Acc, Writer] { const [g, w] = qSignal(n, c, o, m, k); return [g, gate(w)]; }
 // MO-15d: in a development build an equation is watched for the claimed \`pure\` calls it rests on, and asked again
 const $memo = (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => { if (!DEV) return createMemo(named(name, fn) as any, opts as any) as Acc; const e = equation(WORD_HOST, name, fn); const acc = createMemo(named(name, e.fn) as any, opts as any) as Acc; e.made(acc); return acc; };
 /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
@@ -932,7 +972,9 @@ export {
   $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
   $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, site, row, $throw as throw,
   storeEq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
+  $questionLayered as questionLayered, $questionGuessedStore as questionGuessedStore, $questionDerived as questionDerived, $questionGuessed as questionGuessed, $questionStore as questionStore, $questionSignal as questionSignal,
   $TypedErrored as TypedErrored,
+  $signalSource as signalSource, $storeSource as storeSource,
 };
 type AppOpts = Parameters<typeof makeApp>[0];
 /** MO-13g: the page's app — the first one made in it: the one every JS importer of an `.rx` module is bound to

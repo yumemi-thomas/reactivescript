@@ -2,6 +2,7 @@
 //! twin. Each helper is the module's import of it by name (`rt$name`, a component as a tag `Rt$Name`), printed on one
 //! line after the module's dependencies; the app is `__app`, given first to the helpers that read it; a dependency's
 //! factory is stamped with the format a runtime instantiates (`ref/compile/format.ts`).
+use crate::ast::{Expr, ExprKind, Lit};
 use crate::js::*;
 
 /// 11 CP-4b (2026-12-02): the helpers that take the app first — what each reads of it is said where the runtime
@@ -46,5 +47,31 @@ pub fn finish(body: &mut Vec<S>, deps: usize, factory: bool) {
     let names = take_rt_names();
     if !names.is_empty() {
         body.insert(deps, S::ImportNamed(names.iter().map(|n| (n.clone(), rt_local(n))).collect(), RUNTIME.to_string()));
+    }
+}
+/// 11 CP-4b (step 2): a primitive written out — a string, a number, a boolean, `null`, `undefined`, a BigInt, a negative
+/// number; not a regular expression (an object). `ref/compile/emit.ts`'s `primitiveLiteral`.
+pub fn primitive_literal(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Lit(Lit::Regex(..)) => false,
+        ExprKind::Lit(_) => true,
+        ExprKind::Un { op, e } => op == "-" && matches!(e.k, ExprKind::Lit(Lit::Num(_) | Lit::BigInt(_))),
+        _ => false,
+    }
+}
+/// What `source` makes of a first value written out where nothing guesses it: a signal of a primitive with no key, a store
+/// of a list or a record; else `source` decides as the program runs (`sourceShape`)
+pub fn source_shape(init: &Expr, keyed: bool) -> Option<&'static str> {
+    if primitive_literal(init) && !keyed { Some("signalSource") } else if matches!(init.k, ExprKind::Arr(_) | ExprKind::Rec(_)) { Some("storeSource") } else { None }
+}
+/// The kind of question source `question` makes of these flags, by the name the runtime exports it as (`questionKind`)
+pub fn question_kind(optimistic: bool, structured: bool, plain: bool, derived: bool) -> &'static str {
+    match (optimistic, structured, plain, derived) {
+        (true, true, true, false) => "questionLayered",
+        (true, true, _, _) => "questionGuessedStore",
+        (true, _, _, true) => "questionDerived",
+        (true, ..) => "questionGuessed",
+        (false, true, ..) => "questionStore",
+        _ => "questionSignal",
     }
 }
