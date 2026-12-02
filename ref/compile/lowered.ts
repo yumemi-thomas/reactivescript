@@ -8,7 +8,7 @@ import { moduleSet, type Scenario } from "../src/scenario.ts";
 import { parseStmts } from "../src/parse.ts";
 import { loadModules } from "../src/modules.ts";
 import { compileModules, CompileError } from "./emit.ts";
-import { lowerViews, STRING_RENDERER, type Target } from "./jsx.ts";
+import { lowerViews, STRING_RENDERER, type Lowering as Target } from "./jsx.ts";
 
 export type Built = { entry: string; css: string; views: (target: Target) => Map<string, string> };
 export const crate = !!process.env.RX_CRATE;

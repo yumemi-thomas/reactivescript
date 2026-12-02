@@ -11,14 +11,13 @@ var _tmpl$ = /* @__PURE__ */ _$template(`<div>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<button>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<span>`);
 import __m0 from "./part.dom.js";
-import { context as rt$context, effect as rt$effect, eq as rt$eq, inst as rt$inst, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, word as rt$word } from "@reactivescript/runtime";
+import { context as rt$context, effect as rt$effect, inst as rt$inst, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, word as rt$word } from "@reactivescript/runtime";
 import { fire as w$fire, give as w$give, setOptions as w$setOptions } from "./bridge.js";
 import { create as w$create, uniqueId as w$uniqueId, binder as w$binder, elementProps as w$elementProps } from "./bridge.js";
 import { presentOf as w$presentOf } from "./bridge.js";
 import { classOf as w$classOf, styleOf as w$styleOf, viewOf as w$viewOf } from "./bridge.js";
 import { tabs as w$primitive } from "./core.js";
 export default function module(__app) {
-	const __B = __app.B;
 	const __o = rt$owner();
 	const __i0 = rt$module(__app, __m0, __m0);
 	const v$usePart = __i0["usePart"];
@@ -86,7 +85,7 @@ export default function module(__app) {
 			]);
 			return _$createComponent(_$Show, {
 				get when() {
-					return !rt$eq(v$render(), undefined);
+					return v$render() !== undefined;
 				},
 				get fallback() {
 					const __o = rt$owner();
@@ -151,7 +150,7 @@ export default function module(__app) {
 		}), undefined);
 		return _$createComponent(_$Show, {
 			get when() {
-				return !rt$eq(v$render(), undefined);
+				return v$render() !== undefined;
 			},
 			get fallback() {
 				const __o = rt$owner();
@@ -220,7 +219,7 @@ export default function module(__app) {
 		}), undefined);
 		return _$createComponent(_$Show, {
 			get when() {
-				return !rt$eq(v$render(), undefined);
+				return v$render() !== undefined;
 			},
 			get fallback() {
 				const __o = rt$owner();
@@ -285,7 +284,7 @@ export default function module(__app) {
 		} }), undefined);
 		return _$createComponent(_$Show, {
 			get when() {
-				return !rt$eq(v$render(), undefined);
+				return v$render() !== undefined;
 			},
 			get fallback() {
 				const __o = rt$owner();
@@ -344,7 +343,7 @@ export default function module(__app) {
 		} }), undefined);
 		return _$createComponent(_$Show, {
 			get when() {
-				return !rt$eq(v$render(), undefined);
+				return v$render() !== undefined;
 			},
 			get fallback() {
 				const __o = rt$owner();
@@ -424,7 +423,7 @@ export default function module(__app) {
 				} }), undefined);
 				return _$createComponent(_$Show, {
 					get when() {
-						return !rt$eq(v$render(), undefined);
+						return v$render() !== undefined;
 					},
 					get fallback() {
 						const __o = rt$owner();
@@ -476,5 +475,5 @@ export default function module(__app) {
 		"TabsPanel": V$TabsPanel
 	};
 }
-module.__rxFormat = 2;
+module.__rxFormat = 3;
 //# sourceMappingURL=tabs.dom.js.map

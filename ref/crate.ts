@@ -1,7 +1,8 @@
 // CP-5: the Rust crate (compiler/) against ref/ on every program the scenarios and examples hold. For each program both
 // sides load the modules, parse, check, print signatures and build the resolved model (CP-6); the two must agree exactly.
 // With --lower (CP-1): every program the checker accepts is also compiled by both — ref/compile/emit.ts then Solid's
-// transform(), the crate's emit.rs then compile_program() — for the universal, dom and ssr targets, with a scenario table's
+// transform(), the crate's emit.rs then compile_program() — for the universal, dom and ssr targets and a client-only dom
+// build (spa, 08 CN-3d: no hydration), with a scenario table's
 // handler rows as compile/run.ts passes them; the modules must agree (comments dropped, both printed by oxc, which keeps the pure annotations), and the
 // crate's source maps onto .rx must hold (checkMap, CP-1c).
 // With --project (TY-1c, CP-8): every program the checker accepts is projected to TSX by both — types/project.ts and the
@@ -181,7 +182,7 @@ async function lower(): Promise<number> {
         if (c && process.env.LOWER_OUT_RAW) { const { appendFileSync } = await import("node:fs"); for (const [name, code] of c.files) appendFileSync(process.env.LOWER_OUT_RAW, JSON.stringify({ id: r.id, name, code }) + "\n"); }   // ref's own text, before Solid's compiler
         if (c) {
           const files: Record<string, Record<string, string>> = {};
-          for (const [k, target] of [["universal", "universal"], ["dom", "dom"], ["ssr", "ssr"]] as const) {
+          for (const [k, target] of [["universal", "universal"], ["dom", "dom"], ["ssr", "ssr"], ["spa", "spa"]] as const) {
             for (const [name, code] of lowerViews(c.files, target)) (files[name] ??= {})[k] = code;
           }
           want = { entry: c.entry, css: c.css, files };
@@ -195,7 +196,7 @@ async function lower(): Promise<number> {
       else if (want.css !== have.css) d = `css: ref ${JSON.stringify(want.css).slice(0, 300)} ≠ crate ${JSON.stringify(have.css).slice(0, 300)}`;
       else for (const name of new Set([...Object.keys(want.files), ...Object.keys(have.files)])) {
         modules++;
-        for (const k of ["universal", "dom", "ssr"]) {
+        for (const k of ["universal", "dom", "ssr", "spa"]) {
           const a = want.files[name]?.[k], b = have.files[name]?.[k];
           if (typeof b !== "string") { d = `${name} ${k}: crate ${JSON.stringify(b)}`; break; }
           const [x, y] = [norm(a), norm(b)];
@@ -214,7 +215,7 @@ async function lower(): Promise<number> {
     if (!d) d = sameAs(r.id, have, x => x?.files ?? (({ id: _, ...y }) => y)(x ?? {}));
     if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); } else if (verbose) console.log(`ok   ${r.id}`);
   }
-  console.log(`${reqs.length - bad}/${reqs.length} programs lowered alike (${compiled} compiled, ${modules} modules × universal, dom, ssr; ${mapped} source maps onto .rx checked)`);
+  console.log(`${reqs.length - bad}/${reqs.length} programs lowered alike (${compiled} compiled, ${modules} modules × universal, dom, ssr, spa; ${mapped} source maps onto .rx checked)`);
   return bad ? 1 : 0;
 }
 

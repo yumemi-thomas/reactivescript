@@ -156,19 +156,25 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][]; de
     const compiled = new Map(p.decls.flatMap(d => d.k === "import" && d.resolved && !isRx(d.from) ? [[d.through?.resolved ?? d.resolved, d.from] as [string, string]] : []));
     const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => compiled.has(d) ? `import { __rx as ${g.depVar(d)} } from ${J(compiled.get(d)!)};` : `import ${g.depVar(d)} from "./${out(d)}";`).join("\n")}${deps.length ? "\n" : ""}`;
     // 11 CP-4b: the helpers the module names, imported by name; the app handed to it (link.ts)
-    const linked = (text: string) => { const l = link(text); return `${head}${importLine(l.names)}${l.code}`; };
-    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  const __B = __rt.B;\n  return () => {\n${body}\n  };\n}\n`)); }
+    // 11 CP-4b (2026-12-02): `const __B = __rt.prelude()` where the module reads its prelude, nothing where it does not
+    const linked = (text: string) => { const l = link(text.replaceAll(PRELUDE_DECL, g.preludeUsed ? "const __B = __rt.prelude();" : "")); return `${head}${importLine(l.names)}${l.code}`; };
+    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  ${PRELUDE_DECL}\n  return () => {\n${body}\n  };\n}\n`)); }
     else {
       const exported = p.decls.filter(d => (d as { exported?: boolean }).exported && "name" in d && d.k !== "typedecl").map(d => (d as { name: string }).name);
       const isComp = (n: string) => p.decls.some(d => d.k === "component" && d.name === n) || madeComponent(p, n, set.declarations);   // MO-11j
       // MO-6e: what the module re-exports, handed on as it binds it (a package's entry is imported by its own name)
       const handed = p.decls.flatMap(d => d.k === "import" && d.reexport && d.resolved ? d.names.filter(n => !g.isType(d.resolved!, n.name)).map(n => `${J(n.alias)}: ${g.importJs(d.resolved!, n.name, n.alias)}`) : []);
       const body = g.block(p.decls, [], new Env(null), 1, `{ ${[...exported.map(n => `${J(n)}: ${isComp(n) ? cm(n) : mg(n)}`), ...handed].join(", ")} }`);
-      files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  const __B = __rt.B;\n${body}\n}\n${STAMP}\n`));
+      files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  ${PRELUDE_DECL}\n${body}\n}\n${STAMP}\n`));
     }
   }
   return { files, entry: out(set.entry), css: g.css.join("\n") };   // CSS-4: the modules' stylesheets, beside their JavaScript
 }
+/** What a function that may read the prelude begins with (`main`, a factory, a server fn's body, an error class's getter),
+ *  put in place once the module is generated (`linked`): `const __B = rt$prelude(__app)` where the module reads it,
+ *  nothing where it does not. 11 CP-4b (2026-12-02): the prelude is made by `prelude(app)` when a module first asks, so a
+ *  program that reads none ships none of it. compiler/src/link.rs `prelude_decl`. */
+const PRELUDE_DECL = "/*__rx_prelude__*/";
 /** Handler rows and resolve values in scenarios: statements over names looked up at run time (rt.lookup). */
 /** (Run by `new Function("__rt", "__app", "__B", …)`: `__rt` the runtime module's namespace, `__app` the app; link.ts) */
 export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage({ decls: [], view: [] }, [stmts])); const env = new Env(null); const body = inferredAction(stmts) ? g.stmts([{ k: "action", body: stmts }], env, { imp: true, dyn: true }, 0) : g.stmts(stmts, env, { imp: true, dyn: true }, 0); const head = "function __row() {\n"; return link(`${head}${body}\n}`, true).code.slice(head.length, -2); }   // AC-1b: a handler row is a handler's body
@@ -198,9 +204,12 @@ class Gen {
   private typeOnly = new Set<string>();           // what the module imports from JavaScript for its types alone
   private sfSeq = 0;
   /** Begin a module: what a hoisted server function may name at module level (SF-3: imports, error classes, server fns). */
+  /** whether the module being generated reads its prelude (`__B.len`, …): only then does it ask the app for it (`linked`) */
+  preludeUsed = false;
+  preludeUse(name: string) { this.preludeUsed = true; return `__B.${name}`; }
   beginModule(path: string, p: Program) {
     const decls = p.decls; this.typeOnly = typeOnly(p, this.mods?.set);
-    this.file = path; this.top = []; this.modDecls = decls; this.serverNames = new Map();
+    this.file = path; this.top = []; this.modDecls = decls; this.serverNames = new Map(); this.preludeUsed = false;
     this.views = new ViewProps(this.mods?.set, decls);
     this.argCalls = scopeFacts({ decls, view: [] }).argCalls;
     for (const d of decls) if (d.k === "server" || (d.k === "eq" && unwrapServer(d.e))) this.serverNames.set(d.name, `sf$${d.name}`);
@@ -260,7 +269,7 @@ class Gen {
     }
     for (const x of this.modDecls) if (x.k === "fn" && env.vars.get(x.name)?.fn === x) pre.push(this.fn(x, env, 0));   // declared again inside: the body is extracted with it (found by S-app-notes)
     const body = this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, 2);
-    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app; const __B = __rt.B;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
+    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app; ${PRELUDE_DECL}\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
     if (expression) return fn;
     this.top.push(fn);
     return f;
@@ -381,7 +390,7 @@ class Gen {
     for (const d of decls) if (d.k === "import" && !d.resolved) for (const { name, alias } of d.names) {
       if (d.declared && this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === name)) continue;   // a type its declaration file declares binds nothing
       if (this.typeOnly.has(alias)) continue;
-      const v = inPrelude(d, name, this.mods?.set.conformance) ? `__B.${name}` : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : this.wordOf(`w$${alias}`, d, name, alias)) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
+      const v = inPrelude(d, name, this.mods?.set.conformance) ? this.preludeUse(name) : !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : this.wordOf(`w$${alias}`, d, name, alias)) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
       if (!v) throw new CompileError(`${name} from "${d.from}" is not in the scenario prelude`);
       const js = env.lookup(alias)?.kind === "comp" ? cm(alias) : mg(alias);
       out.push(`${pad}const ${js} = ${v};${this.reg(alias, `{ value: ${js} }`, pad)}`);
@@ -394,7 +403,7 @@ class Gen {
       // SV-5a: its identity is its declaration's (the module's package-relative path and its name), the same on the
       // server and the client whatever order either makes its classes in
       const made = `${make.slice(0, -1)}, ${J(`${this.mods?.set.declarationIds?.get(this.file) ?? this.file}#${d.name}`)})`;
-      this.top.push(`let c$${d.name};\nfunction g$${d.name}(__rt) { const __B = __rt.B; return c$${d.name} ??= ${made}; }`);
+      this.top.push(`let c$${d.name};\nfunction g$${d.name}(__rt) { ${PRELUDE_DECL} return c$${d.name} ??= ${made}; }`);
       out.push(`${pad}const ${mg(d.name)} = g$${d.name}(__rt);   // R-f-1`);
     }
     for (const d of decls) if (d.k === "context") out.push(`${pad}const ${mg(d.name)} = __rt.context(${J(d.name)}, ${d.dflt ? `() => ${this.expr(d.dflt, env, { imp: false })}` : "null"});   // RG-7: the declaration is the context's identity${this.reg(d.name, `{ value: ${mg(d.name)} }`, pad)}`);
@@ -506,7 +515,8 @@ class Gen {
     if (d.k === "source") {
       // 11 CP-4b (step 2): a production build names the shape of the first value where it is written out (sourceShape)
       const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key);
-      if (!d.question && shape) return `${pad}const [${b.js}, ${b.w}] = __rt.${shape}(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${shape === "storeSource" && d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
+      // (a primitive written out reads nothing: it is given as it is, `untrack` around it is not needed)
+      if (!d.question && shape) return `${pad}const [${b.js}, ${b.w}] = __rt.${shape}(${J(d.name)}, ${shape === "signalSource" ? this.expr(d.init, env, { imp: false }) : `__rt.untrack(() => ${this.expr(d.init, env, { imp: false })})`}${shape === "storeSource" && d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       if (!d.question) return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       const lv = this.loadingValue(d.init, env);
       const mode = `{ optimistic: ${this.u.optimistic.has(d.name)}, structured: ${this.u.paths.has(d.name)}, record: ${d.init.k === "rec"}, plain: ${this.u.plain.has(d.name)} }`;
@@ -1052,7 +1062,7 @@ class Gen {
     const b = env.lookup(name);
     if (!b && builtin(name, false)) return name;                                                // 10 SV-7a: a built-in is JavaScript's own, by its name
     if (!b) {
-      const l = language(name, false, this.mods?.set.conformance); const own = l === "fn" || (l === "log" && (ctx.imp || ctx.dyn)) ? `__B.${name}` : ctx.dyn && (l === "onSettled" || l === "onFlush") ? `__rt.${name}` : null;
+      const l = language(name, false, this.mods?.set.conformance); const own = l === "fn" || (l === "log" && (ctx.imp || ctx.dyn)) ? this.preludeUse(name) : ctx.dyn && (l === "onSettled" || l === "onFlush") ? `__rt.${name}` : null;
       if (ctx.dyn) return `__rt.dget(${J(name)}${own ? `, ${!ctx.imp}, ${own}` : ctx.imp ? "" : ", true"})`;   // a scenario's row names what the program binds, else the language's function
       if (own) return own;
       throw new CompileError(`unbound ${name}`);

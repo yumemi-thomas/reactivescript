@@ -27,9 +27,9 @@ import { getContext, setContext, $PROXY, $RECORD } from "@solidjs/signals";
  *  the proxy answers `$PROXY` with itself and has no view record. (Until Solid #4906 this was `v[$TARGET] !== undefined`;
  *  the thin engine answers `$TARGET` with nothing, for every proxy — the same answers on both engines, checked.) */
 const isStore = (v: any): boolean => v !== null && typeof v === "object" && v[$PROXY] === v && v[$RECORD] === undefined;
-import { hydrate, render } from "@solidjs/web";
+import { render } from "@solidjs/web";
 import { topOwner } from "./solid-internals.ts";
-import { devOf, devOff, seeded, seededQuestion, site, row } from "./rt-dev.ts";
+import { devOf, seeded, seededQuestion, site, row } from "./rt-dev.ts";
 /** 14 DEV-3a: the dev server's hot boundary around a program's entry (rt-dev.ts). */
 export { hot } from "./rt-dev.ts";
 
@@ -522,14 +522,15 @@ function noApi(name: string) {
   console.error(`[reactivescript] ${name}(…), imported from "./api", will never answer: "./api" is the app's injected API, not a file (a ./api.js or ./api.ts beside the module is not read), and this app was given none. Give it one, createApp({ api: { ${name} } }) (a whole module: import * as api from "./api.js"; createApp({ api })), or import a module of your own by another spelling, "./api.js" for one.`);
 }
 /** RG-4c: the question "was a view given" being asked, if one is: shared by every copy of the runtime on the page. */
-const ASK: { on: { owner: unknown } | null } = ((globalThis as any)[Symbol.for("rx.ask")] ??= { on: null });
+let ask0: { on: { owner: unknown } | null } | undefined;
+const askOf = (): { on: { owner: unknown } | null } => ask0 ??= ((globalThis as any)[Symbol.for("rx.ask")] ??= { on: null });
 /** A view that is written: made where it is read. While it is only asked for (by the computation that asks: a memo of
  *  a JavaScript host in between holds what it reads, so there it is made) it answers its own maker, which says that it
  *  was given and makes nothing — and which JavaScript that keeps what it read (`cached ??= props.children`) can show
  *  later: a function is a child, made where it is shown. A JavaScript host that gives an .rx component a view it would
  *  rather not have made to answer offers it so: `get icon() { return slot(() => <Icon />) }`. */
 export function slot<T>(make: () => T): T {
-  const a = ASK.on; if (!a) return make();
+  const ASK = askOf(), a = ASK.on; if (!a) return make();
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
@@ -543,7 +544,7 @@ const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, trac
 // 11 CP-4b (2026-12-02, the runtime study's step 1): a compiled module imports each helper it calls by name
 // (`import { source as rt$source } from "@reactivescript/runtime"`), and is handed the app — `main(__app)`,
 // `module(__app)` — only for what is the app's own: its module instances (09 MO-1b; an app is a request on the server),
-// its prelude (`__app.B`), the requests one arguments' question stands on (SF-2b), its declared error classes, where an
+// its prelude (`prelude(app)`), the requests one arguments' question stands on (SF-2b), its declared error classes, where an
 // action's panic is put (`asyncError`), its options and the dev server's handle. The helpers that read them take the
 // app first (`action(__app, gen)`); the others read nothing of it. What is keyed by an accessor or a flight (a question's
 // truth and reset, a store's accessor, the hoisted awaits an equation claimed) is keyed by an object only one app made,
@@ -567,6 +568,12 @@ const asked = (app: App, key: string, f: Flight) => {
   onCleanup(() => queueMicrotask(() => { const n = askers.get(f)! - 1; askers.set(f, n); if (n === 0 && app.flights.get(key) === f) app.flights.delete(key); }));
   return f;
 };
+/** 11 CP-4b (2026-12-02): Solid's `hydrate`, as a build that hydrates hands it on — its `main`'s module registers it
+ *  (ref/compile/jsx.ts `HYDRATES`, the crate's `lower_view`) — so that a client-only build, whose views are lowered
+ *  without hydration, ships `render` alone: `mount` names no `hydrate` of its own. */
+let hydrateWith: ((view: () => unknown, root: unknown) => unknown) | null = null;
+export function hydrates(h: (view: never, root: never) => unknown): void { hydrateWith = h as typeof hydrateWith; }
+const hydrateOf = () => hydrateWith ?? (() => { throw new Error("mount(view, true): a client-only build does not hydrate"); });
 type Ctx = { name: string; ctx: ReturnType<typeof createContext<Entry | undefined>>; dflt: (() => unknown) | null; owner: ReturnType<typeof getOwner>; dv: Entry | null };
 
 function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; /** C-3c: how many times one effect's apply may run in one turn of the page (1000) */ effectLoopLimit?: number }) {
@@ -580,7 +587,7 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     /** 09 MO-1b: the app's instance of each module, by its factory's key */
     modules,
     /** 14 DEV-2, DEV-3: keys, and hot replacement's carry; DEV-3: the hot boundary's handle on this app (`hot`) */
-    hot: DEV ? devOf(modules) : devOff(),
+    hot: (DEV ? devOf(modules) : undefined) as ReturnType<typeof devOf>,   // (production: none; what reads it is behind DEV)
     // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
     // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
     hoistedBy: new Map<string, Acc[]>(),
@@ -588,24 +595,31 @@ function makeApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknow
     jsErrors: new Map<string, unknown>(),   // MO-8: one class per declared JS error, per app
     serverSeq: 0, classSeq: 0,
     /** Mount `view` on the root: build it, or (SV-3) adopt the page the server streamed into it. */
-    mount(view: () => unknown, hydrating = false) { return hydrating ? hydrate(view as never, app.root) : render(view as never, app.root); },
-    // the prelude: what `import pure { … } from "./prelude"` and the built-in names refer to
-    B: {
-      len: (x: unknown) => (Array.isArray(x) || typeof x === "string") ? x.length : (typeof x === "object" && x) ? Object.keys(x).length : 0,
-      str: (x: unknown) => fmt(x),
-      map: (xs: unknown[], f: (x: unknown, i: number) => unknown) => xs.map(f),
-      filter: (xs: unknown[], f: (x: unknown) => unknown) => xs.filter(f),
-      sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0),
-      every: (xs: unknown[], f: (x: unknown) => unknown) => xs.every(f),
-      indexOf: (xs: unknown[], f: (x: unknown) => unknown) => xs.findIndex(f),
-      fail: (msg: string) => { throw Object.assign(new Error(msg), { panic: true }); },   // R-f-3: a JS throw — a panic, not in the failure row
-      fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(app, String(key)),
-      log: (...a: unknown[]) => { const said = a.map(fmt); if (opts.conformance) log.push(`log(${said.join(", ")})`); else if (DEV) console.log(...said); },   // CP-4c: a development build prints it; a runner reads `app.log`
-    } as Record<string, any>,
+    mount(view: () => unknown, hydrating = false) { return hydrating ? hydrateOf()(view, app.root) : render(view as never, app.root); },
+    /** the prelude, made when a module first asks for it (`prelude`) */
+    B: undefined as Record<string, any> | undefined,
   };
   return app;
 }
 export type App = ReturnType<typeof makeApp>;
+/** The app's prelude: what `import pure { … } from "./prelude"` and the built-in names refer to. 11 CP-4b (2026-12-02):
+ *  made when a module first asks (`const __B = rt$prelude(__app)`, printed only in a module that reads it), so that a
+ *  program that reads none ships none of it — `fetch` and the flights behind it. */
+export function prelude(app: App): Record<string, any> {
+  const opts = app.opts, log = app.log;
+  return app.B ??= {
+    len: (x: unknown) => (Array.isArray(x) || typeof x === "string") ? x.length : (typeof x === "object" && x) ? Object.keys(x).length : 0,
+    str: (x: unknown) => fmt(x),
+    map: (xs: unknown[], f: (x: unknown, i: number) => unknown) => xs.map(f),
+    filter: (xs: unknown[], f: (x: unknown) => unknown) => xs.filter(f),
+    sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0),
+    every: (xs: unknown[], f: (x: unknown) => unknown) => xs.every(f),
+    indexOf: (xs: unknown[], f: (x: unknown) => unknown) => xs.findIndex(f),
+    fail: (msg: string) => { throw Object.assign(new Error(msg), { panic: true }); },   // R-f-3: a JS throw — a panic, not in the failure row
+    fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(app, String(key)),
+    log: (...a: unknown[]) => { const said = a.map(fmt); if (opts.conformance) log.push(`log(${said.join(", ")})`); else if (DEV) console.log(...said); },   // CP-4c: a development build prints it; a runner reads `app.log`
+  };
+}
 
 /** MO-8: a class `api.d.rx` declares as an error: the real module's, or (in the harness) a stand-in `C(message)`. */
 const $jsError = (app: App, name: string) => app.jsErrors.get(name) ?? (app.jsErrors.set(name, (app.opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name, `${name}#${app.classSeq++}`)), app.jsErrors.get(name));
@@ -654,7 +668,7 @@ const atomicOnly = { path: () => { throw new Error("a path write to an atomic so
  *  as `source` makes of it); `storeSource`: a list or record literal, no guess (a store behind a signal slot, as
  *  `source`). Anything else, a guess, and a development build (whose carried value may be of another shape, 14 DEV-3c)
  *  is `source`. */
-function $signalSource(_name: string, init: unknown): [Acc, Writer] { const [get, set] = signalOf(init); return [get, gate({ set: set as (v: unknown) => void, ...atomicOnly })]; }
+function $signalSource(_name: string, init: unknown): [Acc, Writer] { const [get, set] = createSignal<unknown>(init); return [get as Acc, gate({ set: set as (v: unknown) => void, ...atomicOnly })]; }   // (a primitive written out is not a function: `signalOf`'s box is not needed)
 function $storeSource(name: string, init: unknown, key?: string): [Acc, Writer] { oneKeyEach(name, key, init); leaves(init); const [g, w] = storeOf(name, init, key); return [g, gate(w)]; }
 function source0(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
   init = seeded(init);                                                // 14 DEV-3c: a value carried across a hot replacement
@@ -880,9 +894,9 @@ function $parts(a: Acc, name: string): any {
 // code it patches, `?import&t=…&rx-dep` from one it compiles again) — so the browser evaluates the file twice, and two
 // factories are two instances: a context declared in the module was two contexts, and a page read `no provision`
 // for one the app's entry provides (RG-7b). The same file with the same text is one module; an edited one is another.
-function $module(app: App, key: unknown, factory: (app: unknown) => Record<string, unknown>) { const k = (typeof key === "function" && (key as { __rxKey?: string }).__rxKey) || key; let m = app.modules.get(k); if (!m) { compiledAs(typeof key === "function" ? key : factory); m = factory(app); app.modules.set(k, m); app.hot.made(k); } return m; }
+function $module(app: App, key: unknown, factory: (app: unknown) => Record<string, unknown>) { const k = (typeof key === "function" && (key as { __rxKey?: string }).__rxKey) || key; let m = app.modules.get(k); if (!m) { compiledAs(typeof key === "function" ? key : factory); m = factory(app); app.modules.set(k, m); if (DEV) app.hot.made(k); } return m; }
 // ---- context (RG-7) ----
-const $owner = () => getOwner();
+const $owner = getOwner;
 /** `context x: T = d` (RG-7): the declaration is the identity (a sentinel default: absence is ours to decide); `d` is
  *  evaluated once, owned where it is declared — created now, so it takes its id there on both sides (SV-3). */
 function $context(name: string, dflt: (() => unknown) | null): Ctx { return { name, ctx: createContext<Entry | undefined>(NO_PROVISION, name), dflt, owner: getOwner(), dv: dflt ? { get: createMemo(dflt as any, { lazy: true } as any) as Acc } : null }; }   // lazy: a default is read where a part asks for it, so it may name what the module declares after the context (as the oracle and the interpreter have it)
@@ -923,13 +937,13 @@ function $inst<T>(f: () => T): T { return (getOwner() ? runWithOwner(createOwner
 
 // ---- reads ----
 /** An imperative read sees σ (H-10): a pending value is a value; a snapshot of an error throws it (R-f-7). */
-function $snapshot(get: Acc) { return untrack(get); }   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
+const $snapshot: (get: Acc) => unknown = untrack;   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
 // ---- failures (R-f) ----
 const $errorClass = (app: App, name: string, params: string[], message: (...args: unknown[]) => unknown, id?: string) => errorClass(name, params, message, id ?? `${name}#${app.classSeq++}`);   // a declaration's identity: the compiler's (`module#Name`), the same on both sides (SV-5a)
 /** R-f-4 over a tail await: the boundary an equation is read through; `truth`, the inner memo that asks — what `refresh` re-asks (AC-4) */
 const $catchMemo = (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, truth?: Acc) => { const acc = catchAcc(f, match, alt) as Acc; if (truth) truthOf.set(acc, truth); return acc; };
 /** 14 DEV-1b: a development build's source, created under its key and shape (rt-dev.ts) */
-const $key = <T,>(app: App, k: string, shape: string, f: () => T): T => app.hot.key(k, shape, f);
+const $key = <T,>(app: App, k: string, shape: string, f: () => T): T => DEV ? app.hot.key(k, shape, f) : f();
 const $throw = (e: unknown): never => { throw e; };
 const $latest = (f: () => unknown) => latest(() => latestWhole(f()));
 const $isPending = (f: () => unknown) => isPending(() => readWhole(f()));
@@ -944,7 +958,7 @@ function $view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { ret
  *  (its condition is read here, and tracked), and a value answers as JavaScript has it (`0`, `""`, `undefined`).
  *  A JavaScript host's getter is read, as Solid's `props.children ? … : …` reads it; one that would rather not be
  *  made offers `slot` itself. */
-function $ask<T>(f: () => T): T { const was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } }
+function $ask<T>(f: () => T): T { const ASK = askOf(), was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } }
 /** `{props.part}` of a prop declared `View`: one that was not given shows nothing. */
 const $opt = (v: unknown) => v === undefined ? v : isView(v) ? v : fmt(v);
 /** `{props.children}`: a component's children — a view, a list of views and strings (what JSX and a JS library pass), or a value to show. */

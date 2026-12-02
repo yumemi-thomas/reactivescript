@@ -568,6 +568,9 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
   return app;
 }
 export type App = ReturnType<typeof createApp>;
+/** The app's prelude (11 CP-4b, 2026-12-02: a module that reads it asks for it, `rt$prelude(__app)`; rt-web.ts makes it
+ *  then, so a browser program that reads none ships none of it). */
+export const prelude = (app: App): Record<string, any> => app.B;
 
 /** MO-8: a class `api.d.rx` declares as an error: the real module's, or (in the harness) a stand-in `C(message)`. */
 const $jsError = (app: App, name: string) => app.jsErrors.get(name) ?? (app.jsErrors.set(name, (app.opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name)), app.jsErrors.get(name));

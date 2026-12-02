@@ -67,7 +67,7 @@ fn a_lowered_module_maps_each_statement_and_name_to_its_line_and_column() {
     let set = reactivescript::modules::load_modules("main.rx", &read).expect("loads");
     let out = compile_linked(&set, &[], true).expect("compiles");
     let (name, module) = out.files.iter().find(|(n, _)| out.paths[*n] == "main.rx").unwrap();
-    let l = lower_view(module, name, Target::Dom, "@solidjs/web", Some(("main.rx", src)), &out.lines[name]).expect("lowers");
+    let l = lower_view(module, name, Target::Dom, true, "@solidjs/web", Some(("main.rx", src)), &out.lines[name]).expect("lowers");
     let json = l.map.clone().expect("a map");
     let map = oxc_sourcemap::SourceMap::from_json_string(&json).expect("a map's JSON");
     let code: Vec<&str> = l.code.lines().collect();

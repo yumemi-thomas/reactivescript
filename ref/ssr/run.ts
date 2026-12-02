@@ -9,7 +9,8 @@
 // The scenarios are run by several processes, each with its browser (RX_JOBS, else what is free of the machine's budget — a run is
 // nearly all waiting for frames), and reported in their order whatever the number.
 // env: RX_CRATE=1 serves and hydrates the Rust crate's output (compiler/, compile/lowered.ts); RX_DEV=1 hydrates with a
-// development build under the hot boundary (14 DEV-4b); CSR=1 also mounts each table in the browser with no server; NO_HYDRATE=1 serves only; SV_SCOPE=1 renders in
+// development build under the hot boundary (14 DEV-4b); CSR=1 also mounts each table in the browser with no server (with
+// SPA=1 too, as a client-only build: 08 CN-3d, views lowered without hydration); NO_HYDRATE=1 serves only; SV_SCOPE=1 renders in
 // Solid's server-component scope (DV-9); DEBUG=1, DEBUG_NAMES=a,b and WAIT=ms help when a table disagrees.
 import { SOLID } from "../solid-version.ts";
 import { readdirSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
@@ -24,6 +25,7 @@ import { checkModules } from "../src/check.ts";
 import { Runtime } from "../src/runtime.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "../compile/emit.ts";
 import { build, devClient, type Built } from "../compile/lowered.ts";
+const spaClient = !!process.env.SPA;
 import { createApp, generateHydrationScript } from "../compile/rt-server.ts";
 import * as RT from "../compile/rt-server.ts";   // a handler row's or a landed value's `__rt` (emit.ts compileDynamic)
 import { transformDirectives } from "@solidjs/compiler";
@@ -161,7 +163,7 @@ async function serve(sc: Scenario, src: string, rows: Row[], title: string, line
     const f = key === undefined ? undefined : app.flights.get(key);
     if (!f) { if (ended) break; lines.push(`  ✗ ${title} instant ${r.instant}: the server has no flight for ${m[2]}`); return false; }
     const v = parseStmts(m[3])[0];
-    const value = v.k === "expr" ? new Function("__rt", "__app", "__B", `return ${compileDynamicExpr(v.e)};`)(RT, app, app.B) : undefined;
+    const value = v.k === "expr" ? new Function("__rt", "__app", "__B", `return ${compileDynamicExpr(v.e)};`)(RT, app, RT.prelude(app as never)) : undefined;
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     await wait(60);
     got.push(norm(await textOf()));
@@ -209,9 +211,10 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
   const hasRpc = [...serverViews.values()].some(js => js.includes('"use server"'));   // 12 SF-7b: a browser row may call the server
   for (const [name, js] of serverViews) writeFileSync(dir + name, directives(js, dir + name, "server"));
   const main = (await import(pathToFileURL(dir + out.entry).href)).default;
-  clientJs = await bundle(dir, out.views("dom"), out.entry);
-  const app = createApp({ conformance: true }); let ended = false; let chunks = 0;
   const csr = at === 0;   // the baseline: the same bundle mounted on an empty page, no server
+  // SPA=1: the baseline is a client-only build's (08 CN-3d: views lowered without hydration, a `mount` with no hydrate)
+  clientJs = await bundle(dir, out.views(csr && spaClient ? "spa" : "dom"), out.entry);
+  const app = createApp({ conformance: true }); let ended = false; let chunks = 0;
   const served$ = new Promise<void>(resolve => {
     pending = res => {
       res.on("error", () => {});
@@ -243,7 +246,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     if (!server) {   // a flight the client asked (after hydration, a new question is the client's)
       const done = await page.evaluate(([kind, name, key, js]: string[]) => {
         const c = (window as any).__client; const k = key || c.app.lastKey.get(name); const f = k && c.app.flights.get(k); if (!f) return false;
-        const value = new Function("__rt", "__app", "__B", `return ${js};`)(c.rt, c.app, c.app.B);
+        const value = new Function("__rt", "__app", "__B", `return ${js};`)(c.rt, c.app, c.rt.prelude(c.app));
         if (kind === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
         return true;
       }, [m[1], m[2], named ?? "", js]);
@@ -258,7 +261,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     if (!owner && !server && hasRpc && key !== undefined) for (const end = Date.now() + 2000; !owner && Date.now() < end;) { await wait(15); owner = ownerOf(); }
     const f = owner?.flights.get(key!);
     if (!f) return false;
-    const value = new Function("__rt", "__app", "__B", `return ${js};`)(RT, owner, owner!.B);
+    const value = new Function("__rt", "__app", "__B", `return ${js};`)(RT, owner, RT.prelude(owner as never));
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     return true;
   };
@@ -309,7 +312,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
       await wait(60); continue;
     }
     try {
-      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__app", "__B", b)(c.rt, c.app, c.app.B); c.flush(); }, body); }
+      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__app", "__B", b)(c.rt, c.app, c.rt.prelude(c.app)); c.flush(); }, body); }
       else if (/^(resolve|reject)\s/.test(r.action)) { if (!(await land(r, false))) { const k = known(r); if (k) { lines.push(`  ${k.ruled ? "✓" : "≠"} ${t.title} [${label}] instant ${r.instant}: the question was never asked on the client  — ${k.ruled ? "SV-3b hydration window" : "recorded (hydrated)"}`); break; } ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: no flight on either side for ${r.action}`); break; } }
       else { lines.push(`  ~ ${t.title} [${label}] instant ${r.instant}: ${r.action} not driven in the browser`); break; }
     } catch (e) { ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: ${(e as Error).message.split("\n")[0]}`); break; }

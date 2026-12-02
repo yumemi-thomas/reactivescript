@@ -81,8 +81,9 @@ const tagDeps = code => code.replace(/^(import \w+ from ")(\.{1,2}\/[^"?]*\.rx)(
 // directive: the module's map is by line (CP-1c).
 const SERVER_APP_LINE = /^(\s*)const __app = globalThis\.__rx_app;$/gm;
 // 11 CP-4b: a compiled module imports its helpers by name from the runtime, on one line; where the app's own imports do
-// not reach the package, that line names this package's copy (`runtimeFor`), in place (CP-1c: the map is by line)
-const RUNTIME_IMPORT = /^(import \{[^}\n]*\} from )"@reactivescript\/runtime";$/m;
+// not reach the package, that line names this package's copy (`runtimeFor`), in place (CP-1c: the map is by line); so does
+// the line a hydrating build's `main` registers Solid's `hydrate` with, after the module's own lines
+const RUNTIME_IMPORT = /^(import \{[^}\n]*\} from )"@reactivescript\/runtime";$/gm;
 const SERVER_FN_GUARD = /^(\s*)(async function sf\$([\w$]+)\(\.\.\.__a\) \{\n\s*"use server";)$/gm;
 const guardServerFns = (code, file) => code.replace(SERVER_FN_GUARD, (_, ws, head, name) => {
   const said = `server fn ${name} (${file}) would run in the browser: turn on Solid's server-function pass, solid({ serverFunctions: true }) (12 SF-7a)`;
@@ -537,7 +538,7 @@ export default function rx(options = {}) {
       if (routeOnly.length && file === entry) return { code: keyed(guard(linked(tagDeps(m.code))) + named + routeOnly.filter(n => !(n in (out.records ?? {}))).map(n => `export const ${n} = undefined;\n`).join(""), "module"), map: m.map, css: m.css ?? "" };
       if (page && file === entry) {
         if (!out.page) throw new Error(`${path.relative(process.cwd(), file)} is imported as a route file's page (?rx-page) and has no default component: write \`export default component Page() { … }\` (11 CP-4d)`);
-        const code = guard(linked(tagDeps(m.code))).replace(/^export default function module\(/m, "export function __rxModule(").replace(/^module\.__rxFormat = 2;$/m, "__rxModule.__rxFormat = 2;");
+        const code = guard(linked(tagDeps(m.code))).replace(/^export default function module\(/m, "export function __rxModule(").replace(/^module\.__rxFormat = 3;$/m, "__rxModule.__rxFormat = 3;");
         return { code: keyed(code + named.replace("__rxComponents(module,", "__rxComponents(__rxModule,").replace("__rxLibrary(module,", "__rxLibrary(__rxModule,").replace("\nmodule.__rxName = ", "\n__rxModule.__rxName = ") + `export default __rx.${out.page};\n`, "__rxModule"), map: m.map, css: m.css ?? "" };
       }
       // 14 DEV-3a: a development build's entry accepts its own updates: `main` under the runtime's hot boundary, one

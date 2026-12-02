@@ -170,16 +170,16 @@ record argued each way; this is the decision.
   `import { memo as rt$memo, source as rt$source } from "@reactivescript/runtime";` (a component written as a tag is
   `Rt$Portal`, `Rt$TypedErrored`). It is handed the app alone — `export default function main(__app)`,
   `module(__app)`, a server fn's body `const __app = globalThis.__rx_app` — whose own are what is per app: its module
-  instances (09 MO-1b; on the server an app is a request, SV-4), its prelude (`__app.B`), its flights and the requests
+  instances (09 MO-1b; on the server an app is a request, SV-4), its prelude (`prelude(__app)`, below), its flights and the requests
   one arguments' question stands on (SF-2b), its declared error classes (SV-5a), where an action's panic is put
   (`asyncError`), its options and the dev server's handle. The helpers that read it take it first — `action`, `api`,
   `awaited` (the server's: what may cross, SV-5a), `dget`, `dset`, `effect` (the loop limit, C-3c), `errorClass`,
-  `hoisted`, `inferred`, `jsClass`, `jsError`, `key`, `lookup`, `module`, `now`, `refresh`, `reg`, `serverCall`,
+  `hoisted`, `inferred`, `jsClass`, `jsError`, `key`, `lookup`, `module`, `now`, `prelude`, `refresh`, `reg`, `serverCall`,
   `serverRef`, `serverWrap`, `word` (`rt$action(__app, gen)`) — and every other reads nothing of it; the list is
   `ref/compile/link.ts`'s `APP_TAKING` and the crate's `js::APP_TAKING`. Isolation, the order owners are made in and
   hydration ids are unchanged: an app's state is where it was, and only the way to a helper changed. A dependency's
-  factory is stamped with the format (`module.__rxFormat = 2;` after it), and a factory without it — a package compiled
-  for the table the runtime handed out before — is refused where an app instantiates it, saying to build it again
+  factory is stamped with the format (`module.__rxFormat = 3;` after it), and a factory without it — a package compiled
+  for the table the runtime handed out before, or (format 2) one that reads a prelude the app made in advance — is refused where an app instantiates it, saying to build it again
   (`ref/compile/format.ts`); a runtime older than a package cannot link the package's imports. Each runner names its own
   copy of the runtime for the target it lowered to (rt.ts, rt-web.ts, rt-server.ts: `ref/compile/runtime-at.mjs`), the
   Vite plugin the app's or its own (CP-4a), on the import's own line. The scenario harness's handler rows run with the
@@ -199,8 +199,25 @@ record argued each way; this is the decision.
     `questionSignal` — the `mode` still passed. `question` keeps choosing.
   - `a == b` beside a primitive written out is `(a === b)`, `!=` is `(a !== b)`: `eq` differs from `===` only where one
     side is a store and the other its snapshot, an object.
-  A production build's app makes no development handle (`devOff`, rt-dev.ts: what `devOf` answers without `DEV`), whose
+  A production build's app makes no development handle (rt-dev.ts's `devOf`; what reads it is behind `DEV`), whose
   carry snapshots stores.
+
+  *What a program that uses only what Solid has ships (2026-12-02, after step 2).* A helper that a program does not name
+  is not reached from what it does name:
+  - `signalSource(name, v)` is given a primitive written out as it is (it reads nothing: no `untrack(() => v)`), and makes
+    Solid's signal of it.
+  - The prelude (`len`, `str`, `fetch`, `log`, …) is made by `prelude(app)` when a module first asks for it: a function
+    that may read it (`main`, a factory, a server fn's body, an error class's getter) begins with
+    `const __B = rt$prelude(__app);` where its module reads it, and with nothing where it does not (`emit.ts`
+    `PRELUDE_DECL`, `link.rs` `prelude_decl`). The format is 3.
+  - A client-only build (08 CN-3d: Solid's plugin with `hydratable: false`) lowers its views as Solid does for one (no
+    hydration markers), and its `main` names no `hydrate`: `mount(view, true)` there says the build does not hydrate. A
+    build that hydrates (dom) appends to its entry's `main` module, after Solid's output (no line moves),
+    `import { hydrate as _$hydrate } from "@solidjs/web"; import { hydrates as rt$hydrates } from
+    "@reactivescript/runtime"; rt$hydrates(_$hydrate);` (`jsx.ts` `HYDRATES`, `emit.rs` `hydrates`): the runtime's
+    `mount` names `render` alone. `ref/crate.ts --lower` compares a fourth lowering, `spa`.
+  - An action's writes are judged (06 AC-1l) by `dropped`, which the first action made installs (`runs`): with no run
+    current a write always lands, so a program with no action ships no judge.
 
   | helper | lowers | over |
   | --- | --- | --- |
@@ -234,10 +251,10 @@ record argued each way; this is the decision.
   | `serverRef(name, fn)`, `serverWrap(name, fn)`, `serverCall(name, gen, args)` | a server fn as the client calls it, a wrapped one (the wrapper's own function, 12 SF-1d), and its body (12 SF-2, SF-6, SF-7) | Solid's `"use server"` functions |
   | `show(v)`, `kids(v)`, `view(v, f, plain)`, `scopedClass(v, hash)` | `{e}` (a value formatted, a view inserted; `undefined`, `null` and a boolean show nothing, as JSX has it, since 2026-11-29 — they printed `undefined`, `null`, `true`, and a port of a Solid app showed `(undefined)` where the original showed `()`, S-surface-21; `str(e)` is the text of any value); `<props.f … />`, a view applied (RG-4c; `plain`: what is no function of a parameter is content); `{props.children}`, a component's children (a view, or the list of views and strings a JS library passes, inserted as it is — `show` printed a list of strings as the list it also is, until 2026-11-24; `undefined`, `null` and booleans print nothing, as JSX has it, since 2026-11-25 — only a JavaScript host gives them; `kids` by whatever name the children are read, 03 RG-4b); a dynamic class with the view's scope (CSS-2). On the server neither escapes: the compiled view wraps every hole in Solid's `escape` (the runtime escaped as well until 2026-11-24, and a served `a < b` read `a &lt; b`: S-server-5) | — |
   | `TypedErrored`, `Portal` | `errored fallback(e: A)` (R-f-4), `portal` (RG-8) | `Errored`, `Portal` |
-  | `B` | the language's built-in functions (`len`, `str`, `map`, `filter`, `sum`, `every`, `indexOf`) and `log`, where nothing binds the name (09 MO-1d) | — |
+  | `prelude(app)` | the language's built-in functions (`len`, `str`, `map`, `filter`, `sum`, `every`, `indexOf`) and `log`, where nothing binds the name (09 MO-1d): `__B.len(…)`, `__B` the module's `rt$prelude(__app)` | — |
 
-  The app itself: `mount(view, hydrating)` in the client build, `stream(view,
-  sink)` in the server's.
+  The app itself: `mount(view, hydrating)` in the client build (`hydrating` where its `main` registered Solid's
+  `hydrate`, `hydrates(h)`: a build that hydrates), `stream(view, sink)` in the server's.
 
   *A module is one module, whatever URL serves it (2026-11-24).* `module`'s
   key is the factory where modules are imported by source, which is one

@@ -178,7 +178,7 @@ _P$4.prototype = Object.prototype;
 var _d$9 = {
 	get() {
 		const v$target = this[_m$];
-		return !rt$eq(v$target(), null);
+		return v$target() !== null;
 	},
 	enumerable: true,
 	configurable: true
@@ -255,7 +255,7 @@ _P$6.prototype = Object.prototype;
 var _d$13 = {
 	get() {
 		const v$target = this[_m$];
-		return !rt$eq(v$target(), null);
+		return v$target() !== null;
 	},
 	enumerable: true,
 	configurable: true
@@ -307,7 +307,7 @@ _P$8.prototype = Object.prototype;
 var _d$17 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -432,7 +432,7 @@ _P$11.prototype = Object.prototype;
 var _d$23 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -604,7 +604,7 @@ _P$15.prototype = Object.prototype;
 var _d$31 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -650,7 +650,7 @@ _P$16.prototype = Object.prototype;
 var _d$33 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -696,7 +696,7 @@ _P$17.prototype = Object.prototype;
 var _d$35 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -742,7 +742,7 @@ _P$18.prototype = Object.prototype;
 var _d$37 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -790,7 +790,7 @@ _P$19.prototype = Object.prototype;
 var _d$39 = {
 	get() {
 		const v$target = this[_m$];
-		return !rt$eq(v$target(), null);
+		return v$target() !== null;
 	},
 	enumerable: true,
 	configurable: true
@@ -810,7 +810,7 @@ function _P$20(_p149, _p150) {
 }
 _P$20.prototype = Object.prototype;
 import __m0 from "./part.ssr.js";
-import { context as rt$context, effect as rt$effect, eq as rt$eq, inst as rt$inst, kids as rt$kids, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, slot as rt$slot, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, view as rt$view, word as rt$word } from "@reactivescript/runtime";
+import { context as rt$context, effect as rt$effect, inst as rt$inst, kids as rt$kids, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, slot as rt$slot, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, view as rt$view, word as rt$word } from "@reactivescript/runtime";
 import { fire as w$fire, give as w$give, setOptions as w$setOptions } from "./bridge.js";
 import { create as w$create, uniqueId as w$uniqueId, binder as w$binder, elementProps as w$elementProps, register as w$register, entryOf as w$entryOf } from "./bridge.js";
 import { presentOf as w$presentOf } from "./bridge.js";
@@ -818,7 +818,6 @@ import { classOf as w$classOf, styleOf as w$styleOf, viewOf as w$viewOf, portalT
 import { dialog as w$primitive } from "./core.js";
 import { Portal as w$Portal } from "./portal.js";
 export default function module(__app) {
-	const __B = __app.B;
 	const __o = rt$owner();
 	const __i0 = rt$module(__app, __m0, __m0);
 	const v$usePart = __i0["usePart"];
@@ -1224,5 +1223,5 @@ export default function module(__app) {
 		"DialogShortcut": V$DialogShortcut
 	};
 }
-module.__rxFormat = 2;
+module.__rxFormat = 3;
 //# sourceMappingURL=dialog.ssr.js.map

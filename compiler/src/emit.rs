@@ -434,7 +434,7 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
                 name: Some("main".into()),
                 params: vec![P::Id("__app".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__app"), "B")), S::Return(Some(arrow_block(vec![], inner, false)))],
+                body: vec![crate::link::prelude_decl(), S::Return(Some(arrow_block(vec![], inner, false)))],
                 is_async: false,
                 generator: false,
             }));
@@ -458,7 +458,7 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
             let root = g.new_env(None);
             let mut inner = g.block(&p.decls, &[], root, Some(tail), false)?;
             body.append(&mut g.top);
-            let mut fbody = vec![konst("__B", dot(id("__app"), "B"))];
+            let mut fbody = vec![crate::link::prelude_decl()];
             fbody.append(&mut inner);
             body.push(S::ExportDefault(Func { name: Some("module".into()), params: vec![P::Id("__app".into())], directives: vec![], body: fbody, is_async: false, generator: false }));
         }
@@ -838,7 +838,7 @@ impl<'p> Gen<'p> {
         }
         let penv = self.params(env, params);
         let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
-        let mut fbody = vec![konst("__app", dot(id("globalThis"), "__rx_app")), konst("__B", dot(id("__app"), "B"))];
+        let mut fbody = vec![konst("__app", dot(id("globalThis"), "__rx_app")), crate::link::prelude_decl()];
         fbody.extend(pre);
         fbody.push(at_s(at, S::Return(Some(rtc(
             "serverCall",
@@ -1162,7 +1162,7 @@ impl<'p> Gen<'p> {
                     continue;
                 }
                 let v = if in_prelude(d, name, self.set.conformance) {
-                    dot(id("__B"), name)
+                    crate::link::prelude_use(name)
                 } else if self.js_import(from) {
                     if declared_errors.as_ref().is_some_and(|e| e.contains(name)) {
                         // SV-5a: a declared JS error class, by its declaration's identity (the same on server and client)
@@ -1230,7 +1230,7 @@ impl<'p> Gen<'p> {
                 name: Some(format!("g${name}")),
                 params: vec![P::Id("__app".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__app"), "B")), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
+                body: vec![crate::link::prelude_decl(), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
                 is_async: false,
                 generator: false,
             }));
@@ -1684,9 +1684,9 @@ impl<'p> Gen<'p> {
         match d {
             Decl::Source { name, init, question: false, key, .. } => {
                 let x = self.expr(init, env, &reactive())?;
-                let mut args = vec![str(name.clone()), rtc("untrack", vec![thunk(x)])];
                 // 11 CP-4b (step 2): a production build names the first value's shape where it is written out
                 let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some()) };
+                let mut args = vec![str(name.clone()), if shape == Some("signalSource") { x } else { rtc("untrack", vec![thunk(x)]) }];
                 // AC-3: a guess over a writable — an optimistic layer derived from it (`true`); `false` before a key
                 if shape.is_none() { args.extend(if self.u.optimistic.contains(name) { Some(E::Bool(true)) } else { key.as_ref().map(|_| E::Bool(false)) }); }
                 if let (Some(k), None | Some("storeSource")) = (key, shape) {
@@ -3005,8 +3005,8 @@ impl<'p> Gen<'p> {
                 return Ok(id(name));
             }
             let own = match language(name, false, self.set.conformance) {
-                Some(Lang::Fn) => Some(dot(id("__B"), name)),
-                Some(Lang::Log) if ctx.imp || ctx.dynamic => Some(dot(id("__B"), name)),
+                Some(Lang::Fn) => Some(crate::link::prelude_use(name)),
+                Some(Lang::Log) if ctx.imp || ctx.dynamic => Some(crate::link::prelude_use(name)),
                 Some(Lang::OnSettled | Lang::OnFlush) if ctx.dynamic => Some(dot(id("__rt"), name)),
                 _ => None,
             };
@@ -3746,7 +3746,8 @@ pub struct Lowered {
 /// statement's, an expression's, an element's and its tag's, an import's — its line and its column (UTF-16 code units, as
 /// a browser counts them) computed from the offset there (rsvelte P4). An error's `(line:column)` is reported as its `.rx`
 /// line (`rx_lines`, the module's, `Compiled::lines`).
-pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &str, rx: Option<(&str, &str)>, rx_lines: &crate::ast::LineIndex) -> Result<Lowered, String> {
+/// `hydratable`: dom only, false for a client-only build (08 CN-3d); a hydrating one's `main` gets `link::hydrates` (CP-4b)
+pub fn lower_view(module: &[S], filename: &str, target: Target, hydratable: bool, module_name: &str, rx: Option<(&str, &str)>, rx_lines: &crate::ast::LineIndex) -> Result<Lowered, String> {
     use solidjs_compiler::{compile_program, CompileOptions, Generate};
     let alloc = oxc_allocator::Allocator::default();
     let build = crate::oxc::Build::new(&alloc);
@@ -3760,7 +3761,7 @@ pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &st
             Target::Dom => Generate::Dom,
             Target::Ssr => Generate::Ssr,
         },
-        hydratable: target != Target::Universal,
+        hydratable: target == Target::Ssr || (target == Target::Dom && hydratable),
         module_name: module_name.to_string(),
         source_map: rx.is_some(),
         ..CompileOptions::default()
@@ -3797,7 +3798,7 @@ pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &st
         }
         _ => None,
     };
-    Ok(Lowered { code: out.code, map })
+    Ok(Lowered { code: if target == Target::Dom && hydratable && (out.code.starts_with("export default function main(") || out.code.contains("\nexport default function main(")) { out.code + &crate::link::hydrates(module_name) } else { out.code }, map })
 }
 
 /// MO-11f, MO-11j: an equation bound from a declared factory's call is a component (`Router = createRouter(…)`).

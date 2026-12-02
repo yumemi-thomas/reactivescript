@@ -94,7 +94,7 @@ _P$2.prototype = Object.prototype;
 var _d$5 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -140,7 +140,7 @@ _P$3.prototype = Object.prototype;
 var _d$7 = {
 	get() {
 		const v$render = this[_m$];
-		return !rt$eq(v$render(), undefined);
+		return v$render() !== undefined;
 	},
 	enumerable: true,
 	configurable: true
@@ -184,13 +184,12 @@ function _P$4(_p24, _p25, _p26, _p27, _p28, _p29, _p30, _p31, _p32, _p33) {
 }
 _P$4.prototype = Object.prototype;
 import __m0 from "./part.ssr.js";
-import { context as rt$context, effect as rt$effect, eq as rt$eq, inst as rt$inst, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, view as rt$view, word as rt$word } from "@reactivescript/runtime";
+import { context as rt$context, effect as rt$effect, inst as rt$inst, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, module as rt$module, omit as rt$omit, owner as rt$owner, provide as rt$provide, show as rt$show, snapshot as rt$snapshot, untrack as rt$untrack, useGet as rt$useGet, view as rt$view, word as rt$word } from "@reactivescript/runtime";
 import { fire as w$fire, give as w$give, setOptions as w$setOptions } from "./bridge.js";
 import { create as w$create, uniqueId as w$uniqueId, binder as w$binder, elementProps as w$elementProps } from "./bridge.js";
 import { apiOf as w$apiOf, classOf as w$classOf, styleOf as w$styleOf, viewOf as w$viewOf } from "./bridge.js";
 import { toggle as w$toggle, toggleGroup as w$toggleGroup } from "./core.js";
 export default function module(__app) {
-	const __B = __app.B;
 	const __o = rt$owner();
 	const __i0 = rt$module(__app, __m0, __m0);
 	const v$usePart = __i0["usePart"];
@@ -232,7 +231,7 @@ export default function module(__app) {
 				"value": v$value(),
 				"disabled": v$disabled(),
 				"focusableWhenDisabled": v$focusableWhenDisabled(),
-				"group": rt$eq(v$inside(), null) ? undefined : () => rt$lent(v$apiOf, "apiOf", "e", v$inside()),
+				"group": v$inside() === null ? undefined : () => rt$lent(v$apiOf, "apiOf", "e", v$inside()),
 				"controller": v$controller(),
 				"debug": v$debug()
 			}), undefined);
@@ -331,7 +330,7 @@ export default function module(__app) {
 			const v$user = rt$memo("user", (__prev) => v$props.ref, undefined);
 			const v$rest = rt$memo("rest", (__prev) => rt$omit(v$props, "value", "defaultValue", "onValueChange", "multiple", "deselectable", "disabled", "orientation", "loop", "controller", "debug", "render", "ref"), undefined);
 			const v$options = rt$memo("options", (__prev) => ({
-				"value": rt$eq(v$value(), undefined) ? undefined : [...v$value()],
+				"value": v$value() === undefined ? undefined : [...v$value()],
 				"defaultValue": v$defaultValue(),
 				"onValueChange": v$onValueChange(),
 				"multiple": v$multiple(),
@@ -383,5 +382,5 @@ export default function module(__app) {
 		"ToggleGroup": V$ToggleGroup
 	};
 }
-module.__rxFormat = 2;
+module.__rxFormat = 3;
 //# sourceMappingURL=toggle.ssr.js.map

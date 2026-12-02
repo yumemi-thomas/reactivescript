@@ -261,9 +261,10 @@ fn lower_one(r: &Value) -> String {
         let mut m = vec![];
         j.key(name);
         j.obj();
-        for (k, target, module_name) in [("universal", Target::Universal, renderer), ("dom", Target::Dom, "@solidjs/web"), ("ssr", Target::Ssr, "@solidjs/web")] {
+        // spa: dom for a client-only build (08 CN-3d), lowered without hydration
+        for (k, target, hydratable, module_name) in [("universal", Target::Universal, false, renderer), ("dom", Target::Dom, true, "@solidjs/web"), ("ssr", Target::Ssr, true, "@solidjs/web"), ("spa", Target::Dom, false, "@solidjs/web")] {
             j.key(k);
-            match lower_view(module, name, target, module_name, rx, &out.lines[name]) {
+            match lower_view(module, name, target, hydratable, module_name, rx, &out.lines[name]) {
                 Ok(l) => {
                     if let Some(map) = l.map {
                         m.push((k, map));
@@ -449,7 +450,7 @@ fn main() {
             for (name, module) in &out.files {
                 let path = &out.paths[name];
                 let text = read_disk(path).unwrap_or_default();
-                let l = lower_view(module, name, target, &module_name, Some((path, &text)), &out.lines[name]).unwrap_or_else(|e| {
+                let l = lower_view(module, name, target, !spa, &module_name, Some((path, &text)), &out.lines[name]).unwrap_or_else(|e| {
                     eprintln!("{path}: {e}");
                     std::process::exit(1);
                 });

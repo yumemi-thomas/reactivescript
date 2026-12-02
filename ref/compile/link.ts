@@ -3,7 +3,8 @@
 //   - a helper is the module's import of it by name, `rt$name` (`import { source as rt$source } from
 //     "@reactivescript/runtime"`; a component written as a tag, `Rt$Portal`): a bundler keeps what some module names,
 //     and the runtime is no longer one table every module is handed
-//   - the app is `__app`, handed to `main` and to a dependency's factory; `__app.B` is its prelude
+//   - the app is `__app`, handed to `main` and to a dependency's factory; `rt$prelude(__app)` is its prelude, asked only
+//     by a module that reads it
 //   - a helper that reads the app's own state (`APP_TAKING`) is given it first: `rt$action(__app, gen)`
 // Handler rows of the scenario harness (`dynamic`) are run by `new Function("__rt", "__app", "__B", …)` with the
 // runtime module's namespace as `__rt`: they keep `__rt.name`, with the app given the same way.
@@ -11,12 +12,12 @@
 import { parseSync } from "rolldown/utils";
 
 /** The helpers that take the app first: what each reads of it is said where it is defined (rt-web.ts, rt-server.ts). */
-export const APP_TAKING = new Set(["action", "api", "awaited", "dget", "dset", "effect", "errorClass", "hoisted", "inferred", "jsClass", "jsError", "key", "lookup", "module", "now", "refresh", "reg", "serverCall", "serverRef", "serverWrap", "word"]);
+export const APP_TAKING = new Set(["action", "api", "awaited", "dget", "dset", "effect", "errorClass", "hoisted", "inferred", "jsClass", "jsError", "key", "lookup", "module", "now", "prelude", "refresh", "reg", "serverCall", "serverRef", "serverWrap", "word"]);
 /** The runtime's components a view names as a tag: an import whose name begins with a capital, as JSX takes a component. */
 const TAGS = new Set(["Portal", "TypedErrored"]);
 export const RUNTIME = "@reactivescript/runtime";
 /** The stamp on a dependency's factory (ref/compile/format.ts). */
-export const STAMP = "module.__rxFormat = 2;";
+export const STAMP = "module.__rxFormat = 3;";
 export const local = (name: string) => `${TAGS.has(name) ? "Rt" : "rt"}$${name}`;
 
 /** `code` with the runtime reached as above; `names`: the helpers it imports (sorted), for the module's import line. */

@@ -496,6 +496,9 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
   return app;
 }
 export type ServerApp = ReturnType<typeof makeApp>;
+/** The app's prelude (11 CP-4b, 2026-12-02: a module that reads it asks for it, `rt$prelude(__app)`; rt-web.ts makes it
+ *  then, so a browser program that reads none ships none of it). */
+export const prelude = (app: ServerApp): Record<string, any> => app.B;
 
 /** MO-8: a class a `.d.rx` declares — a failure the server sends as it is (SV-5). */
 function $jsError(app: ServerApp, name: string) { if (app.jsErrors.has(name)) return app.jsErrors.get(name); const C = (app.opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name, `${name}#${app.classSeq++}`); app.declared.push(C); app.jsErrors.set(name, C); return C; }

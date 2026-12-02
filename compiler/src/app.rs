@@ -235,7 +235,7 @@ pub fn app_full(entry: &str, target: Target, module_name: &str, spa: bool, libra
         for (name, module) in &out.files {
             let path = &out.paths[name];
             let text = read_disk(path).unwrap_or_default();
-            let l = match lower_view(module, path, target, module_name, Some((path, &text)), &out.lines[name]) {
+            let l = match lower_view(module, path, target, !spa, module_name, Some((path, &text)), &out.lines[name]) {
                 Ok(l) => l,
                 Err(e) => return error(&mut j, e),
             };

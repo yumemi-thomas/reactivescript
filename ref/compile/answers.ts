@@ -43,10 +43,13 @@ export function dropped(w: object, keys: unknown[], fixed: boolean, functional: 
 }
 type Writer = { set: (v: unknown) => void; path: (keys: (string | number)[], v: unknown) => void; guess: (v: unknown, keys?: (string | number)[]) => void };
 /** A source's writer, its writes judged by the run that makes them (`path`'s third argument: its keys are written out). */
+/** `dropped`, once a program has made an action (`runs`): a write made where no action's run is current always lands
+ *  (`dropped` says false with no run current), so a program with no action ships no judge (11 CP-4b, 2026-12-02). */
+let judge: typeof dropped | undefined;
 export function gate<W extends Writer>(w: W): W {
   const g = { ...w } as W & { path: (keys: (string | number)[], v: unknown, fixed?: boolean) => void };
-  g.set = (v: unknown) => { if (!dropped(g, [], true, typeof v === "function")) w.set(v); };
-  g.path = (keys: (string | number)[], v: unknown, fixed?: boolean) => { if (!dropped(g, keys, !!fixed, typeof v === "function")) w.path(keys, v); };
+  g.set = (v: unknown) => { if (!judge?.(g, [], true, typeof v === "function")) w.set(v); };
+  g.path = (keys: (string | number)[], v: unknown, fixed?: boolean) => { if (!judge?.(g, keys, !!fixed, typeof v === "function")) w.path(keys, v); };
   return g;
 }
 
@@ -72,6 +75,7 @@ export function applyRuns(): (vals: unknown[]) => void {
 /** An action's generator, each step of each run marked as that run's — under the run that called it, if one did. `k`: the
  *  action's key (one per declared action made; one per closure made, for a handler that is an action). */
 export function runs<A extends unknown[]>(gen: (...a: A) => Generator<unknown, unknown, unknown>, k: Key = newKey()): (...a: A) => Generator<unknown, unknown, unknown> {
+  judge = dropped;
   return function* (...a: A) {
     const me: Run = { k, n: ++k.latest, up: current, after: false }, it = gen(...a);
     let input: unknown, failed = false, step: IteratorResult<unknown, unknown> | undefined;

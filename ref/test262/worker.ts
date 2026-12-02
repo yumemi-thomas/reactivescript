@@ -64,10 +64,10 @@ if (lane === "ref") {
   const require = createRequire(import.meta.url);
   const { GlobalRegistrator } = require(require.resolve("@happy-dom/global-registrator", { paths: [new URL("../../bench/.out/ws/", import.meta.url).pathname] }));
   GlobalRegistrator.register();
-  const { createApp, flush } = await import("../compile/rt-web.ts");
+  const { createApp, flush, prelude } = await import("../compile/rt-web.ts");
   run = async (c) => {
     const root = document.createElement("div"); document.body.appendChild(root);
-    const app = createApp({ root } as any) as any; const seen: unknown[] = []; app.B.str = (x: unknown) => { seen.push(x); return "ok"; };
+    const app = createApp({ root } as any) as any; const seen: unknown[] = []; prelude(app).str = (x: unknown) => { seen.push(x); return "ok"; };
     try { const main = (await import(pathToFileURL(c.entry!).href)).default; const dispose = app.mount(main(app)); flush(); await tick(); flush(); try { dispose?.(); } catch {} root.remove(); return { "crate-dom": caught(seen) }; }
     catch (e) { return { "crate-dom": caught(seen, e) }; }
   };
