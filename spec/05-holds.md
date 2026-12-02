@@ -596,6 +596,21 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   now states F-3 and what still holds. Changed on the user's decision of
   2026-11-26: F-3 is Solid's deliberate rule, not a bug, so the language
   follows it (a Solid bug would have stayed a DV with a memo).
+- **DV-34 (a store kept in another source is the store) — Solid's by
+  design, 2026-12-02.** A hand-written Solid program that keeps one store
+  per source and puts a store into another's value shares the object: a
+  later write of the first changes what the second holds (S-alias-1: the
+  oracle's frames keep every history entry equal to the list). The language
+  keeps what was written (02 W-1a, 06 ST-2a: a held root moves before its
+  next root write). Not a Solid bug, and not to be filed.
+- **DV-33 (a root write handed another store's proxy) — a Solid bug, open,
+  2026-12-02** (`ref/oracle/repros/dv33-root-write-another-store.mjs`, plain
+  Solid, the browser build). `setB(() => a)` where `a` is a store written
+  whole since it was made takes `a`'s object as it was made: `b` shows
+  `[1,2]`, not `[1,2,3]`; one level down (`setC(() => [a])`) and `snapshot(a)`
+  are right; the server build is right. The runtime writes the root read
+  through the proxy (`rootOf` in `rootSet`). Found while fixing re-check 15's
+  F-C (`items := past[1]`). For the user to file.
 - **DV-32 (an action's older answer, landing last, is dropped) — the
   language's on purpose, 2026-12-02** (06 AC-1l). Solid's `action()` lands
   each run's writes as its awaits settle, whatever order the runs started

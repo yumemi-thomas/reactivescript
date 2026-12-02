@@ -1,22 +1,27 @@
 # Status
 
-## Where it stands (2026-12-02, after round D1)
+## Where it stands (2026-12-03, after round E)
 
-**The last re-checks did not pass.** Re-checks 12, 13 and 14 each failed C1 (sound on ordinary code) and C2 (no
-correct code refused without a fix that pastes): every round found two or three new ordinary items, each on the
-rule the round before had added. Each was fixed in the round after it (C1 and C2 of r13, the final round's F1–F7
-for r14), and no re-check has run since. What is below *History* (re-check 11's "pass" on C1–C3) is history, not the
+**The last re-checks did not pass.** Re-checks 12 to 15 each failed C1 (sound on ordinary code) and C2 (no correct
+code refused without a fix that pastes): every round found two or three new ordinary items. Each was fixed in the round
+after it (C1 and C2 of r13, the final round's F1–F7 for r14, round E's F-A/F-B/F-C and five messages for r15), and no
+re-check has run since. Re-check 15's F-C (an undo history kept the live list) was no regression: it was there since
+the first compiled form. What is below *History* (re-check 11's "pass" on C1–C3) is history, not the
 current state.
 
 **What holds now, by measurement on this tree:**
 
 - *The core* — sources, equations, `:=`, regions, keyed lists — has had no finding since re-check 8, and every app of
   every round ran correctly once it was accepted.
-- *Async writes* (06 AC-1l, AC-1m): the run that started last writes, among the runs of one family (one declared
-  action, or every handler that is an action). Round D1 judged the restriction with probes first: nine ordinary
-  shapes still ended on the older click's answer in both builds. They are refused now, with what to write
-  (`TWO_ASYNC_WRITERS`, `AWAIT_THEN_CALL`); census 0 newly refused. Left: a function given to two components, each
-  calling it after an `await` in an action of its own.
+- *Async writes* (06 AC-1l, AC-1m, AC-1n): the run that started last writes, among the runs of one family (one declared
+  action, or every handler that is an action) — and, since round E, against any writer that started later (a clear
+  button, a reset action that does not await: AC-1l (c)). Shapes no run orders are refused with what to write
+  (`TWO_ASYNC_WRITERS` printing the one action whole, `AWAIT_THEN_CALL`, and `LATE_CALLBACK_WRITE` for a `.then` or a
+  library callback written from a handler, printing the awaited form); census 0 newly refused.
+- *Kept values* (02 W-1a, 06 ST-2a): a source's list kept in a history, a local or an action's argument is the list as
+  it was; the runtime moves a source whose root is held before its next root write (`ref/aliasing.ts`: 66 generated
+  shapes, every compiled runner the interpreter's frames). A path write still reaches every holder, as ST-2 says, and
+  `ALIASED_STATE` advises it.
 - *The platform* (10 SV-7f, 12 SF-5d): `@reactivescript/std/platform` gives `window`, `document`, `fetch`, `URL`,
   `Map`, … by their own names; UNBOUND prints the import. rx-remaining's 30 everyday handler lines: 19 UNBOUND → 0, all
   30 accepted with the printed import. The browser's own objects are `client` values, read in handlers, actions and
@@ -34,7 +39,7 @@ loops JavaScript makes caught at run time (`EFFECT_LOOP`), not compile time. **I
 toolchain (npm's 0.3.1 is three weeks old, by decision), and server rendering needs the pinned Solid.
 
 **Known limits:** [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md); its last two
-sections (*re-check 14 and the final round*, *round D1*) are what is open now.
+sections (*re-check 14 and the final round*, *round D1*, *round E*) are what is open now.
 
 ## History
 

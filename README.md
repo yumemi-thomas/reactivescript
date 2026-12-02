@@ -45,9 +45,12 @@ the declaration says:
   draft declares each context the package makes with no default (`export
   context router`, `export context queryClient`) but says of no hook that
   it reads one, so a router's hook outside its router, or a TanStack Query
-  hook outside `QueryClientProvider`, compiles; Solid's development build
-  stops it at run time, and rx-tsc's note names the hooks the draft saw read
-  a context. The repository ships no library's words (only Solid's own,
+  hook outside `QueryClientProvider`, compiles. What happens at run time is
+  the library's, and nothing of Solid's is counted on to stop it: TanStack's
+  `useMutation` outside its provider does nothing, in both builds, with no
+  message (re-check 15). rx-tsc's note names the hooks the draft saw read a
+  context; `extend fn useMutation uses(queryClient)` in the app's
+  `rx-types/` makes the checkers refuse it. The repository ships no library's words (only Solid's own,
   `@rx-types/solid-js`): a library's words are yours, and later its
   maintainer's.
 - **With the words:** those checks cost the words that ask for them, written

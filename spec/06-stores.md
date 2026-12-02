@@ -117,6 +117,24 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   names notifies readers through either (S-region-3 instant 6).
 - **ST-2a (Writes).** `x := v` replaces the root; E-6 per-path equality
   applies (an equal-by-paths value is a no-op and keeps the old identity).
+  *What held the old root keeps it (2026-12-02, re-check 15's F-C).* A
+  source is one Solid store for its life and a root write is written into
+  that store's root in place, so a history that kept the list (`past := p
+  => [...p, items]`, a local `let before = items`, an action's argument) saw
+  every later root write, and the guide's undo put back nothing, in both
+  builds, since the first compiled form (bisected: c85e3c6f, 2026-10-27,
+  the oldest that parses the program). Now a store whose root is held
+  elsewhere (`ref/compile/leaves.ts`, `held`: marked where a written value, a
+  local the compiler sees may hold it, `__rt.hold`, or an action's argument
+  holds it) moves to a fresh store before its next root write — a shallow
+  copy of the root, whose rows are the same rows (Solid keeps a row's proxy
+  across stores), so a path write below still reaches every holder (ST-2,
+  S-region-3) and a keyed write updates a kept row where it is (ST-4a, as the
+  interpreter's reconcile). A source written another source's list whole
+  (`saved := form`) holds its items, not the list (the interpreter copies the
+  root there now, as the store does: S-alias-2). S-alias-1, `ref/aliasing.ts`
+  (54 generated programs, the interpreter's frames, every compiled runner),
+  `compiler/test/aliasing.mjs`.
   `x.a.b := v` mutates in place and notifies `(x.a, b)`; readers of `x`
   alone are not notified. Several path writes in one imperative run are one
   change (W-3).
@@ -699,6 +717,42 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   inline `action { … }` is a run of its own each time (no two of one). Solid's
   own `action` lands each run's writes as they come (DV-32). S-action-7,
   S-action-8, S-action-9, `compiler/test/races.mjs`.
+  *(c) A later writer of any family (2026-12-02, re-check 15's F-B).* A
+  write a run makes after its `await` is also dropped when a writer that
+  started after the run has written an overlapping place, whatever it is: a
+  run of another action, a handler that does not await (a "clear" button), a
+  declared action that does not (a reset), an effect's apply. A write no run
+  makes starts where it is made; a run's starts where the run did; what an
+  `onFlush`/`onSettled` callback a run registered writes is the run's own
+  (never a later writer against it). Taken over a refusal: a slow load and a
+  clear that does not await is the commonest UI pattern there is, and the
+  guide's rule zero already says the run that started last writes — before,
+  (a) and (b) counted only runs of the run's own family, so the older answer
+  overwrote the clear in both builds (r15 p05, p06). Functional writes still
+  land, and are counted as later writers. *Lowering:* the runtime stamps each
+  run's start and each write's writer (`ref/compile/answers.ts`, `lastBy`); the
+  interpreter the same (`Interp.lastBy`). S-action-11, `compiler/test/races.mjs`
+  (clear-after-load, action-reset, reset-then-load).
+- **AC-1n (A callback a handler hands out writes nothing plainly) — taken
+  2026-12-02 (re-check 15's F-A; a restriction, the user's ruling).** A
+  closure a handler or an action gives to what calls it later — a promise's
+  `.then`/`.catch`/`.finally`, a JS fn's parameter or option field declared
+  `handler` — that writes a source plainly is `LATE_CALLBACK_WRITE`: the
+  handler awaits nothing, so it is no action (AC-1b), the callback is no
+  run, and of two clicks the older answer showed (r15 p03, p41). The message
+  prints the awaited form from the program's text — `try { let r = await
+  load(…); shown := r } catch (e) { }` in place of the `.then` chain (a
+  `.catch`'s body becomes the `catch`), and for a library's callback `let v:
+  T = await new Promise((res) => after(…, res))` (T the row's type of the
+  callback's parameter; `Promise` from `@reactivescript/std/platform`) — and
+  the functional write for a callback called many times (a listener). *Not
+  taken: ordering the callback with the run that made it* — sound for a
+  promise's callback (called once), not for a library's (a listener created
+  by a click would have every later call dropped once any later writer wrote
+  its place). Of a `handler` callback only a write of what it is called with
+  is refused (a listener that writes a constant answers nothing). Not this: a
+  functional write, a guess, a `listener(…)` parameter, a timer, a callback an
+  effect's apply hands out (round A's rule). `compiler/test/callbacks.mjs`.
 - **AC-1m (One family writes after an `await`) — taken 2026-12-02 (round D1,
   a restriction, not an inference).** AC-1l orders the runs of one family: a
   declared action's, or every handler that is an action (F1). Judged with

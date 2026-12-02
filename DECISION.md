@@ -3222,3 +3222,74 @@ from e0161287, rebased onto round D2 (ffd90c8f), with D2's two message items fol
 | review apps: r12's 12, r13's 16, r14's 40 probes and 8 apps, r7–r11's 49 (125, copied without node_modules, drafts written first, this tree's runtime), both builds | 250 verdicts, crate and ref alike in each. Against ffd90c8f's checker, 2 verdicts change, both meant: e02 gains IMPORT_ROW_MISMATCH (refused before too, REF_PART_CALLED), s06 (two actions on one panel, A1) is TWO_ASYNC_WRITERS. Frames against re-check 14's base runs: the same but timing (e06's debounce), pixels (d08), F5 (c05-books silent), D2's words (a02) and round C1's b13 (refused at e0161287 too); this round changed no runtime and no lowering of an existing form |
 | bench `--check --strict` (with bench/size.mjs) | 48/48, 198/198, 310/310, 268/270 (the two documented), 14/14, 403 hand-written words: as bench/scorecard.json; size pairs within their margins (latest 9,465 of 9,728, guess 14,979 of 15,360) |
 | `scripts/ci`, uncached (`RX_CORES=7`, the plugin fork), after the rebase onto ffd90c8f | run 2: 3 failed (structure, told, words-dev) — told and words-dev on drafts my app runs wrote before the words module was rebuilt (no context declared), and structure's self-test held names.rs's old record; drafts removed, the record moved. Run 3: **72 passed, 2 failed** — `tools` (the lock test's 2 s idle, under load; passed in runs 1 and 2) and `generated` (the new refusal not yet listed with its reason: MO-8l's invariant, bench/generated.mjs); both rerun green (`--only tools,generated`: 10 passed, `generated: 10853 … 0 newly refused with no reason`) |
+
+## Re-check 15's findings: kept values, later writers, callbacks, and the messages that did not paste (round E, 2026-12-02)
+
+Re-check 15 (`rx-review-final.noindex/RECHECK-15.md`, at 123ae8cd) failed C1 three ways (F-C, F-A, F-B) and C2 with B2 =
+4 of 8. This round fixes each, by the user's brief.
+
+### Decided, and why
+
+- **F-C, a history that kept the live list, was no regression.** Bisected by S-alias-1 run compiled: it fails at
+  123ae8cd, e0161287, 3c1ebd0f (the zero-byte runtime), 5c259e78, c373472e, bfc54b3d, 70199eea, cdb2e143 and
+  c85e3c6f (2026-10-27, the oldest commit that parses the program; Solid at today's pin). A source is one Solid store
+  for its life and a root write is written into that store's root in place, so what held the root saw every later root
+  write. *Taken:* a store whose root is held elsewhere moves to a fresh store before its next root write — a shallow
+  copy of the root, whose rows keep their proxies (Solid keeps a row's proxy across stores, measured), so a path write
+  below still reaches every holder and a keyed write updates a kept row in place, as the interpreter's reconcile does.
+  "Held" is marked where a written value holds the store (`leaves`), where a local the compiler sees may hold it
+  (`__rt.hold`, both emitters, `let` only), and at an action's argument. *Not taken:* copying at every keep (it would
+  undo ST-2's sharing, which S-region-3 instant 6 holds as the language's), Solid's `snapshot` at the keep (its raw is
+  the object later writes change, measured), and a new store at every root write (every reader of the root would run
+  again). *What the interpreter changed:* a list or record source written another's list holds its items, not the list
+  (`saved := form`), as the store does — they agreed before only while the two were equal by paths. *Found on the way:*
+  DV-33, Solid's root write handed another store's proxy takes that store's object as it was made (browser build; the
+  runtime reads the root through the proxy; a store's own root written back is a no-op, E-6). `ALIASED_STATE` now
+  fires for an updater (`trail := t => [...t, pos]`) and for a whole `saved := items` with a write below an item.
+- **Why C4 and the census did not catch it, and what would have:** the runners compare compiled against the
+  interpreter scenario by scenario, and no scenario kept a source's value and then wrote the source. `ref/aliasing.ts`
+  generates that family (four value shapes × three ways to keep × six ways to write, 66 programs), takes the
+  interpreter's frames, and runs each compiled by ref and by the crate, production and development (CI step
+  `aliasing`). On 123ae8cd's ref it passes 17 of 54 (the first form); here 66 of 66. It found two of this round's own
+  mistakes before any review: the keyed write, and the undo after a path write (r12's p53b), which the rerun of r12
+  showed too.
+- **F-B, a later write that does not await: ordered** (06 AC-1l (c)), as the user ruled (it must work). A run's write
+  after its `await` is dropped once a writer that started after the run has written an overlapping place, whatever it
+  is: another family's run, a handler that does not await, a reset action, an effect's apply. What an `onFlush` or
+  `onSettled` callback a run registered writes is the run's (S-ai2-settings and S-infer-2 showed it must be). Measured:
+  r15's p05 and p06 end on `cleared` in both builds; p36 (two components' actions, a known limit of round D1) now ends
+  on the last click too.
+- **F-A, a write in a callback a handler hands out: refused** (06 AC-1n, `LATE_CALLBACK_WRITE`), the user's preference.
+  Ordering the callback with the run that made it is sound for a promise's callback (called once) and not for a
+  library's (a listener would have every later call dropped once a reset wrote its place). The message prints the
+  awaited form from the program's text: `try { let r = await load(…); shown := r } catch (e) { }` for a `.then` chain
+  (a `.catch` body becomes the `catch`), and `let v: T = await new Promise((res) => after(…, res))` for a library's
+  callback (T the row's type; `Promise` from std), with the functional write for a listener. Of a `handler` callback
+  only a write of what it is called with is refused: the bench's listener-cleanup variant (a constant) showed a
+  listener must not be.
+- **C2 messages.** An `extend` row's text is carried to the checkers, and every message that adds a word to a row that
+  exists prints the row merged (`handler` at a parameter or field, `reads`, `pure`, `instantiates`, `nests(…)`):
+  c02's `extend fn useMutation(options: { onSuccess: handler; onError: handler })`. `document.title = …` prints the
+  helper's `.d.ts` line, and a template value whole (it was cut at its first `}`). UNHANDLED_FAILURE prints the
+  boundary around the reader where it is a hole of the view (`{errored fallback(e) { <span>{e.message}</span> } {
+  {book.title} }}`: a `<span>`, which fits inside a `<p>`). A server fn over an `export server fn` row prints `export
+  server reads fn listAll`, in that row's file. TWO_ASYNC_WRITERS prints the one action whole where the two differ only
+  in literals, and each call. The README no longer says Solid's development build stops a hook outside its provider.
+
+### Measured
+
+| what | result |
+| --- | --- |
+| scenarios | S-alias-1, S-alias-2, S-action-11 new; interpreter, ref compiled and crate (dev, prod) 301/301; oracle: DV-34 (S-alias-1) and DV-32 (S-action-11) recorded |
+| `ref/aliasing.ts` | 66 programs, every compiled runner the interpreter's frames; 123ae8cd: 17 of 54 |
+| `compiler/test/aliasing.mjs` (Chromium, both builds) | 22 passed: the guide's undo, a history, a keyed undo, a local, an action's argument, and `ALIASED_STATE`'s copy pasted |
+| `compiler/test/races.mjs` | 91 passed (clear-after-load, action-reset, reset-then-load new) |
+| `compiler/test/callbacks.mjs` | 28 passed: p03, `.then(…).catch(…)`, p41 and two actions refused alike, each printed form pasted, accepted, rx-tsc clean, the last click in both builds |
+| told, habits | told's c15 cases (merged row, hole wrap, `server reads`) and habits' h15 template + rx-tsc pass |
+| `ref/census.ts`, 123ae8cd → this tree (1,901 programs, scenarios and examples) | newly refused 0, newly accepted 0, other changes 0, 3 added |
+| bench `--check --strict` | exit 0: as bench/scorecard.json or better, the two R7 reds; sizes re-recorded, `guess` and `lend` margins +128 B (the root move and rule (c)) |
+| r15's 45 probes, both builds | verdicts the same but p03, p41 (`LATE_CALLBACK_WRITE`); p05, p06, p36 end on the last writer; p42, p44 keep the history |
+| r15's 8 apps (final sources), checkers + rx-tsc + both builds | all accepted, rx-tsc clean; frames as r15's but c04 (undo restores the shapes now) |
+| r7–r11's 49, r12/r13/r14 probes and apps, d2fix (226 programs) | rx-tsc verdicts 189/189 the same as r15's; frames the same but the date (r15 ran on Dec 2), d08's pixels, e06's debounce timing, and the concrete UNHANDLED_FAILURE message (r12 p03, r13 q43, b01, b01v) |
+| `scripts/ci`, uncached (`RX_CORES=14`, the plugin fork), run 1 | 65 passed, 12 failed: `structure` (check.rs, emit.rs, overlay.rs past their margins, and nests → check sideways: the round's free helpers moved to `compiler/src/hints.rs`, layer 7), `ref-ssr`, `ref-ssr-dev` and `test262` (rt-server.ts has its own `hold`: the import renamed), `corpus` and `pasted` (their appliers did not know the merged row: `extend-replace`; the guide's before fences renumbered for LATE_CALLBACK_WRITE's), `told` and `async-writers` (their regexes held the old messages), `loops` ctl-burst and `words-dev` handler-false-in-a-handler (a library callback given in a handler, written plainly: now `LATE_CALLBACK_WRITE`, B1 — the tests write it functionally, as printed; the printed updater reads its own argument where the value reads the target, `k := cur => cur + v`), `proposals` (its six setups run the server runtime: the same `hold`), `srcmap` (as run 2) |
+| `scripts/ci`, uncached, run 2 | 76 passed, 1 failed: `srcmap` (identifiers off their column 92,163 → 92,403, the new scenarios' and `hold`'s: recorded, not attributed one by one) |

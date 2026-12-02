@@ -44,7 +44,12 @@ each have a button, two buttons written apart, a row component's button: when a 
 what an older click writes there afterwards is dropped, so the panel shows the last click (re-check 14). A later run of
 the *same* handler drops the older one's writes to the places every run writes as soon as it starts, even if it writes
 nothing (the box cleared); another handler's run drops them once it has written them. A component's own source is its
-own: a click in one instance never drops another instance's write to its state. Two declared actions are two actions:
+own: a click in one instance never drops another instance's write to its state. A later write that does not await
+counts too: a "clear" button, a reset action, an effect's apply — once it has written a place, an older run's later
+write there is dropped, so a slow load never overwrites the clear that came after it (re-check 15, AC-1l (c)). And a
+write made in a callback the handler hands out — `load(q).then(r => { shown := r })`, a library's `handler` callback —
+is refused (`LATE_CALLBACK_WRITE`, AC-1n): no run orders it, so the message prints the awaited form, `let r = await
+load(q); shown := r`, where the last click writes. Two declared actions are two actions:
 a run of `showTeam` does not drop a run of `showUser`, so two buttons that fill one panel call one action — and since
 2026-12-02 the checkers say so: a source written after an `await` by two actions, or by an action and a handler, is
 `TWO_ASYNC_WRITERS`, and a handler that awaits and writes nothing itself (so is no action, and is numbered by nothing)

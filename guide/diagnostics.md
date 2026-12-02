@@ -651,7 +651,8 @@ AC-1l numbers the runs of one action together, and every handler that is an acti
 an action and a handler) are two families, and nothing orders one's runs against the other's. So when each writes the
 same source after an `await` — a plain write of the whole source or of a path of written-out keys — a click on one
 before the other answers can leave the older answer. Write it from one action, called from each place with what tells
-them apart (AC-1m). A functional write (`log := v => [...v, r]`: every run's lands) and a path the run's own values
+them apart (AC-1m); where the two are actions whose bodies differ only in literals, the message prints that action
+whole, and each call. A functional write (`log := v => [...v, r]`: every run's lands) and a path the run's own values
 choose (`rows[i].t := r`) are not ordered by AC-1l, and stay accepted.
 
 ```rx before
@@ -679,6 +680,42 @@ export default component App() {
   action loadShown(which: string) { try { let r = await load(which); shown := r } catch (e) { } }
   <button onClick={() => loadShown("a")}>a</button>
   <button onClick={() => loadShown("b")}>b</button>
+  <p>{shown}</p>
+}
+```
+
+### LATE_CALLBACK_WRITE
+
+A closure a handler or an action gives to what calls it later — a promise's `.then`, `.catch` or `.finally`, a JS
+function's parameter (or option field) declared `handler` — writes a source when the call comes back, in the order the
+calls come back. The handler that made it awaits nothing, so it is no action (AC-1b), and no run orders the write: of
+two clicks, the older answer can show (AC-1n). Await it in the handler instead, where the run that started last writes
+(AC-1l) — the message prints the statement to write, from the program's own text. A library callback is awaited as a
+promise whose `res` is the callback (`new Promise((res) => after(…, res))`, with `Promise` from
+`@reactivescript/std/platform`); where the library calls it many times (a listener), write it functionally, `x := _ =>
+v`: every call's write lands. A functional write, a guess, a listener (`listener(…)`) and a callback an effect's apply
+hands out are not this; of a `handler` callback, only a write of what it is called with is.
+
+```rx before
+-- module: ./api.d.rx
+export fn load(which: string): Promise<string>
+-- main
+import { load } from "./api"
+export default component App() {
+  source shown := ""
+  <button onClick={() => { load("a").then(r => { shown := r }) }}>a</button>
+  <p>{shown}</p>
+}
+```
+
+```rx after
+-- module: ./api.d.rx
+export fn load(which: string): Promise<string>
+-- main
+import { load } from "./api"
+export default component App() {
+  source shown := ""
+  <button onClick={() => { try { let r = await load("a"); shown := r } catch (e) { } }}>a</button>
   <p>{shown}</p>
 }
 ```
@@ -3392,8 +3429,11 @@ it imports from JavaScript are rows `rx-verify --record host.d.rx` records, agai
 ### ALIASED_STATE
 
 Advice, not an error. A source's list or record (or a path of one) is written by itself into a list or a record another
-source holds, and a path below it is written too. The two sources then hold one object: the path write changes what
-the second holds as well, so an undo stack that puts the old list back puts back the changed one (spec/02 W-1a).
+source holds — written whole, or answered by an updater (`history := h => [...h, items]`) — and a path below it is
+written too. The two sources then hold one object: the path write changes what the second holds as well, so an undo
+stack that puts the old list back puts back the changed one (spec/02 W-1a, 06 ST-2). A whole write of the list leaves
+the history as it was (re-check 15: the runtime moves a source whose root is held before its next root write); a
+source written another's list whole (`saved := items`) holds its items, so only a write below an item is advised there.
 
 ```rx advice
 export default component App() {

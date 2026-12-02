@@ -2515,7 +2515,7 @@ section checks them where they matter, counts them, and moves the common ones in
   refusal and loses the unguarded `data` one (its word is now the app's); e02 keeps a refusal and loses
   `IMPORT_ROW_MISMATCH` (`import pure` over the draft's `instantiates` row is a claim the rule takes, MO-8b). Census
   (2,087 programs, against e0161287): nothing newly refused or accepted. *Known limits:* R1 is open again for an app
-  that writes no words (a router or query hook outside its provider compiles; Solid's development build stops it);
+  that writes no words (a router or query hook outside its provider compiles; at run time what happens is the library's, and nothing of Solid's is counted on to stop it — TanStack's `useMutation` silently does nothing in both builds, re-check 15's r12 p13);
   `uses(queryClient)` restated by an app refuses that app's explicit-client call (a word for "unless this argument is
   given" would need a second library, MO-8r); the words a run verified are claimed until the app's own probe, or the
   maintainer's, holds them. The record below is kept as it was.

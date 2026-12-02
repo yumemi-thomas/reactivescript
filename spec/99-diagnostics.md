@@ -117,6 +117,7 @@ named.
 | `STALE_NEXT_READ`                 | S   | AC-1h | S-infer-8, S-action-1 (after an `await`, round C1) |
 | `AWAIT_THEN_CALL`                 | S   | AC-1m | S-action-10 (round D1) |
 | `TWO_ASYNC_WRITERS`               | S   | AC-1m | S-action-10 (round D1) |
+| `LATE_CALLBACK_WRITE`             | S   | AC-1n | `compiler/test/callbacks.mjs` (re-check 15) |
 | `ACTION_ANSWER_HELD`              | S   | AC-1i: an action that declares what it answers, with a word in its own statements that makes its change outlive the call | S-answer-1 |
 | `GUESS_ON_DEFERRED`          | S   | AC-3 / ST-5c (a deferred equation lags its truth, V-16) | S-guess-equation |
 | `GUESS_WHILE_LOADING`        | S   | AC-3a (Solid's `OPTIMISTIC_WRITE_WHILE_LOADING`, at compile time) | S-guess-equation, check.rs unit test |
@@ -221,7 +222,9 @@ held). Once per computation, on its line. S-posture-1,
 `guide/diagnostics.md`. The seventh and the eighth (2026-12-02, re-check
 12 and the cold start): `ALIASED_STATE` (02 W-1a) — a source's list or
 record, or a path of one, written by itself into a list or a record
-another source is written (`history := [...history, items]`), where the
+another source is written (`history := [...history, items]`, or answered by an updater, `history := h => [...h,
+items]`, re-check 15; written whole, `saved := items`, its items are kept and only a write below one of them is
+advised), where the
 first is also written along a path below what was kept (`items[0] := …`),
 which changes what the second holds (an undo that puts it back puts back
 the changed one) — on the write, with the copy to keep (`[...items]`; a
@@ -380,7 +383,7 @@ both checkers by `ref/anchors/run.ts` and `compiler/tests/positions.rs`):
 | the call | `IO_IN_REACTIVE`, `IO_IN_FN`, `ACTION_CALLED_IN_OWNED_SCOPE`, `ARGUMENT_COUNT`, `INSTANTIATION_NOT_BOUND`, `CLIENT_NOT_AWAITED`, `REF_PART_CALLED`, `REF_GIVEN_ACCESSOR`, `MUTATION_IN_PLACE`, `HOOK_CALLBACK`, `UNTIL_PREDICATE`, `SETTLED_CLEANUP_UNOWNED`, `DISPOSER_DROPPED`; R-io-3e's deferred hand-ons (a call that hands an action on); what the components given to a fn declared `renders(H)` let out (MO-11u: `UNHANDLED_FAILURE`, `CONTEXT_NOT_FOUND`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`, `CLIENT_QUESTION_UNHELD`, judged at the program from the module's signature, which carries the call's anchor in the run that made it) |
 | the argument | `SNAPSHOT_ARGUMENT` |
 | the expression | `AWAIT_IN_EXPRESSION`, `CATCH_NOT_ON_AWAIT`, `PRE_OF_NON_REACTIVE` (`pre f`), `SNAPSHOT_KEPT` (the `peek`), `ASYNC_WATERFALL` (the second `await`), `ASYNC_STORE_SETTER`, `DRAFT_WRITE_OUTSIDE_DRAFT` (the `draft(…) { … }`), `REACTIVE_WRITE_IN_OWNED_SCOPE` (the closure), `DRAFT_ESCAPES` (the read or write of the draft), `CONTEXT_NOT_FOUND` (the `use`, or the call of a fn that uses it) |
-| the statement | `WRITE_TO_NON_SOURCE`, `SERVER_WRITE`, `EFFECT_WRITES_OWN_SOURCE`, `EFFECT_RELAY_TEAR`, `GUESS_ON_DEFERRED`, `GUESS_OUTSIDE_HOLD`, `GUESS_AFTER_AWAIT` (the guess), `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET`, `REGION_ESCAPE` (the write that stores, or the closure passed), `SNAPSHOT_IN_EFFECT`; the write a run finding is about: `HELD_WRITE` (the first held write of the name), `STALE_WRITE_BACK`, `STALE_CAPTURE`, `STALE_NEXT_READ` (or the call of the action whose writes join the run); `TWO_ASYNC_WRITERS` (the second family's write, or its call of the helper that writes); `AWAIT_THEN_CALL` (the call after the `await`); `ACTION_ANSWER_HELD` (the `await`, `refresh`, `affects` or guess, or the call of the local closure that has it) |
+| the statement | `WRITE_TO_NON_SOURCE`, `SERVER_WRITE`, `EFFECT_WRITES_OWN_SOURCE`, `EFFECT_RELAY_TEAR`, `GUESS_ON_DEFERRED`, `GUESS_OUTSIDE_HOLD`, `GUESS_AFTER_AWAIT` (the guess), `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET`, `REGION_ESCAPE` (the write that stores, or the closure passed), `SNAPSHOT_IN_EFFECT`; the write a run finding is about: `HELD_WRITE` (the first held write of the name), `STALE_WRITE_BACK`, `STALE_CAPTURE`, `STALE_NEXT_READ` (or the call of the action whose writes join the run); `TWO_ASYNC_WRITERS` (the second family's write, or its call of the helper that writes); `AWAIT_THEN_CALL` (the call after the `await`); `LATE_CALLBACK_WRITE` (the written value in the callback); `ACTION_ANSWER_HELD` (the `await`, `refresh`, `affects` or guess, or the call of the local closure that has it) |
 | the declared name | `DUPLICATE_DECLARATION`, `SHADOWED_IMPORT`, `CYCLE`, `DUPLICATE_KEY`, `ROW_NARROWER_THAN_INFERRED`, `GENERIC_CONTEXT`, `SOURCE_CONTEXT`, `NOT_A_CONTEXT`, `SNAPSHOT_INITIALIZER`, `UNCAUGHT_ACTION_FAILURE` |
 | an import's name, or `fails` | `NOT_EXPORTED`, `IMPORT_ROW_MISMATCH` |
 | an import's path | `MODULE_NOT_FOUND`, `MODULE_CYCLE` (the string, with its quotes) |
