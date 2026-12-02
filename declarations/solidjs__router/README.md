@@ -12,8 +12,13 @@ rx-declare wrote them, read as drafted (`import pure` lowers them, MO-8b).
 
 With it, a hook of `@solidjs/router` in a component rendered outside `createRouter` is `CONTEXT_NOT_FOUND`, with no word
 written by the program (known limit R1, closed for this package).
+Since 2026-12-02 it also says that `createRouter` nests each route's `children` in its `component`
+(`nests(children in component)`, held by the probe's scene): a page under a layout route that wraps `{props.children}`
+in `errored` and `loading` is covered by those regions. Write the root layout as a layout route with no path,
+`{ component: Layout, children: [ … ] }`; the README's render-prop child, `<Router>{view (p) { … }}</Router>`, is not
+taken (spec/09 MO-11k).
 
-Not published to npm yet. Install it from this folder (`npm i -D <path to the repository>/declarations/solidjs__router`), or
+Not published to npm yet. Install the tarball `node scripts/pack-local.mjs` makes (README, *Install*), or this folder (`npm i -D <path to the repository>/declarations/solidjs__router`), or
 copy `index.d.rx` to the project's `rx-types/@solidjs/router.d.rx`. Written by `declarations/shared.mjs` from a draft;
 what rx-verify did not hold is not written (`declarations/shared-not-held.json`). `rx-tsc --rx-words` counts its
 words as held by rx-verify's record (MO-15b).

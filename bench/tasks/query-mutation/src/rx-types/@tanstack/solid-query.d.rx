@@ -3,15 +3,13 @@
 // @rx-types/tanstack__solid-query (09 MO-8y, MO-15c: the client's context, its provider and the hooks that read it where
 // they are called are said there, held by rx-verify's record) — the query's `data`, which waits for the first answer and
 // throws the query's error where it is read (09 MO-10m); and the two functions the app calls that do something (MO-10b):
-// each is called from a handler. The mutation's `onSuccess` is a handler: TanStack calls it when the mutation settles,
-// and neither the draft nor rx-verify's probe shows it (a field carries its word as a parameter does, and one with none is
-// a function the library may call while it computes: MO-10g, 2026-12-02). `useMutation` reads the client when it first
-// runs, not where it is called (rx-verify: with no provider the call neither throws nor warns), so no row says `uses` of
-// it. Every type is the package's own.
+// each is called from a handler. The mutation's `onSuccess` is a handler and `useMutation` reads the client: both are the
+// shared declaration's since 2026-12-02, held there (its probe mutates), and held here by this file's probe. Every type
+// is the package's own.
 // The provider's word is said again here (it is the shared declaration's too, and counted as held there): rx-verify,
 // run over this file, provides a context only through a row of the same file — the probe's own import of the package
 // is another instance of it under rx-verify's loader — so this row is how the hooks below are run (MO-15c).
 extend component QueryClientProvider provides(queryClient)
 extend fn useQuery: { data: pending fails(Error) }
 extend fn useQueryClient: { invalidateQueries: io }
-extend fn useMutation(options: { onSuccess: handler }): { mutate: io }
+extend fn useMutation: { mutate: io }

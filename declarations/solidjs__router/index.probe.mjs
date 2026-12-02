@@ -13,3 +13,6 @@ export const probes = {
   useAction: { args: () => [act] },
   useBeforeLeave: { args: () => [() => {}] },
 };
+// (2026-12-02) nests(children in component): a layout route's component, and a page under it, rendered at "/" — the
+// page renders inside the layout, as a program's pages under a layout that wraps them in `errored`/`loading`
+export const scene = (lib, h) => () => h.s.createComponent(lib.createRouter({ routes: [{ component: h.component("Layout", p => p.children), children: [{ path: "/", component: h.component("Page") }] }], history: memoryHistory() }), {});

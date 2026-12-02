@@ -497,6 +497,8 @@ struct Sym<'a> {
     through: bool,
     /// MO-11f: a component a JS factory made — the call's arguments and the scope they name from
     factory: Option<(&'a [Expr], EId)>,
+    /// the fn that made it, where the call names one (VIEW_FN_MISPLACED names it)
+    made_by: Option<String>,
     /// MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
     reader: bool,
     /// E-5a: an .rx import's `file#name`, whose changing the whole-program pass knows
@@ -613,6 +615,7 @@ impl<'a> Sym<'a> {
             wraps: None,
             through: false,
             factory: None,
+            made_by: None,
             reader: false,
             export_key: None,
             arity: None,
@@ -3317,6 +3320,16 @@ fn member_tag_lowercase(tag: &str) -> String {
 }
 /// N7-3 (2026-12-02): `<ctx.Provider>` where `ctx` is a value the component made — the one-line JS hand-back that works,
 /// under names nothing in scope has. `ref/src/check.ts` `memberTagLocal`.
+/// MO-11k (2026-12-02, the cold start's N4): `<Router>{view (p) { … }}</Router>` where `Router = createRouter(…)` — the
+/// component a JS factory made takes what the factory's declaration says, here a bare `Component`, so it takes no view
+/// lambda; where the factory nests its records (`nests(children in component)`), the layout is a record around the rest.
+fn view_made_by(tag: &str, f: &str, nests: Option<&(String, String)>) -> String {
+    format!(". <{tag}> is the component {f}(…) makes, and {f}'s declaration gives it no `children` function")
+        + &match nests {
+            Some((kids, inside)) => format!(": {f} nests a record's `{kids}` in its `{inside}` (`nests({kids} in {inside})`), so write the layout as a record around the others, `{{ {inside}: Layout, {kids}: [ … ] }}`, where Layout shows `{{props.children}}` (a router's root layout is a route with no path)"),
+            None => format!(": render it as `<{tag} />`, and put what the view would show around it or in the components it is given"),
+        }
+}
 fn member_tag_local(tag: &str, bound: &dyn Fn(&str) -> bool) -> String {
     let (head, m) = tag.split_once('.').unwrap_or((tag, ""));
     let mut cs = m.chars();
@@ -3671,6 +3684,8 @@ pub struct Checker<'a> {
     pure_props: HashMap<RId, HashSet<String>>,
     /// MO-11k: view lambdas in a render-prop position
     view_fns: IdSet,
+    /// MO-11k: why a view lambda has no host (a component a JS factory made)
+    view_notes: IdMap<String>,
     readers: Vec<ReaderRec<'a>>,
     /// R-11 (99, PROBE_BESIDE_HELD_READ): the equations, each a computation (name, expression, scope, line)
     eq_sites: Vec<(String, &'a Expr, EId, i64)>,
@@ -4206,6 +4221,7 @@ impl<'a> Checker<'a> {
             callback_props: HashMap::new(),
             pure_props: HashMap::new(),
             view_fns: Default::default(),
+            view_notes: Default::default(),
             readers: vec![],
             eq_sites: vec![],
             action_written: HashSet::new(),
@@ -5030,6 +5046,10 @@ impl<'a> Checker<'a> {
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
                             sym.factory = Some((args.as_slice(), env));
+                            sym.made_by = match &f.k {
+                                ExprKind::Id(n) => Some(n.clone()),
+                                _ => None,
+                            };
                         }
                     }
                     if let Some(sf) = unwrap_server(e) {
@@ -12466,7 +12486,7 @@ impl<'a> Checker<'a> {
                                 self.err(
                                     "WRITE_TO_NON_SOURCE",
                                     "MO-2",
-                                    format!("{} is a source of {}: a module boundary is a value boundary — write it through an action {} exports", target.name, imp, imp),
+                                    format!("{} is a source of {}, so it is no source here: a module boundary is a value boundary — write it through an action {} exports", target.name, imp, imp),
                                 );
                             }
                         }
@@ -13241,6 +13261,15 @@ impl<'a> Checker<'a> {
                                     self.expects_view(tag, Some(f));
                                 }
                             }
+                            // MO-11k: what to write instead of a view lambda given to a component a JS factory made
+                            if let Some(made_by) = self.syms[s.unwrap()].made_by.clone() {
+                                let nests = self.syms[s.unwrap()].nests.clone();
+                                for x in children.iter() {
+                                    if matches!(&x.kind, MarkupKind::Mview { prop: None, .. }) && !self.view_fns.contains(&x.id()) {
+                                        self.view_notes.insert(x.id(), view_made_by(tag, &made_by, nests.as_ref()));
+                                    }
+                                }
+                            }
                             if takes.is_empty() {
                                 self.markup(children, kenv, false);
                             } else {
@@ -13345,7 +13374,8 @@ impl<'a> Checker<'a> {
                 MarkupKind::Mview { params, decls, body, .. } => {
                     // MO-11k: a render prop's body, owned where the component calls it
                     if !self.view_fns.contains(&(m.id())) {
-                        self.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is the only child of a component that takes one: a JS component whose declaration types `children` as a function giving a View, or an .rx component that shows its `children`, typed so, as `<props.children … />` (a named one, `view cell (s) { … }`, its `cell`)".into());
+                        let note = self.view_notes.get(&m.id()).cloned().unwrap_or_default();
+                        self.err("VIEW_FN_MISPLACED", "MO-11k", format!("a `view (…) {{ … }}` is the only child of a component that takes one: a JS component whose declaration types `children` as a function giving a View, or an .rx component that shows its `children`, typed so, as `<props.children … />` (a named one, `view cell (s) {{ … }}`, its `cell`){note}"));
                         continue;
                     }
                     let r = self.region(Some(region), "for", false, None);

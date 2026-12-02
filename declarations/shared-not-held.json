@@ -1,19 +1,9 @@
 {
   "tanstack__solid-query": [
     {
-      "name": "useMutation",
-      "word": "uses(queryClient)",
-      "why": "rx-verify: with no provider it neither throws nor warns (a mismatch) \u2014 it is not a context read the program can be checked by"
-    },
-    {
       "name": "useQueries",
       "word": "uses(queryClient)",
       "why": "rx-verify: with no provider it neither throws nor warns (a mismatch)"
-    },
-    {
-      "name": "useMutation",
-      "word": "handler(options.onSuccess)",
-      "why": "rx-verify: the callback was never called by the probe (its act is not reached where the callbacks are checked): unverified, so not written \u2014 a project that needs it keeps its own `extend fn useMutation(options: { onSuccess: handler })`"
     }
   ],
   "solid-i18next": [

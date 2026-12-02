@@ -10,4 +10,9 @@ export const probes = { QueryClientProvider: { props: () => ({ client: client() 
 // (09 MO-15c: the shared declaration's other hooks, and useMutation's onSuccess — called when the mutation settles, later)
 probes.useInfiniteQuery = { args: () => { const queryKey = ["inf", ++n]; return [() => ({ queryKey, queryFn: async () => 1, initialPageParam: 0, getNextPageParam: () => undefined })]; } };
 probes.useQueries = { args: () => [() => ({ queries: [{ queryKey: ["q", ++n], queryFn: async () => 1 }] })] };
-probes.useMutation = { args: () => [() => ({ mutationFn: async () => 1, onSuccess: () => {} })], act: async m => { m.mutate(undefined); await new Promise(r => setTimeout(r, 50)); } };
+// (2026-12-02: useMutation reads its client when it mutates, not when it is made — so `run` mutates, and with no provider
+// that fails, "No QueryClient set": uses(queryClient); under the provider its callbacks are run, once answering, for
+// onSuccess and onSettled, once failing, for onError)
+let failing = false;
+const mutation = () => [() => ({ mutationFn: async () => { await new Promise(r => setTimeout(r, 5)); if (failing) throw new Error("down"); return 1; }, onSuccess: () => {}, onError: () => {}, onSettled: () => {} })];
+probes.useMutation = { args: mutation, run: async m => { failing = false; await m.mutate(undefined); }, act: async m => { failing = false; await m.mutate(undefined); failing = true; await m.mutate(undefined).catch(() => {}); } };

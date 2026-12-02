@@ -4341,8 +4341,25 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
                         used.push(m[1].to_string());
                     }
                 }
-                let list = if used.is_empty() { "…".to_string() } else { used.join(", ") };
-                return c.fail(&format!("import * as {n}: a namespace names a module's components and types, applied as <{cap}.Item> and written {cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, `import {{ {list} }} from \"{from}\"` (`import pure {{ … }}` for what only computes: the word is said name by name, 09 MO-6d)"));
+                // (2026-12-02, the cold start's U1: valibot's `email` beside the program's `source email`) a name the module
+                // declares too is imported under the namespace's prefix, so the import pasted as printed binds nothing twice
+                let taken = |x: &str| {
+                    let e = regex::escape(x);
+                    regex::Regex::new(&format!(r"(?m)(?:^|[^A-Za-z0-9_$.])(?:source|let|const|fn|action|component)\s+(?:draft\s+)?{e}(?:[^A-Za-z0-9_$]|$)|^[ \t]*{e}[ \t]*(?::[^=\n]*)?=[^=]")).unwrap().is_match(c.src)
+                };
+                let renamed: Vec<(String, String)> = used.iter().filter(|x| taken(x)).map(|x| (x.clone(), format!("{n}{}{}", x[..1].to_uppercase(), &x[1..]))).collect();
+                let list = if used.is_empty() {
+                    "…".to_string()
+                } else {
+                    used.iter().map(|x| match renamed.iter().find(|r| &r.0 == x) { Some(r) => format!("{x} as {}", r.1), None => x.clone() }).collect::<Vec<_>>().join(", ")
+                };
+                let also = if renamed.is_empty() {
+                    String::new()
+                } else {
+                    let many = renamed.len() > 1;
+                    format!(" — {} {} this module declares too, so {} imported as {}, and called so", renamed.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join(", "), if many { "are names" } else { "is a name" }, if many { "they are" } else { "it is" }, renamed.iter().map(|r| r.1.as_str()).collect::<Vec<_>>().join(", "))
+                };
+                return c.fail(&format!("import * as {n}: a namespace names a module's components and types, applied as <{cap}.Item> and written {cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, `import {{ {list} }} from \"{from}\"`{also} (`import pure {{ … }}` for what only computes: the word is said name by name, 09 MO-6d)"));
             }
             c.binds(n.clone());
             c.imported.insert(n.clone());

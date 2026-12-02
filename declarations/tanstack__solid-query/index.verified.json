@@ -3,7 +3,7 @@
   "version": 10,
   "inputs": {
     "package @tanstack/solid-query": "6.0.0-rc.6",
-    "probe": "ec72095ed9c761c6"
+    "probe": "61dcefe2e2082081"
   },
   "rows": {
     "f9610255db32c4cb": {
@@ -252,74 +252,8 @@
         }
       }
     },
-    "6e7c48e2b1fb1a23": {
-      "line": 17,
-      "name": "QueryClient",
-      "claims": {
-        "exists": {
-          "status": "held",
-          "what": "QueryClient: exported, a function"
-        }
-      }
-    },
-    "467f30f6f5be430d": {
-      "line": 18,
-      "name": "queryOptions",
-      "claims": {
-        "exists": {
-          "status": "held",
-          "what": "queryOptions: exported, a function"
-        }
-      }
-    },
-    "299b03d5edaa3d38": {
-      "line": 19,
-      "name": "FLIGHT_DATA_SOURCE",
-      "claims": {
-        "exists": {
-          "status": "held",
-          "what": "FLIGHT_DATA_SOURCE: a value, exported"
-        }
-      }
-    },
-    "bfd826e854c7f56f": {
-      "line": 21,
-      "name": "dehydrateSettled",
-      "claims": {
-        "exists": {
-          "status": "held",
-          "what": "dehydrateSettled: exported, a function"
-        },
-        "callbacks:options.serializeData": {
-          "status": "na",
-          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
-        },
-        "callbacks:options.shouldDehydrateMutation": {
-          "status": "na",
-          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
-        },
-        "callbacks:options.shouldDehydrateQuery": {
-          "status": "na",
-          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
-        },
-        "callbacks:options.shouldRedactErrors": {
-          "status": "na",
-          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
-        }
-      }
-    },
-    "558f859a2e27d710": {
-      "line": 22,
-      "name": "infiniteQueryOptions",
-      "claims": {
-        "exists": {
-          "status": "held",
-          "what": "infiniteQueryOptions: exported, a function"
-        }
-      }
-    },
-    "9acc9ba4f39edb31": {
-      "line": 23,
+    "e724ef44064b68ab": {
+      "line": 14,
       "name": "useMutation",
       "claims": {
         "exists": {
@@ -330,17 +264,21 @@
           "status": "held",
           "what": "useMutation: instantiates holds: with no owner Solid reports it ([NO_OWNER_CLEANUP] onCleanup called outside a reactive conte)"
         },
+        "uses:queryClient": {
+          "status": "held",
+          "what": "useMutation: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
+        },
         "callbacks:options.onSuccess": {
-          "status": "na",
-          "what": "useMutation: options.onSuccess is unmarked, which claims nothing of how the library calls it"
+          "status": "held",
+          "what": "useMutation: callback options.onSuccess holds: the library calls it later, with no owner and outside tracking, as a handler"
         },
         "callbacks:options.onError": {
-          "status": "na",
-          "what": "useMutation: options.onError is unmarked, which claims nothing of how the library calls it"
+          "status": "held",
+          "what": "useMutation: callback options.onError holds: the library calls it later, with no owner and outside tracking, as a handler"
         },
         "callbacks:options.onSettled": {
-          "status": "na",
-          "what": "useMutation: options.onSettled is unmarked, which claims nothing of how the library calls it"
+          "status": "held",
+          "what": "useMutation: callback options.onSettled holds: the library calls it later, with no owner and outside tracking, as a handler"
         },
         "callbacks:queryClient.mount": {
           "status": "na",
@@ -397,6 +335,72 @@
         "callbacks:queryClient.clear": {
           "status": "na",
           "what": "useMutation: queryClient.clear is unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "6e7c48e2b1fb1a23": {
+      "line": 18,
+      "name": "QueryClient",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "QueryClient: exported, a function"
+        }
+      }
+    },
+    "467f30f6f5be430d": {
+      "line": 19,
+      "name": "queryOptions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "queryOptions: exported, a function"
+        }
+      }
+    },
+    "299b03d5edaa3d38": {
+      "line": 20,
+      "name": "FLIGHT_DATA_SOURCE",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "FLIGHT_DATA_SOURCE: a value, exported"
+        }
+      }
+    },
+    "bfd826e854c7f56f": {
+      "line": 22,
+      "name": "dehydrateSettled",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "dehydrateSettled: exported, a function"
+        },
+        "callbacks:options.serializeData": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateMutation": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldDehydrateQuery": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        },
+        "callbacks:options.shouldRedactErrors": {
+          "status": "na",
+          "what": "dehydrateSettled: options.serializeData, options.shouldDehydrateMutation, options.shouldDehydrateQuery, options.shouldRedactErrors unmarked, which claims nothing of how the library calls it"
+        }
+      }
+    },
+    "558f859a2e27d710": {
+      "line": 23,
+      "name": "infiniteQueryOptions",
+      "claims": {
+        "exists": {
+          "status": "held",
+          "what": "infiniteQueryOptions: exported, a function"
         }
       }
     },

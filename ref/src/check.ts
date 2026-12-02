@@ -424,7 +424,7 @@ type Sym = {
   retFlows?: { names: Set<string>; env: Env };   // MO-10k: what an `.rx` fn or an action of this module may give back: the names its result mentions, in its scope
   nests?: { kids: string; inside: string };   // MO-11i: how a declared factory nests what it is given
   rendersIn?: { key: string; name: string; credit: string[] };   // MO-11u: a declared JS fn `renders(H)` — H's key (`declaration#H`), its name as written, and the contexts H itself uses and provides
-  factory?: { args: Expr[]; env: Env; values?: string[]; nests?: { kids: string; inside: string }; exported?: Sym };   // MO-11f; exported: MO-11j, the component an importer sees: a component a JS factory made — the call's arguments, and the components in them
+  factory?: { args: Expr[]; env: Env; values?: string[]; nests?: { kids: string; inside: string }; exported?: Sym; /** the fn that made it (VIEW_FN_MISPLACED names it) */ fn?: string };   // MO-11f; exported: MO-11j, the component an importer sees: a component a JS factory made — the call's arguments, and the components in them
   exportKey?: string;                  // E-5a: an .rx import's `file#name`, whose changing the whole-program pass knows
   through?: boolean;                   // MO-14f: a JS component the host renders through — applied in a component's view, it renders that component's children there
   viewOf?: { comp: Sym; view: string };   // RG-4c: the parameter of a view (the field it is given for) of `comp`, an .rx component: its props
@@ -1142,7 +1142,15 @@ export function memberTagLowercase(tag: string): string {
 /** N7-3 (2026-12-02, the seventh review's b02): `<ctx.Provider>` where `ctx` is a value the component made (a library's
  *  README: `ctx = createDragContext(…)`) — the one-line JS hand-back that works, under names nothing in scope has. The
  *  crate's `member_tag_local`. */
-export function memberTagLocal(tag: string, bound: (n: string) => boolean): string {
+export /** MO-11k (2026-12-02, the cold start's N4): `<Router>{view (p) { … }}</Router>` where `Router = createRouter(…)` — the
+ *  component a JS factory made takes what the factory's declaration says, here a bare `Component`, so it takes no view
+ *  lambda; where the factory nests its records (`nests(children in component)`), the layout is a record around the rest. */
+function viewMadeBy(tag: string, fn: string, nests: { kids: string; inside: string } | undefined): string {
+  return `. <${tag}> is the component ${fn}(…) makes, and ${fn}'s declaration gives it no \`children\` function` + (nests
+    ? `: ${fn} nests a record's \`${nests.kids}\` in its \`${nests.inside}\` (\`nests(${nests.kids} in ${nests.inside})\`), so write the layout as a record around the others, \`{ ${nests.inside}: Layout, ${nests.kids}: [ … ] }\`, where Layout shows \`{props.children}\` (a router's root layout is a route with no path)`
+    : `: render it as \`<${tag} />\`, and put what the view would show around it or in the components it is given`);
+}
+function memberTagLocal(tag: string, bound: (n: string) => boolean): string {
   const dot = tag.indexOf("."), head = tag.slice(0, dot), m = tag.slice(dot + 1), low = m ? m[0].toLowerCase() + m.slice(1) : "", cap = m ? m[0].toUpperCase() + m.slice(1) : "";
   const free = (n: string) => { let x = n; for (let k = 2; bound(x); k++) x = `${n}${k}`; return x; };
   const f = free(`${low}Of`), c = free(cap);
@@ -2350,6 +2358,7 @@ class Checker {
   private givenAct: [number, number, string][] = [];
   /** MO-11k: view lambdas in a render-prop position (the only child of a JS component whose `children` gives a View). */
   private viewFns = new WeakSet<Markup>();
+  private viewNotes = new WeakMap<Markup, string>();                                       // MO-11k: why a view lambda has no host (a component a JS factory made)
   /** RG-4c: the views an `.rx` component takes and shows as `<props.f … />`, by field, and what it shows them with. */
   private shownMemo = new Map<Sym, Map<string, Shown>>();
   private shownBy(s: Sym): Map<string, Shown> | undefined {
@@ -2457,7 +2466,7 @@ class Checker {
     if (shape === "comp" && e.k === "call") {                                              // MO-11f: the bound name is a component
       const gives = e.f.k === "id" ? env.lookup(e.f.name)?.gives ?? [] : [];                 // MO-12c: what it provides to what it renders
       const r = this.region(null, "imported", { component: true, name: sym.name }); r.sig = { own: [], requires: [], props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: { roots: [], closesP: false, a: false, form: false, childrenAt: [[]] } };   // it renders what it was given where it is applied
-      sym.kind = "comp"; sym.compRegion = r; sym.factory = { args: e.args, env, nests: e.f.k === "id" ? env.lookup(e.f.name)?.nests : undefined };
+      sym.kind = "comp"; sym.compRegion = r; sym.factory = { args: e.args, env, nests: e.f.k === "id" ? env.lookup(e.f.name)?.nests : undefined, ...(e.f.k === "id" ? { fn: e.f.name } : {}) };
     }
     if (shape === "fn") sym.io = true;
     if (shape === "ref") sym.reader = true;
@@ -5492,7 +5501,7 @@ class Checker {
             if (guessable && target!.eqDecl!.deferred) this.err("GUESS_ON_DEFERRED", "AC-3", `${s.target.name} is deferred: its value is a lagging copy (V-16), so nothing would confirm a guess on it — guess the equation it lags`);
             else if (guessable) {}
             else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && target.val && this.draftChain(target.val.e, target.val.env) ? ` — ${s.target.name} is a copy of what \`${show(target.val.e)}\` read from the draft (a read of a draft that is kept is a copy, MO-10i), so a write to it would change nothing: write the place — \`let i = ….findIndex(…); ….[i].field := …\` — or the row in a loop, \`for (const row of …) { if (…) { row.field := … } }\`` : target.kind === "value" && s.target.path.length && this.turnPlace({ k: "id", name: s.target.name }, env) ? ((tp) => ` — ${s.target.name} is a turn of a loop over ${tp.list}, the row as the loop reads it: write it at the row's place, \`let i = ${tp.list}.findIndex(…); ${tp.list}[i]${s.target.path.map(p => typeof p === "string" ? `.${p}` : `[${show(p)}]`).join("")} := …\`, in the block that declares the source (or through an action it exports)`)(this.turnPlace({ k: "id", name: s.target.name }, env)!) : target.kind === "value" && s.target.path.length && s.target.name.startsWith("$") ? ` — ${s.target.name} is the value of the effect's input, and a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`) is no state of the program's: it is ${setterText(s.target.name, s.target.path, s.e, "any", x => this.srcOf(x))}` : target.kind === "value" && s.target.path.length && this.draftFieldHint(target, s.target.name) !== undefined ? this.draftFieldHint(target, s.target.name)! : target.kind === "value" && s.target.path.length ? ` — a field of a callback's parameter is written only when the library declares it a draft, \`(draft state: T) => void\` (MO-10i); a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`) is no state of the program's: it is ${setterText(s.target.name, s.target.path, s.e, "any", x => this.srcOf(x))}` : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
-            else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
+            else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}, so it is no source here: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
           }
           if (s.k === "optimistic") {
             if (!ctx.inAction) this.err("GUESS_OUTSIDE_HOLD", "AC-3", "a guess outside an action: it needs a hold to live in — an apply block is never an action (its return is the cleanup, EF-5): declare one, `action save(v) { guess … }`, and call it from the block");
@@ -5810,6 +5819,7 @@ class Checker {
                   if (a || n > 1 || (!n && (!v.optional || m.attrs.some(x => x.name === "..." && this.mayGive(x.e, f, env))))) this.expectsView(m.tag, f);
                 }
               }
+              if (s.factory?.fn) for (const x of m.children) if (x.k === "mview" && !x.prop && !this.viewFns.has(x)) this.viewNotes.set(x, viewMadeBy(m.tag, s.factory.fn, s.factory.nests));   // MO-11k: what to write instead
               this.markup([...m.children.filter(x => !apart.has(x)), ...this.throughChildren(m, s, env), ...values.values()], new Env(env, kids));
               if (s.factory && !this.expanding.markup.has(s)) { this.expanding.markup.add(s); this.markup(this.factoryTree(s, m.line, this.tagAt(m) ?? null), new Env(s.factory.env, kids)); this.expanding.markup.delete(s); }   // MO-11f: named where the factory was called
             } else if (!standin && head?.kind === "import") this.markup(m.children, env);   // an undeclared JS component: the program means it, its declaration is missing — its children are checked as under a component that provides nothing, as a draft declaration with no word says
@@ -5831,7 +5841,7 @@ class Checker {
           break;
         }
         case "mview": {                                                                     // MO-11k: a render prop's body, owned where the component calls it
-          if (!this.viewFns.has(m)) { this.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is the only child of a component that takes one: a JS component whose declaration types `children` as a function giving a View, or an .rx component that shows its `children`, typed so, as `<props.children … />` (a named one, `view cell (s) { … }`, its `cell`)"); break; }
+          if (!this.viewFns.has(m)) { this.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is the only child of a component that takes one: a JS component whose declaration types `children` as a function giving a View, or an .rx component that shows its `children`, typed so, as `<props.children … />` (a named one, `view cell (s) { … }`, its `cell`)" + (this.viewNotes.get(m) ?? "")); break; }
           const r = this.region(env.region, "for"); const inner = new Env(env, r);
           const host = this.viewFor.get(m); const type = host && this.shownBy(host.comp)?.get(host.view)?.param; if (type !== undefined) this.propsTy.set(r, fieldRows(type).text);
           for (const p of m.params) inner.vars.set(p, host ? { kind: "props", name: p, region: r, line: this.line, viewOf: host } : { kind: "value", name: p, region: r, line: this.line, handed: true });   // what the component passes: a value per call

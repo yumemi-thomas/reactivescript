@@ -12,8 +12,11 @@ rx-declare wrote them, read as drafted (`import pure` lowers them, MO-8b).
 
 With it, a hook of `@tanstack/solid-query` in a component rendered outside `QueryClientProvider` is `CONTEXT_NOT_FOUND`, with no word
 written by the program (known limit R1, closed for this package).
+Since 2026-12-02 that includes `useMutation` (its probe mutates: the hook reads its client then), and `useMutation`'s
+`onSuccess`, `onError` and `onSettled` are `handler` (called later, with no owner and outside tracking, held): a closure
+there may write the program's sources and call `invalidateQueries` with no word of yours.
 
-Not published to npm yet. Install it from this folder (`npm i -D <path to the repository>/declarations/tanstack__solid-query`), or
+Not published to npm yet. Install the tarball `node scripts/pack-local.mjs` makes (README, *Install*), or this folder (`npm i -D <path to the repository>/declarations/tanstack__solid-query`), or
 copy `index.d.rx` to the project's `rx-types/@tanstack/solid-query.d.rx`. Written by `declarations/shared.mjs` from a draft;
 what rx-verify did not hold is not written (`declarations/shared-not-held.json`). `rx-tsc --rx-words` counts its
 words as held by rx-verify's record (MO-15b).

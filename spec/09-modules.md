@@ -1963,6 +1963,14 @@ export default component App() {
   Row) { … }` was a bare "expected '}'"; it now says that a render prop's
   parameters are names alone, typed by the component's prop (`children:
   (r: Row) => View`), and to write `view (r) { … }`.
+  *A component a JS factory made (2026-12-02, the cold start's N4).* `Router =
+  createRouter(…)`, then `<Router>{view (p) { … }}</Router>` (the router
+  README's root layout): the made component takes what the factory's row
+  hands back, a `Component` with no `children` function, so the view lambda
+  is `VIEW_FN_MISPLACED`, and the message names the factory and what to
+  write — where its row says `nests(kids in inside)`, a record around the
+  others, `{ inside: Layout, kids: [ … ] }`, with `Layout` showing
+  `{props.children}`; else the component applied alone.
 - **MO-11m (A made component's properties).** `Router.paths` is a value read in
   the module that made the component, and may be exported. The component
   itself stays one, applied and never a value.
@@ -2503,6 +2511,20 @@ section checks them where they matter, counts them, and moves the common ones in
   *Risk, said:* a shared declaration rots as the package moves (DefinitelyTyped's problem). Each is pinned (`//@ for`),
   rx-verify's record names the version it was verified against, and `rx-tsc --rx-strict` refuses a row whose record no
   longer matches the installed package; `declarations/shared.mjs` writes it again from a new draft.
+  *Added 2026-12-02 (re-check 12's C2-1, the cold start's D1, K-a).* `@rx-types/solidjs__router`: `createRouter`
+  `nests(children in component)` — held by the probe's scene (a layout route with no path and a page under it, rendered
+  at `/`: the page inside the layout, both inside the made component); with it a page under a layout that wraps
+  `{props.children}` in `errored`/`loading` is covered by those regions, where it was refused (UNHANDLED_FAILURE,
+  ASYNC_OUTSIDE_LOADING_BOUNDARY at `vite build`). `@rx-types/tanstack__solid-query`: `useMutation` `uses(queryClient)`
+  and `handler` on its options' `onSuccess`, `onError`, `onSettled`. The hook reads its client when it mutates, not when
+  it is made, so rx-verify's run of it alone showed nothing (it was listed not held, "a mismatch"); the probe's `run` now
+  mutates, which with no provider fails ("No QueryClient set"), and under `QueryClientProvider` its act runs a mutation
+  that answers and one that fails: the three callbacks are called later, with no owner and outside tracking. A
+  `useMutation` outside the provider is `CONTEXT_NOT_FOUND`, where it was accepted and `mutate` did nothing (K-a).
+  `useQueries` stays not held. The router README's root layout, `<Router>{view (p) { … }}</Router>`, is not taken:
+  `createRouter`'s row hands back a `Component`, and a component a JS factory made takes no view lambda (MO-11k); the
+  refusal says what to write, a layout route (`{ component: Layout, children: [ … ] }`), which the `nests` word makes
+  hold for the pages.
 - **MO-15d (The re-ask audit: a `pure` answer that goes stale).** MO-15a's check makes a `pure` fn's first calls twice,
   at once: it sees chance and a clock, never an answer that changes *later* for the same arguments — configuration
   another export writes (date-fns' `format` after `setDefaultOptions`, `marked.parse` after `marked.use`,

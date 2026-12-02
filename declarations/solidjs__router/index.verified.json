@@ -3,7 +3,7 @@
   "version": 10,
   "inputs": {
     "package @solidjs/router": "2.0.1",
-    "probe": "1b172e692ce79cdb"
+    "probe": "1f63998568069dc9"
   },
   "rows": {
     "f964d5bbbc95d31c": {
@@ -236,7 +236,7 @@
         }
       }
     },
-    "f3a5d6fba2f153d9": {
+    "59e03b9616073daa": {
       "line": 18,
       "name": "createRouter",
       "claims": {
@@ -261,8 +261,8 @@
           "what": "createRouter: config.preload, config.links, config.transformUrl unmarked, which claims nothing of how the library calls it"
         },
         "placement": {
-          "status": "unverified",
-          "what": "createRouter: where it renders what it is given is not run: give a scene in the probe (scene(lib, h))"
+          "status": "held",
+          "what": "createRouter: placement holds: Page inside Layout; Layout inside the made component; Page inside the made component"
         }
       }
     },
@@ -474,7 +474,7 @@
         },
         "placement": {
           "status": "unverified",
-          "what": "serverRouteComponent: where it renders what it is given is not run: give a scene in the probe (scene(lib, h))"
+          "what": "serverRouteComponent: the scene does not call it"
         }
       }
     },

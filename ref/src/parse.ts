@@ -1209,7 +1209,14 @@ function parseDeclAt(c: Cursor): Decl {
       // components and types, not its values: the named import to write, of what this module calls
       if (!/^[A-Z]/.test(ns)) { const cap = ns[0].toUpperCase() + ns.slice(1), from = /^\s*from\s*["']([^"']+)["']/.exec(c.src.slice(c.i))?.[1] ?? "…";
         const used: string[] = []; for (const m of c.src.matchAll(new RegExp(`(?:^|[^A-Za-z0-9_$.])${ns.replace(/\$/g, "\\$")}\\.([A-Za-z_$][A-Za-z0-9_$]*)`, "g"))) if (!used.includes(m[1])) used.push(m[1]);
-        c.fail(`import * as ${ns}: a namespace names a module's components and types, applied as <${cap}.Item> and written ${cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, \`import { ${used.length ? used.join(", ") : "…"} } from "${from}"\` (\`import pure { … }\` for what only computes: the word is said name by name, 09 MO-6d)`); }
+        // (2026-12-02, the cold start's U1: valibot's `email` beside the program's `source email`) a name the module declares
+        // too is imported under the namespace's prefix, so the import pasted as printed binds nothing twice
+        const esc = (n: string) => n.replace(/\$/g, "\\$");
+        const taken = (n: string) => new RegExp(`(?:^|[^A-Za-z0-9_$.])(?:source|let|const|fn|action|component)\\s+(?:draft\\s+)?${esc(n)}(?![A-Za-z0-9_$])|^[ \\t]*${esc(n)}[ \\t]*(?::[^=\\n]*)?=[^=]`, "m").test(c.src);
+        const renamed = used.filter(taken).map(n => [n, ns + n[0].toUpperCase() + n.slice(1)]);
+        const list = used.map(n => { const r = renamed.find(x => x[0] === n); return r ? `${n} as ${r[1]}` : n; });
+        const also = renamed.length ? ` — ${renamed.map(r => r[0]).join(", ")} ${renamed.length > 1 ? "are names" : "is a name"} this module declares too, so ${renamed.length > 1 ? "they are" : "it is"} imported as ${renamed.map(r => r[1]).join(", ")}, and called so` : "";
+        c.fail(`import * as ${ns}: a namespace names a module's components and types, applied as <${cap}.Item> and written ${cap}.Opt (with a capital, as the components it holds are) — not the values it exports: import what this module calls by name, and call it so, \`import { ${list.length ? list.join(", ") : "…"} } from "${from}"\`${also} (\`import pure { … }\` for what only computes: the word is said name by name, 09 MO-6d)`); }
       c.binds(ns); c.imported.add(ns);
     }
     const braced = () => { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.bound("alias"); c.ws(); } c.binds(alias); names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); };

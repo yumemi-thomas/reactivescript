@@ -21,10 +21,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const SHARED = [
   { spec: "@solidjs/router", dir: "solidjs__router", context: "router",
     uses: ["useAction", "useBeforeLeave", "useHref", "useIsRouting", "useLinkState", "useLocation", "useMatch", "useNavigate", "useParams", "usePreloadRoute", "useResolvedPath", "useRouteMatches", "useSearchParams", "useSubmissions"],
-    provides: ["createRouter"], handlers: [] },
+    provides: ["createRouter"], handlers: [],
+    // (2026-12-02: a layout route's page renders inside the layout — its `errored`/`loading` hold for the page — held by the probe's scene)
+    nests: { createRouter: "nests(children in component)" } },
   { spec: "@tanstack/solid-query", dir: "tanstack__solid-query", context: "queryClient",
     uses: ["useInfiniteQuery", "useIsFetching", "useIsMutating", "useMutation", "useMutationState", "useQueries", "useQuery", "useQueryClient"],
-    provides: ["QueryClientProvider"], handlers: [["useMutation", "onSuccess"]] },
+    provides: ["QueryClientProvider"], handlers: [["useMutation", "onSuccess"], ["useMutation", "onError"], ["useMutation", "onSettled"]] },
   // (its context has a default, the global i18next instance, which the package's README uses with no provider: the
   // context words were asked and are not written, shared-not-held.json)
   { spec: "solid-i18next", dir: "solid-i18next", context: "i18next",
@@ -60,6 +62,7 @@ function rewrite(draft, s) {
     const add = [];
     if (s.uses.includes(m[2]) && word(`uses(${s.context})`, m[2])) add.push(`uses(${s.context})`);
     if (s.provides.includes(m[2]) && word(`provides(${s.context})`, m[2])) add.push(`provides(${s.context})`);
+    if (s.nests?.[m[2]] && word(s.nests[m[2]], m[2])) add.push(s.nests[m[2]]);
     // (`instantiates` asked of a hook: written where the draft did not, and — where the draft did — the row is said above
     // all the same, so the word is the record's, which `--rx-strict` accepts as no draft's row is)
     const held = (s.instantiates ?? []).includes(m[2]) && word("instantiates", m[2]);
