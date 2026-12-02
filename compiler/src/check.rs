@@ -9,7 +9,7 @@
 use crate::parse::JsTrim;
 use crate::ast::*;
 use crate::content::{carried_by, misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE, USE};
-use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
+use crate::infer::{action_joins, action_waits, await_order, held_word, inferred_action, run_findings, scalar_type, stmts_await, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
 static JS_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.[cm]?[jt]sx?$").unwrap());
@@ -11683,6 +11683,185 @@ impl<'a> Checker<'a> {
     /// 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
     /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
     /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
+    /// 06 AC-1m (2026-12-02, round D1): a closure that awaits and writes nothing itself is no action (AC-1b), so its runs are
+    /// not numbered (AC-1l): what it calls after its `await` that writes — an action, or a function it was given — lands in
+    /// the order the runs end. Refused, with the closure's own steps printed as an action. ref's `awaitThenCall`.
+    fn await_then_call(&mut self, fx: &'a Expr, params: &[String], ss: &'a [Stmt], env: EId) {
+        let (calls, _) = await_order(ss);
+        for (c, after) in calls {
+            if !after {
+                continue;
+            }
+            let ExprKind::Call { f, .. } = &c.k else { continue };
+            let Some(who) = self.given_callee(f, env, fx.id()) else { continue };
+            let text = self.src_of(fx);
+            let (ps, body) = match text.find("=>") {
+                Some(i) => (text[..i].trim().to_string(), text[i + 2..].trim().to_string()),
+                None => ("()".to_string(), "{ … }".to_string()),
+            };
+            let ps = if ps.starts_with('(') { ps } else { format!("({ps})") };
+            let was = self.at;
+            if !c.span.is_none() {
+                self.at = c.span;
+            }
+            let why = format!("after its `await` this closure calls {who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays");
+            if who.starts_with("the action ") {
+                self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}. Make its steps an action, whose runs are numbered — `action handle{ps} {body}` beside it, and `{ps} => handle({})` where the closure is", params.join(", ")));
+            } else {
+                self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}; and what else calls it — another component, another action — is numbered apart. The waiting is the state's: call it before any `await`, with what is to be asked for, and where what it writes is declared, make it the action that awaits and writes (`action load(q: string) {{ let r = await save(q); shown := r }}`, given as the prop or the context's value)"));
+            }
+            self.at = was;
+            return;
+        }
+    }
+    /// AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
+    /// prop's or a context's function, a closure of the component that writes. ref's `givenCallee`.
+    fn given_callee(&self, f: &Expr, env: EId, fx: NodeId) -> Option<String> {
+        if let ExprKind::Member { o, p, .. } = &f.k {
+            if let ExprKind::Id(r) = &o.k {
+                if self.lookup(env, r).is_some_and(|s| self.syms[s].kind == SymKind::Props) {
+                    return Some(format!("{r}.{p}, a prop's function"));
+                }
+            }
+            return None;
+        }
+        let ExprKind::Id(name) = &f.k else { return None };
+        let s = self.lookup(env, name)?;
+        let y = &self.syms[s];
+        if y.kind == SymKind::Action {
+            return Some(format!("the action {name}"));
+        }
+        if y.of_fn == Some(fx) {
+            return Some(format!("{name}, a function it is given"));
+        }
+        if matches!(y.kind, SymKind::Eq | SymKind::Value) {
+            if let Some((v, venv)) = y.eq_expr.or(y.val) {
+                match &v.k {
+                    ExprKind::Use(_) => return Some(format!("{name}, a context's function")),
+                    ExprKind::Member { o, .. } => {
+                        if let ExprKind::Id(r) = &o.k {
+                            if self.lookup(venv, r).is_some_and(|t| self.syms[t].kind == SymKind::Props) {
+                                return Some(format!("{name}, a prop's function"));
+                            }
+                        }
+                    }
+                    ExprKind::Fn { stmts: Some(b), .. } if !await_order(b).1.is_empty() => return Some(format!("{name}, a closure that writes")),
+                    _ => {}
+                }
+            }
+        }
+        None
+    }
+    /// 06 AC-1m (2026-12-02, round D1): a source written after an `await` by runs of two families — two declared actions, an
+    /// action and the handlers, an inline `action { … }` and either — at places that overlap, each a place AC-1l orders (a
+    /// plain write of a whole source or of a path of written-out keys) — is refused. What a run's helper action writes,
+    /// called after its `await`, is the run's. ref's `twoAsyncWriters`.
+    fn two_async_writers(&mut self) {
+        let fam = |a: &ActionRec| -> (String, String) {
+            if a.name.starts_with("inferred here") {
+                ("handlers".into(), "a handler".into())
+            } else if a.name == "(inline)" {
+                (format!("(inline)@{}", a.line), "an `action { … }` block".into())
+            } else {
+                (format!("{}@{}", a.name, a.line), format!("the action {}", a.name))
+            }
+        };
+        let fixed = |w: &Stmt| -> Option<Vec<String>> {
+            let StmtKind::Write { target, e } = &w.k else { return None };
+            if target.ctx == Some(true) || matches!(e.k, ExprKind::Fn { .. }) {
+                return None;
+            }
+            let mut out = vec![];
+            for p in &target.path {
+                match p {
+                    PathSeg::Name(n) => out.push(n.clone()),
+                    PathSeg::Expr(x) => match &x.k {
+                        ExprKind::Lit(Lit::Str(v)) => out.push(v.clone()),
+                        ExprKind::Lit(Lit::Num(n)) => out.push(if n.fract() == 0.0 && n.abs() < 1e21 { format!("{}", *n as i64) } else { format!("{n}") }),
+                        _ => return None,
+                    },
+                }
+            }
+            Some(out)
+        };
+        let recs: Vec<(String, &'a [Stmt], EId, i64, Span)> = self.actions.iter().map(|a| (a.name.clone(), a.body, a.env, a.line, a.at)).collect();
+        let mut declared: HashMap<SId, usize> = HashMap::new();
+        for (i, (name, _, env, _, _)) in recs.iter().enumerate() {
+            if !name.starts_with("inferred here") && name != "(inline)" {
+                if let Some(p) = self.envs[*env].parent {
+                    if let Some(s) = self.lookup(p, name) {
+                        if self.syms[s].kind == SymKind::Action {
+                            declared.insert(s, i);
+                        }
+                    }
+                }
+            }
+        }
+        let mut writers: HashMap<SId, Vec<(String, String, Vec<String>)>> = HashMap::new();
+        let mut said: HashSet<SId> = HashSet::new();
+        for (name, body, env, line, at) in recs.iter() {
+            let f = fam(&ActionRec { name: name.clone(), body, env: *env, line: *line, at: *at });
+            let (calls, writes) = await_order(body);
+            let mut notes: Vec<(&Stmt, EId, Span)> = writes.iter().filter(|(_, after)| *after).map(|(w, _)| (*w, *env, w.span)).collect();
+            let mut seen: HashSet<SId> = HashSet::new();
+            let mut stack: Vec<(SId, Span)> = vec![];
+            for (c, after) in calls.iter() {
+                if !after {
+                    continue;
+                }
+                if let ExprKind::Call { f: callee, .. } = &c.k {
+                    if let ExprKind::Id(n) = &callee.k {
+                        if let Some(s) = self.lookup(*env, n) {
+                            stack.push((s, c.span));
+                        }
+                    }
+                }
+            }
+            // a helper's writes, depth first in the order its calls are written (ref's recursion)
+            stack.reverse();
+            while let Some((s, cat)) = stack.pop() {
+                let Some(&hi) = declared.get(&s) else { continue };
+                if !seen.insert(s) {
+                    continue;
+                }
+                let (_, hb, henv, _, _) = recs[hi];
+                let (hc, hw) = await_order(hb);
+                for (w, _) in hw {
+                    notes.push((w, henv, cat));
+                }
+                let mut more = vec![];
+                for (c, _) in hc {
+                    if let ExprKind::Call { f: callee, .. } = &c.k {
+                        if let ExprKind::Id(n) = &callee.k {
+                            if let Some(t) = self.lookup(henv, n) {
+                                more.push((t, cat));
+                            }
+                        }
+                    }
+                }
+                more.reverse();
+                stack.extend(more);
+            }
+            for (w, wenv, wat) in notes {
+                let Some(path) = fixed(w) else { continue };
+                let StmtKind::Write { target, .. } = &w.k else { continue };
+                let Some(src) = self.lookup(wenv, &target.name) else { continue };
+                if self.syms[src].kind != SymKind::Source || said.contains(&src) {
+                    continue;
+                }
+                let ws = writers.entry(src).or_default();
+                let first = ws.iter().find(|(fa, _, p)| *fa != f.0 && p.iter().enumerate().all(|(i, k)| i >= path.len() || path[i] == *k)).map(|(_, who, _)| who.clone());
+                ws.push((f.0.clone(), f.1.clone(), path));
+                let Some(first) = first else { continue };
+                said.insert(src);
+                self.set_line(*line);
+                self.at = wat;
+                let n = &target.name;
+                let cap = format!("{}{}", n[..1].to_uppercase(), &n[1..]);
+                self.err("TWO_ASYNC_WRITERS", "AC-1m", format!("{n} is written after an `await` by {first} and by {}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write {n} after an `await` in one action, which both call with what tells them apart: `action load{cap}(which: string) {{ … }}`", f.1));
+            }
+        }
+    }
     /// 12 SF-5d (2026-12-02): a value only the browser has (`export client const window: Window`, `@reactivescript/std/platform`)
     /// is read where the browser is and the run is one moment: a handler, an action, an effect's apply block. Anywhere else its
     /// read is io (what it holds changes and tells nothing; the server has none). ref's `clientValueRead`.
@@ -12390,6 +12569,10 @@ impl<'a> Checker<'a> {
                     }
                     if !ctx.server {
                         self.run_checks_with(ss, inner, why.is_some(), params, why.is_some(), vec![], false, Some(inner));
+                    }
+                    // AC-1m
+                    if why.is_none() && !ctx.server && stmts_await(ss) {
+                        self.await_then_call(e, params, ss, inner);
                     }
                     return;
                 }
@@ -16473,6 +16656,7 @@ impl<'a> Checker<'a> {
             };
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
+        self.two_async_writers(); // AC-1m
         for (name, line, f, at) in act_f {
             // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's `try` to print)
             if !f.cls.is_empty() && name.starts_with("inferred here") {

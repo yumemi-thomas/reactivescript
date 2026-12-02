@@ -1129,3 +1129,101 @@ pub fn expr_deps(e: &Expr, out: &mut Vec<(String, Vec<String>)>) {
 pub fn local_write(t: &crate::ast::Target, lets: &HashSet<String>) -> bool {
     !t.is_ctx() && t.path.is_empty() && lets.contains(&t.name)
 }
+/// 06 AC-1m (2026-12-02, round D1): whether an expression awaits, outside the closures written in it. ref's `awaitIn`.
+fn await_in(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Await { .. } => true,
+        ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => false,
+        _ => crate::ast::children(crate::ast::Node::E(e), false).into_iter().any(node_awaits),
+    }
+}
+fn node_awaits(n: crate::ast::Node) -> bool {
+    match n {
+        crate::ast::Node::E(e) => await_in(e),
+        crate::ast::Node::S(s) => crate::ast::children(crate::ast::Node::S(s), false).into_iter().any(node_awaits),
+        _ => false,
+    }
+}
+/// AC-1m: whether a run's own statements await (not a closure written in it, nor an inline action). ref's `stmtsAwait`.
+pub fn stmts_await(ss: &[Stmt]) -> bool {
+    ss.iter().any(|s| match &s.k {
+        StmtKind::Sif { c, t, f } => await_in(c) || stmts_await(t) || stmts_await(f),
+        StmtKind::For { e, body, .. } => await_in(e) || stmts_await(body),
+        StmtKind::Try { body, handler, fin, .. } => stmts_await(body) || handler.as_deref().is_some_and(stmts_await) || fin.as_deref().is_some_and(stmts_await),
+        StmtKind::Action(_) => false,
+        StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => await_in(e) || target.path.iter().any(|p| matches!(p, PathSeg::Expr(x) if await_in(x))),
+        StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) | StmtKind::Return(Some(e)) => await_in(e),
+        _ => false,
+    })
+}
+/// AC-1m: the calls and the writes of a run, each with whether an `await` of the run may have passed before it, in the
+/// order they are written. ref's `awaitOrder`.
+pub fn await_order(stmts: &[Stmt]) -> (Vec<(&Expr, bool)>, Vec<(&Stmt, bool)>) {
+    fn expr<'a>(e: &'a Expr, after: bool, calls: &mut Vec<(&'a Expr, bool)>) {
+        match &e.k {
+            ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => return,
+            ExprKind::Call { args, .. } => calls.push((e, after || args.iter().any(await_in))),
+            _ => {}
+        }
+        for c in crate::ast::children(crate::ast::Node::E(e), false) {
+            node(c, after, calls);
+        }
+    }
+    fn node<'a>(n: crate::ast::Node<'a>, after: bool, calls: &mut Vec<(&'a Expr, bool)>) {
+        match n {
+            crate::ast::Node::E(x) => expr(x, after, calls),
+            crate::ast::Node::S(s) => {
+                for c in crate::ast::children(crate::ast::Node::S(s), false) {
+                    node(c, after, calls);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn walk<'a>(ss: &'a [Stmt], mut seen: bool, calls: &mut Vec<(&'a Expr, bool)>, writes: &mut Vec<(&'a Stmt, bool)>) -> bool {
+        for s in ss {
+            match &s.k {
+                StmtKind::Sif { c, t, f } => {
+                    expr(c, seen, calls);
+                    let c2 = seen || await_in(c);
+                    let a = walk(t, c2, calls, writes);
+                    let b = walk(f, c2, calls, writes);
+                    seen = c2 || a || b;
+                }
+                StmtKind::For { e, body, .. } => {
+                    expr(e, seen, calls);
+                    let inner = seen || await_in(e) || stmts_await(body);
+                    walk(body, inner, calls, writes);
+                    seen = inner;
+                }
+                StmtKind::Try { body, handler, fin, .. } => {
+                    let b = walk(body, seen, calls, writes);
+                    let h = walk(handler.as_deref().unwrap_or(&[]), b, calls, writes);
+                    seen = walk(fin.as_deref().unwrap_or(&[]), h, calls, writes);
+                }
+                StmtKind::Action(_) => {}
+                StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
+                    for p in &target.path {
+                        if let PathSeg::Expr(x) = p {
+                            expr(x, seen, calls);
+                        }
+                    }
+                    expr(e, seen, calls);
+                    writes.push((s, seen || await_in(e)));
+                    seen = seen || stmts_await(std::slice::from_ref(s));
+                }
+                StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) | StmtKind::Return(Some(e)) => {
+                    expr(e, seen, calls);
+                    seen = seen || await_in(e);
+                }
+                _ => {}
+            }
+        }
+        seen
+    }
+    let (mut calls, mut writes) = (vec![], vec![]);
+    walk(stmts, false, &mut calls, &mut writes);
+    calls.sort_by_key(|(e, _)| if e.span.is_none() { 0 } else { e.span.start });
+    writes.sort_by_key(|(s, _)| if s.span.is_none() { 0 } else { s.span.start });
+    (calls, writes)
+}

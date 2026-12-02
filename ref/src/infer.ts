@@ -407,3 +407,41 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
 /** W-1c (2026-11-29): a write of a `let` in `lets` (the block's own locals, and its blocks'), its whole value: a local written
  *  again, no state. The crate's `infer::local_write`. */
 export function localWrite(s: Extract<Stmt, { k: "write" }>, lets: Set<string>): boolean { return !s.target.ctx && !s.target.path.length && lets.has(s.target.name); }
+/** 06 AC-1m (2026-12-02, round D1): the calls and the writes of a run, each with whether an `await` of the run may have
+ *  passed before it — in the order the statements are written; a call whose arguments await, or a write whose value
+ *  does, is after; a loop whose body awaits is after from its first turn's first statement; a `catch` and a `finally` are
+ *  after where their `try` awaits. A closure written in the run is not walked (what it does is its own), nor an inline
+ *  `action { … }` (a run of its own). Each list is in the order the nodes are written (by where they start). The crate's
+ *  `await_order`. */
+export function awaitOrder(stmts: Stmt[]): { calls: { e: Extract<Expr, { k: "call" }>; after: boolean }[]; writes: { s: Extract<Stmt, { k: "write" | "optimistic" }>; after: boolean }[] } {
+  const calls: { e: Extract<Expr, { k: "call" }>; after: boolean }[] = [], writes: { s: Extract<Stmt, { k: "write" | "optimistic" }>; after: boolean }[] = [];
+  const awaitIn = (e: Expr): boolean => e.k === "await" || (e.k !== "fn" && e.k !== "serverfn" && subExprs(e).some(awaitIn));
+  const stmtAwaits = stmtsAwait;
+  const expr = (e: Expr, after: boolean): void => {
+    if (e.k === "fn" || e.k === "serverfn") return;
+    if (e.k === "call") calls.push({ e, after: after || e.args.some(awaitIn) });
+    for (const x of subExprs(e)) expr(x, after);
+  };
+  const walk = (ss: Stmt[], seen: boolean): boolean => {
+    for (const s of ss) {
+      switch (s.k) {
+        case "sif": { expr(s.c, seen); const c = seen || awaitIn(s.c); const a = walk(s.t, c), b = walk(s.f, c); seen = c || a || b; break; }
+        case "for": { expr(s.e, seen); const inner = seen || awaitIn(s.e) || stmtAwaits(s.body); walk(s.body, inner); seen = inner; break; }
+        case "try": { const b = walk(s.body, seen); const h = walk(s.handler ?? [], b); seen = walk(s.fin ?? [], h); break; }
+        case "action": break;
+        case "write": case "optimistic": { for (const p of s.target.path) if (typeof p !== "string") expr(p, seen); expr(s.e, seen); writes.push({ s, after: seen || awaitIn(s.e) }); seen = seen || stmtAwaits([s]); break; }
+        default: if ("e" in s && s.e) { expr(s.e, seen); seen = seen || awaitIn(s.e); }
+      }
+    }
+    return seen;
+  };
+  walk(stmts, false);
+  const at = (x: object) => spanOf(x)?.[0] ?? 0;
+  calls.sort((a, b) => at(a.e) - at(b.e)); writes.sort((a, b) => at(a.s) - at(b.s));
+  return { calls, writes };
+}
+/** AC-1m: whether a run's own statements await (not a closure written in it, nor an inline action). The crate's `stmts_await`. */
+export function stmtsAwait(ss: Stmt[]): boolean {
+  const awaitIn = (e: Expr): boolean => e.k === "await" || (e.k !== "fn" && e.k !== "serverfn" && subExprs(e).some(awaitIn));
+  return ss.some(s => s.k === "sif" ? awaitIn(s.c) || stmtsAwait(s.t) || stmtsAwait(s.f) : s.k === "for" ? awaitIn(s.e) || stmtsAwait(s.body) : s.k === "try" ? stmtsAwait(s.body) || stmtsAwait(s.handler ?? []) || stmtsAwait(s.fin ?? []) : s.k === "action" ? false : s.k === "write" || s.k === "optimistic" ? awaitIn(s.e) || s.target.path.some(p => typeof p !== "string" && awaitIn(p)) : "e" in s && s.e ? awaitIn(s.e) : false);
+}
