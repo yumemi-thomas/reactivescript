@@ -682,3 +682,32 @@ user sees, the way through, and why it is kept. Nothing below is a wrong program
   options.
 - *Kept from the review as it found it:* `new QueryClient()` in a handler is `INSTANTIATION_NOT_BOUND` (s18, round C2's
   ruling); a client made where the component is made and given on with `peek` is the way.
+
+## Round D1 (2026-12-02): the platform from std, async by restriction, habits' messages, one check in `vite`
+
+Closed: rx-remaining's B1 platform family (19 of 30 handler lines UNBOUND → 0, `@reactivescript/std/platform`), B2-1
+(`fn f({ x, y }: P)` accepted), B2-2 (`async` arrow), B2-3 (`while`), B2-4 (`onCleanup`), B2-5 (`throw new Error`: one
+fix), B2-6 (`document.title = …`: the setter helper, no refused spelling), A1 for the shapes measured (AC-1m), A4/D5
+under `vite` (the dev server runs rx-tsc), D6 inside Vite, the editor and rx-tsc (each drafts before it checks).
+
+Open, each with what the user sees and why it is kept:
+
+- **A function given to two components, each calling it after an `await` in a declared action of its own.** The older
+  click's answer can stay (two families; the write is the given function's, which neither checker reads across the
+  components). *Way through:* the component that holds the state does the awaiting, one action, given by prop or
+  context (what `AWAIT_THEN_CALL` prints for a given function). *Why kept:* telling it needs which prop each component
+  calls after an `await` in its signature; not built this round.
+- **A handler that awaits and calls a prop's function after its `await` in one component**: refused with the
+  restructure (the state's component awaits), a template and not a paste — the honest fix crosses two components. An
+  action of the child's own is right while only one component calls the function, and the message does not offer it.
+- **`rxc check` drafts nothing.** Run beside rx-tsc's first drafting in a fresh install, it can read before the drafts
+  exist (re-check 14's setup note); it names the draft to make (`npx rx-declare <pkg> --out rx-types/<pkg>.d.rx`). The
+  editor, rx-tsc and `vite` draft first.
+- **The dev server's check is synchronous.** A module compiled after an edit waits for rx-tsc when the project's last
+  check is stale (by content; rx-tsc's own cache makes a repeated check cheap). `RX_TYPECHECK=0` turns it off. A
+  failing check shows on the next compile of a module (Vite's overlay), as a build would fail.
+- **std's classes are io** (`new URL(href)` in an equation is refused): their words are not proven by the words reader
+  (a global's class), and a person's `extend pure class URL` is a claim. **`Map`/`Set` held in a source and changed by
+  `.set`/`.add`** is W-1a's refusal, as before; R9 (a class's own mutating method) is unchanged.
+- **std/platform's `client` values are `undefined` on the server**, read only where the browser is; a `.js` module of
+  the app's that reads `window` at its top level is the app's.

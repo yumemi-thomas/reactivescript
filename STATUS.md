@@ -1,4 +1,42 @@
-# Status after review
+# Status
+
+## Where it stands (2026-12-02, after round D1)
+
+**The last re-checks did not pass.** Re-checks 12, 13 and 14 each failed C1 (sound on ordinary code) and C2 (no
+correct code refused without a fix that pastes): every round found two or three new ordinary items, each on the
+rule the round before had added. Each was fixed in the round after it (C1 and C2 of r13, the final round's F1–F7
+for r14), and no re-check has run since. What is below *History* (re-check 11's "pass" on C1–C3) is history, not the
+current state.
+
+**What holds now, by measurement on this tree:**
+
+- *The core* — sources, equations, `:=`, regions, keyed lists — has had no finding since re-check 8, and every app of
+  every round ran correctly once it was accepted.
+- *Async writes* (06 AC-1l, AC-1m): the run that started last writes, among the runs of one family (one declared
+  action, or every handler that is an action). Round D1 judged the restriction with probes first: nine ordinary
+  shapes still ended on the older click's answer in both builds. They are refused now, with what to write
+  (`TWO_ASYNC_WRITERS`, `AWAIT_THEN_CALL`); census 0 newly refused. Left: a function given to two components, each
+  calling it after an `await` in an action of its own.
+- *The platform* (10 SV-7f, 12 SF-5d): `@reactivescript/std/platform` gives `window`, `document`, `fetch`, `URL`,
+  `Map`, … by their own names; UNBOUND prints the import. rx-remaining's 30 everyday handler lines: 19 UNBOUND → 0, all
+  30 accepted with the printed import. The browser's own objects are `client` values, read in handlers, actions and
+  effects only. std is still unpublished (a checkout's `npm install <path>/std`).
+- *Messages for TypeScript habits*: `fn f({ x, y }: P)` is accepted (a component's props reading); `async` arrows,
+  `while`, `onCleanup`, `document.title = …` and `throw new Error` each print a spelling that pastes and runs.
+- *One check everywhere*: the dev server runs rx-tsc as `vite build` does (a stale check runs again before a module
+  compiles, a failure fails it), so the editor, rx-tsc, `vite` and `vite build` refuse the same programs; K-2 and F3
+  no longer reach the browser under `vite`.
+
+**What users pay, by design:** about one first-pass refusal in three apps, each with a printed edit; a word at a
+library call inside an equation or a view for packages nobody declared (a claim: production trusts it, development
+tells a false one only when the run exercises it); a `.js` module for what neither the language nor std covers;
+loops JavaScript makes caught at run time (`EFFECT_LOOP`), not compile time. **Install** is a checkout and a Rust
+toolchain (npm's 0.3.1 is three weeks old, by decision), and server rendering needs the pinned Solid.
+
+**Known limits:** [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md); its last two
+sections (*re-check 14 and the final round*, *round D1*) are what is open now.
+
+## History
 
 The review scorecard (criteria C1–C5) and what each round after it changed, moved here from README.md on
 2026-12-02 so that a first reader reaches *Why* and *Install* first.

@@ -137,6 +137,11 @@ export function appliers({ repo, ws }) {
       xs[k] = xs[k].replace(`${at}:`, `${t}, ${at}:`); setLines(d, xs, f);
     },
     /** the factory a `new` the language does not make is written in: the module, its row, the import, the call */
+    /** 10 SV-7f (2026-12-02): the platform's name from std — the import it prints, after the module's last import */
+    std(m, d) {
+      const imp = tick(m.msg, /^import \{ [\w$]+ \} from "@reactivescript\/std\/platform"$/, "std's import");
+      const xs = lines(d, m.file), last = xs.map(l => /^import /.test(l)).lastIndexOf(true); xs.splice(last + 1, 0, imp); setLines(d, xs, m.file);
+    },
     factory(m, d) {
       const js = tick(m.msg, /^export const [\w$]+ = /, "factory"), mk = /^export const ([\w$]+)/.exec(js)[1];
       const row = tick(m.msg, new RegExp(`^export fn ${mk}\\(`), "factory's row"), imp = tick(m.msg, new RegExp(`^import \\{ ${mk} \\}`), "factory's import");

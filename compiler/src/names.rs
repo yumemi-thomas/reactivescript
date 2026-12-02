@@ -60,7 +60,7 @@ pub fn list_of(name: &str, bound: bool) -> Option<bool> {
 /// UNBOUND's reason, for a name of the harness an app has not declared.
 pub fn harness_reason(name: &str) -> Option<&'static str> {
     match name {
-        "fetch" => Some(": JavaScript's globals are not in scope — export a function that makes the request from a `.js` module (`./api.js`), and import that (`import pure` for a loader)"),
+        "fetch" => Some(": JavaScript's globals are not in scope, and the platform's fetch is imported by its own name — `import { fetch } from \"@reactivescript/std/platform\"` (10 SV-7f)"),
         "fail" => Some(": it is no function of the language — `throw` an error (`error Failed(…)`), or import yours"),
         _ => None,
     }

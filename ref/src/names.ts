@@ -8,7 +8,7 @@ export type Lang = "fn" | "log" | "until" | "onSettled" | "onFlush";
 export const NAMES = new Map<string, Lang>([...["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf"].map(n => [n, "fn"] as [string, Lang]), ["log", "log"], ["until", "until"], ["onSettled", "onSettled"], ["onFlush", "onFlush"]]);
 /** CP-4c: the scenario prelude's, names of the language in a conformance build and nowhere else; and UNBOUND's reason for one an
  *  app has not declared. */
-export const HARNESS = new Map([["fetch", ": JavaScript's globals are not in scope — export a function that makes the request from a `.js` module (`./api.js`), and import that (`import pure` for a loader)"], ["fail", ": it is no function of the language — `throw` an error (`error Failed(…)`), or import yours"]]);
+export const HARNESS = new Map([["fetch", ": JavaScript's globals are not in scope, and the platform's fetch is imported by its own name — `import { fetch } from \"@reactivescript/std/platform\"` (10 SV-7f)"], ["fail", ": it is no function of the language — `throw` an error (`error Failed(…)`), or import yours"]]);
 /** The function of the language `name` is where it is mentioned; `bound`: something binds it there; `conformance`: the program
  *  was loaded for the scenario runners (`ModuleSet.conformance`; the interpreter and the oracle run nothing else). */
 export const language = (name: string, bound: unknown, conformance = true): Lang | undefined => bound || (!conformance && HARNESS.has(name)) ? undefined : NAMES.get(name);
