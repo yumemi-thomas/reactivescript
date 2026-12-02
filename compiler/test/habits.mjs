@@ -109,5 +109,30 @@ async function run(name, f, clicks, want) {
   }
 }
 
+// (from round D2) a class made inline where its instance is not bound, `client={new QueryClient()}`: the message offered only
+// `pure`, false of a client that keeps a cache — it leads with `instantiates` and the binding now
+{
+  writeFileSync(path.join(dir, "kit.js"), "export class QueryClient { constructor() { this.cache = new Map() } }\nexport const Provider = (p) => p.children\n");
+  writeFileSync(path.join(dir, "kit.d.rx"), "export class QueryClient(config?: any): { cache: any }\nexport component Provider(props: { client: any; children: any })\n");
+  const src = 'import { QueryClient, Provider } from "./kit.js"\nexport default component App() {\n  <Provider client={new QueryClient()}><p class="o">x</p></Provider>\n}\n';
+  const r = refused("a class made inline in a prop, its row saying nothing: `instantiates` and the binding, first", src, "IO_IN_REACTIVE", ["`instantiates` at the end of its row, `export class QueryClient(…) … instantiates`", "`queryClient = new QueryClient(…)`"]);
+  check("…and `pure` only for a value computed from its arguments", /where it only computes a value from its arguments \(a date, a URL\)/.test(msg(r)), show(r));
+  writeFileSync(path.join(dir, "kit.d.rx"), "export class QueryClient(config?: any): { cache: any } instantiates\nexport component Provider(props: { client: any; children: any })\n");
+  const f = accepted("…the row and the binding, pasted", src.replace("  <Provider client={new QueryClient()}>", "  queryClient = new QueryClient()\n  <Provider client={queryClient}>"));
+  await run("…and runs", f, 0, ["x"]);
+}
+
+// (from round D2's e02) `import pure` over a row a draft read `instantiates` from the code (a hook): a false word, refused
+{
+  const nm = path.join(dir, "node_modules"); mkdirSync(path.join(nm, "hooky"), { recursive: true }); mkdirSync(path.join(nm, ".rx-types"), { recursive: true });
+  writeFileSync(path.join(nm, "hooky/package.json"), JSON.stringify({ name: "hooky", version: "1.0.0", type: "module", main: "index.js" }));
+  writeFileSync(path.join(nm, "hooky/index.js"), 'import { createSignal } from "solid-js"\nexport const useLabel = () => { const [s] = createSignal("hi"); return s }\n');
+  writeFileSync(path.join(nm, ".rx-types/hooky.d.rx"), "//@ generated hooky@1.0.0 (MO-8l, draft 27, types 0): drafted from hooky's TypeScript types\nexport fn useLabel(): ref string instantiates\n");
+  const src = 'import pure { useLabel } from "hooky"\nexport default component App() {\n  label = useLabel()\n  <p class="o">{label}</p>\n}\n';
+  refused("`import pure` over a draft's `instantiates` row (a hook)", src, "IMPORT_ROW_MISMATCH", ['`import { useLabel } from "hooky"`']);
+  const f = accepted("…the import without the word, pasted", src.replace("import pure {", "import {"));
+  await run("…and runs", f, 0, ["hi"]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -5641,6 +5641,13 @@ impl<'a> Checker<'a> {
                         }
                         Some((format!("{}#{}", declared, h), h.clone(), credit.into_iter().collect()))
                     };
+                    // (2026-12-02, round D1, from round D2's e02: a draft's `instantiates` is read from the code, MO-8v — `pure` over
+                    // it is a word the code shows false, and MO-8l lets a draft refuse where a word it holds shows a mistake)
+                    if *pure && !xpure && x.instance(false, true) {
+                        if let Some(g) = &generated {
+                            self.err_on(self.name_in(d.span(), name), "IMPORT_ROW_MISMATCH", "MO-8l", format!("{name} is drafted `instantiates` from {g}'s code (MO-8v): calling it makes what lives with the component (state, an effect, a context it reads), which is no value a `pure` fn computes, so `pure` on the import says what the code shows false — the import is `import {{ {name} }} from {}`, without `pure`, and the call is made once, where the component is made (MO-10a)", serde_json::to_string(from).unwrap_or_default()));
+                        }
+                    }
                     if x.instance(generated.is_some(), *d_pure) {
                         // MO-10a: a primitive is an instantiation (RG-6)
                         if *pure && !xpure && generated.is_none() {
@@ -10102,7 +10109,26 @@ impl<'a> Checker<'a> {
     /// name and its kind (`fn`, `class`), in the file that holds it — a generated draft is said over in an `extend` row, a
     /// declaration of the app's own is its row to change (`pure` on the import cannot lower a declared row, MO-8b), and a
     /// package's own is said over by the project's (MO-8y). `ref/src/check.ts`'s `ioFix` the same.
+    /// (2026-12-02, round D1, from round D2: `client={new QueryClient()}`) a class made where its instance is not bound: the
+    /// message leads with `instantiates` and the binding, and keeps `pure` for a value computed from its arguments. ref's `ioFix`.
     fn io_fix(&self, s: SId, made: bool, call: crate::ast::NodeId) -> String {
+        let base = self.io_fix_base(s, made, call);
+        let y = &self.syms[s];
+        let Some((name, alias, from)) = y.import_as.clone() else { return base };
+        if base.is_empty() || !y.draft_args.is_empty() || !(y.ctor_row || made) || self.bound_calls.contains_key(&call) || alias.contains('.') {
+            return base;
+        }
+        let g = y.generated.clone().or_else(|| y.extended.clone());
+        let row = match (&g, &y.declared_in) {
+            (Some(g), _) => format!("`extend class {name} instantiates` in rx-types/{g}.d.rx"),
+            (None, Some(f)) if f.contains("node_modules/") => format!("`extend class {name} instantiates` in rx-types/{from}.d.rx"),
+            (None, Some(_)) => format!("`instantiates` at the end of its row, `export class {name}(…) … instantiates`"),
+            (None, None) => return base,
+        };
+        let v = format!("{}{}", alias[..1].to_lowercase(), &alias[1..]);
+        format!(" — {alias} is a class: where what it makes keeps state of its own (a client, a cache, a connection), it is made once, where the component is made, and given by its name — {row}, and `{v} = new {alias}(…)` in the component; where it only computes a value from its arguments (a date, a URL), {}", base.strip_prefix(" — ").unwrap_or(&base))
+    }
+    fn io_fix_base(&self, s: SId, made: bool, call: crate::ast::NodeId) -> String {
         let y = &self.syms[s];
         let Some((name, alias, from)) = y.import_as.clone() else { return String::new() };
         let kind = if y.ctor_row || made { "class" } else { "fn" };

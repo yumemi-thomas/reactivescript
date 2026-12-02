@@ -2384,7 +2384,10 @@ class Checker {
       const reads = !pure && (!!x.reads || !!d.reads);
       const readsSym: Partial<Sym> = reads ? { reads: true, ...(x.kind === "fn" && x.ret !== undefined && tyClean(x.ret).startsWith("Promise<") ? { readsLoader: true } : {}), ...(x.reads && x.readsWhy !== undefined ? { readsWhy: x.readsWhy } : {}), readsBy: x.reads ? (generated !== undefined ? "draft" : "row") : "import", ...(x.reads && d.pure ? { claimedPure: true } : {}) } : {};
       // (2026-12-01, MO-15c: a hook or a primitive is no value a `pure` fn computes — the crate's the same)
-      if (base && d.pure && !pure && generated === undefined && instance(x, false, true)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared \`instantiates\` in ${file}: calling it makes what lives with the component (state, an effect, a context it reads), which is no value a \`pure\` fn computes, and \`pure\` on the import cannot say otherwise — the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\`, and the call is made once, where the component is made (MO-10a)`);
+      // (2026-12-02, round D1, from round D2's e02: a draft's \`instantiates\` is read from the code, MO-8v — \`pure\` over it is a
+      // word the code shows false, and MO-8l lets a draft refuse where a word it holds shows a mistake)
+      if (base && d.pure && !x.pure && generated !== undefined && instance(x, false, true)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8l", `${name} is drafted \`instantiates\` from ${generated}'s code (MO-8v): calling it makes what lives with the component (state, an effect, a context it reads), which is no value a \`pure\` fn computes, so \`pure\` on the import says what the code shows false — the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\`, and the call is made once, where the component is made (MO-10a)`);
+      else if (base && d.pure && !pure && generated === undefined && instance(x, false, true)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared \`instantiates\` in ${file}: calling it makes what lives with the component (state, an effect, a context it reads), which is no value a \`pure\` fn computes, and \`pure\` on the import cannot say otherwise — the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\`, and the call is made once, where the component is made (MO-10a)`);
       else if (base && d.reads && !pure && !x.reads && generated === undefined && !instance(x, false, false)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-15f", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`reads\` on the import cannot lower it — where calling it writes nothing, its row says so, \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`reads\``);
       else if (base && d.pure && !pure && !(generated !== undefined && x.reads)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`pure\` on the import cannot lower it — where calling it only computes, its row says so, \`export pure ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\``);
       if (base && d.side && !generated && x.side !== d.side) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
@@ -5236,7 +5239,19 @@ class Checker {
   /** N8-3 (2026-12-03, re-check 8's R8-1, R8-2): the way through an io call of a JS import, as the message prints it to be
    *  pasted: the import as the program writes it with \`pure\`, the row by its export's name and its kind, in the file that
    *  holds it (the crate's \`io_fix\`). */
+  /** (2026-12-02, round D1, from round D2: \`client={new QueryClient()}\`) a class made where its instance is not bound: what
+   *  it makes may keep state of its own (a client, a cache), which \`pure\` would say falsely — the message leads with
+   *  \`instantiates\` and the binding, and keeps \`pure\` for a value computed from its arguments. The crate's \`io_fix\`. */
   private ioFix(s: Sym, made: boolean, call: Expr): string {
+    const base = this.ioFixBase(s, made, call), ia = s.importAs;
+    if (!ia || !base || s.draftArgs?.length || !(s.ctorRow || made) || this.boundCalls.get(call) !== undefined || ia.alias.includes(".")) return base;
+    const { name, alias, from } = ia, g = s.generated ?? s.extended;
+    const row = g !== undefined ? `\`extend class ${name} instantiates\` in rx-types/${g}.d.rx` : s.declaredIn?.includes("node_modules/") ? `\`extend class ${name} instantiates\` in rx-types/${from}.d.rx` : s.declaredIn !== undefined ? `\`instantiates\` at the end of its row, \`export class ${name}(…) … instantiates\`` : undefined;
+    if (!row) return base;
+    const v = alias[0].toLowerCase() + alias.slice(1);
+    return ` — ${alias} is a class: where what it makes keeps state of its own (a client, a cache, a connection), it is made once, where the component is made, and given by its name — ${row}, and \`${v} = new ${alias}(…)\` in the component; where it only computes a value from its arguments (a date, a URL)${base.replace(/^ — /, ", ")}`;
+  }
+  private ioFixBase(s: Sym, made: boolean, call: Expr): string {
     const ia = s.importAs; if (!ia) return "";
     const { name, alias, from } = ia, kind = s.ctorRow || made ? "class" : "fn";
     // R9-2 (2026-12-04, the corpus property): a fn that changes what it is given (its row's `draft` parameter) is no value to

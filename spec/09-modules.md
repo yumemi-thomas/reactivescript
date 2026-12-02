@@ -485,7 +485,12 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   - `instantiates` or `uses(c)`, written, stands against `pure`: the call has
     no owner in a handler, an action, an effect's block or a server fn
     (`INSTANTIATION_NOT_BOUND`). A `ref` or a `Component` alone is a type's,
-    and refuses no call there.
+    and refuses no call there. *Since 2026-12-02 (round D1, from round D2's
+    e02):* `import pure` over a row the draft wrote `instantiates` is
+    `IMPORT_ROW_MISMATCH` — that word is read from the code (MO-8v: the call
+    makes what lives with the component), so `pure` there is a word the code
+    shows false, the mistake this rule lets a draft refuse; the message prints
+    the import without `pure`.
     In reactive scope an import that says `pure` is called anywhere, as
     undeclared, unless its row has a `ref`, a draft or a component for its
     call to be bound to. In a `ref` attribute (`ref={tap(…)}`) the call is
