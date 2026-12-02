@@ -159,7 +159,10 @@ await Promise.all(Array.from({ length: jobs }, async (_, slot) => {
     for (; results[told] !== undefined; told++) say(work[told], results[told]);
   }
 }));
-rmSync(tmp, { recursive: true, force: true });
+// the temporary tree is removed once nothing writes in it: a tool a check ran may leave a process of its own that still
+// writes there for a moment (on a slow machine rmSync met ENOTEMPTY and failed the run). rmSync's retries take ENOTEMPTY
+// and EBUSY; what is left after them is the system's temporary folder's to clear, said and not a failure
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.warn(`(the temporary folder ${tmp} was left: ${e.code ?? e.message})`); }
 if (cache.summary()) console.log(cache.summary());
 cache.prune();
 console.log(`${ran} verdicts compared over ${docs.length} documents${up ? "" : " (this branch only: --upstream <path> for both)"}: ${bad ? `${bad} differ` : "all as stated"}${setup ? `; ${setup} could not be run (setup)` : ""}`);
