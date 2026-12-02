@@ -288,7 +288,10 @@ if (!process.env.PASTED_ONLY) {
     const name = `guide/${g.code}/${g.k}`, b = befores[g.k];
     if (!check(`${name}: the guide's before program is ${g.code}'s`, b?.code === g.code, b?.code)) continue;
     const d = path.join(root, "gen", name.replace(/\//g, "--")); mkdirSync(d, { recursive: true });
-    for (const [f, s] of Object.entries({ "tsconfig.json": TSCONFIG_GUIDE, ...(g.files ?? {}), "main.rx": b.src })) write(d, f, s);
+    // a fence that holds its modules (`-- module: ./x.d.rx`, then `-- main`), as the crate's diagnostics_page.rs reads one
+    const mods = {}; let main = "", at = null;
+    for (const l of b.src.split("\n")) { const m = /^-- module: (.+)$/.exec(l); if (m) { at = m[1].trim().replace(/^\.\//, ""); mods[at] = ""; continue; } if (l === "-- main") { at = null; continue; } if (at) mods[at] += l + "\n"; else main += l + "\n"; }
+    for (const [f, s] of Object.entries({ "tsconfig.json": TSCONFIG_GUIDE, ...(g.files ?? {}), ...mods, "main.rx": main.replace(/\n$/, "") })) write(d, f, s);
     const first = said(d).ds.map(x => x.code);
     if (!check(`${name}: refused with ${g.code} at its first pass`, first.includes(g.code), first)) continue;
     const ok = pasteAll(d, g.code, (m, d) => { const t = ticks(m.msg); write(d, m.file, g.paste(m, read(d, m.file), t)); }, 4);

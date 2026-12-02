@@ -13534,6 +13534,10 @@
                 },
                 {
                   "type": "STRING",
+                  "value": "reads"
+                },
+                {
+                  "type": "STRING",
                   "value": "io"
                 },
                 {
@@ -13598,8 +13602,17 @@
       ]
     },
     "pure": {
-      "type": "STRING",
-      "value": "pure"
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "pure"
+        },
+        {
+          "type": "STRING",
+          "value": "reads"
+        }
+      ]
     },
     "fails_clause": {
       "type": "SEQ",

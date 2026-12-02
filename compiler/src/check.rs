@@ -3154,18 +3154,12 @@ struct VTree {
 }
 /// Re-check 14's F3: a type written in a row is a function's — `=>` at its top level, outside every bracket. The reference's
 /// `fnTyped`.
+#[rustfmt::skip]
 fn fn_typed(t: &str) -> bool {
-    let b = t.as_bytes();
-    let mut depth = 0i32;
+    let (b, mut depth) = (t.as_bytes(), 0i32);
     for i in 0..b.len() {
         let c = b[i];
-        if b"([{<".contains(&c) {
-            depth += 1;
-        } else if b")]}".contains(&c) || (c == b'>' && (i == 0 || b[i - 1] != b'=')) {
-            depth -= 1;
-        } else if c == b'=' && b.get(i + 1) == Some(&b'>') && depth == 0 {
-            return true;
-        }
+        if b"([{<".contains(&c) { depth += 1; } else if b")]}".contains(&c) || (c == b'>' && (i == 0 || b[i - 1] != b'=')) { depth -= 1; } else if c == b'=' && b.get(i + 1) == Some(&b'>') && depth == 0 { return true; }
     }
     false
 }
@@ -9390,47 +9384,23 @@ impl<'a> Checker<'a> {
         if !(self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) || self.syms[s].standin {
             return;
         }
+        #[rustfmt::skip]
         fn tails<'b>(x: &'b Expr, out: &mut Vec<&'b Expr>) {
             match &x.k {
                 ExprKind::Call { .. } => out.push(x),
-                ExprKind::If { t, f, .. } => {
-                    tails(t, out);
-                    tails(f, out);
-                }
-                ExprKind::Bin { op, l, r } if op == "??" || op == "||" || op == "&&" => {
-                    tails(l, out);
-                    tails(r, out);
-                }
+                ExprKind::If { t, f, .. } => { tails(t, out); tails(f, out); }
+                ExprKind::Bin { op, l, r } if op == "??" || op == "||" || op == "&&" => { tails(l, out); tails(r, out); }
                 _ => {}
             }
         }
         let mut calls: Vec<&Expr> = vec![];
-        let mut put = |x: &'a Expr| {
-            if let ExprKind::Fn { body, stmts: None, .. } = &x.k {
-                tails(body, &mut calls);
-            }
-        };
-        for a in args {
-            match &a.k {
-                ExprKind::Fn { .. } => put(a),
-                ExprKind::Rec(fields) => {
-                    for fl in fields {
-                        if let Field::Kv { v, .. } = fl {
-                            put(v);
-                        }
-                    }
-                }
-                _ => {}
-            }
+        let given = args.iter().flat_map(|a| match &a.k { ExprKind::Rec(fs) => fs.iter().filter_map(|f| if let Field::Kv { v, .. } = f { Some(v) } else { None }).collect::<Vec<_>>(), _ => vec![a] });
+        for x in given {
+            if let ExprKind::Fn { body, stmts: None, .. } = &x.k { tails(body, &mut calls); }
         }
         for c in calls {
-            if let ExprKind::Call { f: cf, .. } = &c.k {
-                if let ExprKind::Id(cn) = &cf.k {
-                    if self.lookup(env, cn).is_some_and(|cs| self.syms[cs].reads_loader) {
-                        self.handed_loaders.insert(c.id());
-                    }
-                }
-            }
+            let ExprKind::Call { f: cf, .. } = &c.k else { continue };
+            if matches!(&cf.k, ExprKind::Id(cn) if self.lookup(env, cn).is_some_and(|cs| self.syms[cs].reads_loader)) { self.handed_loaders.insert(c.id()); }
         }
     }
     /// Re-check 14's F3 (RG-6b, 2026-12-02): Solid's accessor form, `useQuery(() => ({ … }))`, given where the row's
@@ -9445,13 +9415,8 @@ impl<'a> Checker<'a> {
         let Some(ps) = self.syms[s].params.clone() else { return };
         let rows = self.syms[s].row_params.clone();
         for (i, a) in args.iter().enumerate() {
-            if !ps.get(i).is_some_and(|p| p.r#ref) {
-                continue;
-            }
             let ExprKind::Fn { params, body, stmts: None, .. } = &a.k else { continue };
-            if !params.is_empty() || !matches!(body.k, ExprKind::Rec(_)) {
-                continue;
-            }
+            if !ps.get(i).is_some_and(|p| p.r#ref) || !params.is_empty() || !matches!(body.k, ExprKind::Rec(_)) { continue; }
             let Some(Some(ty)) = rows.get(i).map(|r| r.1.clone()) else { continue };
             if fn_typed(&ty) {
                 continue;
@@ -10293,9 +10258,7 @@ impl<'a> Checker<'a> {
         let Some(t) = self.lookup(env, via.trim_end_matches("(…)")) else { return String::new() };
         let ty = &self.syms[t];
         let Some((name, _, from)) = ty.import_as.as_ref() else { return String::new() };
-        if ty.side.is_some() || !ty.draft_args.is_empty() {
-            return String::new();
-        }
+        if ty.side.is_some() || !ty.draft_args.is_empty() { return String::new(); }
         let kind = if ty.ctor_row { "class" } else { "fn" };
         let word = if let Some(g) = &ty.extended {
             format!("say so over the row, `extend reads {kind} {name}`, in rx-types/{g}.d.rx")

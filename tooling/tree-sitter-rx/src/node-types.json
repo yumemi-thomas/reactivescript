@@ -2756,6 +2756,10 @@
           {
             "type": "pure",
             "named": false
+          },
+          {
+            "type": "reads",
+            "named": false
           }
         ]
       }
@@ -9421,6 +9425,10 @@
   },
   {
     "type": "readonly",
+    "named": false
+  },
+  {
+    "type": "reads",
     "named": false
   },
   {

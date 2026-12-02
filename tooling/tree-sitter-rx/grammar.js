@@ -219,7 +219,7 @@ module.exports = grammar(tsx, {
       field('name', alias($.identifier, $.property_identifier)),
       optional('?'),
       ':',
-      repeat1(field('word', choice('handler', 'pure', 'io', 'pending', $.fails_row, $.extend_catches))),
+      repeat1(field('word', choice('handler', 'pure', 'reads', 'io', 'pending', $.fails_row, $.extend_catches))),
     ),
     extend_catches: $ => seq('catches', '(', choice('*', $._error_classes), ')'),
 
@@ -243,7 +243,7 @@ module.exports = grammar(tsx, {
     ),
 
     side: _ => choice('server', 'client'),
-    pure: _ => 'pure',
+    pure: _ => choice('pure', 'reads'),   // MO-15f: `reads` stands where `pure` does (`export reads fn`, `import reads { … }`, `extend reads fn`)
 
     fails_clause: $ => seq('fails', $._error_classes),
     _error_classes: $ => seq($._error_class, repeat(seq('|', $._error_class))),

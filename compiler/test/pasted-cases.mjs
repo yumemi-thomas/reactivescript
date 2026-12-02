@@ -255,5 +255,5 @@ export const GUIDE = [
   { k: 80, code: "FN_SHOWN", paste: (m, s, t) => { need(t, /^\{[\w$]+\(…\)\}$/, "`{f(…)}`"); return s.replace("<p>{total}</p>", "<p>{total(xs)}</p>"); } },
   { k: 81, code: "TOP_LEVEL_MARKUP", paste: (m, s, t) => { need(t, /^export default component App\(\) \{ … \}$/, "`export default component App() { … }`"); return `export default component App() {\n${s.trim().split("\n").map(l => `  ${l}`).join("\n")}\n}\n`; } },
   // re-check 14's F3: Solid's accessor form at a \`ref\` parameter (TanStack's \`useQuery(() => ({ … }))\`), the record printed
-  { k: 100, code: "REF_GIVEN_ACCESSOR", files: { "api.js": "export const fetchTodo = async (id) => \"todo \" + id\n", "api.d.rx": "export reads fn fetchTodo(id: number): Promise<string>\n" }, paste: (m, s, t) => { const r = need(t, /^useQuery\(\{ .* \}\)$/, "`useQuery({ … })`"); return s.replace(/useQuery\(\(\) => \(\{ .* \}\)\)/, r); } },
+  { k: 100, code: "REF_GIVEN_ACCESSOR", files: { "api.js": "export const fetchTodo = async (id) => \"todo \" + id\n", "query.js": "export const useQuery = (o) => ({ get data() { return o().queryKey.join(\":\") } })\n" }, paste: (m, s, t) => { const r = need(t, /^useQuery\(\{ .* \}\)$/, "`useQuery({ … })`"); return s.replace(/useQuery\(\(\) => \(\{ .* \}\)\)/, r); } },
 ];
