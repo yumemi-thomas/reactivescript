@@ -44,10 +44,12 @@ the declaration says:
   reads, and which field of a result waits or fails where it is read. A
   router's hook outside its router is refused with the shared declaration
   (`@rx-types/solidjs__router`, `CONTEXT_NOT_FOUND`), and so is a TanStack
-  Query hook outside `QueryClientProvider`. But `useQuery(…).data` waits and
-  throws where it is read, and no declaration says so yet: put its readers
-  inside `errored` and `loading` regions yourself. Without them a failed
-  first load stops the page (Solid's `REACTIVITY_HALTED`).
+  Query hook outside `QueryClientProvider`. The shared query declaration
+  says too that `useQuery(…).data` waits and throws where it is read
+  (held by rx-verify), so a read of it with no `errored` region above it
+  is refused, as is one with no `loading` region in a client-only build;
+  and `new QueryClient()` is bound where the component is made, or at the
+  module's top level, with no word of yours.
 - **With the words:** those checks cost the words that ask for them, written
   in the project's `rx-types/<package>.d.rx`, which is read over the draft
   and restates nothing of it ([spec/09](spec/09-modules.md) MO-8y):

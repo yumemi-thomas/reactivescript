@@ -10088,11 +10088,29 @@ impl<'a> Checker<'a> {
         self.const_eqs = memo;
         ok
     }
-    fn reads_hint(&self, s: SId) -> String {
+    fn reads_hint(&self, s: SId, call: NodeId) -> String {
         let sy = &self.syms[s];
         let Some((name, alias, from)) = sy.import_as.as_ref() else { return String::new() };
-        if (sy.generated.is_none() && sy.undeclared.is_none()) || !sy.draft_args.is_empty() {
+        if !sy.draft_args.is_empty() {
             return String::new();
+        }
+        if sy.generated.is_none() && sy.undeclared.is_none() {
+            // re-check 13's C3 (2026-12-02, b01): a row written by hand that says io, called once — awaited, a loader's way — is
+            // honest with `reads`, which the row says where it is written; `pure` (what the message's way through offers) is
+            // true only where what it answers is its arguments' (R-io-6), and a loader's is the world's
+            let kind = if sy.ctor_row { "class" } else { "fn" };
+            if sy.side.is_some() {
+                return String::new();
+            }
+            let word = if let Some(g) = &sy.extended {
+                format!("`extend reads {kind} {name}`, in rx-types/{g}.d.rx")
+            } else if let Some(file) = &sy.declared_in {
+                if file.contains("node_modules/") { format!("`extend reads {kind} {name}`, in rx-types/{from}.d.rx (read over {})", row_file(file, from)) } else { format!("`export reads {kind} {name}`, in {}", row_file(file, from)) }
+            } else {
+                return String::new();
+            };
+            let awaited = if self.awaited.contains(&call) { ", awaited: asked again when what it is given changes, or by `refresh`" } else { "" };
+            return format!(". It is called once here (R-io-5{awaited}): where calling it writes nothing that was there before — a loader that only asks, whose answer is the world's, not its arguments' (so `pure` is not true of it, R-io-6), or a call that reads what may change — the row's word is `reads`, {word}");
         }
         let (o_name, o_alias) = (name.split('.').next().unwrap_or(""), alias.split('.').next().unwrap_or(""));
         let f = serde_json::to_string(from).unwrap_or_default();
@@ -10119,7 +10137,18 @@ impl<'a> Checker<'a> {
         } else {
             "its declaration says so".to_string()
         };
-        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {alias}(…)`, written again from a handler where it should change), awaited (`{v} = await {alias}(…)`), or in a handler.{claimed} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — `pure` is true (configuration changed later goes in as an argument, `f(x, {{ locale }})`; the clock, chance and storage change by themselves and are never `pure`, R-io-6): {fix}");
+        // (re-check 13's b02, 2026-12-02: a constructor's call is written `new C(…)`, and answers no promise to await; one whose
+        // instance is state of its own that lives with the component says `instantiates`, and is bound where it is made)
+        let (call_text, awaited, made) = if sy.ctor_row {
+            (format!("new {alias}"), String::new(), format!(" A constructor whose instance is state of its own that lives with the component — a client, a cache — is `instantiates`, bound where the component is made (`{v} = new {alias}(…)`){}", match sy.reads_by {
+                Some("import") => format!(": take {alias} out of `import reads`, and say it over the row, in rx-types/{}.d.rx, `extend class {name} instantiates`", from.clone().unwrap_or_else(|| "…".into())),
+                Some("row") => format!(": its row ends `instantiates` in place of `reads`, `export class {name}(…): … instantiates`{}", sy.declared_in.as_ref().map(|d| format!(", in {}", row_file(d, from.as_deref().unwrap_or("")))).unwrap_or_default()),
+                _ => format!(": say it over the draft, in rx-types/{}.d.rx, `extend class {name} instantiates`", sy.generated.clone().or_else(|| from.clone()).unwrap_or_else(|| "…".into())),
+            }))
+        } else {
+            (alias.clone(), format!(", awaited (`{v} = await {alias}(…)`)"), String::new())
+        };
+        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {call_text}(…)`, written again from a handler where it should change){awaited}, or in a handler.{claimed}{made} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — `pure` is true (configuration changed later goes in as an argument, `f(x, {{ locale }})`; the clock, chance and storage change by themselves and are never `pure`, R-io-6): {fix}");
         if ctx.in_fn {
             self.err("IO_IN_FN", "R-io-5", format!("{call}(…) writes nothing, but reads what may change ({why}); a fn is computed again only when what it is given changes, so nothing would ask it again — {place}"));
         } else {
@@ -11487,9 +11516,9 @@ impl<'a> Checker<'a> {
                         None => {}
                     }
                 } else if !b.value && b.members.is_empty() {
-                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in {}, not a value of its own (10 SV-7a)", if b.make { format!("made, `new {g}(…)`") } else { format!("called, `{g}(…)`") }));
+                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in {}, not a value of its own (10 SV-7a){}", if b.make { format!("made, `new {g}(…)`") } else { format!("called, `{g}(…)`") }, builtin_as_value(g)));
                 } else if !b.value {
-                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in read through its members (`{g}.{}`), not a value of its own (10 SV-7a)", b.members.first().map(|m| m.0).unwrap_or_default()));
+                    self.err("UNBOUND", "SV-7a", format!("{g} is a built-in read through its members (`{g}.{}`), not a value of its own (10 SV-7a){}", b.members.first().map(|m| m.0).unwrap_or_default(), builtin_as_value(g)));
                 }
                 true
             }
@@ -11989,7 +12018,7 @@ impl<'a> Checker<'a> {
                                     gen = t.clone();
                                 }
                             }
-                            let hint = match s { Some(s) if code != "ACTION_CALLED_IN_OWNED_SCOPE" && self.asked_once(e.id(), ctx) => self.reads_hint(s), _ => String::new() };
+                            let hint = match s { Some(s) if code != "ACTION_CALLED_IN_OWNED_SCOPE" && self.asked_once(e.id(), ctx) => self.reads_hint(s, e.id()), _ => String::new() };
                             self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}{hint}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                             if code == "IO_IN_REACTIVE" {
                                 let mut comps = vec![];
@@ -18087,4 +18116,10 @@ fn getter_hint(a: &Expr, read: &str, fname: &str) -> String {
     };
     let cap: String = k.chars().take(1).flat_map(|c| c.to_uppercase()).chain(k.chars().skip(1)).collect();
     format!(" — where the library reads the field {k} each time it needs it (an options record read lazily, as a getter is), the getter is JavaScript's to write: a helper in a `.js` module, `export const with{cap} = ({k}, rest) => ({{ get {k}() {{ return {k}() }}, ...rest }})`, declared `export pure fn with{cap}(ref {k}: T, rest: …): …`, and `{fname}(with{cap}({read}, {{ … }}))`")
+}
+
+/// Re-check 13's b08 (2026-12-02): a built-in handed to JavaScript as a value (`setInterval` to a timer primitive) — the
+/// module of the app's that hands it, pasted as printed. The reference's `builtinAsValue`.
+fn builtin_as_value(g: &str) -> String {
+    format!(" — to give it to JavaScript as a value (a timer function a primitive takes), export it from a module of the app's: `export const {g}_ = {g}` in ./builtins.js, with its type for TypeScript in ./builtins.d.ts, `export declare const {g}_: typeof {g}`; then `import {{ {g}_ }} from \"./builtins.js\"` and give {g}_")
 }

@@ -62,6 +62,9 @@ function count(uses, rxFiles) {
         if ([...drafts].some(d => draftWords(d).get(row.name)?.has(w))) by = "proven";
         else if (below) by = below;   // (a word restated over a shared declaration that shows it: MO-15c)
         else if (claimOf(w) && ["held", "read"].includes(held[claimOf(w)]?.status)) by = "verified";
+        // (2026-12-02, round C2: `instantiates` is no claim of a row's own, but a record that ran it and held it shows it —
+        // a hook's, called with no owner; a constructor's, each call an instance of its own)
+        else if (w === "instantiates" && held.instantiates?.status === "held") by = "verified";
         else if (!drafts.size) {
           const a = audited(), v = a.rows?.find(x => x.line === row.line)?.words?.find(x => x.word === w);
           if (v?.verdict === "proven") by = "proven"; else why = v?.why ?? a.unread ?? "the code does not show it";

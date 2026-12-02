@@ -751,7 +751,15 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     if msg == "expression" && MARKUP_AHEAD.is_match(rest) && JSX_SLOT_BEFORE.is_match(src[..i].trim_end_matches(js_ws)) {
         return Some(("MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`".into()));
     }
-    if incr || OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
+    // (re-check 13's b06, 2026-12-02: `=` read where `:=` is written is no assignment of JavaScript's — an editor's parse,
+    // recovering, met one at a correct `xs := …` and said so there, before the statement that was wrong)
+    let walrus = src[..i].ends_with(':');
+    if !incr && !walrus && rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>') {
+        if let Some(m) = local_write(src, i, before, rest) {
+            return Some(("ASSIGNMENT", m));
+        }
+    }
+    if incr || OP_ASSIGN.is_match(rest) || (!walrus && rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
         // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
         let el = if name.contains('.') || name.contains('[') { " — where it is a property of an element or of a JavaScript object (a media element's `currentTime`, `scrollTop`, an input's `value`), it is no state of the program's: it is set in JavaScript — a helper in a `.js` module, called from here (`export const setRate = (el, r) => { el.playbackRate = r }`, then `setRate($0, r)`)".to_string() } else { String::new() };
         return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state{el}", n = name)));
@@ -780,7 +788,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         }
         // a call standing alone, as a JS component calls `onMount(…)` or `createEffect(…)`
         if CALL_LINE.is_match(line) {
-            return Some(("CALL_AT_TOP", "a call is not a declaration (07 §2): what runs when values change is `effect (x) { … }`, a value computed by a call is an equation, `x = f(…)`, and a handler's statements run in `() => { … }`".into()));
+            return Some(("CALL_AT_TOP", call_at_top(src, line)));
         }
     }
     js_form(src, start, line, rest, before, msg, &name)
@@ -816,6 +824,78 @@ re!(JF_TOP_ASSIGN, r#"^[A-Za-z_$][\w$.\[\]"']*\s*(?:[-+*/%]|\*\*|\?\?|\|\||&&)?=
 re!(JF_TOP_NAME, r"^[A-Za-z_$][\w$.]*");
 re!(JF_TOP_STATEMENT_ANY, r"(?:^|\n)\s*(?:if|try|for|switch|throw|await)\b");
 re!(JF_TOP_VALUE, r#"^(?:[A-Za-z_$][\w$.]*|"[^"]*"|'[^']*')\s*;?$"#);
+re!(LOCAL_PATH_BEFORE, r"([A-Za-z_$][\w$]*)((?:\[[^\[\]\n]*\]|\.[A-Za-z_$][\w$]*)+)\s*$");
+/// ASSIGNMENT (re-check 13's b06, 2026-12-02): an element or a field of a local (`let a = [...xs]` … `a[i - 1] = a[i]`), which
+/// `:=` does not write (a local is no source: WRITE_TO_NON_SOURCE) — the new list or record that has the change, bound to a
+/// name the module does not use, pasted as printed. The reference's `localWrite`.
+fn local_write(src: &str, i: usize, before: &str, rest: &str) -> Option<String> {
+    let c = LOCAL_PATH_BEFORE.captures(before.trim_end_matches(js_ws))?;
+    let (base, path) = (c[1].to_string(), c[2].to_string());
+    let declared = Regex::new(&format!(r"\blet\s+{}\s*[:=]", regex::escape(&base))).ok()?;
+    if !declared.is_match(&src[..i]) || Regex::new(&format!(r"\bsource\s+{}\b", regex::escape(&base))).ok()?.is_match(src) {
+        return None;
+    }
+    // the value written: what follows `=` to the statement's end (`;`, a line's end, or a `}` that closes what it is in)
+    let (mut depth, mut end, mut q) = (0i32, rest.len(), None::<char>);
+    for (k, ch) in rest.char_indices().skip(1) {
+        if let Some(qc) = q { if ch == qc { q = None; } continue; }
+        match ch {
+            '"' | '\'' | '`' => q = Some(ch),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => { end = k; break; }
+            ')' | ']' | '}' => depth -= 1,
+            ';' | '\n' if depth == 0 => { end = k; break; }
+            _ => {}
+        }
+    }
+    let v = rest[1..end].trim();
+    if v.is_empty() {
+        return None;
+    }
+    let mut steps = vec![];
+    let mut k = 0;
+    let pb = path.as_bytes();
+    while k < path.len() {
+        if pb[k] == b'[' { let e = path[k..].find(']')? + k; steps.push((true, path[k + 1..e].trim().to_string())); k = e + 1; } else { let e = path[k + 1..].find(['.', '[']).map_or(path.len(), |e| e + k + 1); steps.push((false, path[k + 1..e].to_string())); k = e; }
+    }
+    fn made(obj: &str, steps: &[(bool, String)], v: &str) -> String {
+        let Some(((list, key), more)) = steps.split_first() else { return v.to_string() };
+        if *list { let inner = format!("{obj}[{key}]"); format!("{obj}.with({key}, {})", made(&inner, more, v)) } else { let inner = format!("{obj}.{key}"); format!("{{ ...{obj}, {key}: {} }}", made(&inner, more, v)) }
+    }
+    let fresh = |n: &str| src.match_indices(n).any(|(j, _)| !src[..j].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') && !src[j + n.len()..].chars().next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$'));
+    let mut n = 2;
+    while fresh(&format!("{base}{n}")) { n += 1; }
+    let name = format!("{base}{n}");
+    let what = if steps[0].0 { "list" } else { "record" };
+    Some(format!("{base} is a local (`let {base}`), and .rx changes no list or record in place: `:=` writes a source, and a local is none (WRITE_TO_NON_SOURCE) — make the {what} that has the change, `let {name} = {}`, and read {name} after it (`xs.with(i, v)` is a list with one element replaced, `{{ ...r, f: v }}` a record with one field; a list made whole, `xs.map((x, k) => …)`, says the same) (W-1, 07 §5)", made(&base, &steps, v)))
+}
+/// CALL_AT_TOP (re-check 13's b08, 2026-12-02): a call standing alone where a block is made (`createTimer(…)`, as Solid writes
+/// a primitive) — bound to a name, as printed, it is made once, where the block is made, whether or not the name is read (a
+/// JavaScript call's answer is kept so, `__rt.inst`). The name is the callee's, without `create`/`use`/`make`, and one
+/// the module does not use. The reference's `callAtTop`.
+fn call_at_top(src: &str, line: &str) -> String {
+    let callee: String = line.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.').collect();
+    let last = callee.rsplit('.').next().unwrap_or("");
+    let base = ["create", "use", "make"].iter().find_map(|p| last.strip_prefix(p).filter(|r| r.chars().next().is_some_and(|c| c.is_ascii_uppercase()))).unwrap_or(last);
+    let mut name: String = base.chars().next().map(|c| c.to_ascii_lowercase()).into_iter().chain(base.chars().skip(1)).collect();
+    if name.is_empty() || name == last || RESERVED_NAMES.contains(&name.as_str()) {
+        name = format!("{name}Made");
+    }
+    let taken = |n: &str| src.match_indices(n).any(|(i, _)| {
+        // (a name, not a word of a module's path: `@solid-primitives/timer`)
+        let b = src[..i].chars().next_back();
+        let a = src[i + n.len()..].chars().next();
+        !b.is_some_and(|c| c.is_ascii_alphanumeric() || "_$/@-".contains(c)) && !a.is_some_and(|c| c.is_ascii_alphanumeric() || "_$/-".contains(c))
+    });
+    let mut k = 2;
+    let stem = name.clone();
+    while taken(&name) {
+        name = format!("{stem}{k}");
+        k += 1;
+    }
+    format!("a call is not a declaration (07 §2): a call made once, where the component is made — a primitive, as Solid writes `{callee}(…)` — is bound to a name, `{name} = {callee}(…)`: a JavaScript call bound so is made once, there, whether or not {name} is read; what runs when values change is `effect (x) {{ … }}`, and a handler's statements run in `() => {{ … }}`")
+}
+const RESERVED_NAMES: &[&str] = &["source", "effect", "action", "fn", "component", "view", "let", "if", "for", "await", "new", "type", "import", "export", "true", "false", "null"];
 /// ref/syntax/run.mjs (re-check 10's A, 2026-12-05): a form of JavaScript or TypeScript that .rx leaves out, met in the
 /// packages' own examples, said with what .rx writes in its place — each was a bare PARSE ("declaration near …").
 /// `ref/src/parse.ts` `jsForm`, rule for rule.

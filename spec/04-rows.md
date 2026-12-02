@@ -132,7 +132,11 @@ and where they may not go.
   the inferred row: `IMPORT_ROW_MISMATCH`, 09 MO-4). `pure` means safe to call from reactive scope: no
   writes to reactive state, and safe to re-ask — a data loader returning a
   promise is `pure` in this sense, and is the normal input of an `await`
-  equation (R-1). There is no `io` keyword: dirty is the default and is
+  equation (R-1). *(2026-12-02, re-check 13's C3: with R-io-5 and R-io-6 the word that is true of a loader is
+  `reads` — it writes nothing, and its answer is the world's, not its arguments' — and an awaited call is asked once,
+  so `export reads fn load(…)` is accepted where `team = await load(id)` is written; the message for an io loader
+  awaited offers it, where it offered `pure` alone. `pure` over a loader stays accepted, as a claim: rx-verify never
+  compares promises, and the audit never asks a promise again.)* There is no `io` keyword: dirty is the default and is
   inferred; `pure` is the only word, and it points one way. (Ruled
   2026-10-22.) *Two properties (2026-12-01, 09 MO-15f).* `pure` is two
   things at once, and rx needs them in different places: **quiet** — the

@@ -309,8 +309,14 @@ async function verifyModule(file, rows, js, probeMod, probeFile, mutation) {
       // instantiates (MO-10a): where nothing owns what it makes, Solid's development build says so, or it throws; a call that
       // returns with no report needs no owner (a run with one set of arguments: one path). In a process of its own: the build
       if (!mutation && /\)[^()]*\binstantiates\b/.test(row.text.replace(/"(?:[^"\\]|\\.)*"/g, "")) && runnable && x.side !== "server") {
-        const r = unowned(js, name, probeFile);
+        const r = unowned(js, name, probeFile, x.ctor);
+        // (re-check 13's b02, 2026-12-02: a constructor whose instance is state of its own — a client, a cache — needs no owner
+        // and Solid says nothing of it; what shows `instantiates` true of it is that each call makes a new instance, and writes
+        // nothing outside it: nothing it is given, no global, not the page, and leaves nothing to run. A call that does any of
+        // those is not shown so, and stays a person's word)
+        const own = x.ctor && r && !r.reports && r.threw === undefined ? await ownState(createRoot, v, args) : null;
         if (r?.reports) push("instantiates", "held", `instantiates holds: with no owner Solid reports it (${r.reports})`, { quiet: true });
+        else if (own?.held) push("instantiates", "held", `instantiates holds: each \`new ${name}(…)\` makes an instance of its own (two calls, two instances), and writes nothing outside it — nothing it is given, no global, not the page — and leaves nothing to run`, { quiet: true });
         else if (!r || r.threw !== undefined) push("instantiates", "unverified", `instantiates not run: ${r ? `with no owner it threw (${r.threw})` : "Solid's development build did not answer"}`, { quiet: true });
         else if (read.has("instantiates")) push("instantiates", "mismatch", "instantiates was read from the code, but called with no owner it returns, and Solid reports nothing: the reading is wrong — remove the word, and report it");
         // (an author's: the call is made once, whatever it makes — a client, a bus — and no run shows that)
@@ -546,6 +552,16 @@ function watched(createRoot, fn, args, refs = []) {
     return out;
   } };
 }
+/** A constructor's `instantiates`, where no owner is asked for (re-check 13's b02): two calls under `watched`, each a new
+ *  instance, nothing written outside it and nothing left to run. */
+async function ownState(createRoot, C, args) {
+  const seen = watched(createRoot, (...a) => new C(...a), args());
+  if (seen.threw) return { held: false };
+  let did = [...seen.done()];
+  if (seen.scheduled()) { await new Promise(r => setTimeout(r, 30)); did = [...seen.done(), "it left something to run"]; }
+  let other; try { other = new C(...args()); } catch { return { held: false }; }
+  return { held: !did.length && identified(seen.result) && identified(other) && seen.result !== other, did };
+}
 /** Whether a fn keeps what it is given: what it was given is still there when nothing else has it (and what the probe makes
  *  with no call is not). */
 async function keeps(fn, args, which) {
@@ -572,8 +588,8 @@ function otherSide(js, name, probeFile) {
   try { const out = JSON.parse(String(r.stdout).trim().split("\n").pop()); return out.ok ? { value: out.value, dom } : null; } catch { return null; }
 }
 /** A call of a fn with no owner, under Solid's development build: what Solid reports, or what it threw; null where that could not be asked. */
-function unowned(js, name, probeFile) {
-  const r = require("node:child_process").spawnSync(process.execPath, [...process.execArgv.filter(a => !/^--conditions=production$/.test(a)), "--conditions=browser", "--conditions=development", __filename, "--unowned", path.resolve(js), name, probeFile ? path.resolve(probeFile) : "-", ...(process.argv.includes("--dom") ? ["--dom"] : [])], { cwd: process.cwd(), encoding: "utf8", timeout: 30000 });
+function unowned(js, name, probeFile, ctor) {
+  const r = require("node:child_process").spawnSync(process.execPath, [...process.execArgv.filter(a => !/^--conditions=production$/.test(a)), "--conditions=browser", "--conditions=development", __filename, "--unowned", path.resolve(js), name, probeFile ? path.resolve(probeFile) : "-", ...(process.argv.includes("--dom") ? ["--dom"] : []), ...(ctor ? ["--new"] : [])], { cwd: process.cwd(), encoding: "utf8", timeout: 30000 });
   try { return JSON.parse(String(r.stdout).trim().split("\n").pop()); } catch { return null; }
 }
 /** Structural equality, for `pure`: functions are alike when both are functions. */
@@ -623,7 +639,7 @@ function extendNames(file) {
       const mod = await import(pathToFileURL(js).href); const probeMod = probeFile && probeFile !== "-" ? await import(pathToFileURL(probeFile).href) : null;
       const v = name.split(".").reduce((o, k) => o?.[k], mod);
       const said = []; for (const k of ["warn", "error"]) console[k] = (...a) => said.push(String(a[0]));
-      let threw = null, r; try { r = v(...(probeMod?.probes?.[name]?.args?.() ?? [])); } catch (e) { threw = e; }
+      let threw = null, r; try { const a = probeMod?.probes?.[name]?.args?.() ?? []; r = process.argv.includes("--new") ? new v(...a) : v(...a); } catch (e) { threw = e; }
       if (typeof r?.then === "function") r.then(null, () => {});
       await new Promise(z => setTimeout(z, 5));
       const owner = said.find(t => /NO_OWNER|outside a reactive context|never be (?:disposed|run)|under a reactive root/i.test(t)) ?? (threw && /owner|reactive root|context/i.test(String(threw.message ?? threw)) ? String(threw.message ?? threw) : undefined);

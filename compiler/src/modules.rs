@@ -3360,3 +3360,38 @@ impl ViewProps {
         (self.props.get(tag).is_some_and(|v| v.contains(attr)) && self.comps.contains(n)).then_some(n.as_str())
     }
 }
+
+/// 08 CN-3d (round C2, 2026-12-02; re-check 12's C2-3): whether `file`'s project is built for the client alone, read as
+/// rx-tsc and the editor read it (`tooling/rx-language-server/src/rxc.js` `spaFor`, `ref/check.ts` `projectSpa`): the nearest
+/// tsconfig.json above it says so, `"reactivescript": { "spa": true }` (or `false`); where it says nothing, the vite.config
+/// beside it does — Solid's Vite plugin builds for the client alone unless asked to hydrate (`hydratable: true`, `ssr`).
+/// No tsconfig.json: not said (an SSR build's checks, as before).
+pub fn project_spa(file: &str) -> bool {
+    let mut dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf());
+    while let Some(d) = dir {
+        if let Ok(t) = std::fs::read_to_string(d.join("tsconfig.json")) {
+            let parsed: Option<serde_json::Value> = serde_json::from_str(&t).ok().or_else(|| {
+                let no_comments = regex::Regex::new(r"(?ms)/\*.*?\*/|^\s*//.*?$").unwrap().replace_all(&t, "");
+                serde_json::from_str(&regex::Regex::new(r",(\s*[}\]])").unwrap().replace_all(&no_comments, "$1")).ok()
+            });
+            if let Some(v) = parsed.as_ref().and_then(|c| c["reactivescript"]["spa"].as_bool()) {
+                return v;
+            }
+            if parsed.is_some() {
+                return vite_spa(&d);
+            }
+        }
+        dir = d.parent().map(|p| p.to_path_buf());
+    }
+    false
+}
+/// The vite.config beside a tsconfig: one that uses Solid's plugin and asks it neither to hydrate nor for `ssr` builds for
+/// the client alone. rx-tsc's `viteSpa`.
+fn vite_spa(dir: &std::path::Path) -> bool {
+    for n in ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts", "vite.config.cjs", "vite.config.cts"] {
+        let Ok(t) = std::fs::read_to_string(dir.join(n)) else { continue };
+        let t = regex::Regex::new(r"(?s)/\*.*?\*/|//[^\n]*").unwrap().replace_all(&t, "");
+        return regex::Regex::new(r"(?i)\bsolid\w*\s*\(").unwrap().is_match(&t) && !regex::Regex::new(r"\bhydratable\s*:\s*true\b|\bssr\s*:\s*(true\b|\{)").unwrap().is_match(&t);
+    }
+    false
+}

@@ -26,7 +26,14 @@ export const SHARED = [
     nests: { createRouter: "nests(children in component)" } },
   { spec: "@tanstack/solid-query", dir: "tanstack__solid-query", context: "queryClient",
     uses: ["useInfiniteQuery", "useIsFetching", "useIsMutating", "useMutation", "useMutationState", "useQueries", "useQuery", "useQueryClient"],
-    provides: ["QueryClientProvider"], handlers: [["useMutation", "onSuccess"], ["useMutation", "onError"], ["useMutation", "onSettled"]] },
+    provides: ["QueryClientProvider"], handlers: [["useMutation", "onSuccess"], ["useMutation", "onError"], ["useMutation", "onSettled"]],
+    // (2026-12-02, re-check 13's b02: `new QueryClient()` where the component is made — its instance is state of its own, a
+    // cache: each call a new one, nothing written outside it, held by running)
+    instantiates: ["QueryClient"],
+    // (2026-12-02, round C2: the query's `data` waits for the first answer and throws the query's error where it is read —
+    // a getter over Solid 2's createProjection, 09 MO-10m — held by the probe's query that answers and the one that fails.
+    // The row's result is the library's type, so the words are an `extend` row over the draft's, MO-15c)
+    fields: { useQuery: "{ data: pending fails(Error) }" } },
   // (its context has a default, the global i18next instance, which the package's README uses with no provider: the
   // context words were asked and are not written, shared-not-held.json)
   { spec: "solid-i18next", dir: "solid-i18next", context: "i18next",
@@ -42,7 +49,8 @@ function rewrite(draft, s) {
   const out = [], drafted = [];
   const head = `// @rx-types/${s.dir}: ReactiveScript's shared declaration of ${s.spec} (09 MO-8k, MO-15c). rx-declare's draft of the
 // package, with the words its reading of the code cannot prove — the context its hooks read and its provider gives, a
-// callback called later, what a hook makes that its owner keeps — each shown by running: rx-verify's record beside it
+// callback called later, what a hook or a constructor makes that its owner keeps, a field that waits or fails where it
+// is read — each shown by running: rx-verify's record beside it
 // (index.verified.json, with the probe it ran, index.probe.mjs). Written by declarations/shared.mjs; a word rx-verify did
 // not hold is not here (declarations/shared-not-held.json says why).`;
   let headDone = false;
@@ -54,7 +62,7 @@ function rewrite(draft, s) {
     if (/^\/\/@ (generated|unsaid)\b/.test(line)) continue;                                   // a draft's own marks: this is no draft
     if (!headDone && line.startsWith("//") && !line.startsWith("//@ for ")) continue;          // the draft's head, said again above
     if (!headDone && line.startsWith("//@ for ")) { out.push(head, line, ...(context ? [`export context ${s.context}`] : [])); headDone = true; continue; }
-    const m = /^export (?:pure |reads )?(fn|component) ([\w$.]+)\b/.exec(line);
+    const m = /^export (?:pure |reads )?(fn|component|class) ([\w$.]+)\b/.exec(line);
     if (!m) { (headDone ? drafted : out).push(line); continue; }
     let l = line;
     const word = (w, name) => !not.has(`${name} ${w}`);
@@ -65,6 +73,12 @@ function rewrite(draft, s) {
     if (s.nests?.[m[2]] && word(s.nests[m[2]], m[2])) add.push(s.nests[m[2]]);
     // (`instantiates` asked of a hook: written where the draft did not, and — where the draft did — the row is said above
     // all the same, so the word is the record's, which `--rx-strict` accepts as no draft's row is)
+    // (a result's fields with words: an `extend` row above, with every word of the row, and the draft's row left below)
+    const fields = s.fields?.[m[2]] && word(`fields ${s.fields[m[2]]}`, m[2]) ? s.fields[m[2]] : null;
+    if (fields) {
+      const tail = [s.uses.includes(m[2]) && word(`uses(${s.context})`, m[2]) && `uses(${s.context})`, s.provides.includes(m[2]) && word(`provides(${s.context})`, m[2]) && `provides(${s.context})`].filter(Boolean);
+      out.push(`extend ${m[1]} ${m[2]}: ${fields}${tail.length ? ` ${tail.join(" ")}` : ""}`); drafted.push(line); continue;
+    }
     const held = (s.instantiates ?? []).includes(m[2]) && word("instantiates", m[2]);
     if (held && !/ instantiates$/.test(l)) add.push("instantiates");
     if (add.length) l = / instantiates$/.test(l) ? l.replace(/ instantiates$/, ` ${add.join(" ")} instantiates`) : `${l} ${add.join(" ")}`;

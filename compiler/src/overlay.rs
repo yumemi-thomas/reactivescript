@@ -564,6 +564,26 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
     let (own_text, extends) = split(text)?;
     let mut rows = parse_declarations(&own_text)?;
     let Some((base_file, base_text)) = base else {
+        // MO-15c (2026-12-02): a shared declaration's `extend` rows name rows of its own draft, after `//@ drafted below`
+        if let (Some(m), false) = (drafted_below(text), extends.is_empty()) {
+            let comps: Vec<String> = rows.iter().filter_map(|d| if let JsDecl::Comp { name, .. } = d { Some(name.clone()) } else { None }).collect();
+            let fail = |e: &Extend, msg: String| -> ParseError { let mut c = Cursor::new(text); c.i = e.span.start as usize; c.fail::<()>(&msg).unwrap_err() };
+            for e in &extends {
+                let k = if e.comp { "component" } else { "fn" };
+                let row = |d: &JsDecl, below: bool| d.name() == e.name && (row_start(d) >= m) == below && !matches!(d, JsDecl::Import { .. } | JsDecl::Host { .. });
+                if e.span.start as usize >= m {
+                    return Err(fail(e, format!("extend {k} {}: an `extend` row of this file is written above its `//@ drafted below`, over a row of the draft (09 MO-15c)", e.name)));
+                } else if rows.iter().any(|d| row(d, false)) {
+                    return Err(fail(e, format!("{} has an `export` row above this file's draft, which is its row, whole: the words go there (09 MO-8y)", e.name)));
+                }
+                let Some(at) = rows.iter().position(|d| row(d, true)) else { return Err(fail(e, format!("extend {k} {0}: the draft below this file's `//@ drafted below` has no row for {0} — write the row whole, `export {k} {0}(…)` (09 MO-8y)", e.name))) };
+                let mut row = rows.remove(at);
+                apply(&mut row, e, &comps).map_err(|x| fail(e, x))?;
+                rows.push(row);
+            }
+            rows.sort_by_key(|d| row_start(d)); // (read alone, as the file below a project's is too)
+            return Ok(Declared { own: rows.len(), drafted_from: Some(rows.iter().filter(|d| row_start(d) < m).count()), rows, below: None, extended: vec![] });
+        }
         if let Some(e) = extends.first() {
             let mut c = Cursor::new(text);
             c.i = e.span.start as usize;
@@ -572,7 +592,7 @@ pub fn declared(text: &str, base: Option<(String, String)>) -> R<Declared> {
         let drafted_from = drafted_below(text).map(|m| rows.iter().filter(|d| row_start(d) < m).count());
         return Ok(Declared { own: rows.len(), rows, below: None, extended: vec![], drafted_from });
     };
-    let theirs = parse_declarations(&base_text).map_err(|e| ParseError(format!("{}: {}", base_file, e.0), None, Some(base_file.clone()), e.3))?;
+    let theirs = declared(&base_text, None).map(|d| d.rows).map_err(|e| ParseError(format!("{}: {}", base_file, e.0), None, Some(base_file.clone()), e.3))?;
     let fail = |e: &Extend, msg: String| -> ParseError {
         let mut c = Cursor::new(text);
         c.i = e.span.start as usize;

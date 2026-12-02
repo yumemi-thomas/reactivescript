@@ -195,6 +195,10 @@ A call standing alone is how a JS component runs `onMount(…)` or `createEffect
 declarations and markup. What runs when values change is an effect, `effect (x) { … }`; a value a call computes is an
 equation, `x = f(…)`; statements run in a handler, `() => { … }`.
 
+A primitive made where the component is made, as Solid writes it (`createTimer(…)`, `createShortcut(…)`), is bound to a
+name, and the message prints one: `timer = createTimer(…)`. A JavaScript call bound so is made once, there, whether or
+not the name is read.
+
 A library set up once, at a module's top level (`i18n.init({…})`, `dayjs.extend(plugin)`, `Chart.register(…)`), is an
 equation too, whose name says it is ready: `ready = await i18n.init({ … })` — or the setup is a `.js` module of the
 app's, imported for its effect, `import "./setup.js"` (07 §1a).
@@ -241,6 +245,11 @@ export default component App() {
 
 A source is written with `:=` as a statement, in a handler or an action (W-1). There is no `=`, `+=` or `++` on state.
 To write from the value as it stands at the write, give a function: `n := v => v + 1` (W-6).
+
+An element or a field of a local (`let a = [...xs]`, then `a[i - 1] = a[i]`, a swap inside an updater) is not written
+either: `:=` writes a source, and a local is none. Make the list or the record that has the change, and read it after:
+the message prints it, `let a2 = a.with(i - 1, a[i])` (`xs.with(i, v)`, a list with one element replaced; `{ ...r, f: v
+}`, a record with one field), or build the list whole, `xs.map((x, k) => …)`.
 
 ```rx before
 export default component App() {
@@ -2027,7 +2036,10 @@ value as a prop, provide it in a context, or import it. Of JavaScript's globals,
 `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `Date` and `console` — the clock, `Math.random` and `console` only in a
 handler or an action. Anything else (`document`, `setTimeout`, `Object.assign`, `new Map()`) is exported from a `.js`
 module and imported. A class an import gives is constructed as it is, `new Chart(el, config)`: its constructor is called
-under its row's words, as a fn is (io unless a row or `import pure` says otherwise; 10 SV-7a).
+under its row's words, as a fn is (io unless a row or `import pure` says otherwise; 10 SV-7a). A built-in handed to
+JavaScript as a value — `setInterval` given to a timer primitive — is exported by a module of the app's too, and the
+message prints it: `export const setInterval_ = setInterval` in `./builtins.js` (its type, `export declare const
+setInterval_: typeof setInterval`, in `./builtins.d.ts`), then `import { setInterval_ } from "./builtins.js"`.
 
 ```rx before
 export default component App() {

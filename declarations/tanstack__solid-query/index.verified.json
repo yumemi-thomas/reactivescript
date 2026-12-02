@@ -6,8 +6,8 @@
     "probe": "61dcefe2e2082081"
   },
   "rows": {
-    "f9610255db32c4cb": {
-      "line": 7,
+    "f7e75be5d55476c9": {
+      "line": 8,
       "name": "useQuery",
       "claims": {
         "exists": {
@@ -18,6 +18,14 @@
           "status": "held",
           "what": "useQuery: uses(queryClient) holds: with no provider it fails (No QueryClient set, use QueryClientProvider to set one), and under QueryClientProvider it runs"
         },
+        "fields": {
+          "status": "held",
+          "what": "useQuery: its fields read as declared (data held, then answered)"
+        },
+        "fails": {
+          "status": "held",
+          "what": "useQuery: under the failing arguments it fails with Error, as declared"
+        },
         "callbacks:queryClient": {
           "status": "na",
           "what": "useQuery: queryClient is unmarked, which claims nothing of how the library calls it"
@@ -25,7 +33,7 @@
       }
     },
     "697fecc322ed37da": {
-      "line": 8,
+      "line": 9,
       "name": "useQueryClient",
       "claims": {
         "exists": {
@@ -99,7 +107,7 @@
       }
     },
     "96e524318130688d": {
-      "line": 9,
+      "line": 10,
       "name": "QueryClientProvider",
       "claims": {
         "exists": {
@@ -113,7 +121,7 @@
       }
     },
     "d61a6594af826db3": {
-      "line": 10,
+      "line": 11,
       "name": "useIsFetching",
       "claims": {
         "exists": {
@@ -135,7 +143,7 @@
       }
     },
     "972e8dcab8d0526d": {
-      "line": 11,
+      "line": 12,
       "name": "useInfiniteQuery",
       "claims": {
         "exists": {
@@ -149,7 +157,7 @@
       }
     },
     "a46a6895e62f4d9b": {
-      "line": 12,
+      "line": 13,
       "name": "useIsMutating",
       "claims": {
         "exists": {
@@ -171,7 +179,7 @@
       }
     },
     "628d62d1e49e68f2": {
-      "line": 13,
+      "line": 14,
       "name": "useMutationState",
       "claims": {
         "exists": {
@@ -253,7 +261,7 @@
       }
     },
     "e724ef44064b68ab": {
-      "line": 14,
+      "line": 15,
       "name": "useMutation",
       "claims": {
         "exists": {
@@ -338,18 +346,22 @@
         }
       }
     },
-    "6e7c48e2b1fb1a23": {
-      "line": 18,
+    "8fcbe3decc9371ec": {
+      "line": 16,
       "name": "QueryClient",
       "claims": {
         "exists": {
           "status": "held",
           "what": "QueryClient: exported, a function"
+        },
+        "instantiates": {
+          "status": "held",
+          "what": "QueryClient: instantiates holds: each `new QueryClient(…)` makes an instance of its own (two calls, two instances), and writes nothing outside it — nothing it is given, no global, not the page — and leaves nothing to run"
         }
       }
     },
     "467f30f6f5be430d": {
-      "line": 19,
+      "line": 21,
       "name": "queryOptions",
       "claims": {
         "exists": {
@@ -359,7 +371,7 @@
       }
     },
     "299b03d5edaa3d38": {
-      "line": 20,
+      "line": 22,
       "name": "FLIGHT_DATA_SOURCE",
       "claims": {
         "exists": {
@@ -369,7 +381,7 @@
       }
     },
     "bfd826e854c7f56f": {
-      "line": 22,
+      "line": 24,
       "name": "dehydrateSettled",
       "claims": {
         "exists": {
@@ -395,7 +407,7 @@
       }
     },
     "558f859a2e27d710": {
-      "line": 23,
+      "line": 25,
       "name": "infiniteQueryOptions",
       "claims": {
         "exists": {
@@ -405,7 +417,7 @@
       }
     },
     "f909813615a0ff3f": {
-      "line": 24,
+      "line": 26,
       "name": "mutationOptions",
       "claims": {
         "exists": {
@@ -415,7 +427,7 @@
       }
     },
     "659fb0bd99c967a4": {
-      "line": 25,
+      "line": 27,
       "name": "useQueries",
       "claims": {
         "exists": {
@@ -481,7 +493,7 @@
       }
     },
     "0edc9d8369499b40": {
-      "line": 27,
+      "line": 29,
       "name": "useIsRestoring",
       "claims": {
         "exists": {
@@ -499,7 +511,7 @@
       }
     },
     "8be3648dafb3cb58": {
-      "line": 55,
+      "line": 57,
       "name": "CancelledError",
       "claims": {
         "exists": {
@@ -509,7 +521,7 @@
       }
     },
     "0623232e76c2b748": {
-      "line": 80,
+      "line": 82,
       "name": "InfiniteQueryObserver",
       "claims": {
         "exists": {
@@ -519,7 +531,7 @@
       }
     },
     "2b2db66c719678c4": {
-      "line": 98,
+      "line": 100,
       "name": "Mutation",
       "claims": {
         "exists": {
@@ -529,7 +541,7 @@
       }
     },
     "b614d4123762f3a7": {
-      "line": 99,
+      "line": 101,
       "name": "MutationCache",
       "claims": {
         "exists": {
@@ -539,7 +551,7 @@
       }
     },
     "45b94a5e309d44e9": {
-      "line": 107,
+      "line": 109,
       "name": "MutationObserver",
       "claims": {
         "exists": {
@@ -549,7 +561,7 @@
       }
     },
     "9dc6aa6035373b9a": {
-      "line": 127,
+      "line": 129,
       "name": "QueriesObserver",
       "claims": {
         "exists": {
@@ -559,7 +571,7 @@
       }
     },
     "066904307afc5c62": {
-      "line": 130,
+      "line": 132,
       "name": "Query",
       "claims": {
         "exists": {
@@ -569,7 +581,7 @@
       }
     },
     "b1666626eadd848d": {
-      "line": 132,
+      "line": 134,
       "name": "QueryCache",
       "claims": {
         "exists": {
@@ -579,7 +591,7 @@
       }
     },
     "1724cce668a3cd1e": {
-      "line": 143,
+      "line": 145,
       "name": "QueryObserver",
       "claims": {
         "exists": {
@@ -589,7 +601,7 @@
       }
     },
     "5a30548c88ed3b1d": {
-      "line": 171,
+      "line": 173,
       "name": "dataTagErrorSymbol",
       "claims": {
         "exists": {
@@ -599,7 +611,7 @@
       }
     },
     "fe4962dc1cbd67af": {
-      "line": 172,
+      "line": 174,
       "name": "dataTagSymbol",
       "claims": {
         "exists": {
@@ -609,7 +621,7 @@
       }
     },
     "82dc8855ec6b2982": {
-      "line": 173,
+      "line": 175,
       "name": "defaultScheduler",
       "claims": {
         "exists": {
@@ -623,7 +635,7 @@
       }
     },
     "433bdf52bdb52d99": {
-      "line": 174,
+      "line": 176,
       "name": "defaultShouldDehydrateMutation",
       "claims": {
         "exists": {
@@ -633,7 +645,7 @@
       }
     },
     "7b1aa318f6dcc69a": {
-      "line": 175,
+      "line": 177,
       "name": "defaultShouldDehydrateQuery",
       "claims": {
         "exists": {
@@ -643,7 +655,7 @@
       }
     },
     "dd66d712bbb8192b": {
-      "line": 176,
+      "line": 178,
       "name": "dehydrate",
       "claims": {
         "exists": {
@@ -669,7 +681,7 @@
       }
     },
     "d3ab9314ec9059a8": {
-      "line": 177,
+      "line": 179,
       "name": "dehydrateQuery",
       "claims": {
         "exists": {
@@ -687,7 +699,7 @@
       }
     },
     "42e812ce683b5e25": {
-      "line": 178,
+      "line": 180,
       "name": "environmentManager",
       "claims": {
         "exists": {
@@ -697,7 +709,7 @@
       }
     },
     "dd955b2cf2a9a2c0": {
-      "line": 179,
+      "line": 181,
       "name": "environmentManager.isServer",
       "claims": {
         "exists": {
@@ -707,7 +719,7 @@
       }
     },
     "4a67e1cdbc784824": {
-      "line": 180,
+      "line": 182,
       "name": "environmentManager.setIsServer",
       "claims": {
         "exists": {
@@ -721,7 +733,7 @@
       }
     },
     "c438682a3719937e": {
-      "line": 181,
+      "line": 183,
       "name": "experimental_streamedQuery",
       "claims": {
         "exists": {
@@ -739,7 +751,7 @@
       }
     },
     "0a7a6eec83fc9a46": {
-      "line": 182,
+      "line": 184,
       "name": "focusManager",
       "claims": {
         "exists": {
@@ -749,7 +761,7 @@
       }
     },
     "bc527d66df34cf0c": {
-      "line": 183,
+      "line": 185,
       "name": "focusManager.subscribe",
       "claims": {
         "exists": {
@@ -763,7 +775,7 @@
       }
     },
     "84a4f1a9346a3287": {
-      "line": 184,
+      "line": 186,
       "name": "focusManager.hasListeners",
       "claims": {
         "exists": {
@@ -773,7 +785,7 @@
       }
     },
     "3d7c609f2b68e45c": {
-      "line": 187,
+      "line": 189,
       "name": "focusManager.setEventListener",
       "claims": {
         "exists": {
@@ -787,7 +799,7 @@
       }
     },
     "c76259708856bc15": {
-      "line": 188,
+      "line": 190,
       "name": "focusManager.setFocused",
       "claims": {
         "exists": {
@@ -797,7 +809,7 @@
       }
     },
     "1bac1f0aab3d9455": {
-      "line": 189,
+      "line": 191,
       "name": "focusManager.onFocus",
       "claims": {
         "exists": {
@@ -807,7 +819,7 @@
       }
     },
     "de72c44d4bb3a103": {
-      "line": 190,
+      "line": 192,
       "name": "focusManager.isFocused",
       "claims": {
         "exists": {
@@ -817,7 +829,7 @@
       }
     },
     "7471d63f851c7e92": {
-      "line": 191,
+      "line": 193,
       "name": "hashKey",
       "claims": {
         "exists": {
@@ -827,7 +839,7 @@
       }
     },
     "e84da837952305b8": {
-      "line": 192,
+      "line": 194,
       "name": "hydrate",
       "claims": {
         "exists": {
@@ -837,7 +849,7 @@
       }
     },
     "1b9523ac84f93568": {
-      "line": 193,
+      "line": 195,
       "name": "isCancelledError",
       "claims": {
         "exists": {
@@ -847,7 +859,7 @@
       }
     },
     "a2cf40b002658e2c": {
-      "line": 194,
+      "line": 196,
       "name": "isServer",
       "claims": {
         "exists": {
@@ -857,7 +869,7 @@
       }
     },
     "5112e5a12d59cd35": {
-      "line": 195,
+      "line": 197,
       "name": "keepPreviousData",
       "claims": {
         "exists": {
@@ -867,7 +879,7 @@
       }
     },
     "991169ecabd04b23": {
-      "line": 196,
+      "line": 198,
       "name": "matchMutation",
       "claims": {
         "exists": {
@@ -881,7 +893,7 @@
       }
     },
     "8c3153343624b402": {
-      "line": 197,
+      "line": 199,
       "name": "matchQuery",
       "claims": {
         "exists": {
@@ -895,7 +907,7 @@
       }
     },
     "189fad5f5bc54555": {
-      "line": 198,
+      "line": 200,
       "name": "noop",
       "claims": {
         "exists": {
@@ -905,7 +917,7 @@
       }
     },
     "d6d38ca9ff5d8ff9": {
-      "line": 199,
+      "line": 201,
       "name": "notifyManager",
       "claims": {
         "exists": {
@@ -915,7 +927,7 @@
       }
     },
     "412192f8da741a08": {
-      "line": 200,
+      "line": 202,
       "name": "notifyManager.batch",
       "claims": {
         "exists": {
@@ -929,7 +941,7 @@
       }
     },
     "621584c412b3aae0": {
-      "line": 201,
+      "line": 203,
       "name": "notifyManager.batchCalls",
       "claims": {
         "exists": {
@@ -943,7 +955,7 @@
       }
     },
     "7d263c749aacc7c1": {
-      "line": 202,
+      "line": 204,
       "name": "notifyManager.schedule",
       "claims": {
         "exists": {
@@ -957,7 +969,7 @@
       }
     },
     "f36800e4f1c98275": {
-      "line": 203,
+      "line": 205,
       "name": "notifyManager.setNotifyFunction",
       "claims": {
         "exists": {
@@ -971,7 +983,7 @@
       }
     },
     "48b50a985b891004": {
-      "line": 204,
+      "line": 206,
       "name": "notifyManager.setBatchNotifyFunction",
       "claims": {
         "exists": {
@@ -985,7 +997,7 @@
       }
     },
     "df010f5519bd40eb": {
-      "line": 205,
+      "line": 207,
       "name": "notifyManager.setScheduler",
       "claims": {
         "exists": {
@@ -999,7 +1011,7 @@
       }
     },
     "6c2eba56f892986b": {
-      "line": 206,
+      "line": 208,
       "name": "onlineManager",
       "claims": {
         "exists": {
@@ -1009,7 +1021,7 @@
       }
     },
     "b75441550d9bb98d": {
-      "line": 207,
+      "line": 209,
       "name": "onlineManager.subscribe",
       "claims": {
         "exists": {
@@ -1023,7 +1035,7 @@
       }
     },
     "a8ef7bd635d345b1": {
-      "line": 208,
+      "line": 210,
       "name": "onlineManager.hasListeners",
       "claims": {
         "exists": {
@@ -1033,7 +1045,7 @@
       }
     },
     "96e91064ce60cf2b": {
-      "line": 211,
+      "line": 213,
       "name": "onlineManager.setEventListener",
       "claims": {
         "exists": {
@@ -1047,7 +1059,7 @@
       }
     },
     "c10774e718ae138d": {
-      "line": 212,
+      "line": 214,
       "name": "onlineManager.setOnline",
       "claims": {
         "exists": {
@@ -1057,7 +1069,7 @@
       }
     },
     "8e9206f5b9761b41": {
-      "line": 213,
+      "line": 215,
       "name": "onlineManager.isOnline",
       "claims": {
         "exists": {
@@ -1067,7 +1079,7 @@
       }
     },
     "00fd1604c12b9d1d": {
-      "line": 214,
+      "line": 216,
       "name": "partialMatchKey",
       "claims": {
         "exists": {
@@ -1077,7 +1089,7 @@
       }
     },
     "59b2a34ca1027fbf": {
-      "line": 215,
+      "line": 217,
       "name": "replaceEqualDeep",
       "claims": {
         "exists": {
@@ -1087,7 +1099,7 @@
       }
     },
     "08823e5c74093b00": {
-      "line": 216,
+      "line": 218,
       "name": "shouldThrowError",
       "claims": {
         "exists": {
@@ -1097,7 +1109,7 @@
       }
     },
     "ce0b5523c141503f": {
-      "line": 217,
+      "line": 219,
       "name": "skipToken",
       "claims": {
         "exists": {
@@ -1107,7 +1119,7 @@
       }
     },
     "b0453238f364c4ab": {
-      "line": 218,
+      "line": 220,
       "name": "timeoutManager",
       "claims": {
         "exists": {
@@ -1117,7 +1129,7 @@
       }
     },
     "c2f11b7fdc9e6b34": {
-      "line": 219,
+      "line": 221,
       "name": "timeoutManager.setTimeoutProvider",
       "claims": {
         "exists": {
@@ -1143,7 +1155,7 @@
       }
     },
     "ccbbed0e8786f6f3": {
-      "line": 220,
+      "line": 222,
       "name": "timeoutManager.setTimeout",
       "claims": {
         "exists": {
@@ -1157,7 +1169,7 @@
       }
     },
     "d91ff056a83f704d": {
-      "line": 221,
+      "line": 223,
       "name": "timeoutManager.clearTimeout",
       "claims": {
         "exists": {
@@ -1167,7 +1179,7 @@
       }
     },
     "21128c89a95caeb2": {
-      "line": 222,
+      "line": 224,
       "name": "timeoutManager.setInterval",
       "claims": {
         "exists": {
@@ -1181,7 +1193,7 @@
       }
     },
     "77455092e01c85b8": {
-      "line": 223,
+      "line": 225,
       "name": "timeoutManager.clearInterval",
       "claims": {
         "exists": {
@@ -1191,7 +1203,7 @@
       }
     },
     "b61e249d7087842d": {
-      "line": 224,
+      "line": 226,
       "name": "unsetMarker",
       "claims": {
         "exists": {

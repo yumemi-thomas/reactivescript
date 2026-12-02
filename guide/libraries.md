@@ -15,7 +15,7 @@ away:
 | The call… | Write | Example |
 | --- | --- | --- |
 | computes from its arguments and from what does not change while the page is open — the host's locale and time zone, configuration set where the program starts (a schema, a parser, a formatter) | `import pure { f } from "lib"` | valibot's builders, `marked.parse`, date-fns `format` |
-| reads what changes by itself — the clock, storage, chance — and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"` | `loadNotes()`, `now()` |
+| reads what changes by itself — the clock, storage, chance, a server — and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"`, or `export reads fn f(…)` in your own `.d.rx` | `loadNotes()`, `await fetchTeam(id)`, `now()` |
 | makes state, a cache, a listener or a client that lives as long as where you call it | `instantiates` on its row: `extend fn f instantiates` (`extend class C instantiates` for `new C(…)`) | `createForm()`, a primitive |
 | calls your callback later (after a promise, on an event) | `handler` on that parameter or field: `extend fn f(options: { onDone: handler })` | `useMutation`'s `onSuccess` (shipped in `@rx-types/tanstack__solid-query`) |
 | changes the array you pass, in place | `draft` on that parameter: `export fn moveItem(draft list: T[], …)` | `arrayMove(list, …)` |
@@ -130,7 +130,8 @@ The same is shipped for the two library contexts most programs read (09 MO-15c):
 drafts written again with the router's and the query client's context — which hooks read it, which component provides
 it — each word held by rx-verify (its record, `index.verified.json`, is beside the file). With them, a router hook
 outside the router, or a query hook outside `QueryClientProvider`, is `CONTEXT_NOT_FOUND`, and you write no `uses` or
-`provides` yourself. `rx-tsc` prints how many of the words your program rests on nothing showed (`words: N claimed, …`),
+`provides` yourself; a query's `data` read with no `errored` region above it is refused (the shared row says `data:
+pending fails(Error)`), and `new QueryClient()` is `instantiates`, made once where it is bound. `rx-tsc` prints how many of the words your program rests on nothing showed (`words: N claimed, …`),
 and `rx-tsc --rx-words` lists them with their file and line.
 
 ```rx
@@ -225,8 +226,17 @@ reads really cannot change for the arguments you give it, say `pure` where the d
 (`//@ reads: …`); `import pure` over such a row is not believed where the answer would be kept. A call that writes —
 `marked.use(…)`, `Decimal.set(…)`, `setDefaultOptions(…)`, `i18next.init(…)` — is neither, and no word says it truly:
 configure the library where the program starts, in a JavaScript module of your own imported for its effect (`import
-"./setup.js"`, with `i18next.init(…)` in setup.js), or from a handler. A call made once that only makes new state of its
-own (`new QueryClient()`: a cache, nothing it registers or starts) is quiet, and `reads` is true of it.
+"./setup.js"`, with `i18next.init(…)` in setup.js), or from a handler. A constructor whose instance is state of its own
+that lives with the component — `new QueryClient()`: a cache, nothing it registers or starts — is `instantiates`, made
+once where it is bound (`client = new QueryClient()`, in the component or at the module's top level). The shared
+declaration `@rx-types/tanstack__solid-query` says so already, held by rx-verify (each call makes an instance of its own
+and writes nothing outside it), so you write no word for it. `reads` would be refused there: an equation keeps its
+answer.
+
+A loader you await — `team = await fetchTeam(params.id)` — is asked once (R-io-5): asked again when what it is given
+changes, or by `refresh`. It writes nothing, and its answer is the server's, not its arguments', so `reads` is the word
+that is true of it (`export reads fn fetchTeam(id: string): Promise<Team>`), and the message for an io loader says so;
+`pure` would claim that the same arguments always answer alike.
 
 A draft says only what types show:
 

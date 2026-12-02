@@ -203,6 +203,13 @@ export default component App() {
   <div class="out"><button class="b" onClick={() => { marked.use({ breaks: true }); n := n + 1 }}>+</button>{n} {h.includes("<br>") ? "br" : "nl"}</div>
 }
 ` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says marked is pure \(marked\), which is false: the equation h, asked again .*— it went stale/, "+1 nl"],
+  // (re-check 13's N13-6, 2026-12-02: the same method called in a view — `{marked.parse(text)}` — was not asked again)
+  ["stale-marked-method-view", "`marked.parse(…)` of `import pure { marked }` called in a view, after `marked.use(…)` (re-check 13's q23)", { "main.rx": `import pure { marked } from "marked"
+export default component App() {
+  source n := 0
+  <div class="out"><button class="b" onClick={() => { marked.use({ breaks: true }); n := n + 1 }}>+</button>{n} {String(marked.parse("a\\nb")).includes("<br>") ? "br" : "nl"}</div>
+}
+` }, [".b"], /FALSE_WORD \[MO-15d\] `import pure` says marked is pure \(marked\), which is false: marked\.parse\(…\) in a view or an effect's inputs, asked again .*— it went stale/, "+1 nl"],
   ["stale-decimal", "`new Decimal(1).div(3)` in an equation, after `Decimal.set({ precision: 5 })`", { "main.rx": `import pure Decimal from "decimal.js"
 export default component App() {
   source n := 0

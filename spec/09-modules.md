@@ -2545,6 +2545,27 @@ section checks them where they matter, counts them, and moves the common ones in
   `createRouter`'s row hands back a `Component`, and a component a JS factory made takes no view lambda (MO-11k); the
   refusal says what to write, a layout route (`{ component: Layout, children: [ … ] }`), which the `nests` word makes
   hold for the pages.
+  *Added 2026-12-02 (re-check 13's b02, round A's left gap).* `@rx-types/tanstack__solid-query`: `QueryClient`
+  `instantiates` — its instance is state of its own that lives with the component, a cache: `client = new QueryClient()`
+  where the component is made (or at the module's top level) is accepted with no word of the program's, where it was
+  `IO_IN_REACTIVE`. rx-verify holds a constructor's `instantiates` by a second run where no owner is asked for (Solid says
+  nothing of a plain instance): two `new C(…)` with the probe's arguments, under MO-8v's watch, answer two instances, and
+  the call writes nothing outside the instance (nothing it is given, no global, not the page) and leaves nothing to run;
+  any of those shows nothing, and the word stays a person's. `instantiates` puts `new QueryClient()` with every other
+  instantiating call: written inline in a prop (`client={new QueryClient()}`) it is `INSTANTIATION_NOT_BOUND`, with
+  the binding printed — no program of the census or the reviews writes it so (each binds it), and a prop's expression is
+  read where the provider reads it (`props.client`, four times in solid-query's provider). And `useQuery`'s `data:
+  pending fails(Error)` (MO-10m), held by the probe's query that answers (`data` held, then answered) and the one that
+  fails: a query's `data` read with no `errored` above it is `UNHANDLED_FAILURE`, and with no `loading` in a client-only
+  build `ASYNC_OUTSIDE_LOADING_BOUNDARY`, as the benchmark's query tasks said with their own `extend` row; rx-tsc's note
+  that it was not checked is gone. `fails` was "not evidence" until rx-verify's `failing` mutation stopped reading the
+  part it replaces (`src/verify-mutate.js`: the getter threw in the mutant as in the library). The row's result is the
+  library's type (`DefinedUseQueryResult<TData, TError>`), which an `export` row cannot put a field's words on, so the
+  words are an `extend` row of the shared file over its own draft: in a file with nothing below it, an `extend` row
+  above the file's `//@ drafted below` names a row after it (both declaration readers, `overlay.rs` `declared`,
+  `overlay.ts`), and adds its words as a project's `extend` row does over a draft; the row's words are counted where the
+  `extend` row is (above the draft, so `import pure` does not lower them). rx-tsc counts a held `instantiates` as
+  verified (it was counted only where a draft wrote it).
 - **MO-15d (The re-ask audit: a `pure` answer that goes stale).** MO-15a's check makes a `pure` fn's first calls twice,
   at once: it sees chance and a clock, never an answer that changes *later* for the same arguments — configuration
   another export writes (date-fns' `format` after `setDefaultOptions`, `marked.parse` after `marked.use`,
@@ -2588,6 +2609,12 @@ section checks them where they matter, counts them, and moves the common ones in
   instance a claimed `new` answered with a new one, and told r9's d07 (`extend pure class Debouncer`: TanStack Pacer's
   debouncer, made where the component is made and called only by handlers — mutable, and read by nothing, so nothing
   is stale); asking again what *reads* the instance tells the chess board and leaves d07 silent.
+  *Added 2026-12-02 (re-check 13's N13-6).* A method of a claimed import called in a view or an effect's inputs
+  (`{marked.parse(text)}` under `import pure { marked }`, after `marked.use({ breaks: true })` in a handler) was not asked
+  again — the import's `get` handed the method out as it was, and a call in a view was not seen. It is a claimed call now:
+  the method is handed out behind an `apply` trap (one for each method, the same on every read; `new`, its statics and
+  its fields are the method's own), called on the import as before, and kept and asked again as a claimed fn's call is,
+  named `marked.parse(…)`. words-dev's `stale-marked-method-view` (told in development, the same frame in production).
   *Measured* (`compiler/test/words-dev.mjs`, Chromium): seven stale programs, each accepted by both checkers — date-fns'
   `format` in an equation and in a view after `setDefaultOptions({ locale: fr })`, `marked`'s `parse` after `use({
   breaks: true })`, `marked.parse(…)` of `import pure { marked }` after `marked.use(…)`, `new Decimal(1).div(3)` after

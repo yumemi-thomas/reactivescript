@@ -563,3 +563,30 @@ What was fixed is in the CHANGELOG and the rules it names (06 AC-1l, AC-1c, AC-1
 - *R-io-6 adds no word.* `import pure` over a configured package (date-fns, marked, valibot, i18next's `t`) is true where
   the program sets the configuration where it starts, if ever, and gives configuration it changes later as an argument;
   the claim stays a claim (rx-tsc counts it), watched by MO-15d in development.
+### 2026-12-02, re-check 13's C2 and C3 (round C2)
+
+Closed: round A's two left gaps (a query's `data` read with no region is checked with the shared declaration alone;
+`rxc check` and `ref/check.ts` read the project's build as rx-tsc does), and the fixes re-check 13 found did not paste or
+were not printed (b02, b06, b08, the loader's word). What stays, and why:
+
+- *`new QueryClient()` written inline in a prop is refused* (`INSTANTIATION_NOT_BOUND`, the binding printed): the shared
+  row says `instantiates`, as `createForm()`'s does, and a call that instantiates is bound. No program of the census or
+  the reviews writes it inline. Taking it would need the checker to tell a constructor whose arguments read nothing from
+  one that is made again where it is read (a prop's expression is read wherever the provider reads `props.client`).
+  The same word refuses a client made in a handler or an effect's apply and kept in a source (`client := new
+  QueryClient()`), as every instantiating call made where nothing owns it is; a client made where the component is made
+  and given to the source (`c = new QueryClient()`, `source client := peek(c)`) is accepted. No program of the census
+  or the reviews makes one in a handler.
+- *A primitive called as a statement where the component is made stays `CALL_AT_TOP`* (07 §2: a block's top level is
+  declarations and markup). The message prints the binding, which is made once whether or not its name is read.
+- *Solid's accessor lambda given to a `ref` parameter stays a type error* (TS2345, `() => () => …`): the expression
+  given there is the accessor already (RG-6b), and a `ref` parameter of a function type could not tell the two apart.
+  rx-tsc says what to write beside it; `rxc check` and `ref/check.ts`, which check no types, say nothing.
+- *`ASSIGNMENT` on a local's element prints one statement's fix.* A swap is two writes: the second message, after the
+  first is pasted, prints the next (`let a3 = a2.with(i, t)`, once `a[i]` is read as `a2[i]`). A local's path with a
+  computed key inside a key (`a[xs[0]]`) gets the old message.
+- *rx-verify holds a constructor's `instantiates` only where it writes nothing outside its instance and leaves nothing to
+  run.* A client that registers a listener or starts a timer when made is shown nothing, and its word stays a person's.
+- *`pure` over a loader stays accepted* (R-io-4's old reading, the guide's `import pure { fetchUser }`): rx-verify never
+  compares promises and the audit never asks a promise again. The messages offer `reads`, which is true.
+

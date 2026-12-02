@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+**Correct code refused, and fixes that did not paste** (re-check 13's C2 and C3, round C2)
+
+- **New words, held by rx-verify:** `@rx-types/tanstack__solid-query`'s `QueryClient` is `instantiates`: `client = new
+  QueryClient()` where the component is made, or at the module's top level, is accepted with no word of yours (it was
+  `IO_IN_REACTIVE`). `useQuery`'s `data` is `pending fails(Error)`: a query's data read with no `errored` region above
+  it is refused, and with no `loading` region in a client-only build (it was accepted; rx-tsc said it was not checked).
+  Written inline in a prop, `client={new QueryClient()}` is now `INSTANTIATION_NOT_BOUND`, as every instantiating call
+  is, with the binding printed.
+- **rx-verify:** holds a constructor's `instantiates` by running it (two calls, two instances of their own, nothing written
+  outside them), and its `failing` mutation no longer reads the part it replaces (a getter that throws, as a query's
+  `data` does, threw in the mutant too, and `fails` was "not evidence"). A shared declaration may say words over its own
+  draft with `extend` rows above `//@ drafted below`. rx-tsc counts a held `instantiates` as verified.
+- **Messages that paste:** `ASSIGNMENT` on an element or a field of a local (`a[i - 1] = a[i]` in an updater) prints the
+  new list, `let a2 = a.with(i - 1, a[i])` (it printed `:=`, which is `WRITE_TO_NON_SOURCE` there); `UNBOUND` on a
+  built-in given as a value (`setInterval`) prints the module of the app's that exports it; `CALL_AT_TOP` on a primitive
+  called as a statement prints the binding, `timer = createTimer(…)`; `IO_IN_REACTIVE` on an io loader awaited in an
+  equation offers `reads` (`export reads fn fetchTeam`), which is true of a loader, where it offered `pure` alone; the
+  R-io-5 refusal of a `reads` class writes `new C(…)`, no `await`, and names `instantiates`. rx-tsc says what to write
+  beside TypeScript's TS2345 where Solid's accessor `() => e` is given to a `ref` parameter (write `e`).
+- **Fixed:** rx-tsc and the editor placed an `ASSIGNMENT` at a correct `:=` before the wrong statement (35:36 where rxc
+  said 35:147). `rxc check` and `ref/check.ts` read the project as rx-tsc does — the tsconfig's
+  `reactivescript.spa`, else a vite.config that builds for the client alone — and say what `vite build` refuses without
+  `--spa` (`--no-spa` says not). In development, a method of a `pure`-imported object called in a view (`{marked.parse(
+  text)}` after `marked.use(…)`) is asked again by the MO-15d audit and told when it goes stale.
+- **Docs:** `guide/libraries.md` no longer says `reads` is true of `new QueryClient()` (refused where it is bound):
+  `instantiates`, which the shared declaration says; a loader you await is `reads`. README: a query's `data` is checked
+  with the shared declaration alone.
+
 **Install from a checkout; a production bundle without the development checks; the router's layouts and TanStack
 Query's mutation callbacks in the shared declarations** (re-check 12, the cold start)
 

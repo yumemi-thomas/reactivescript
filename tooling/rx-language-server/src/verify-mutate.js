@@ -28,7 +28,9 @@ function mutant(mod, rows, kind, s) {
   const inRecord = (fields, v) => { if (!v || typeof v !== "object") return v; const o = Object.create(Object.getPrototypeOf(v), Object.getOwnPropertyDescriptors(v)); for (const f of fields) if (f in o) Object.defineProperty(o, f, { value: cb(v[f]), enumerable: true, configurable: true, writable: true }); return o; };
   const detached = C => Object.assign(props => s.runWithOwner(null, () => s.createRoot(() => C(props))), C);
   const away = (v, depth = 0) => typeof v === "function" ? detached(v) : Array.isArray(v) ? v.map(x => away(x, depth + 1)) : v && typeof v === "object" && depth < 6 && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, away(x, depth + 1)])) : v;
-  const part = (r, path, f) => { if (!path.length) return f(r); if (r === null || typeof r !== "object") return r; const o = Array.isArray(r) ? [...r] : Object.create(Object.getPrototypeOf(r), Object.getOwnPropertyDescriptors(r)); Object.defineProperty(o, path[0], { value: part(r[path[0]], path.slice(1), f), enumerable: true, configurable: true, writable: true }); return o; };
+  const part = (r, path, f) => { if (!path.length) return f(r); if (r === null || typeof r !== "object") return r; const o = Array.isArray(r) ? [...r] : Object.create(Object.getPrototypeOf(r), Object.getOwnPropertyDescriptors(r)); Object.defineProperty(o, path[0], { value: path.length === 1 ? f() : part(r[path[0]], path.slice(1), f), enumerable: true, configurable: true, writable: true }); return o; };
+  // (2026-12-02, round C2: the part the mutation replaces is not read — a getter that waits or throws where it is read, as a
+  // query's `data` does, would wait or throw in the mutant too, and the probe would show of it what it shows of the library)
   for (const row of rows) {
     const x = row.facts, v = of(row.name); if (typeof v !== "function") continue;
     const dot = row.name.lastIndexOf("."), self = dot < 0 ? undefined : of(row.name.slice(0, dot));

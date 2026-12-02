@@ -76,7 +76,7 @@ function placed(d) {
     // a name nothing binds is the crate's UNBOUND, on its line: TypeScript's "cannot find name" there is the same mistake said
     // twice (MO-6g, ref/broken: one diagnostic, at its place)
     if ((d.code === 2304 || d.code === 2552) && (a.result.diagnostics ?? []).some(x => x.code === "UNBOUND" && x.line === at.line)) return undefined;
-    return { ...d, file: m, start: s, length: e - s, line: at.line, column: at.column, end: position(lines, e), related, message: readTwice(d, a.result.code ?? "", a.text.slice(s, e)) };
+    return { ...d, file: m, start: s, length: e - s, line: at.line, column: at.column, end: position(lines, e), related, message: refLambda(d, a.text, s, e) ?? readTwice(d, a.result.code ?? "", a.text.slice(s, e)) };
   }
   return undefined;
 }
@@ -89,6 +89,20 @@ const NULLISH = new Set([2531, 2532, 2533, 18047, 18048, 18049]);
 function readTwice(d, tsx, rx) {
   if (!NULLISH.has(d.code) || !/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(rx) || !/\(\)\s*$/.test(tsx.slice(d.start, d.start + d.length))) return d.message;
   return `${d.message} — ${rx} is read through the library's accessor wherever it is written (its declaration marks it \`ref\`, MO-10b), and TypeScript does not narrow one read by the test of another: read it once, an equation \`v = ${rx}\`, and test that (\`v != null ? v.… : …\`), or write \`${rx}?.…\``;
+}
+/** Re-check 13's b08 (2026-12-02): Solid's accessor, `() => running ? 100 : false`, given where the row's parameter is `ref`
+ *  — .rx passes the expression written there as an accessor already (RG-6b), so TypeScript met an accessor of an accessor
+ *  (TS2345 `'() => () => …'`) and said nothing of .rx. Known by what was written (a closure with no parameter) and what
+ *  TypeScript saw (a function that answers one). The message says what to write. */
+function refLambda(d, rx, s, e) {
+  if (d.code !== 2345 && d.code !== 2322) return undefined;
+  const m = /^\(\s*\)\s*=>\s*([\s\S]+)$/.exec(rx.slice(s, e).trim());
+  if (!m || /^\{/.test(m[1]) || !/'\(\) => \(\) =>/.test(d.message)) return undefined;
+  // the call it is an argument of: the `(` it is in, and the name before it
+  let depth = 0, i = s - 1;
+  for (; i >= 0; i--) { const c = rx[i]; if (c === ")" || c === "]" || c === "}") depth++; else if (c === "(" || c === "[" || c === "{") { if (!depth) break; depth--; } }
+  const callee = i > 0 && rx[i] === "(" ? /([A-Za-z_$][\w$.]*)\s*$/.exec(rx.slice(0, i))?.[1] : undefined;
+  return `${d.message} — ${callee ? `this argument of ${callee}(…) is` : "this argument is"} given to a \`ref\` parameter of its row: the expression written there is passed as an accessor already (RG-6b), and \`() => …\` makes an accessor of one — write \`${m[1].trim()}\`, without \`() =>\``;
 }
 // lines end at `\r\n`, `\r` and `\n` (LSP's, as the crate counts them: 11 CP-8h); `bom`: a leading byte-order mark, which no column counts
 function lineStarts(text) { const out = [0]; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) out.push(i + 1); } out.bom = text.charCodeAt(0) === 0xfeff ? 1 : 0; return out; }

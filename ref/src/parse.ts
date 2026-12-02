@@ -72,7 +72,10 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (msg === "expression" && /^<[A-Za-z>]/.test(rest) && /(=>|[?:({=,]|&&|\|\|)$/.test(src.slice(0, i).trimEnd()))
     return ["MARKUP_AS_EXPRESSION", "markup is not an expression in .rx (07 §4): `c ? <b/> : <i/>` and `c && <b/>` are `{if c { <b/> } else { <i/> }}`, `xs.map((x) => <li/>)` and `<For each={xs}>` are `{for x in xs { <li/> }}`, a function a component calls to render is `{view (x) { … }}`, and an element given to a prop is a component given by name, `fallback={Spinner}`"];
 
-  if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=|=(?![=>]))/.test(rest))
+  // (re-check 13's b06, 2026-12-02: `=` read where `:=` is written is no assignment of JavaScript's — the crate's `walrus`)
+  const walrus = src.slice(0, i).endsWith(":");
+  if (!incr && !walrus && /^=(?![=>])/.test(rest)) { const m = localWrite(src, i, before, rest); if (m) return ["ASSIGNMENT", m]; }
+  if (incr || /^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*\/%])=)/.test(rest) || (!walrus && /^=(?![=>])/.test(rest)))
     return ["ASSIGNMENT", `a source is written with \`:=\`, as a statement in a handler or action: \`${name} := ${name} + 1\`, or \`${name} := v => v + 1\` (W-1, W-6); .rx has no \`=\`, \`+=\` or \`++\` on state${/[.[]/.test(name) ? " — where it is a property of an element or of a JavaScript object (a media element's \`currentTime\`, \`scrollTop\`, an input's \`value\`), it is no state of the program's: it is set in JavaScript — a helper in a \`.js\` module, called from here (\`export const setRate = (el, r) => { el.playbackRate = r }\`, then \`setRate($0, r)\`)" : ""}`];   // (2026-12-01, the sixth review's N6-7, a06: `$0.playbackRate = $1`) a path may be a property of an element
   if (/^(export\s+)?(default\s+)?(async\s+)?function\b/.test(line))
     return ["JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`"];
@@ -94,9 +97,48 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
       return ["TEXT_AT_TOP", "text is not a declaration: at a block's top level (a component's, `{if …}`'s, `{for …}`'s) text is written inside an element or a fragment, `<>by <a …/></>`, or as `{\"by \"}` (07 §4)"];
     // a call standing alone, as a JS component calls `onMount(…)` or `createEffect(…)`
     if (/^[A-Za-z_$][A-Za-z0-9_$.]*\s*\(/.test(line))
-      return ["CALL_AT_TOP", "a call is not a declaration (07 §2): what runs when values change is `effect (x) { … }`, a value computed by a call is an equation, `x = f(…)`, and a handler's statements run in `() => { … }`"];
+      return ["CALL_AT_TOP", callAtTop(src, line)];
   }
   return jsForm(src, p, line, rest, before, msg, name);
+}
+/** ASSIGNMENT (re-check 13's b06, 2026-12-02): an element or a field of a local (`let a = [...xs]` … `a[i - 1] = a[i]`), which
+ *  `:=` does not write — the new list or record that has the change, bound to a name the module does not use. The crate's
+ *  `local_write`. */
+function localWrite(src: string, i: number, before: string, rest: string): string | null {
+  const c = /([A-Za-z_$][\w$]*)((?:\[[^[\]\n]*\]|\.[A-Za-z_$][\w$]*)+)\s*$/.exec(before.trimEnd()); if (!c) return null;
+  const [, base, path] = c, esc = base.replace(/\$/g, "\\$");
+  if (!new RegExp(`\\blet\\s+${esc}\\s*[:=]`).test(src.slice(0, i)) || new RegExp(`\\bsource\\s+${esc}(?![\\w$])`).test(src)) return null;
+  let depth = 0, end = rest.length, q = "";
+  for (let k = 1; k < rest.length; k++) {
+    const ch = rest[k];
+    if (q) { if (ch === q) q = ""; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") q = ch;
+    else if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) { if (depth === 0) { end = k; break; } depth--; }
+    else if ((ch === ";" || ch === "\n") && depth === 0) { end = k; break; }
+  }
+  const v = rest.slice(1, end).trim(); if (!v) return null;
+  const steps: [boolean, string][] = [];
+  for (let k = 0; k < path.length;) {
+    if (path[k] === "[") { const e = path.indexOf("]", k); steps.push([true, path.slice(k + 1, e).trim()]); k = e + 1; }
+    else { let e = k + 1; while (e < path.length && path[e] !== "." && path[e] !== "[") e++; steps.push([false, path.slice(k + 1, e)]); k = e; }
+  }
+  const made = (obj: string, st: [boolean, string][], val: string): string => { if (!st.length) return val; const [[list, key], ...more] = st; return list ? `${obj}.with(${key}, ${made(`${obj}[${key}]`, more, val)})` : `{ ...${obj}, ${key}: ${made(`${obj}.${key}`, more, val)} }`; };
+  const taken = (n: string) => new RegExp(`(?<![A-Za-z0-9_$])${n.replace(/\$/g, "\\$")}(?![A-Za-z0-9_$])`).test(src);
+  let n = 2; while (taken(`${base}${n}`)) n++;
+  const name = `${base}${n}`, what = steps[0][0] ? "list" : "record";
+  return `${base} is a local (\`let ${base}\`), and .rx changes no list or record in place: \`:=\` writes a source, and a local is none (WRITE_TO_NON_SOURCE) — make the ${what} that has the change, \`let ${name} = ${made(base, steps, v)}\`, and read ${name} after it (\`xs.with(i, v)\` is a list with one element replaced, \`{ ...r, f: v }\` a record with one field; a list made whole, \`xs.map((x, k) => …)\`, says the same) (W-1, 07 §5)`;
+}
+/** CALL_AT_TOP (re-check 13's b08, 2026-12-02): a call standing alone where a block is made (`createTimer(…)`) — bound to a
+ *  name, as printed, it is made once, there, whether or not the name is read. The crate's `call_at_top`. */
+function callAtTop(src: string, line: string): string {
+  const callee = /^[A-Za-z0-9_$.]*/.exec(line)![0], last = callee.split(".").pop() ?? "";
+  const base = /^(?:create|use|make)(?=[A-Z])/.test(last) ? last.replace(/^(?:create|use|make)/, "") : last;
+  let name = base ? base[0].toLowerCase() + base.slice(1) : "";
+  if (!name || name === last || ["source", "effect", "action", "fn", "component", "view", "let", "if", "for", "await", "new", "type", "import", "export", "true", "false", "null"].includes(name)) name = `${name}Made`;
+  const taken = (n: string) => new RegExp(`(?<![A-Za-z0-9_$/@-])${n.replace(/\$/g, "\\$")}(?![A-Za-z0-9_$/-])`).test(src);   // (a name, not a word of a module's path)
+  const stem = name; for (let k = 2; taken(name); k++) name = `${stem}${k}`;
+  return `a call is not a declaration (07 §2): a call made once, where the component is made — a primitive, as Solid writes \`${callee}(…)\` — is bound to a name, \`${name} = ${callee}(…)\`: a JavaScript call bound so is made once, there, whether or not ${name} is read; what runs when values change is \`effect (x) { … }\`, and a handler's statements run in \`() => { … }\``;
 }
 /** ref/syntax/run.mjs (re-check 10's A, 2026-12-05): a form of JavaScript or TypeScript that .rx leaves out, met in the
  *  packages' own examples, said with what .rx writes in its place — each was a bare PARSE ("declaration near …"). The

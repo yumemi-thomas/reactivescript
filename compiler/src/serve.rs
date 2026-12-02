@@ -355,6 +355,8 @@ pub fn rows(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     // true), each on its lines; the rows it leaves to the declaration below are that file's
     let over = match crate::modules::read_over(file, &text, disk) {
         Ok(d) if d.below.is_some() => Some(d),
+        // (MO-15c, 2026-12-02: a shared declaration's `extend` rows over its own draft, below `//@ drafted below`)
+        Ok(d) if text.lines().any(|l| l.trim_start().starts_with("extend ")) => Some(d),
         Ok(_) => None,
         Err(e) => return json!({ "error": e.0 }),
     };

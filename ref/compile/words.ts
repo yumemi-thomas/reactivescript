@@ -236,10 +236,24 @@ export function word<T>(host: WordHost, f: T, name: string, row: string, words: 
     return claim && nt === g ? claimed(host, claim, r) : r;
   }, ...(claim ? { get(target: object, k: string | symbol, recv: unknown): unknown {
     // (a method of the claimed import called in an equation — `marked.parse(…)`, `i18next.t(…)` — is the claim's too:
-    // the equation rests on it. Not a call in a view: a method's call is not seen, only its read)
+    // the equation rests on it. Re-check 13's N13-6 (2026-12-02): and one called in a view or an effect's inputs is a
+    // claimed call, kept and asked again as a claimed fn's is — the method is handed out behind an `apply` trap (one for
+    // each method, the same on every read; `new`, its statics and its fields are the method's own), and called on the
+    // import, as it was)
     const v = Reflect.get(target, k, recv);
-    if (typeof v === "function" && current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim);
-    return v;
+    if (typeof v !== "function" || typeof k === "symbol" || k === "constructor" || k === "prototype") return v;
+    if (current && !reasking.n && !current.claims.includes(claim)) current.claims.push(claim);
+    let byKey = methodsOf.get(target); if (!byKey) { byKey = new Map(); methodsOf.set(target, byKey); }
+    const had = byKey.get(k); if (had && had[0] === v) return had[1];
+    const label = `${name}.${String(k)}`;
+    const m: unknown = new Proxy(v as (...xs: unknown[]) => unknown, { apply(t, self: unknown, a: unknown[]): unknown {
+      const on = self === recv ? target : self;
+      const out = Reflect.apply(t, on, a);
+      if (!thenable(out)) rests(host, claim as Claim, m, t, on, a, out, label);
+      return out;
+    } });
+    byKey.set(k, [v, m]);
+    return m;
   } } : {}) });
   wordsOf.set(g, { name, row: where, pure: w.pure, reads: w.reads });
   byWords.set(words, g);
@@ -280,7 +294,7 @@ type Claim = { name: string; row: string; where: string; pure: "row" | "import" 
 /** An equation whose last computation rested on a claim. */
 type Eq = { k: "eq"; name: string | null; fn: (prev: unknown) => unknown; acc?: () => unknown; owner: unknown; claims: Claim[]; snap?: unknown; off?: boolean };
 /** A claimed call made in a computation that is not an equation. */
-type Call = { k: "call"; obs: object; target: unknown; self: unknown; args: unknown[]; claim: Claim; snap: unknown };
+type Call = { k: "call"; obs: object; target: unknown; self: unknown; args: unknown[]; claim: Claim; snap: unknown; label?: string };
 
 /** While an audit asks again: what it calls is not noted, and `pre` of the equation's own previous value refuses. */
 export const reasking = { n: 0 };
@@ -288,6 +302,8 @@ export const reasking = { n: 0 };
 export const PRE_ASKED = Symbol("MO-15d: pre asked again");
 let current: Eq | null = null;
 const watching = new Set<Eq | Call>();
+/** The methods of a claimed import, as handed out (MO-15d): each property's function, and the one given for it. */
+const methodsOf = new WeakMap<object, Map<string | symbol, [unknown, unknown]>>();
 const callsOf = new WeakMap<object, Map<unknown, Call>>();
 let timer: ReturnType<typeof setTimeout> | null = null, ticker: ReturnType<typeof setInterval> | null = null, lastPass = 0, listening = false, hostOf: WordHost | null = null;
 /** How many passes, equations and calls asked again (for a measurement of the cost). */
@@ -306,14 +322,14 @@ function kept(host: WordHost, v: unknown, budget: { n: number }, depth = 0): unk
 }
 
 /** A claimed call was made: the equation computing now rests on it, or the computation that tracks keeps it. */
-function rests(host: WordHost, claim: Claim, g: unknown, target: unknown, self: unknown, args: unknown[], r: unknown): void {
+function rests(host: WordHost, claim: Claim, g: unknown, target: unknown, self: unknown, args: unknown[], r: unknown, label?: string): void {
   if (reasking.n) return;
   if (current) { if (!current.claims.includes(claim)) current.claims.push(claim); return; }
   if (!host.tracking()) return;
   const obs = host.observer(); if (obs === null || typeof obs !== "object") return;
   let by = callsOf.get(obs); if (!by) { by = new Map(); callsOf.set(obs, by); }
   const was = by.get(g); if (was) forget(was);
-  const c: Call = { k: "call", obs, target, self, args: [...args], claim, snap: host.untrack(() => kept(host, r, { n: 2000 })) };
+  const c: Call = { k: "call", obs, target, self, args: [...args], claim, snap: host.untrack(() => kept(host, r, { n: 2000 })), ...(label ? { label } : {}) };
   by.set(g, c); watching.add(c); started(host);
   // (the computation that tracks is the owner a cleanup goes on: let go when it runs again or is disposed)
   if (host.owner() === obs) host.cleanup(() => { if (by.get(g) === c) by.delete(g); forget(c); });
@@ -423,7 +439,7 @@ function pass(): void {
       catch { continue; }
       finally { reasking.n--; }
       if (thenable(again)) { forget(x); continue; }
-      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, [x.claim], `${x.claim.name}(…) in a view or an effect's inputs`, x.snap, again); forget(x); }
+      if (!same(x.snap, again, { n: 2000 }, 0)) { stale(host, [x.claim], `${x.label ?? x.claim.name}(…) in a view or an effect's inputs`, x.snap, again); forget(x); }
     }
   }
 }

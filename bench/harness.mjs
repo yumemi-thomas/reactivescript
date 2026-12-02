@@ -464,7 +464,7 @@ const codes = ds => ds.map(d => `${d.code}@${path.basename(d.file ?? "")}:${d.li
 /** The crate's diagnostics for a program (`rxc check --json`). */
 export const crate = (entry, spa, host) => timed("crate", () => crateNow(entry, spa, host));
 function crateNow(entry, spa, host) {
-  const r = spawnSync(rxc, ["check", "--json", ...(spa ? ["--spa"] : []), ...(host ? ["--whole-program", "--host", entry] : []), entry], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const r = spawnSync(rxc, ["check", "--json", ...(spa ? ["--spa"] : ["--no-spa"]), ...(host ? ["--whole-program", "--host", entry] : []), entry], { encoding: "utf8", maxBuffer: 1 << 26 });
   try { const out = JSON.parse(r.stdout); return { diagnostics: out.diagnostics ?? [], advice: out.advice ?? [] }; } catch { return { diagnostics: [{ code: "CRASH", line: 0, file: entry, message: (r.stderr || r.stdout || "").slice(0, 400) }], advice: [] }; }
 }
 /** The reference checker's (`ref/src/check.ts`): in this process once `loadRef` has been waited for, else in one of its own (ref-check.ts). */

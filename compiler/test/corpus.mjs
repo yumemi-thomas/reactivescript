@@ -139,6 +139,9 @@ function program(r, f, shape, s) {
   if (shape === "io:fn-import" || shape === "io:fn-extend-pure") return `${imp}\nfn make(): any => ${callOf(r, callee, undefined)}\nexport default component App() {\n  source n := 0\n  <p class="out">{make() ? "made" : "none"} {n}</p>\n}\n`;
   if (shape === "inst") return `${imp}\nexport default component App() {\n  source n := 0\n  <p class="out">{${callOf(r, callee, undefined)} ? "made" : "none"} {n}</p>\n}\n`;
   if (shape === "snap") return `${imp}\nexport default component App() {\n  source n := 0\n  x = ${callWith(r, callee, s.i, "n")}\n  <p class="out">{x ? "made" : "none"} {n}</p>\n}\n`;
+  // (a constructor that instantiates is made where the component is made, and the source is given it, `peek`: made in an
+  // effect's apply it is INSTANTIATION_NOT_BOUND first — round C2, `QueryClient`)
+  if (shape === "path" && r.facts.instantiates) return `${imp}\nexport default component App() {\n  c = ${callOf(r, callee, undefined)}\n  source x: ${alias} | null := peek(c)\n  source n := 0\n  <p class="out" onClick={() => { if (x) { x.made := n } }}>{x ? "made" : "none"} {n}</p>\n}\n`;
   if (shape === "path") return `${imp}\nexport default component App() {\n  source x: ${alias} | null := null\n  source n := 0\n  effect () { x := ${callOf(r, callee, undefined)} }\n  <p class="out" onClick={() => { if (x) { x.made := n } }}>{x ? "made" : "none"} {n}</p>\n}\n`;
   if (shape === "prop") return `${imp}\nexport default component App() {\n  source n := 0\n  <${callee} ${s.prop}={() => { n := n + 1 }} />\n  <p class="out">{n}</p>\n}\n`;
   if (shape === "untyped") return `import { ${s.name} } from "${s.pkg}"\nexport default component App() {\n  source n := 0\n  x = ${s.name}(0)\n  <p class="out">{x ? "made" : "none"} {n}</p>\n}\n`;

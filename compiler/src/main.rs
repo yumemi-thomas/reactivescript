@@ -495,6 +495,9 @@ fn main() {
                 // CP-8f: `check` loads the program recovering, so that a module that does not parse hides no other's errors:
                 // each such module's parse error, then the checker's diagnostics of the modules that import none of them
                 // (app::check_past_broken, which a build that stops at a broken module reports too, MO-6g)
+                // 08 CN-3d (round C2, 2026-12-02): a module's project says whether its build is for the client alone, as
+                // rx-tsc and the editor read it (`project_spa`); `--spa` says so for the run
+                let spa = spa || (cmd == "check" && !args.iter().any(|a| a == "--no-spa") && reactivescript::modules::project_spa(&abs(f)));
                 let loaded = if cmd == "check" {
                     app::check_past_broken(&abs(f), &read_disk, spa, whole, &hosts)
                 } else {

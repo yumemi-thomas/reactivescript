@@ -268,13 +268,33 @@ export function declared(file: string, text: string, read: (path: string) => str
   const baseFile = below(file, read); const baseText = baseFile === undefined ? undefined : read(baseFile);
   const failAt = (e: Extend, msg: string): never => { const c = new Cursor(text); c.i = e.start; return c.fail(msg); };
   if (baseFile === undefined || baseText === undefined || isPrintedSignature(baseText)) {
+    // MO-15c (2026-12-02, round C2): a shared declaration's `extend` rows name rows of its own draft, the rows after its
+    // `//@ drafted below` — words over the draft's row, which restate none of its types. The crate's `declared`.
+    const at = draftedBelow(text);
+    if (at !== undefined && extend.length) {
+      const comps = rows.flatMap(d => d.kind === "comp" ? [d.name] : []);
+      let all = [...rows];
+      for (const e of extend) {
+        const k = e.comp ? "component" : "fn";
+        if (e.line >= at) failAt(e, `extend ${k} ${e.name}: an \`extend\` row of this file is written above its \`//@ drafted below\`, over a row of the draft (09 MO-15c)`);
+        if (all.some(d => named(d) && d.name === e.name && d.line < at)) failAt(e, `${e.name} has an \`export\` row above this file's draft, which is its row, whole: the words go there (09 MO-8y)`);
+        const row = all.find(d => named(d) && d.name === e.name && d.line >= at);
+        if (!row) return failAt(e, `extend ${k} ${e.name}: the draft below this file's \`//@ drafted below\` has no row for ${e.name} — write the row whole, \`export ${k} ${e.name}(…)\` (09 MO-8y)`);
+        const copy = structuredClone(row);
+        const bad = apply(copy, e, comps); if (bad !== undefined) failAt(e, bad);
+        all = [...all.filter(d => d !== row), copy];
+      }
+      all = all.map((d, i) => [d, i] as const).sort((a, b) => a[0].line - b[0].line || a[1] - b[1]).map(x => x[0]);
+      return { rows: all, own: all.length, draftedFrom: all.filter(d => d.line < at).length };
+    }
     const e = extend[0];
     if (e) { const k = e.comp ? "component" : "fn"; failAt(e, `extend ${k} ${e.name}: no declaration is below this file — an \`extend\` row adds words to the row a package's own declaration, a shared one or a generated draft has (09 MO-8k, MO-8y; drafts are written by rx-tsc, the Vite plugin and the editor before the program is read). Write the row whole, \`export ${k} ${e.name}(…)\``); }
     const m = draftedBelow(text);
     return { rows, own: rows.length, ...(m === undefined ? {} : { draftedFrom: rows.filter(d => d.line < m).length }) };
   }
   let theirs: JsDecl[];
-  try { theirs = parseDeclarations(baseText); } catch (x) { if (x instanceof ParseError) throw Object.assign(new ParseError(`${baseFile}: ${x.message}`), { code: x.code, file: baseFile }); throw x; }
+  // (the declaration below as it reads alone: a shared one's `extend` rows over its own draft, MO-15c)
+  try { theirs = declared(baseFile, baseText, () => undefined).rows; } catch (x) { if (x instanceof ParseError) throw Object.assign(new ParseError(`${baseFile}: ${x.message}`), { code: x.code, file: baseFile }); throw x; }
   const comps = [...rows, ...theirs].flatMap(d => d.kind === "comp" ? [d.name] : []);
   const made: JsDecl[] = [];
   for (const e of extend) {

@@ -2802,3 +2802,40 @@ changed. `RX_NO_CACHE=1 node bench/run.mjs --check --strict`: before the task wa
 (44 tasks); after, 45 tasks, good 45/45, types 193/193, runtime 289/289, bad 252/252, unrepresentable 14/14, 444
 hand-written words, 56 `any` inherited, 0 introduced, 19 by place — the difference is kobalte-select's row
 (1/1, 5/5, 7/7, 3/3, 1/1, 27 words, 1 `any`, 2 by place). `bench/needed.txt` gains its `handler(onChange)`.
+
+## Re-check 13's C2 and C3: correct code refused, fixes that did not paste (round C2, 2026-12-02)
+
+Re-check 13 (c373472e) found 2 of 8 fresh apps refused as first written, three printed fixes that did not paste or were
+not printed, a loader's `pure` forced where R-io-6 says it is false, the MO-15d audit blind to a method in a view, and
+round A's two left gaps. What was decided, and why:
+
+- **`new QueryClient()` is `instantiates`, in the shared declaration, held by running.** The guide's own `reads` was
+  refused where the client is bound (an equation keeps its answer), and `instantiates` is what the call is: state of its
+  own that lives with the component. rx-verify held `instantiates` only by Solid's report of a call with no owner, which
+  a plain instance never gives; a constructor's is now held by a second run — two `new C(…)`, two instances, nothing
+  written outside them, nothing left to run — and otherwise stays a person's word. *Taken knowingly:* written inline in
+  a prop, `client={new QueryClient()}` is now `INSTANTIATION_NOT_BOUND` (it was accepted), as every instantiating call
+  is; no census program or review app writes it so, the binding is printed, and the provider reads `props.client` four
+  times. Not taken: an exception for constructors given constants, a checker rule for one spelling. Likewise a client made in a
+  handler or an effect's apply (`client := new QueryClient()`) is refused now; compiler/test/corpus.mjs's `path` shape
+  makes an instantiating constructor's instance where the component is made and gives it to the source with `peek`.
+- **A shared declaration says words over its own draft with `extend` rows.** `useQuery`'s result is the library's type,
+  which an `export` row cannot put a field's words on; restating the result as a record would copy ~25 fields and lose
+  the union. The `extend` form (MO-8y) already says exactly this over a draft below; in a file with nothing below it,
+  the draft is the file's own rows after `//@ drafted below`. A project's `rx-types` file over the shared one reads it as
+  it reads alone.
+- **rx-verify's `failing` mutation no longer reads the part it replaces.** It built its copy by reading `r.data`, which
+  throws for a query that fails: the mutant failed as the library did, and `fails(Error)` was called "not evidence".
+  The part is replaced unread now; the mutant answers `undefined` and the probe shows nothing, so the claim is evidence.
+- **A loader awaited is offered `reads`.** R-io-5 already made an awaited call a once-place; the message for a
+  hand-written io row offered `pure` alone, which R-io-6 says is false of a server's answer. `pure` over a loader stays
+  accepted (nothing can refute it), so no program changes verdict; the message and the guide changed.
+- **Messages that paste, not new acceptance:** a local list's element written (`ASSIGNMENT` prints `let a2 =
+  a.with(…)`; `:=` there was `WRITE_TO_NON_SOURCE`), a built-in given as a value (`UNBOUND` prints the module that
+  exports it), a primitive called as a statement (`CALL_AT_TOP` prints `timer = createTimer(…)`; the block's top level
+  stays declarations, 07 §2 — a bound JavaScript call is made once whether or not its name is read, `__rt.inst`), and
+  Solid's accessor lambda at a `ref` parameter (rx-tsc says to drop `() =>`; accepting it would need the parameter's type
+  to tell an accessor from a function value). The editor's recovering parse no longer takes a correct `:=` for `=`.
+- **`rxc check` and `ref/check.ts` read the project's build** as rx-tsc does (tsconfig `reactivescript.spa`, else the
+  vite.config); `--no-spa` for a harness that says its own (the benchmark's).
+- **MO-15d follows a claimed import's method into a view**: handed out behind an `apply` trap, kept as a claimed call.

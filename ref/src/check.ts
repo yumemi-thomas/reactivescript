@@ -1444,8 +1444,20 @@ class Checker {
   }
   /** MO-15f (R-io-5): where an io import is called once, a call that only reads needs no more than `reads` — said after the
    *  message's way through, for an import with no declaration or a draft's row (a row written by hand says its own word). */
-  private readsHint(s: Sym): string {
-    const ia = s.importAs; if (!ia || (s.generated === undefined && s.undeclared === undefined) || s.draftArgs?.length) return "";
+  private readsHint(s: Sym, call?: Expr): string {
+    const ia = s.importAs; if (!ia || s.draftArgs?.length) return "";
+    if (s.generated === undefined && s.undeclared === undefined) {
+      // re-check 13's C3 (2026-12-02, b01): a row written by hand that says io, called once — awaited, a loader's way — is
+      // honest with `reads`; `pure` is true only where what it answers is its arguments' (R-io-6). The crate's `reads_hint`.
+      const kind = s.ctorRow ? "class" : "fn";
+      if (s.side) return "";
+      const word = s.extended !== undefined ? `\`extend reads ${kind} ${ia.name}\`, in rx-types/${s.extended}.d.rx`
+        : s.declaredIn === undefined ? undefined
+        : s.declaredIn.includes("node_modules/") ? `\`extend reads ${kind} ${ia.name}\`, in rx-types/${ia.from}.d.rx (read over ${rowFile(s.declaredIn, ia.from)})` : `\`export reads ${kind} ${ia.name}\`, in ${rowFile(s.declaredIn, ia.from)}`;
+      if (word === undefined) return "";
+      const awaited = call && this.awaited.has(call) ? ", awaited: asked again when what it is given changes, or by `refresh`" : "";
+      return `. It is called once here (R-io-5${awaited}): where calling it writes nothing that was there before — a loader that only asks, whose answer is the world's, not its arguments' (so \`pure\` is not true of it, R-io-6), or a call that reads what may change — the row's word is \`reads\`, ${word}`;
+    }
     const oName = ia.name.split(".")[0], oAlias = ia.alias.split(".")[0];
     const imp = oName === "default" ? `import reads ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import reads { ${oName} } from ${JSON.stringify(ia.from)}` : `import reads { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
     return `. It is called once here (R-io-5): if calling it writes nothing that was there before — it only reads what may change (the clock, a stored value), or only makes new state of its own (a client, a cache: nothing it registers, starts or configures) — no more than \`${imp}\` is true. If it writes what was there (a library configured: \`init\`, \`use\`, \`set…\`; something started), no word of a row says so truthfully: make the call in a JavaScript module of your own, imported for its effect where the program starts (\`import "./setup.js"\`, 07 §1a), or from a handler`;
@@ -1462,7 +1474,10 @@ class Checker {
     const fix = s.readsBy === "draft" || s.claimedPure ? `say so over the draft, in rx-types/${s.generated ?? ia?.from ?? "…"}.d.rx, \`extend pure ${kind} ${name}\` (MO-8y)`
       : s.readsBy === "row" ? `its row says so, \`export pure ${kind} ${name}\`${s.declaredIn ? `, in ${rowFile(s.declaredIn, ia?.from ?? "")}` : ""}`
       : imp ? `say so at the import, \`${imp}\`, in place of \`import reads\`` : "its declaration says so";
-    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${alias}(…)\`, written again from a handler where it should change), awaited (\`${v} = await ${alias}(…)\`), or in a handler.${claimed} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — \`pure\` is true (configuration changed later goes in as an argument, \`f(x, { locale })\`; the clock, chance and storage change by themselves and are never \`pure\`, R-io-6): ${fix}`;
+    // (re-check 13's b02, 2026-12-02: a constructor's call is `new C(…)`, and answers no promise to await; one whose instance is
+    // state of its own that lives with the component says `instantiates`. The crate's `reads_refusal`)
+    const made = s.ctorRow ? ` A constructor whose instance is state of its own that lives with the component — a client, a cache — is \`instantiates\`, bound where the component is made (\`${v} = new ${alias}(…)\`)${s.readsBy === "import" ? `: take ${alias} out of \`import reads\`, and say it over the row, in rx-types/${ia?.from ?? "…"}.d.rx, \`extend class ${name} instantiates\`` : s.readsBy === "row" ? `: its row ends \`instantiates\` in place of \`reads\`, \`export class ${name}(…): … instantiates\`${s.declaredIn ? `, in ${rowFile(s.declaredIn, ia?.from ?? "")}` : ""}` : `: say it over the draft, in rx-types/${s.generated ?? ia?.from ?? "…"}.d.rx, \`extend class ${name} instantiates\``}` : "";
+    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${s.ctorRow ? "new " : ""}${alias}(…)\`, written again from a handler where it should change)${s.ctorRow ? "" : `, awaited (\`${v} = await ${alias}(…)\`)`}, or in a handler.${claimed}${made} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — \`pure\` is true (configuration changed later goes in as an argument, \`f(x, { locale })\`; the clock, chance and storage change by themselves and are never \`pure\`, R-io-6): ${fix}`;
     if (ctx.inFn) this.err("IO_IN_FN", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}); a fn is computed again only when what it is given changes, so nothing would ask it again — ${where}`);
     else this.err("IO_IN_REACTIVE", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}), and is called where its answer is kept: a view or an equation is computed again only when what it is given changes, so nothing will ask it again, and what it shows never updates. ${where[0].toUpperCase()}${where.slice(1)}`);
   }
@@ -5163,7 +5178,7 @@ class Checker {
     if (e.k === "id") {
       const b = builtin(e.name, env.lookup(e.name)); if (!b) return false;
       if (this.builtinCallees.has(e)) { if (b.call === "io" && !this.builtinMade.has(e)) io(`${e.name}()`); else if (this.builtinMade.has(e)) { if (!this.builtinMade.get(e)) io(`new ${e.name}()`); } else if (b.call === undefined) this.err("UNBOUND", "SV-7a", b.make === "io" ? `${e.name} is made, \`new ${e.name}(…)\` (10 SV-7a)` : `${e.name} is a built-in namespace, not a function: call one of its members — ${Object.keys(b.members).slice(0, 6).join(", ")}… (10 SV-7a)`); }
-      else if (!b.value) this.err("UNBOUND", "SV-7a", !Object.keys(b.members).length ? `${e.name} is a built-in ${b.make ? `made, \`new ${e.name}(…)\`` : `called, \`${e.name}(…)\``}, not a value of its own (10 SV-7a)` : `${e.name} is a built-in read through its members (\`${e.name}.${Object.keys(b.members)[0]}\`), not a value of its own (10 SV-7a)`);
+      else if (!b.value) this.err("UNBOUND", "SV-7a", (!Object.keys(b.members).length ? `${e.name} is a built-in ${b.make ? `made, \`new ${e.name}(…)\`` : `called, \`${e.name}(…)\``}, not a value of its own (10 SV-7a)` : `${e.name} is a built-in read through its members (\`${e.name}.${Object.keys(b.members)[0]}\`), not a value of its own (10 SV-7a)`) + builtinAsValue(e.name));
       return true;
     }
     return false;
@@ -5345,7 +5360,7 @@ class Checker {
               // R9-3: inside a closure given to a JS fn, the innermost one's way through
               const sp = spanOf(e);
               if (s?.kind === "action" && !gen && sp) { const at = this.givenAct.filter(([a, b]) => a <= sp[0] && sp[1] <= b).sort((x, y) => (x[1] - x[0]) - (y[1] - y[0]))[0]; if (at) gen = at[2]; }
-              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${gen}${s && s.kind !== "action" && this.once(e, ctx) ? this.readsHint(s) : ""}`);
+              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${gen}${s && s.kind !== "action" && this.once(e, ctx) ? this.readsHint(s, e) : ""}`);
             }
             // (2026-12-01, the sixth review's a08) the components it is given: what is above them is not followed
             if (!ctx.inFn && s?.kind !== "action") { const comps: string[] = []; const walk = (x: Expr): void => { if (x.k === "id") { if (env.lookup(x.name)?.kind === "comp" && !comps.includes(x.name)) comps.push(x.name); } else if (x.k === "rec") { for (const f of x.fields) walk("spread" in f ? f.spread : f.v); } else if (x.k === "arr") x.items.forEach(walk); else if (x.k === "call") x.args.forEach(walk); else if (x.k === "spread") walk(x.e); }; e.args.forEach(walk); for (const c of comps) if (!this.ioComps.has(c)) this.ioComps.set(c, [e.f.name, this.line]); }
@@ -6957,4 +6972,10 @@ function getterHint(a: Expr, read: string, fname: string): string {
   const f = a.fields.find(f => !("spread" in f) && f.v.k === "id" && f.v.name === read) as { key: string } | undefined; if (!f) return "";
   const k = f.key, cap = k[0].toUpperCase() + k.slice(1);
   return ` — where the library reads the field ${k} each time it needs it (an options record read lazily, as a getter is), the getter is JavaScript's to write: a helper in a \`.js\` module, \`export const with${cap} = (${k}, rest) => ({ get ${k}() { return ${k}() }, ...rest })\`, declared \`export pure fn with${cap}(ref ${k}: T, rest: …): …\`, and \`${fname}(with${cap}(${read}, { … }))\``;
+}
+
+/** Re-check 13's b08 (2026-12-02): a built-in handed to JavaScript as a value (`setInterval` to a timer primitive) — the
+ *  module of the app's that hands it, pasted as printed. The crate's `builtin_as_value`. */
+function builtinAsValue(g: string): string {
+  return ` — to give it to JavaScript as a value (a timer function a primitive takes), export it from a module of the app's: \`export const ${g}_ = ${g}\` in ./builtins.js, with its type for TypeScript in ./builtins.d.ts, \`export declare const ${g}_: typeof ${g}\`; then \`import { ${g}_ } from "./builtins.js"\` and give ${g}_`;
 }
