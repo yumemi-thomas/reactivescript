@@ -1,13 +1,13 @@
 //@ for @solidjs/router ^2.0.1
-// @solidjs/router 2.0: the words neither its types nor the shared declaration show, over @rx-types/solidjs__router (09
-// MO-8y, MO-15c: the router's context, the hooks that read it and the factory that provides it are said there, each held
-// by rx-verify's record, and since 2026-12-02 that the factory nests its routes). By hand: the route helper typed by its
-// path (`pure`).
+// @solidjs/router 2.0: the words neither its types nor its draft show, over the draft (09 MO-8y). The router's context
+// is the draft's (`export context router`, the package's `RouterContext`, with no default): the factory provides it to
+// the routes it renders, and renders each route record's `children` among its `component`'s children (`nests`, MO-11i:
+// the layout's `errored` and `loading` hold for the page); the submissions' hook reads it where it is called. By hand:
+// the route helper typed by its path (`pure`).
 // `revalidate`, `query` and the cache's own methods (`query.clear()`, `query.delete(key)`: 09 MO-8t) are the draft's rows,
 // io as it writes them.
-// The factory's `provides(router)` and the submissions' `uses(router)` are said again here (both are the shared
-// declaration's too, and counted as held there): rx-verify, run over this file, shows a provider only through a hook of
-// the same file that uses its context, and a hook only under a provider of the same file (MO-15c).
-extend fn createRouter provides(router)
+// (Until 2026-12-02 `nests` was a shared declaration's, @rx-types/solidjs__router; round D2 removed the library shared
+// declarations, and the app says it here.)
+extend fn createRouter provides(router) nests(children in component)
 extend pure fn defineRoute
 extend fn useSubmissions uses(router)

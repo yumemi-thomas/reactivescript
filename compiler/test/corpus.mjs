@@ -5,7 +5,7 @@
 // not converge, so the shapes are taken from the corpus itself.
 //
 // The corpus: every row of a function or a class in every declaration the benchmark has — the drafts rx-tsc wrote for its
-// install (bench/.out/ws/node_modules/.rx-types), the shared declarations it installs (node_modules/@rx-types, 09 MO-15c)
+// install (bench/.out/ws/node_modules/.rx-types), a library's shared declaration it installs (node_modules/@rx-types, 09 MO-8k: none since 2026-12-02)
 // and the hand-written `.d.rx` of its tasks, coverage and probes. For each row
 // the call shapes that meet each declaration-related refusal are synthesized:
 //   - io:  `x = f(…)` (`x = new C(…)`) bound where the component is made and read: IO_IN_REACTIVE, pasted three ways where
@@ -69,8 +69,8 @@ function files() {
   const pkg = JSON.parse(readFileSync(path.join(repo, "bench/package.json"), "utf8")), deps = new Set(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }));
   const top = spec => spec.split("/").slice(0, spec[0] === "@" ? 2 : 1).join("/");
   for (const f of walk(drafts).filter(f => deps.has(top(path.relative(drafts, f).replace(/\.d\.rx$/, ""))))) out.push({ file: f, spec: path.relative(drafts, f).replace(/\.d\.rx$/, ""), origin: "draft", copy: [] });
-  // 09 MO-15c: the shared declarations the repository ships (other than Solid's own), read in place of those packages'
-  // drafts — the rows a draft of theirs had are theirs now
+  // 09 MO-8k: a shared declaration of a library in the install (none since round D2, 2026-12-02: the repository ships
+  // Solid's own alone), read in place of its package's draft — the rows a draft of theirs had are theirs
   const shared = path.join(ws, "node_modules/@rx-types");
   for (const d of existsSync(shared) ? readdirSync(shared).filter(d => d !== "solid-js") : []) for (const f of walk(path.join(shared, d))) {
     const name = d.includes("__") ? `@${d.replace("__", "/")}` : d, sub = path.relative(path.join(shared, d), f).replace(/\.d\.rx$/, "");

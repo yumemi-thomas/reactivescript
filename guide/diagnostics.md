@@ -1768,6 +1768,14 @@ router's `<Outlet />`, where the layout renders its pages with it), in your app'
 in the page; if the page is in a layout that has one, the declaration places it wrong (spec/09 MO-14, MO-14f,
 guide/libraries.md, *File-based routers*).
 
+Reported on a page given to a JavaScript function in a tree of route records (`createRouter({ routes: [{ component:
+Layout, children: [{ component: Page }] }] })`) whose row says nothing of where it renders them: the page is checked
+where what the function answers is applied, not inside its layout, so the layout's `errored` does not count. The
+message then prints the row that says it, and where to paste it — `extend fn createRouter nests(children in
+component)` in `rx-types/@solidjs/router.d.rx`, or the word at the end of the `extend` row the file has for it
+(spec/09 MO-11i, MO-8y). Write it if the library renders each record's list among its component's children, as
+@solidjs/router does.
+
 ```rx before
 import pure { fetchUser } from "./api.js"
 export default component App() {
@@ -2705,6 +2713,12 @@ export default component App() {
 
 The module, or its `.d.rx` declaration file, does not export that name (MO-6, MO-8). Check the spelling, or declare the
 export.
+
+For a context — a row says `uses(c)` or `provides(c)`, or a declaration takes `export context c from "<package>"`, and
+the package's declaration has no `export context c` — the message prints the line to paste and the file: `paste
+\`export context c\` into rx-types/<package>.d.rx` (spec/09 MO-12, MO-8y). A generated draft declares each context the
+package makes with no default, named after its export (`RouterContext` → `router`), so this is said only of a name the
+package does not make, or of a context with a default.
 
 ```rx before
 -- module: ./util.rx

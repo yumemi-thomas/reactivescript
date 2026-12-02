@@ -367,6 +367,16 @@ export const units: [string, () => void][] = [
     deepStrictEqual([codes("/app/src/main.rx"), codes("/app/src/bare.rx"), codes("/app/src/typo.rx")], [[], ["CONTEXT_NOT_FOUND"], ["NOT_EXPORTED", "CONTEXT_NOT_FOUND"]]);
     let failed = false; try { parseDeclarations("export context client from query\n"); } catch { failed = true; }
     deepStrictEqual(failed, true);
+    // round D2 (2026-12-02): the line to paste and the file to paste it into (compiler/src/modules.rs, the same test)
+    const msgs = (entry: string, f = fs) => checkModules(loadModules(entry, f)).diags.filter(d => d.code === "NOT_EXPORTED").map(d => d.msg);
+    deepStrictEqual(msgs("/app/src/typo.rx"), ["typo.d.rx takes context klient from \"@demo/query\", whose declaration declares none: paste `export context klient` into rx-types/@demo/query.d.rx, a project's declaration of the package, read over its draft (MO-8y) (MO-12e)"]);
+    const fs2 = files({
+      "/app/rx-types/@demo/kit.d.rx": "export component Box(props: { children?: View }) provides(box)\n",
+      "/app/src/kit.rx": "import { Box } from \"@demo/kit\"\nexport default component App() {\n  <Box><p>x</p></Box>\n}\n",
+      "/app/src/local.d.rx": "export component Box(props: { children?: View }) provides(box)\n",
+      "/app/src/local.rx": "import { Box } from \"./local.js\"\nexport default component App() {\n  <Box><p>x</p></Box>\n}\n",
+    });
+    deepStrictEqual([msgs("/app/src/kit.rx", fs2), msgs("/app/src/local.rx", fs2)], [["kit.d.rx names context box in uses(…) or provides(…) but declares none: paste `export context box` into rx-types/@demo/kit.d.rx (MO-8y)"], ["local.d.rx names context box in uses(…) or provides(…) but declares none: add `export context box`"]]);
   }],
   ["a_host_declaration_places_the_components_a_js_host_renders", () => {   // MO-14: `host.d.rx`, found at or above a program — the `.rx` components a JS host renders (a file-based router's route files), imported by name, and the view it makes of them in a factory's words; checked as the app's view, what it says on the declaration's line
     const HOST = "// what the file router does with the route files\nimport { Layout } from \"./routes/layout.rx\"\nimport { Home } from \"./routes/index.rx\"\nimport { Person, Banner } from \"./routes/person.rx\"\nexport context router from \"./router.js\"\nexport default component provides(router) nests(children in component) = [\n  { component: Layout, children: [{ component: Home }, { component: Person }] }\n]\n";
@@ -771,6 +781,17 @@ export const units: [string, () => void][] = [
     const deep = "`${".repeat(100_000); parseDeclarations(`export type T = ${deep}\n`); deepStrictEqual(quotedEnd(deep, 0, []), null);
     within("a printed signature's white space", () => parseSignature(`export pure fn f(): a${" ".repeat(1_000)}b`, "x.rx"));
     deepStrictEqual([...parseSignature("export pure fn f(a): pending fails(E)  rejects(A|B)  instantiates  uses(./k.rx#K)", "/x.rx").exports.values()][0], { kind: "fn", params: [{ name: "a", ref: false }], instantiating: true, rows: ["pending"], fails: ["E"], rejects: ["A", "B"], uses: ["/k.rx#K"] });
+  }],
+  ["a_failure_under_a_factory_with_no_nests_prints_the_row", () => {   // round D2 (2026-12-02): UNHANDLED_FAILURE of a component a declared JS factory with no `nests(…)` is given in a record's list also prints the row that nests it (compiler/src/nests.rs, the same test)
+    const src = (from: string) => `import { createRouter } from "${from}"\nimport { load } from "./api.js"\ncomponent Layout(props: { children?: View }) {\n  errored fallback(e) { <p>{e.message}</p> } { <main>{props.children}</main> }\n}\ncomponent Page() {\n  v = await load()\n  <p>{v}</p>\n}\nR = createRouter({ routes: [{ component: Layout, children: [{ component: Page }] }] })\nexport default component App() {\n  <R />\n}\n`;
+    const run = (from: string, decl: [string, string]) => checkModules(loadModules("/app/main.rx", files({ "/app/main.rx": src(from), "/app/api.d.rx": "export pure fn load(): Promise<number>\n", [decl[0]]: decl[1] }))).diags.map(d => [d.code, d.msg]);
+    const row = "export fn createRouter(config: { routes: any[] }): Component";
+    const local = run("./r.js", ["/app/r.d.rx", row]);
+    deepStrictEqual(local.map(d => d[0]), ["UNHANDLED_FAILURE"]);
+    deepStrictEqual(local[0][1].endsWith("— or, where the boundary is in a component around <Page> in the records given to createRouter(…) (line 10): createRouter's row says nothing of where JavaScript renders them, so <Page> is checked where what createRouter answers is applied (MO-11f); if createRouter renders each record's list among its component's children, say so: `nests(children in component)` on createRouter's row in r.d.rx"), true, local[0][1]);
+    const pkg = run("kit", ["/app/rx-types/kit.d.rx", row]);
+    deepStrictEqual(pkg[0][1].endsWith("say so: `extend fn createRouter nests(children in component)` in rx-types/kit.d.rx (MO-8y)"), true, pkg[0][1]);
+    deepStrictEqual(run("./r.js", ["/app/r.d.rx", `${row} nests(children in component)`]), []);
   }],
   ["nested_components_of_a_line_are_reported_as_written", () => {                       // MO-11i (proposals/bugs/39): a line's, where each is written — not by name, nor as a tree is met
     const set = loadModules("/main.rx", files({ "/main.rx": "import { createRouter } from \"./r.js\"\ncomponent Z() { <b>z</b> }\ncomponent A() { <b>a</b> }\ncomponent M() { <b>m</b> }\ncomponent End() { <b>end</b> }\nQ = createRouter({ routes: [{ component: M, children: [{ component: End }] }] })\nR = createRouter({ routes: [{ component: Z, children: [{ component: M, children: [{ component: End }] }] }, { children: [{ component: End }], component: A }] })\nexport default component App() { <main><Q /><R /></main> }", "/r.d.rx": "export pure fn createRouter(config: { routes: any[] }): Component nests(children in component)" }));

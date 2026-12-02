@@ -7,10 +7,12 @@
 // false `handler` called from a click handler (harmless there, not told): nothing said in either build, the same frames.
 // MO-15d: seven programs whose `pure` answer goes stale later (configuration another export writes, an instance a
 // method changed), told once the audit asks again; six true twins asked again and silent.
-// And known limit R1 for the shared declarations (MO-15c): a router or query-client hook outside its provider is refused
-// with no word of the program's.
+// And known limit R1 (MO-15c, revised by round D2, 2026-12-02): a router or query-client hook outside its provider is
+// refused with the app's own words (`rx-types/`), and with none it is accepted — no library's shared declaration is
+// shipped; Solid's development build stops it at run time.
 // WORDS_TOOLS=<a checkout> runs another checkout's compiler and runtime over the same programs: the positive control
-// (60e12a5e says nothing in development, and accepts both hooks outside their providers).
+// (60e12a5e says nothing in development, and accepts both hooks outside their providers; e0161287, with the shared
+// declarations, refuses them with no word of the program's).
 // Needs what bench/run.mjs needs.   node compiler/test/words-dev.mjs [filter]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -355,9 +357,9 @@ for (const [name, files, clicks, rest] of [...TWINS, ...STALE_TWINS]) {
     check(`${name} (${production ? "production" : "development"}): nothing said, the page shows ${JSON.stringify(rest)}`, !r.problems.length && r.seen === rest, r);
   }
 }
-// 09 MO-15c: known limit R1 closed for the two shared declarations — a hook of the router, or of the query client, in a
-// component the app renders outside the provider is CONTEXT_NOT_FOUND with the shared declaration alone (no word written
-// by the program); inside it, accepted. On 60e12a5e (a generated draft, no context word) the outside one is accepted.
+// 09 MO-15c (round D2): known limit R1 — a hook of the router, or of the query client, in a component the app renders
+// outside the provider is CONTEXT_NOT_FOUND with the app's own words, `uses` on the hook and `provides` on what gives it,
+// over the draft (which declares the context); inside it, accepted. With no word, both are accepted (the limit, open).
 const R1 = [
   ["R1-router", `import { createRouter, useParams } from "@solidjs/router"
 component Page() {
@@ -380,6 +382,11 @@ export default component App() {
 }
 `],
 ];
+// (the app's words, as guide/libraries.md writes them)
+const R1_WORDS = {
+  "R1-router": { "rx-types/@solidjs/router.d.rx": "//@ for @solidjs/router ^2.0.1\nextend fn createRouter provides(router)\nextend fn useParams uses(router)\n" },
+  "R1-query": { "rx-types/@tanstack/solid-query.d.rx": "//@ for @tanstack/solid-query ^6.0.0-rc.6\nextend component QueryClientProvider provides(queryClient)\nextend fn useQuery uses(queryClient)\n" },
+};
 const R1_API = {
   "api.js": `import { QueryClient } from "@tanstack/solid-query"\nexport const queryClient = new QueryClient()\nexport async function fetchN() { return 1 }\n`,
   "api.d.rx": `export const queryClient: typeof import("./api.js").queryClient\nexport fn fetchN(): Promise<number>\n`,
@@ -387,12 +394,12 @@ const R1_API = {
 for (const [name, text] of R1) {
   if (filter && !name.includes(filter)) continue;
   const tag = name === "R1-router" ? "<Page />" : "<Count />";
-  for (const [where, src] of [["outside the provider", text.replace("PAGE", tag)], ["inside it", name === "R1-router" ? text.replace("PAGE", "") : text.replace("PAGE", "").replace("<span>in</span>", tag)]]) {
-    const dir = path.join(root, `${name}-${where.split(" ")[0]}`); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, "main.rx"), src);
-    for (const [f, t] of Object.entries(R1_API)) writeFileSync(path.join(dir, f), t);
+  for (const words of [true, false]) for (const [where, src] of [["outside the provider", text.replace("PAGE", tag)], ["inside it", name === "R1-router" ? text.replace("PAGE", "") : text.replace("PAGE", "").replace("<span>in</span>", tag)]]) {
+    const dir = path.join(root, `${name}-${where.split(" ")[0]}-${words ? "words" : "none"}`); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, "main.rx"), src);
+    for (const [f, t] of Object.entries({ ...R1_API, ...(words ? R1_WORDS[name] : {}) })) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), t); }
     const r = both(path.join(dir, "main.rx")), codes = d => d.map(x => x.code);
-    const want = where === "inside it" ? [] : ["CONTEXT_NOT_FOUND"];
-    check(`${name}: a hook ${where} — ${want.length ? "CONTEXT_NOT_FOUND" : "accepted"} by both checkers, with the shared declaration alone`, r.agree && JSON.stringify([...new Set(codes(r.crate.diagnostics))]) === JSON.stringify(want) && JSON.stringify([...new Set(codes(r.ref.diagnostics))]) === JSON.stringify(want), show(r));
+    const want = where === "inside it" || !words ? [] : ["CONTEXT_NOT_FOUND"];
+    check(`${name}: a hook ${where} — ${want.length ? "CONTEXT_NOT_FOUND" : "accepted"} by both checkers, ${words ? "with the app's words" : "with no word (the limit)"}`, r.agree && JSON.stringify([...new Set(codes(r.crate.diagnostics))]) === JSON.stringify(want) && JSON.stringify([...new Set(codes(r.ref.diagnostics))]) === JSON.stringify(want), show(r));
   }
 }
 

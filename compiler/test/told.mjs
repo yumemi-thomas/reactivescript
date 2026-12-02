@@ -11,9 +11,11 @@
 //  - R-io-5: the clock and chance, read once (a source's first value, a top-level constant), accepted as a `reads` call
 //    is; in a view, refused (cold start's U3).
 //  - MO-6d: `import * as v` prints an import that pastes where the program has a name of its own (cold start's U1).
-//  - rx-tsc: a default import's `import pure`/`import reads` is counted (re-check 12's C3); a shared declaration whose
-//    package makes state that waits says so in a note (cold start's D5); a project whose vite.config builds for the
-//    client alone is checked as that build is (re-check 12's C2-3).
+//  - rx-tsc: a default import's `import pure`/`import reads` is counted (re-check 12's C3); a package whose code makes
+//    state that waits, and whose rows say no field of it, says so in a note (cold start's D5); a project whose
+//    vite.config builds for the client alone is checked as that build is (re-check 12's C2-3).
+//  - round D2 (2026-12-02): with no library's shared declaration, what an app writes — each printed row pasted — and
+//    rx-verify over the words the shared declarations got wrong (F1's explicit client, useQueries, Trans).
 // TOLD_TOOLS=<a checkout> runs another checkout's checkers over the same programs (the positive control: 066c21a6 fails
 // each of them). Needs what bench/run.mjs needs.   node compiler/test/told.mjs [filter]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -138,8 +140,10 @@ export default component App() {
 ` }, "accepted"],
 ];
 // Re-check 13's C2 (2026-12-02, round C2): correct code refused, and fixes that did not paste.
-//  - b02: `new QueryClient()` where the component is made, with the shared declaration alone (it says `instantiates`, held
-//    by rx-verify); `import reads` (what the guide said) is refused there, with a message that names the word that is true.
+//  - b02: `new QueryClient()` where the component is made: refused with no word, printing the row and its file
+//    (`extend class QueryClient instantiates` in rx-types/@tanstack/solid-query.d.rx), and accepted with the row pasted
+//    (until round D2, 2026-12-02, the shared declaration said it; it was removed); `import reads` (what the guide said)
+//    is refused there, with a message that names the word that is true.
 //  - b06: an element of a local list written inside an updater (`a[i] = v`) is ASSIGNMENT, whose fix pastes: a new list.
 //  - b08: a built-in given as a value (UNBOUND) prints the module that exports it; a call as a statement where the component
 //    is made (CALL_AT_TOP) prints the binding.
@@ -155,6 +159,39 @@ export default component App() {
   <QueryClientProvider client={${given}}>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <Count /> }} }}</QueryClientProvider>
 }
 `, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export pure fn fetchN(): Promise<number>\n" });
+// (round D2, 2026-12-02: the app's own words, as the refusals print them — no library's words are shipped)
+const QWORDS = rows => ({ "rx-types/@tanstack/solid-query.d.rx": `//@ for @tanstack/solid-query ^6.0.0-rc.6\n${rows.join("\n")}\n` });
+const QCLASS = "extend class QueryClient instantiates", QDATA = "extend fn useQuery: { data: pending fails(Error) }";
+const PRINTED = /say so in rx-types\/@tanstack\/solid-query\.d\.rx, `extend class QueryClient instantiates`/;
+// F1 of the design review of 2026-12-02: TanStack's hooks take the client as their second argument, and then read no
+// provider — a correct program, which the shared declaration's `uses(queryClient)` refused (CONTEXT_NOT_FOUND)
+const EXPLICIT = rows => ({ "main.rx": `import { QueryClient, useQuery } from "@tanstack/solid-query"
+import { fetchN } from "./api.js"
+client = new QueryClient()
+component Count() {
+  q = useQuery({ queryKey: ["n"], queryFn: fetchN }, client)
+  <p>{q.isFetching ? "…" : "ok"}</p>
+}
+export default component App() {
+  <Count />
+}
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export pure fn fetchN(): Promise<number>\n", ...QWORDS(rows) });
+// (round D2: a router's page under a layout that holds its failure — @solidjs/router's factory, whose draft says nothing
+// of where it renders its records)
+const ROUTER = rows => ({ "main.rx": `import { createRouter } from "@solidjs/router"
+import { load } from "./api.js"
+component Layout(props: { children?: View }) {
+  errored fallback(e) { <p>{e.message}</p> } { <main>{props.children}</main> }
+}
+component Page() {
+  v = await load()
+  <p>{v}</p>
+}
+Router = createRouter({ routes: [{ path: "/", component: Layout, children: [{ path: "/", component: Page }] }] })
+export default component App() {
+  <Router />
+}
+`, "api.js": "export const load = async () => 1\n", "api.d.rx": "export pure fn load(): Promise<number>\n", ...(rows ? { "rx-types/@solidjs/router.d.rx": `//@ for @solidjs/router ^2.0.1\n${rows.join("\n")}\n` } : {}) });
 const SWAP = body => ({ "main.rx": `export default component App() {
   source xs := ["a", "b", "c"]
   source i := 1
@@ -180,11 +217,30 @@ ${rest}export default component App() {
 }
 `, "rx-types/@solid-primitives/timer.d.rx": "export fn createTimer(fn_: handler () => void, ref delay: number | false, timer: (...args: Parameters<typeof setTimeout | typeof setInterval>) => ReturnType<typeof setTimeout | typeof setInterval>): void\n" });
 CASES.push(
-  ["c2-query-client", "`new QueryClient()` where the component is made, with the shared declaration alone (re-check 13's b02)", QUERY("client = new QueryClient()"), "accepted"],
-  ["c2-query-data-unguarded", "a query's `data` read with no errored region, with the shared declaration alone (round A's gap: accepted)", { ...QUERY("client = new QueryClient()"), "main.rx": QUERY("client = new QueryClient()")["main.rx"].replace(/\{errored fallback\(e\) \{ <p>\{e\.message\}<\/p> \} \{ \{loading fallback \{ <p>…<\/p> \} \{ <Count \/> \}\} \}\}/, "<Count />") }, "E UNHANDLED_FAILURE@5", /a reader of q\.data .*can fail with Error/],
-  ["c2-query-client-top", "`new QueryClient()` at the module's top level, as TanStack's documentation writes it", QUERY("", undefined, "client = new QueryClient()\n"), "accepted"],
-  ["c2-query-client-inline", "`new QueryClient()` written in the provider's prop: bound, as `instantiates` asks (a prop is read where the provider reads it)", QUERY("", undefined, "", "new QueryClient()"), "E INSTANTIATION_NOT_BOUND@9", /bind it, `x = new QueryClient\(…\)`/],
-  ["c2-query-client-reads", "`import reads` of it, what the guide said: accepted, the row's `instantiates` binds it once", QUERY("client = new QueryClient()", "QueryClientProvider, useQuery } from \"@tanstack/solid-query\"\nimport reads { QueryClient"), "accepted"],
+  ["c2-query-client-noword", "`new QueryClient()` where the component is made, with no word (re-check 13's b02): refused, the row printed with its file", QUERY("client = new QueryClient()"), "E IO_IN_REACTIVE@8", PRINTED],
+  ["c2-query-client", "the printed row pasted, the app's own", { ...QUERY("client = new QueryClient()"), ...QWORDS([QCLASS]) }, "accepted"],
+  ["c2-query-data-unguarded", "a query's `data` read with no errored region, with the app's row of it (round A's gap: accepted)", { ...QUERY("client = new QueryClient()"), "main.rx": QUERY("client = new QueryClient()")["main.rx"].replace(/\{errored fallback\(e\) \{ <p>\{e\.message\}<\/p> \} \{ \{loading fallback \{ <p>…<\/p> \} \{ <Count \/> \}\} \}\}/, "<Count />"), ...QWORDS([QCLASS, QDATA]) }, "E UNHANDLED_FAILURE@5", /a reader of q\.data .*can fail with Error/],
+  ["c2-query-data-noword", "the same with no row of `data`: accepted (not checked: rx-tsc's note says so)", { ...QUERY("client = new QueryClient()"), "main.rx": QUERY("client = new QueryClient()")["main.rx"].replace(/\{errored fallback\(e\) \{ <p>\{e\.message\}<\/p> \} \{ \{loading fallback \{ <p>…<\/p> \} \{ <Count \/> \}\} \}\}/, "<Count />"), ...QWORDS([QCLASS]) }, "accepted"],
+  ["c2-query-client-top-noword", "`new QueryClient()` at the module's top level, as TanStack's documentation writes it, with no word: the same row printed", QUERY("", undefined, "client = new QueryClient()\n"), "E IO_IN_REACTIVE@3", PRINTED],
+  ["c2-query-client-top", "…and with it pasted", { ...QUERY("", undefined, "client = new QueryClient()\n"), ...QWORDS([QCLASS]) }, "accepted"],
+  ["c2-query-client-inline", "`new QueryClient()` written in the provider's prop: bound, as `instantiates` asks (a prop is read where the provider reads it)", { ...QUERY("", undefined, "", "new QueryClient()"), ...QWORDS([QCLASS]) }, "E INSTANTIATION_NOT_BOUND@9", /bind it, `x = new QueryClient\(…\)`/],
+  ["c2-query-client-reads", "`import reads` of it, what the guide said: accepted, the row's `instantiates` binds it once", { ...QUERY("client = new QueryClient()", "QueryClientProvider, useQuery } from \"@tanstack/solid-query\"\nimport reads { QueryClient"), ...QWORDS([QCLASS]) }, "accepted"],
+  ["d2-router-nests-noword", "a page's failure under a layout's errored, the router's factory with no word: refused, the row printed with its file", ROUTER(null), "E UNHANDLED_FAILURE@8", /say so: `extend fn createRouter nests\(children in component\)` in rx-types\/@solidjs\/router\.d\.rx \(MO-8y\)/],
+  ["d2-router-nests", "…the row pasted: the layout's boundary holds the page", ROUTER(["extend fn createRouter nests(children in component)"]), "accepted"],
+  ["d2-router-nests-extended", "…where the app's file extends the row already: the word at its end, printed so", ROUTER(["extend fn createRouter provides(router)"]), "E UNHANDLED_FAILURE@8", /say so: `nests\(children in component\)` at the end of its `extend` row in rx-types\/@solidjs\/router\.d\.rx \(`extend fn createRouter … nests\(children in component\)`, MO-8y\)/],
+  ["d2-router-nests-extended-pasted", "…pasted", ROUTER(["extend fn createRouter provides(router) nests(children in component)"]), "accepted"],
+  ["d2-context-from-draft", "a module's declaration that takes the router's context from the package (`export context router from \"@solidjs/router\"`, as a file-routes app's router module writes it): the draft declares it (no NOT_EXPORTED), and the hook outside the router is refused", { "main.rx": `import { useHere } from "./here.js"
+component Page() {
+  h = useHere()
+  <p>{h}</p>
+}
+export default component App() {
+  <Page />
+}
+`, "here.js": "import { useLocation } from \"@solidjs/router\"\nexport const useHere = () => useLocation().pathname\n", "here.d.rx": "export context router from \"@solidjs/router\"\nexport fn useHere(): string instantiates uses(router)\n", "rx-types/@solidjs/router.d.rx": "//@ for @solidjs/router ^2.0.1\nextend fn useLocation uses(router)\n" }, "E CONTEXT_NOT_FOUND@3"],
+  ["d2-context-declared-again", "an app's file that declares the query client's context itself, as apps wrote before the draft did: accepted", { ...QUERY("client = new QueryClient()"), ...QWORDS(["export context queryClient", QCLASS, "extend component QueryClientProvider provides(queryClient)", "extend fn useQuery uses(queryClient)"]) }, "accepted"],
+  ["d2-explicit-client", "`useQuery(opts, client)` with no provider (the design review's F1): accepted — the shared declaration's `uses(queryClient)` refused it until round D2", EXPLICIT([QCLASS]), "accepted"],
+  ["d2-explicit-client-uses", "…with the app's own `uses(queryClient)` on `useQuery`: refused, the word's known limit (it holds of an app that passes no client)", EXPLICIT([QCLASS, "extend fn useQuery uses(queryClient)"]), "E CONTEXT_NOT_FOUND@5"],
   ["c2-reads-class", "a class whose row says `reads`, bound in a component: refused, the message writes `new` and no `await`, and names `instantiates`", { "clock.js": "export class Clock { constructor() { this.t = Date.now() } }\n", "clock.d.rx": "export reads class Clock(): { t: number }\n", "main.rx": `import { Clock } from "./clock.js"
 export default component App() {
   c = new Clock()
@@ -221,9 +277,10 @@ export default component App() {
   <p>{ready ? "yes" : "no"}</p>
 }
 ` }, out => /words: 1 claimed/.test(out) && /claimed import reads on i18next/.test(out)],
-  // (round C2, 2026-12-02: the cold start's D5 note said a query's `data` read with no region was not checked; the shared
-  // declaration now says `data: pending fails(Error)`, held by rx-verify, and the read is checked: no note)
-  ["query-data-checked", "a query's `data` read with no errored region, with the shared declaration alone: refused, no \"not checked\" note", { "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+  // (round C2, 2026-12-02: the cold start's D5 note said a query's `data` read with no region was not checked; with the
+  // row `data: pending fails(Error)` the read is checked: no note. Round D2: the row is the app's, as no library's
+  // declaration is shipped)
+  ["query-data-note", "the same with no row of `data`: accepted, and the note says it is not checked", { ...QWORDS([QCLASS]), "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
 import { fetchN } from "./api.js"
 component Count() {
   q = useQuery({ queryKey: ["n"], queryFn: fetchN })
@@ -233,8 +290,19 @@ export default component App() {
   client = new QueryClient()
   <QueryClientProvider client={client}><Count /></QueryClientProvider>
 }
-`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => /main\.rx:5:\d+ - error UNHANDLED_FAILURE: a reader of q\.data/.test(out) && !/is not checked/.test(out)],
-  ["query-data-regions", "the same inside errored and loading: accepted", { "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => !/ - error /.test(out) && /data read with no errored or loading boundary above it is not checked/.test(out) && /the draft declares `export context queryClient`\) `extend component Provider provides\(queryClient\)`/.test(out)],
+  ["query-data-checked", "a query's `data` read with no errored region, with the app's row of it: refused, no \"not checked\" note", { ...QWORDS([QCLASS, QDATA]), "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { fetchN } from "./api.js"
+component Count() {
+  q = useQuery({ queryKey: ["n"], queryFn: fetchN })
+  <p>{q.data}</p>
+}
+export default component App() {
+  client = new QueryClient()
+  <QueryClientProvider client={client}><Count /></QueryClientProvider>
+}
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => /main\.rx:5:\d+ - error UNHANDLED_FAILURE: a reader of q\.data/.test(out) && !/data read with no errored or loading boundary above it is not checked/.test(out)],
+  ["query-data-regions", "the same inside errored and loading: accepted", { ...QWORDS([QCLASS, QDATA]), "main.rx": `import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
 import { fetchN } from "./api.js"
 component Count() {
   q = useQuery({ queryKey: ["n"], queryFn: fetchN })
@@ -244,7 +312,7 @@ export default component App() {
   client = new QueryClient()
   <QueryClientProvider client={client}>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <Count /> }} }}</QueryClientProvider>
 }
-`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => !/error/.test(out) && !/is not checked/.test(out)],
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export fn fetchN(): Promise<number>\n" }, out => !/ - error /.test(out) && !/data read with no errored or loading boundary above it is not checked/.test(out)],
   ["spa-from-vite", "a project whose vite.config builds for the client alone: what that build refuses (re-check 12's a08)", { "main.rx": `import { load } from "./api.js"
 export default component App() {
   n = await load()
@@ -269,6 +337,40 @@ for (const [name, what, files, ok] of RX) {
   if (filter && !name.includes(filter)) continue;
   const out = tsc(stage(name, files));
   check(`rx-tsc ${name}: ${what}`, ok(out), out);
+}
+// rx-verify (round D2, 2026-12-02): the lessons of the library shared declarations, which were removed — a word one run
+// holds is a claim about every call. Each is an app's own words over the package's draft, with a probe of the app's, run
+// as a person runs it (the draft is written first, by rx-tsc over a program that imports the package).
+//  - F1: `uses(queryClient)` on `useQuery`, with the client given as its second argument (TanStack's API): no provider is
+//    read — a mismatch. `useQueries` reads the client later, when its queries run: a mismatch too.
+//  - `Trans` (solid-i18next): its context has a default, the global instance, which the package's README uses with no
+//    provider. A probe that initializes it as the README does shows `uses(i18next)` false; the shared declaration's
+//    probe never did, and the word was held (shared-not-held.json, by a person reading the README).
+const VERIFY = [
+  ["d2-verify-explicit-client", "`uses(queryClient)` on useQuery and useQueries, the client given: both a mismatch", "@tanstack/solid-query", { "rx-types/@tanstack/solid-query.d.rx": "//@ for @tanstack/solid-query ^6.0.0-rc.6\nextend component QueryClientProvider provides(queryClient)\nextend fn useQuery uses(queryClient)\nextend fn useQueries uses(queryClient)\n", "rx-types/@tanstack/solid-query.probe.mjs": `import { QueryClient } from "@tanstack/solid-query";
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const fetchN = async () => { await new Promise(r => setTimeout(r, 5)); return 1; };
+let n = 0;
+export const probes = {
+  QueryClientProvider: { props: () => ({ client: client() }) },
+  useQuery: { args: () => { const c = client(); return [() => ({ queryKey: ["k", ++n], queryFn: fetchN }), () => c]; } },
+  useQueries: { args: () => [() => ({ queries: [{ queryKey: ["q", ++n], queryFn: fetchN }] })] },
+};
+`, "main.rx": "import { useQuery } from \"@tanstack/solid-query\"\nexport default component App() {\n  <p>q</p>\n}\n" }, "rx-types/@tanstack/solid-query.d.rx", out => /:3 MISMATCH\s+useQuery: declared uses\(queryClient\), but with no provider it neither throws nor warns/.test(out) && /:4 MISMATCH\s+useQueries: declared uses\(queryClient\)/.test(out) && !/ held .*uses\(queryClient\)/.test(out)],
+  ["d2-verify-trans", "`uses(i18next)` on Trans, the global instance initialized as the README does: a mismatch", "solid-i18next", { "rx-types/solid-i18next.d.rx": "//@ for solid-i18next ^0.0.8\nexport context i18next\nextend component I18nextProvider provides(i18next)\nextend component Trans uses(i18next)\n", "rx-types/solid-i18next.probe.mjs": `import i18next from "i18next";
+import { I18nextProvider } from "solid-i18next";
+i18next.init({ showSupportNotice: false, lng: "en", resources: { en: { translation: { hi: "Hi" } } } });
+const instance = () => { const i = i18next.createInstance(); i.init({ showSupportNotice: false, lng: "en", resources: { en: { translation: { hi: "Hi" } } } }); return i; };
+export const provide = (children, s) => s.createComponent(I18nextProvider, { i18n: instance(), get children() { return children(); } });
+export const probes = { I18nextProvider: { props: () => ({ i18n: instance() }) }, Trans: { props: () => ({ key: "hi" }) } };
+`, "main.rx": "import { Trans } from \"solid-i18next\"\nexport default component App() {\n  <p>t</p>\n}\n" }, "rx-types/solid-i18next.d.rx", out => /:4 MISMATCH\s+Trans: declared uses\(i18next\), but with no provider it neither throws nor warns/.test(out)],
+];
+for (const [name, what, , files, decl, ok] of VERIFY) {
+  if (filter && !name.includes(filter)) continue;
+  const dir = stage(name, files); tsc(dir);   // (the draft below the app's words: written as rx-tsc writes it)
+  const r = spawnSync(process.execPath, ["--conditions=browser", path.join(TOOLS, "tooling/rx-language-server/bin/verify.js"), "--dom", decl], { cwd: dir, encoding: "utf8", timeout: 300000 });
+  const out = `${r.stdout}${r.stderr}`;
+  check(`rx-verify ${name}: ${what}`, ok(out), out);
 }
 // rxc check and the reference's ref/check.ts, run as a person runs them, with no flag (round C2, re-check 12's C2-3): a project
 // whose vite.config builds for the client alone is checked as `vite build` and rx-tsc check it

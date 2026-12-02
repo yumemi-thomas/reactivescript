@@ -3116,3 +3116,44 @@ in the known limits (spec/archive/known-limits-2026-11-29.md, *re-check 14 and t
 | cold start (3 apps) | 15/16/14 checks PASS in dev and prod, as at 5c259e78; rx-tsc 0 errors each |
 | `scripts/ci`, uncached (`RX_CORES=7`, the fork of Solid's plugin) | 66 passed, 5 failed: `structure` (check.rs past its margin: compacted), `tree-sitter` (the grammar had no `reads`: taught), `cargo-test` (the new guide example imported a package the page test does not have: its rows now in the fence), `srcmap` (91,707 → 91,959 identifiers off their column, the new scenarios': recorded), `corpus` (the five loader trials: recorded, with why). Rerun with what those edits touch — structure, tree-sitter, crate, wasm, node-build, cargo-test, srcmap, corpus, pasted, ref-crate, spellings, mutants, broken, told, editor-ls, ref-anchors, ref-run, proposals: all green. `bench --check --strict` (with bench/size.mjs): as bench/scorecard.json, or better. Rebased onto 3c1ebd0f (the size gate, a program that uses only what Solid has): full uncached `scripts/ci` **71 passed, 0 failed** |
 | `ref/census.ts --bench`, 5c259e78 → this tree (1,909 programs) | newly refused 1 (S-module-55's wrong variant, intended), newly accepted 3 (S-module-56, S-sf-4, the query-mutation task with its `reads` row), other changes 0 |
+
+## Library words are the app's: the three library shared declarations removed (round D2, 2026-12-02)
+
+The design review of the declarations (`rx-decls-review.noindex/DECLS-REVIEW.md`, at 5c259e78) recommended deleting the
+library shared declarations and not letting generic probes write words; this round is its stages 0–2 (spec/09 MO-15c,
+revised; MO-8w, *A context the package makes*).
+
+### Decided, and why
+
+- **Deleted:** `declarations/{solidjs__router,tanstack__solid-query,solid-i18next}`, `shared.mjs`,
+  `shared-not-held.json` (user's decision: nothing package-specific in the repository). One of their verified words was
+  false (F1: `uses(queryClient)` on `useQuery`, whose second argument is a client), and a run can only show "there
+  exists". `@rx-types/solid-js` (the platform) and MO-8k's third place stay. No probe writes a word.
+- **The draft declares each context the package makes with no default** (`export context c`, a name and no claim; draft
+  format 27). The alternative, declaring the context in a host's derived file, would have fixed `--host` alone; this
+  fixes every project row that names the router's or the client's context, with one naming rule (`RouterContext` →
+  `router`, as `uses(c)` rows were named). A context with a default (`IsRestoringContext`, solid-i18next's) is not
+  declared. `uses(c)` itself is still written only where a provider is shown: a hook's read is no claim about every call.
+- **Every refusal deletion causes prints its row and its file:** `NOT_EXPORTED` for a context (`paste \`export context
+  c\` into rx-types/<spec>.d.rx`), `UNHANDLED_FAILURE` under a factory with no `nests(…)` given a tree of records (`extend
+  fn createRouter nests(children in component)`, or the word at the end of the file's `extend` row — one `extend` row an
+  export, MO-8y, so a second row would not paste), `handler` and `instantiates` (already printed). The `nests` row is
+  printed as a question ("if it renders each record's list among its component's children"), with the field names read
+  from the records the program wrote: no word is said of the library unasked.
+- **The tasks restate the words they lost** in their own `rx-types/` (file-routes, start-mode, router-revalidate:
+  `useParams uses(router)`; router-data: `nests`; the query tasks: the hooks' `uses(queryClient)`, `onSuccess: handler`),
+  so no bad-caught number drops; the query tasks' are held by their own probes.
+- **Lessons kept as tests** (compiler/test/told.mjs): rx-verify refutes `uses(queryClient)` on `useQuery` given a client
+  and on `useQueries`, and `uses(i18next)` on `Trans` once the global instance is initialized as the README does; the
+  explicit-client program is accepted; with the app's `uses(queryClient)` it is refused (the known limit).
+
+### Measured
+
+| what | result |
+| --- | --- |
+| bench, `@rx-types/solid-js` alone, tasks unchanged (7 tasks that import the three packages) | no `NOT_EXPORTED` (drafts declare the contexts); 2 good programs refused (query-mutation `onSuccess`, router-data's page), each fixed by its printed row; bad caught 268 → 258 (7 `CONTEXT_NOT_FOUND` variants: file-routes 3, start-mode 3, query-forward 1; 3 with their good program) |
+| bench with the words restated (`--check --strict`) | bad caught 268/270 as before (the two R7 misses); hand-written words 398 → 403, TODOs 69 → 72 (router-revalidate's restated row, +2 and +1); file-routes and start-mode now measure @solidjs/router's whole draft (questions 3 → 20, by-place 0 → 20: the draft is read where the shared file was); `size · latest` once a timing frame under load 13–15 (2 of 3 reruns clean; it imports no library) |
+| `bench/needed.txt` | 70 → 69 words a correct program is refused without: query-mutation's `onSuccess: handler` is held by its probe now (rx-verify), and `fetchTodo`'s word reads `reads` (the file said so since f3fa58ea; the record was stale) |
+| review apps, 117 programs (r7–r11 49, r12 12, r13 16, r14 c1/c2 40), both checkers and rx-tsc, this tree vs e0161287, same workspace | 104 same verdicts; 8 correct programs need words (a02, b01, b02 + fixA/fixB/nopure, s16b, s16r): each accepted after 1–4 printed rows pasted as printed, rx-tsc clean, and run in Chromium, development and production, with the recorded frames (one warning, s16b/s16r's `STRICT_READ_UNTRACKED`, recorded at r14 too); s18 accepted (no word refuses `new QueryClient()` in a handler); s17 and e02 still refused, each with one refusal fewer (the unguarded `data`, now the app's word; `IMPORT_ROW_MISMATCH`, `import pure` over a draft's `instantiates` row) |
+| `ref/census.ts --bench`, e0161287 (drafts by its rules) → this tree, 2,087 programs | newly refused 0, newly accepted 0, other changes 0 |
+| positive control: told.mjs and words-dev.mjs R1 run with e0161287's tools | the 9 cases on changed behaviour fail there (explicit client, the printed rows, R1 with no word) |

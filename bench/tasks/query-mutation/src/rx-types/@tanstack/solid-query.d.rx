@@ -1,15 +1,14 @@
 //@ for @tanstack/solid-query ^6.0.0-rc.6
-// @tanstack/solid-query 6 (Solid 2.0): the words neither its types nor the shared declaration show, over
-// @rx-types/tanstack__solid-query (09 MO-8y, MO-15c: the client's context, its provider and the hooks that read it where
-// they are called are said there, held by rx-verify's record) — the query's `data`, which waits for the first answer and
-// throws the query's error where it is read (09 MO-10m); and the two functions the app calls that do something (MO-10b):
-// each is called from a handler. The mutation's `onSuccess` is a handler and `useMutation` reads the client: both are the
-// shared declaration's since 2026-12-02, held there (its probe mutates), and held here by this file's probe. Every type
-// is the package's own.
-// The provider's word is said again here (it is the shared declaration's too, and counted as held there): rx-verify,
-// run over this file, provides a context only through a row of the same file — the probe's own import of the package
-// is another instance of it under rx-verify's loader — so this row is how the hooks below are run (MO-15c).
+// @tanstack/solid-query 6 (Solid 2.0): the words neither its types nor its draft show, over the draft (09 MO-8y) —
+// the query's `data`, which waits for the first answer and throws the query's error where it is read (09 MO-10m); the
+// two functions the app calls that do something (MO-10b), each called from a handler; the mutation's `onSuccess`,
+// which the library calls when the mutation settles, later, from no computation (`handler`); and the client's context,
+// which the draft declares (`export context queryClient`, the package's `QueryClientContext`, with no default), given
+// by the provider and read by the three hooks where they are called — this app passes no client of its own to any of
+// them (a call given one reads none: that program would need the word left out). Every type is the package's own.
+// (Until 2026-12-02 `onSuccess` and the context words were a shared declaration's, @rx-types/tanstack__solid-query;
+// round D2 removed the library shared declarations, and the app says them here.)
 extend component QueryClientProvider provides(queryClient)
-extend fn useQuery: { data: pending fails(Error) }
-extend fn useQueryClient: { invalidateQueries: io }
-extend fn useMutation: { mutate: io }
+extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+extend fn useQueryClient: { invalidateQueries: io } uses(queryClient)
+extend fn useMutation(options: { onSuccess: handler }): { mutate: io } uses(queryClient)

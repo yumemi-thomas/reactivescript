@@ -6,14 +6,14 @@
 // install (bench/.out/ws), where the draft rx-declare writes is below the file.
 // Given a folder that holds `tasks/` (a copy) and bench/package.json, this puts beside them:
 //   node_modules/              the packages of the benchmark's install, each a link to bench/.out/ws/node_modules's
-//   node_modules/@rx-types/    the shared declarations (declarations/: solid-js's, and MO-15c's), copied as the harness copies them
+//   node_modules/@rx-types/    the shared declaration (declarations/: solid-js's), copied as the harness copies it
 //   node_modules/.rx-types/    the draft of every package a task's module imports (src/generate.js, as rx-tsc asks it)
 // The drafts are this folder's own: nothing is written into the benchmark's workspace, so a run of the benchmark beside
 // it (bench/generated.mjs empties the workspace's drafts) changes nothing here. A task with an install of its own
 // (router-rx-routes: its router's fork) is read over the workspace's packages, whatever a run of the benchmark has
 // installed since: what this makes does not depend on what ran before it.
 // Prints `{ packages, drafts: [{ spec, status, reason? }] }` and a line that counts them, or `{ unmeasured: why }` and exits 2.
-import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,9 @@ export function link(at) {
     symlinkSync(path.join(install, n), path.join(nm, n), "dir"); packages++;
   }
   // (copied, not linked: a link's real path would be this repository's, where a folder named `rx-types` is a project's own)
-  const shipped = readdirSync(path.join(repo, "declarations")).filter(d => existsSync(path.join(repo, "declarations", d, "package.json")));   // 09 MO-15c
+  const shipped = readdirSync(path.join(repo, "declarations")).filter(d => existsSync(path.join(repo, "declarations", d, "package.json")));   // 09 MO-8k
+  // (round D2: one the repository no longer ships is taken out, copied or linked by an older run)
+  for (const n of readdirSync(path.join(nm, "@rx-types"))) if (!shipped.includes(n)) rmSync(path.join(nm, "@rx-types", n), { recursive: true, force: true });
   for (const d of shipped) if (!existsSync(path.join(nm, "@rx-types", d))) cpSync(path.join(repo, "declarations", d), path.join(nm, "@rx-types", d), { recursive: true });
   for (const n of existsSync(path.join(install, "@rx-types")) ? readdirSync(path.join(install, "@rx-types")) : []) if (!shipped.includes(n) && !existsSync(path.join(nm, "@rx-types", n))) symlinkSync(path.join(install, "@rx-types", n), path.join(nm, "@rx-types", n), "dir");
   const specs = new Set(); for (const f of walk(path.join(at, "tasks"))) for (const [spec] of packageImportSites(f)) specs.add(spec);

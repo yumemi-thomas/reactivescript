@@ -1,11 +1,12 @@
 //@ for @tanstack/solid-query ^6.0.0-rc.6
-// @tanstack/solid-query 6 (Solid 2.0): the words neither its types nor the shared declaration show, over
-// @rx-types/tanstack__solid-query (09 MO-8y, MO-15c: the client's context and its provider are said there, held by
-// rx-verify's record) — the query's `data`, a getter over a Solid 2 projection whose compute answers the fetch's promise
-// and throws the query's error: a read waits for the first answer and fails where it is made (09 MO-10m; the library's
-// own type says so of `UseBaseQueryResult`'s `data`). Every type is the package's own.
-// The provider's word is said again here (it is the shared declaration's too, and counted as held there): rx-verify,
-// run over this file, provides a context only through a row of the same file — the probe's own import of the package
-// is another instance of it under rx-verify's loader — so this row is how the hooks below are run (MO-15c).
+// @tanstack/solid-query 6 (Solid 2.0): the words neither its types nor its draft show, over the draft (09 MO-8y) —
+// the query's `data`, a getter over a Solid 2 projection whose compute answers the fetch's promise and throws the
+// query's error: a read waits for the first answer and fails where it is made (09 MO-10m; the library's own type says
+// so of `UseBaseQueryResult`'s `data`); the client's context, which the draft declares (`export context queryClient`,
+// the package's `QueryClientContext`, with no default), given by the provider and read by the query where it is called
+// — this app passes no client of its own to `useQuery`, which reads the provider's (a call given a client, the hook's
+// second argument, reads none: that program would need the word left out). Every type is the package's own.
+// (Until 2026-12-02 the context words were a shared declaration's, @rx-types/tanstack__solid-query; round D2 removed
+// the library shared declarations, and the app says them here.)
 extend component QueryClientProvider provides(queryClient)
-extend fn useQuery: { data: pending fails(Error) }
+extend fn useQuery: { data: pending fails(Error) } uses(queryClient)

@@ -1,6 +1,6 @@
 Hand-written words no tool has shown, in the declarations of the tasks and of the coverage entries (bench/needed.mjs): each is the app author's own claim, in the app's own declaration. None is in a generated declaration, which holds only words the code proves.
 
-70 a correct program is refused without (35 pure, 24 instantiates, 5 handler, 5 provides, 1 rejects; by diagnostic: 59 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 5 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE):
+69 a correct program is refused without (34 pure, 24 instantiates, 5 provides, 4 handler, 1 reads, 1 rejects; by diagnostic: 59 IO_IN_REACTIVE, 10 SNAPSHOT_ARGUMENT, 6 CONTEXT_NOT_FOUND, 4 REACTIVE_WRITE_IN_OWNED_SCOPE, 2 UNHANDLED_FAILURE):
   cover-primitives-analytics/rx-types/@solid-primitives/analytics.d.rx: createAnalytics: instantiates — without it: IO_IN_REACTIVE main.rx:5
       not proven: no call that needs an owner is made on every path
   cover-primitives-deep/rx-types/@solid-primitives/deep.d.rx: trackDeep: pure — without it: IO_IN_REACTIVE main.rx:7
@@ -93,12 +93,10 @@ Hand-written words no tool has shown, in the declarations of the tasks and of th
       not proven: it calls Object.defineProperty [@solid-primitives/static-store/dist/index.js:40]
   query-mutation/api.d.rx: dehydrated: pure — without it: IO_IN_REACTIVE main.rx:19
       not proven: it reads document: the environment [api.js:24]
-  query-mutation/api.d.rx: fetchTodo: pure — without it: IO_IN_REACTIVE main.rx:9
+  query-mutation/api.d.rx: fetchTodo: reads — without it: IO_IN_REACTIVE main.rx:9
       not proven: it reads globalThis: the environment [api.js:6]
   query-mutation/api.d.rx: makeClient: instantiates — without it: IO_IN_REACTIVE main.rx:24
       not proven: no call that needs an owner is made on every path
-  query-mutation/rx-types/@tanstack/solid-query.d.rx: useMutation: handler(options.onSuccess) — without it: REACTIVE_WRITE_IN_OWNED_SCOPE main.rx:11
-      not proven: the record it is in goes where it is not followed [@tanstack/solid-query/build/index.js:1]
   router-code-routes/people.d.rx: fetchPerson: pure — without it: IO_IN_REACTIVE main.rx:22
       not proven: a class the module exports, which any importer may change [people.js:9]
   router-code-routes/rx-types/@tanstack/solid-router.d.rx: createRootRoute: pure — without it: IO_IN_REACTIVE main.rx:27

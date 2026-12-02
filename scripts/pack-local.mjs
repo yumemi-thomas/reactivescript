@@ -10,8 +10,8 @@
 //                                          made from a checkout: a plain `npm pack` of compiler/ has no binary)
 //   reactivescript-runtime-<v>.tgz         the runtime (web.js for production, web.dev.js for development, server.js)
 //   reactivescript-language-server-<v>.tgz rx-tsc and the language server, with the crate's WebAssembly
-//   rx-types-<name>-<v>.tgz                the shared declarations (declarations/): solid-js, and the verified ones
-//                                          of @solidjs/router, @tanstack/solid-query, solid-i18next
+//   rx-types-solid-js-<v>.tgz              Solid's shared declaration (declarations/solid-js; no library's is shipped:
+//                                          a library's words are the app's own rx-types/, 09 MO-15c, round D2)
 // and prints the two `npm i` lines README gives.
 //
 // Needs Node 22+, and to build: a Rust toolchain with the wasm32-unknown-unknown target. It does not need Solid's
@@ -91,5 +91,4 @@ In your app (README, *Install from this checkout*):
 
   npm i --legacy-peer-deps solid-js@2.0.4 @solidjs/web@2.0.4 ${at(find("reactivescript-runtime-"))}
   npm i -D --legacy-peer-deps vite @solidjs/vite-plugin@^3.0.1 typescript ${at(find("reactivescript-compiler-"))} ${at(find("reactivescript-language-server-"))} ${at(find("rx-types-solid-js-"))}
-
-and, for a library with a shared declaration, its tarball too: ${decls.filter(d => d !== "solid-js").map(d => find(`rx-types-${d}-`)).filter(Boolean).join(", ")}.`);
+`);

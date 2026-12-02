@@ -40,28 +40,33 @@ the declaration says:
   mutation's `onSuccess`), one that answers a value takes a pure function,
   a primitive made in a handler is refused, and every type is the library's
   own.
-- **Not checked on a draft:** what no type shows — which context a hook
-  reads, and which field of a result waits or fails where it is read. A
-  router's hook outside its router is refused with the shared declaration
-  (`@rx-types/solidjs__router`, `CONTEXT_NOT_FOUND`), and so is a TanStack
-  Query hook outside `QueryClientProvider`. The shared query declaration
-  says too that `useQuery(…).data` waits and throws where it is read
-  (held by rx-verify), so a read of it with no `errored` region above it
-  is refused, as is one with no `loading` region in a client-only build;
-  and `new QueryClient()` is bound where the component is made, or at the
-  module's top level, with no word of yours.
+- **Not checked on a draft:** what no type shows — which hook reads a
+  context, and which field of a result waits or fails where it is read. A
+  draft declares each context the package makes with no default (`export
+  context router`, `export context queryClient`) but says of no hook that
+  it reads one, so a router's hook outside its router, or a TanStack Query
+  hook outside `QueryClientProvider`, compiles; Solid's development build
+  stops it at run time, and rx-tsc's note names the hooks the draft saw read
+  a context. The repository ships no library's words (only Solid's own,
+  `@rx-types/solid-js`): a library's words are yours, and later its
+  maintainer's.
 - **With the words:** those checks cost the words that ask for them, written
   in the project's `rx-types/<package>.d.rx`, which is read over the draft
   and restates nothing of it ([spec/09](spec/09-modules.md) MO-8y):
 
   ```rx
-  export context queryClient
   extend component QueryClientProvider provides(queryClient)
   extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
   ```
 
-  With these three rows a query read with no `errored` boundary, or used
-  beside its provider, does not compile.
+  With these two rows a query read with no `errored` boundary, or used
+  beside its provider, does not compile. Where a word is missing for a
+  program to compile — a callback the library calls later (`onSuccess`), a
+  router that renders its routes inside their layout, a class whose instance
+  lives with the component — the refusal prints the row to paste and the
+  file to paste it into. (`uses(queryClient)` holds of an app that passes
+  no client of its own: `useQuery(opts, () => client)` reads none, and with
+  the word that call is refused.)
 
 The checks are static, and no static check is replaced by a run-time one
 ([spec/08](spec/08-constraints.md) CN-3b). Where only a run can know, a
@@ -222,7 +227,7 @@ node scripts/pack-local.mjs
 It builds the compiler (with this machine's native binary inside its tarball:
 a plain `npm pack` of `compiler/` has none, as a release takes the binary from
 a platform package), the runtime and the language server, and packs them, with
-the shared declarations of `declarations/`, into `.out/local/`. It prints the
+Solid's shared declaration (`declarations/solid-js`), into `.out/local/`. It prints the
 two install lines below with its paths filled in. Nothing is published.
 
 **2. Install them in a Vite app** (`npm create vite@latest my-app -- --template
@@ -246,9 +251,7 @@ flag you can put `legacy-peer-deps=true` in the app's `.npmrc`.
 Install the runtime with the compiler even where no file of yours imports it:
 the compiler depends on `@reactivescript/runtime@^0.3.1`, and without the
 tarball beside it npm would fetch the older release from the registry. A
-library with a shared declaration (`@solidjs/router`, `@tanstack/solid-query`,
-`solid-i18next`) takes its tarball too, `$RX/rx-types-solidjs__router-0.1.0.tgz`
-and so on ([guide/libraries.md](guide/libraries.md)).
+library's words are the app's own, in `rx-types/` ([guide/libraries.md](guide/libraries.md)).
 
 **3. Configure and write the app.** Keep `solid()` in `vite.config.js` as it
 is: Solid's Vite plugin (3.0.1 or later) finds the compiler and compiles

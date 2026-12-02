@@ -1,16 +1,16 @@
-Coverage: 135 programs (8 with one-line mistakes of their own, the rest a good program alone), 135 green; 245 modules drafted whole (6546 rows): 1075 `any` the libraries' own, 0 introduced, 1604 by place; 1361 words read from the code that runs (943 handler, 194 pure, 134 instantiates, 86 io, 4 provides), 1059 questions asked (852 pure, 69 uses, 56 overloads, 54 handler, 9 nests, 9 draft, 8 renders, 2 rejects); in the kept rows 22 inferred words (0 contradicted, 42 words the code does not show), 157 claims (one a word of a row): 22 proven by the generator, 106 held by a probe that fails over a module changed to make the claim false, 29 the author's own (bench/needed.txt), 0 mismatched (fails 0 proven + 4 held + 0 the author's, handler 5 proven + 15 held + 3 the author's, instantiates 8 proven + 0 held + 16 the author's, pending ref 0 proven + 4 held + 0 the author's, provides 1 proven + 7 held + 0 the author's, pure 8 proven + 0 held + 7 the author's, ref 0 proven + 66 held + 3 the author's, renders 0 proven + 1 held + 0 the author's, uses 0 proven + 9 held + 0 the author's) and 53 questions; 315 hand-written words, 69 `any` inherited and 0 introduced in the kept rows, 250 by place
+Coverage: 135 programs (8 with one-line mistakes of their own, the rest a good program alone), 135 green; 245 modules drafted whole (6620 rows): 1075 `any` the libraries' own, 0 introduced, 1604 by place; 1367 words read from the code that runs (943 handler, 194 pure, 134 instantiates, 86 io, 6 reads, 4 provides), 1059 questions asked (852 pure, 69 uses, 56 overloads, 54 handler, 9 nests, 9 draft, 8 renders, 2 rejects); in the kept rows 22 inferred words (0 contradicted, 42 words the code does not show), 157 claims (one a word of a row): 22 proven by the generator, 106 held by a probe that fails over a module changed to make the claim false, 29 the author's own (bench/needed.txt), 0 mismatched (fails 0 proven + 4 held + 0 the author's, handler 5 proven + 15 held + 3 the author's, instantiates 8 proven + 0 held + 16 the author's, pending ref 0 proven + 4 held + 0 the author's, provides 1 proven + 7 held + 0 the author's, pure 8 proven + 0 held + 7 the author's, ref 0 proven + 66 held + 3 the author's, renders 0 proven + 1 held + 0 the author's, uses 0 proven + 9 held + 0 the author's) and 53 questions; 315 hand-written words, 69 `any` inherited and 0 introduced in the kept rows, 250 by place
 
-cmdk-solid: 1 modules drafted (29 rows, 1 `any` the libraries' own, 0 introduced, 18 by place, 1 words read from the code, 3 questions asked); 1 programs, 1 green; 0 hand-written words
+cmdk-solid: 1 modules drafted (31 rows, 1 `any` the libraries' own, 0 introduced, 18 by place, 1 words read from the code, 3 questions asked); 1 programs, 1 green; 0 hand-written words
   module      version     rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by             hand words  accepted  types  runs  bad caught  server  hydrated
   ----------  ----------  ------------  ---------------  ----------  --------  --------  -----  ------------------  ----------  --------  -----  ----  ----------  ------  --------
-  cmdk-solid  2.0.0-rc.0  29            1                0           18        1         3      cmdk-solid/command  0           1/1       2/2    3/3   —           no      no      
+  cmdk-solid  2.0.0-rc.0  31            1                0           18        1         3      cmdk-solid/command  0           1/1       2/2    3/3   —           no      no      
 
-primitives: 107 modules drafted (1252 rows, 129 `any` the libraries' own, 0 introduced, 306 by place, 1170 words read from the code, 257 questions asked); 98 programs, 98 green; 109 hand-written words
+primitives: 107 modules drafted (1254 rows, 129 `any` the libraries' own, 0 introduced, 306 by place, 1176 words read from the code, 257 questions asked); 98 programs, 98 green; 109 hand-written words
   module                                        version  rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by                           hand words  accepted  types  runs  bad caught  server  hydrated
   --------------------------------------------  -------  ------------  ---------------  ----------  --------  --------  -----  --------------------------------  ----------  --------  -----  ----  ----------  ------  --------
-  @solid-primitives/a11y                        1.0.0    12            0                0           0         2         1      primitives/a11y                   0           1/1       2/2    3/3   —           yes     yes     
+  @solid-primitives/a11y                        1.0.0    13            0                0           0         2         1      primitives/a11y                   0           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/active-element              3.0.0    3             0                0           0         3         1      primitives/active-element         0           1/1       2/2    3/3   —           yes     yes     
-  @solid-primitives/analytics                   2.0.0    21            0                0           2         5         4      primitives/analytics              1           1/1       2/2    3/3   —           yes     yes     
+  @solid-primitives/analytics                   2.0.0    22            0                0           2         5         4      primitives/analytics              1           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/analytics/relay             2.0.0    1             0                0           0         4         0      — (primitives/analytics)                                                                         
   @solid-primitives/analytics/relay/solidstart  2.0.0    1             0                0           0         0         1      — (primitives/analytics)                                                                         
   @solid-primitives/analytics/relay/tanstack    2.0.0    1             0                0           0         0         2      — (primitives/analytics)                                                                         
@@ -49,7 +49,7 @@ primitives: 107 modules drafted (1252 rows, 129 `any` the libraries' own, 0 intr
   @solid-primitives/idle                        1.0.0    5             0                0           0         2         0      primitives/idle                   0           1/1       2/2    4/4   —           yes     yes     
   @solid-primitives/input-mask                  1.0.0    14            0                0           0         6         3      primitives/input-mask             1           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/interaction                 1.0.1    12            0                0           6         3         1      primitives/interaction            1           1/1       2/2    3/3   —           yes     yes     
-  @solid-primitives/intersection-observer       3.0.0    19            0                0           2         2         4      primitives/intersection-observer  0           1/1       2/2    3/3   —           yes     no      
+  @solid-primitives/intersection-observer       3.0.0    19            0                0           2         3         4      primitives/intersection-observer  0           1/1       2/2    3/3   —           yes     no      
   @solid-primitives/jsx-tokenizer               3.0.0    9             1                0           0         0         3      primitives/jsx-tokenizer          1           1/1       2/2    2/2   —           no      no      
   @solid-primitives/keyboard                    2.0.0    10            0                0           0         1         1      primitives/keyboard               2           1/1       2/2    4/4   —           yes     yes     
   @solid-primitives/keyed                       3.0.0    7             1                0           0         0         0      primitives/keyed                  0           1/1       2/2    4/4   —           yes     no      
@@ -90,7 +90,7 @@ primitives: 107 modules drafted (1252 rows, 129 `any` the libraries' own, 0 intr
   @solid-primitives/set                         1.0.0    10            0                0           14        5         4      primitives/set                    1           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/share                       4.0.0    39            0                0           0         2         0      primitives/share                  0           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/signal-builders             1.0.0    40            17               0           5         5         3      primitives/signal-builders        1           1/1       2/2    3/3   —           yes     yes     
-  @solid-primitives/sortable                    1.0.0    14            4                0           0         4         6      primitives/sortable               0           1/1       2/2    3/3   1/1         yes     yes     
+  @solid-primitives/sortable                    1.0.0    14            4                0           0         6         6      primitives/sortable               0           1/1       2/2    3/3   1/1         yes     yes     
   @solid-primitives/spring                      1.0.0    9             0                0           2         0         0      primitives/spring                 0           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/sse                         1.0.1    22            1                0           0         7         1      primitives/sse                    16          1/1       2/2    2/2   2/2         no      no      
   @solid-primitives/sse/worker                  1.0.1    3             0                0           4         2         0      — (primitives/sse)                                                                               
@@ -106,9 +106,9 @@ primitives: 107 modules drafted (1252 rows, 129 `any` the libraries' own, 0 intr
   @solid-primitives/tween                       2.0.0    2             0                0           0         2         0      primitives/tween                  2           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/upload                      1.0.0    20            0                0           4         3         2      primitives/upload                 0           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/url                         0.2.0    25            0                0           8         0         7      primitives/url                    1           1/1       2/2    3/3   —           yes     yes     
-  @solid-primitives/utils                       7.0.1    80            18               0           20        29        12     primitives/utils                  0           1/1       2/2    3/3   —           yes     yes     
-  @solid-primitives/utils/colors                7.0.1    28            0                0           0         2         18     — (primitives/utils)                                                                             
-  @solid-primitives/utils/immutable             7.0.1    41            5                0           2         18        16     — (primitives/utils)                                                                             
+  @solid-primitives/utils                       7.0.1    80            18               0           20        30        12     primitives/utils                  0           1/1       2/2    3/3   —           yes     yes     
+  @solid-primitives/utils/colors                7.0.1    28            0                0           0         3         18     — (primitives/utils)                                                                             
+  @solid-primitives/utils/immutable             7.0.1    41            5                0           2         19        16     — (primitives/utils)                                                                             
   @solid-primitives/vibrate                     1.0.0    9             0                0           0         1         0      primitives/vibrate                0           1/1       2/2    4/4   —           yes     yes     
   @solid-primitives/video                       1.0.0    14            0                0           0         226       2      primitives/video                  0           1/1       2/2    3/3   —           yes     yes     
   @solid-primitives/virtual                     1.0.1    2             2                0           3         0         0      primitives/virtual                0           1/1       2/2    3/3   —           no      no      
@@ -132,10 +132,10 @@ solid-flow: 1 modules drafted (187 rows, 1 `any` the libraries' own, 0 introduce
   -----------------  -------  ------------  ---------------  ----------  --------  --------  -----  ----------------  ----------  --------  -----  ----  ----------  ------  --------
   @dschz/solid-flow  1.0.1    187           1                0           346       0         22     solid-flow/graph  18          1/1       2/2    2/2   —           no      no      
 
-solid-marked: 2 modules drafted (19 rows, 0 `any` the libraries' own, 0 introduced, 0 by place, 1 words read from the code, 1 questions asked); 1 programs, 1 green; 0 hand-written words
+solid-marked: 2 modules drafted (20 rows, 0 `any` the libraries' own, 0 introduced, 0 by place, 1 words read from the code, 1 questions asked); 1 programs, 1 green; 0 hand-written words
   module                  version  rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by                    hand words  accepted  types  runs  bad caught  server  hydrated
   ----------------------  -------  ------------  ---------------  ----------  --------  --------  -----  -------------------------  ----------  --------  -----  ----  ----------  ------  --------
-  solid-marked            1.0.0    17            0                0           0         1         1      — (solid-marked/markdown)                                                                 
+  solid-marked            1.0.0    18            0                0           0         1         1      — (solid-marked/markdown)                                                                 
   solid-marked/component  1.0.0    2             0                0           0         0         0      solid-marked/markdown      0           1/1       2/2    5/5   4/4         yes     yes     
 
 solid-slider: 4 modules drafted (11 rows, 2 `any` the libraries' own, 0 introduced, 2 by place, 5 words read from the code, 1 questions asked); 1 programs, 1 green; 0 hand-written words
@@ -151,12 +151,12 @@ solid-sonner: 1 modules drafted (20 rows, 0 `any` the libraries' own, 0 introduc
   ------------  -------  ------------  ---------------  ----------  --------  --------  -----  --------------------  ----------  --------  -----  ----  ----------  ------  --------
   solid-sonner  1.0.0    20            0                0           1         0         20     solid-sonner/toaster  2           1/1       2/2    7/7   6/6         no      no      
 
-solid-stripe: 3 modules drafted (127 rows, 200 `any` the libraries' own, 0 introduced, 0 by place, 1 words read from the code, 2 questions asked); 1 programs, 1 green; 1 hand-written words
+solid-stripe: 3 modules drafted (129 rows, 200 `any` the libraries' own, 0 introduced, 0 by place, 1 words read from the code, 2 questions asked); 1 programs, 1 green; 1 hand-written words
   module                 version  rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by                    hand words  accepted  types  runs  bad caught  server  hydrated
   ---------------------  -------  ------------  ---------------  ----------  --------  --------  -----  -------------------------  ----------  --------  -----  ----  ----------  ------  --------
-  solid-stripe           2.0.0    78            126              0           0         0         1      solid-stripe/elements      1           1/1       2/2    2/2   —           no      no      
+  solid-stripe           2.0.0    79            126              0           0         0         1      solid-stripe/elements      1           1/1       2/2    2/2   —           no      no      
   solid-stripe/checkout  2.0.0    41            74               0           0         0         0      —                                                                                         
-  solid-stripe/pricing   2.0.0    8             0                0           0         1         1      — (solid-stripe/elements)                                                                 
+  solid-stripe/pricing   2.0.0    9             0                0           0         1         1      — (solid-stripe/elements)                                                                 
 
 solid-tiptap: 1 modules drafted (14 rows, 0 `any` the libraries' own, 0 introduced, 0 by place, 0 words read from the code, 16 questions asked); 1 programs, 1 green; 12 hand-written words
   module        version  rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by              hand words  accepted  types  runs  bad caught  server  hydrated
@@ -221,61 +221,61 @@ terracotta: 35 modules drafted (517 rows, 0 `any` the libraries' own, 0 introduc
   terracotta/treegrid      2.0.0    25            0                0           0         1         0      —                                                                                     
   terracotta/utils         2.0.0    2             0                0           0         0         0      —                                                                                     
 
-ui-sdk: 69 modules drafted (2913 rows, 700 `any` the libraries' own, 0 introduced, 417 by place, 65 words read from the code, 259 questions asked); 7 programs, 7 green; 31 hand-written words
+ui-sdk: 69 modules drafted (2969 rows, 700 `any` the libraries' own, 0 introduced, 417 by place, 65 words read from the code, 259 questions asked); 7 programs, 7 green; 31 hand-written words
   module                           version        rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by  hand words  accepted  types  runs  bad caught  server  hydrated
   -------------------------------  -------------  ------------  ---------------  ----------  --------  --------  -----  -------  ----------  --------  -----  ----  ----------  ------  --------
-  @ui-sdk/solid                    0.1.0-beta.18  1355          346              0           206       19        110    —                                                                       
+  @ui-sdk/solid                    0.1.0-beta.18  1382          346              0           206       19        110    —                                                                       
   @ui-sdk/solid/accordion          0.1.0-beta.18  21            5                0           5         0         1      —                                                                       
   @ui-sdk/solid/agent              0.1.0-beta.18  8             0                0           2         0         1      —                                                                       
   @ui-sdk/solid/alert-dialog       0.1.0-beta.18  29            7                0           4         0         1      —                                                                       
   @ui-sdk/solid/async-options      0.1.0-beta.18  7             0                0           0         1         1      —                                                                       
-  @ui-sdk/solid/autocomplete       0.1.0-beta.18  52            15               0           14        0         2      —                                                                       
+  @ui-sdk/solid/autocomplete       0.1.0-beta.18  53            15               0           14        0         2      —                                                                       
   @ui-sdk/solid/avatar             0.1.0-beta.18  9             3                0           3         0         0      —                                                                       
   @ui-sdk/solid/button             0.1.0-beta.18  6             1                0           1         0         0      —                                                                       
-  @ui-sdk/solid/calendar           0.1.0-beta.18  38            9                0           0         0         3      —                                                                       
+  @ui-sdk/solid/calendar           0.1.0-beta.18  40            9                0           0         0         3      —                                                                       
   @ui-sdk/solid/carousel           0.1.0-beta.18  33            9                0           3         0         1      —                                                                       
   @ui-sdk/solid/checkbox           0.1.0-beta.18  22            3                0           1         0         2      —                                                                       
   @ui-sdk/solid/collapsible        0.1.0-beta.18  15            3                0           3         0         1      —                                                                       
   @ui-sdk/solid/color              0.1.0-beta.18  15            0                0           0         0         8      —                                                                       
   @ui-sdk/solid/color-picker       0.1.0-beta.18  33            12               0           10        0         1      —                                                                       
-  @ui-sdk/solid/combobox           0.1.0-beta.18  70            23               0           15        0         3      —                                                                       
-  @ui-sdk/solid/command            0.1.0-beta.18  47            12               0           8         0         2      —                                                                       
+  @ui-sdk/solid/combobox           0.1.0-beta.18  72            23               0           15        0         3      —                                                                       
+  @ui-sdk/solid/command            0.1.0-beta.18  48            12               0           8         0         2      —                                                                       
   @ui-sdk/solid/date               0.1.0-beta.18  31            0                0           0         16        10     —                                                                       
   @ui-sdk/solid/date-input         0.1.0-beta.18  18            2                0           0         0         1      —                                                                       
-  @ui-sdk/solid/date-picker        0.1.0-beta.18  50            15               0           5         0         4      —                                                                       
+  @ui-sdk/solid/date-picker        0.1.0-beta.18  53            15               0           5         0         4      —                                                                       
   @ui-sdk/solid/dialog             0.1.0-beta.18  49            7                0           3         0         1      —                                                                       
-  @ui-sdk/solid/drawer             0.1.0-beta.18  34            9                0           4         0         2      —                                                                       
-  @ui-sdk/solid/field              0.1.0-beta.18  21            12               0           0         1         1      —                                                                       
-  @ui-sdk/solid/file-input         0.1.0-beta.18  30            6                0           3         0         3      —                                                                       
+  @ui-sdk/solid/drawer             0.1.0-beta.18  35            9                0           4         0         2      —                                                                       
+  @ui-sdk/solid/field              0.1.0-beta.18  22            12               0           0         1         1      —                                                                       
+  @ui-sdk/solid/file-input         0.1.0-beta.18  31            6                0           3         0         3      —                                                                       
   @ui-sdk/solid/gesture            0.1.0-beta.18  5             0                0           0         4         0      —                                                                       
   @ui-sdk/solid/history            0.1.0-beta.18  6             0                0           0         0         3      —                                                                       
-  @ui-sdk/solid/hover-card         0.1.0-beta.18  17            3                0           1         0         2      —                                                                       
+  @ui-sdk/solid/hover-card         0.1.0-beta.18  18            3                0           1         0         2      —                                                                       
   @ui-sdk/solid/image              0.1.0-beta.18  5             0                0           0         0         0      —                                                                       
   @ui-sdk/solid/image-cropper      0.1.0-beta.18  28            9                0           9         0         1      —                                                                       
   @ui-sdk/solid/input              0.1.0-beta.18  18            3                0           1         0         1      —                                                                       
   @ui-sdk/solid/label              0.1.0-beta.18  3             1                0           1         0         0      —                                                                       
   @ui-sdk/solid/listbox            0.1.0-beta.18  29            7                0           7         0         1      —                                                                       
-  @ui-sdk/solid/menu               0.1.0-beta.18  56            15               0           4         0         4      —                                                                       
+  @ui-sdk/solid/menu               0.1.0-beta.18  59            15               0           4         0         4      —                                                                       
   @ui-sdk/solid/menubar            0.1.0-beta.18  9             1                0           0         0         1      —                                                                       
   @ui-sdk/solid/meter              0.1.0-beta.18  11            5                0           5         0         0      —                                                                       
-  @ui-sdk/solid/navigation-menu    0.1.0-beta.18  35            9                0           4         0         2      —                                                                       
+  @ui-sdk/solid/navigation-menu    0.1.0-beta.18  36            9                0           4         0         2      —                                                                       
   @ui-sdk/solid/number             0.1.0-beta.18  25            0                0           2         7         10     —                                                                       
-  @ui-sdk/solid/number-input       0.1.0-beta.18  18            7                0           3         0         2      —                                                                       
+  @ui-sdk/solid/number-input       0.1.0-beta.18  19            7                0           3         0         2      —                                                                       
   @ui-sdk/solid/observe            0.1.0-beta.18  4             0                0           1         0         4      —                                                                       
   @ui-sdk/solid/otp-input          0.1.0-beta.18  16            4                0           2         0         1      —                                                                       
   @ui-sdk/solid/overlays           0.1.0-beta.18  12            0                0           2         7         6      —                                                                       
-  @ui-sdk/solid/pagination         0.1.0-beta.18  22            9                0           2         1         2      —                                                                       
-  @ui-sdk/solid/password-input     0.1.0-beta.18  10            3                0           1         0         2      —                                                                       
-  @ui-sdk/solid/popover            0.1.0-beta.18  26            7                0           6         0         2      —                                                                       
+  @ui-sdk/solid/pagination         0.1.0-beta.18  23            9                0           2         1         2      —                                                                       
+  @ui-sdk/solid/password-input     0.1.0-beta.18  11            3                0           1         0         2      —                                                                       
+  @ui-sdk/solid/popover            0.1.0-beta.18  27            7                0           6         0         2      —                                                                       
   @ui-sdk/solid/preferences        0.1.0-beta.18  3             0                0           0         0         0      —                                                                       
   @ui-sdk/solid/primitive          0.1.0-beta.18  9             0                0           0         2         1      —                                                                       
   @ui-sdk/solid/progress           0.1.0-beta.18  12            5                0           5         0         0      —                                                                       
   @ui-sdk/solid/radio              0.1.0-beta.18  15            3                0           1         0         1      —                                                                       
-  @ui-sdk/solid/rating             0.1.0-beta.18  12            2                0           0         0         2      —                                                                       
+  @ui-sdk/solid/rating             0.1.0-beta.18  13            2                0           0         0         2      —                                                                       
   @ui-sdk/solid/resizable          0.1.0-beta.18  20            3                0           3         1         1      —                                                                       
   @ui-sdk/solid/scroll-area        0.1.0-beta.18  18            7                0           5         0         1      —                                                                       
   @ui-sdk/solid/segmented-control  0.1.0-beta.18  17            3                0           1         0         1      —                                                                       
-  @ui-sdk/solid/select             0.1.0-beta.18  61            19               0           15        0         2      —                                                                       
+  @ui-sdk/solid/select             0.1.0-beta.18  62            19               0           15        0         2      —                                                                       
   @ui-sdk/solid/separator          0.1.0-beta.18  5             1                0           1         0         0      —                                                                       
   @ui-sdk/solid/shortcuts          0.1.0-beta.18  18            0                0           0         2         7      —                                                                       
   @ui-sdk/solid/slider             0.1.0-beta.18  20            6                0           5         0         1      —                                                                       
@@ -285,13 +285,13 @@ ui-sdk: 69 modules drafted (2913 rows, 700 `any` the libraries' own, 0 introduce
   @ui-sdk/solid/textarea           0.1.0-beta.18  16            1                0           0         0         1      —                                                                       
   @ui-sdk/solid/time-input         0.1.0-beta.18  16            2                0           0         0         1      —                                                                       
   @ui-sdk/solid/timeline           0.1.0-beta.18  22            7                0           7         0         1      —                                                                       
-  @ui-sdk/solid/toast              0.1.0-beta.18  37            6                0           3         0         11     —                                                                       
+  @ui-sdk/solid/toast              0.1.0-beta.18  38            6                0           3         0         11     —                                                                       
   @ui-sdk/solid/toggle             0.1.0-beta.18  22            3                0           1         0         2      —                                                                       
-  @ui-sdk/solid/token-input        0.1.0-beta.18  32            3                0           0         0         8      —                                                                       
+  @ui-sdk/solid/token-input        0.1.0-beta.18  34            3                0           0         0         8      —                                                                       
   @ui-sdk/solid/toolbar            0.1.0-beta.18  21            6                0           4         0         1      —                                                                       
-  @ui-sdk/solid/tooltip            0.1.0-beta.18  20            4                0           1         0         2      —                                                                       
-  @ui-sdk/solid/tree               0.1.0-beta.18  38            6                0           0         3         3      —                                                                       
-  @ui-sdk/solid/trigger-menu       0.1.0-beta.18  55            12               0           7         0         3      —                                                                       
+  @ui-sdk/solid/tooltip            0.1.0-beta.18  21            4                0           1         0         2      —                                                                       
+  @ui-sdk/solid/tree               0.1.0-beta.18  39            6                0           0         3         3      —                                                                       
+  @ui-sdk/solid/trigger-menu       0.1.0-beta.18  56            12               0           7         0         3      —                                                                       
   @ui-sdk/solid/waterfall          0.1.0-beta.18  36            11               0           10        0         2      —                                                                       
 
 virtua: 1 modules drafted (25 rows, 0 `any` the libraries' own, 0 introduced, 0 by place, 0 words read from the code, 0 questions asked); 1 programs, 1 green; 7 hand-written words
@@ -299,13 +299,13 @@ virtua: 1 modules drafted (25 rows, 0 `any` the libraries' own, 0 introduced, 0 
   ------------  -------  ------------  ---------------  ----------  --------  --------  -----  -----------  ----------  --------  -----  ----  ----------  ------  --------
   virtua/solid  0.56.0   25            0                0           0         0         0      virtua/list  7           1/1       2/2    3/3   —           no      no      
 
-wardic: 4 modules drafted (944 rows, 10 `any` the libraries' own, 0 introduced, 143 by place, 68 words read from the code, 197 questions asked); 6 programs, 6 green; 85 hand-written words
+wardic: 4 modules drafted (955 rows, 10 `any` the libraries' own, 0 introduced, 143 by place, 68 words read from the code, 197 questions asked); 6 programs, 6 green; 85 hand-written words
   module                     version  rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by  hand words  accepted  types  runs  bad caught  server  hydrated
   -------------------------  -------  ------------  ---------------  ----------  --------  --------  -----  -------  ----------  --------  -----  ----  ----------  ------  --------
   @wardic/dom                1.3.1    121           0                0           53        0         97     —                                                                       
-  @wardic/solid              2.1.1    297           3                0           36        26        34     —                                                                       
-  @wardic/solid/unstable/v2  2.1.1    297           3                0           36        26        34     —                                                                       
-  @wardic/solid/v1           2.1.1    229           4                0           18        16        32     —                                                                       
+  @wardic/solid              2.1.1    300           3                0           36        26        34     —                                                                       
+  @wardic/solid/unstable/v2  2.1.1    300           3                0           36        26        34     —                                                                       
+  @wardic/solid/v1           2.1.1    234           4                0           18        16        32     —                                                                       
 
 xstate-solid: 1 modules drafted (4 rows, 0 `any` the libraries' own, 0 introduced, 0 by place, 0 words read from the code, 3 questions asked); 1 programs, 1 green; 10 hand-written words
   module         version       rows drafted  `any` library's  introduced  by place  inferred  TODOs  used by               hand words  accepted  types  runs  bad caught  server  hydrated

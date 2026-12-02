@@ -646,7 +646,6 @@ export component Save(props: { v: unrendered action go catches(nothing) })
 
   ```rx
   //@ for @tanstack/solid-query ^6.0.0-rc.6
-  export context queryClient
   extend component QueryClientProvider provides(queryClient)
   extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
   extend fn useQueryClient uses(queryClient)
@@ -851,6 +850,19 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   that answers nothing where there is no owner (a `try` around it whose `catch` answers `undefined`), when what comes
   after it on that path (`optional(C) || required()`, `??`) reads one that throws (2026-11-29: `@solidjs/router`'s
   `useParams`, which every page of a router app calls; compiler/words/DESIGN.md). Nothing in a checker knows where a word came from.
+  *A context the package makes (2026-12-02, round D2; draft format 27).* The draft declares, as `export context c`, each
+  context the package makes that answers nothing with no provider above it — `createContext()` with no default, or
+  `null` — where an export is that context or reads it on every path: a name, and no word of any row. It is named as a
+  `uses(c)` the draft writes names it: after its export with `Context` (or `Ctx`) left off and the first letter small
+  (`RouterContext` → `router`, `QueryClientContext` → `queryClient`), else after the name the code binds it to. A context
+  with a default (`createContext(() => false)`, solid-i18next's global instance) is not declared. So a project's `uses(c)`
+  over the draft (`extend fn useParams uses(router)`, MO-8y) names a context the draft has, and a host declaration takes
+  it from the package (`export context router from "@solidjs/router"`, MO-12e) with no declaration of the package's
+  besides the draft. `uses(c)` itself is still written only where a provider of the module is shown (a hook's context
+  read is no claim about every call: `useQuery(opts, () => client)` reads none), and the hooks that read one are named
+  in the draft's note (`//@ unsaid uses:`), which a context row does not silence. Until then a draft declared a context
+  only beside such a `uses`, and the router's and the query client's were declared by the shared declarations alone
+  (MO-15c): a project row naming them was `NOT_EXPORTED` once those were removed.
   What proves each is in DECLARATIONS.md and compiler/words/DESIGN.md.
   A `pure` fn's answer may hold functions: each is proven to only compute, or
   the row is an instantiation and the part is one MO-10b refuses in a view, or
@@ -2447,8 +2459,8 @@ section checks them where they matter, counts them, and moves the common ones in
   25.0, 4.2 → 12.6, 8.7 → 18.7 ns; Node, 15 rounds, load 14–18), and a `pure` fn's first three calls cost twice (11.5 →
   23.3 µs for a fn of 20,000 square roots). *Not checked:* a callback a `handler` place is given that the library calls
   later but within the same apply (through another call); `instantiates` called again by JavaScript; `uses(c)` and
-  `provides(c)` (a false one is Solid's own "context not found" at run time, or a check that passes in silence — the
-  shared declarations, MO-15c, are the way past it); words of a method row (`obj.method`).
+  `provides(c)` (a false one is Solid's own "context not found" at run time, or a check that passes in silence — a
+  word a person writes, with a probe of theirs for rx-verify, MO-15c, is the way past it); words of a method row (`obj.method`).
 - **MO-15b (How much a program rests on claims).** `rx-tsc` counts, over the declarations the program consumed and
   its `import pure`s, each behaviour word (`pure`, `handler(x)` — a `listener(…)` is one —, `instantiates`, `uses(c)`,
   `provides(c)`, `draft(x)`, `rejects(E)`, `nests(…)`, `renders(H)`, as rx-declare's audit names them) as *proven* — the
@@ -2464,7 +2476,45 @@ section checks them where they matter, counts them, and moves the common ones in
   `import pure i18next from "i18next"` was counted 0). The exit status is unchanged. *Decided:* rx-tsc runs nothing to count (no rx-verify, no probe): the count is
   a function of the files and the installed packages, so CI can hold it; a word shown by a run is counted only where the
   run's record is kept beside the declaration.
-- **MO-15c (Shared, verified declarations).** For the packages most programs read a context of, the repository ships
+- **MO-15c (Shared, verified declarations).** *Revised 2026-12-02 (round D2, the declarations review's stages 0–2):
+  no library's declaration is shipped.* `declarations/solidjs__router`, `declarations/tanstack__solid-query`,
+  `declarations/solid-i18next`, `shared.mjs` and `shared-not-held.json` are removed; Solid's own, `@rx-types/solid-js`,
+  stays, and so does MO-8k's third place as a mechanism (a maintainer's or a community's `@rx-types` package is read
+  there). *Why:* a run shows one call with one set of arguments, and a word is a claim about every call — the shared
+  `uses(queryClient)` on `useQuery` was false (TanStack's hooks take the client as their second argument and then read no
+  provider: `useQuery(opts, () => client)` was refused, `CONTEXT_NOT_FOUND`), as `Trans uses(i18next)` had been (held
+  only because the probe's global instance was never initialized). And a shared declaration is package-specific work in
+  the repository, which the bar (MO-8r) does not take. A library's words are the app's, in `rx-types/<spec>.d.rx`
+  (counted as claimed, MO-15b, or held by rx-verify with a probe of the app's beside them), and later its maintainer's,
+  in the package's own `.d.rx`. *What deletion costs, made one printed edit:* the draft declares each context the
+  package makes with no default (MO-8w, draft format 27), so a project's `uses(router)` and a router module's `export
+  context router from "@solidjs/router"` (`rx-declare --host`'s file-routes apps) name it with nothing else; `NOT_EXPORTED`
+  for a context prints the line and the file, `paste \`export context c\` into rx-types/<spec>.d.rx`; `UNHANDLED_FAILURE`
+  on a component a declared JS factory with no `nests(…)` is given in a record's list (a route under its layout) prints
+  `extend fn createRouter nests(children in component)` in `rx-types/<spec>.d.rx` (or the word at the end of the file's
+  `extend` row for it, or on a local module's row); the `handler` and `instantiates` refusals printed their rows already
+  (`extend fn useMutation(options: { onSuccess: handler })`, `extend class QueryClient instantiates`). Two `extend` rows
+  of one export are still refused (MO-8y): the messages print the word to add to the row the file has. *Measured:* the
+  benchmark with `@rx-types/solid-js` alone, before the tasks were changed — no `NOT_EXPORTED` (the drafts declare the
+  contexts), query-mutation's good program refused for `onSuccess`, router-data's for its page's failure (the printed
+  rows fix both), and bad caught 268 → 258: 7 `CONTEXT_NOT_FOUND` variants accepted that the shared files' `uses`
+  refused (file-routes 3, start-mode 3, query-forward 1), and 3 lost with their good program's refusal (query-mutation
+  1, router-data 2); the tasks restate the words in
+  their own `rx-types/` (`useParams uses(router)` in file-routes, start-mode, router-revalidate; `createRouter
+  nests(children in component)` in router-data; the query hooks' `uses(queryClient)`, `onSuccess: handler`), each held by
+  the task's probe where it has one: bad caught 268/270 before and after (the two R7 misses), hand-written words 398 →
+  403, TODOs 69 → 72. The review apps (117 programs: r7–r11's 49, r12's 12, r13's 16, r14's 40), checked by both
+  checkers and rx-tsc against e0161287 with the same workspace: 104 the same; 8 correct ones refused, each accepted
+  after 1 to 4 printed rows pasted as printed (a02, b01, b02 and its three variants, s16b, s16r) and run in Chromium,
+  both builds, as recorded; s18 (`new QueryClient()` in a handler) accepted, as a class with no word is; s17 keeps a
+  refusal and loses the unguarded `data` one (its word is now the app's); e02 keeps a refusal and loses
+  `IMPORT_ROW_MISMATCH` (`import pure` over the draft's `instantiates` row is a claim the rule takes, MO-8b). Census
+  (2,087 programs, against e0161287): nothing newly refused or accepted. *Known limits:* R1 is open again for an app
+  that writes no words (a router or query hook outside its provider compiles; Solid's development build stops it);
+  `uses(queryClient)` restated by an app refuses that app's explicit-client call (a word for "unless this argument is
+  given" would need a second library, MO-8r); the words a run verified are claimed until the app's own probe, or the
+  maintainer's, holds them. The record below is kept as it was.
+  For the packages most programs read a context of, the repository shipped
   declarations that are rx-declare's draft written again with the words the draft cannot prove, each shown by running:
   `declarations/solidjs__router` (`@rx-types/solidjs__router`) and `declarations/tanstack__solid-query`, each an
   `index.d.rx`, the probe rx-verify ran (`index.probe.mjs`) and its record (`index.verified.json`), written by

@@ -28,7 +28,7 @@ export const LAYERS = [
   ["modules"],                          // 5  load, resolve, order (09)
   ["model"],                            // 6  the resolved model, data only (CP-6)
   ["awaits", "infer"],                  // 7  analyses the checker runs (R-1, AC-1b…e)
-  ["check", "origins"],                            // 8  the checker, which fills model (08) `origins`: a child of `check` (its own file: where a value may hold the program's state, 02 W-1a, C-3), which reads the checker's tables through `super`
+  ["check", "origins", "nests"],                   // 8  the checker, which fills model (08) `origins`: a child of `check` (its own file: where a value may hold the program's state, 02 W-1a, C-3), which reads the checker's tables through `super`; `nests`, a child too (the row a factory's tree of records needs, MO-11i, round D2)
   ["devkeys"],                          // 9  development keys (DEV-2)
   ["js"],                               // 10 the lowered module as a tree (CP-1a)
   ["oxc", "tsx", "dts", "link"],        // 11 js → oxc_ast::Program (CP-1c); a module's helpers imported from the runtime by name (CP-4b, link.rs); the TSX projection's tree and printer, its positions recorded as written (CP-8c); a .d.rx as TypeScript (TY-4b, TY-6)

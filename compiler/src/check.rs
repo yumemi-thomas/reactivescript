@@ -25,6 +25,7 @@ use std::sync::LazyLock;
 /// W-1a, C-3 (2026-11-30): where a value may hold the program's state — the default-deny reading both rules stand on.
 #[path = "origins.rs"]
 mod origins;
+#[path = "nests.rs"] mod nests; // round D2: the row a factory's tree of records needs (MO-11i)
 use origins::{BusyKey, Link, OvAdd, OvEntry};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3684,6 +3685,7 @@ pub struct Checker<'a> {
     /// (2026-12-01, the sixth review's a08) the components given to an io call refused in reactive scope: the call and its
     /// line — what is above such a component is not followed, and CONTEXT_NOT_FOUND says why
     io_given: IndexMap<String, (String, i64)>,
+    unnested: IndexMap<String, (String, i64, String)>, // round D2: a component a JS factory with no `nests(…)` is given in a record's list → the factory, its line, the row (nests.rs)
     /// E-5a: the closures `ch_of` is reading through a call of them
     ch_fns: IdSet,
     /// MO-10k: memo of `tainted` (absent while a name is being decided)
@@ -4265,6 +4267,7 @@ impl<'a> Checker<'a> {
             updaters: Default::default(),
             draft_cbs: vec![],
             io_given: IndexMap::new(),
+            unnested: IndexMap::new(),
             ch_fns: Default::default(),
             provided: HashMap::new(),
             action_names: HashSet::new(),
@@ -5137,6 +5140,7 @@ impl<'a> Checker<'a> {
                                 ExprKind::Id(n) => Some(n.clone()),
                                 _ => None,
                             };
+                            if let (None, ExprKind::Id(n)) = (&sym.nests, &f.k) { if let Some((fix, comps)) = self.nests_fix(n, args, env) { let line = self.line; for c in comps { self.unnested.entry(c).or_insert_with(|| (n.clone(), line, fix.clone())); } } }
                         }
                     }
                     if let Some(sf) = unwrap_server(e) {
@@ -5469,14 +5473,15 @@ impl<'a> Checker<'a> {
             ns.iter()
                 .map(|n| match decls.iter().find_map(|y| if let JsDecl::Context { name, from, resolved, .. } = y { (name == n).then_some((from, resolved)) } else { None }) {
                     None => {
-                        c.err("NOT_EXPORTED", "MO-12", format!("{} names context {} in uses(…) or provides(…) but declares none: add `export context {}`", file, n, n));
+                        c.err("NOT_EXPORTED", "MO-12", format!("{} names context {} in uses(…) or provides(…) but declares none: {}", file, n, if from.starts_with('.') || from.starts_with('/') { format!("add `export context {}`", n) } else { format!("paste `export context {}` into rx-types/{}.d.rx (MO-8y)", n, from) }));
                         format!("{}#{}", declared, n)
                     }
                     Some((None, _)) => format!("{}#{}", declared, n),
                     // MO-12e: the context another module's declaration declares, under that declaration's key
                     Some((Some(_), Some(at))) => format!("{}#{}", at, n),
                     Some((Some(from), None)) => {
-                        c.err("NOT_EXPORTED", "MO-12", format!("{} takes context {} from \"{}\", whose declaration declares none: it is declared there as `export context {}`, in the `.d.rx` an import of \"{}\" finds (MO-12e)", file, n, from, n, from));
+                        let fix = if from.starts_with('.') || from.starts_with('/') { format!("it is declared there as `export context {}`, in the `.d.rx` an import of \"{}\" finds", n, from) } else { format!("paste `export context {}` into rx-types/{}.d.rx, a project's declaration of the package, read over its draft (MO-8y)", n, from) };
+                        c.err("NOT_EXPORTED", "MO-12", format!("{} takes context {} from \"{}\", whose declaration declares none: {} (MO-12e)", file, n, from, fix));
                         format!("{}#{}", declared, n)
                     }
                 })
@@ -16393,8 +16398,8 @@ impl<'a> Checker<'a> {
                 "UNHANDLED_FAILURE",
                 "R-f-5",
                 format!(
-                    "a reader of {} can fail with {} and no catch or errored boundary above it discharges {} — show it where it is read: `errored fallback(e{}) {{ … }} {{ … }}` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
-                    it.what, it.cls, it.cls, suffix
+                    "a reader of {} can fail with {} and no catch or errored boundary above it discharges {} — show it where it is read: `errored fallback(e{}) {{ … }} {{ … }}` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer){}",
+                    it.what, it.cls, it.cls, suffix, self.nests_hint(&it.what)
                 ),
             );
         }

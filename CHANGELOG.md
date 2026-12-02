@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**A library's words are the app's: no library's declaration is shipped** (round D2, the declarations review's stages 0–2)
+
+- **Removed:** `@rx-types/solidjs__router`, `@rx-types/tanstack__solid-query` and `@rx-types/solid-i18next` (the
+  folders under `declarations/`, `shared.mjs`, `shared-not-held.json`). One of their words was false:
+  `uses(queryClient)` on `useQuery`, whose second argument is a client — `useQuery(opts, () => client)` reads no
+  provider, and was refused (`CONTEXT_NOT_FOUND`). It is accepted now. Solid's own, `@rx-types/solid-js`, stays.
+- **A draft declares each context the package makes with no default** (`export context router`, `export context
+  queryClient`: named after the export, `Context` left off), with no word on any row (draft format 27). A project's
+  `extend fn useParams uses(router)`, and a router module's `export context router from "@solidjs/router"`, name it with
+  no other declaration.
+- **What you write instead, printed where it is needed:** a callback the library calls later (`extend fn
+  useMutation(options: { onSuccess: handler })`), a class whose instance lives with the component (`extend class
+  QueryClient instantiates`), and now a router that renders each route record's `children` inside its `component`
+  (`extend fn createRouter nests(children in component)`, printed by `UNHANDLED_FAILURE` on a page whose layout holds
+  the failure), each with the file to paste it into, `rx-types/<package>.d.rx`. `NOT_EXPORTED` for a context prints the
+  line and the file. With no word, a router or query hook outside its provider compiles (Solid's development build stops
+  it); with `uses`/`provides` in `rx-types/`, it is `CONTEXT_NOT_FOUND` (guide/libraries.md has the rows most apps write).
+
 **A smaller runtime in every bundle** (the runtime study's steps 0–2)
 
 - **Compiled modules import the runtime's helpers by name** (11 CP-4b): a bundler keeps what a program uses. A counter is

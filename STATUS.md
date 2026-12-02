@@ -27,7 +27,10 @@ and every other item is a known limit.
 **Known limits** (each with what the user sees, the way through, and why it is kept):
 K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
 [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
-The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file; R1 is closed for `@solidjs/router` and `@tanstack/solid-query` since 2026-12-01 (section *the honest-words round*).
+The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file; R1 was closed for `@solidjs/router` and `@tanstack/solid-query` on 2026-12-01 by shared declarations, and is open again
+since round D2 (2026-12-02) for an app that writes no words: no library's declaration is shipped (one of their words
+was false); an app's `uses`/`provides` rows in `rx-types/` close it, and every refusal the deletion caused prints its row
+and its file (spec/09 MO-15c, revised; DECISION.md, *Library words are the app's*).
 
 **After the review: two changes in the runtime** (2026-12-01; the first two items of a design study of these limits).
 No checker changed, so nothing is newly refused or newly accepted.

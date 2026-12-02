@@ -263,7 +263,10 @@ function apply(spec, from, lines, why, more = {}) {
     if (!/\b(uses|provides)\(/.test(line.slice(row.close + 1))) {
       const must = (f.uses ?? []).filter(c => ownCtx(c) && provided.has(c.key));
       if (must.length) { const ns = must.map(c => nameCtx(c, row.name)); line = `${line.replace(/ instantiates$/, "")} uses(${ns.join(", ")})`; if (took.includes("instantiates")) { took.splice(took.indexOf("instantiates"), 1); count.instantiates--; } for (const n of ns) { took.push(`uses(${n})`); count.uses++; } note(row.name, `uses(${ns.join(", ")})`, true, must.map(c => `useContext(${c.name}) on every path, with no default to answer${placed(c)}`).join("; ")); }
-      else if (f.uses?.length) reads.push(row.name);
+      // (round D2, 2026-12-02: the context it reads with no default is declared all the same — `export context c`, a name
+      // and no word of any row — so the `uses(c)` a project says of the hook names it, and a host declaration takes it
+      // from the package, `export context c from "<pkg>"` (MO-12e), with no other declaration of the package's)
+      else if (f.uses?.length) { reads.push(row.name); for (const c of f.uses.filter(ownCtx)) nameCtx(c, row.name); }
       else if (/Solid's useContext\b/.test(JSON.stringify(f.pure ?? null))) reads.push(row.name);
       if (!must.length && f.uses?.length) note(row.name, "uses", false, `it reads ${f.uses[0].name} on every path, and no component of this module is shown to provide it${placed(f.uses[0])}`);
       if (row.kind === "component" && f.provides) {
@@ -277,6 +280,11 @@ function apply(spec, from, lines, why, more = {}) {
     if (took.includes("reads")) out.push(`//@ reads: ${f.reads.why?.why ?? "it reads what may change"}${f.reads.why?.file ? ` at ${at(f.reads.why)}` : ""}`);
     out.push(line);
   }
+  // …and each context the module exports that answers nothing with no provider above it (no default, or `null`: the
+  // crate's `bare`), whether or not an export is shown to read it on every path (round D2: TanStack Query's client is read
+  // where no client is passed), named after its export as above. Its comment line says the name.
+  for (const n of [...(r.bare ?? [])].sort()) { const k = r.contexts?.[n]; if (!k) continue; const c = { key: k, of: k.slice(0, k.lastIndexOf("#")), name: n }; if (ownCtx(c)) nameCtx(c, n); }
+  for (const [k, n] of ctxNames) { const e = exportedCtx.get(k); if (!e) continue; const i = out.findIndex(l => l.startsWith(`// ${e}: a context — `)); if (i >= 0) out[i] = `// ${e}: a context, declared as \`export context ${n}\` — an .rx module neither imports nor provides a library's context; the rows of what reads it and what provides it name it, \`uses(${n})\` and \`provides(${n})\` (09 MO-12a)`; }
   if (ctxRows.length) { const at0 = out.findIndex(l => !l.startsWith("//") || /^\/\/ TODO /.test(l)); out.splice(at0 < 0 ? 0 : at0, 0, ...ctxRows); }
   const total = Object.values(count).reduce((a, b) => a + b, 0);
   const head = total ? [`// Read from the code that runs (MO-8v): ${Object.entries(count).filter(([, n]) => n).map(([w, n]) => `${n} ${w}`).join(", ")} — read, not guessed. Which words, and how: \`rx-declare --why\`; \`rx-verify\` tells them from the words written by hand, and runs each.`,
@@ -288,7 +296,7 @@ function apply(spec, from, lines, why, more = {}) {
   if (reads.length) head.push(`//@ unsaid uses: ${[...new Set(reads)].sort().join(", ")}`);
   if (reads.length && unplaced.length) head.push(`//@ unsaid unread: ${[...new Set(unplaced)].sort().join(", ")}`);
   if (made.size) head.push(`//@ unsaid waits: ${[...made].sort().join(", ")}`);
-  return { lines: out, head, count, words, unread: total ? undefined : unread, facts, provided, at };
+  return { lines: out, head, count, words, unread: total ? undefined : unread, facts, provided, at, ctxName: k => ctxNames.get(k) };
 }
 
 /** Whether a row's line says of the function part at `p.path` what `pure` needs said of one not shown to only compute

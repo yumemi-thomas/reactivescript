@@ -42,7 +42,7 @@ const kindOf = q => /`pure (?:fn|class)`|`instantiates`/.test(q) ? "pure" : /`ha
 /** The draft's lines with its questions. A row may have lines of candidates above it (`// TODO <export>: {…}`, what
  *  declare.js saw in its types); those asked about become questions, the rest go.
  *  @param {(name: string) => object | undefined} factsOf the reading of an export's code (src/words.js)
- *  @param {{ at?, provided? }} more */
+ *  @param {{ at?, provided?, ctxName? }} more */
 function ask(lines, factsOf, more = {}) {
   const rows = facts(lines), out = [];
   const errors = rows.some(r => r.kind === "error"), comps = rows.some(r => r.kind === "component");
@@ -124,7 +124,9 @@ function openContexts(rows, factsOf, more) {
   const out = new Map();
   for (const { c, readers } of by.values()) {
     const who = readers.length > 3 ? `${readers.slice(0, 3).join(", ")} and ${readers.length - 3} more` : readers.join(", "), at = more.at?.(c);
-    const text = `${who} read${readers.length > 1 ? "" : "s"} ${c.name ?? "a context"}, and a call with no provider above it is accepted. \`uses(<context>)\` there, \`provides(<context>)\` on what provides it, \`export context <context>\`. Not proven: no component here is shown to provide it${at ? ` (${at})` : ""}`;
+    // (round D2: the draft declares the context it names — `uses(router)` is then the whole of the row to write)
+    const n = more.ctxName?.(c.key);
+    const text = `${who} read${readers.length > 1 ? "" : "s"} ${c.name ?? "a context"}, and a call with no provider above it is accepted. ${n ? `\`uses(${n})\` there, \`provides(${n})\` on what provides it (the draft declares \`export context ${n}\`)` : "`uses(<context>)` there, `provides(<context>)` on what provides it, `export context <context>`"}. Not proven: no component here is shown to provide it${at ? ` (${at})` : ""}`;
     out.set(readers[0], [...(out.get(readers[0]) ?? []), text]);
   }
   return out;

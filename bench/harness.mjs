@@ -351,15 +351,17 @@ function linkOwn(nm) {
   installCompiler(path.join(rx, "compiler"));
   symlinkSync(path.join(repo, "tooling/rx-language-server"), path.join(rx, "language-server"));
   for (const f of ["package.json", "dist", "rx-lib.d.ts"]) cpSync(path.join(repo, "runtime", f), path.join(rx, "runtime", f), { recursive: true });
-  // and the shared declarations the repository ships (09 MO-8k): Solid's own, and since 2026-12-01 the verified ones of the
-  // packages most programs read a context of (MO-15c: @solidjs/router, @tanstack/solid-query), each copied with its
-  // rx-verify record and probe (a link's real path would be this repository's, where a folder named `rx-types` is a
-  // project's own declarations)
+  // and the shared declaration the repository ships (09 MO-8k): Solid's own, the platform's — copied (a link's real path
+  // would be this repository's, where a folder named `rx-types` is a project's own declarations). Nothing else is shared:
+  // a library's words are its app's (`rx-types/`) or, later, its maintainer's (round D2, 2026-12-02 — the router's, the
+  // query client's and solid-i18next's shared declarations were removed); a folder the repository no longer ships is
+  // taken out of the workspace, so a run never reads one left by an older install
   const shared = path.join(nm, "@rx-types"); mkdirSync(shared, { recursive: true });
+  for (const d of readdirSync(shared)) if (!SHARED_DECLARATIONS.includes(d)) rmSync(path.join(shared, d), { recursive: true, force: true });
   for (const d of SHARED_DECLARATIONS) { rmSync(path.join(shared, d), { recursive: true, force: true }); cpSync(path.join(repo, "declarations", d), path.join(shared, d), { recursive: true }); }
 }
-/** 09 MO-8k, MO-15c: the shared declarations the repository ships (`declarations/<scope>__<name>`), installed as
- *  `node_modules/@rx-types/<scope>__<name>`. */
+/** 09 MO-8k: the shared declarations the repository ships (`declarations/<name>`: Solid's own), installed as
+ *  `node_modules/@rx-types/<name>`. */
 export const SHARED_DECLARATIONS = readdirSync(path.join(repo, "declarations")).filter(d => existsSync(path.join(repo, "declarations", d, "package.json"))).sort();
 /** A task with a package.json of its own (beside its task.mjs, with its package-lock.json) has an install of its own,
  *  for a library that pins another version of what the workspace holds: installed from that lock into

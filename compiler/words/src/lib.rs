@@ -1,6 +1,7 @@
 //! The words `rx-declare` writes, proved from the code (DESIGN.md): `src/words.js` of the language server asks.
 //!   `{ spec, from, exports: [{ name, kind: "fn" | "component", params: [type], handlers: [[index, field?]], refs: [path],
-//!   ret: type, plain: [prop] }] }`  →  `{ unread? , exports: { name: { … } }, contexts: { exportName: key } }`.
+//!   ret: type, plain: [prop] }] }`  →  `{ unread? , exports: { name: { … } }, contexts: { exportName: key }, bare: [exportName] }` (`bare`: the exported
+//!   contexts that answer nothing with no provider above them, which the draft declares).
 //! A word holds under every host that can load the module (resolve.rs); one that loads what is not read leaves it unread.
 pub mod constant;
 pub mod dispatch;
@@ -103,15 +104,21 @@ pub fn request(params: &Value, read: &Read) -> Value {
         out.insert(name.to_string(), export(&mods, &loaded, &owns, x, name));
     }
     let mut ctx = Map::new();
+    // (the exported contexts that answer nothing with no provider above — no default, or `null` — under every host: what the
+    // draft declares as `export context c`, a name and no claim about any row, 09 MO-8w, round D2)
+    let mut bare = vec![];
     let l = &loaded[0];
     for n in params["contexts"].as_array().into_iter().flatten().filter_map(|n| n.as_str()) {
         if let Origin::Symbol(m, s) = mods.exported(l.host, l.hi, l.entry, n, &mut vec![]) { ctx.insert(n.into(), json!(context_key(&mods, m, s))); }
+        let ty = Types::new();
+        let none = loaded.iter().all(|l| match mods.exported(l.host, l.hi, l.entry, n, &mut vec![]) { Origin::Symbol(m, s) => matches!(Place::new(&mods, l.host, l.hi, l.entry, &ty).context(m, s), Some(Some(_))), _ => false });
+        if none { bare.push(n.to_string()); }
     }
     // the conditions the package's maps ask about, besides those the nine hosts ask with: each was read too
     let mut asked = BTreeSet::new();
     for l in &loaded { for i in &l.files { if let Some((_, pj)) = mods.res.borrow_mut().package_of(resolve::dirname(&mods.get(*i).path)) { resolve::conditions(&pj, &mut asked); } } }
     asked.retain(|c| c != "default" && c != "import" && c != "require" && !c.starts_with("types") && !resolve::READ.contains(&c.as_str()));
-    json!({ "exports": out, "conditions": asked, "contexts": ctx, "files": loaded.iter().map(|l| mods.get(l.entry).path.clone()).collect::<BTreeSet<_>>() })
+    json!({ "exports": out, "conditions": asked, "contexts": ctx, "bare": bare, "files": loaded.iter().map(|l| mods.get(l.entry).path.clone()).collect::<BTreeSet<_>>() })
 }
 
 fn context_key(mods: &Modules, m: usize, s: oxc_syntax::symbol::SymbolId) -> String { format!("{}#{}", mods.get(m).path, mods.get(m).scoping.symbol_name(s)) }

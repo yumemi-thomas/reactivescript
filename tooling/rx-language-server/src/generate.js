@@ -44,7 +44,10 @@ const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, unde
 // (compiler/words/src/own.rs, 09 MO-15e, 2026-12-01)
 // 26: `reads` where the call writes only what it makes and is not `pure` — what it reads may change — with why on the line
 // above (`//@ reads: …`, 09 MO-15f, 2026-12-01)
-const FORMAT = 26;
+// 27: `export context c` for each context the package makes with no default (or `null`) that an export is or reads on
+// every path, whether or not a provider is shown — a name, no word of any row (09 MO-8w, round D2, 2026-12-02: the
+// library shared declarations, which declared the router's and the query client's, are gone)
+const FORMAT = 27;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
@@ -224,7 +227,7 @@ function unsaid(text, over = "") {
   const marked = k => { const m = new RegExp(`^//@ unsaid ${k}: (.*)$`, "m").exec(text); return m ? m[1].split(",").map(x => x.trim()).filter(Boolean) : []; };
   const out = {};
   const reads = marked("uses"), made = marked("waits"), unread = marked("unread");
-  if (reads.length && !/\buses\(|\bprovides\(|^export\s+context\b/m.test(rows)) { out.context = reads; if (unread.length) out.unread = unread; }
+  if (reads.length && !/\buses\(|\bprovides\(/m.test(rows)) { out.context = reads; if (unread.length) out.unread = unread; const cs = [...text.matchAll(/^export\s+context\s+([\w$]+)\s*$/gm)].map(m => m[1]); if (cs.length) out.contexts = cs; }
   if (made.length && !/:\s*pending\b|:\s*fails\(/.test(rows)) out.async = made;   // (the word, before a field's type: `status: "pending"` and a field named `pending` are the library's)
   return out;
 }
@@ -245,6 +248,8 @@ const some = (names, n = 4) => names.length <= n ? names.join(", ") : `${names.s
  *  fixed order (sorted), so two runs print the same line. */
 function unsaidNote(pkg, drafts, importers = []) {
   const specs = [...new Set(drafts.map(d => d.spec))].sort();
+  // (round D2: the contexts the drafts declare, by the names a row says them with)
+  const ctxs = [...new Set(drafts.flatMap(d => d.missing.contexts ?? []))].sort();
   const reads = [...new Set(drafts.flatMap(d => d.missing.context ?? []))].sort(), made = [...new Set(drafts.flatMap(d => d.missing.async ?? []))].sort();
   const parts = [];
   // (the hooks first: of what was not read, they are what a program calls where a context is read)
@@ -255,7 +260,7 @@ function unsaidNote(pkg, drafts, importers = []) {
   const files = drafts.map(d => d.file).filter(Boolean);
   const at = specs.length === 1 ? `rx-types/${specs[0]}.d.rx` : `rx-types/<module>.d.rx (${some(specs)})`;
   const shared = files.length && drafts.every(d => d.shared);   // (cold start's D5: a shared declaration, MO-15c)
-  return `${pkg} is declared by ${shared ? `its shared declaration (${some([...new Set(files)].sort(), 2)}), a draft with the words running showed` : files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: \`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
+  return `${pkg} is declared by ${shared ? `its shared declaration (${some([...new Set(files)].sort(), 2)}), a draft with the words running showed` : files.length ? `${files.length === 1 ? "a draft" : `${files.length} drafts`} generated from its types (${some([...new Set(files)].sort(), 2)})` : "this draft"}: ${parts.join("; and ")}.${by} Say it where the library does, in ${at}, which is read over the draft (09 MO-8y) — only the words: ${ctxs.length ? `(the draft declares ${ctxs.map(c => `\`export context ${c}\``).join(", ")}) \`extend component Provider provides(${ctxs[0]})\`, \`extend fn useThing uses(${ctxs[0]})\`` : "\`export context c\`, \`extend component Provider provides(c)\`, \`extend fn useThing uses(c)\`"}, \`extend fn useThing: { data: pending fails(Error) }\` (MO-12, MO-10m)`;
 }
 
 module.exports = { ensureDeclarations, parsing, packageImportSites, rootOf, unsaid, unsaidNote, sharedWaits, pkgOf, isProjects, GENERATED_ANY, aRun, forget };

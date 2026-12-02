@@ -2352,10 +2352,11 @@ class Checker {
     const rowOf = (x: JsDecl | undefined) => { generated = draftedRow(x) ? d.from : undefined; stated = generated !== undefined && !!d.pure; };   // MO-8l: what a draft does not say is not known, so what the import says of it stands, as with no declaration
     const jsKeys = (names?: string[]) => (names ?? []).map(n => {                          // MO-12a: a JS context's key is its declaration file's
       const c = decls.find(y => y.kind === "context" && y.name === n);
-      if (!c || c.kind !== "context") { this.err("NOT_EXPORTED", "MO-12", `${file} names context ${n} in uses(…) or provides(…) but declares none: add \`export context ${n}\``); return `${d.declared}#${n}`; }
+      // (round D2: a package's declaration that names a context it lacks is fixed in the project's file of the package)
+      if (!c || c.kind !== "context") { this.err("NOT_EXPORTED", "MO-12", `${file} names context ${n} in uses(…) or provides(…) but declares none: ${/^[./]/.test(d.from) ? `add \`export context ${n}\`` : `paste \`export context ${n}\` into rx-types/${d.from}.d.rx (MO-8y)`}`); return `${d.declared}#${n}`; }
       if (c.from === undefined) return `${d.declared}#${n}`;
       if (c.resolved !== undefined) return `${c.resolved}#${n}`;                             // MO-12e: the context another module's declaration declares, under that declaration's key
-      this.err("NOT_EXPORTED", "MO-12", `${file} takes context ${n} from "${c.from}", whose declaration declares none: it is declared there as \`export context ${n}\`, in the \`.d.rx\` an import of "${c.from}" finds (MO-12e)`);
+      this.err("NOT_EXPORTED", "MO-12", `${file} takes context ${n} from "${c.from}", whose declaration declares none: ${/^[./]/.test(c.from) ? `it is declared there as \`export context ${n}\`, in the \`.d.rx\` an import of "${c.from}" finds` : `paste \`export context ${n}\` into rx-types/${c.from}.d.rx, a project's declaration of the package, read over its draft (MO-8y)`} (MO-12e)`);
       return `${d.declared}#${n}`;
     });
     const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import" } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
@@ -2559,6 +2560,7 @@ class Checker {
       const gives = e.f.k === "id" ? env.lookup(e.f.name)?.gives ?? [] : [];                 // MO-12c: what it provides to what it renders
       const r = this.region(null, "imported", { component: true, name: sym.name }); r.sig = { own: [], requires: [], props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: { roots: [], closesP: false, a: false, form: false, childrenAt: [[]] } };   // it renders what it was given where it is applied
       sym.kind = "comp"; sym.compRegion = r; sym.factory = { args: e.args, env, nests: e.f.k === "id" ? env.lookup(e.f.name)?.nests : undefined, ...(e.f.k === "id" ? { fn: e.f.name } : {}) };
+      if (!sym.factory.nests && e.f.k === "id") { const fx = this.nestsFix(e.f.name, e.args, env); if (fx) for (const c of fx[1]) if (!this.unnested.has(c)) this.unnested.set(c, [e.f.name, this.line, fx[0]]); }   // round D2
     }
     if (shape === "fn") sym.io = true;
     if (shape === "ref") sym.reader = true;
@@ -4635,6 +4637,41 @@ class Checker {
   /** (2026-12-01, the sixth review's a08) the components given to an io call refused in reactive scope: the call and its
    *  line — what is above such a component is not followed, and CONTEXT_NOT_FOUND says why */
   private ioComps = new Map<string, [string, number]>();
+  /** Round D2 (2026-12-02): the components a declared JS factory with no `nests(…)` is given in a record's list: the factory,
+   *  its line, the row to paste (compiler/src/check.rs `unnested`, nests.rs). */
+  private unnested = new Map<string, [string, number, string]>();
+  /** Round D2: for a declared JS fn with no `nests(…)` given a tree of records (a record with a component field and a list
+   *  field), the row that nests the list in the component (MO-11i) and the components in such a list (compiler/src/nests.rs `nests_fix`). */
+  private nestsFix(f: string, args: Expr[], env: Env): [string, string[]] | undefined {
+    const s = env.lookup(f), ia = s?.importAs; if (!s || !ia) return undefined;
+    const isComp = (e: Expr) => e.k === "id" && env.lookup(e.name)?.kind === "comp";
+    const pair = (e: Expr): [string, string] | undefined => {
+      switch (e.k) {
+        case "rec": {
+          const comp = e.fields.find(x => !("spread" in x) && isComp(x.v)), list = e.fields.find(x => !("spread" in x) && x.v.k === "arr");
+          if (comp && list && !("spread" in comp) && !("spread" in list)) return [list.key, comp.key];
+          for (const x of e.fields) { const p = pair("spread" in x ? x.spread : x.v); if (p) return p; } return undefined;
+        }
+        case "arr": for (const x of e.items) { const p = pair(x); if (p) return p; } return undefined;
+        case "call": for (const x of e.args) { const p = pair(x); if (p) return p; } return undefined;
+        case "spread": return pair(e.e);
+        default: return undefined;
+      }
+    };
+    let kv: [string, string] | undefined; for (const a of args) if ((kv = pair(a))) break; if (!kv) return undefined;
+    const [kids, inside] = kv, comps: string[] = [];
+    const all = (e: Expr): void => { switch (e.k) { case "id": if (isComp(e) && !comps.includes(e.name)) comps.push(e.name); return; case "rec": for (const x of e.fields) all("spread" in x ? x.spread : x.v); return; case "arr": e.items.forEach(all); return; case "call": e.args.forEach(all); return; case "spread": all(e.e); return; default: return; } };
+    const under = (e: Expr): void => { switch (e.k) { case "rec": for (const x of e.fields) { if ("spread" in x) under(x.spread); else if (x.key === kids) all(x.v); else under(x.v); } return; case "arr": e.items.forEach(under); return; case "call": e.args.forEach(under); return; case "spread": under(e.e); return; default: return; } };
+    args.forEach(under);
+    const words = `nests(${kids} in ${inside})`;
+    return [s.extended !== undefined ? `\`${words}\` at the end of its \`extend\` row in rx-types/${s.extended}.d.rx (\`extend fn ${ia.name} … ${words}\`, MO-8y)` : /^[./]/.test(ia.from) ? `\`${words}\` on ${ia.name}'s row in ${s.declaredIn?.split("/").pop() ?? `${ia.from}'s declaration`}` : `\`extend fn ${ia.name} ${words}\` in rx-types/${ia.from}.d.rx (MO-8y)`, comps];
+  }
+  /** Round D2: what UNHANDLED_FAILURE adds where the reader is in a component of `unnested` (compiler/src/nests.rs `nests_hint`). */
+  private nestsHint(what: string): string {
+    const c = /\(in <([^>]+)>\)/.exec(what)?.[1], u = c !== undefined ? this.unnested.get(c) : undefined; if (!u) return "";
+    const [f, line, fix] = u;
+    return ` — or, where the boundary is in a component around <${c}> in the records given to ${f}(…) (line ${line}): ${f}'s row says nothing of where JavaScript renders them, so <${c}> is checked where what ${f} answers is applied (MO-11f); if ${f} renders each record's list among its component's children, say so: ${fix}`;
+  }
   private promiseMethod(f: Expr, env: Env): boolean {
     if (!this.declaredCallee(f, env)) return false;
     const t = this.declTy(f, env); const r = t === undefined ? undefined : tyStep(t, "call");
@@ -6722,7 +6759,7 @@ class Checker {
     if (this.nested.size) { const walk = (x: unknown): void => { if (!x || typeof x !== "object") return; if ((x as { k?: string }).k === "id" && !written.has(x)) written.set(x, written.size); for (const v of Object.values(x)) walk(v); }; walk([this.program?.decls, this.program?.view]); }
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
-    for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
+    for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)${this.nestsHint(it.what)}`); }
     for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body. Where a caller is to show the failure (a sign-in that shows its error), an awaited action fails with nothing (R-f-6): the step that can fail goes in the caller's own \`try\`, and the action is given what it answered (\`try { let v = await load(…); ${a.name}(v) } catch (e) { error := e.message }\`) — or the action catches and writes the failure into a source the caller shows`); }
     // MO-3: the summaries an importing module checks against

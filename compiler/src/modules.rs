@@ -2814,6 +2814,23 @@ mod tests {
         assert_eq!(codes("/app/src/bare.rx"), ["CONTEXT_NOT_FOUND"]);
         assert_eq!(codes("/app/src/typo.rx"), ["NOT_EXPORTED", "CONTEXT_NOT_FOUND"]);
         assert!(parse_declarations("export context client from query\n").is_err());
+        // round D2 (2026-12-02): the message says the line to paste and the file to paste it into — a package's is the
+        // project's declaration of it (MO-8y); a local module's, the declaration an import of it finds, as before
+        let msgs = |entry: &str| -> Vec<String> { crate::check::check_modules(&load_modules(entry, &read).unwrap(), false).diags.iter().filter(|d| d.code == "NOT_EXPORTED").map(|d| d.msg.clone()).collect() };
+        assert_eq!(msgs("/app/src/typo.rx"), ["typo.d.rx takes context klient from \"@demo/query\", whose declaration declares none: paste `export context klient` into rx-types/@demo/query.d.rx, a project's declaration of the package, read over its draft (MO-8y) (MO-12e)"]);
+        let fs2: Vec<(String, String)> = [
+            ("/app/rx-types/@demo/kit.d.rx", "export component Box(props: { children?: View }) provides(box)\n"),
+            ("/app/src/kit.rx", "import { Box } from \"@demo/kit\"\nexport default component App() {\n  <Box><p>x</p></Box>\n}\n"),
+            ("/app/src/local.d.rx", "export component Box(props: { children?: View }) provides(box)\n"),
+            ("/app/src/local.rx", "import { Box } from \"./local.js\"\nexport default component App() {\n  <Box><p>x</p></Box>\n}\n"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let read2 = |p: &str| fs2.iter().find(|(k, _)| k == p).map(|(_, v)| v.clone());
+        let msgs2 = |entry: &str| -> Vec<String> { crate::check::check_modules(&load_modules(entry, &read2).unwrap(), false).diags.iter().filter(|d| d.code == "NOT_EXPORTED").map(|d| d.msg.clone()).collect() };
+        assert_eq!(msgs2("/app/src/kit.rx"), ["kit.d.rx names context box in uses(…) or provides(…) but declares none: paste `export context box` into rx-types/@demo/kit.d.rx (MO-8y)"]);
+        assert_eq!(msgs2("/app/src/local.rx"), ["local.d.rx names context box in uses(…) or provides(…) but declares none: add `export context box`"]);
     }
 
     /// MO-8k, MO-14a (2026-11-24): the nearest folder whose package.json has a name; a scope's is passed over.

@@ -6,8 +6,8 @@ at every use; the JavaScript itself is not checked (it's the library's).
 
 ## Which word do I write?
 
-Most library code needs no word: a component, a hook whose context a shared declaration already names (the router's,
-TanStack Query's), a function you call in a handler or an action. A word is asked for where the checker must know what
+Most library code needs no word: a component, a hook (its context is checked once you say which hook reads it, below),
+a function you call in a handler or an action. A word is asked for where the checker must know what
 a call does because of where it is made: in an equation, in the view, as a source's first value, where the component is
 made. The message names the words that would do; choose by what the call **does**, not by which one makes the error go
 away:
@@ -17,7 +17,7 @@ away:
 | computes from its arguments and from what does not change while the page is open — the host's locale and time zone, configuration set where the program starts (a schema, a parser, a formatter) | `import pure { f } from "lib"` | valibot's builders, `marked.parse`, date-fns `format` |
 | reads what changes by itself — the clock, storage, chance, a server — and you call it once (the top level, a source's first value, awaited, a handler) | `import reads { f } from "lib"`, or `export reads fn f(…)` in your own `.d.rx` | `loadNotes()`, `await fetchTeam(id)`, `now()` |
 | makes state, a cache, a listener or a client that lives as long as where you call it | `instantiates` on its row: `extend fn f instantiates` (`extend class C instantiates` for `new C(…)`) | `createForm()`, a primitive |
-| calls your callback later (after a promise, on an event) | `handler` on that parameter or field: `extend fn f(options: { onDone: handler })` | `useMutation`'s `onSuccess` (shipped in `@rx-types/tanstack__solid-query`) |
+| calls your callback later (after a promise, on an event) | `handler` on that parameter or field: `extend fn f(options: { onDone: handler })` | `useMutation`'s `onSuccess`: `extend fn useMutation(options: { onSuccess: handler })` |
 | changes the array you pass, in place | `draft` on that parameter: `export fn moveItem(draft list: T[], …)` | `arrayMove(list, …)` |
 
 If none fits (the call writes: `marked.use(…)`, `i18next.changeLanguage(…)`, a `fetch` that saves), it is io: make it
@@ -44,9 +44,17 @@ language switch), give it as an argument, `format(d, "PP", { locale })` with `lo
 it. The clock is different: it changes by itself, so a call that reads it is `reads`, refused in a view, where the text
 would never tick. The development build re-asks a claimed `pure` and tells you if an answer goes stale.
 
-Words a library's author writes, not you: `ref`, `uses(c)`/`provides(c)`, `renders(H)`, `nests(…)`, `rejects(E)`,
-`pending fails(E)`. The shared declarations carry them for the router and the query client; you need them only to
-declare a library of your own (below).
+Words a library's author knows best: `ref`, `uses(c)`/`provides(c)`, `renders(H)`, `nests(…)`, `rejects(E)`,
+`pending fails(E)`. Until a library ships them in its own `.d.rx`, they are yours to write in `rx-types/<package>.d.rx`,
+where they ask for checks: `extend fn useParams uses(router)` makes a router hook outside its router
+`CONTEXT_NOT_FOUND`, `extend fn useQuery: { data: pending fails(Error) }` makes a query's `data` read with no `errored`
+region a refusal. The draft declares the context they name (`export context router`, from the package's
+`RouterContext`; `export context queryClient`, from `QueryClientContext`): each context the package makes with no
+default, named after its export with `Context` left off. Where a program cannot compile without a word — a callback
+called later, a router that renders its routes inside their layout (`nests(children in component)`), a class whose
+instance lives with the component — the refusal prints the row and the file to paste it into. The repository ships no
+library's words (only Solid's own, below): a word is a claim of the app's, counted by `rx-tsc` as claimed, until the
+package's maintainer ships it.
 
 ## Declare it
 
@@ -125,14 +133,31 @@ install the tarball `node scripts/pack-local.mjs` makes (README, *Install*), or 
 `index.d.rx` to your project's `rx-types/solid-js.d.rx`, which is read first. Without either, the rows are a draft from
 Solid's own types (`node_modules/.rx-types/`), and a draft never says `pure`.
 
-The same is shipped for the two library contexts most programs read (09 MO-15c): `@rx-types/solidjs__router` and
-`@rx-types/tanstack__solid-query` (folders `declarations/solidjs__router`, `declarations/tanstack__solid-query`) are the
-drafts written again with the router's and the query client's context — which hooks read it, which component provides
-it — each word held by rx-verify (its record, `index.verified.json`, is beside the file). With them, a router hook
-outside the router, or a query hook outside `QueryClientProvider`, is `CONTEXT_NOT_FOUND`, and you write no `uses` or
-`provides` yourself; a query's `data` read with no `errored` region above it is refused (the shared row says `data:
-pending fails(Error)`), and `new QueryClient()` is `instantiates`, made once where it is bound. `rx-tsc` prints how many of the words your program rests on nothing showed (`words: N claimed, …`),
-and `rx-tsc --rx-words` lists them with their file and line.
+No library's declaration is shipped here (09 MO-15c, revised 2026-12-02): the router's, the query client's and
+solid-i18next's were, and were removed — a word one run of a probe holds is a claim about every call, and one of them
+was false (`uses(queryClient)` on `useQuery`, whose second argument is a client: `useQuery(opts, () => client)` reads
+no provider, and the shared word refused it). A library's words are the app's (`rx-types/`), and later its maintainer's,
+in the package's own `.d.rx`. For TanStack Query, the words most apps write:
+
+```rx
+// rx-types/@tanstack/solid-query.d.rx — an app that passes no client of its own to the hooks
+extend component QueryClientProvider provides(queryClient)
+extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+extend fn useMutation(options: { onSuccess: handler }) uses(queryClient)
+```
+
+and for @solidjs/router, the factory that renders each route record's `children` inside its `component`, and the hooks
+the app calls:
+
+```rx
+// rx-types/@solidjs/router.d.rx
+extend fn createRouter provides(router) nests(children in component)
+extend fn useParams uses(router)
+```
+
+`rx-tsc` prints how many of the words your program rests on nothing showed (`words: N claimed, …`), and `rx-tsc
+--rx-words` lists them with their file and line; `npx rx-verify rx-types/<package>.d.rx` runs them against the package,
+with a probe of yours beside it (`<name>.probe.mjs`: the provider, the arguments), and its record counts them as held.
 
 ```rx
 // media.d.rx, beside media.js — or shipped by the package beside the file its import resolves to
@@ -165,7 +190,7 @@ Where the file goes:
   a folder: `rx-types/@ui-sdk/solid/dialog.d.rx`). The file is read **over** the draft (below): write only the rows you
   change, as `extend` rows that add words, or whole `export` rows. Your import stays as written; nothing re-exports it.
 - **A shared declaration:** an `@rx-types/<scope>__<name>` package (like `@types`), with `index.d.rx` (and
-  `<subpath>.d.rx`).
+  `<subpath>.d.rx`). The repository ships one, Solid's own (`@rx-types/solid-js`).
 - **Nothing written:** the Vite plugin and the editor draft one from the package's types into
   `node_modules/.rx-types/` (see [Generated declarations](#generated-declarations)).
 
@@ -228,9 +253,9 @@ reads really cannot change for the arguments you give it, say `pure` where the d
 configure the library where the program starts, in a JavaScript module of your own imported for its effect (`import
 "./setup.js"`, with `i18next.init(…)` in setup.js), or from a handler. A constructor whose instance is state of its own
 that lives with the component — `new QueryClient()`: a cache, nothing it registers or starts — is `instantiates`, made
-once where it is bound (`client = new QueryClient()`, in the component or at the module's top level). The shared
-declaration `@rx-types/tanstack__solid-query` says so already, held by rx-verify (each call makes an instance of its own
-and writes nothing outside it), so you write no word for it. `reads` would be refused there: an equation keeps its
+once where it is bound (`client = new QueryClient()`, in the component or at the module's top level):
+`extend class QueryClient instantiates` in `rx-types/@tanstack/solid-query.d.rx`, which the refusal prints (each call
+makes an instance of its own and writes nothing outside it). `reads` would be refused there: an equation keeps its
 answer.
 
 A loader you await — `team = await fetchTeam(params.id)` — is asked once (R-io-5): asked again when what it is given

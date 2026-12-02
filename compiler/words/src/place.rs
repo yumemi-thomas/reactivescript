@@ -273,7 +273,9 @@ impl<'m, 'a, 'r> Place<'m, 'a, 'r> {
     pub fn needs_owner(&self, f: FnAt) -> Option<Hit> { let mut out = vec![]; self.must(f, 0, &mut out); out.into_iter().find(|h| NEEDS_OWNER.contains(&h.api.as_str())) }
 
     /// Whether a name is a context the module makes, and with what default: `Some(true)` — none; `Some(false)` — `null`.
-    fn context(&self, mi: usize, s: SymbolId) -> Option<Option<bool>> {
+    /// (Public since 2026-12-02, round D2: the draft declares each context an export of the module is, where it has neither
+    /// default, so a project's `uses(c)` row names it without declaring it again, 09 MO-8w.)
+    pub fn context(&self, mi: usize, s: SymbolId) -> Option<Option<bool>> {
         let m = self.m(mi);
         if !m.known_symbol(s) || !m.at_top(s) || m.banned.is_some() { return None; }
         let AstKind::VariableDeclarator(v) = m.nodes.kind(m.scoping.symbol_declaration(s)) else { return None };
