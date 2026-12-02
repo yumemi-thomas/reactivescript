@@ -151,7 +151,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check("the writes landed in the library's state: paths, a loop over a list, a loop over the draft's items, an updater reading the draft, its own methods", same(lib.states[0], after), lib.states[0]);
   check("what a method of the draft answers is copied where it is kept", same(lib.sunk.found, { text: "b", done: true }) && same(lib.sunk.after, after), [lib.sunk.found, lib.sunk.after]);
   check("the copies are the program's own: none is the library's object", lib.sunk.whole !== lib.states[0] && lib.sunk.after.items !== lib.states[0].items && lib.sunk.found !== lib.states[0].items[0]);
-  check("what goes straight back to the library is not copied (a value written to a path, a method's argument)", /v\$d\["sub"\] = \{/.test(r.code ?? "") && !/push\(__rt\.copy/.test(r.code ?? "") && /__rt\.copy\(v\$d\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 1500));
+  check("what goes straight back to the library is not copied (a value written to a path, a method's argument)", /v\$d\["sub"\] = \{/.test(r.code ?? "") && !/push\(rt\$copy/.test(r.code ?? "") && /rt\$copy\(v\$d\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 1500));
 }
 {
   for (const k of Object.keys(lib.sunk)) delete lib.sunk[k];
@@ -182,7 +182,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   let kept = null, threw = r.threw; try { kept = JSON.stringify(lib.sunk.lent); } catch (e) { threw = e; }
   check("a JS helper with a `draft` parameter is given the draft itself: its change is the store's", !r.refused && !threw && same(state?.items, ["b", "c", "a"]), r.refused ?? threw?.stack ?? state);
   check(`…and one without is lent a copy: what it kept reads after the revocation (${kept}), and what it changed was not the store`, !threw && kept === '["a","c","b"]', threw?.stack ?? kept);
-  check("the compiled call: the draft as it is at the `draft` parameter, a copy lent at the other (`__rt.lent`)", /v\$moveItem\(v\$d\.items, 0, 2\)/.test(r.code ?? "") && /__rt\.lent\(v\$sortCopy, "sortCopy", "d", __rt\.copy\(v\$d\.items\)\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 300));
+  check("the compiled call: the draft as it is at the `draft` parameter, a copy lent at the other (`rt$lent`)", /v\$moveItem\(v\$d\.items, 0, 2\)/.test(r.code ?? "") && /rt\$lent\(v\$sortCopy, "sortCopy", "d", rt\$copy\(v\$d\.items\)\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 300));
 }
 {
   const r = await run("named", named);

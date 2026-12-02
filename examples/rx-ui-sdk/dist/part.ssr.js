@@ -1,41 +1,42 @@
+import { effect as rt$effect, inst as rt$inst, lendFn as rt$lendFn, lent as rt$lent, memo as rt$memo, owner as rt$owner, result as rt$result, source as rt$source, untrack as rt$untrack, word as rt$word } from "@reactivescript/runtime";
 import { listen as w$listen } from "./bridge.js";
 import { partOf as w$partOf, attrsOf as w$attrsOf, stateOf as w$stateOf } from "./bridge.js";
-export default function module(__rt) {
-	const __B = __rt.B;
-	if (!__rt.result) throw Error("part.rx: a package compiled by this version of ReactiveScript needs @reactivescript/runtime of the same version or newer: upgrade it in the app (09 MO-13i)");
-	const __o = __rt.owner();
-	const v$listen = w$listen;
-	const v$partOf = w$partOf;
-	const v$attrsOf = w$attrsOf;
-	const v$stateOf = w$stateOf;
+export default function module(__app) {
+	const __B = __app.B;
+	const __o = rt$owner();
+	const v$listen = rt$word(__app, w$listen, "listen", "./bridge.js", "handler:1");
+	const v$partOf = rt$word(__app, w$partOf, "partOf", "./bridge.js", "pure");
+	const v$attrsOf = rt$word(__app, w$attrsOf, "attrsOf", "./bridge.js", "pure");
+	const v$stateOf = rt$word(__app, w$stateOf, "stateOf", "./bridge.js", "pure instantiates ref:0 ref:1 ref:2 ref:3");
 	function v$usePart(v$it, v$slot, v$named, v$user, v$options) {
-		const __o = __rt.owner();
-		const [v$tick, w$tick] = __rt.source("tick", __rt.untrack(() => 0));
-		const [v$attrsTick, w$attrsTick] = __rt.source("attrsTick", __rt.untrack(() => 0));
-		const v$part = __rt.memo("part", (__prev) => v$partOf(v$it(), v$slot, v$named()), undefined);
-		const v$attrs = __rt.memo("attrs", (__prev) => v$attrsOf(v$part(), v$named(), v$user(), v$options(), v$attrsTick()), undefined);
-		const r$now = __rt.inst(() => v$stateOf(v$part, v$named, v$options, v$tick));
+		const __o = rt$owner();
+		const [v$tick, w$tick] = rt$source("tick", rt$untrack(() => 0));
+		const [v$attrsTick, w$attrsTick] = rt$source("attrsTick", rt$untrack(() => 0));
+		const v$part = rt$memo("part", (__prev) => rt$lent(v$partOf, "partOf", "eee", v$it(), v$slot, v$named()), undefined);
+		const v$attrs = rt$memo("attrs", (__prev) => rt$lent(v$attrsOf, "attrsOf", "-eees", v$part(), v$named(), v$user(), v$options(), v$attrsTick()), undefined);
+		const r$now = rt$inst(() => v$stateOf(v$part, v$named, v$options, v$tick));
 		const v$now = () => r$now;
-		__rt.effect(1, () => [v$part()], ($p) => __rt.untrack(() => {
+		rt$effect(__app, 1, () => [v$part()], ($p) => rt$untrack(() => {
 			return v$listen($p[0], (v$live) => {
 				w$tick.set((v$t) => v$t + 1);
 				if (!v$live) {
 					w$attrsTick.set((v$t) => v$t + 1);
 				} else {}
 			});
-		}));
-		return __rt.result(this, () => __rt.memo(null, () => ({
-			"part": v$part(),
-			"attrs": v$attrs(),
-			"now": v$now(),
+		}), ["@rx-ui-sdk/solid/src/part.rx:12", "part"]);
+		return rt$result(this, () => rt$memo(null, () => ({
+			"part": rt$lendFn(v$part(), "part"),
+			"attrs": rt$lendFn(v$attrs(), "attrs"),
+			"now": rt$lendFn(v$now(), "now"),
 			"tick": v$tick()
 		})), () => ({
 			"part": v$part,
 			"attrs": v$attrs,
-			"now": __rt.untrack(() => v$now()),
+			"now": rt$untrack(() => rt$lendFn(v$now(), "now")),
 			"tick": v$tick
 		}));
 	}
 	return { "usePart": v$usePart };
 }
+module.__rxFormat = 2;
 //# sourceMappingURL=part.ssr.js.map

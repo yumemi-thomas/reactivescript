@@ -12,6 +12,7 @@ import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
 import { inferredAction } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
+import { link, importLine, STAMP } from "./link.ts";
 import { unwrapServer, litKey, show, freeNames } from "../src/check.ts";
 import { scopeFacts } from "../src/scope.ts";
 /** MO-10i (2026-12-01, the sixth review's N6-2): a list's own methods that call a function they are given with the list's
@@ -144,21 +145,24 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][]; de
     // MO-13c: a module a JS import's printed signature stands for is the compiled JavaScript that import names, whose `__rx` is the module's factory
     const compiled = new Map(p.decls.flatMap(d => d.k === "import" && d.resolved && !isRx(d.from) ? [[d.through?.resolved ?? d.resolved, d.from] as [string, string]] : []));
     const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => compiled.has(d) ? `import { __rx as ${g.depVar(d)} } from ${J(compiled.get(d)!)};` : `import ${g.depVar(d)} from "./${out(d)}";`).join("\n")}${deps.length ? "\n" : ""}`;
-    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  const __B = __rt.B;\n  return () => {\n${body}\n  };\n}\n`); }
+    // 11 CP-4b: the helpers the module names, imported by name; the app handed to it (link.ts)
+    const linked = (text: string) => { const l = link(text); return `${head}${importLine(l.names)}${l.code}`; };
+    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  const __B = __rt.B;\n  return () => {\n${body}\n  };\n}\n`)); }
     else {
       const exported = p.decls.filter(d => (d as { exported?: boolean }).exported && "name" in d && d.k !== "typedecl").map(d => (d as { name: string }).name);
       const isComp = (n: string) => p.decls.some(d => d.k === "component" && d.name === n) || madeComponent(p, n, set.declarations);   // MO-11j
       // MO-6e: what the module re-exports, handed on as it binds it (a package's entry is imported by its own name)
       const handed = p.decls.flatMap(d => d.k === "import" && d.reexport && d.resolved ? d.names.filter(n => !g.isType(d.resolved!, n.name)).map(n => `${J(n.alias)}: ${g.importJs(d.resolved!, n.name, n.alias)}`) : []);
       const body = g.block(p.decls, [], new Env(null), 1, `{ ${[...exported.map(n => `${J(n)}: ${isComp(n) ? cm(n) : mg(n)}`), ...handed].join(", ")} }`);
-      files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  const __B = __rt.B;\n${body}\n}\n`);
+      files.set(out(path), linked(`${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  const __B = __rt.B;\n${body}\n}\n${STAMP}\n`));
     }
   }
   return { files, entry: out(set.entry), css: g.css.join("\n") };   // CSS-4: the modules' stylesheets, beside their JavaScript
 }
 /** Handler rows and resolve values in scenarios: statements over names looked up at run time (rt.lookup). */
-export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage({ decls: [], view: [] }, [stmts])); const env = new Env(null); return inferredAction(stmts) ? g.stmts([{ k: "action", body: stmts }], env, { imp: true, dyn: true }, 0) : g.stmts(stmts, env, { imp: true, dyn: true }, 0); }   // AC-1b: a handler row is a handler's body
-export function compileDynamicExpr(e: Expr): string { const g = new Gen(usage({ decls: [], view: [] })); return g.expr(e, new Env(null), { imp: true, dyn: true }); }
+/** (Run by `new Function("__rt", "__app", "__B", …)`: `__rt` the runtime module's namespace, `__app` the app; link.ts) */
+export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage({ decls: [], view: [] }, [stmts])); const env = new Env(null); const body = inferredAction(stmts) ? g.stmts([{ k: "action", body: stmts }], env, { imp: true, dyn: true }, 0) : g.stmts(stmts, env, { imp: true, dyn: true }, 0); const head = "function __row() {\n"; return link(`${head}${body}\n}`, true).code.slice(head.length, -2); }   // AC-1b: a handler row is a handler's body
+export function compileDynamicExpr(e: Expr): string { const g = new Gen(usage({ decls: [], view: [] })); return link(`(${g.expr(e, new Env(null), { imp: true, dyn: true })});`, true).code.slice(1, -2); }
 
 class Gen {
   u: Usage;

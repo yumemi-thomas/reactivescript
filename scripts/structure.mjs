@@ -31,7 +31,7 @@ export const LAYERS = [
   ["check", "origins"],                            // 8  the checker, which fills model (08) `origins`: a child of `check` (its own file: where a value may hold the program's state, 02 W-1a, C-3), which reads the checker's tables through `super`
   ["devkeys"],                          // 9  development keys (DEV-2)
   ["js"],                               // 10 the lowered module as a tree (CP-1a)
-  ["oxc", "tsx", "dts"],                // 11 js → oxc_ast::Program (CP-1c); the TSX projection's tree and printer, its positions recorded as written (CP-8c); a .d.rx as TypeScript (TY-4b, TY-6)
+  ["oxc", "tsx", "dts", "link"],        // 11 js → oxc_ast::Program (CP-1c); a module's helpers imported from the runtime by name (CP-4b, link.rs); the TSX projection's tree and printer, its positions recorded as written (CP-8c); a .d.rx as TypeScript (TY-4b, TY-6)
   ["emit", "project", "extends"],                  // 12 the two back ends: lowering and the TSX projection (CP-1, TY-1); the names an `extend` row uses, held against the row's types in the boundary check (TY-6g)
   ["app", "mapper"],                    // 13 a program for a bundler (CP-4b); the projection as a content mapper serves it (CP-8g)
   ["serve"],                            // 14 the editor's requests (CP-8e)

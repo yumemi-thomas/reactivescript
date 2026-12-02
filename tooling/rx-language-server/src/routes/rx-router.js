@@ -37,7 +37,8 @@ function readRxRouter(source) {
     fs.mkdirSync(tmp, { recursive: true });
     for (const [p, m] of Object.entries(out.modules)) {
       const rel2 = spec => { const abs = path.resolve(path.dirname(p), spec); return out.modules[abs] ? pathToFileURL(at(abs)).href : pathToFileURL(abs).href; };
-      fs.writeFileSync(at(p), m.code.replace(/^import\s+(["'])(\.{1,2}\/[^"']+\.css)\1;?$/gm, "").replace(/(\bfrom\s*|\bimport\s*\(\s*|^import\s+)(["'])(\.{1,2}\/[^"']+)\2/gm, (_, pre, q, spec) => `${pre}${q}${rel2(spec)}${q}`));
+      // (11 CP-4b: a compiled module imports its helpers from the runtime by name: the one found above, the driver's)
+      fs.writeFileSync(at(p), m.code.replace(/^import\s+(["'])(\.{1,2}\/[^"']+\.css)\1;?$/gm, "").replace(/(\bfrom\s*|\bimport\s*\(\s*|^import\s+)(["'])(\.{1,2}\/[^"']+)\2/gm, (_, pre, q, spec) => `${pre}${q}${rel2(spec)}${q}`).replaceAll('"@reactivescript/runtime"', JSON.stringify(pathToFileURL(runtime).href)));
     }
     const driver = `import { createRequire } from "node:module";
 createRequire(${JSON.stringify(source)})(${JSON.stringify(hd)}).GlobalRegistrator.register({ url: "http://localhost/" });
@@ -45,7 +46,7 @@ const rt = await import(${JSON.stringify(pathToFileURL(runtime).href)});
 const app = rt.createApp({ root: document.createElement("div") });
 const mods = ${JSON.stringify(Object.keys(out.modules).map(p => [p, pathToFileURL(at(p)).href]))}; const entry = ${JSON.stringify(out.entry)};
 const named = new Map(); let own;
-for (const [p, url] of mods) { const m = (await import(url)).default; const ex = p === entry ? (own = m(app)) : app.module(m, m); for (const [n, v] of Object.entries(ex ?? {})) if (typeof v === "function" && !named.has(v)) named.set(v, { file: p, name: n }); }
+for (const [p, url] of mods) { const m = (await import(url)).default; const ex = p === entry ? (own = m(app)) : rt.module(app, m, m); for (const [n, v] of Object.entries(ex ?? {})) if (typeof v === "function" && !named.has(v)) named.set(v, { file: p, name: n }); }
 const comps = new Set(${JSON.stringify(out.components ?? [])}); const routers = [];
 for (const [n, v] of Object.entries(own ?? {})) { if (comps.has(n)) continue; let x = v; if (typeof v === "function" && v.length === 0) { try { x = v(); } catch { continue; } } if (x && typeof x === "object" && x.routeTree && typeof x.routeTree === "object") routers.push([n, x]); }
 const problems = [];

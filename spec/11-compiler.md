@@ -165,7 +165,27 @@ record argued each way; this is the decision.
 - **CP-4b (The names, pinned 2026-10-26).** What compiled code calls. The
   Rust crate emits exactly these; a change is a change to both.
 
-  | `__rt.` | lowers | over |
+  *How a module reaches them (2026-12-02, the runtime study's step 1).* The runtime is a module of named exports, and a
+  compiled module imports each helper it calls by name, on one line after its dependencies' imports, sorted:
+  `import { memo as rt$memo, source as rt$source } from "@reactivescript/runtime";` (a component written as a tag is
+  `Rt$Portal`, `Rt$TypedErrored`). It is handed the app alone — `export default function main(__app)`,
+  `module(__app)`, a server fn's body `const __app = globalThis.__rx_app` — whose own are what is per app: its module
+  instances (09 MO-1b; on the server an app is a request, SV-4), its prelude (`__app.B`), its flights and the requests
+  one arguments' question stands on (SF-2b), its declared error classes (SV-5a), where an action's panic is put
+  (`asyncError`), its options and the dev server's handle. The helpers that read it take it first — `action`, `api`,
+  `awaited` (the server's: what may cross, SV-5a), `dget`, `dset`, `effect` (the loop limit, C-3c), `errorClass`,
+  `hoisted`, `inferred`, `jsClass`, `jsError`, `key`, `lookup`, `module`, `now`, `refresh`, `reg`, `serverCall`,
+  `serverRef`, `serverWrap`, `word` (`rt$action(__app, gen)`) — and every other reads nothing of it; the list is
+  `ref/compile/link.ts`'s `APP_TAKING` and the crate's `js::APP_TAKING`. Isolation, the order owners are made in and
+  hydration ids are unchanged: an app's state is where it was, and only the way to a helper changed. A dependency's
+  factory is stamped with the format (`module.__rxFormat = 2;` after it), and a factory without it — a package compiled
+  for the table the runtime handed out before — is refused where an app instantiates it, saying to build it again
+  (`ref/compile/format.ts`); a runtime older than a package cannot link the package's imports. Each runner names its own
+  copy of the runtime for the target it lowered to (rt.ts, rt-web.ts, rt-server.ts: `ref/compile/runtime-at.mjs`), the
+  Vite plugin the app's or its own (CP-4a), on the import's own line. The scenario harness's handler rows run with the
+  runtime module's namespace as `__rt` and keep `__rt.name(…)`, the app given the same way.
+
+  | helper | lowers | over |
   | --- | --- | --- |
   | `source(name, init)` | `source x := e` (ST-1, ST-2a) | `createSignal`; structured: `createStore` behind a signal slot |
   | `question(name, fn, opts, mode, key?)` | `source x = e` (ST-5), with a guess (AC-3) or path writes | `createSignal(fn)`, `createOptimistic`, `createStore(fn)`, `createOptimisticStore` |

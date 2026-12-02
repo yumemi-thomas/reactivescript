@@ -344,7 +344,7 @@ export function installCompiler(at) {
 function linkOwn(nm) {
   const rx = path.join(nm, "@reactivescript");
   // what Vite's dev server pre-bundled is a copy of the runtime it found then: with another runtime it is out of date,
-  // and a task's dev server would run the old one (`__rt.slot is not a function` under a runtime that has it)
+  // and a task's dev server would run the old one (`__rt.slot is not a function` under a runtime that had it, when modules were handed the runtime as a table)
   const built = f => { try { return readFileSync(path.join(f, "dist/web.js"), "utf8"); } catch { return ""; } };
   if (built(path.join(rx, "runtime")) !== built(path.join(repo, "runtime"))) rmSync(path.join(nm, ".vite"), { recursive: true, force: true });
   rmSync(rx, { recursive: true, force: true }); mkdirSync(path.join(rx, "runtime"), { recursive: true });

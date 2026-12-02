@@ -42,8 +42,8 @@ try {
   for (const f of ["api.js", "in/api.js", "in/lib/api.js"]) writeFileSync(path.join(tmp, f), `export const load = async () => "file";\nexport const up = () => "up";\nexport const deep = () => "deep";\n`);
   writeFileSync(path.join(tmp, "in/asks.rx"), `import pure { load } from "./api"\nimport pure { up } from "../api"\nimport pure { deep } from "./lib/api"\nexport default component App() {\n  a = await load("x")\n  <b onClick={() => { log(1, "two") }}>{up()} {deep()}</b>\n  errored fallback(e) { <p>e</p> } { loading fallback { <p>w</p> } { <p>{a}</p> } }\n}\n`);
   const asks = Object.values(JSON.parse(compile(path.join(tmp, "in/asks.rx"), "ssr")).modules)[0].code;
-  check("only ./api is the app's injected API; ../api and ./lib/api are imported (MO-8c)", /from "\.\.\/api"/.test(asks) && /from "\.\/lib\/api"/.test(asks) && !/from "\.\/api"/.test(asks) && /__rt\.api\("load"\)/.test(asks), asks.slice(0, 300));
-  const silent = `import { createApp } from "@reactivescript/runtime";\nfor (const o of [{}, {}, { conformance: true }, { api: { load: async () => "given" } }]) { const a = createApp({ root: null, ...o }); if (o.conformance || o.api) console.error("--"); a.api("load")("x"); a.api("load")("y"); a.B.log(1, "two"); }\n`;
+  check("only ./api is the app's injected API; ../api and ./lib/api are imported (MO-8c)", /from "\.\.\/api"/.test(asks) && /from "\.\/lib\/api"/.test(asks) && !/from "\.\/api"/.test(asks) && /rt\$api\(__app, "load"\)/.test(asks), asks.slice(0, 300));
+  const silent = `import { createApp, api } from "@reactivescript/runtime";\nfor (const o of [{}, {}, { conformance: true }, { api: { load: async () => "given" } }]) { const a = createApp({ root: null, ...o }); if (o.conformance || o.api) console.error("--"); api(a, "load")("x"); api(a, "load")("y"); a.B.log(1, "two"); }\n`;
   for (const [conds, dev] of [[["browser", "development"], true], [["node", "development"], true], [["browser"], false], [["node"], false]]) {
     const r = spawnSync(process.execPath, [...conds.map(c => "--conditions=" + c), "--input-type=module", "-e", silent], { cwd: tmp, encoding: "utf8" });
     const [first, ...rest] = r.stderr.split("--\n"); const once = (first.match(/load\(…\), imported from "\.\/api", will never answer/g) ?? []).length;
@@ -108,14 +108,14 @@ const request = id => provideRequestEvent({ request: new Request("http://127.0.0
 });
 const [a, b] = await Promise.all([request("a"), request("b")]);
 let outside = ""; try { serverApp(); } catch (e) { outside = String(e.message); }
-console.log(JSON.stringify({ own: a.first === a.again && b.first === b.again, apart: a.first !== b.first, b: typeof a.first?.serverCall, outside }));
+console.log(JSON.stringify({ own: a.first === a.again && b.first === b.again, apart: a.first !== b.first, b: typeof a.first?.markSendable, outside }));
 `);
   const reqs = JSON.parse(execFileSync(process.execPath, ["requests.mjs"], { cwd: tmp }).toString());
   check("a server fn's body runs in its request's own app, the same across its awaits, never another request's (12 SF-7a)", reqs.own && reqs.apart && reqs.b === "function", JSON.stringify(reqs));
   check("…and outside a request and a render it has none, and says so", /a server fn's body was used on the server outside a render and outside a request/.test(reqs.outside), reqs.outside);
   // CP-4b: a factory the dev server's plugin named is keyed by its name — the same file with the same text, evaluated
   // twice (a dev server serves one module under several URLs), is one instance; an edited one, or one with no name, its own
-  writeFileSync(path.join(tmp, "keyed.mjs"), `import { createApp } from "@reactivescript/runtime";\nconst app = createApp({ root: null });\nconst f = () => () => ({});\nconst a = f(), b = f(), c = f(), d = f(); a.__rxKey = b.__rxKey = "src/team.rx#1"; c.__rxKey = "src/team.rx#2";\nconsole.log(JSON.stringify({ same: app.module(a, a) === app.module(b, b), edited: app.module(c, c) !== app.module(a, a), unnamed: app.module(d, d) !== app.module(a, a) && app.module(d, d) === app.module(d, d) }));\n`);
+  writeFileSync(path.join(tmp, "keyed.mjs"), `import { createApp, module } from "@reactivescript/runtime";\nconst app = createApp({ root: null });\nconst f = () => Object.assign(() => ({}), { __rxFormat: 2 });\nconst a = f(), b = f(), c = f(), d = f(); a.__rxKey = b.__rxKey = "src/team.rx#1"; c.__rxKey = "src/team.rx#2";\nconsole.log(JSON.stringify({ same: module(app, a, a) === module(app, b, b), edited: module(app, c, c) !== module(app, a, a), unnamed: module(app, d, d) !== module(app, a, a) && module(app, d, d) === module(app, d, d) }));\n`);
   const keyedOut = execFileSync(process.execPath, ["--conditions=browser", "keyed.mjs"], { cwd: tmp }).toString().trim();
   check("a module the dev server served twice is one instance: keyed by its name, not by its factory (CP-4b)", keyedOut === JSON.stringify({ same: true, edited: true, unnamed: true }), keyedOut);
   // 14 DEV-3: hot replacement (test-hot.mjs): a source whose declaration is unchanged keeps its value across a
@@ -161,7 +161,7 @@ console.log(JSON.stringify({ own: a.first === a.again && b.first === b.again, ap
   const st = JSON.parse(compile(path.join(tmp, "state.rx"), "dom", "@solidjs/web", false, true));
   writeFileSync(path.join(tmp, "state.mjs"), st.modules[Object.keys(st.modules).find(k => k.endsWith("state.rx"))].code);
   writeFileSync(path.join(tmp, "page.mjs"), `import mod from "./state.mjs";
-import { library, createApp } from "@reactivescript/runtime";
+import { library, createApp, module } from "@reactivescript/runtime";
 import { createRoot, createEffect, flush } from "solid-js";
 const lib = library(mod, "t/state"); const seen = [];
 createRoot(dispose => { lib.doubled(); dispose(); });                 // the first reader, gone at once
@@ -169,7 +169,7 @@ createRoot(() => { createEffect(() => lib.doubled(), v => { seen.push(v); }); })
 flush(); await lib.bump(); flush();
 const app = createApp({ root: null });                                // an .rx program starts: the page's app
 const second = createApp({ root: null });
-console.log(JSON.stringify({ seen, program: app.module(mod, mod).n(), second: second !== app && second.module(mod, mod).n() }));
+console.log(JSON.stringify({ seen, program: module(app, mod, mod).n(), second: second !== app && module(second, mod, mod).n() }));
 `);
   const pageOut = spawnSync(process.execPath, ["--conditions=browser", "page.mjs"], { cwd: tmp, encoding: "utf8" });
   let pg = {}; try { pg = JSON.parse(pageOut.stdout.trim().split("\n").pop()); } catch { pg = { error: pageOut.stdout + pageOut.stderr }; }
@@ -194,7 +194,7 @@ export fn go() { source s := 1  action run() { s := 2 }  run }
   const pa = JSON.parse(compile(path.join(tmp, "parts.rx"), "dom", "@solidjs/web", false, true)), paSsr = JSON.parse(compile(path.join(tmp, "parts.rx"), "ssr", "@solidjs/web", false, true));
   for (const [j, f] of [[pa, "parts.mjs"], [paSsr, "parts.ssr.mjs"]]) writeFileSync(path.join(tmp, f), Object.values(j.modules)[0].code);
   writeFileSync(path.join(tmp, "parts-page.mjs"), `import mod from "./parts.mjs";
-import { primitives, createApp } from "@reactivescript/runtime";
+import { primitives, createApp, module } from "@reactivescript/runtime";
 import { createRoot, createSignal, createEffect, flush, getOwner } from "solid-js";
 const lib = primitives(mod, "t/parts", { createPager: [0], handOn: [0], useOnce: [0], nothing: [0], go: [] }, true);
 const out = {}; const seen = []; let dispose, owned;
@@ -212,9 +212,10 @@ flush(); const { p, set, at } = out; delete out.p; delete out.set; delete out.at
 out.answer = p.set(9) instanceof Promise; await 0; flush(); setPages(4); flush(); await set(2); flush();
 out.seen = seen; out.at = at();
 dispose(); p.set(1); await 0; flush(); out.after = seen.length;
-const rx = createApp({ root: null }).module(mod, mod);               // .rx: the accessor of the whole, as it was
+const rx = module(createApp({ root: null }), mod, mod);              // .rx: the accessor of the whole, as it was
 createRoot(() => { const w = rx.createPager(() => 2, 1); out.rx = [typeof w, w().page, w().double, typeof w().set]; });
-let old = ""; try { mod({}); } catch (e) { old = e.message; } out.old = /parts\\.rx: .*upgrade it in the app/.test(old);
+// 11 CP-4b: a factory compiled before the runtime was imported by name is refused where it is instantiated, saying so
+const before = function module(__rt) { return { n: __rt.source("n", 0) }; }; let old = ""; try { module(createApp({ root: null }), before, before); } catch (e) { old = e.message; } out.old = /compiled by an older version of ReactiveScript.*build it again/.test(old);
 console.log(JSON.stringify(out));
 `);
   const partsOut = spawnSync(process.execPath, ["--conditions=browser", "--conditions=development", "parts-page.mjs"], { cwd: tmp, encoding: "utf8" });
@@ -223,7 +224,9 @@ console.log(JSON.stringify(out));
   check("a part follows what it reads and the action that writes it; parts handed on from another fn's call too", JSON.stringify(pt.seen) === '["3,6","5,10","4,8"]' && pt.at === 2 && JSON.stringify(pt.handed) === '[1,1,true,1]', JSON.stringify(pt));
   check("a `ref` parameter takes an accessor or the value, and one left out is undefined", JSON.stringify(pt.one) === "[7,8,null]", JSON.stringify(pt));
   check("the parts are disposed with the owner that called the fn", pt.after === 3, JSON.stringify(pt));
-  check("`.rx` has the accessor of the whole, and a runtime with no parts is refused by name", JSON.stringify(pt.rx) === '["function",1,2,"function"]' && pt.old === true, JSON.stringify(pt));
+  check("`.rx` has the accessor of the whole, and a factory compiled for the table the runtime handed out before is refused by name (11 CP-4b)", JSON.stringify(pt.rx) === '["function",1,2,"function"]' && pt.old === true, JSON.stringify(pt));
+  // MO-13i, 11 CP-4b: a package's module imports `result` by name, so a runtime too old to hand out parts is refused where the app links it
+  check("a fn that hands out parts imports `result` by name from the runtime (an older runtime has no such export)", /^import \{[^}\n]*\bresult as rt\$result\b[^}\n]*\} from "@reactivescript\/runtime";$/m.test(readFileSync(path.join(tmp, "parts.mjs"), "utf8")), readFileSync(path.join(tmp, "parts.mjs"), "utf8").slice(0, 300));
   check("...with nothing said by Solid's development build", partsOut.stderr === "", partsOut.stderr.slice(0, 400));
   writeFileSync(path.join(tmp, "parts-server.mjs"), `import mod from "./parts.ssr.mjs";
 import { primitives } from "@reactivescript/runtime";
@@ -287,19 +290,19 @@ console.log(JSON.stringify(out));
   // SV-5a: a declared JS error class's instance is stamped with the nearest declared class up its prototype chain, whatever
   // order the program registered them in; it arrives through Solid's serializer, and a client boundary typed with the
   // class, or a base class, gives it back its own class
-  writeFileSync(path.join(tmp, "classes.mjs"), `import { createApp } from "@reactivescript/runtime";
+  writeFileSync(path.join(tmp, "classes.mjs"), `import { createApp, jsClass } from "@reactivescript/runtime";
 import { serialize, deserialize } from "seroval";
 class Base extends Error {} class Child extends Base {} class Grand extends Child {}
-const stamp = (order, err) => { const app = createApp({}); for (const [C, id, fields] of order) app.jsClass(C, id, fields); const sent = app.markSendable(err); return { sent: !!sent, cls: sent?.$class, all: sent?.$classes, isChild: sent instanceof Child, untouched: err.$class === undefined }; };
+const stamp = (order, err) => { const app = createApp({}); for (const [C, id, fields] of order) jsClass(app, C, id, fields); const sent = app.markSendable(err); return { sent: !!sent, cls: sent?.$class, all: sent?.$classes, isChild: sent instanceof Child, untouched: err.$class === undefined }; };
 const B = [Base, "k.d.rx#Base"], C = [Child, "k.d.rx#Child"];
 // what Solid would serialize: the copy, with only the declared fields, and none of what the library attached
 const leaky = Object.assign(new Child("not found", { cause: new Error("db password=hunter2") }), { status: 404, response: { headers: { authorization: "Bearer x" } } });
-const app = createApp({}); app.jsClass(Base, "k.d.rx#Base", ["status"]); app.jsClass(Child, "k.d.rx#Child");
+const app = createApp({}); jsClass(app, Base, "k.d.rx#Base", ["status"]); jsClass(app, Child, "k.d.rx#Child");
 const text = serialize(app.markSendable(leaky));
 const back = deserialize(text);
 // a declared field an instance came without: a required one is said once on the server, an optional one (\`code?\`) is not
 const warned = []; const warn = console.warn; console.warn = (...a) => { warned.push(a.join(" ")); };
-const fielded = createApp({}); fielded.jsClass(Base, "k.d.rx#Base", ["status", "code?"]);
+const fielded = createApp({}); jsClass(fielded, Base, "k.d.rx#Base", ["status", "code?"]);
 const bare = fielded.markSendable(new Base("no status")); fielded.markSendable(new Base("again"));
 const full = fielded.markSendable(Object.assign(new Base("both"), { status: 500, code: "E" }));
 console.warn = warn;
@@ -320,10 +323,10 @@ console.log(JSON.stringify({ missing: { warned, sent: bare.$class, status: "stat
   check("an optional one (`code?`) may be absent in silence, and is sent when it is there", !cls.missing.warned.some(w => /field code/.test(w)) && cls.missing.code === false && JSON.stringify(cls.missing.full) === JSON.stringify([500, "E"]), JSON.stringify(cls.missing));
   // SV-5a: a declared field the class defines as a getter (`get status() { return 404 }`) is copied as the copy's own data
   // property, the value the instance read: an assignment to the copy would hit the inherited accessor
-  writeFileSync(path.join(tmp, "getter.mjs"), `import { createApp } from "@reactivescript/runtime";
+  writeFileSync(path.join(tmp, "getter.mjs"), `import { createApp, jsClass } from "@reactivescript/runtime";
 import { serialize, deserialize } from "seroval";
 class NotFound extends Error { get status() { return 404; } }
-const app = createApp({}); app.jsClass(NotFound, "k.d.rx#NotFound", ["status"]);
+const app = createApp({}); jsClass(app, NotFound, "k.d.rx#NotFound", ["status"]);
 let out; try { const sent = app.markSendable(new NotFound("gone")); const back = deserialize(serialize(sent)); out = { status: sent.status, own: Object.getOwnPropertyDescriptor(sent, "status")?.value, cls: sent.$class, wire: back.status }; } catch (e) { out = { threw: String(e) }; }
 console.log(JSON.stringify(out));
 `);
@@ -344,13 +347,13 @@ console.log(JSON.stringify(out));
   };
   const idA = idOf(path.join(tmp, "checkout-a")), idB = idOf(path.join(tmp, "elsewhere/checkout-b"));
   check("a declared class is named alike from a nested library entry and the root entry, and across checkouts (SV-5a)", idA.lib.length === 1 && JSON.stringify(idA.lib) === JSON.stringify(idA.main) && JSON.stringify(idA.lib) === JSON.stringify(idB.lib) && idA.lib[0] === "shop/err.d.rx#Gone" && !idA.lib[0].includes(tmp), JSON.stringify({ idA, idB }));
-  writeFileSync(path.join(tmp, "client.mjs"), `import { createApp } from "@reactivescript/runtime";
+  writeFileSync(path.join(tmp, "client.mjs"), `import { createApp, jsClass, TypedErrored } from "@reactivescript/runtime";
 import { createRoot, createMemo } from "@solidjs/signals";
 class Base extends Error {} class Child extends Base {}
 const sent = () => Object.assign(new Error("c"), { $class: "k.d.rx#Child", $classes: ["k.d.rx#Child", "k.d.rx#Base"] });
 const caught = (declare, classes) => new Promise(done => createRoot(() => {
-  const app = createApp({}); for (const [K, id] of declare) app.jsClass(K, id);
-  const v = app.TypedErrored({ classes, fallback: e => e() instanceof Child ? "Child" : e() instanceof Base ? "Base" : "other", get children() { return createMemo(() => { throw sent(); }); } });
+  const app = createApp({}); for (const [K, id] of declare) jsClass(app, K, id);
+  const v = TypedErrored({ classes, fallback: e => e() instanceof Child ? "Child" : e() instanceof Base ? "Base" : "other", get children() { return createMemo(() => { throw sent(); }); } });
   const m = createMemo(() => { try { return v(); } catch { return "passed on"; } });
   setTimeout(() => done(m()), 0);
 }));
@@ -366,11 +369,11 @@ console.log(await cases[process.argv[2]]());
   // 09 MO-10a: a declared JS primitive is called in an owner of its own (`__rt.inst`), so it is one child of the place
   // it is written whatever it makes inside — a library whose browser path makes effects its server path does not
   // (`if (isServer) return …`) leaves the hydration keys after it alone. On both builds; and the call is untracked.
-  const scoped = `import { createApp } from "@reactivescript/runtime";
+  const scoped = `import { createApp, inst } from "@reactivescript/runtime";
 import { createRoot, getOwner, getNextChildId, getObserver, onSettled, createEffect, createMemo } from "solid-js";
 const app = createApp({ root: null });
-const after = made => createRoot(() => { app.inst(made); return getNextChildId(getOwner()); }, { id: "t" });
-let tracked = "?"; createRoot(() => { createMemo(() => { app.inst(() => { tracked = getObserver() ? "tracked" : "untracked"; }); })(); });
+const after = made => createRoot(() => { inst(made); return getNextChildId(getOwner()); }, { id: "t" });
+let tracked = "?"; createRoot(() => { createMemo(() => { inst(() => { tracked = getObserver() ? "tracked" : "untracked"; }); })(); });
 console.log([after(() => {}), after(() => { onSettled(() => {}); createEffect(() => 1, () => {}); createMemo(() => 1); }), tracked].join(" "));`;
   for (const cond of ["browser", "node"]) {
     const got = execFileSync(process.execPath, ["--conditions=" + cond, "--input-type=module", "-e", scoped], { cwd: tmp }).toString().trim();
@@ -380,20 +383,20 @@ console.log([after(() => {}), after(() => { onSettled(() => {}); createEffect(()
   // lives, each runs when the region goes (the primitives' before the component's own), and a region made again takes
   // the primitive it made with it. A failure is the caller's: one thrown while the primitive is made is thrown where the
   // call is written, to the boundary the caller is under; one thrown later by what it made reaches that boundary too.
-  const owned = `import { createApp } from "@reactivescript/runtime";
+  const owned = `import { createApp, inst } from "@reactivescript/runtime";
 import { createRoot, createSignal, createMemo, createEffect, onCleanup, createErrorBoundary, flush } from "solid-js";
 const app = createApp({ root: null });
 const out = {};
 { const log = [];
-  const dispose = createRoot(d => { app.inst(() => { onCleanup(() => log.push("primitive")); }); onCleanup(() => log.push("component")); app.inst(() => { onCleanup(() => log.push("second primitive")); }); return d; });
+  const dispose = createRoot(d => { inst(() => { onCleanup(() => log.push("primitive")); }); onCleanup(() => log.push("component")); inst(() => { onCleanup(() => log.push("second primitive")); }); return d; });
   out.before = log.slice(); dispose(); out.disposed = log.slice(); }
 { const log = []; const [n, setN] = createSignal(0);
-  const dispose = createRoot(d => { const m = createMemo(() => { const k = n(); app.inst(() => { onCleanup(() => log.push("cleanup " + k)); }); log.push("made " + k); return k; }); createEffect(m, () => {}); return d; });
+  const dispose = createRoot(d => { const m = createMemo(() => { const k = n(); inst(() => { onCleanup(() => log.push("cleanup " + k)); }); log.push("made " + k); return k; }); createEffect(m, () => {}); return d; });
   flush(); setN(1); flush(); out.rerun = log.slice(); dispose(); out.rerunDisposed = log.slice(); }
-{ let caught = null; try { createRoot(() => { app.inst(() => { throw new Error("while made"); }); }); } catch (e) { caught = e.message; } out.sync = caught; }
-{ createRoot(() => { const v = createErrorBoundary(() => { const made = createMemo(() => app.inst(() => { throw new Error("under a boundary"); })); return made(); }, err => "caught: " + err().message); out.boundary = v(); }); }
+{ let caught = null; try { createRoot(() => { inst(() => { throw new Error("while made"); }); }); } catch (e) { caught = e.message; } out.sync = caught; }
+{ createRoot(() => { const v = createErrorBoundary(() => { const made = createMemo(() => inst(() => { throw new Error("under a boundary"); })); return made(); }, err => "caught: " + err().message); out.boundary = v(); }); }
 { let shown; const [n, setN] = createSignal(0);
-  createRoot(() => { const v = createErrorBoundary(() => { const read = app.inst(() => createMemo(() => { if (n() > 0) throw new Error("later"); return "fine"; })); return read(); }, err => "caught: " + err().message); createEffect(v, x => { shown = x; }); out.first = v(); });
+  createRoot(() => { const v = createErrorBoundary(() => { const read = inst(() => createMemo(() => { if (n() > 0) throw new Error("later"); return "fine"; })); return read(); }, err => "caught: " + err().message); createEffect(v, x => { shown = x; }); out.first = v(); });
   flush(); setN(1); flush(); out.later = shown; }
 console.log(JSON.stringify(out));`;
   for (const cond of ["browser", "node"]) {
@@ -411,12 +414,12 @@ console.log(JSON.stringify(out));`;
   // value, as it is at the root — read through its own methods (a private field too: Solid's store wrapped it, and the
   // getter threw as the page mounted), replaced whole, and with no path `.rx` writes
   const leaf = `import { createRoot, flush } from "solid-js";
-import { createApp } from "@reactivescript/runtime";
+import { createApp, source } from "@reactivescript/runtime";
 class Money { #cents; constructor(c = 0) { this.#cents = c; } get cents() { return this.#cents; } plus(c) { return new Money(this.#cents + c); } }
 class Counter { n = 0; }
 const app = createApp({}); const out = {};
 createRoot(() => {
-  const [line, w] = app.source("line", { name: "tea", price: new Money(100), rows: [{ c: new Counter() }] });
+  const [line, w] = source("line", { name: "tea", price: new Money(100), rows: [{ c: new Counter() }] });
   try { out.read = line().price.cents; } catch (e) { out.read = String(e.message); }
   out.same = line().rows[0].c instanceof Counter;
   w.path(["price"], line().price.plus(50)); flush();
@@ -437,20 +440,20 @@ console.log(JSON.stringify(out));`;
   // An effect compiled before the compiler gave its place is named by its apply's text. `createApp({ effectLoopLimit })`
   // sets the limit; the server's build takes the option and the place, and applies nothing (10 SV-2).
   const loop = `import { createRoot, createSignal } from "solid-js";
-import { createApp } from "@reactivescript/runtime";
+import { createApp, effect } from "@reactivescript/runtime";
 const said = []; globalThis.reportError = e => said.push({ code: e.code, effect: e.effect, message: e.message });
 const turn = () => new Promise(r => setTimeout(r, 15));
 const out = {};
 for (const [key, opts, at] of [["named", { effectLoopLimit: 50 }, ["shop/src/main.rx:7", "count", "props.step"]], ["unnamed", { effectLoopLimit: 20 }, undefined], ["default", {}, ["main.rx:1", "count"]]]) {
   const app = createApp({ root: null, ...opts }); const [n, setN] = createSignal(0); let runs = 0; said.length = 0;
-  const dispose = createRoot(d => { app.effect(at ? at.length - 1 : 1, () => at && at.length > 2 ? [n(), 1] : [n()], p => { runs++; setN(p[0] + 1); }, at); return d; });
+  const dispose = createRoot(d => { effect(app, at ? at.length - 1 : 1, () => at && at.length > 2 ? [n(), 1] : [n()], p => { runs++; setN(p[0] + 1); }, at); return d; });
   await turn(); await turn(); await turn();
   out[key] = { runs, n: n(), said: said.map(e => ({ ...e })) };
   dispose();
 }
 // a busy effect: more changes in one turn than the limit, none of them its own
 { const app = createApp({ root: null, effectLoopLimit: 30 }); const [n, setN] = createSignal(0); const seen = []; said.length = 0;
-  createRoot(() => { app.effect(1, () => [n()], p => { seen.push(p[0]); }, ["main.rx:2", "n"]); });
+  createRoot(() => { effect(app, 1, () => [n()], p => { seen.push(p[0]); }, ["main.rx:2", "n"]); });
   await turn(); let p = Promise.resolve(); for (let i = 1; i <= 100; i++) p = p.then(() => { setN(i); });
   await turn(); await turn();
   out.busy = { runs: seen.length, last: seen.at(-1), said: said.map(e => e.message) }; }
@@ -469,7 +472,7 @@ console.log(JSON.stringify(out));`;
     check(`C-3c (${build}): createApp({ effectLoopLimit }) is a number of 1 or more, or Infinity`, !!o && o.bad === "refused refused refused refused ", o ? o.bad : "");
   }
   {
-    const server = `import { createRoot } from "solid-js";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp({ effectLoopLimit: 5 }); let runs = 0;\ncreateRoot(() => { app.effect(1, () => [1], () => { runs++; }, ["main.rx:1", "n"]); });\nawait new Promise(r => setTimeout(r, 10));\nlet bad = "accepted"; try { createApp({ effectLoopLimit: 0 }); } catch (e) { bad = /effectLoopLimit/.test(e.message) ? "refused" : "threw"; }\nconsole.log(JSON.stringify({ runs, bad }));`;
+    const server = `import { createRoot } from "solid-js";\nimport { createApp, effect } from "@reactivescript/runtime";\nconst app = createApp({ effectLoopLimit: 5 }); let runs = 0;\ncreateRoot(() => { effect(app, 1, () => [1], () => { runs++; }, ["main.rx:1", "n"]); });\nawait new Promise(r => setTimeout(r, 10));\nlet bad = "accepted"; try { createApp({ effectLoopLimit: 0 }); } catch (e) { bad = /effectLoopLimit/.test(e.message) ? "refused" : "threw"; }\nconsole.log(JSON.stringify({ runs, bad }));`;
     const r = spawnSync(process.execPath, ["--conditions=node", "--input-type=module", "-e", server], { cwd: tmp, encoding: "utf8" });
     check("C-3c (the server's build): effect takes the place and applies nothing; the option is taken, and refused where it is no count", r.stdout.trim() === '{"runs":0,"bad":"refused"}', (r.stdout + r.stderr).slice(0, 400));
   }

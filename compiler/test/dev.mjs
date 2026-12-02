@@ -21,7 +21,7 @@ const main = (init = "0", view = "<p>{n}</p>") => `import { Part } from "./parts
 const keys = devRoot => {
   const out = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, devRoot));
   if (!out.modules) throw new Error(JSON.stringify(out).slice(0, 400));
-  return Object.fromEntries(Object.values(out.modules).flatMap(m => [...m.code.matchAll(/__rt\.key\("([^"]+)", "([0-9a-f]{8})"/g)].map(x => [x[1], x[2]])));
+  return Object.fromEntries(Object.values(out.modules).flatMap(m => [...m.code.matchAll(/rt\$key\(__app, "([^"]+)", "([0-9a-f]{8})"/g)].map(x => [x[1], x[2]])));
 };
 put("src/parts/part.rx", lib()); put("src/main.rx", main());
 const a = keys(root);
@@ -37,15 +37,17 @@ const other = keys(path.join(root, "src"));
 check("the module part is relative to the root given", Object.keys(other).includes("main.rx|App|n") && Object.keys(other).includes("parts/part.rx||total"), JSON.stringify(Object.keys(other)));
 const prod = JSON.parse(app(path.join(root, "src/main.rx"), "dom"));
 const prodSame = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, null));
-check("a production build has no key and is the same with the dev argument absent (DEV-5a)", Object.values(prod.modules).every(m => !m.code.includes("__rt.key(")) && JSON.stringify(prod) === JSON.stringify(prodSame));
+check("a production build has no key and is the same with the dev argument absent (DEV-5a)", Object.values(prod.modules).every(m => !m.code.includes("rt$key(")) && JSON.stringify(prod) === JSON.stringify(prodSame));
 const dev = JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, root));
-/** `__rt.key("k", "shape", () => call)` → `call`: the close of the call's own parenthesis found by depth, outside
- *  strings; DEV-8: `const S$n = __rt.site("site", V$X);` and `__rt.row(v$x);` dropped, and `S$n` read as `V$X` */
+/** `rt$key(__app, "k", "shape", () => call)` → `call`: the close of the call's own parenthesis found by depth, outside
+ *  strings; DEV-8: `const S$n = rt$site("site", V$X);` and `rt$row(v$x);` dropped, and `S$n` read as `V$X` */
 const strip = code => {
-  const sites = new Map([...code.matchAll(/^\s*const (S\$\d+) = __rt\.site\("[^"]+", ([\w$]+)\);\n/gm)].map(x => [x[1], x[2]]));
-  code = code.replace(/^\s*const S\$\d+ = __rt\.site\("[^"]+", [\w$]+\);\n/gm, "").replace(/^\s*__rt\.row\([\w$]+\);\n/gm, "").replace(/\bS\$\d+\b/g, a => sites.get(a) ?? a);
-  for (let at; (at = code.search(/__rt\.key\("[^"]+", "[0-9a-f]{8}", \(\) => /)) >= 0;) {
-    const head = code.slice(at).match(/^__rt\.key\("[^"]+", "[0-9a-f]{8}", \(\) => /)[0];
+  // (11 CP-4b: and the import of the helpers only a development build names)
+  code = code.replace(/^import \{([^}\n]*)\} from "@reactivescript\/runtime";$/m, (_, names) => `import {${names.split(",").filter(n => !/^\s*(key|site|row) as /.test(n)).join(",")}} from "@reactivescript/runtime";`);
+  const sites = new Map([...code.matchAll(/^\s*const (S\$\d+) = rt\$site\("[^"]+", ([\w$]+)\);\n/gm)].map(x => [x[1], x[2]]));
+  code = code.replace(/^\s*const S\$\d+ = rt\$site\("[^"]+", [\w$]+\);\n/gm, "").replace(/^\s*rt\$row\([\w$]+\);\n/gm, "").replace(/\bS\$\d+\b/g, a => sites.get(a) ?? a);
+  for (let at; (at = code.search(/rt\$key\(__app, "[^"]+", "[0-9a-f]{8}", \(\) => /)) >= 0;) {
+    const head = code.slice(at).match(/^rt\$key\(__app, "[^"]+", "[0-9a-f]{8}", \(\) => /)[0];
     let i = at + head.indexOf("("), depth = 0, q = null;
     for (; i < code.length; i++) {
       const ch = code[i];
@@ -56,14 +58,14 @@ const strip = code => {
   }
   return code;
 };
-const sitesOf = out => Object.values(out.modules).flatMap(m => [...m.code.matchAll(/__rt\.site\("([^"]+)", ([\w$]+)\)/g)].map(x => `${x[1]} ${x[2]}`)).sort();
+const sitesOf = out => Object.values(out.modules).flatMap(m => [...m.code.matchAll(/rt\$site\("([^"]+)", ([\w$]+)\)/g)].map(x => `${x[1]} ${x[2]}`)).sort();
 check("each element of an .rx component is made through its site, `<module>|<scope>|<Tag>:<attrs>[#n]` (DEV-8a)", JSON.stringify(sitesOf(dev).map(x => x.replace(/:[0-9a-f]{8}/, ""))) === JSON.stringify(["src/main.rx|App|Part V$Part", "src/main.rx|App|Part V$Part", "src/main.rx||App V$App"]) && new Set(sitesOf(dev)).size === 3, JSON.stringify(sitesOf(dev)));
 put("src/main.rx", main("0", `<Part label="new" /><p>{n}</p>`));
 const inserted = sitesOf(JSON.parse(app(path.join(root, "src/main.rx"), "dom", undefined, false, false, false, [], false, root)));
 check("…and an element of the same tag inserted before others, with other attributes, moves no site (DEV-8a)", inserted.length === 4 && sitesOf(dev).every(x => inserted.includes(x)), JSON.stringify([sitesOf(dev), inserted]));
 put("src/main.rx", main("1"));
-check("…and each `for` row is marked with its item (DEV-8b)", Object.values(dev.modules).some(m => /\(v\$r\) => \{\s*__rt\.row\(v\$r\);/.test(m.code)) && Object.values(prod.modules).every(m => !m.code.includes("__rt.row(") && !m.code.includes("__rt.site(")), "");
-check("a development build differs only by `__rt.key(…, () => …)` around each source's creating call, and DEV-8's sites and rows (DEV-1b)", Object.keys(prod.modules).every(p => strip(dev.modules[p].code) === prod.modules[p].code), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
+check("…and each `for` row is marked with its item (DEV-8b)", Object.values(dev.modules).some(m => /\(v\$r\) => \{\s*rt\$row\(v\$r\);/.test(m.code)) && Object.values(prod.modules).every(m => !m.code.includes("rt$row(") && !m.code.includes("rt$site(")), "");
+check("a development build differs only by `rt$key(__app, …, () => …)` around each source's creating call, and DEV-8's sites and rows (DEV-1b)", Object.keys(prod.modules).every(p => strip(dev.modules[p].code) === prod.modules[p].code), Object.keys(prod.modules).map(p => strip(dev.modules[p].code).split("\n").find((l, i) => l !== prod.modules[p].code.split("\n")[i])).join(" / "));
 const cli = JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev"], { cwd: root, encoding: "utf8" }));
 check("`rxc app --dev` keys relative to the cwd; --root names another", Object.values(cli.modules).some(m => m.code.includes(`"src/main.rx|App|n"`)) && Object.values(JSON.parse(execFileSync(rxc, ["app", path.join(root, "src/main.rx"), "--dev", "--root", "src"], { cwd: root, encoding: "utf8" })).modules).some(m => m.code.includes(`"main.rx|App|n"`)));
 process.exit(fail ? 1 : 0);

@@ -9,7 +9,8 @@ import { parseScenario, moduleSet, type Scenario } from "../src/scenario.ts";
 import { parseProgram, parseStmts } from "../src/parse.ts";
 import { checkModules } from "../src/check.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "./emit.ts";
-import { createApp, flush } from "./rt.ts";
+import { createApp, flush, effect } from "./rt.ts";
+import * as RT from "./rt.ts";   // a handler row's `__rt` (emit.ts compileDynamic)
 import { build } from "./lowered.ts";
 import { resetErrorHalt } from "@solidjs/signals";
 
@@ -35,7 +36,8 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
   catch (e) { if (e instanceof CompileError) { lines.push(`  ~ ${t.title}: not compiled — ${e.message}`); return ok; } lines.push(`  ✗ ${t.title}: ${(e as Error).message}`); return false; }
   const dir = `${outDir}${sc.name}.${++seq}/`; mkdirSync(dir, { recursive: true });
   const local = JSON.stringify(fileURLToPath(new URL("./server-functions-local.ts", import.meta.url)));
-  for (const [name, js] of views) writeFileSync(dir + name, js.replaceAll('"@solidjs/web/server-functions"', local));   // SF-7b: no network here
+  const rt = JSON.stringify(fileURLToPath(new URL("./rt.ts", import.meta.url)));   // 11 CP-4b: the runtime a compiled module imports by name is this runner's
+  for (const [name, js] of views) writeFileSync(dir + name, js.replaceAll('"@solidjs/web/server-functions"', local).replaceAll('"@reactivescript/runtime"', rt));   // SF-7b: no network here
   const file = dir + entry;
   const app = createApp();
   let dispose: () => void = () => {};
@@ -47,11 +49,11 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
       const logBefore = r.action === "mount" ? 0 : app.log.length;
       try {
         if (r.action === "mount") { flush(); await settle(); }
-        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__B", body)(app, app.B); flush(); await settle(); }
+        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__app", "__B", body)(RT, app, app.B); flush(); await settle(); }
         else if (/^(resolve|reject)\s/.test(r.action)) {
           const m = /^(resolve|reject)\s+(\S+)\s+([\s\S]*)$/.exec(r.action)!;
           const v = parseStmts(m[3])[0];
-          const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.B) : undefined;
+          const value = v.k === "expr" ? new Function("__rt", "__app", "__B", `return ${compileDynamicExpr(v.e)};`)(RT, app, app.B) : undefined;
           const key = /^".*"$/.test(m[2]) ? m[2].slice(1, -1) : app.lastKey.get(m[2]);
           if (key === undefined) throw new Error(`${m[2]} has no flight`);
           const f = app.flights.get(key); if (!f) throw new Error(`no flight ${key}`);
@@ -102,7 +104,7 @@ if (!filter) {
   const { createRoot, createSignal } = await import("@solidjs/signals");
   const turn = () => new Promise(r => setTimeout(r, 15));
   const app = createApp({ effectLoopLimit: 50 }); const [n, setN] = createSignal(0); let runs = 0;
-  const dispose = createRoot((d: () => void) => { app.effect(1, () => [n()], (p: unknown[]) => { runs++; setN((p[0] as number) + 1); }, ["shop/src/main.rx:7", "count"]); return d; });
+  const dispose = createRoot((d: () => void) => { effect(app, 1, () => [n()], (p: unknown[]) => { runs++; setN((p[0] as number) + 1); }, ["shop/src/main.rx:7", "count"]); return d; });
   flush(); const first = app.asyncError as (Error & { code?: string; effect?: string }) | null, at1 = runs; app.asyncError = null;
   await turn(); await turn(); const second = app.asyncError as (Error & { code?: string }) | null; app.asyncError = null;
   setN(1000); flush(); await turn();

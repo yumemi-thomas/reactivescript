@@ -8,6 +8,7 @@
 import { primsSolid } from "./prims-solid.ts";
 import { leaves } from "./leaves.ts";
 import { loopLimit, type EffectPlace } from "./loop.ts";
+import { compiledAs } from "./format.ts";
 import { Portal as WebPortal } from "@solidjs/web";
 import { getObserver, DEV } from "solid-js";
 import { provideRequestEvent } from "@solidjs/web/storage";
@@ -389,35 +390,43 @@ export function slot<T>(make: () => T): T {
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
+// ---------------------------------------------------------------- the app, and the helpers compiled modules import
+// 11 CP-4b (2026-12-02): as rt-web.ts — a compiled module imports its helpers by name and is handed the app, whose own
+// are its module instances (an app is a request, SV-4), its prelude, the requests one arguments' question stands on
+// (SF-2b), the JS error classes its program declares (SV-5a: what may cross), its options. The helpers that read them
+// take the app first; every helper has the browser's name and parameters, so one compiled text runs on both.
+/** The equation being computed (its name), while it is: the flights it asks are its own (`lastKey`). Set and restored
+ *  around a synchronous call, so one at a time whatever the apps. */
+let currentEq: string | null = null;
+const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => (name ? ((...a: unknown[]) => { const was = currentEq; currentEq = name; try { return fn(...a); } finally { currentEq = was; } }) as T : fn);
+const flight = (app: ServerApp, key: string) => { let f = app.flights.get(key); if (!f) { f = new Flight(key); app.flights.set(key, f); } if (currentEq) app.lastKey.set(currentEq, key); return f; };
+// SF-2b: one request per arguments while it stands: the last computation that asked it takes the answer with it
+const askers = new WeakMap<Flight, number>();
+const asked = (app: ServerApp, key: string, f: Flight) => {
+  askers.set(f, (askers.get(f) ?? 0) + 1);
+  onCleanup(() => queueMicrotask(() => { const n = askers.get(f)! - 1; askers.set(f, n); if (n === 0 && app.flights.get(key) === f) app.flights.delete(key); }));
+  return f;
+};
+const ro = (get: Acc): [Acc, Writer] => [get, { set: onServer("a write"), path: onServer("a write"), guess: onServer("a write") }];
+
 function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conformance?: boolean; request?: Request; /** C-3c: the browser's (an effect's apply does not run here): taken, so one set of options serves both sides */ effectLoopLimit?: number } = {}) {
   loopLimit(opts.effectLoopLimit);
   // SV-4 (2026-11-27, the apps hunt): Solid reads the request event as a Fetch API Request (`headers.get`); Node's own request
   // crashed the render deep inside Solid (`headers.get is not a function`)
   if (opts.request !== undefined && typeof (opts.request as { headers?: { get?: unknown } })?.headers?.get !== "function")
     throw new TypeError("createApp({ request }): request is a Fetch API Request (`new Request(url, { headers })`) — Node's http request is not one: `new Request(new URL(req.url, `http://${req.headers.host}`), { method: req.method, headers: Object.entries(req.headers).flatMap(([k, v]) => [v].flat().map(x => [k, String(x)])) })`");
-  const flights = new Map<string, Flight>();
-  const lastKey = new Map<string, string>();
-  const registry = new Map<string, Entry[]>();
-  const modules = new Map<unknown, Record<string, unknown>>();
   const log: string[] = [];
-  const declared: unknown[] = [];
-  let currentEq: string | null = null; let serverSeq = 0; let classSeq = 0;
-  const jsErrors = new Map<string, unknown>();   // MO-8: one class per declared JS error, per app
   const jsClassIds = new Map<unknown, string>();   // SV-5a: a declared JS error class the program imports, by its declaration (`jsClass`)
   const jsClassFields = new Map<unknown, string[]>();   // SV-5a: the fields its declaration says are sent (`export error C(status)`)
-  const flight = (key: string) => { let f = flights.get(key); if (!f) { f = new Flight(key); flights.set(key, f); } if (currentEq) lastKey.set(currentEq, key); return f; };
-  // SF-2b: one request per arguments while it stands: the last computation that asked it takes the answer with it
-  const askers = new WeakMap<Flight, number>();
-  const asked = (key: string, f: Flight) => {
-    askers.set(f, (askers.get(f) ?? 0) + 1);
-    onCleanup(() => queueMicrotask(() => { const n = askers.get(f)! - 1; askers.set(f, n); if (n === 0 && flights.get(key) === f) flights.delete(key); }));
-    return f;
-  };
-  const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => (name ? ((...a: unknown[]) => { const was = currentEq; currentEq = name; try { return fn(...a); } finally { currentEq = was; } }) as T : fn);
-  const ro = (get: Acc): [Acc, Writer] => [get, { set: onServer("a write"), path: onServer("a write"), guess: onServer("a write") }];
-
   const app = {
-    log, flights, lastKey, asyncError: null as unknown,
+    opts,
+    log, flights: new Map<string, Flight>(), lastKey: new Map<string, string>(), asyncError: null as unknown,
+    registry: new Map<string, Entry[]>(),
+    modules: new Map<unknown, Record<string, unknown>>(),
+    declared: [] as unknown[],
+    jsErrors: new Map<string, unknown>(),   // MO-8: one class per declared JS error, per app
+    jsClassIds, jsClassFields,
+    serverSeq: 0, classSeq: 0,
     /** Render `view` as a stream: `write` receives each chunk, `end` the close. */
     /** One request (a request event, as Solid's integrations provide one — a server function called during the render runs
      *  in it, SF-2b). */
@@ -439,27 +448,9 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
       every: (xs: unknown[], f: (x: unknown) => unknown) => xs.every(f),
       indexOf: (xs: unknown[], f: (x: unknown) => unknown) => xs.findIndex(f),
       fail: (msg: string) => { throw Object.assign(new Error(msg), { panic: true }); },
-      fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(String(key)),
+      fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(app as ServerApp, String(key)),
       log: (...a: unknown[]) => { const said = a.map(fmt); if (opts.conformance) log.push(`log(${said.join(", ")})`); else if (DEV) console.log(...said); },   // CP-4c: a development build prints it; a runner reads `app.log`
     } as Record<string, any>,
-    /** MO-8: a class a `.d.rx` declares — a failure the server sends as it is (SV-5). */
-    jsError(name: string) { if (jsErrors.has(name)) return jsErrors.get(name); const C = (opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name, `${name}#${classSeq++}`); declared.push(C); jsErrors.set(name, C); return C; },
-    /** A JS function's promise: a rejection with a declared class is marked safe to send; any other is redacted (SV-5). */
-    api: (name: string) => {
-      if (!opts.api) return (...a: unknown[]) => { if (DEV && !opts.conformance) noApi(name); return flight(`${name}:${a.map(fmt).join(",")}`); };
-      const f = opts.api[name] ?? (() => { throw new Error(`./api has no ${name}`); });
-      return (...a: unknown[]) => { const r = f(...a); return r && typeof (r as PromiseLike<unknown>).then === "function" ? Promise.resolve(r).catch(e => { if (isA(e, declared)) markSafeError(e); throw e; }) : r; };
-    },
-    /** MO-10: the scenario prelude's `./prims` — Solid primitives, as a library writes them (`ref/compile/prims-solid.ts`). */
-    prim: (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); }),
-
-    reg(name: string, e: Entry) { if (!opts.conformance) return; let l = registry.get(name); if (!l) registry.set(name, (l = [])); l.push(e); },
-    /** SV-5a: a JS module's error class, declared in its `.d.rx` (`export error C`, or `export error C(status, code?)` to
-     *  send those fields too; `code?` may be absent from an instance): `id` is that declaration. */
-    jsClass<T>(C: T, id: string, fields?: string[]): T {
-      if (!jsClassIds.has(C)) { jsClassIds.set(C, id); if (fields?.length) jsClassFields.set(C, fields); }
-      return C;
-    },
     /** SV-5a: what is sent for `err`, if it is an instance of a JS error class this app's program declares: a copy of it,
      *  of its class (so a typed boundary and `instanceof` still hold on the server), with its message, its declaration's
      *  identity and the fields its declaration names, marked safe to send. Solid serializes an error with every field it
@@ -501,235 +492,241 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
       markSafeError(sent);
       return sent;
     },
-    dget(name: string, _live = false, own?: unknown) { if (own !== undefined && !registry.get(name)?.length) return own; const e = app.lookup(name); return e.get ? app.snapshot(e.get) : e.value; },
-    lookup(name: string): Entry { const l = registry.get(name); if (!l?.length) { if (jsErrors.has(name)) return { value: jsErrors.get(name) }; throw new Error(`unbound ${name}`); } return l[l.length - 1]; },   // a server function's request has its module's error classes, not the page's registry
-
-    // ---- declarations: the same primitives, from the server build. Writes do not happen on the server (SV-2). ----
-    source(name: string, init: unknown, guessed = false, _key?: string): [Acc, Writer] {   // guessed: the client's optimistic layer over the writable (AC-3), so the owner trees (and hydration keys) match
-      void name;
-      if (typeof init === "object" && init !== null) { const [store] = createStore(leaves(init) as any); const [get] = createSignal<unknown>(store); if (guessed) { const [view] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); return ro(() => view); } return ro(get as Acc); }
-      const get: Acc = typeof init === "function" ? () => init : createSignal(init)[0] as Acc;   // Solid's createSignal(f) is a derived signal, which takes an id of its own: a source that begins as a function is a plain one on both sides
-      if (guessed) { const [view] = createOptimistic(() => (get as Acc)()); return ro(view as Acc); } return ro(get as Acc);
-    },
-    question(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
-      const fn = named(name, compute);
-      const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
-      if (mode.optimistic && mode.structured && mode.plain && !mode.derived) { const seed = () => (key && !mode.record ? [] : {}); const [truth] = (createStore as any)(derive, seed(), key ? { key } : undefined); const [view] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); return ro(() => view); }   // AC-3 over a plain-written question: the client's layer over the truth, so the owner trees (and hydration keys) match. (Until 2026-11-27 the server showed the truth and made the layer for its owner slot only: Solid's server ran a projection's fn at once and one over a pending store threw NotReadyError out of the component, solidjs/solid#5097, then stopped following its source when hydrated, #5146 — fixed in 2.0.4, which the runtime's peer range now asks for)
-      if (mode.optimistic && mode.structured) { const [store] = (createOptimisticStore as any)(derive, key && !mode.record ? [] : {}, key ? { key } : undefined); return ro(() => store); }
-      if (mode.optimistic && mode.derived) { const [get] = createOptimistic(fn as any, o as any); return ro(get as Acc); }   // AC-3 over an equation: the client's createOptimistic(fn), so the owner trees (and hydration keys) match
-      if (mode.optimistic) { const [truth] = createSignal(fn as any, o as any); const [get] = createOptimistic(() => (truth as Acc)()); return ro(get as Acc); }
-      if (mode.structured) {
-        const [store] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {});
-        return ro(() => store);
-      }
-      const [get] = createSignal(fn as any, o as any); return ro(get as Acc);
-    },
-    memo: (name: string | null, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createMemo(named(name, fn) as any, o as any) as Acc,
-    /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
-     *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
-    // MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
-    lazy: (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; const bound = new Map<string | number, [unknown, unknown]>(); for (const k of keys) Object.defineProperty(o, k, { get: () => { if (refs.includes(k)) return r[k](); const v = r[k]; if (typeof v !== "function") return v; let b = bound.get(k); if (!b || b[0] !== v) bound.set(k, b = [v, v.bind(r)]); return b[1]; }, enumerable: true }); return () => o; },
-    /** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
-     *  library's own object, which it may take back when its callback returns (`copyOf`). */
-    copy: (v: unknown): unknown => copyOf(v, new Map()),
-    /** MO-10i (2026-11-30; N5-1): a call that hands JavaScript what it is lent — a JS fn's, a method of a JavaScript
-     *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
-    lent: lentCall,
-    /** 09 MO-15a: the server checks no word (its build applies no effect, and a wrong word is the client's to show) */
-    word: <T>(f: T): T => f,
-    lentNew,
-    lentOn,
-    lendFn,
-    lendEach,
-    deferred: (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc,
-    // a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
-    // it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)
-    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(fn())) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; },
-    draft: (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); return () => p; },
-    pre: (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: get(), prev: st ? st.cur : undefined })); return () => (m() as { prev: unknown }).prev; },
-    kept: (v: unknown): unknown => v,   // nothing is written here (SV-2): a kept value stays what it was
-    firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
-    /** SV-2: the apply half runs on the client, after hydration. The compute half is reactive scope — Solid's server runs it;
-     *  an input's failure is an answer (E-12), not a server error. */
-    effect(_n: number, inputs: () => unknown[], _apply: (p: unknown[]) => unknown, _at?: EffectPlace) {   // C-3c: no apply runs on the server (SV-2), so there is no run to count: the place is the browser's to say
-      createEffect((() => { try { return inputs(); } catch (e) { if (e instanceof NotReadyError) throw e; return ERR; } }) as any, { effect() {}, error() {} } as any);
-    },
-    action(_gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) { return onServer("an action"); },
-    inferred(_f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>) { return onServer("an action"); },   // AC-1b: a handler that is an action
-    /** AC-1l: no action and no apply runs on the server: a plain write. */
-    over: (w: { set: (v: unknown) => void }, v: unknown) => w.set(v),
-    now(_fn: (...a: unknown[]) => unknown) { return onServer("an action"); },
-    /** SV-5a: a JS promise that rejects with a declared JS error class (imported by the program) is sent as it is, carrying
-     *  its class's identity; the side branch only marks it, before Solid serializes it, and changes nothing else. */
-    awaited: (v: unknown) => {
-      if (v instanceof Flight) return v.first;
-      // a rejection of a declared class rejects on with what is sent for it (`markSendable`); anything else as it was
-      if (jsClassIds.size && v && typeof (v as PromiseLike<unknown>).then === "function") return Promise.resolve(v).then(x => x, (err: unknown) => { throw app.markSendable(err) ?? err; });
-      return v;
-    },
-    /** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
-    // R-f-4a: a rejection a `catch` takes is the await's answer — as the failure, marked; the catch's own answer is computed
-    // by the reader of the await (`caught`), outside it, where it reads its sources as any expression does
-    settle: (f: () => unknown, match: (err: unknown) => boolean) => { let p: unknown; try { p = f(); } catch (err) { if (err instanceof NotReadyError || !match(err)) throw err; return { __rxCaught: err }; } return p && typeof (p as Promise<unknown>).then === "function" ? (p as Promise<unknown>).then(v => v, err => { if (match(err)) return { __rxCaught: err }; throw err; }) : p; },
-    caught: (v: unknown, alt: (err: unknown) => unknown) => v !== null && typeof v === "object" && "__rxCaught" in (v as object) ? alt((v as { __rxCaught: unknown }).__rxCaught) : v,
-    /** RG-8: Solid's Portal — client-only: the server renders nothing for it, the browser renders it once it has the page. */
-    Portal: WebPortal,
-    /** CSS-2: a dynamic class with the view's scope class after it. */
-    scopedClass: (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`,
-    /** R-11a: an attribute that reads ahead is a reader of its own in the browser (rt-web.ts `own`, the element's `ref`,
-     *  which the server does not run); the server writes its value where the attribute was written (`served`). */
-    own: (_userRef: unknown, ..._attrs: [string, () => unknown][]) => undefined,
-    served: (f: () => unknown): unknown => f(),
-    /** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */
-    clientQuestion: (o?: { loadingValue?: unknown }) => ({ ...(o ?? {}), ssrSource: "client" }),
-    /** 12 SF-2: a server fn as the client calls it — every call a flight. Asked in reactive scope it is a question, one
-     *  flight per arguments, as a JS import's; in imperative scope each call is a new request. \`fn\` is the module-level
-     *  \`"use server"\` function (SF-7a): the body in place, or — once Solid's \`transformDirectives\` has made it a reference
-     *  — a request to the server. */
-    serverRef(name: string, fn: (...a: unknown[]) => Promise<unknown>) {
-      return (...args: unknown[]) => {
-        const key = `${name}:${args.map(fmt).join(",")}`;
-        const question = !!getObserver();
-        if (question && flights.has(key)) return asked(key, flights.get(key)!);
-        const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
-        // the app a body run in place belongs to: it reads it once, at its start, while this call is on the stack (12 SF-7a)
-        let p: Promise<unknown>; const was = inPlace; inPlace = app; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { inPlace = was; }
-        p.then(v => fl.resolve(v), e => fl.reject(e));
-        return question ? asked(key, fl) : fl;
-      };
-    },
-    /** 12 SF-1d (2026-11-29): a wrapped server fn is the function its wrapper answered, as JavaScript sees it — its own
-     *  members (a router cache's \`key\` and \`keyFor\`, \`GET\`'s \`id\` and \`url\`) and its own call: the wrapper's cache
-     *  and what that cache reads (its version, which \`revalidate\` bumps) are the wrapper's, so no flight of the runtime's
-     *  stands in front of it (serverRef's keeps the first answer while it is asked, and the wrapper was never called again:
-     *  a revalidation refetched once, then nothing). The call only says which app a body run in place belongs to. */
-    serverWrap(_name: string, fn: (...a: unknown[]) => unknown) {
-      return new Proxy(fn, { apply: (t, self, args) => { const was = inPlace; inPlace = app; try { return Reflect.apply(t, self, args); } finally { inPlace = was; } } });
-    },
-    /** SF-6: a server fn's body (a generator, as an action's), driven by promises — not by an action: it is no change of
-     *  the client's — behind a wire that copies arguments and result and lets only declared failures through. */
-    serverCall(name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {
-      return new Promise((resolve, reject) => {
-        // SF-6a: what the wire cannot carry is the program's error, named alike in a development and a production build
-        // (sent as it is — its message names the fn and the value's path, nothing of the data — and said on the server)
-        const fail = (msg: string): never => { const e = new Error(`WIRE_VALUE: ${name}: ${msg}`); markSafeError(e); console.error(`[reactivescript] ${e.message} (12 SF-6a)`); throw e; };
-        let g: Generator<unknown, unknown, unknown>;
-        try { g = gen(...args.map((a, i) => wireCopy(a, `argument ${i + 1}`, fail))); } catch (e) { reject(e); return; }
-        const step = (input: unknown, thrown: boolean) => {
-          const was = currentEq; currentEq = null; let r: IteratorResult<unknown, unknown>;   // the body's flights are not the asking equation's
-          try { r = untrack(() => thrown ? g.throw(input) : g.next(input)); } catch (e) { reject(app.markSendable(e) ?? wireFailure(e)); return; } finally { currentEq = was; }   // SV-5a: a declared JS class crosses as itself, as a `.rx` one does
-          if (r.done) { try { resolve(wireCopy(r.value, "its result", fail)); } catch (e) { reject(e); } return; }
-          Promise.resolve(r.value).then(v => step(v, false), e => step(e, true));
-        };
-        step(undefined, false);
-      });
-    },
-    hoisted(_name: string, _get: Acc) {},
-    refresh: onServer("refresh"),
-    affects: onServer("affects"),
-    onSettled: onServer("onSettled"),                                       // EF-7: imperative scope only, and no imperative run happens here (SV-2a)
-    onFlush: onServer("onFlush"),                                           // EF-8
-    preOr: (v: unknown, init: () => unknown) => v === undefined ? init() : v,
-
-    // ---- what a fn answers (09 MO-13i): JavaScript's call of it (`self`) is handed its parts, made once, and no equation
-    // over them; `.rx`'s, the accessor it always was, with the parts beside it for a fn that hands them on ----
-    result(self: unknown, whole: () => Acc, parts: () => unknown): unknown {
-      if (self === JS_CALL) return parts();
-      const a = whole(); const o = getOwner(); let made: { v: unknown } | undefined;
-      if (!PARTS.has(a)) PARTS.set(a, () => (made ??= { v: runWithOwner(o, parts) }).v);
-      return a;
-    },
-    parts(a: Acc, name: string): any {
-      const p = PARTS.get(a); if (p) return p();
-      throw new Error(`${name}: its package was compiled by an older version of ReactiveScript, which hands out no parts: build it again (09 MO-13i)`);
-    },
-    module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { let m = modules.get(key); if (!m) { m = factory(app); modules.set(key, m); } return m; },
-    // ---- context (RG-7): the server build's owner context, keyed by the declaration ----
-    owner: () => getOwner(),
-    context(name: string, dflt: (() => unknown) | null): Ctx { return { name, id: Symbol(name), dflt, owner: getOwner(), dv: dflt ? { get: createMemo(dflt as any, { lazy: true } as any) as Acc } : null }; },   // lazy: a default is read where a part asks for it, so it may name what the module declares after the context (as the oracle and the interpreter have it)
-    // (a component runs under an owner. None here means the component was rendered by another copy of Solid than the one
-    // this runtime imports: a dev server that bundles the app with its development build of Solid and leaves the runtime
-    // to Node, which loads its own. Said in words: the bare failure was "Cannot read properties of null")
-    provide(c: Ctx, e: Entry) { const o = getOwner() as any; if (!o) throw new Error(`[reactivescript] provide ${c.name}: no owner. A component is rendered by one copy of Solid and @reactivescript/runtime runs on another — under a dev server, the app's modules on Vite's and the runtime on Node's. Solid's Vite plugin loads the runtime with the app's Solid when it finds it from the app's package.json: list @reactivescript/compiler there (the runtime is its dependency), or the runtime itself, or add @reactivescript/runtime to ssr.noExternal (11 CP-4a)`); o._context = { ...o._context, [c.id]: e }; },
-    use(c: Ctx, owner: Owner): Entry {
-      let e = ((owner ?? getOwner()) as any)?._context?.[c.id];
-      if (e) return e;
-      if (c.dv) return c.dv;
-      throw new Error(`RG-7b: no provision for ${c.name}`);
-    },
-    /** RG-7b: a provision's own expression reads what is above it (`provide c = (use c) + "!"`), each time it is
-     *  computed: the provision it is about to be is not above itself. Called before `provide`, where what is above is still what `use` finds. */
-    /** RG-7b: what is above a block for a context it is about to provide (`provide c = … use c …` reads it): asked
-     *  before the provision is there; a context nothing provides above, with no default, fails where it is read. */
-    above(c: Ctx, owner: Owner): () => unknown {
-      let e: Entry; try { e = app.use(c, owner); } catch (err) { return () => { throw err; }; }
-      return () => e.get ? e.get() : e.value;
-    },
-    useGet(c: Ctx, owner: Owner) { const e = app.use(c, owner); return e.get ? e.get() : e.value; },
-    runWithOwner,
-    /** MO-10a, RG-6a (2026-11-23): a declared JS primitive is called in an owner of its own, under the place it is
-     *  written. To that place it is one child, on the server and in the browser, whatever it makes inside — so a
-     *  library whose server path makes fewer effects than its browser path (`if (isServer) return …`, before the
-     *  `onSettled` the browser runs) no longer moves the hydration keys of everything written after it. Its cleanups
-     *  are that owner's, disposed with the region. And it is called outside tracking, as a call that is made once is
-     *  (E-9): what the library reads of a `ref` argument while it is being made is a read it means to make once, which
-     *  Solid's development build otherwise reports against the component (STRICT_READ_UNTRACKED) — in `.rx` an
-     *  element ref is a source, so `createFullscreen(el)` passes a signal where a `.tsx` author passes `() => el`. */
-    /** E-9b: a call of a fn that names values read in several places, or in a closure: each is evaluated when it is read, and
-     *  once for the call and the observer that reads it. `apart`, and every read when the call is over, evaluates it again. */
-    names(of: ((get: (i: number) => unknown, apart: (i: number) => unknown) => unknown)[], result: (get: (i: number) => unknown, apart: (i: number) => unknown) => unknown): unknown {
-      let live = true; const at: unknown[] = [], vals: unknown[] = [];
-      const apart = (i: number): unknown => of[i](apart, apart);
-      const get = (i: number): unknown => {
-        const o = getObserver(); if (live && i in vals && at[i] === o) return vals[i];
-        const v = of[i](get, apart); if (live) { at[i] = o; vals[i] = v; } return v;
-      };
-      try { return result(get, apart); } finally { live = false; }
-    },
-    inst<T>(f: () => T): T { return (getOwner() ? runWithOwner(createOwner(), () => untrack(f)) : untrack(f)) as T; },   // with no owner above there is none to make one under: what needs one (`provide`) says so, as where two copies of Solid are loaded (CP-4a)
-
-    snapshot(get: Acc) { return untrack(get); },   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
-    errorClass: (name: string, params: string[], message: (...args: unknown[]) => unknown, id?: string) => errorClass(name, params, message, id ?? `${name}#${classSeq++}`),   // a declaration's identity, sent with its failures (SV-5a): the compiler's (`module#Name`), the same on both sides
-    isA, PANIC, tryCatch, catchRead,
-    catchMemo: (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, _truth?: unknown) => catchAcc(f, match, alt),   // (rt.ts: `truth` is what `refresh` re-asks, a client's word)
-    /** 14 DEV-1c: a development build's source, created under its key and shape; the server build is never a development build (DEV-1a): the call alone. */
-    key: <T,>(_k: string, _shape: string, f: () => T): T => f(),
-    site: <C,>(_k: string, c: C): C => c, row: (_item: unknown): void => {},   // 14 DEV-8a, b: the component; nothing
-    throw: (e: unknown): never => { throw e; },
-    eq: (a: unknown, b: unknown) => a === b,
-    untrack, omit, latest: (f: () => unknown) => latest(() => latestWhole(f())), isPending: (f: () => unknown) => isPending(() => readWhole(f())),
-    fmt,
-
-    // ---- views: compiled JSX (compile/jsx.ts, generate "ssr", hydratable) does the rest ----
-    // a value is formatted, a view is inserted. The text is escaped by the compiled view, which wraps every hole in Solid's
-    // `escape` (strings, and the strings of a list): escaping here as well showed `a < b` as `a &lt; b` (2026-11-24)
-    show: (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v),   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
-    /** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
-    view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : app.kids(c); },
-    /** RG-4c: whether a view was given, asked without making it. The argument is read as it was written, and while it
-     *  is, what would make a view (`slot`: content, a component given by name) stands for itself: a view given on
-     *  through any number of components, a spread, a rest or a default asks its giver, a choice follows its branch
-     *  (its condition is read here, and tracked), and a value answers as JavaScript has it (`0`, `""`, `undefined`).
-     *  A JavaScript host's getter is read, as Solid's `props.children ? … : …` reads it; one that would rather not be
-     *  made offers `slot` itself. */
-    ask<T>(f: () => T): T { const was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } },
-    slot,
-    /** `{props.part}` of a prop declared `View`: one that was not given shows nothing. */
-    opt: (v: unknown) => v === undefined ? v : isView(v) ? v : fmt(v),
-    /** `{props.children}`: a component's children — a view, a list of views and strings (what JSX and a JS library pass), or a value to show. */
-    kids: (v: unknown) => v == null || typeof v === "boolean" || Array.isArray(v) || isView(v) ? v : fmt(v),
-    /** A failure of another class passes to the boundary above (R-f-4): a rethrow from the fallback, as on the client. */
-    TypedErrored(props: { classes: unknown[]; fallback: (err: Acc) => unknown; children: unknown }) {
-      const out = createComponent(Errored as any, {
-        fallback: (err: Acc) => { const ok = createMemo(() => isA(err(), props.classes)); if (!ok()) throw err(); return props.fallback(err); },
-        get children() { return props.children; },
-      });
-      return out;
-    },
   };
   return app;
 }
 export type ServerApp = ReturnType<typeof makeApp>;
+
+/** MO-8: a class a `.d.rx` declares — a failure the server sends as it is (SV-5). */
+function $jsError(app: ServerApp, name: string) { if (app.jsErrors.has(name)) return app.jsErrors.get(name); const C = (app.opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name, `${name}#${app.classSeq++}`); app.declared.push(C); app.jsErrors.set(name, C); return C; }
+/** A JS function's promise: a rejection with a declared class is marked safe to send; any other is redacted (SV-5). */
+const $api = (app: ServerApp, name: string) => {
+  if (!app.opts.api) return (...a: unknown[]) => { if (DEV && !app.opts.conformance) noApi(name); return flight(app, `${name}:${a.map(fmt).join(",")}`); };
+  const f = app.opts.api[name] ?? (() => { throw new Error(`./api has no ${name}`); });
+  return (...a: unknown[]) => { const r = f(...a); return r && typeof (r as PromiseLike<unknown>).then === "function" ? Promise.resolve(r).catch(e => { if (isA(e, app.declared)) markSafeError(e); throw e; }) : r; };
+};
+/** MO-10: the scenario prelude's `./prims` — Solid primitives, as a library writes them (`ref/compile/prims-solid.ts`). */
+const $prim = (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); });
+
+function $reg(app: ServerApp, name: string, e: Entry) { if (!app.opts.conformance) return; let l = app.registry.get(name); if (!l) app.registry.set(name, (l = [])); l.push(e); }
+/** SV-5a: a JS module's error class, declared in its `.d.rx` (`export error C`, or `export error C(status, code?)` to
+ *  send those fields too; `code?` may be absent from an instance): `id` is that declaration. */
+function $jsClass<T>(app: ServerApp, C: T, id: string, fields?: string[]): T {
+  if (!app.jsClassIds.has(C)) { app.jsClassIds.set(C, id); if (fields?.length) app.jsClassFields.set(C, fields); }
+  return C;
+}
+function $dget(app: ServerApp, name: string, _live = false, own?: unknown) { if (own !== undefined && !app.registry.get(name)?.length) return own; const e = $lookup(app, name); return e.get ? $snapshot(e.get) : e.value; }
+function $lookup(app: ServerApp, name: string): Entry { const l = app.registry.get(name); if (!l?.length) { if (app.jsErrors.has(name)) return { value: app.jsErrors.get(name) }; throw new Error(`unbound ${name}`); } return l[l.length - 1]; }   // a server function's request has its module's error classes, not the page's registry
+const $dset = (_app: ServerApp, ..._a: unknown[]): never => { throw new Error("SV-2: a handler's write does not run on the server"); };   // (the harness writes only in the browser)
+
+// ---- declarations: the same primitives, from the server build. Writes do not happen on the server (SV-2). ----
+function $source(name: string, init: unknown, guessed = false, _key?: string): [Acc, Writer] {   // guessed: the client's optimistic layer over the writable (AC-3), so the owner trees (and hydration keys) match
+  void name;
+  if (typeof init === "object" && init !== null) { const [store] = createStore(leaves(init) as any); const [get] = createSignal<unknown>(store); if (guessed) { const [view] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); return ro(() => view); } return ro(get as Acc); }
+  const get: Acc = typeof init === "function" ? () => init : createSignal(init)[0] as Acc;   // Solid's createSignal(f) is a derived signal, which takes an id of its own: a source that begins as a function is a plain one on both sides
+  if (guessed) { const [view] = createOptimistic(() => (get as Acc)()); return ro(view as Acc); } return ro(get as Acc);
+}
+function $question(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
+  const fn = named(name, compute);
+  const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
+  if (mode.optimistic && mode.structured && mode.plain && !mode.derived) { const seed = () => (key && !mode.record ? [] : {}); const [truth] = (createStore as any)(derive, seed(), key ? { key } : undefined); const [view] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); return ro(() => view); }   // AC-3 over a plain-written question: the client's layer over the truth, so the owner trees (and hydration keys) match. (Until 2026-11-27 the server showed the truth and made the layer for its owner slot only: Solid's server ran a projection's fn at once and one over a pending store threw NotReadyError out of the component, solidjs/solid#5097, then stopped following its source when hydrated, #5146 — fixed in 2.0.4, which the runtime's peer range now asks for)
+  if (mode.optimistic && mode.structured) { const [store] = (createOptimisticStore as any)(derive, key && !mode.record ? [] : {}, key ? { key } : undefined); return ro(() => store); }
+  if (mode.optimistic && mode.derived) { const [get] = createOptimistic(fn as any, o as any); return ro(get as Acc); }   // AC-3 over an equation: the client's createOptimistic(fn), so the owner trees (and hydration keys) match
+  if (mode.optimistic) { const [truth] = createSignal(fn as any, o as any); const [get] = createOptimistic(() => (truth as Acc)()); return ro(get as Acc); }
+  if (mode.structured) {
+    const [store] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {});
+    return ro(() => store);
+  }
+  const [get] = createSignal(fn as any, o as any); return ro(get as Acc);
+}
+const $memo = (name: string | null, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createMemo(named(name, fn) as any, o as any) as Acc;
+/** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
+ *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
+// MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
+const $lazy = (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; const bound = new Map<string | number, [unknown, unknown]>(); for (const k of keys) Object.defineProperty(o, k, { get: () => { if (refs.includes(k)) return r[k](); const v = r[k]; if (typeof v !== "function") return v; let b = bound.get(k); if (!b || b[0] !== v) bound.set(k, b = [v, v.bind(r)]); return b[1]; }, enumerable: true }); return () => o; };
+/** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
+ *  library's own object, which it may take back when its callback returns (`copyOf`). */
+const $copy = (v: unknown): unknown => copyOf(v, new Map());
+/** 09 MO-15a: the server checks no word (its build applies no effect, and a wrong word is the client's to show) */
+const $word = <T>(_app: ServerApp, f: T): T => f;
+const $deferred = (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc;
+// a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
+// it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)
+const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(fn())) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; };
+const $draft = (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); return () => p; };
+const $pre = (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: get(), prev: st ? st.cur : undefined })); return () => (m() as { prev: unknown }).prev; };
+const $kept = (v: unknown): unknown => v;   // nothing is written here (SV-2): a kept value stays what it was
+const $firstPaint = (f: () => unknown) => ({ loadingValue: untrack(f) });
+/** SV-2: the apply half runs on the client, after hydration. The compute half is reactive scope — Solid's server runs it;
+ *  an input's failure is an answer (E-12), not a server error. */
+function $effect(_app: ServerApp, _n: number, inputs: () => unknown[], _apply: (p: unknown[]) => unknown, _at?: EffectPlace) {   // C-3c: no apply runs on the server (SV-2), so there is no run to count: the place is the browser's to say
+  createEffect((() => { try { return inputs(); } catch (e) { if (e instanceof NotReadyError) throw e; return ERR; } }) as any, { effect() {}, error() {} } as any);
+}
+function $action(_app: ServerApp, _gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, _k?: unknown) { return onServer("an action"); }
+function $inferred(_app: ServerApp, _f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>) { return onServer("an action"); }   // AC-1b: a handler that is an action
+/** AC-1l: no action and no apply runs on the server: a plain write. */
+const $over = (w: { set: (v: unknown) => void }, v: unknown) => w.set(v);
+function $now(_app: ServerApp, _fn: (...a: unknown[]) => unknown) { return onServer("an action"); }
+/** SV-5a: a JS promise that rejects with a declared JS error class (imported by the program) is sent as it is, carrying
+ *  its class's identity; the side branch only marks it, before Solid serializes it, and changes nothing else. */
+const $awaited = (app: ServerApp, v: unknown) => {
+  if (v instanceof Flight) return v.first;
+  // a rejection of a declared class rejects on with what is sent for it (`markSendable`); anything else as it was
+  if (app.jsClassIds.size && v && typeof (v as PromiseLike<unknown>).then === "function") return Promise.resolve(v).then(x => x, (err: unknown) => { throw app.markSendable(err) ?? err; });
+  return v;
+};
+/** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
+// R-f-4a: a rejection a `catch` takes is the await's answer — as the failure, marked; the catch's own answer is computed
+// by the reader of the await (`caught`), outside it, where it reads its sources as any expression does
+const $settle = (f: () => unknown, match: (err: unknown) => boolean) => { let p: unknown; try { p = f(); } catch (err) { if (err instanceof NotReadyError || !match(err)) throw err; return { __rxCaught: err }; } return p && typeof (p as Promise<unknown>).then === "function" ? (p as Promise<unknown>).then(v => v, err => { if (match(err)) return { __rxCaught: err }; throw err; }) : p; };
+const $caught = (v: unknown, alt: (err: unknown) => unknown) => v !== null && typeof v === "object" && "__rxCaught" in (v as object) ? alt((v as { __rxCaught: unknown }).__rxCaught) : v;
+/** CSS-2: a dynamic class with the view's scope class after it. */
+const $scopedClass = (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`;
+/** R-11a: an attribute that reads ahead is a reader of its own in the browser (rt-web.ts `own`, the element's `ref`,
+ *  which the server does not run); the server writes its value where the attribute was written (`served`). */
+const $own = (_userRef: unknown, ..._attrs: [string, () => unknown][]) => undefined;
+const $served = (f: () => unknown): unknown => f();
+/** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */
+const $clientQuestion = (o?: { loadingValue?: unknown }) => ({ ...(o ?? {}), ssrSource: "client" });
+/** 12 SF-2: a server fn as the client calls it — every call a flight. Asked in reactive scope it is a question, one
+ *  flight per arguments, as a JS import's; in imperative scope each call is a new request. \`fn\` is the module-level
+ *  \`"use server"\` function (SF-7a): the body in place, or — once Solid's \`transformDirectives\` has made it a reference
+ *  — a request to the server. */
+function $serverRef(app: ServerApp, name: string, fn: (...a: unknown[]) => Promise<unknown>) {
+  return (...args: unknown[]) => {
+    const key = `${name}:${args.map(fmt).join(",")}`;
+    const question = !!getObserver();
+    if (question && app.flights.has(key)) return asked(app, key, app.flights.get(key)!);
+    const fl = question ? flight(app, key) : new Flight(`${key}#${app.serverSeq++}`);
+    // the app a body run in place belongs to: it reads it once, at its start, while this call is on the stack (12 SF-7a)
+    let p: Promise<unknown>; const was = inPlace; inPlace = app; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { inPlace = was; }
+    p.then(v => fl.resolve(v), e => fl.reject(e));
+    return question ? asked(app, key, fl) : fl;
+  };
+}
+/** 12 SF-1d (2026-11-29): a wrapped server fn is the function its wrapper answered, as JavaScript sees it — its own
+ *  members (a router cache's \`key\` and \`keyFor\`, \`GET\`'s \`id\` and \`url\`) and its own call: the wrapper's cache
+ *  and what that cache reads (its version, which \`revalidate\` bumps) are the wrapper's, so no flight of the runtime's
+ *  stands in front of it (serverRef's keeps the first answer while it is asked, and the wrapper was never called again:
+ *  a revalidation refetched once, then nothing). The call only says which app a body run in place belongs to. */
+function $serverWrap(app: ServerApp, _name: string, fn: (...a: unknown[]) => unknown) {
+  return new Proxy(fn, { apply: (t, self, args) => { const was = inPlace; inPlace = app; try { return Reflect.apply(t, self, args); } finally { inPlace = was; } } });
+}
+/** SF-6: a server fn's body (a generator, as an action's), driven by promises — not by an action: it is no change of
+ *  the client's — behind a wire that copies arguments and result and lets only declared failures through. */
+function $serverCall(app: ServerApp, name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    // SF-6a: what the wire cannot carry is the program's error, named alike in a development and a production build
+    // (sent as it is — its message names the fn and the value's path, nothing of the data — and said on the server)
+    const fail = (msg: string): never => { const e = new Error(`WIRE_VALUE: ${name}: ${msg}`); markSafeError(e); console.error(`[reactivescript] ${e.message} (12 SF-6a)`); throw e; };
+    let g: Generator<unknown, unknown, unknown>;
+    try { g = gen(...args.map((a, i) => wireCopy(a, `argument ${i + 1}`, fail))); } catch (e) { reject(e); return; }
+    const step = (input: unknown, thrown: boolean) => {
+      const was = currentEq; currentEq = null; let r: IteratorResult<unknown, unknown>;   // the body's flights are not the asking equation's
+      try { r = untrack(() => thrown ? g.throw(input) : g.next(input)); } catch (e) { reject(app.markSendable(e) ?? wireFailure(e)); return; } finally { currentEq = was; }   // SV-5a: a declared JS class crosses as itself, as a `.rx` one does
+      if (r.done) { try { resolve(wireCopy(r.value, "its result", fail)); } catch (e) { reject(e); } return; }
+      Promise.resolve(r.value).then(v => step(v, false), e => step(e, true));
+    };
+    step(undefined, false);
+  });
+}
+function $hoisted(_app: ServerApp, _name: string, _get: Acc) {}
+const $refresh = (_app: ServerApp, ..._a: unknown[]) => onServer("refresh")();
+const $affects = onServer("affects");
+const $onSettled = onServer("onSettled");                                       // EF-7: imperative scope only, and no imperative run happens here (SV-2a)
+const $onFlush = onServer("onFlush");                                           // EF-8
+const $until = onServer("until");                                               // AC-6: an action's, and no action runs here
+const $preOr = (v: unknown, init: () => unknown) => v === undefined ? init() : v;
+
+// ---- what a fn answers (09 MO-13i): JavaScript's call of it (`self`) is handed its parts, made once, and no equation
+// over them; `.rx`'s, the accessor it always was, with the parts beside it for a fn that hands them on ----
+function $result(self: unknown, whole: () => Acc, parts: () => unknown): unknown {
+  if (self === JS_CALL) return parts();
+  const a = whole(); const o = getOwner(); let made: { v: unknown } | undefined;
+  if (!PARTS.has(a)) PARTS.set(a, () => (made ??= { v: runWithOwner(o, parts) }).v);
+  return a;
+}
+function $parts(a: Acc, name: string): any {
+  const p = PARTS.get(a); if (p) return p();
+  throw new Error(`${name}: its package was compiled by an older version of ReactiveScript, which hands out no parts: build it again (09 MO-13i)`);
+}
+function $module(app: ServerApp, key: unknown, factory: (app: unknown) => Record<string, unknown>) { let m = app.modules.get(key); if (!m) { compiledAs(typeof key === "function" ? key : factory); m = factory(app); app.modules.set(key, m); } return m; }
+// ---- context (RG-7): the server build's owner context, keyed by the declaration ----
+const $owner = () => getOwner();
+function $context(name: string, dflt: (() => unknown) | null): Ctx { return { name, id: Symbol(name), dflt, owner: getOwner(), dv: dflt ? { get: createMemo(dflt as any, { lazy: true } as any) as Acc } : null }; }   // lazy: a default is read where a part asks for it, so it may name what the module declares after the context (as the oracle and the interpreter have it)
+// (a component runs under an owner. None here means the component was rendered by another copy of Solid than the one
+// this runtime imports: a dev server that bundles the app with its development build of Solid and leaves the runtime
+// to Node, which loads its own. Said in words: the bare failure was "Cannot read properties of null")
+function $provide(c: Ctx, e: Entry) { const o = getOwner() as any; if (!o) throw new Error(`[reactivescript] provide ${c.name}: no owner. A component is rendered by one copy of Solid and @reactivescript/runtime runs on another — under a dev server, the app's modules on Vite's and the runtime on Node's. Solid's Vite plugin loads the runtime with the app's Solid when it finds it from the app's package.json: list @reactivescript/compiler there (the runtime is its dependency), or the runtime itself, or add @reactivescript/runtime to ssr.noExternal (11 CP-4a)`); o._context = { ...o._context, [c.id]: e }; }
+function $use(c: Ctx, owner: Owner): Entry {
+  let e = ((owner ?? getOwner()) as any)?._context?.[c.id];
+  if (e) return e;
+  if (c.dv) return c.dv;
+  throw new Error(`RG-7b: no provision for ${c.name}`);
+}
+/** RG-7b: what is above a block for a context it is about to provide (`provide c = … use c …` reads it): asked
+ *  before the provision is there; a context nothing provides above, with no default, fails where it is read. */
+function $above(c: Ctx, owner: Owner): () => unknown {
+  let e: Entry; try { e = $use(c, owner); } catch (err) { return () => { throw err; }; }
+  return () => e.get ? e.get() : e.value;
+}
+function $useGet(c: Ctx, owner: Owner) { const e = $use(c, owner); return e.get ? e.get() : e.value; }
+/** E-9b: a call of a fn that names values read in several places, or in a closure: each is evaluated when it is read, and
+ *  once for the call and the observer that reads it. `apart`, and every read when the call is over, evaluates it again. */
+function $names(of: ((get: (i: number) => unknown, apart: (i: number) => unknown) => unknown)[], result: (get: (i: number) => unknown, apart: (i: number) => unknown) => unknown): unknown {
+  let live = true; const at: unknown[] = [], vals: unknown[] = [];
+  const apart = (i: number): unknown => of[i](apart, apart);
+  const get = (i: number): unknown => {
+    const o = getObserver(); if (live && i in vals && at[i] === o) return vals[i];
+    const v = of[i](get, apart); if (live) { at[i] = o; vals[i] = v; } return v;
+  };
+  try { return result(get, apart); } finally { live = false; }
+}
+function $inst<T>(f: () => T): T { return (getOwner() ? runWithOwner(createOwner(), () => untrack(f)) : untrack(f)) as T; }   // (MO-10a, RG-6a: as rt-web.ts) with no owner above there is none to make one under: what needs one (`provide`) says so, as where two copies of Solid are loaded (CP-4a)
+
+function $snapshot(get: Acc) { return untrack(get); }   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
+const $errorClass = (app: ServerApp, name: string, params: string[], message: (...args: unknown[]) => unknown, id?: string) => errorClass(name, params, message, id ?? `${name}#${app.classSeq++}`);   // a declaration's identity, sent with its failures (SV-5a): the compiler's (`module#Name`), the same on both sides
+const $catchMemo = (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, _truth?: unknown) => catchAcc(f, match, alt);   // (rt.ts: `truth` is what `refresh` re-asks, a client's word)
+/** 14 DEV-1c: a development build's source, created under its key and shape; the server build is never a development build (DEV-1a): the call alone. */
+const $key = <T,>(_app: ServerApp, _k: string, _shape: string, f: () => T): T => f();
+const $site = <C,>(_k: string, c: C): C => c, $row = (_item: unknown): void => {};   // 14 DEV-8a, b: the component; nothing
+const $throw = (e: unknown): never => { throw e; };
+const $eq = (a: unknown, b: unknown) => a === b;
+const $latest = (f: () => unknown) => latest(() => latestWhole(f()));
+const $isPending = (f: () => unknown) => isPending(() => readWhole(f()));
+
+// ---- views: compiled JSX (compile/jsx.ts, generate "ssr", hydratable) does the rest ----
+// a value is formatted, a view is inserted. The text is escaped by the compiled view, which wraps every hole in Solid's
+// `escape` (strings, and the strings of a list): escaping here as well showed `a < b` as `a &lt; b` (2026-11-24)
+const $show = (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v);   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
+/** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
+function $view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : $kids(c); }
+/** RG-4c: whether a view was given, asked without making it (rt-web.ts). */
+function $ask<T>(f: () => T): T { const was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } }
+/** `{props.part}` of a prop declared `View`: one that was not given shows nothing. */
+const $opt = (v: unknown) => v === undefined ? v : isView(v) ? v : fmt(v);
+/** `{props.children}`: a component's children — a view, a list of views and strings (what JSX and a JS library pass), or a value to show. */
+const $kids = (v: unknown) => v == null || typeof v === "boolean" || Array.isArray(v) || isView(v) ? v : fmt(v);
+/** A failure of another class passes to the boundary above (R-f-4): a rethrow from the fallback, as on the client. */
+function $TypedErrored(props: { classes: unknown[]; fallback: (err: Acc) => unknown; children: unknown }) {
+  const out = createComponent(Errored as any, {
+    fallback: (err: Acc) => { const ok = createMemo(() => isA(err(), props.classes)); if (!ok()) throw err(); return props.fallback(err); },
+    get children() { return props.children; },
+  });
+  return out;
+}
+export {
+  $jsError as jsError, $api as api, $prim as prim, $reg as reg, $jsClass as jsClass, $lookup as lookup, $dget as dget, $dset as dset,
+  $source as source, $question as question, $memo as memo, $lazy as lazy, $copy as copy, lentCall as lent, $word as word, lentNew, lentOn, lendFn, lendEach,
+  $deferred as deferred, $keyed as keyed, $draft as draft, $pre as pre, $kept as kept, $firstPaint as firstPaint, $effect as effect, $action as action, $inferred as inferred,
+  $now as now, $awaited as awaited, $over as over, $settle as settle, $caught as caught, WebPortal as Portal, $scopedClass as scopedClass, $own as own, $served as served,
+  $clientQuestion as clientQuestion, $serverRef as serverRef, $serverWrap as serverWrap, $serverCall as serverCall, $hoisted as hoisted, $until as until,
+  $onSettled as onSettled, $onFlush as onFlush, $refresh as refresh, $affects as affects, $preOr as preOr, $result as result, $parts as parts, $module as module,
+  $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
+  $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, $site as site, $row as row, $throw as throw,
+  $eq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
+  $TypedErrored as TypedErrored,
+};
 type AppOpts = NonNullable<Parameters<typeof makeApp>[0]>;
 const HOST_APP = Symbol.for("reactivescript.app");            // the request's app, in its event's locals
 const REQUEST_APP = Symbol.for("reactivescript.request-app");   // the app whose stream this request event is
@@ -893,7 +890,7 @@ export function components<T extends Record<string, unknown>>(factory: (rt: unkn
   const id = name ?? (factory as { __rxName?: string }).__rxName;
   const inst = id === undefined ? factory : rooted(factory as never, id);
   return new Proxy({} as T, { get: (_, k) => typeof k !== "string" ? undefined : made.get(k) ?? (made.set(k, (props: unknown) =>
-    (((app ?? pageApp("an .rx component imported with ?rx-lib")).module(factory, inst as never) as Record<string, (p: unknown) => unknown>)[k])(props)), made.get(k)) });
+    (($module(app ?? pageApp("an .rx component imported with ?rx-lib"), factory, inst as never) as Record<string, (p: unknown) => unknown>)[k])(props)), made.get(k)) });
 }
 
 /** MO-13e: a compiled `.rx` module as a Solid library for JavaScript (a `.tsx` app): each export as a function of the
@@ -911,7 +908,7 @@ export function library<T extends Record<string, unknown>>(factory: (rt: unknown
 export function primitives<T extends Record<string, unknown>>(factory: (rt: unknown) => T, name: string | undefined, refs: Record<string, number[]>, stateless?: boolean, app?: ServerApp): T {
   const made = new Map<string, unknown>();
   const root = rooted(factory, name);
-  const inst = (k: string) => stateless && !app && nowhere() ? factory(makeApp()) as Record<string, any> : (app ?? pageApp(`${k}, an export of the compiled .rx module ${name ?? "of a package"},`)).module(factory, root as never) as Record<string, any>;
+  const inst = (k: string) => stateless && !app && nowhere() ? (compiledAs(factory), factory(makeApp())) as Record<string, any> : $module(app ?? pageApp(`${k}, an export of the compiled .rx module ${name ?? "of a package"},`), factory, root as never) as Record<string, any>;
   return new Proxy({} as T, { get: (_, k) => typeof k !== "string" ? undefined : made.get(k) ?? (made.set(k, Object.defineProperty((...a: unknown[]) => callExport(inst(k)[k], a, refs[k]), Symbol.hasInstance, { value: (e: unknown) => { const c = inst(k)[k]?.cls; return typeof c === "function" && e instanceof c; } })), made.get(k)) });
 }
 /** SV-5a: the copies `markSendable` made, which are what is sent. */

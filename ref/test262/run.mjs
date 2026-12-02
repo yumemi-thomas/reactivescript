@@ -14,6 +14,7 @@
 // env: RXC (default compiler/target/$RX_PROFILE/rxc, release), RX_JOBS (processes per lane), T262_TIMEOUT (ms per case,
 // 15000), T262_WORKER (another worker.ts: a planted copy, for a positive control).
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
+import { runtimeAt } from "../compile/runtime-at.mjs";
 import { execFileSync, spawn, fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { availableParallelism } from "node:os";
@@ -85,7 +86,7 @@ chunked(cases, 50, (xs) => {
     if (x.compileError) { put(x.id, "crate-lower", { kind: "refused", codes: ["not compiled"], msg: x.compileError }); continue; }
     const per = {};
     try {
-      for (const [name, ts] of Object.entries(x.files)) for (const t of ["dom", "ssr", "universal"]) { if (typeof ts[t] !== "string") throw new Error(`${name} ${t}: ${JSON.stringify(ts[t])}`); const d = join(outDir, "crate", t, x.id); mkdirSync(d, { recursive: true }); writeFileSync(join(d, name), ts[t]); per[t] = join(outDir, "crate", t, x.id, x.entry); }
+      for (const [name, ts] of Object.entries(x.files)) for (const t of ["dom", "ssr", "universal"]) { if (typeof ts[t] !== "string") throw new Error(`${name} ${t}: ${JSON.stringify(ts[t])}`); const d = join(outDir, "crate", t, x.id); mkdirSync(d, { recursive: true }); writeFileSync(join(d, name), runtimeAt(ts[t], t)); per[t] = join(outDir, "crate", t, x.id, x.entry); }
       put(x.id, "crate-lower", { kind: "value", enc: "compiled" }); entries.set(x.id, per);
     } catch (e) { put(x.id, "crate-lower", { kind: "error", msg: e.message.slice(0, 300) }); }
   }

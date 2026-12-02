@@ -112,8 +112,8 @@ for (const [what, mode, contents] of pages) {
 }
 // SF-2b: a server fn asked in reactive scope is one request per arguments while it stands, and no longer
 {
-  const r = await bundle(ws, { dir, conditions: ["browser", "production"], code: `import { createApp } from "@reactivescript/runtime"; import { createRoot, createSignal, createMemo, createEffect, flush } from "solid-js";
-const app = createApp({ root: null }); let asked = 0; const load = app.serverRef("load", async n => { asked++; return "r" + n; });
+  const r = await bundle(ws, { dir, conditions: ["browser", "production"], code: `import { createApp, serverRef } from "@reactivescript/runtime"; import { createRoot, createSignal, createMemo, createEffect, flush } from "solid-js";
+const app = createApp({ root: null }); let asked = 0; const load = serverRef(app, "load", async n => { asked++; return "r" + n; });
 window.run = async () => createRoot(async dispose => { const [n, set] = createSignal(0); const a = createMemo(() => load(n())), b = createMemo(() => load(n())); createEffect(() => [a(), b()], () => {});
   for (let i = 1; i <= 20; i++) { set(i); flush(); await new Promise(r => setTimeout(r, 5)); } const during = app.flights.size; dispose(); await new Promise(r => setTimeout(r, 5)); return [asked, during, app.flights.size]; });` });
   const page = await browser.newPage(); await page.setContent(""); await page.addScriptTag({ type: "module", content: r });

@@ -2,6 +2,7 @@
 // Checks and compiles a .rx app for the browser into ref/compile/.out/web/<name>/ (index.html and one bundled app.js):
 // views through Solid's compiler, rt-web.ts, and Solid's DOM build. Serve that directory and open it.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+import { runtimeAt } from "./runtime-at.mjs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadModules } from "../src/modules.ts";
@@ -19,7 +20,7 @@ if (diags.length) { for (const d of diags) console.error(`${d.file ?? file}:${d.
 const out = fileURLToPath(new URL(`./.out/web/${name}/`, import.meta.url)); mkdirSync(out, { recursive: true });
 const compiled = compileModules(set);
 const src = out + "src/"; mkdirSync(src, { recursive: true });
-for (const [n, js] of lowerViews(compiled.files, "dom")) writeFileSync(src + n, js);   // Solid's compiler lowers the views (compile/jsx.ts)
+for (const [n, js] of lowerViews(compiled.files, "dom")) writeFileSync(src + n, runtimeAt(js, "dom"));   // Solid's compiler lowers the views (compile/jsx.ts)
 copyFileSync(api, src + "api.mjs");
 writeFileSync(src + "entry.mjs", `import { createApp } from ${JSON.stringify(fileURLToPath(new URL("./rt-web.ts", import.meta.url)))};
 import main from "./${compiled.entry}";

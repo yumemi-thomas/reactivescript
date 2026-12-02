@@ -164,14 +164,6 @@ pub fn call(f: E, args: Vec<E>) -> E {
 pub fn dot(o: E, p: &str) -> E {
     E::Member(Box::new(o), p.to_string(), false)
 }
-/// `__rt.name`
-pub fn rt(name: &str) -> E {
-    dot(id("__rt"), name)
-}
-/// `__rt.name(args)`
-pub fn rtc(name: &str, args: Vec<E>) -> E {
-    call(rt(name), args)
-}
 pub fn arrow(params: &[&str], body: E) -> E {
     E::Arrow { params: params.iter().map(|p| P::Id(p.to_string())).collect(), body: Body::Expr(Box::new(body)), is_async: false }
 }

@@ -1,9 +1,17 @@
 // 14 DEV-8, run by test.mjs in its app folder: per-instance carry on the browser's build, with no DOM — each `main` below
 // is what a development build compiles: each source under `__rt.key`, each .rx component made through its site
 // (`__rt.site`), each `for` row marked with its item (`__rt.row(item)`, its first statement), the view a plain value. Prints what was seen, as JSON.
-import { createApp, hot } from "@reactivescript/runtime";
+import { createApp, hot, site, row } from "@reactivescript/runtime";
+import * as RT from "@reactivescript/runtime";
+// (11 CP-4b: a compiled module imports each helper by name and is handed the app; these hand-written modules reach them
+// through `rt`, a table over the runtime's exports with the app given to the helpers that take it)
+const TAKES_APP = new Set(["action", "api", "awaited", "dget", "dset", "effect", "errorClass", "hoisted", "inferred", "jsClass", "jsError", "key", "lookup", "module", "now", "refresh", "reg", "serverCall", "serverRef", "serverWrap", "word"]);
+const TABLE = Symbol("rt");
+const T = app => app[TABLE] ? app : new Proxy({}, { get: (_, k) => k === TABLE ? true : k === "app" ? app : TAKES_APP.has(k) ? (...a) => RT[k](app, ...a) : RT[k] });
+/** a hand-written module of the app: its `rt` the table over the app it is handed */
+const viaApp = f => app => f(T(app));
 import { createComponent, createEffect, createMemo, createRoot, flush, mapArray, onCleanup, untrack, DEV } from "solid-js";
-if (!DEV) { const app = createApp({ root: null }); const C = () => 1; console.log(JSON.stringify({ prod: app.site("k", C) === C && app.row(C) === undefined })); process.exit(0); }
+if (!DEV) { const app = createApp({ root: null }); const C = () => 1; console.log(JSON.stringify({ prod: site("k", C) === C && row(C) === undefined })); process.exit(0); }
 
 const out = {}; const said = [];
 console.info = (...a) => { said.push(a.join(" ")); }; console.error = () => {};
@@ -21,7 +29,7 @@ const counter = (rt, shape, init, times) => function Counter(props) {
 };
 // v1: two Counters at their sites, a `for` over a structured source with a Counter in each row
 const items0 = [{ id: 1 }, { id: 2 }, { id: 3 }];
-const program = ({ shape = "n0", init = 0, times = 2, reverse = false, sites = ["App.rx|App|Counter", "App.rx|App|Counter#1"], labels = ["a", "b"], rowSite = "App.rx|App|Counter#2", tagTwo = false } = {}) => rt => () => {
+const program = ({ shape = "n0", init = 0, times = 2, reverse = false, sites = ["App.rx|App|Counter", "App.rx|App|Counter#1"], labels = ["a", "b"], rowSite = "App.rx|App|Counter#2", tagTwo = false } = {}) => viaApp(rt => () => {
   const Counter = counter(rt, shape, init, times);
   const [items, wItems] = rt.key("App.rx|App|items", "i0", () => rt.source("items", rt.untrack(() => items0)));
   out.wItems = wItems;
@@ -29,7 +37,7 @@ const program = ({ shape = "n0", init = 0, times = 2, reverse = false, sites = [
   const shownItems = () => { const xs = reverse ? [...items()].reverse() : items(); return tagTwo ? xs.map(x => x.id === 2 ? { ...x, tag: "new" } : x) : xs; };
   const rows = mapArray(shownItems, item => { rt.row(item); return createComponent(rt.site(rowSite, Counter), { label: `row${item.id}` }); });
   return createMemo(() => [...parts, ...rows()].join(","));
-};
+});
 const main = hot(program(), vite);
 let view;
 createRoot(() => { view = main(app)(); });

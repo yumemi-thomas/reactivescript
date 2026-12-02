@@ -10,6 +10,7 @@ use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
 use crate::ast::{any_node, children, constant, has_await, own_use, program_nodes, uses_now, Node};
 use crate::check::unwrap_server;
 use crate::js::*;
+use crate::link::{rt, rt_tag, rtc, take_rt_names};
 use crate::modules::{defaulted, given, shown, shown_in, takes_view, type_only, types_of, views_of, Given, ModuleSet, Types};
 use crate::names::{builtin, in_prelude, language, scalar, Lang};
 use crate::parse::{JsDecl, Part, Shape as FShape};
@@ -397,6 +398,7 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
         let p = &set.programs[path];
         let css0 = g.css.len();
         g.begin_module(path, p);
+        take_rt_names();
         if let Some(root) = &g.dev {
             let ids = crate::devkeys::dev_ids(p, &crate::devkeys::module_key(path, root));
             (g.dev_keys, g.dev_sites) = (ids.keys, ids.sites);
@@ -430,9 +432,9 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
             body.append(&mut g.top);
             body.push(S::ExportDefault(Func {
                 name: Some("main".into()),
-                params: vec![P::Id("__rt".into())],
+                params: vec![P::Id("__app".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__rt"), "B")), S::Return(Some(arrow_block(vec![], inner, false)))],
+                body: vec![konst("__B", dot(id("__app"), "B")), S::Return(Some(arrow_block(vec![], inner, false)))],
                 is_async: false,
                 generator: false,
             }));
@@ -456,14 +458,12 @@ pub fn compile_dev<'a>(set: &'a ModuleSet, extra: &[Vec<Stmt>], by_source: bool,
             let root = g.new_env(None);
             let mut inner = g.block(&p.decls, &[], root, Some(tail), false)?;
             body.append(&mut g.top);
-            let mut fbody = vec![konst("__B", dot(id("__rt"), "B"))];
-            // MO-13i: a package is compiled apart from the app whose runtime it runs on
-            if p.decls.iter().any(|d| plans.contains_key(&(d.id()))) {
-                fbody.push(S::IfThen(E::Un("!", Box::new(rt("result"))), Box::new(S::Throw(call(id("Error"), vec![str(format!("{}: a package compiled by this version of ReactiveScript needs @reactivescript/runtime of the same version or newer: upgrade it in the app (09 MO-13i)", path.rsplit('/').next().unwrap_or(path)))])))));
-            }
+            let mut fbody = vec![konst("__B", dot(id("__app"), "B"))];
+            // (MO-13i: a runtime older than its package has no `result` to import: the app's build refuses the import, CP-4b)
             fbody.append(&mut inner);
-            body.push(S::ExportDefault(Func { name: Some("module".into()), params: vec![P::Id("__rt".into())], directives: vec![], body: fbody, is_async: false, generator: false }));
+            body.push(S::ExportDefault(Func { name: Some("module".into()), params: vec![P::Id("__app".into())], directives: vec![], body: fbody, is_async: false, generator: false }));
         }
+        crate::link::finish(&mut body, deps.len(), *path != set.entry || library); // 11 CP-4b: its helpers imported by name; a factory stamped
         module_css.insert(g.out(path), g.css[css0..].join("\n"));
         files.insert(g.out(path), body);
         paths.insert(g.out(path), path.clone());
@@ -809,7 +809,7 @@ impl<'p> Gen<'p> {
                 }
                 Decl::Error { name, .. } => {
                     self.set(env, name, val(mg(name)));
-                    pre.push(S::At(x.span().start, Box::new(konst(mg(name), call(id(format!("g${name}")), vec![id("__rt")])))));
+                    pre.push(S::At(x.span().start, Box::new(konst(mg(name), call(id(format!("g${name}")), vec![id("__app")])))));
                 }
                 Decl::Server { name, .. } => {
                     let js = self.server_names[name].clone();
@@ -839,7 +839,7 @@ impl<'p> Gen<'p> {
         }
         let penv = self.params(env, params);
         let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
-        let mut fbody = vec![konst("__rt", dot(id("globalThis"), "__rx_app")), konst("__B", dot(id("__rt"), "B"))];
+        let mut fbody = vec![konst("__app", dot(id("globalThis"), "__rx_app")), konst("__B", dot(id("__app"), "B"))];
         fbody.extend(pre);
         fbody.push(at_s(at, S::Return(Some(rtc(
             "serverCall",
@@ -1229,14 +1229,14 @@ impl<'p> Gen<'p> {
             self.top.push(S::Let(format!("c${name}"), None));
             self.top.push(S::Func(Func {
                 name: Some(format!("g${name}")),
-                params: vec![P::Id("__rt".into())],
+                params: vec![P::Id("__app".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__rt"), "B")), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
+                body: vec![konst("__B", dot(id("__app"), "B")), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
                 is_async: false,
                 generator: false,
             }));
             at(&mut self.top, t0, d.span().start);
-            out.push(S::At(d.span().start, Box::new(konst(mg(name), call(id(format!("g${name}")), vec![id("__rt")]))))); // R-f-1
+            out.push(S::At(d.span().start, Box::new(konst(mg(name), call(id(format!("g${name}")), vec![id("__app")]))))); // R-f-1
         }
         for d in decls {
             let Decl::Context { name, dflt, .. } = d else { continue };
@@ -3654,7 +3654,7 @@ impl<'p> Gen<'p> {
                     xs.push(("mount".to_string(), AttrValue::Expr(self.expr(t, env, &re)?)));
                 }
                 let r = self.region(decls, body, env)?;
-                el(JsxName::Member("__rt".into(), "Portal".into()), xs, vec![r], false)
+                el(rt_tag("Portal"), xs, vec![r], false)
             }
             MarkupKind::Errored { fallback, decls, body, err_name, classes } => {
                 let fb_env = self.new_env(Some(env));
@@ -3669,7 +3669,7 @@ impl<'p> Gen<'p> {
                 match classes {
                     Some(cs) => {
                         let cls = self.classes(Some(cs), env)?;
-                        el(JsxName::Member("__rt".into(), "TypedErrored".into()), vec![("classes".into(), AttrValue::Expr(cls)), fallback], vec![b], false)
+                        el(rt_tag("TypedErrored"), vec![("classes".into(), AttrValue::Expr(cls)), fallback], vec![b], false)
                     }
                     None => el(JsxName::Ident("Errored".into()), vec![fallback], vec![b], false),
                 }

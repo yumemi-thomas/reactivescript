@@ -79,7 +79,7 @@ for (const [kind, k] of Object.entries(KINDS)) for (const n of names) {
   if (k.codes || ref.length) continue;
   const out = JSON.parse(compile(file, "ssr")); if (!out.modules) { bad(what, JSON.stringify(out).slice(0, 300)); continue; }
   const code = out.modules[file].code;
-  const helper = n.startsWith("on") || n === "until" ? new RegExp(`__rt\\.${n}\\(`) : new RegExp(`__B\\.${n}\\b`);
+  const helper = n.startsWith("on") || n === "until" ? new RegExp(`rt\\$${n}\\(`) : new RegExp(`__B\\.${n}\\b`);
   if (helper.test(code)) bad(what, `compiled to the language's ${n}`);
   if (k.js && !new RegExp(`import (\\w+ from )?.*"${k.js.replace(/\./g, "\\.")}"`).test(code)) bad(what, "the import was dropped");
   const tsx = JSON.parse(execFileSync(rxc, ["project", file], { encoding: "utf8" })).files?.find(f => f.rx === file)?.code ?? "";

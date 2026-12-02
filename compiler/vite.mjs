@@ -79,7 +79,10 @@ const tagDeps = code => code.replace(/^(import \w+ from ")(\.{1,2}\/[^"?]*\.rx)(
 // transforms the module and fails there, before anything is written — and a dynamic import, which the dev server
 // resolves as it serves the module to the browser and refuses. The file's name is the message. Same line as the
 // directive: the module's map is by line (CP-1c).
-const SERVER_APP_LINE = /^(\s*)const __rt = globalThis\.__rx_app;$/gm;
+const SERVER_APP_LINE = /^(\s*)const __app = globalThis\.__rx_app;$/gm;
+// 11 CP-4b: a compiled module imports its helpers by name from the runtime, on one line; where the app's own imports do
+// not reach the package, that line names this package's copy (`runtimeFor`), in place (CP-1c: the map is by line)
+const RUNTIME_IMPORT = /^(import \{[^}\n]*\} from )"@reactivescript\/runtime";$/m;
 const SERVER_FN_GUARD = /^(\s*)(async function sf\$([\w$]+)\(\.\.\.__a\) \{\n\s*"use server";)$/gm;
 const guardServerFns = (code, file) => code.replace(SERVER_FN_GUARD, (_, ws, head, name) => {
   const said = `server fn ${name} (${file}) would run in the browser: turn on Solid's server-function pass, solid({ serverFunctions: true }) (12 SF-7a)`;
@@ -498,7 +501,7 @@ export default function rx(options = {}) {
       // that holds it brings the runtime in even where nothing else of the app is on the server (a client-only app's
       // server, answering a request to the function alone). The line stays where it was (CP-1c)
       const guard = code => target !== "ssr" ? guardServerFns(code, path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/"))
-        : !code.includes("const __rt = globalThis.__rx_app;") ? code : `${code.replace(SERVER_APP_LINE, "$1const __rt = __rxServerApp();")}\nimport { serverApp as __rxServerApp } from ${JSON.stringify(serverRuntimeFor(path.resolve(root ?? lastRoot ?? process.cwd())))};\n`;
+        : !code.includes("const __app = globalThis.__rx_app;") ? code : `${code.replace(SERVER_APP_LINE, "$1const __app = __rxServerApp();")}\nimport { serverApp as __rxServerApp } from ${JSON.stringify(serverRuntimeFor(path.resolve(root ?? lastRoot ?? process.cwd())))};\n`;
       for (const p of Object.keys(out.modules)) if (p !== file) addWatchFile(p);
       // CSS-4: each module links its own stylesheet, so a module several programs share links it once
       // CP-4d: a library's components by name, bound to the host's app (`import { PersonCard } from "./pages.rx?rx-lib"`);
@@ -521,6 +524,7 @@ export default function rx(options = {}) {
       // exports are, MO-13e), so the record is there when the importing module is evaluated, before any app is mounted.
       const records = Object.entries(out.records ?? {});
       const rt = JSON.stringify(runtimeFor(path.resolve(root ?? lastRoot ?? process.cwd())));
+      const linked = code => rt === '"@reactivescript/runtime"' ? code : code.replace(RUNTIME_IMPORT, `$1${rt};`);
       const named = lib && file === entry
         ? `\nmodule.__rxName = ${libName};` + (out.components?.length ? `\nimport { components as __rxComponents } from ${rt};\nconst __rx = __rxComponents(module, undefined, ${libName});\n${out.components.map(n => `export const ${n} = __rx.${n};`).join("\n")}\n` : "\n")
           + (records.length ? `import { library as __rxLibrary } from ${rt};\nconst __rxValues = __rxLibrary(module, ${libName});\n${records.map(([n, keys]) => `export const ${n} = { ${keys.map(k => `${JSON.stringify(k)}: (...a) => __rxValues.${n}()[${JSON.stringify(k)}](...a)`).join(", ")} };`).join("\n")}\n` : "")
@@ -530,17 +534,17 @@ export default function rx(options = {}) {
       // The compiled module's own line is rewritten in place, so the source map's lines still hold.
       // CP-4d: a route-only module exports its records alone (the module itself is its default, as a library's), and a
       // picked name the page does not export as `undefined`: a route with no record, as the router reads one
-      if (routeOnly.length && file === entry) return { code: keyed(guard(tagDeps(m.code)) + named + routeOnly.filter(n => !(n in (out.records ?? {}))).map(n => `export const ${n} = undefined;\n`).join(""), "module"), map: m.map, css: m.css ?? "" };
+      if (routeOnly.length && file === entry) return { code: keyed(guard(linked(tagDeps(m.code))) + named + routeOnly.filter(n => !(n in (out.records ?? {}))).map(n => `export const ${n} = undefined;\n`).join(""), "module"), map: m.map, css: m.css ?? "" };
       if (page && file === entry) {
         if (!out.page) throw new Error(`${path.relative(process.cwd(), file)} is imported as a route file's page (?rx-page) and has no default component: write \`export default component Page() { … }\` (11 CP-4d)`);
-        const code = guard(tagDeps(m.code)).replace(/^export default function module\(/m, "export function __rxModule(");
+        const code = guard(linked(tagDeps(m.code))).replace(/^export default function module\(/m, "export function __rxModule(").replace(/^module\.__rxFormat = 2;$/m, "__rxModule.__rxFormat = 2;");
         return { code: keyed(code + named.replace("__rxComponents(module,", "__rxComponents(__rxModule,").replace("__rxLibrary(module,", "__rxLibrary(__rxModule,").replace("\nmodule.__rxName = ", "\n__rxModule.__rxName = ") + `export default __rx.${out.page};\n`, "__rxModule"), map: m.map, css: m.css ?? "" };
       }
       // 14 DEV-3a: a development build's entry accepts its own updates: `main` under the runtime's hot boundary, one
       // function for every version of the module, which re-runs the program and carries each source by its key. Appended,
       // and the export rewritten in place, so the source map's lines still hold
       if (devRoot && file === entry && !lib && /^export default function main\(/m.test(m.code))
-        return { code: `${guard(tagDeps(m.code)).replace(/^export default function main\(/m, "function main(")}\nimport { hot as __rxHot } from ${rt};\nexport default __rxHot(main, import.meta.hot);\nif (import.meta.hot) import.meta.hot.accept();\n`, map: m.map, css: m.css ?? "" };
-      return { code: keyed(guard(tagDeps(m.code)) + named, "module"), map: m.map, css: m.css ?? "" };
+        return { code: `${guard(linked(tagDeps(m.code))).replace(/^export default function main\(/m, "function main(")}\nimport { hot as __rxHot } from ${rt};\nexport default __rxHot(main, import.meta.hot);\nif (import.meta.hot) import.meta.hot.accept();\n`, map: m.map, css: m.css ?? "" };
+      return { code: keyed(guard(linked(tagDeps(m.code))) + named, "module"), map: m.map, css: m.css ?? "" };
   }
 }

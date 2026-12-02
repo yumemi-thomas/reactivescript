@@ -12,6 +12,7 @@ import { leaves, plainAt } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
+import { compiledAs } from "./format.ts";
 import { getObserver } from "@solidjs/signals";
 import { Show, For, Loading, Errored, DEV } from "solid-js";
 import {
@@ -493,46 +494,62 @@ function slot<T>(make: () => T): T {
   ASK.on = null;
   try { return getOwner() !== a.owner ? make() : make as T; } finally { ASK.on = a; }
 }
+// ---------------------------------------------------------------- the app, and the helpers compiled modules import
+// 11 CP-4b (2026-12-02): as rt-web.ts — a compiled module imports its helpers by name and is handed the app, whose own
+// are its module instances, its prelude, its flights (the harness's async), its declared error classes, where an
+// action's panic or a false word is put (`asyncError`: what fails a scenario's row) and its options. The helpers that
+// read them take the app first. Two read it where they are made instead, as nothing else does: an equation's audit in a
+// development build (MO-15d) and a portal (RG-8, its `body`) find the app they are made in through a context set on
+// the app's root when it mounts (`appHere`).
+const resetOf = new WeakMap<Acc, () => void>();                             // ST-5: a question source's write, dropped by its own `refresh` (AC-4)
+const truthOf = new WeakMap<Acc, Acc>();                                    // an optimistic signal-form source: its guess layer -> its question
+const storeAccs = new WeakSet<object>();
+const hoistedOf = new WeakMap<Acc, Acc[]>();
+/** The equation being computed (its name), while it is: the flights it asks are its own (`lastKey`). Set and restored
+ *  around a synchronous call, so one at a time whatever the apps. */
+let currentEq: string | null = null;
+const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => (name ? ((...a: unknown[]) => { const was = currentEq; currentEq = name; try { return fn(...a); } finally { currentEq = was; } }) as T : fn);
+const flight = (app: App, key: string) => { let f = app.flights.get(key); if (!f) { f = new Flight(key); app.flights.set(key, f); } if (currentEq) app.lastKey.set(currentEq, key); return f; };
+// SF-2b: one request per arguments while it stands: the last computation that asked it takes the answer with it
+const askers = new WeakMap<Flight, number>();
+const asked = (app: App, key: string, f: Flight) => {
+  askers.set(f, (askers.get(f) ?? 0) + 1);
+  onCleanup(() => queueMicrotask(() => { const n = askers.get(f)! - 1; askers.set(f, n); if (n === 0 && app.flights.get(key) === f) app.flights.delete(key); }));
+  return f;
+};
+type Ctx = { name: string; ctx: ReturnType<typeof createContext<Entry | undefined>>; dflt: (() => unknown) | null; owner: ReturnType<typeof getOwner>; dv: Entry | null };
+/** The app a computation is made in: set on its root by `mount`. */
+const APP = createContext<App | undefined>(undefined, "rx app");
+const appHere = (): App | undefined => getOwner() ? getContext(APP) : undefined;
+/** 09 MO-15a, MO-15d: what the development checks of a row's words read, and where they say a false one: the app's
+ *  `asyncError` (C-3c: as the breaker's) — or, made where no app is above, the console. */
+const hosts = new WeakMap<object, WordHost>();
+const hostOf = (app: App | undefined): WordHost => {
+  const said = app ? (e: Error): void => { app.asyncError = e; } : (e: Error): void => { console.error(e); };
+  if (!app) return wordHost(said);
+  let h = hosts.get(app); if (!h) hosts.set(app, h = wordHost(said)); return h;
+};
+const wordHost = (said: (e: Error) => void): WordHost => ({ dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }), cleanup: f => { onCleanup(f); } });
+
 export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>; /** C-3c: how many times one effect's apply may run in one turn (1000) */ effectLoopLimit?: number } = {}) {
   loopLimit(opts.effectLoopLimit);
-  /** C-3c: where the breaker says its error — the app's (`asyncError`: a runner fails the row with it), as an action's is. */
-  const loopSaid = (e: Error): void => { app.asyncError = e; };
-  /** 09 MO-15a, MO-15d: what the development checks of a row's words read, and where they say a false one. */
-  const WORD_HOST: WordHost = { dev: !!DEV, owned: () => getOwner() !== null, tracking: () => getObserver() !== null, said: loopSaid, store: isStore, untrack, observer: getObserver, owner: getOwner, disposed: o => isDisposed(o as any), root: f => createRoot(dispose => { try { return f(); } finally { dispose(); } }), cleanup: f => { onCleanup(f); } };
-  const flights = new Map<string, Flight>();
-  const lastKey = new Map<string, string>();
-  const resetOf = new WeakMap<Acc, () => void>();                           // ST-5: a question source's write, dropped by its own `refresh` (AC-4)
-  const truthOf = new WeakMap<Acc, Acc>();                                  // an optimistic signal-form source: its guess layer -> its question
-  const registry = new Map<string, Entry[]>();
-  const contexts = new Map<string, ReturnType<typeof createContext<Entry | undefined>>>();
-  const storeAccs = new WeakSet<object>();
-  const modules = new Map<unknown, Record<string, unknown>>();
-  // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
-  // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
-  const hoistedBy = new Map<string, Acc[]>();
-  const hoistedOf = new WeakMap<Acc, Acc[]>();
   const log: string[] = [];
-  let currentEq: string | null = null; let serverSeq = 0;
-  const jsErrors = new Map<string, unknown>();   // MO-8: one class per declared JS error, per app
-  type Ctx = { name: string; ctx: ReturnType<typeof createContext<Entry | undefined>>; dflt: (() => unknown) | null; owner: ReturnType<typeof getOwner>; dv: Entry | null };
-  const flight = (key: string) => { let f = flights.get(key); if (!f) { f = new Flight(key); flights.set(key, f); } if (currentEq) lastKey.set(currentEq, key); return f; };
-  // SF-2b: one request per arguments while it stands: the last computation that asked it takes the answer with it
-  const askers = new WeakMap<Flight, number>();
-  const asked = (key: string, f: Flight) => {
-    askers.set(f, (askers.get(f) ?? 0) + 1);
-    onCleanup(() => queueMicrotask(() => { const n = askers.get(f)! - 1; askers.set(f, n); if (n === 0 && flights.get(key) === f) flights.delete(key); }));
-    return f;
-  };
-  const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => (name ? ((...a: unknown[]) => { const was = currentEq; currentEq = name; try { return fn(...a); } finally { currentEq = was; } }) as T : fn);
-
   let portalOf: ReturnType<typeof makePortal> | undefined;
   const app = {
     root: { kind: "el", tag: "root", children: [], props: {} } as any,
     body: { kind: "el", tag: "body", children: [], props: {} } as any,   // RG-8: where portals render
-    log, flights, lastKey, asyncError: null as unknown,
+    opts,
+    log, flights: new Map<string, Flight>(), lastKey: new Map<string, string>(), asyncError: null as unknown,
+    registry: new Map<string, Entry[]>(),
+    modules: new Map<unknown, Record<string, unknown>>(),
+    // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
+    // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
+    hoistedBy: new Map<string, Acc[]>(),
+    jsErrors: new Map<string, unknown>(),   // MO-8: one class per declared JS error, per app
+    serverSeq: 0,
     frame: () => { const b = serialize(app.body); return b.trim() ? `${serialize(app.root)} » ${b}` : serialize(app.root); },   // the page, then its portals (RG-8)
-    get Portal() { return portalOf ??= makePortal(R as never, app.body); },
-    mount(view: () => unknown) { return R.render(view as never, app.root); },
+    get portal() { return portalOf ??= makePortal(R as never, app.body); },
+    mount(view: () => unknown) { return R.render((() => { setContext(APP, app); return view(); }) as never, app.root); },
 
     // the prelude: what `import pure { … } from "./prelude"` and the built-in names refer to
     B: {
@@ -544,321 +561,312 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
       every: (xs: unknown[], f: (x: unknown) => unknown) => xs.every(f),
       indexOf: (xs: unknown[], f: (x: unknown) => unknown) => xs.findIndex(f),
       fail: (msg: string) => { throw Object.assign(new Error(msg), { panic: true }); },   // R-f-3: a JS throw — a panic, not in the failure row
-      fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(String(key)),
+      fetch: (key: string) => opts.api?.fetch ? opts.api.fetch(key) : flight(app as App, String(key)),
       log: (...a: unknown[]) => { log.push(`log(${a.map(fmt).join(", ")})`); },
     } as Record<string, any>,
-    /** `import pure { f } from "./api"`: every function is a flight keyed by its name and formatted arguments. */
-    /** MO-8: a class `api.d.rx` declares as an error: the real module's, or (in the harness) a stand-in `C(message)`. */
-    jsError: (name: string) => jsErrors.get(name) ?? (jsErrors.set(name, (opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name)), jsErrors.get(name)),
-    api: (name: string) => opts.api ? (opts.api[name] ?? (() => { throw new Error(`./api has no ${name}`); })) : (...a: unknown[]) => flight(`${name}:${a.map(fmt).join(",")}`),
-    /** MO-10: the scenario prelude's `./prims` — Solid primitives, as a library writes them (`ref/compile/prims-solid.ts`). */
-    prim: (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); }),
-
-    // ---- the scenario harness's view of names (handler rows reach any live binding by name) ----
-    reg(name: string, e: Entry) { let l = registry.get(name); if (!l) registry.set(name, (l = [])); l.push(e); const h = hoistedBy.get(name); if (h && e.get) { hoistedOf.set(e.get, h); hoistedBy.delete(name); } },
-    lookup(name: string): Entry { const l = registry.get(name); if (!l?.length) throw new Error(`unbound ${name}`); for (let i = l.length - 1; i >= 0; i--) if (l[i].w) return l[i]; return l[l.length - 1]; },
-    dget(name: string, live = false, own?: unknown) { if (own !== undefined && !registry.get(name)?.length) return own; const e = app.lookup(name); return e.get ? (live ? e.get() : app.snapshot(e.get)) : e.value; },   // live: inside a probe (R-12), the read itself
-    dset(name: string, keys: (string | number)[], v: unknown, guess = false) { const w = app.lookup(name).w; if (!w) throw new Error(`W-1: write to non-source ${name}`); if (guess) w.guess(v, keys); else if (keys.length) w.path(keys, v); else w.set(v); },
-
-    // ---- declarations ----
-    /** `source x := e`: atomic → a signal; structured → a store behind a signal slot, so the root can be replaced (ST-1, ST-2a). */
-    /** With a guess written to it (AC-3), the writable is the truth and an optimistic layer derives from it: plain writes
-     *  go to the truth, guesses to the layer, and each guess ends when its action's hold commits, showing the truth then. */
-    /** ST-4a: `source xs key id := …` — a new value written to it is reconciled by its key: a row whose key is kept
-     *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
-    source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = app.source0(name, init, guessed, key); return [g, gate(w)]; },   // AC-1l: every write judged by the run that makes it
-    source0(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
-      void name;
-      if (plainData(leaves(init))) {
-        const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
-        const w: Writer = {
-          set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),
-            f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any)),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (keyed.ts)
-          path: pathWrite(setStore),
-          guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
-        };
-        if (guessed) {                                                    // createOptimisticStore(() => truth) over createStore(v)
-          const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); if (key === undefined) byPosition.add(view);
-          const acc = () => view; storeAccs.add(acc);
-          return [acc, { ...w, guess: guessInto(setView) }];
-        }
-        return [get, w];
-      }
-      const made = init !== null && typeof init === "object" && !plainData(init);   // K-1: an object JavaScript made, written by path (heldPath)
-      const [get, set] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
-      if (guessed) {                                                      // createOptimistic(() => truth()) over createSignal(v)
-        const [view, setGuess] = createOptimistic(() => get());
-        return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: setGuess as any }];
-      }
-      return [get, { set: set as (v: unknown) => void, path: made ? heldPath(get, set) : () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
-    },
-    /** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
-     *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
-    question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] { const [g, w] = app.question0(name, compute, opts, mode, key); return [g, gate(w)]; },   // AC-1l
-    question0(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
-      const fn = named(name, compute);
-      const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
-      const seed = () => key && !mode.record ? [] : {};
-      if (mode.optimistic && mode.structured && mode.plain && !mode.derived) {   // AC-3 with plain writes too: createOptimisticStore(() => truth) over createStore(fn) — writes go to the truth, guesses to the layer
-        const [truth, setTruth] = (createStore as any)(derive, seed(), key ? { key } : undefined); rooted(truth);
-        const tacc = () => truth; storeAccs.add(tacc);
-        const [view, setView] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); rooted(view);
-        const get = () => view; storeAccs.add(get); truthOf.set(get, tacc);   // AC-4: `refresh x` re-asks the truth
-        return [get, { set: v => setTruth((d: any) => typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v), path: pathWrite(setTruth), guess: guessInto(setView) }];
-      }
-      if (mode.optimistic && mode.structured) {                        // AC-3 path targets: createOptimisticStore(fn, seed) — the derive writes its draft; the setter guesses per key
-        const [store, setStore] = (createOptimisticStore as any)(derive, seed(), key ? { key } : undefined); rooted(store);
-        const get = () => store; storeAccs.add(get);
-        const plain = () => { throw new Error("a plain write to an equation"); };
-        return [get, { set: plain, path: plain, guess: guessInto(setStore) }];
-      }
-      if (mode.optimistic && mode.derived) {                             // AC-3 over an equation: createOptimistic(fn), whose setter only guesses
-        const plain = () => { throw new Error("a plain write to an equation"); };
-        const [get, setGuess] = createOptimistic(fn as any, opts as any);
-        return [get as Acc, { set: plain, path: plain, guess: setGuess as any }];
-      }
-      if (mode.optimistic) {
-        const st = standing(fn);                                         // ST-5: a write stands until the question's value changes
-        const [truth, setTruth0] = createSignal(st.compute as any, opts as any);
-        const setTruth = (v: unknown) => { st.wrote(); return (setTruth0 as any)(v); };
-        const [get, setGuess] = createOptimistic(() => truth());
-        truthOf.set(get as Acc, truth as Acc);                            // AC-4: `refresh x` re-asks the truth, not the guess layer over it
-        resetOf.set(get as Acc, st.reset);
-        return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
-      }
-      if (mode.structured) {
-        const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, leaves(v)); } }, {}); rooted(store); rooted(store);
-        const get = () => store; storeAccs.add(get);
-        return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: (keys, v) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; }), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
-      }
-      const st = standing(fn);                                           // ST-5: a write stands until the question's value changes
-      const [get, set0] = createSignal(st.compute as any, opts as any);
-      const set = (v: unknown) => { st.wrote(); return (set0 as any)(v); };
-      resetOf.set(get as Acc, st.reset);
-      return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
-    },
-    // MO-15d: in a development build an equation is watched for the claimed \`pure\` calls it rests on, and asked again
-    memo: (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => { if (!DEV) return createMemo(named(name, fn) as any, opts as any) as Acc; const e = equation(WORD_HOST, name, fn); const acc = createMemo(named(name, e.fn) as any, opts as any) as Acc; e.made(acc); return acc; },
-    /** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
-     *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
-    // MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
-    lazy: (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; const bound = new Map<string | number, [unknown, unknown]>(); for (const k of keys) Object.defineProperty(o, k, { get: () => { if (refs.includes(k)) return r[k](); const v = r[k]; if (typeof v !== "function") return v; let b = bound.get(k); if (!b || b[0] !== v) bound.set(k, b = [v, v.bind(r)]); return b[1]; }, enumerable: true }); return () => o; },
-    /** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
-     *  library's own object, which it may take back when its callback returns (`copyOf`). */
-    copy: (v: unknown): unknown => copyOf(v, new Map()),
-    /** MO-10i (2026-11-30; N5-1): a call that hands JavaScript what it is lent — a JS fn's, a method of a JavaScript
-     *  object's — given Solid's plain values of the state (`lentCall`, `lentOn`) */
-    lent: lentCall,
-    /** 09 MO-15a: a JS fn whose row says a word the checkers believe — checked in a development build (words.ts) */
-    word: <T>(f: T, name: string, row: string, words: string): T => wordCheck(WORD_HOST, f, name, row, words),
-    lentNew,
-    lentOn,
-    lendFn,
-    lendEach,
-    deferred: (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc,
-    /** `x key k = e` (ST-4): a keyed projection. */
-    keyed: (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(unkeyed(fn()))) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; },   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
-    /** `x = draft(pre x -> seed) { … }` (ST-3). */
-    draft: (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); return acc; },   // `affects` takes the projection (as a store's accessor)
-    /** `pre y` of another node (C-2): a companion memo carrying (current, previous), owned where `y` is declared. */
-    pre: (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: kept(get()), prev: st ? asItWas(st.cur) : undefined })); return () => (m() as { prev: unknown }).prev; },
-    kept,
-    firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
-    /** `effect (…) { … }`: compute, then apply; fires on a differing value (EF-2); an input that failed doesn't fire it (EF-2a: the failure shows where it's read), and the next answer does; a store enters whole, as a snapshot. */
-    effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown, at?: EffectPlace) {
-      let last: unknown[] | null = null, node: ReturnType<typeof getOwner> = null, cleanup: (() => void) | undefined;
-      // EF-5: the cleanup runs before the next run of the block and when the region ends. Solid calls what the last
-      // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
-      const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
-      const ended = () => { if (!node || isDisposed(node)) undo(); };
-      const numbered = applyRuns();   // AC-1l: each run's inputs say which run a callback it hands out belongs to
-      const run = (vals: unknown[]) => { last = vals; numbered(vals); undo(); applying.n++; let r: unknown; try { r = apply(vals); } finally { applying.n--; } cleanup = typeof r === "function" ? r as () => void : undefined; };
-      // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
-      // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
-      const stop = breaker(loopLimit(opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);
-      createEffect((() => { node = getOwner(); return inputs().map(v => inputWhole(v)); }) as any, { effect: (vals: unknown[]) => {
-        if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { if (stop(vals, last)) last = vals; else run(vals); }
-        return cleanup && ended;
-      }, error: () => { last = null; } } as any);
-    },
-    /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
-    action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, k?: Key) {
-      const run = action(runs(gen, k) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own, numbered by the action's key
-      return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
-    },
-    /** AC-1b, AC-1l: a handler that is an action — one key per closure made (a row's handler is its own), its runs numbered
-     *  as a declared action's: \`(e) => __rt.action(function* () { … })()\` with the closure's key. */
-    inferred(f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>): (...a: unknown[]) => Promise<unknown> {
-      const k = newKey();
-      return (...a: unknown[]) => app.action(f(...a), k)();
-    },
-    /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
-     *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */
-    now(fn: (...a: unknown[]) => unknown) {
-      return (...a: unknown[]) => { try { return fn(...a); } catch (e) { app.asyncError = e; return undefined; } };
-    },
-    awaited: (v: unknown) => v instanceof Flight ? v.first : v,
-    over,
-    /** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
-    // R-f-4a: a rejection a `catch` takes is the await's answer — as the failure, marked; the catch's own answer is computed
-    // by the reader of the await (`caught`), outside it, where it reads its sources as any expression does
-    settle: (f: () => unknown, match: (err: unknown) => boolean) => { let p: unknown; try { p = f(); } catch (err) { if (err instanceof NotReadyError || !match(err)) throw err; return { __rxCaught: err }; } return p && typeof (p as Promise<unknown>).then === "function" ? (p as Promise<unknown>).then(v => v, err => { if (match(err)) return { __rxCaught: err }; throw err; }) : p; },
-    caught: (v: unknown, alt: (err: unknown) => unknown) => v !== null && typeof v === "object" && "__rxCaught" in (v as object) ? alt((v as { __rxCaught: unknown }).__rxCaught) : v,
-    /** CSS-2: a dynamic class with the view's scope class after it. */
-    scopedClass: (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`,
-    /** R-11a: an attribute that reads ahead (`pending? x`, `latest x`, or a name computed from one) is a reader of its own:
-     *  Solid's JSX compiler computes one template's changing attributes in one render effect, and a pass that probes reads
-     *  ahead whole, so its neighbours would read ahead with it. `own` is the element's `ref`: one render effect per such
-     *  attribute (and the author's own `ref`, called first). `served` stands where the attribute was written: the server
-     *  writes its value into the page, the browser leaves it to `own`. */
-    own: (userRef: unknown, ...attrs: [string, () => unknown][]) => ownAttrs(userRef, attrs, (_name, f, set) => (R as any).effect(f, set), (el, name, v, prev) => (R as any).setProp(el, name, v, prev)),
-    served: (_f: () => unknown): unknown => undefined,
-    /** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */
-    clientQuestion: (o?: { loadingValue?: unknown }) => ({ ...(o ?? {}), ssrSource: "client" }),
-    /** 12 SF-2: a server fn as the client calls it — every call a flight. Asked in reactive scope it is a question, one
-     *  flight per arguments, as a JS import's; in imperative scope each call is a new request. \`fn\` is the module-level
-     *  \`"use server"\` function (SF-7a): the body in place, or — once Solid's \`transformDirectives\` has made it a reference
-     *  — a request to the server. */
-    serverRef(name: string, fn: (...a: unknown[]) => Promise<unknown>) {
-      return (...args: unknown[]) => {
-        const key = `${name}:${args.map(fmt).join(",")}`;
-        const question = !!getObserver();
-        if (question && flights.has(key)) return asked(key, flights.get(key)!);
-        const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
-        // the app a body run in place belongs to: it reads it once, at its start, while this call is on the stack (12 SF-7a)
-        const g0 = globalThis as { __rx_app?: unknown }; const was = g0.__rx_app;
-        let p: Promise<unknown>; g0.__rx_app = app; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { g0.__rx_app = was; }
-        p.then(v => fl.resolve(v), e => fl.reject(e));
-        return question ? asked(key, fl) : fl;
-      };
-    },
-    /** 12 SF-1d (2026-11-29): a wrapped server fn is the function its wrapper answered, as JavaScript sees it — its own
-     *  members (a router cache's \`key\` and \`keyFor\`, \`GET\`'s \`id\` and \`url\`) and its own call: the wrapper's cache
-     *  and what that cache reads (its version, which \`revalidate\` bumps) are the wrapper's, so no flight of the runtime's
-     *  stands in front of it (serverRef's keeps the first answer while it is asked, and the wrapper was never called again:
-     *  a revalidation refetched once, then nothing). The call only says which app a body run in place belongs to. */
-    serverWrap(_name: string, fn: (...a: unknown[]) => unknown) {
-      return new Proxy(fn, { apply: (t, self, args) => { const g0 = globalThis as { __rx_app?: unknown }; const was = g0.__rx_app; g0.__rx_app = app; try { return Reflect.apply(t, self, args); } finally { g0.__rx_app = was; } } });
-    },
-    /** SF-6: a server fn's body (a generator, as an action's), driven by promises — not by an action: it is no change of
-     *  the client's — behind a wire that copies arguments and result and lets only declared failures through. */
-    serverCall(name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {
-      return new Promise((resolve, reject) => {
-        const fail = (msg: string): never => { throw new Error(`WIRE_VALUE: ${name}: ${msg}`); };
-        let g: Generator<unknown, unknown, unknown>;
-        try { g = gen(...args.map((a, i) => wireCopy(a, `argument ${i + 1}`, fail))); } catch (e) { reject(e); return; }
-        const step = (input: unknown, thrown: boolean) => {
-          const was = currentEq; currentEq = null; let r: IteratorResult<unknown, unknown>;   // the body's flights are not the asking equation's
-          try { r = untrack(() => thrown ? g.throw(input) : g.next(input)); } catch (e) { reject(wireFailure(e)); return; } finally { currentEq = was; }
-          if (r.done) { try { resolve(wireCopy(r.value, "its result", fail)); } catch (e) { reject(e); } return; }
-          Promise.resolve(r.value).then(v => step(v, false), e => step(e, true));
-        };
-        step(undefined, false);
-      });
-    },
-    hoisted(name: string, get: Acc) { let l = hoistedBy.get(name); if (!l) hoistedBy.set(name, (l = [])); l.push(get); },
-    until: (p: () => unknown) => until(p),                                   // AC-6
-    onSettled: (f: () => void) => onSettled(f),                             // EF-7
-    onFlush: (f: () => void) => onFlush(f),                                 // EF-8
-    refresh(name: string, get: Acc) { resetOf.get(get)?.(); const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); },
-    affects: (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any),   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
-    preOr: (v: unknown, init: () => unknown) => { if (reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; },   // (MO-15d: an equation that reads its own previous value is not asked again)
-
-    // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
-    module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { let m = modules.get(key); if (!m) { m = factory(app); modules.set(key, m); } return m; },
-    // ---- context (RG-7) ----
-    owner: () => getOwner(),
-    /** `context x: T = d` (RG-7): the declaration is the identity; `d`, if any, is evaluated once, owned where it is declared. */
-    /** `context x: T = d` (RG-7): the declaration is the identity (a sentinel default: absence is ours to decide); `d` is
-     *  evaluated once, owned where it is declared — created now, so it takes its id there on both sides (SV-3). */
-    context(name: string, dflt: (() => unknown) | null): Ctx { return { name, ctx: createContext<Entry | undefined>(NO_PROVISION, name), dflt, owner: getOwner(), dv: dflt ? { get: createMemo(dflt as any, { lazy: true } as any) as Acc } : null }; },   // lazy: a default is read where a part asks for it, so it may name what the module declares after the context (as the oracle and the interpreter have it)
-    provide(c: Ctx, e: Entry) { setContext(c.ctx, e); },
-    use(c: Ctx, owner: ReturnType<typeof getOwner>): Entry {
-      let e = getContext(c.ctx, owner ?? undefined);
-      if (e && e !== NO_PROVISION) return e;
-      if (c.dv) return c.dv;
-      throw new Error(`RG-7b: no provision for ${c.name}`);
-    },
-    /** RG-7b: a provision's own expression reads what is above it (`provide c = (use c) + "!"`), each time it is
-     *  computed: the provision it is about to be is not above itself. Called before `provide`, where what is above is still what `use` finds. */
-    /** RG-7b: what is above a block for a context it is about to provide (`provide c = … use c …` reads it): asked
-     *  before the provision is there; a context nothing provides above, with no default, fails where it is read. */
-    above(c: Ctx, owner: ReturnType<typeof getOwner>): () => unknown {
-      let e: Entry; try { e = app.use(c, owner); } catch (err) { return () => { throw err; }; }
-      return () => e.get ? e.get() : e.value;
-    },
-    useGet(c: Ctx, owner: ReturnType<typeof getOwner>) { const e = app.use(c, owner); return e.get ? e.get() : e.value; },
-    runWithOwner,
-    /** MO-10a, RG-6a (2026-11-23): a declared JS primitive is called in an owner of its own, under the place it is
-     *  written. To that place it is one child, on the server and in the browser, whatever it makes inside — so a
-     *  library whose server path makes fewer effects than its browser path (`if (isServer) return …`, before the
-     *  `onSettled` the browser runs) no longer moves the hydration keys of everything written after it. Its cleanups
-     *  are that owner's, disposed with the region. And it is called outside tracking, as a call that is made once is
-     *  (E-9): what the library reads of a `ref` argument while it is being made is a read it means to make once, which
-     *  Solid's development build otherwise reports against the component (STRICT_READ_UNTRACKED) — in `.rx` an
-     *  element ref is a source, so `createFullscreen(el)` passes a signal where a `.tsx` author passes `() => el`. */
-    /** E-9b: a call of a fn that names values read in several places, or in a closure: each is evaluated when it is read, and
-     *  once for the call and the observer that reads it. `apart`, and every read when the call is over, evaluates it again. */
-    names(of: ((get: (i: number) => unknown, apart: (i: number) => unknown) => unknown)[], result: (get: (i: number) => unknown, apart: (i: number) => unknown) => unknown): unknown {
-      let live = true; const at: unknown[] = [], vals: unknown[] = [];
-      const apart = (i: number): unknown => of[i](apart, apart);
-      const get = (i: number): unknown => {
-        const o = getObserver(); if (live && i in vals && at[i] === o) return vals[i];
-        const v = of[i](get, apart); if (live) { at[i] = o; vals[i] = v; } return v;
-      };
-      try { return result(get, apart); } finally { live = false; }
-    },
-    inst<T>(f: () => T): T { return (getOwner() ? runWithOwner(createOwner(), () => untrack(f)) : untrack(f)) as T; },   // with no owner above there is none to make one under: what needs one (`provide`) says so, as where two copies of Solid are loaded (CP-4a)
-
-    // ---- reads ----
-    /** An imperative read sees σ (H-10): a pending value is a value; a snapshot of an error throws it (R-f-7). */
-    snapshot(get: Acc) { return untrack(get); },   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
-    // ---- failures (R-f) ----
-    errorClass, isA, PANIC, tryCatch, catchRead,
-    /** R-f-4 over a tail await: the boundary an equation is read through; `truth`, the inner memo that asks — what `refresh` re-asks (AC-4) */
-    catchMemo: (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, truth?: Acc) => { const acc = catchAcc(f, match, alt) as Acc; if (truth) truthOf.set(acc, truth); return acc; },
-    /** 14 DEV-1c: a development build's source, created under its key and shape; the scenario runtime carries nothing: the call alone. */
-    key: <T,>(_k: string, _shape: string, f: () => T): T => f(),
-    site: <C,>(_k: string, c: C): C => c, row: (_item: unknown): void => {},   // 14 DEV-8a, b: the component; nothing
-    throw: (e: unknown): never => { throw e; },
-    eq: storeEq,
-    untrack, omit, latest: (f: () => unknown) => latest(() => latestWhole(f())), isPending: (f: () => unknown) => isPending(() => readWhole(f())),
-    fmt,
-
-    // ---- views: compiled JSX (compile/jsx.ts) calls the renderer; these are the two helpers it calls on __rt ----
-    /** `{e}`: a view is inserted as it is; any other value is formatted (the frame's text). */
-    show: (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v),   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
-    /** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
-    view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : app.kids(c); },
-    /** RG-4c: whether a view was given, asked without making it. The argument is read as it was written, and while it
-     *  is, what would make a view (`slot`: content, a component given by name) stands for itself: a view given on
-     *  through any number of components, a spread, a rest or a default asks its giver, a choice follows its branch
-     *  (its condition is read here, and tracked), and a value answers as JavaScript has it (`0`, `""`, `undefined`).
-     *  A JavaScript host's getter is read, as Solid's `props.children ? … : …` reads it; one that would rather not be
-     *  made offers `slot` itself. */
-    ask<T>(f: () => T): T { const was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } },
-    slot,
-    /** `{props.part}` of a prop declared `View`: one that was not given shows nothing. */
-    opt: (v: unknown) => v === undefined ? v : isView(v) ? v : fmt(v),
-    /** `{props.children}`: a component's children — a view, a list of views and strings (what JSX and a JS library pass), or a value to show. */
-    kids: (v: unknown) => v == null || typeof v === "boolean" || Array.isArray(v) || isView(v) ? v : fmt(v),
-    /** `errored fallback(e: A | B)`: a failure of another class passes to the boundary above (R-f-4): the fallback throws it,
-     *  and re-decides when the failure changes class. (Until solidjs/solid#4277, 2026-10-26, a boundary that took such a
-     *  rethrow did not recover, DV-7, and the fallback handed the failure to a memo around the boundary to throw instead.) */
-    TypedErrored(props: { classes: unknown[]; fallback: (err: Acc) => unknown; children: unknown }) {
-      const classes = props.classes;
-      const out = R.createComponent(Errored as any, {
-        fallback: (err: Acc) => {
-          const ok = createMemo(() => isA(err(), classes)); if (!ok()) throw err(); return props.fallback(err);
-        },
-        get children() { return props.children; },
-      });
-      return out;
-    },
   };
   return app;
 }
 export type App = ReturnType<typeof createApp>;
+
+/** MO-8: a class `api.d.rx` declares as an error: the real module's, or (in the harness) a stand-in `C(message)`. */
+const $jsError = (app: App, name: string) => app.jsErrors.get(name) ?? (app.jsErrors.set(name, (app.opts.api?.[name] as unknown) ?? errorClass(name, ["message"], (m?: unknown) => m ?? name)), app.jsErrors.get(name));
+/** `import pure { f } from "./api"`: every function is a flight keyed by its name and formatted arguments. */
+const $api = (app: App, name: string) => app.opts.api ? (app.opts.api[name] ?? (() => { throw new Error(`./api has no ${name}`); })) : (...a: unknown[]) => flight(app, `${name}:${a.map(fmt).join(",")}`);
+/** MO-10: the scenario prelude's `./prims` — Solid primitives, as a library writes them (`ref/compile/prims-solid.ts`). */
+const $prim = (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); });
+
+// ---- the scenario harness's view of names (handler rows reach any live binding by name) ----
+function $reg(app: App, name: string, e: Entry) { let l = app.registry.get(name); if (!l) app.registry.set(name, (l = [])); l.push(e); const h = app.hoistedBy.get(name); if (h && e.get) { hoistedOf.set(e.get, h); app.hoistedBy.delete(name); } }
+function $lookup(app: App, name: string): Entry { const l = app.registry.get(name); if (!l?.length) throw new Error(`unbound ${name}`); for (let i = l.length - 1; i >= 0; i--) if (l[i].w) return l[i]; return l[l.length - 1]; }
+function $dget(app: App, name: string, live = false, own?: unknown) { if (own !== undefined && !app.registry.get(name)?.length) return own; const e = $lookup(app, name); return e.get ? (live ? e.get() : $snapshot(e.get)) : e.value; }   // live: inside a probe (R-12), the read itself
+function $dset(app: App, name: string, keys: (string | number)[], v: unknown, guess = false) { const w = $lookup(app, name).w; if (!w) throw new Error(`W-1: write to non-source ${name}`); if (guess) w.guess(v, keys); else if (keys.length) w.path(keys, v); else w.set(v); }
+/** What the browser's and the server's runtimes have and the string renderer's has not (a JS module's error class,
+ *  a fn's parts for JavaScript): a call of one fails, as it did when the table had no such name. */
+const absent = (what: string) => (..._a: unknown[]): never => { throw new TypeError(`${what} is not in the string renderer's runtime (ref/compile/rt.ts)`); };
+const $jsClass = absent("jsClass"), $result = absent("result"), $parts = absent("parts");
+
+// ---- declarations ----
+/** `source x := e`: atomic → a signal; structured → a store behind a signal slot, so the root can be replaced (ST-1, ST-2a). */
+/** With a guess written to it (AC-3), the writable is the truth and an optimistic layer derives from it: plain writes
+ *  go to the truth, guesses to the layer, and each guess ends when its action's hold commits, showing the truth then. */
+/** ST-4a: `source xs key id := …` — a new value written to it is reconciled by its key: a row whose key is kept
+ *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
+function $source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = source0(name, init, guessed, key); return [g, gate(w)]; }   // AC-1l: every write judged by the run that makes it
+function source0(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
+  void name;
+  if (plainData(leaves(init))) {
+    const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
+    const w: Writer = {
+      set: rootSet(store, set as never, v => setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any),
+        f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any)),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (keyed.ts)
+      path: pathWrite(setStore),
+      guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
+    };
+    if (guessed) {                                                    // createOptimisticStore(() => truth) over createStore(v)
+      const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); if (key === undefined) byPosition.add(view);
+      const acc = () => view; storeAccs.add(acc);
+      return [acc, { ...w, guess: guessInto(setView) }];
+    }
+    return [get, w];
+  }
+  const made = init !== null && typeof init === "object" && !plainData(init);   // K-1: an object JavaScript made, written by path (heldPath)
+  const [get, set] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
+  if (guessed) {                                                      // createOptimistic(() => truth()) over createSignal(v)
+    const [view, setGuess] = createOptimistic(() => get());
+    return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: setGuess as any }];
+  }
+  return [get, { set: set as (v: unknown) => void, path: made ? heldPath(get, set) : () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
+}
+type Mode = { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean };
+/** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
+ *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
+function $question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] { const [g, w] = question0(name, compute, opts, mode, key); return [g, gate(w)]; }   // AC-1l
+function question0(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: Mode, key?: string): [Acc, Writer] {
+  const fn = named(name, compute);
+  const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
+  const seed = () => key && !mode.record ? [] : {};
+  if (mode.optimistic && mode.structured && mode.plain && !mode.derived) {   // AC-3 with plain writes too: createOptimisticStore(() => truth) over createStore(fn) — writes go to the truth, guesses to the layer
+    const [truth, setTruth] = (createStore as any)(derive, seed(), key ? { key } : undefined); rooted(truth);
+    const tacc = () => truth; storeAccs.add(tacc);
+    const [view, setView] = (createOptimisticStore as any)(() => truth, seed(), key ? { key } : undefined); rooted(view);
+    const get = () => view; storeAccs.add(get); truthOf.set(get, tacc);   // AC-4: `refresh x` re-asks the truth
+    return [get, { set: v => setTruth((d: any) => typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v), path: pathWrite(setTruth), guess: guessInto(setView) }];
+  }
+  if (mode.optimistic && mode.structured) {                        // AC-3 path targets: createOptimisticStore(fn, seed) — the derive writes its draft; the setter guesses per key
+    const [store, setStore] = (createOptimisticStore as any)(derive, seed(), key ? { key } : undefined); rooted(store);
+    const get = () => store; storeAccs.add(get);
+    const plain = () => { throw new Error("a plain write to an equation"); };
+    return [get, { set: plain, path: plain, guess: guessInto(setStore) }];
+  }
+  if (mode.optimistic && mode.derived) {                             // AC-3 over an equation: createOptimistic(fn), whose setter only guesses
+    const plain = () => { throw new Error("a plain write to an equation"); };
+    const [get, setGuess] = createOptimistic(fn as any, opts as any);
+    return [get as Acc, { set: plain, path: plain, guess: setGuess as any }];
+  }
+  if (mode.optimistic) {
+    const st = standing(fn);                                         // ST-5: a write stands until the question's value changes
+    const [truth, setTruth0] = createSignal(st.compute as any, opts as any);
+    const setTruth = (v: unknown) => { st.wrote(); return (setTruth0 as any)(v); };
+    const [get, setGuess] = createOptimistic(() => truth());
+    truthOf.set(get as Acc, truth as Acc);                            // AC-4: `refresh x` re-asks the truth, not the guess layer over it
+    resetOf.set(get as Acc, st.reset);
+    return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
+  }
+  if (mode.structured) {
+    const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, leaves(v)); } }, {}); rooted(store); rooted(store);
+    const get = () => store; storeAccs.add(get);
+    return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: (keys, v) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v; }), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
+  }
+  const st = standing(fn);                                           // ST-5: a write stands until the question's value changes
+  const [get, set0] = createSignal(st.compute as any, opts as any);
+  const set = (v: unknown) => { st.wrote(); return (set0 as any)(v); };
+  resetOf.set(get as Acc, st.reset);
+  return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
+}
+// MO-15d: in a development build an equation is watched for the claimed \`pure\` calls it rests on, and asked again
+const $memo = (name: string | null, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => { if (!DEV) return createMemo(named(name, fn) as any, opts as any) as Acc; const e = equation(hostOf(appHere()), name, fn); const acc = createMemo(named(name, e.fn) as any, opts as any) as Acc; e.made(acc); return acc; };
+/** R-f-5, MO-10f: a JS fn's record or tuple result as a value whose parts are read where they are read — a getter
+ *  per part on the result (`refs`: the parts that are accessors, called) — so reading one part reads no other. */
+// MO-10f: a function part is the library's method bound to its object (its `this`), the same function on every read
+const $lazy = (r: any, keys: (string | number)[], refs: (string | number)[]): Acc => { const o: any = keys.length && typeof keys[0] === "number" ? [] : {}; const bound = new Map<string | number, [unknown, unknown]>(); for (const k of keys) Object.defineProperty(o, k, { get: () => { if (refs.includes(k)) return r[k](); const v = r[k]; if (typeof v !== "function") return v; let b = bound.get(k); if (!b || b[0] !== v) bound.set(k, b = [v, v.bind(r)]); return b[1]; }, enumerable: true }); return () => o; };
+/** MO-10i (ruled 2026-11-22): a read of a library's draft is a copy — what `.rx` holds of a draft is never the
+ *  library's own object, which it may take back when its callback returns (`copyOf`). */
+const $copy = (v: unknown): unknown => copyOf(v, new Map());
+/** 09 MO-15a: a JS fn whose row says a word the checkers believe — checked in a development build (words.ts) */
+const $word = <T>(app: App, f: T, name: string, row: string, words: string): T => wordCheck(hostOf(app), f, name, row, words);
+const $deferred = (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc;
+/** `x key k = e` (ST-4): a keyed projection. */
+const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(unkeyed(fn()))) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; };   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
+/** `x = draft(pre x -> seed) { … }` (ST-3). */
+const $draft = (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); return acc; };   // `affects` takes the projection (as a store's accessor)
+/** `pre y` of another node (C-2): a companion memo carrying (current, previous), owned where `y` is declared. */
+const $pre = (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: kept(get()), prev: st ? asItWas(st.cur) : undefined })); return () => (m() as { prev: unknown }).prev; };
+const $firstPaint = (f: () => unknown) => ({ loadingValue: untrack(f) });
+/** `effect (…) { … }`: compute, then apply; fires on a differing value (EF-2); an input that failed doesn't fire it (EF-2a: the failure shows where it's read), and the next answer does; a store enters whole, as a snapshot. */
+function $effect(app: App, n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown, at?: EffectPlace) {
+  /** C-3c: where the breaker says its error — the app's (`asyncError`: a runner fails the row with it), as an action's is. */
+  const loopSaid = (e: Error): void => { app.asyncError = e; };
+  let last: unknown[] | null = null, node: ReturnType<typeof getOwner> = null, cleanup: (() => void) | undefined;
+  // EF-5: the cleanup runs before the next run of the block and when the region ends. Solid calls what the last
+  // apply answered whenever an input is computed again, so a pass that fires nothing hands it back, not run.
+  const undo = () => { const c = cleanup; cleanup = undefined; c?.(); };
+  const ended = () => { if (!node || isDisposed(node)) undo(); };
+  const numbered = applyRuns();   // AC-1l: each run's inputs say which run a callback it hands out belongs to
+  const run = (vals: unknown[]) => { last = vals; numbered(vals); undo(); applying.n++; let r: unknown; try { r = apply(vals); } finally { applying.n--; } cleanup = typeof r === "function" ? r as () => void : undefined; };
+  // C-3c: the apply's runs are counted in each turn of the page, in both builds. The run past the limit is not made
+  // (its inputs are kept as the last received, so the run it is owed in the next turn is for what they are then)
+  const stop = breaker(loopLimit(app.opts.effectLoopLimit), at, apply, sameInput, () => { if (node && !isDisposed(node) && last) run(last); }, loopSaid, !!DEV);
+  createEffect((() => { node = getOwner(); return inputs().map(v => inputWhole(v)); }) as any, { effect: (vals: unknown[]) => {
+    if (!last || last.length !== vals.length || !vals.every((v, i) => sameInput(v, last![i]))) { if (stop(vals, last)) last = vals; else run(vals); }
+    return cleanup && ended;
+  }, error: () => { last = null; } } as any);
+}
+/** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
+function $action(app: App, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, k?: Key) {
+  const run = action(runs(gen, k) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own, numbered by the action's key
+  return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
+}
+/** AC-1b, AC-1l: a handler that is an action — one key per closure made (a row's handler is its own), its runs numbered
+ *  as a declared action's: \`(e) => action(__app, function* () { … })()\` with the closure's key. */
+function $inferred(app: App, f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>): (...a: unknown[]) => Promise<unknown> {
+  const k = newKey();
+  return (...a: unknown[]) => $action(app, f(...a), k)();
+}
+/** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
+ *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */
+function $now(app: App, fn: (...a: unknown[]) => unknown) {
+  return (...a: unknown[]) => { try { return fn(...a); } catch (e) { app.asyncError = e; return undefined; } };
+}
+const $awaited = (_app: App, v: unknown) => v instanceof Flight ? v.first : v;
+/** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
+// R-f-4a: a rejection a `catch` takes is the await's answer — as the failure, marked; the catch's own answer is computed
+// by the reader of the await (`caught`), outside it, where it reads its sources as any expression does
+const $settle = (f: () => unknown, match: (err: unknown) => boolean) => { let p: unknown; try { p = f(); } catch (err) { if (err instanceof NotReadyError || !match(err)) throw err; return { __rxCaught: err }; } return p && typeof (p as Promise<unknown>).then === "function" ? (p as Promise<unknown>).then(v => v, err => { if (match(err)) return { __rxCaught: err }; throw err; }) : p; };
+const $caught = (v: unknown, alt: (err: unknown) => unknown) => v !== null && typeof v === "object" && "__rxCaught" in (v as object) ? alt((v as { __rxCaught: unknown }).__rxCaught) : v;
+/** RG-8: the test renderer's portal, of the app it is written in (its `body`). */
+const $Portal = (props: { children: unknown }) => { const app = appHere(); if (!app) throw new Error("RG-8: a portal written where no app is mounted"); return app.portal(props); };
+/** CSS-2: a dynamic class with the view's scope class after it. */
+const $scopedClass = (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`;
+/** R-11a: an attribute that reads ahead (`pending? x`, `latest x`, or a name computed from one) is a reader of its own:
+ *  Solid's JSX compiler computes one template's changing attributes in one render effect, and a pass that probes reads
+ *  ahead whole, so its neighbours would read ahead with it. `own` is the element's `ref`: one render effect per such
+ *  attribute (and the author's own `ref`, called first). `served` stands where the attribute was written: the server
+ *  writes its value into the page, the browser leaves it to `own`. */
+const $own = (userRef: unknown, ...attrs: [string, () => unknown][]) => ownAttrs(userRef, attrs, (_name, f, set) => (R as any).effect(f, set), (el, name, v, prev) => (R as any).setProp(el, name, v, prev));
+const $served = (_f: () => unknown): unknown => undefined;
+/** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */
+const $clientQuestion = (o?: { loadingValue?: unknown }) => ({ ...(o ?? {}), ssrSource: "client" });
+/** 12 SF-2: a server fn as the client calls it — every call a flight. Asked in reactive scope it is a question, one
+ *  flight per arguments, as a JS import's; in imperative scope each call is a new request. \`fn\` is the module-level
+ *  \`"use server"\` function (SF-7a): the body in place, or — once Solid's \`transformDirectives\` has made it a reference
+ *  — a request to the server. */
+function $serverRef(app: App, name: string, fn: (...a: unknown[]) => Promise<unknown>) {
+  return (...args: unknown[]) => {
+    const key = `${name}:${args.map(fmt).join(",")}`;
+    const question = !!getObserver();
+    if (question && app.flights.has(key)) return asked(app, key, app.flights.get(key)!);
+    const fl = question ? flight(app, key) : new Flight(`${key}#${app.serverSeq++}`);
+    // the app a body run in place belongs to: it reads it once, at its start, while this call is on the stack (12 SF-7a)
+    const g0 = globalThis as { __rx_app?: unknown }; const was = g0.__rx_app;
+    let p: Promise<unknown>; g0.__rx_app = app; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { g0.__rx_app = was; }
+    p.then(v => fl.resolve(v), e => fl.reject(e));
+    return question ? asked(app, key, fl) : fl;
+  };
+}
+/** 12 SF-1d (2026-11-29): a wrapped server fn is the function its wrapper answered (rt-web.ts). The call only says which
+ *  app a body run in place belongs to. */
+function $serverWrap(app: App, _name: string, fn: (...a: unknown[]) => unknown) {
+  return new Proxy(fn, { apply: (t, self, args) => { const g0 = globalThis as { __rx_app?: unknown }; const was = g0.__rx_app; g0.__rx_app = app; try { return Reflect.apply(t, self, args); } finally { g0.__rx_app = was; } } });
+}
+/** SF-6: a server fn's body (a generator, as an action's), driven by promises — not by an action: it is no change of
+ *  the client's — behind a wire that copies arguments and result and lets only declared failures through. */
+function $serverCall(_app: App, name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const fail = (msg: string): never => { throw new Error(`WIRE_VALUE: ${name}: ${msg}`); };
+    let g: Generator<unknown, unknown, unknown>;
+    try { g = gen(...args.map((a, i) => wireCopy(a, `argument ${i + 1}`, fail))); } catch (e) { reject(e); return; }
+    const step = (input: unknown, thrown: boolean) => {
+      const was = currentEq; currentEq = null; let r: IteratorResult<unknown, unknown>;   // the body's flights are not the asking equation's
+      try { r = untrack(() => thrown ? g.throw(input) : g.next(input)); } catch (e) { reject(wireFailure(e)); return; } finally { currentEq = was; }
+      if (r.done) { try { resolve(wireCopy(r.value, "its result", fail)); } catch (e) { reject(e); } return; }
+      Promise.resolve(r.value).then(v => step(v, false), e => step(e, true));
+    };
+    step(undefined, false);
+  });
+}
+function $hoisted(app: App, name: string, get: Acc) { let l = app.hoistedBy.get(name); if (!l) app.hoistedBy.set(name, (l = [])); l.push(get); }
+const $until = (p: () => unknown) => until(p);                                   // AC-6
+const $onSettled = (f: () => void) => onSettled(f);                             // EF-7
+const $onFlush = (f: () => void) => onFlush(f);                                 // EF-8
+function $refresh(app: App, name: string, get: Acc) { resetOf.get(get)?.(); const key = app.lastKey.get(name); if (key) app.flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); }
+const $affects = (get: Acc) => affects((storeAccs.has(get) ? get() : boxOf.get(get) ?? get) as any);   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
+const $preOr = (v: unknown, init: () => unknown) => { if (reasking.n) throw PRE_ASKED; return v === undefined ? init() : v; };   // (MO-15d: an equation that reads its own previous value is not asked again)
+
+// ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
+function $module(app: App, key: unknown, factory: (app: unknown) => Record<string, unknown>) { let m = app.modules.get(key); if (!m) { compiledAs(typeof key === "function" ? key : factory); m = factory(app); app.modules.set(key, m); } return m; }
+// ---- context (RG-7) ----
+const $owner = () => getOwner();
+/** `context x: T = d` (RG-7): the declaration is the identity (a sentinel default: absence is ours to decide); `d` is
+ *  evaluated once, owned where it is declared — created now, so it takes its id there on both sides (SV-3). */
+function $context(name: string, dflt: (() => unknown) | null): Ctx { return { name, ctx: createContext<Entry | undefined>(NO_PROVISION, name), dflt, owner: getOwner(), dv: dflt ? { get: createMemo(dflt as any, { lazy: true } as any) as Acc } : null }; }   // lazy: a default is read where a part asks for it, so it may name what the module declares after the context (as the oracle and the interpreter have it)
+function $provide(c: Ctx, e: Entry) { setContext(c.ctx, e); }
+function $use(c: Ctx, owner: ReturnType<typeof getOwner>): Entry {
+  let e = getContext(c.ctx, owner ?? undefined);
+  if (e && e !== NO_PROVISION) return e;
+  if (c.dv) return c.dv;
+  throw new Error(`RG-7b: no provision for ${c.name}`);
+}
+/** RG-7b: what is above a block for a context it is about to provide (`provide c = … use c …` reads it): asked
+ *  before the provision is there; a context nothing provides above, with no default, fails where it is read. */
+function $above(c: Ctx, owner: ReturnType<typeof getOwner>): () => unknown {
+  let e: Entry; try { e = $use(c, owner); } catch (err) { return () => { throw err; }; }
+  return () => e.get ? e.get() : e.value;
+}
+function $useGet(c: Ctx, owner: ReturnType<typeof getOwner>) { const e = $use(c, owner); return e.get ? e.get() : e.value; }
+/** E-9b: a call of a fn that names values read in several places, or in a closure: each is evaluated when it is read, and
+ *  once for the call and the observer that reads it. `apart`, and every read when the call is over, evaluates it again. */
+function $names(of: ((get: (i: number) => unknown, apart: (i: number) => unknown) => unknown)[], result: (get: (i: number) => unknown, apart: (i: number) => unknown) => unknown): unknown {
+  let live = true; const at: unknown[] = [], vals: unknown[] = [];
+  const apart = (i: number): unknown => of[i](apart, apart);
+  const get = (i: number): unknown => {
+    const o = getObserver(); if (live && i in vals && at[i] === o) return vals[i];
+    const v = of[i](get, apart); if (live) { at[i] = o; vals[i] = v; } return v;
+  };
+  try { return result(get, apart); } finally { live = false; }
+}
+function $inst<T>(f: () => T): T { return (getOwner() ? runWithOwner(createOwner(), () => untrack(f)) : untrack(f)) as T; }   // (MO-10a, RG-6a: as rt-web.ts) with no owner above there is none to make one under: what needs one (`provide`) says so, as where two copies of Solid are loaded (CP-4a)
+
+// ---- reads ----
+/** An imperative read sees σ (H-10): a pending value is a value; a snapshot of an error throws it (R-f-7). */
+function $snapshot(get: Acc) { return untrack(get); }   // H-10: the committed value; R-8a: of a value that has never had one it throws, as `latest` does (R-12; Solid F-9: nothing to serve) — it handed Solid's pending mark on, and `got := x + "!"` wrote `#pending!`
+// ---- failures (R-f) ----
+const $errorClass = (_app: App, name: string, params: string[], message: (...args: unknown[]) => unknown, _id?: string) => errorClass(name, params, message);
+/** R-f-4 over a tail await: the boundary an equation is read through; `truth`, the inner memo that asks — what `refresh` re-asks (AC-4) */
+const $catchMemo = (f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, truth?: Acc) => { const acc = catchAcc(f, match, alt) as Acc; if (truth) truthOf.set(acc, truth); return acc; };
+/** 14 DEV-1c: a development build's source, created under its key and shape; the scenario runtime carries nothing: the call alone. */
+const $key = <T,>(_app: App, _k: string, _shape: string, f: () => T): T => f();
+const $site = <C,>(_k: string, c: C): C => c, $row = (_item: unknown): void => {};   // 14 DEV-8a, b: the component; nothing
+const $throw = (e: unknown): never => { throw e; };
+const $latest = (f: () => unknown) => latest(() => latestWhole(f()));
+const $isPending = (f: () => unknown) => isPending(() => readWhole(f()));
+
+// ---- views: compiled JSX (compile/jsx.ts) calls the renderer; these are the two helpers it calls on __rt ----
+/** `{e}`: a view is inserted as it is; any other value is formatted (the frame's text). */
+const $show = (v: unknown) => v == null || typeof v === "boolean" ? undefined : isView(v) ? v : fmt(v);   // JSX's: `undefined`, `null` and a boolean show nothing (2026-11-29)
+/** RG-4c: a view a component was given, shown with what it knows. `plain`: plain content is taken as well, shown as it is, and a function of no parameter is a thunk, as JSX has it. */
+function $view(c: unknown, f: (view: unknown) => unknown, plain?: boolean) { return typeof c === "function" && (!plain || c.length) ? f(c) : $kids(c); }
+/** RG-4c: whether a view was given, asked without making it (rt-web.ts). */
+function $ask<T>(f: () => T): T { const was = ASK.on; ASK.on = { owner: getOwner() }; try { return f(); } finally { ASK.on = was; } }
+/** `{props.part}` of a prop declared `View`: one that was not given shows nothing. */
+const $opt = (v: unknown) => v === undefined ? v : isView(v) ? v : fmt(v);
+/** `{props.children}`: a component's children — a view, a list of views and strings (what JSX and a JS library pass), or a value to show. */
+const $kids = (v: unknown) => v == null || typeof v === "boolean" || Array.isArray(v) || isView(v) ? v : fmt(v);
+/** `errored fallback(e: A | B)`: a failure of another class passes to the boundary above (R-f-4): the fallback throws it,
+ *  and re-decides when the failure changes class. (Until solidjs/solid#4277, 2026-10-26, a boundary that took such a
+ *  rethrow did not recover, DV-7, and the fallback handed the failure to a memo around the boundary to throw instead.) */
+function $TypedErrored(props: { classes: unknown[]; fallback: (err: Acc) => unknown; children: unknown }) {
+  const classes = props.classes;
+  const out = R.createComponent(Errored as any, {
+    fallback: (err: Acc) => {
+      const ok = createMemo(() => isA(err(), classes)); if (!ok()) throw err(); return props.fallback(err);
+    },
+    get children() { return props.children; },
+  });
+  return out;
+}
+export {
+  $jsError as jsError, $api as api, $prim as prim, $reg as reg, $jsClass as jsClass, $lookup as lookup, $dget as dget, $dset as dset,
+  $source as source, $question as question, $memo as memo, $lazy as lazy, $copy as copy, lentCall as lent, $word as word, lentNew, lentOn, lendFn, lendEach,
+  $deferred as deferred, $keyed as keyed, $draft as draft, $pre as pre, kept, $firstPaint as firstPaint, $effect as effect, $action as action, $inferred as inferred,
+  $now as now, $awaited as awaited, over, $settle as settle, $caught as caught, $Portal as Portal, $scopedClass as scopedClass, $own as own, $served as served,
+  $clientQuestion as clientQuestion, $serverRef as serverRef, $serverWrap as serverWrap, $serverCall as serverCall, $hoisted as hoisted, $until as until,
+  $onSettled as onSettled, $onFlush as onFlush, $refresh as refresh, $affects as affects, $preOr as preOr, $result as result, $parts as parts, $module as module,
+  $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
+  $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, $site as site, $row as row, $throw as throw,
+  storeEq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, slot, $opt as opt, $kids as kids,
+  $TypedErrored as TypedErrored,
+};
 
 /** A path write `x.a.b := v` as a store setter's mutation. */
 // W-6: a path target applies an updater to the path's value (`xs[i].title := t => `${t}!``), as a root write and a guess do

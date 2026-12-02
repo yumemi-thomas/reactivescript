@@ -13,7 +13,9 @@
 // With --whole-program (E-5a): every program is checked as the whole program, on both sides.
 // With --text, over the same programs with characters of several bytes in them, and broken ones (below).
 // Usage: node --experimental-strip-types ref/crate.ts [--lower|--project|--spa|--whole-program] [--text] [filter]     (builds compiler/ with cargo first; VERBOSE=1 lists each;
-//        DUMP=dir writes the first differing module of a failure, both sides, to dir/{ref,crate}.<target>.js)
+//        DUMP=dir writes the first differing module of a failure, both sides, to dir/{ref,crate}.<target>.js;
+//        LOWER_OUT=file appends every module the crate printed, normalized, a JSON line each: two trees' outputs compared;
+//        LOWER_OUT_RAW=file the same of ref/compile/emit.ts's modules before Solid's compiler)
 import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, existsSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -176,6 +178,7 @@ async function lower(): Promise<number> {
       else {
         const extra = (r.extra ?? []).map(s => { try { return parseStmts(s); } catch { return []; } });
         let c; try { c = compileModules(set, { extraStmts: extra, ...(devMode ? { dev: "" } : {}) }); } catch (e) { if (!(e instanceof CompileError)) throw e; c = null; want = { compileError: (e as Error).message }; }
+        if (c && process.env.LOWER_OUT_RAW) { const { appendFileSync } = await import("node:fs"); for (const [name, code] of c.files) appendFileSync(process.env.LOWER_OUT_RAW, JSON.stringify({ id: r.id, name, code }) + "\n"); }   // ref's own text, before Solid's compiler
         if (c) {
           const files: Record<string, Record<string, string>> = {};
           for (const [k, target] of [["universal", "universal"], ["dom", "dom"], ["ssr", "ssr"]] as const) {
@@ -196,6 +199,7 @@ async function lower(): Promise<number> {
           const a = want.files[name]?.[k], b = have.files[name]?.[k];
           if (typeof b !== "string") { d = `${name} ${k}: crate ${JSON.stringify(b)}`; break; }
           const [x, y] = [norm(a), norm(b)];
+          if (process.env.LOWER_OUT) { const { appendFileSync } = await import("node:fs"); appendFileSync(process.env.LOWER_OUT, JSON.stringify({ id: r.id, name, k, code: y }) + "\n"); }   // every module as the crate printed it (normalized), to compare two trees
           if (x !== y && process.env.DUMP) { const { writeFileSync } = await import("node:fs"); writeFileSync(`${process.env.DUMP}/ref.${k}.js`, x); writeFileSync(`${process.env.DUMP}/crate.${k}.js`, y); }
           if (x !== y) { const xl = x.split("\n"), yl = y.split("\n"); const i = xl.findIndex((l, j) => l !== yl[j]); d = `${name} ${k} line ${i + 1}:\n    ref:   ${xl[i]}\n    crate: ${yl[i]}`; break; }
         }

@@ -1,7 +1,7 @@
 # @reactivescript/runtime
 
-ReactiveScript's runtime (spec/11 CP-4a): `createApp` and the `__rt` helpers
-that compiled `.rx` calls, over Solid. Each helper is a Solid primitive, a
+ReactiveScript's runtime (spec/11 CP-4a): `createApp` and the helpers
+that compiled `.rx` imports by name (CP-4b), over Solid. Each helper is a Solid primitive, a
 composition of them, or plain JavaScript. It adds no reactive behaviour of
 its own; the plain JavaScript is where a rule of the language is kept by
 construction: `copy` (a value read out of a library's draft, spec/09

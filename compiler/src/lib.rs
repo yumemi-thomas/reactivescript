@@ -22,6 +22,7 @@ pub mod js;
 pub mod keys;
 pub mod json;
 pub mod lex;
+pub mod link;
 pub mod mapper;
 pub mod model;
 pub mod modules;

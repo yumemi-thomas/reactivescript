@@ -86,11 +86,11 @@ fn a_lowered_module_maps_each_statement_and_name_to_its_line_and_column() {
     };
     assert_eq!(at("w$n.set("), rx("n := v"), "the action's first write");
     assert_eq!(at("w$log.set("), rx("log := xs"), "its second write, on its own line");
-    assert_eq!(at("__rt.lent(v$fmt"), rx("fmt(n)"), "a call in it, at its column"); // MO-10i: a source given to JS is lent (the call is the runtime's)
+    assert_eq!(at("rt$lent(v$fmt"), rx("fmt(n)"), "a call in it, at its column"); // MO-10i: a source given to JS is lent (the call is the runtime's)
     assert_eq!(at("v$n(),"), rx("n,\n"), "a record's later line, at the name");
     assert_eq!(at("v$log().length"), rx("log.length"), "the next line, at the name");
     assert_eq!(at("v$v + 1"), rx("v + 1"), "an operand");
-    assert_eq!(at("const v$fmt = __rt.word(w$fmt").0, 1, "the import's binding, on the import's line (MO-15a: its row says `pure`, so it is bound through `__rt.word`)");
+    assert_eq!(at("const v$fmt = rt$word(__app, w$fmt").0, 1, "the import's binding, on the import's line (MO-15a: its row says `pure`, so it is bound through `rt$word`)");
 }
 
 /// spec/99 *Where a diagnostic is*: every code the scenarios give, on one program each (`ref/anchors/cases.json`, which

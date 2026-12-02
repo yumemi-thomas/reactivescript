@@ -17,6 +17,7 @@
 // env: RXC (default compiler/target/$RX_PROFILE/rxc), RX_JOBS (processes per lane), MUT_TIMEOUT (ms per mutant and lane,
 // 15000), MUT_WORKER (another worker.ts: a planted copy, for a positive control).
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, rmSync, existsSync, readdirSync, cpSync } from "node:fs";
+import { runtimeAt } from "../compile/runtime-at.mjs";
 import { execFileSync, spawn, fork } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { availableParallelism, tmpdir } from "node:os";
@@ -236,7 +237,7 @@ for (const m of lowerItems) {
     if (!d && ref.get(m.id).rxOnly) {
       for (const t of ["universal", "dom", "ssr"]) {
         const dir = join(outDir, "run", t, m.id.replace(/[:/]/g, "_")); mkdirSync(dir, { recursive: true });
-        for (const [name, ts] of Object.entries(have.files)) writeFileSync(join(dir, name), ts[t]);
+        for (const [name, ts] of Object.entries(have.files)) writeFileSync(join(dir, name), runtimeAt(ts[t], t));
         runs[t].push({ id: m.id, path: m.path, entry: join(dir, have.entry) });
       }
     }

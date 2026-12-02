@@ -25,12 +25,15 @@ import { Runtime } from "../src/runtime.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "../compile/emit.ts";
 import { build, devClient, type Built } from "../compile/lowered.ts";
 import { createApp, generateHydrationScript } from "../compile/rt-server.ts";
+import * as RT from "../compile/rt-server.ts";   // a handler row's or a landed value's `__rt` (emit.ts compileDynamic)
 import { transformDirectives } from "@solidjs/compiler";
 import { handleServerFunctionRequest } from "@solidjs/web/server-functions";
 
 /** 12 SF-7a: Solid's \`"use server"\` pass over a lowered module — "server" keeps and registers each server function,
  *  "client" replaces it with a reference that calls the server. The same filename on both sides, so the ids agree. */
-const directives = (code: string, filename: string, mode: "server" | "client") => { if (!code.includes('"use server"')) return code; const r = transformDirectives(code, { filename, root: "/", mode }); return r.valid ? r.code : code; };
+/** A compiled module as this runner writes it: its runtime is the side's (11 CP-4b: `@reactivescript/runtime`, by name, is
+ *  rt-server.ts on the server and rt-web.ts in the browser), its server fns lowered by Solid's pass. */
+const directives = (code0: string, filename: string, mode: "server" | "client") => { const code = code0.replaceAll('"@reactivescript/runtime"', JSON.stringify(fileURLToPath(new URL(mode === "server" ? "../compile/rt-server.ts" : "../compile/rt-web.ts", import.meta.url)))); if (!code.includes('"use server"')) return code; const r = transformDirectives(code, { filename, root: "/", mode }); return r.valid ? r.code : code; };
 /** The requests a server function call made after hydration: each runs in an app of its own (SV-4), whose flights the
  *  runner lands like the page's. */
 const rpcApps: ReturnType<typeof createApp>[] = [];
@@ -158,7 +161,7 @@ async function serve(sc: Scenario, src: string, rows: Row[], title: string, line
     const f = key === undefined ? undefined : app.flights.get(key);
     if (!f) { if (ended) break; lines.push(`  ✗ ${title} instant ${r.instant}: the server has no flight for ${m[2]}`); return false; }
     const v = parseStmts(m[3])[0];
-    const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.B) : undefined;
+    const value = v.k === "expr" ? new Function("__rt", "__app", "__B", `return ${compileDynamicExpr(v.e)};`)(RT, app, app.B) : undefined;
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     await wait(60);
     got.push(norm(await textOf()));
@@ -175,8 +178,8 @@ async function bundle(dir: string, views: Map<string, string>, entry: string) {
   for (const [name, js] of views) writeFileSync(cdir + name, directives(js, dir + name, "client"));   // the server's filename: the same ids
   // 14 DEV-4b: RX_DEV=1, the development build hydrates under the dev server's hot boundary (no hydration id of its own)
   writeFileSync(cdir + "client-entry.mjs", devClient
-    ? `import dev from "./${entry}";\nimport { createApp, flush, hot } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst main = hot(dev, { data: {}, invalidate() {} });\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main };\n`
-    : `import main from "./${entry}";\nimport { createApp, flush } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main };\n`);
+    ? `import dev from "./${entry}";\nimport { createApp, flush, hot } from ${JSON.stringify(rtWeb)};\nimport * as rt from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst main = hot(dev, { data: {}, invalidate() {} });\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main, rt };\n`
+    : `import main from "./${entry}";\nimport { createApp, flush } from ${JSON.stringify(rtWeb)};\nimport * as rt from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst app = createApp({ root: document.getElementById("app"), conformance: true });\nwindow.__client = { app, flush, sharedConfig, main, rt };\n`);
   // the dev builds: Solid reports a hydration key miss, a tag mismatch and unclaimed server nodes on the console
   // (no tsconfig is read: next's `paths` map solid-js to its source)
   return bundler.bundle(fileURLToPath(new URL("..", import.meta.url)), { entry: cdir + "client-entry.mjs", dir: cdir, conditions: ["browser", "development"] });
@@ -240,7 +243,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     if (!server) {   // a flight the client asked (after hydration, a new question is the client's)
       const done = await page.evaluate(([kind, name, key, js]: string[]) => {
         const c = (window as any).__client; const k = key || c.app.lastKey.get(name); const f = k && c.app.flights.get(k); if (!f) return false;
-        const value = new Function("__rt", "__B", `return ${js};`)(c.app, c.app.B);
+        const value = new Function("__rt", "__app", "__B", `return ${js};`)(c.rt, c.app, c.app.B);
         if (kind === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
         return true;
       }, [m[1], m[2], named ?? "", js]);
@@ -255,7 +258,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     if (!owner && !server && hasRpc && key !== undefined) for (const end = Date.now() + 2000; !owner && Date.now() < end;) { await wait(15); owner = ownerOf(); }
     const f = owner?.flights.get(key!);
     if (!f) return false;
-    const value = new Function("__rt", "__B", `return ${js};`)(owner, owner!.B);
+    const value = new Function("__rt", "__app", "__B", `return ${js};`)(RT, owner, owner!.B);
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     return true;
   };
@@ -306,7 +309,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
       await wait(60); continue;
     }
     try {
-      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__B", b)(c.app, c.app.B); c.flush(); }, body); }
+      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__app", "__B", b)(c.rt, c.app, c.app.B); c.flush(); }, body); }
       else if (/^(resolve|reject)\s/.test(r.action)) { if (!(await land(r, false))) { const k = known(r); if (k) { lines.push(`  ${k.ruled ? "✓" : "≠"} ${t.title} [${label}] instant ${r.instant}: the question was never asked on the client  — ${k.ruled ? "SV-3b hydration window" : "recorded (hydrated)"}`); break; } ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: no flight on either side for ${r.action}`); break; } }
       else { lines.push(`  ~ ${t.title} [${label}] instant ${r.instant}: ${r.action} not driven in the browser`); break; }
     } catch (e) { ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: ${(e as Error).message.split("\n")[0]}`); break; }

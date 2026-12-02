@@ -8,6 +8,7 @@
 // The value is caught where the program hands it to `str` (`w = str(v)`): the runtime's `__B.str`, or the interpreter's,
 // is replaced by a function that keeps what it is given — the equation's own value, before any formatting.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { runtimeAt } from "../compile/runtime-at.mjs";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { enc } from "./encode.mjs";
@@ -44,7 +45,7 @@ if (lane === "ref") {
     try {
       const out = compileModules(set); const files = lowerViews(out.files, "universal");
       const dir = `${outDir}/ref/${c.id}/`; mkdirSync(dir, { recursive: true });
-      for (const [name, js] of files) writeFileSync(dir + name, js);
+      for (const [name, js] of files) writeFileSync(dir + name, runtimeAt(js, "universal"));
       const app = createApp(); const seen: unknown[] = []; (app.B as any).str = (x: unknown) => { seen.push(x); return "ok"; };
       const main = (await import(pathToFileURL(dir + out.entry).href)).default;
       const dispose = app.mount(main(app)); flush(); await tick(); flush();

@@ -640,7 +640,7 @@ for (const p of picked) {
 const lendPicked = filter ? lendProgs.filter(p => p.id.includes(filter)) : lendProgs;
 if (lendPicked.length) {
   const { compileModules } = await import("./compile/emit.ts");
-  const kindsIn = (code: string): string => (/__rt\.lent\(\s*[\w$]*\$send,\s*"send",\s*"([sedl-]*)"/.exec(code)?.[1]?.[0] ?? "-") + (/"ch\.post",\s*"([sedl-]*)"/.exec(code)?.[1]?.[0] ?? "-");
+  const kindsIn = (code: string): string => (/rt\$lent\(\s*[\w$]*\$send,\s*"send",\s*"([sedl-]*)"/.exec(code)?.[1]?.[0] ?? "-") + (/"ch\.post",\s*"([sedl-]*)"/.exec(code)?.[1]?.[0] ?? "-");
   let lowered: Map<string, string> | undefined;
   if (!refOnly) {
     const rxc = join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
@@ -672,7 +672,7 @@ if (calleePicked.length) {
   // took a lend written just before the child's code for it, 2026-12-02; a method of a value that may be the state's,
   // `lentOn(…, "v", …)` — in every
   // program; a list's `forEach` given a local — is G's, which the runtime gives as it is to a list: not counted)
-  const lendsIn = (code: string): string => [...code.matchAll(/__rt\.(lendFn|lendEach|lent|lentOn)\(/g)].filter(m => !code.slice(m.index, m.index! + 80).includes('"props.onSave"') && !(m[1] === "lentOn" && /^__rt\.lentOn\([^,]*, "[^"]*", "\??v"/.test(code.slice(m.index, m.index! + 200)))).map(m => m[1]).join(",") || "-";
+  const lendsIn = (code: string): string => [...code.matchAll(/rt\$(lendFn|lendEach|lent|lentOn)\(/g)].filter(m => !code.slice(m.index, m.index! + 80).includes('"props.onSave"') && !(m[1] === "lentOn" && /^rt\$lentOn\([^,]*, "[^"]*", "\??v"/.test(code.slice(m.index, m.index! + 200)))).map(m => m[1]).join(",") || "-";
   let lowered: Map<string, string> | undefined;
   if (!refOnly) {
     const rxc = join(root, `compiler/target/${process.env.RX_PROFILE ?? "release"}/rxc`);
