@@ -140,7 +140,11 @@ effect (count) { log($0) }   // runs after `count` changes; `$0` is its value (a
 - A write is `x := v`, `x.field := v`, `xs[i].done := v`, or functional `x := old => …` (applied to the slot as it
   stands at the write).
 - `let`/`const` (destructuring too: `let { a, b } = pair` takes snapshots), `if`, `try`/`catch`/`finally`, `return`
-  and `throw` work as in TypeScript (no `while`).
+  and `throw` work as in TypeScript. There is no `while` (a step repeated until a condition holds is a fn that calls
+  itself, `fn step(n: number): number => n < 3 ? step(n + 1) : n`, written once, `n := step(n)`), no `async` before an
+  arrow (a closure that awaits is one already: `onClick={() => { let r = await f() … }}`), and no `onCleanup` (an
+  effect's cleanup is what its block returns, `return () => clearInterval(t)`). A fn's parameter may be destructured,
+  as a component's props are: `fn len({ x, y }: P) => …`.
 - The loop is `for (const x of xs) { … }`, with one difference from JavaScript: **it visits what `xs` held when the
   loop started**. JavaScript's `for … of` reads the list as it goes, so a turn that pushes to the list it loops over
   is handed what it pushed; here the turns never see what the loop itself added or removed (a run does not see what
@@ -156,8 +160,13 @@ effect (count) { log($0) }   // runs after `count` changes; `$0` is its value (a
 - Of JavaScript's globals, `Math`, `Number`, `String`, `Boolean`, `JSON`, `Array.isArray`/`from`/`of`, `Object.keys` and
   its other reading statics, `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `Date` and `console` are in scope (10 SV-7a);
   the clock (`Date.now()`, `new Date()`), `Math.random()` and `console` only in imperative code. `log(…)` prints in a
-  development build. Anything else from JS (`document`, `window`, `setTimeout`) comes in through an import from a `.js`
-  module.
+  development build. The platform's own objects and calls come in by their own names from `@reactivescript/std/platform`
+  (`import { window, fetch, URL } from "@reactivescript/std/platform"`: `UNBOUND` prints the line): `window`,
+  `document`, `location`, `history`, `navigator`, `localStorage` and `sessionStorage` are the browser's, read in a handler,
+  an action or an effect's apply block (never in a view or an equation: nothing would read them again, and the server has
+  none); `fetch`, `crypto`, `performance`, `Promise`, `structuredClone` and the classes `URL`, `URLSearchParams`, `Map`,
+  `Set`, `FormData`, `Headers` are io, so made and called there too; `encodeURIComponent` and its kin only compute.
+  Anything else from JS comes in through an import from a `.js` module.
 - Reading a source gives its value at the start of the run: after `x := v`, `x` still reads the old value. Keep the
   new value in a local (`let n = count + 1; count := n`).
 - `await` is a statement: `await save(x)` or `let r = await load(x)`. A handler that writes and awaits is an action,

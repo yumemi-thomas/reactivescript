@@ -171,6 +171,38 @@ for (const [i, [what, files, change, setup]] of gated.entries()) {
   check("under allowJs a .js file is one of the program's: added, it is checked (TS2322)", start && /TS2322/.test(start.message), start ?? "it did not fail");
 }
 
+// 2026-12-02 (round D1): the dev server runs the same check. A refusal only TypeScript's types make — K-2, a function
+// written into a source as a value (`cancel := s`, W-6's TS2345) — failed `vite build` and reached the browser under
+// `vite`. Now a module the dev server compiles fails the same way (Vite's overlay shows it), until the program is fixed;
+// a dependency's own compile (an edit of it) is checked again; and a project with no tsconfig.json fails nothing there.
+{
+  delete process.env.RX_TYPECHECK; delete process.env.NODE_ENV;
+  const devCtx = (file, moduleId = file) => ({ id: file, moduleId, root: ws, solid: { generate: "dom", hydratable: false, dev: true }, addWatchFile() {} });
+  const devCompile = (fe, file, moduleId) => { try { const r = fe.compile("", devCtx(file, moduleId)); return r && typeof r.then === "function" ? r.then(() => null, e => e) : null; } catch (e) { return e; } };
+  const stop = { "stop.js": "export const makeStop = () => () => {};\n", "stop.d.rx": "export fn makeStop(): () => void\n" };
+  const k2 = 'import { makeStop } from "./stop.js"\nimport { Pane } from "./pane.rx"\nexport default component App() {\n  source cancel: () => void := () => {}\n  <div><button onClick={() => { let s = makeStop(); cancel := s }}>x</button><Pane /></div>\n}\n';
+  const pane = 'export component Pane() {\n  source n := 0\n  <p>{n}</p>\n}\n';
+  const d = project("dev", { "tsconfig.json": tsconfig(["*.rx", "*.ts"]), "main.rx": k2, "pane.rx": pane, ...stop });
+  const fe = rx();
+  const e1 = await devCompile(fe, path.join(d, "main.rx"));
+  check("under the dev server, K-2 (a function written into a source as a value) fails the module, as the build does (rx-tsc's TS2345)", e1 && /type errors \(rx-tsc\)/.test(e1.message) && /TS2345/.test(e1.message), e1 ?? "it compiled");
+  writeFileSync(path.join(d, "main.rx"), k2.replace("cancel := s", "cancel := () => s"));
+  const e2 = await devCompile(fe, path.join(d, "main.rx"));
+  check("…written as W-6 says (`cancel := () => s`), it compiles: the check ran again on the edit", e2 === null, e2);
+  writeFileSync(path.join(d, "pane.rx"), pane.replace("source n := 0", 'source n: number := "zero"'));
+  const e3 = await devCompile(fe, path.join(d, "pane.rx"), path.join(d, "pane.rx") + "?rx-dep");
+  check("a dependency the dev server compiles after an edit is checked again, and fails with the program's error (pane.rx's TS2345)", e3 && /pane\.rx\(2,23\): error TS2345/.test(e3.message), e3 ?? "it compiled");
+  const n = project("dev-none", { "main.rx": app });
+  const warn = console.warn; let said = 0; console.warn = (...a) => { if (/types not checked by the dev server/.test(a.join(" "))) said++; };
+  const e4 = await devCompile(rx(), path.join(n, "main.rx")); const e5 = await devCompile(rx(), path.join(n, "main.rx"));
+  console.warn = warn;
+  check("a project with no tsconfig.json compiles under the dev server, and says once that it is not checked", e4 === null && e5 === null && said === 2, [e4, e5, said]);
+  writeFileSync(path.join(d, "pane.rx"), pane); writeFileSync(path.join(d, "main.rx"), k2);
+  process.env.RX_TYPECHECK = "0";
+  const e6 = await devCompile(rx(), path.join(d, "main.rx"));
+  check("RX_TYPECHECK=0 turns the dev server's check off (K-2 compiles there, as before this round)", e6 === null, e6);
+}
+
 rmSync(ws, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

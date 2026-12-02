@@ -143,6 +143,17 @@ rule the checker can state precisely.
   code, or a `client` row reaching a server body, is the error at the call
   that crossed.
 
+- **SF-5d (A `client` value) — 2026-12-02 (round D1).** `export client const
+  window: Window` declares a value only the browser has (10 SV-7f: std's
+  `window`, `document`, `location`, …). What it holds changes without telling
+  anything, and the server has none, so every read of it is io: in a handler,
+  an action or an effect's apply block it is unremarkable; in reactive scope it
+  is `IO_IN_REACTIVE` (a view or an equation would keep a value nothing asks
+  again, and a source's first value is read where the component is made, on
+  the server too), in a fn's body `IO_IN_FN`, in a server fn's `CLIENT_IN_SERVER`
+  (SF-5c). Its methods with no row are a method of an io read. `server const` is
+  refused by the declaration parser. Executable: S-module-57.
+
 ## SF-6 — What crosses the wire
 
 - **SF-6a (Arguments and result).** A server function's arguments and its

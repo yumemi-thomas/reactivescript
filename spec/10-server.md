@@ -618,6 +618,26 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
 What remains possible is an assertion that lies — `pure`, a `.d.rx` —
 and `HYDRATION_MISMATCH` then names which one.
 
+- **SV-7f (The platform, from std) — 2026-12-02 (round D1).** What SV-7a
+  leaves out of the table — the page's own objects, the network, the
+  platform's other classes — is `@reactivescript/std/platform`'s, exported by
+  its own name so that a handler's line stays as it is written: `window`,
+  `document`, `navigator`, `location`, `history`, `localStorage`,
+  `sessionStorage` (`export client const`, a value only the browser has, 12
+  SF-5d), `alert`, `confirm`, `prompt` (`client fn`), `fetch`,
+  `structuredClone`, `crypto` (with `randomUUID`, `getRandomValues`),
+  `performance` (its methods), `Promise` (its statics) — io, no word —,
+  `encodeURIComponent`, `decodeURIComponent`, `encodeURI`, `decodeURI` (`pure`,
+  read from the code by `rx-declare`, run by `rx-verify`), and the classes `URL`,
+  `URLSearchParams`, `Map`, `Set`, `FormData`, `Headers` (`export class`, io: made
+  in a handler, an action or an effect). `UNBOUND` for each of these names
+  prints its import (`names.ts` `STD_PLATFORM`, the crate's
+  `names::std_platform`); one `new X(…)` says it once. Measured on
+  rx-remaining's 30 one-line handlers: 19 `UNBOUND` before, 0 after, all 30
+  accepted with the printed import (two after the language's own fixes for
+  what they do: an `await` inside an expression, a handler's failure), and run
+  in both builds and on the server (`compiler/test/platform.mjs`).
+
 ## Out of scope: the page changed by something else
 
 - **SV-OUT (ruled 2026-10-24).** A served page that something outside the

@@ -138,7 +138,12 @@ A component is a function from a props value to a region whose tail is a view.
   made where it is read, as `props.children` is (RG-4c, S-context-3). Named parameters are not a separate
   form; destructuring covers the signature use. `component C()` declares no
   props: `props` is not a name in its body, and reading it is `UNBOUND`
-  (S-check-1; before 2026-11-14 it read `undefined` silently).
+  (S-check-1; before 2026-11-14 it read `undefined` silently). *A fn's
+  parameter (2026-12-02, rx-remaining's B2-1):* `fn len({ x, y }: P) => …` is
+  read the same way — the parameter is bound to a name of its own (`$$n`) and
+  each name of the pattern is an equation of the fn's body over it, so a
+  default, a rename, an array pattern and a rest mean what they mean here; a
+  `ref` parameter stays a name (S-fn-destructure).
 - **RG-4c (Children; proposed 2026-11-25, proposals/26).** `children` is a
   view: a block of the *caller's* names, owned where it is *shown*. Each place
   that shows it has its own, made there and disposed with that place; what it

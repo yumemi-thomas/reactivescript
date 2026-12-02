@@ -21,8 +21,11 @@
 // hosts found): TypeScript's errors on the `.rx` (a route whose path lacks a param its page
 // needs, MO-11h), TY-6's on the `.d.rx`, fail the build. A check that cannot run fails it too (TY-1d): a tsconfig.json
 // with no @reactivescript/language-server to run rx-tsc, or, when RX_TYPECHECK=1 asked for it, no tsconfig.json; a
-// production build with no tsconfig.json only says the types went unchecked. The dev server leaves types to the
-// editor, which runs the same projection. RX_TYPECHECK=0 or 1 overrides either default.
+// production build with no tsconfig.json only says the types went unchecked. The dev server runs the same check (2026-12-02):
+// when a module it compiles belongs to a project whose last check is stale by content, rx-tsc runs again before the
+// module is compiled, and a failed check fails the module, so Vite's overlay shows what the build would refuse — a check
+// it cannot run (no language server, no tsconfig.json) is said once and fails nothing. RX_TYPECHECK=0 or 1 overrides
+// either default.
 //
 // Declarations (09 MO-8l): before a program is read, each package it imports that nothing declares (no `rx-types/` file,
 // none shipped, no `@rx-types` package) gets a draft from its TypeScript types in `node_modules/.rx-types/`, with the
@@ -330,13 +333,19 @@ export default function rx(options = {}) {
   // of that project newer than its last check asks for another. Two entries of one build under two tsconfigs are two
   // checks, each failing its own entries; one passing does not stand for the other.
   const typedProjects = new Map();   // projectKey → { outcome, entry, hosts, inputs, stale }
-  const typed = () => flag !== "0" && (flag === "1" || process.env.NODE_ENV === "production");
+  // (2026-12-02, round D1: the dev server checks too — the refusals only TypeScript's types can make, K-2's W-6 and
+  // F3's REF_GIVEN_ACCESSOR, reached the browser under `vite` — so the editor, rx-tsc and `vite`/`vite build` say the same)
+  const typed = () => flag !== "0" && (flag === "1" || process.env.NODE_ENV === "production" || serving);
+  let saidMissing = false;   // the dev server's note that it cannot check, said once
   function check(file, hosts = []) {
     const r = typecheck(file, { whole: !!options.wholeProgram, hosts });
     const t = r?.missing ? r : r.report;
     // TY-1d: a check that was asked for (RX_TYPECHECK=1), or a TypeScript project's production build, fails when it
     // cannot run; a production build with no tsconfig.json is not a TypeScript project, and only says so
     const where = path.relative(process.cwd(), file);
+    // under the dev server a check that cannot run is said once, and fails nothing (it never did)
+    const devOnly = serving && flag !== "1" && process.env.NODE_ENV !== "production";
+    if (t?.missing && devOnly) { if (!saidMissing) console.warn(`[reactivescript] types not checked by the dev server: ${t.missing === "checker" ? "no @reactivescript/language-server to run rx-tsc with" : `no tsconfig.json above ${where}`} (13 TY-1d)`); saidMissing = true; const st = { outcome: null, entry: file, hosts: hosts.join("\0"), stale: () => false }; typedProjects.set(projectKey(file), st); return st; }
     const outcome = t?.missing === "checker" || (t?.missing === "tsconfig" && flag === "1")
       ? `types not checked: ${t.missing === "checker" ? `no @reactivescript/language-server to run rx-tsc with (install it in the project)` : `no tsconfig.json above ${where}`}; set RX_TYPECHECK=0 to build without checking them (13 TY-1d)`
       : t?.missing ? null : t ? `type errors (rx-tsc):\n${t}` : null;
@@ -474,7 +483,8 @@ export default function rx(options = {}) {
       const picks = moduleId.includes("?") ? new URLSearchParams(moduleId.slice(moduleId.indexOf("?") + 1).replaceAll("?", "&")).getAll(PICK) : [];
       const routeOnly = page && picks.length && picks.every(p => p !== "default" && p !== "$css") ? picks : [];
       let typeOutcome = null;
-      if (typed() && !dep) {
+      // (a dependency's compile under the dev server is an edit of it: it is checked again too)
+      if (typed() && (!dep || serving)) {
         const key = projectKey(file);
         let st = typedProjects.get(key);
         // stale when anything its check read is different now (an .rx module of this build among them), or the hosts it
@@ -494,7 +504,7 @@ export default function rx(options = {}) {
       // `vite build --watch` watches none. It is stamped, so the next compile of the program, whatever starts it, reads
       // the new declaration (MO-8k), and a build's type-check counts it as a change (buildStart)
       for (const p of out.asked ?? []) if (p.endsWith(".d.rx") && existsSync(p)) addWatchFile(path.resolve(p));
-      if (typeOutcome && typed() && !dep) throw new Error(typeOutcome);   // each entry of a build that failed its check fails, until a file changes
+      if (typeOutcome && typed() && (!dep || serving)) throw new Error(typeOutcome);   // each entry of a build that failed its check fails, until a file changes; under the dev server, each module it compiles (Vite's overlay shows it)
       if (out.diagnostics) throw new Error(report(out.diagnostics));
       if (out.error) throw new Error(out.error);
       const m = out.modules[file];

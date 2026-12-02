@@ -606,8 +606,13 @@ with a function it is given is not in your module. Three things say it.
 (`std/time`), `on`, `onWindow`, `onDocument`, `onFrame`, `onIntersect`, `onResize` (`std/browser`), each answering
 what stops it, each callback `handler`. It is not published; use it from a checkout, `npm install <path>/std`, and
 import `@reactivescript/std/time`: both checkers read its rows from the install. (Its `soon` and `onMutation` call back
-in a microtask while their rows say `handler`: a write there of the effect's own input is not refused —
-spec/archive/known-limits-2026-11-29.md, R8.)
+in a microtask, so their rows do not say `handler`: a write there of the effect's own input is part of the run, as
+spec/archive/known-limits-2026-11-29.md, R8, says.) `@reactivescript/std/platform` gives the platform's own objects and
+calls by their own names, so a handler's line stays as written: `window`, `document`, `location`, `history`,
+`navigator`, the two storages (`export client const`: read in a handler, an action or an effect's apply block), `fetch`,
+`crypto`, `performance`, `Promise`, `structuredClone`, the classes `URL`, `URLSearchParams`, `Map`, `Set`, `FormData`,
+`Headers` (io), and `encodeURIComponent` and its kin (`pure`). `UNBOUND` on one of those names prints its import
+(spec/10 SV-7f).
 
 ## Components and routers
 

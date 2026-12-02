@@ -45,7 +45,12 @@ what an older click writes there afterwards is dropped, so the panel shows the l
 the *same* handler drops the older one's writes to the places every run writes as soon as it starts, even if it writes
 nothing (the box cleared); another handler's run drops them once it has written them. A component's own source is its
 own: a click in one instance never drops another instance's write to its state. Two declared actions are two actions:
-a run of `showTeam` does not drop a run of `showUser`, so two buttons that fill one panel call one action. So a count or a list that every run adds to is written functionally — the plain
+a run of `showTeam` does not drop a run of `showUser`, so two buttons that fill one panel call one action — and since
+2026-12-02 the checkers say so: a source written after an `await` by two actions, or by an action and a handler, is
+`TWO_ASYNC_WRITERS`, and a handler that awaits and writes nothing itself (so is no action, and is numbered by nothing)
+calling an action or a function it was given after its `await` is `AWAIT_THEN_CALL`, each with what to write (spec/06
+AC-1m). What they cannot see: a function given to two components, each calling it after an `await` in an action of its
+own — there too, the component that holds the state does the awaiting, in one action. So a count or a list that every run adds to is written functionally — the plain
 `likes := likes + 1` after an `await` is refused (`STALE_NEXT_READ`: runs out together each read the same value), and
 "the last upload to finish" is `lastDone := _ => name`. Still, a question the screen shows is best an equation
 (section 1).

@@ -4,7 +4,7 @@
 question, drafts, keys, streams, and the imperative forms that tie writes to
 async work: `action`, `guess`, `refresh`, `affects`. Rules cite Solid's
 F-9, F-11 and the derived rules they restate. In `ref/`: ST-1…ST-6,
-AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7. AC-1l (an answer is written by the run that asked last): S-action-7, S-action-8, S-action-9.
+AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path writes: S-store-6. AC-6 `until`: S-action-2. AC-7 try/catch: S-action-1. A functional guess over a held input, and two actions guessing one slot (H-11): S-action-3, S-action-4. AC-1b…AC-1d (inferred actions, held writes, stale own reads): S-infer-1…5. AC-1e (stale write-back): S-infer-6. AC-1g (an answer takes only what is the server's): S-infer-7. AC-1l (an answer is written by the run that asked last): S-action-7, S-action-8, S-action-9. AC-1m (one family writes after an `await`): S-action-10.
 
 ---
 
@@ -699,6 +699,41 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   inline `action { … }` is a run of its own each time (no two of one). Solid's
   own `action` lands each run's writes as they come (DV-32). S-action-7,
   S-action-8, S-action-9, `compiler/test/races.mjs`.
+- **AC-1m (One family writes after an `await`) — taken 2026-12-02 (round D1,
+  a restriction, not an inference).** AC-1l orders the runs of one family: a
+  declared action's, or every handler that is an action (F1). Judged with
+  probes in both builds (click one, then another 10 ms later), nine ordinary
+  shapes still ended on the older click's answer: two declared actions writing
+  one source after their `await`; an action and a handler; two actions that call
+  one helper after it; and a handler that awaits and writes nothing itself — no
+  action (AC-1b), so its runs are numbered by nothing — calling an action, or a
+  prop's or a context's function, after its `await`. Two refusals:
+  - `AWAIT_THEN_CALL`: a closure that awaits and writes nothing itself calls,
+    after an `await`, an action, a function it was given (a parameter, a
+    prop's, a context's) or a closure of the component that writes. An action's
+    call prints the closure's own steps as an action (`action handle(e) { … }`,
+    `(e) => handle(e)`), whose runs are numbered; a given function's prints that
+    the waiting is the state's: the function is called before any `await` with
+    what is to be asked for, and where what it writes is declared it is the
+    action that awaits and writes (an action per component would be a family per
+    component).
+  - `TWO_ASYNC_WRITERS`: a source written after an `await` by runs of two
+    families, at overlapping places AC-1l orders — a plain write (not functional,
+    not a guess) of the whole source or of a path of written-out keys; what a
+    helper action called after the `await` writes is the caller's. One action,
+    called from each place with what tells them apart, is printed.
+  "After an `await`" is in the order the statements are written: a call whose
+  arguments await is after; a loop whose body awaits is after from its first
+  statement; a `catch` and a `finally` are after where the `try` awaits; a
+  closure written in the run, and an inline `action { … }`, are their own.
+  Census (scenarios and examples; the benchmark's): 0 newly refused. Kept
+  accepted, and right in both builds: handlers in two components writing one
+  module source (one family), a declared action that calls a prop's function
+  after its `await`, functional writes, run-keyed and disjoint paths.
+  *Not reached (known limit):* a function given to two components, each
+  calling it after an `await` in a declared action of its own — two families,
+  and the write is the function's, which neither sees. Executable:
+  S-action-10, `compiler/test/async-writers.mjs`.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.
