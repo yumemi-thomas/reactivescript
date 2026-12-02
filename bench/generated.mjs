@@ -93,6 +93,10 @@ function program(spec, names, form) {
   return { text: lines.join("\n"), unit };
 }
 /** Why a use that is refused only with the row is refused: what the row proves, or the gain it is. Undefined: it should not be. */
+/** (2026-12-02, round D1) `import pure` over a row the draft read `instantiates` from the code: IMPORT_ROW_MISMATCH, said on
+ *  the import — the word MO-8l lets a draft refuse with (the code shows `pure` false). Undefined: not that refusal. */
+const PURE_OVER_PROVEN = "proven `instantiates` under `import pure`: the code shows the import's word false (MO-8l, MO-8v)";
+const pureOverProven = d => d.code === "IMPORT_ROW_MISMATCH" && /is drafted `instantiates` from /.test(d.message ?? d.msg ?? "") ? PURE_OVER_PROVEN : undefined;
 function reason(d, u, row) {
   const makes = /\s(instantiates\b|uses\()/.test(row), ref = /[(,[{:]\s*(readonly )?ref\s/.test(row), made = /\): Component\b/.test(row);
   if (/^export type /.test(row) && ["UNBOUND", "NOT_AN_ERROR_CLASS", "UNCAUGHT_ACTION_FAILURE"].includes(d.code)) return "a type: the module exports no such value";
@@ -119,8 +123,8 @@ function kinds(spec, names, dir) {
       const had = new Set(base[form][k].map(d => unit[d.line])); checked += new Set(unit.filter(u => u && !had.has(u))).size;
       for (const d of now[k]) {
         const u = unit[d.line]; if (u && had.has(u)) continue;
-        const row = u ? rowOf(u.name) : "", why = u && reason(d, u, row);
-        if (why) list(why, `${spec} ${u.name} (${d.code})`); else fail(`${spec} ${form}: ${u ? `${u.name} / ${u.use}` : `line ${d.line}`}: ${d.code} in the ${who}, with ${row || "no row"}`, d);
+        const row = u ? rowOf(u.name) : "", why = pureOverProven(d) ?? (u && reason(d, u, row));
+        if (why) list(why, `${spec} ${u?.name ?? `line ${d.line}`} (${d.code})`); else fail(`${spec} ${form}: ${u ? `${u.name} / ${u.use}` : `line ${d.line}`}: ${d.code} in the ${who}, with ${row || "no row"}`, d);
       }
     }
     if (!sameDiags(base[form]) || !sameDiags(now)) fail(`${spec} (${form}): the checkers differ`);
@@ -194,7 +198,7 @@ if (!args.includes("--kinds") && !args.includes("--package")) {
       for (const d of now[k]) {
         if (!r.read || had.has(key(d))) continue;
         const what = `${r.id}/${path.basename(d.file)}: ${d.code}: ${(existsSync(d.file) ? readFileSync(d.file, "utf8").split("\n")[d.line - 1] ?? "" : "").trim()}`.replace(/import pure /, "import ");
-        const why = known[what]; if (why) { used.add(what); list(why, what); } else fail(`${what}   (${r.form}, ${who})`, d);
+        const why = pureOverProven(d) ?? known[what]; if (why) { if (known[what]) used.add(what); list(why, what); } else fail(`${what}   (${r.form}, ${who})`, d);
       }
     }
   }
