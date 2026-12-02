@@ -2958,3 +2958,85 @@ Rows, ms (median of 5 rounds, interleaved, Chromium; load in brackets; not held)
 | srcmap | `maps #columns` 91,705 → 91,707 (2 of 154,741 identifiers at their expression's start: a call now begins `rt$x(__app, …`) |
 | review apps r7–r13 | UNMEASURED: not run in this round (their copies need the new runtime installed per app; the census and the four runners cover the emitted text) |
 | `scripts/ci`, uncached | at the step-2 tree: 70 passed, 1 failed — `dev`, whose DEV-1b check compares a development build's text with production's, which now names `signalSource` where development keeps `source`: taught that one difference, rerun green; at step 1: 66 passed, 5 failed, each fixed and rerun (586c73ce). `bench --check --strict`: as bench/scorecard.json |
+
+## A program that uses only what Solid has: what it ships (2026-12-02, after the runtime study's step 2)
+
+Asked: programs that use only what Solid has add about 0 bytes; measure first; client-only builds without hydration;
+step 3 (no factory for stateless modules); inline trivial wrappers; a gate of plain-Solid twins.
+
+### Measured first (bench/size-attrib.mjs: minified bytes by source map, by module and top-level declaration)
+
+At 5c259e78 the counter held 19,739 minified bytes more than its plain-Solid twin:
+
+| where | bytes | why it was reachable |
+| --- | --- | --- |
+| hydration: solid-js (7,554: `hydrateSignalLike`, `enableHydration`, …), @solidjs/web (4,458: `hydrate`, `runHydrationEvents`, `getNextElement`, …), signals' snapshot capture (~800) | ~12,800 | `mount(view, hydrating)` named `hydrate`; the crate and ref lowered every dom build hydratable, also where Solid's plugin builds for the client alone |
+| signals' `boundaries.js` `redraw` and `error-hooks` | 2,554 | reached through `hydrate` |
+| the runtime | 3,568 | `makeApp` (the prelude, made in every app, with `fetch` → `flight` → `Flight`), `loopLimit`/`brief` (`effectLoopLimit` checked at `createApp`), `devOff`, `gate` → `dropped`, `signalOf`'s box, `ASK` (a module-level write), `show`/`isView`/`fmt` |
+
+The rows' 24,792 over `createStore`'s twin: the same hydration (14.5 KB of solid-js and web), the same runtime, plus
+the store source's `storeOf`/`rootSet`/`leaves`/`plainAt` (ST-1, ST-4).
+
+### Decided, and why
+
+- **Client-only builds hydrate nothing** (08 CN-3d's build: Solid's plugin with `hydratable: false`). Views are lowered
+  as Solid lowers them for such a build (both emitters: `lowerViews(…, "spa")`, `lower_view(…, hydratable)`); `mount`
+  names `render` alone, and a hydrating dom build hands Solid's `hydrate` to the runtime from its entry's `main` module
+  (`hydrates`, appended after Solid's output so no line moves). Taken over a define or a second runtime entry: the
+  app's entry imports `createApp` from the one package, and Solid's plugin gives a front end no resolve hook; what knows
+  the build is the compiled `main`. `mount(view, true)` in a client-only build throws "a client-only build does not
+  hydrate" (it hydrated nothing before either: its views had no keys to claim).
+- **The prelude is asked for** (`rt$prelude(__app)`, only in a module that reads a built-in; format 3, a format-2
+  package refused with "build it again"). **The action judge** (`dropped`) is installed by the first action made: with
+  no run current it said false. **No development handle in production** (`app.hot` read behind `DEV`); `ASK` made where
+  first asked; `owner`, `snapshot` are Solid's `getOwner`, `untrack`.
+- **Inlined where the compiler knows enough** (item 4): `signalSource` is given a primitive written out as it is (no
+  `untrack(() => 0)`) and makes Solid's signal directly. Both emitters, `crate.ts --lower` (and `--dev`) 881/881.
+- **Kept, with the reason:** `effectLoopLimit` refused at `createApp` in production (runtime/test.mjs holds it: moving
+  the check to the first effect would accept a wrong option in a program with none; ~530 minified bytes with its
+  message's `brief`); `show` (a value's text: JSON's for a number, so NaN shows `null`, where Solid shows `NaN` — not the
+  same without types); an atomic source's path and guess refusals; `named` (which flight an equation asked, for
+  `refresh`, not syntax); `gate`; an action's argument copy (AC-1j's `snapshot`, which brings Solid's store engine,
+  ~20 KB minified, into every program with an action — `latest` and `guess` below; exact only with types).
+- **Step 3 (no factory for a stateless module): not done.** The four bench programs are one module each, so it moves
+  none of these numbers (a factory is ~20 bytes); it changes the compiled package format (MO-13c), `components()`, the
+  page queries of vite.mjs, hot replacement's keys and the order owners are made in where a stateless module imports a
+  stateful one. Left, as the study placed it: when a component library for `.tsx` hosts is the goal.
+- **The gate** (bench/size.mjs `PAIRS`, in `bench --check`): each program beside a plain-Solid twin written by hand to
+  do the same — the same frames, step by step, in Chromium — and the gzip bytes it ships over the twin held within a
+  margin (what was measured and about 2%), with what those bytes are. New pairs: a table whose rows are an equation over
+  atomic sources (`rows-signal`), and one program per feature Solid has no word for: the run that started last writes
+  (`latest`, AC-1l), an error class and a boundary of it (`typed`, R-f), a guess (`guess`, AC-3), a list lent to
+  JavaScript (`lend`, MO-10i). **The asked target — a counter and a signal table within 256 bytes — is not met**: they
+  are 970 and 987 bytes over, every byte one of the kept items above.
+
+### Measured
+
+| program, gzip | 5c259e78 | now | plain Solid twin | over the twin (margin) |
+| --- | --- | --- | --- | --- |
+| counter | 18.8 KB | **12.7** | 11.7 | 970 B (1,024) |
+| rows, the list a store | 30.1 | **23.3** | 21.7 (`createStore`), 13.8 (a signal) | — |
+| rows-signal (an equation over signals) | — | **14.8** | 13.9 | 987 B (1,024) |
+| search | 47.5 | **40.6** | 35.1 | — |
+| page (server fns, browser) | 43.6 | **37.7** | 28.9 | — |
+| latest (latest-wins) | — | 21.2 | 12.1 | 9,395 B (9,728): the argument copy's store engine, `dropped`, lending |
+| typed (an error class, its boundary) | — | 15.1 | 13.8 | 1,357 B (1,536) |
+| guess | — | 30.9 | 16.4 | 14,912 B (15,360): a guessed source decides its shape as it runs (`source`: the store engine), the argument copy |
+| lend | — | 22.7 | 20.4 | 2,359 B (2,560) |
+
+(The counter was 12.4 KB before the production `effectLoopLimit` check was put back.)
+
+Rows, ms (median of 5, interleaved, Chromium, load 13; recorded, not held): rx create 7.9, update 4.2, swap 1.2, ten
+replaces 87.2 against `createStore`'s 7.9 / 4.1 / 1.2 / 87.6 and a signal's 7.2 / 3.3 / 0.9 / 77.8 — the store a list
+source is (step 4, out of scope), not the runtime.
+
+| check | result |
+| --- | --- |
+| `crate.ts --lower`, prod and `--dev` | 881/881, with a fourth lowering compared, spa (2,466 source maps checked) |
+| `ref/census.ts`, 5c259e78 against this tree | 1,877 programs: newly refused 0, newly accepted 0, other changes 0 |
+| compiled runner (ref, `RX_CRATE=1`, `RX_DEV=1`) | 291/291 each (10 recorded divergences, as before) |
+| served and hydrated (`npm run ssr`, and `RX_DEV=1`) | 291/291 each; `CSR=1 SPA=1` (the browser baseline as a client-only build), ref and crate: 291/291 |
+| `runtime/test.mjs` | all pass (the production `effectLoopLimit` refusal included) |
+| srcmap | 0 differences from its list (no baseline moved: the appended registration maps nothing, the prelude line is not mapped) |
+| review apps (r7–r11's 49 and r12–r13's 28, copied without node_modules, the install's links pointed at this tree's runtime and Solid; both builds, client-only) | against r14's frames: r12–r13 28/28 the same in prod, 27/28 in dev (b08 stopwatch: 1.1 s for 1.2 s); r7–r11: every app both runs accept has r14's frames but d08 (pixel counts) and e06 (debounce timing), as r14 itself reported; five apps r14's `a49` run refused for its declaration files (`extend` with no draft, e01's missing declaration) are accepted here with r14's `.rx-types` and show the frames of r14's base run |
+| `scripts/ci`, uncached | 70 passed, 1 failed (structure: link.rs's record raised to 197 for the prelude walk, emit.rs trimmed to its margin), rerun green |
