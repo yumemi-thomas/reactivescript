@@ -513,7 +513,7 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   plainly (that read is the stale one: `let n = seq + 1; seq := v => v +
   1; add(n)` still mints one id twice), a guess, a write not computed from its
   own source (a draft cleared, a flag set), a write after a declared
-  action's last `await` (it lands as the action ends), a call of an action
+  action's last `await` that is not computed from a read made after an `await` (it lands as the action ends; *after an `await`*, below), a call of an action
   passed as a prop or parameter (the checker can't see it is one), and a
   call of an action that never waits and launches none that does (it
   settles as it returns): an action outlasts its call when its own
@@ -548,6 +548,28 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   2 counters that 2 Opus probe apps bump to restart a page or a retry,
   where a second click before the first settles does nothing. It fires on
   no reference, no example and no declared action (S-infer-8, S-infer-9).
+  *After an `await` (round C1, 2026-12-02, re-check 13's N13-4).* In an
+  action — declared, a handler that is one (AC-1b), an inline one — a plain
+  write `x := e` after an `await`, where `e` is computed from a read of `x`
+  made after that `await` (directly, through a local, or through an equation
+  computed from `x`; keys as in AC-1d), is `STALE_NEXT_READ` too. Two runs
+  of the action can be out at once, and runs out together land their writes
+  together when the last one ends (AC-1; Solid's transaction holds every
+  write until every action in it has returned), so each reads the same
+  committed `x` and the later writes erase the earlier: three quick clicks
+  of `like` (`await delay(100); likes := likes + 1`) showed 1 in both builds
+  and in plain Solid (`r13/tsx/q40t`), accepted by every checker. And since
+  AC-1l, an older run's write is dropped once a later run has started. The
+  fix is the functional write, which the message prints from the write's own
+  text (`likes := v => v + 1`; a list, `saved := v => [...v, r]`; where `x`
+  is read through a local or an equation, `x := v => …` with the value
+  computed from `v`): it applies to `x` as it stands when it lands, and
+  always lands. The check does not ask whether the action can overlap itself
+  (a run started per click can, and nothing in the language says one
+  can't); a read before the `await` is AC-1e's. S-action-1 held the shape
+  (`orders := orders + 1` after the receipt) and is written functionally now;
+  `compiler/test/races.mjs` (REFUSED) holds the shapes, the printed fix
+  pasted, and the twins that stay silent.
 - **AC-1i (An action that answers at the call; B10, 2026-11-26, merged
   2026-11-27).** `action show(t: string): number { … return id }` declares
   what it answers: the call answers that value, not a promise (a `.tsx`
@@ -606,37 +628,60 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   answers at the call (AC-1i) runs at
   once and is not changed; an inline `action { … }` and an inferred action
   (AC-1b) take no arguments of their own — what they read is named. S-action-6.
-- **AC-1l (An answer is written by the run that asked last) — taken
-  2026-12-02, re-check 12's N12-1.** Two runs of one declared action can be
-  open at once (a search per keystroke), and the older one's `await` can
-  settle last. A write of a whole source whose value is the run's own — an
-  `await`, or what is computed from the run's own values alone: what it
-  awaited, its parameters, the locals it made from them (`results := r`,
-  `n := r.length + q.length`) — lands only if no run of the same action
-  that started later has written that source with its own value already;
-  otherwise it is an older question's answer, and it is dropped, as an
-  equation's older answer is (R-4). The same holds of a callback an
-  effect's apply hands out (to a parameter declared `handler`, a listener):
-  its parameters are what it was called with, and a write of one, by a run
-  of the apply older than one that wrote the source already, is dropped.
-  What reads anything else lands as before, whatever order the runs end in:
-  a write that reads the source it writes (`n := n + 1`, `xs := [...xs,
-  r]`, every run's lands), one that reads another source, a path's write, a
-  guess, a run of another action. A run's own instance counts: two
-  components' actions are two actions. *Why:* the async guide's rule zero
-  (no request ids, no "latest" checks) held only of the equation, and the
-  two spellings a Solid user writes first — the action per keystroke and
-  the callback an effect hands out — showed the older answer, in both
-  builds, with nothing said; refusing them would refuse the guide's own
-  `profile := answer` (section 3), for which the same rule is also right (a
-  later save's answer is the one to show). *Lowering:* each emitter writes
-  such a write `__rt.over(w, v)` in an action's body and `__rt.over(w, v,
-  $p)` in a callback in an apply; the runtime numbers an action's runs (a
-  step of its generator runs as its run) and an apply's (by the inputs it
-  was given), and keeps, by action or effect and by source, the latest run
-  that wrote it (`ref/compile/answers.ts`; the interpreter: the action's
-  run, `runOf`). Solid's own `action` lands each run's writes as they come
-  (DV-32). S-action-7, `compiler/test/races.mjs`.
+- **AC-1l (The run that started last writes) — taken 2026-12-02,
+  re-check 12's N12-1; made one rule 2026-12-02, round C1, re-check 13's
+  N13-1…N13-3.** Two runs of one action can be open at once (a search per
+  keystroke), and the older one's `await` can settle last. The action is a
+  declared one, or a handler that is one (AC-1b: one per closure the program
+  makes, so a row's handler is its own), and a run's own instance counts:
+  two components' actions are two actions. Once a run has passed an
+  `await`, a write it makes is **dropped** when a run of the same action
+  that started after it (a) has written the same place already — a path
+  that overlaps it: the same path, one above it or one below it — or (b)
+  has started at all, and the place is one every run writes: a whole source,
+  or a path whose keys are written out (`state.results`). Whatever the value
+  is, and however it was computed: the run's answer, a constant (`results
+  := []` for a cleared box, `["no results"]`), a `catch` value, what a fn
+  made of it (`top(r)`), what a helper action the run calls writes for it
+  (its run is the caller's: a write dropped for the caller is dropped for
+  it), what a closure the run calls writes, another source read with it.
+  The later run's question is the one the screen answers ("take latest"),
+  as an equation's older answer is dropped (R-4); a later run that writes
+  nothing (it returned early) still drops the older one's writes to the
+  places every run writes. **What lands:** every write before a run's first
+  `await` (nothing later has started); a functional write (`x := v => …`,
+  W-6, a path's too), which applies to the value as it stands when it lands
+  — the way to write a count or a list every run adds to (`n := v => v + 1`,
+  `xs := v => [...v, r]`), whose plain spelling after an `await` is refused
+  (AC-1h, N13-4); a path a run's own values choose (`done[id] := r.ok`): two
+  runs that save two rows both land, and only a later run that wrote the same
+  row drops the older one's; a guess (H-11: display-ahead, replaced when the
+  hold commits); a run of another action. So a program that means "the last
+  to finish" (`lastDone := name` after an upload, N13-5) shows the last
+  started: write it functionally (`lastDone := _ => name`), which lands for
+  every run. The same holds of a callback an effect's apply hands out (to a
+  parameter declared `handler`, a listener) as round A wrote it: a write of
+  what the callback was called with, by a run of the apply older than one
+  that wrote the source already, is dropped. *Why:* the async guide's rule
+  zero (no request ids, no "latest" checks) held only of the equation, and
+  the spellings a Solid user writes first — the action per keystroke, the
+  handler that awaits, the callback an effect hands out — showed the older
+  answer, in both builds, with nothing said; round A followed the run's own
+  answer through the expression that wrote it, and re-check 13 found six
+  spellings it did not follow (a constant, a `catch` value, a fn, a helper
+  action, a path, a handler). Judging the write where it is made, not by its
+  spelling, is one rule. Refusing those programs instead would refuse the
+  guide's own `profile := answer` (section 3), for which the same rule is
+  right (a later save's answer is the one to show). *Lowering:* every
+  source's writer is gated (`ref/compile/answers.ts`, `gate`): the runtime
+  numbers an action's runs (a step of its generator runs as its run, under
+  the run that called it), a handler that is an action is `__rt.inferred((e)
+  => function* () { … })` (one key per closure), and a path write in an
+  action's body whose keys are written out passes `true` (`w.path(keys, v,
+  true)`), in both emitters; the interpreter: `Run.own`, `dropped`. An
+  inline `action { … }` is a run of its own each time (no two of one). Solid's
+  own `action` lands each run's writes as they come (DV-32). S-action-7,
+  S-action-8, `compiler/test/races.mjs`.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.

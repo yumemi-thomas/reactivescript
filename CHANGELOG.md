@@ -30,6 +30,30 @@
   `instantiates`, which the shared declaration says; a loader you await is `reads`. README: a query's `data` is checked
   with the shared declaration alone.
 
+**Re-check 13, round C1: the run that started last writes, one rule** (06 AC-1l, AC-1h; 05 DV-32)
+
+- **Changed (semantics):** when a later run of the same action — declared, or a handler that awaits (AC-1b) — has
+  started, what an older run writes after its `await` is dropped, whatever it writes and however: its answer, a
+  constant (a cleared box, "no results"), a `catch` value, the answer through a fn, a helper action, a closure, or a
+  path such as `state.results`. Round A dropped only a write of the run's own answer to a whole source, and re-check 13
+  found six spellings it missed (a handler, a constant, a `catch` value, a fn, a helper action, a path), each showing
+  the older query's answer in both builds with nothing said. Still landing from every run: functional writes
+  (`n := v => v + 1`, `xs := v => [...v, r]`), a path the run's own values choose (`done[id] := …`), a guess, and any
+  write before the run's first `await`. A write that reads another source (`last := tag + r`) is now dropped like any
+  other (round A let it land in the order the runs ended).
+- **Refused:** a plain write after an `await` computed from its own source read there (`likes := likes + 1`,
+  `saved := [...saved, r]`) is `STALE_NEXT_READ` in both checkers: two runs out at once each read the same committed
+  value, so three quick clicks counted one (and plain Solid does the same). The message prints the functional write
+  from your own text (`likes := v => v + 1`), which counts three. `scenarios/S-action-1` held the shape and is
+  written functionally now.
+- **Lowering:** every source's writer judges its writes by the run that makes them (`ref/compile/answers.ts`); a
+  handler that is an action lowers to `__rt.inferred((e) => function* () { … })`; a path write in an action whose keys
+  are written out passes `true`. `__rt.over` stays for an effect's callbacks only.
+- **Tests:** `compiler/test/races.mjs` 18 → 70 checks (the re-check 13 shapes in both builds, the landing twins, the
+  refusals with their printed fix pasted and run; `RACES_TOOLS=c373472e` fails 27), `S-action-8` (interpreter,
+  compiled; the oracle's plain Solid recorded as DV-32 rows), a guide `before`/`after` pair under `STALE_NEXT_READ`
+  pasted by `compiler/test/pasted.mjs`.
+
 **Install from a checkout; a production bundle without the development checks; the router's layouts and TanStack
 Query's mutation callbacks in the shared declarations** (re-check 12, the cold start)
 

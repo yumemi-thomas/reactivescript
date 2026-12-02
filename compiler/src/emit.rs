@@ -2930,10 +2930,10 @@ impl<'p> Gen<'p> {
                 let ps = if ctx.is_ref { vec![] } else { own.clone() };
                 let f = match stmts {
                     Some(ss) if crate::infer::inferred_action(ss).is_some() => {
-                        // AC-1b: an inferred action lowers as `action { … }` does, to Solid's action()
+                        // AC-1b: an inferred action lowers to Solid's action(); AC-1l: one key per closure made (`__rt.inferred`)
                         let b = self.stmts(ss, inner, &Ctx { imp: true, gen: true, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, false)?;
                         let gen = E::Func(Box::new(Func { name: None, params: vec![], directives: vec![], body: b, is_async: false, generator: true }));
-                        E::Arrow { params: ps, body: Body::Expr(Box::new(call(rtc("action", vec![gen]), vec![]))), is_async: false }
+                        rtc("inferred", vec![E::Arrow { params: ps, body: Body::Expr(Box::new(gen)), is_async: false }])
                     }
                     Some(ss) => {
                         let is_async = ss.iter().any(|s| has_await(Node::S(s)));
@@ -3197,9 +3197,10 @@ impl<'p> Gen<'p> {
                     out.push(sexpr(if optimistic {
                         call(dot(w, "guess"), if has_path { vec![v, keys] } else { vec![v] })
                     } else if has_path {
-                        call(dot(w, "path"), vec![keys, v])
-                    } else if (ctx.gen || ctx.effect) && !target.is_ctx() && self.answer_of(e, env) {
-                        rtc("over", if ctx.gen { vec![w, v] } else { vec![w, v, id("$p")] }) // AC-1l: the later run's answer stands
+                        let fixed = ctx.gen && target.path.iter().all(|p| matches!(p, PathSeg::Name(_))); // AC-1l: keys written out, a place every run writes
+                        call(dot(w, "path"), if fixed { vec![keys, v, E::Bool(true)] } else { vec![keys, v] })
+                    } else if !ctx.gen && ctx.effect && !target.is_ctx() && self.answer_of(e, env) {
+                        rtc("over", vec![w, v, id("$p")]) // AC-1l: in a callback an effect's apply hands out, the later run's answer stands
                     } else {
                         call(dot(w, "set"), vec![v])
                     }));

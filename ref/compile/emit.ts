@@ -1008,7 +1008,7 @@ class Gen {
         // H-10: what a `ref` closure reads is a snapshot, a prop as a source is — it is called while the view is made, where Solid's development build reports a read nothing tracks
         const once = ctx.ref ? `(${ps}) => __rt.untrack(` : ""; if (once) ps = ""; const end = once && ")";
         { const ds = this.draftClosures.get(e); if (ds) { for (const j of ds) { const p = e.params[j]; if (p !== undefined) inner.vars.set(p, { kind: "val", js: mg(p), draft: true }); } this.raw.add(e.body); } }   // MO-10i: the parameters a library hands its draft; what the callback gives back is the library's
-        if (e.stmts && inferredAction(e.stmts)) return `${once}(${ps}) => __rt.action(function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n})()${end}`;   // AC-1b: an inferred action lowers as `action { … }` does, to Solid's action()
+        if (e.stmts && inferredAction(e.stmts)) return `${once}__rt.inferred((${ps}) => function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n})${end}`;   // AC-1b: an inferred action lowers to Solid's action(), as \`action { … }\` does; AC-1l: one key per closure made, its runs numbered
         if (e.stmts) { const async = this.hasAwait(e.stmts); return `${once}${async ? "async " : ""}(${ps}) => {\n${this.stmts(e.stmts, inner, { imp: true, async, dyn: ctx.dyn, effect: ctx.effect }, 0)}\n}${end}`; }
         return `${once}(${ps}) => ${this.expr(e.body, inner, { imp: ctx.imp, dyn: ctx.dyn, effect: ctx.effect })}${end}`;
       }
@@ -1082,8 +1082,11 @@ class Gen {
           let w: string;
           if (s.target.ctx) w = `__rt.use(${this.ref(s.target.name, env, { imp: false, dyn: ctx.dyn })}, __o).w`;
           else { const b = env.lookup(s.target.name); if (!b?.w) throw new CompileError(`W-1: ${s.target.name} is not a source`); w = b.w; }
-          const over = (ctx.gen || ctx.effect) && !s.target.ctx && this.answerOf(s.e, env);   // AC-1l: the later run's answer stands
-          out.push(`${pad}${s.k === "optimistic" ? `${w}.guess(${v}${s.target.path.length ? `, ${keys}` : ""})` : s.target.path.length ? `${w}.path(${keys}, ${v})` : over ? `__rt.over(${w}, ${v}${ctx.gen ? "" : ", $p"})` : `${w}.set(${v})`};`);
+          // AC-1l: in a callback an effect's apply hands out, the later run's answer stands (\`$p\`); in an action's body the
+          // writer judges every write by its run, told whether a path's keys are written out (every run writes that place)
+          const over = !ctx.gen && ctx.effect && !s.target.ctx && this.answerOf(s.e, env);
+          const fixed = ctx.gen && s.target.path.every(p => typeof p === "string") ? ", true" : "";
+          out.push(`${pad}${s.k === "optimistic" ? `${w}.guess(${v}${s.target.path.length ? `, ${keys}` : ""})` : s.target.path.length ? `${w}.path(${keys}, ${v}${fixed})` : over ? `__rt.over(${w}, ${v}, $p)` : `${w}.set(${v})`};`);
           break;
         }
         case "refresh": { const b = env.lookup(s.name); out.push(`${pad}__rt.refresh(${J(s.name)}, ${b ? b.js : `__rt.lookup(${J(s.name)}).get`});`); break; }

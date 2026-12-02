@@ -245,8 +245,13 @@ if (!process.env.PASTED_ONLY) {
 // ---------------------------------------------------------------- b13: uploads with @solid-primitives/upload
 {
   const d = stage("b13");
-  // (a `ref` field read in an action is its value to TypeScript too: no message to paste)
-  if (accepted("b13 (nothing to paste)", d)) await runs("b13", d, f => /1 files, 11 B/.test(f) && /sent 2/.test(f));
+  // (a `ref` field read in an action is its value to TypeScript too: no message to paste.) Round C1 (06 AC-1h, after an
+  // \`await\`): \`sent := sent + len(r)\` after the upload is STALE_NEXT_READ — two quick clicks would count one batch —
+  // and the functional write it prints is pasted
+  const first = said(d).ds.map(x => x.code);
+  check("b13: refused as round C1 has it (STALE_NEXT_READ on a count read after the await)", first.includes("STALE_NEXT_READ"), first);
+  pasteAll(d, "STALE_NEXT_READ", (m, d) => { const fix = ticks(m.msg).find(t => /^sent := v => /.test(t)); if (!fix) throw new Error("no functional write printed"); { const s = read(d, m.file); if (!s.includes("sent := sent + len(r)")) throw new Error("no such write"); write(d, m.file, s.replace("sent := sent + len(r)", fix)); } });
+  if (accepted("b13", d)) await runs("b13", d, f => /1 files, 11 B/.test(f) && /sent 2/.test(f));
 }
 
 }

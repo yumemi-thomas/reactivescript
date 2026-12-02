@@ -1,11 +1,16 @@
-// 06 AC-1l (2026-12-02, re-check 12's N12-1): an answer is written by the run that asked last. A search box written as an
-// action per keystroke (p42), or as an effect whose callback writes the results (p41), showed the older query's answer
-// when it landed last, in both builds, with nothing said. Here each must end on the answer to the last query, in Solid's
-// development and production builds. Beside them, what must land as before: writes that read the source they write (a
-// count, a list appended to: every run's lands, whatever order they land in), a path written from an answer, and a
-// write of an answer that reads another source too.
+// 06 AC-1l (2026-12-02, re-check 12's N12-1; one rule since round C1, re-check 13's N13-1…N13-4): the run that started
+// last writes. A search box written as an action per keystroke (p42), as a handler that awaits (q02), or as an effect
+// whose callback writes the results (p41) showed the older query's answer when it landed last, in both builds, with
+// nothing said — and round A's rule held only for a write of the run's own answer: a later run's constant (a cleared
+// box, "no results"), its `catch` value, the answer through a fn, a helper action or a path, and a later run that writes
+// nothing at all still let the older answer land. Here each must end on what the last run says, in Solid's development and
+// production builds. Beside them, what must land as before: functional writes (a count, a list appended to: every run's
+// lands, whatever order they land in), and paths a run's own values choose (two rows saved at once). A plain write that
+// reads its own source after an `await` (`likes := likes + 1`: three quick clicks counted one, N13-4) is refused by both
+// checkers, with the functional write printed; pasted, it counts three.
 // RACES_TOOLS=<a checkout> runs another checkout's compiler and runtime over the same programs: the positive control
-// (066c21a6 ends both races on the older answer). Needs what bench/run.mjs needs.   node compiler/test/races.mjs [filter]
+// (c373472e ends N13-1…N13-3 on the older answer and accepts N13-4). Needs what bench/run.mjs needs.
+//   node compiler/test/races.mjs [filter]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
@@ -31,15 +36,44 @@ const SEARCH = {
   "search.js": `export const search = (q) => new Promise((r) => setTimeout(() => r(["answer to " + q]), q.length == 1 ? 300 : 50))
 export const searchLater = (q, done) => { setTimeout(() => done(["answer to " + q]), q.length == 1 ? 300 : 50) }
 export const save = (x) => new Promise((r) => setTimeout(() => r(x), x == "slow" ? 300 : 50))
+export const fails = (x) => new Promise((r, no) => setTimeout(() => x == "bad" ? no(new Error("rejected")) : r("saved " + x), x == "bad" ? 50 : 300))
+export const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 `,
   "search.d.rx": `export fn search(q: string): Promise<string[]>
 export fn searchLater(q: string, done: handler (r: string[]) => void): void
 export fn save(x: string): Promise<string>
+export fn fails(x: string): Promise<string>
+export fn delay(ms: number): Promise<void>
 `,
 };
 // two keystrokes 10 ms apart, as the review typed them
 const TYPE = `(async () => { const i = document.querySelector(".q"); i.value = "a"; i.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); i.value = "ap"; i.dispatchEvent(new Event("input", { bubbles: true })) })()`;
+const CLEAR = `(async () => { const i = document.querySelector(".q"); i.value = "a"; i.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })) })()`;
+const THRICE = `(() => { const b = document.querySelector(".b"); b.click(); b.click(); b.click() })()`;
 const BOTH = `(async () => { document.querySelector(".s").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".f").click() })()`;
+// a search box whose action is `find` (its body given), the box writing q and calling it
+const box = (body, extra = "", shown = "{results.join(\",\")}") => ({ ...SEARCH, "main.rx": `import { search } from "./search.js"
+${extra}export default component App() {
+  source q := ""
+  source results: string[] := []
+  source state: { results: string[] } := { results: [] }
+  action find(s: string) {
+    try {
+${body}
+    } catch (e) { }
+  }
+  <div class="out"><input class="q" value={q} onInput={(e) => { let v = e.target.value; q := v; find(v) }} />{q}: ${shown}</div>
+}
+` });
+const clicks = (decl, body, shown) => ({ ...SEARCH, "main.rx": `import { save, fails, delay } from "./search.js"
+export default component App() {
+${decl}
+  action add(x: string) {
+${body}
+  }
+  <div class="out"><button class="s" onClick={() => { add("slow") }}>s</button><button class="f" onClick={() => { add("fast") }}>f</button><button class="b" onClick={() => { add("bad") }}>b</button>${shown}</div>
+}
+` });
 // [name, what, files, the page's script, the frame it ends on]
 const CASES = [
   ["action-race", "an action per keystroke that writes what it awaited (p42)", { ...SEARCH, "main.rx": `import { search } from "./search.js"
@@ -76,31 +110,31 @@ export default component App() {
   <div class="out"><input class="q" value={q} onInput={(e) => { q := e.target.value }} />{q}: {results.join(",")}</div>
 }
 ` }, TYPE, "ap: answer to ap"],
-  ["appended", "two runs that append what they awaited: both land, the later first", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+  ["appended", "two runs that append what they awaited, functionally: both land, the later first", { ...SEARCH, "main.rx": `import { save } from "./search.js"
 export default component App() {
   source saved: string[] := []
   action add(x: string) {
     try {
       let r = await save(x)
-      saved := [...saved, r]
+      saved := v => [...v, r]
     } catch (e) { }
   }
   <div class="out"><button class="s" onClick={() => { add("slow") }}>s</button><button class="f" onClick={() => { add("fast") }}>f</button>{saved.join(",")}</div>
 }
 ` }, BOTH, "sffast,slow"],
-  ["counted", "two runs that count after their awaits: both land", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+  ["counted", "two runs that count after their awaits, functionally: both land", { ...SEARCH, "main.rx": `import { save } from "./search.js"
 export default component App() {
   source n := 0
   action add(x: string) {
     try {
       let r = await save(x)
-      n := n + r.length
+      n := v => v + r.length
     } catch (e) { }
   }
   <div class="out"><button class="s" onClick={() => { add("slow") }}>s</button><button class="f" onClick={() => { add("fast") }}>f</button>{n}</div>
 }
 ` }, BOTH, "sf8"],
-  ["with-another-source", "a write of an answer that reads another source too: it lands as before, last", { ...SEARCH, "main.rx": `import { save } from "./search.js"
+  ["with-another-source", "a write of an answer that reads another source too: the older run's is dropped (round C1: whatever the value)", { ...SEARCH, "main.rx": `import { save } from "./search.js"
 export default component App() {
   source tag := "#"
   source last := ""
@@ -112,8 +146,100 @@ export default component App() {
   }
   <div class="out"><button class="s" onClick={() => { add("slow") }}>s</button><button class="f" onClick={() => { add("fast") }}>f</button>{last}</div>
 }
-` }, BOTH, "sf#slow"],
+` }, BOTH, "sf#fast"],
+  // re-check 13, N13-1: a handler that awaits is an action (AC-1b), its runs numbered as a declared one's
+  ["handler-race", "a handler that awaits and writes the results (q02)", { ...SEARCH, "main.rx": `import { search } from "./search.js"
+export default component App() {
+  source results: string[] := []
+  <div class="out"><input class="q" onInput={(e) => { try { let r = await search(e.target.value); results := r } catch (err) { } }} />{results.join(",")}</div>
+}
+` }, TYPE, "answer to ap"],
+  // N13-2: a later run's constant, its "no results", its catch value
+  ["cleared", "the box cleared while the first query is out: a constant the later run wrote (q05)", box(`      if (s == "") { results := [] } else { let r = await search(s); results := r }`), CLEAR, ":"],
+  ["cleared-early-return", "the box cleared, the later run writing nothing at all: the older answer is still dropped", box(`      if (s == "") { return }
+      let r = await search(s)
+      results := r`), CLEAR, ":"],
+  ["no-results", "a later run's \"no results\" branch (q55)", box(`      let r = await search(s)
+      if (r.length == 0 || s == "ap") { results := ["no results"] } else { results := r }`), TYPE, "ap: no results"],
+  ["catch-value", "a later run's failure, written in its catch (q13)", clicks(`  source message := "idle"`, `    try { let r = await fails(x); message := r } catch (e) { message := "error: " + String(e) }`, "{message}"), `(async () => { document.querySelector(".s").click(); await new Promise((r) => setTimeout(r, 10)); document.querySelector(".b").click() })()`, "sfberror: Error: rejected"],
+  // N13-3: the answer through a fn, a helper action, a path, a closure the run calls
+  ["through-fn", "the answer through a fn of the module (q03b)", box(`      let r = await search(s)
+      results := top(r)`, "fn top(xs: string[]): string[] => xs.slice(0, 1)\n"), TYPE, "ap: answer to ap"],
+  ["helper-action", "the write moved into a helper action (q12)", { ...SEARCH, "main.rx": `import { search } from "./search.js"
+export default component App() {
+  source q := ""
+  source results: string[] := []
+  action show(xs: string[]) { results := xs }
+  action find(s: string) { try { let r = await search(s); show(r) } catch (e) { } }
+  <div class="out"><input class="q" value={q} onInput={(e) => { let v = e.target.value; q := v; find(v) }} />{q}: {results.join(",")}</div>
+}
+` }, TYPE, "ap: answer to ap"],
+  ["path-write", "the answer kept in a record source, by a path (q01)", box(`      let r = await search(s)
+      state.results := r`, "", "{state.results.join(\",\")}"), TYPE, "ap: answer to ap"],
+  ["closure-write", "the write in a closure the run calls", box(`      let put = (xs: string[]) => { results := xs }
+      let r = await search(s)
+      put(r)`), TYPE, "ap: answer to ap"],
+  // what must land: a functional count over three quick clicks (q40b, N13-4's fix), and paths a run's own values choose
+  ["functional-likes", "three quick clicks, each counted functionally after an await (q40b): 3", clicks(`  source likes := 0`, `    try { await delay(50); likes := v => v + 1 } catch (e) { }`, "{likes}"), THRICE, "sfb3"],
+  ["rows-saved", "two rows saved at once, each written at its own key: both land", clicks(`  source done: Record<string, boolean> := { slow: false, fast: false }`, `    try { let r = await save(x); done[x] := r == x } catch (e) { }`, "{String(done.slow)},{String(done.fast)}"), BOTH, "sfbtrue,true"],
 ];
+// N13-4: a plain write after an `await` computed from its own source as read there — refused by both checkers alike
+// (STALE_NEXT_READ, AC-1h), the functional write printed; and the twins that stay silent. [name, what, files, the fix the
+// message prints, or null for a twin]
+const likes = (body, decl = "  source likes := 0", shown = "{likes}") => ({ ...SEARCH, "main.rx": `import { save, delay } from "./search.js"
+export default component App() {
+${decl}
+  source tag := "#"
+  source last := ""
+  action like() {
+    try {
+${body}
+    } catch (e) { }
+  }
+  <div class="out"><button class="b" onClick={() => like()}>like</button>${shown}</div>
+}
+` });
+const REFUSED = [
+  ["lost-update", "likes := likes + 1 after an await (q40)", likes(`      await delay(50)
+      likes := likes + 1`), "likes := v => v + 1"],
+  ["lost-append", "a list appended to after an await (q14)", likes(`      let r = await save("x")
+      saved := [...saved, r]`, `  source saved: string[] := []`, "{saved.join(\",\")}"), "saved := v => [...v, r]"],
+  ["lost-update-handler", "the same in a handler that awaits (an inferred action)", { ...SEARCH, "main.rx": `import { delay } from "./search.js"
+export default component App() {
+  source likes := 0
+  <div class="out"><button class="b" onClick={() => { try { await delay(50); likes := likes + 1 } catch (e) { } }}>like</button>{likes}</div>
+}
+` }, "likes := v => v + 1"],
+  ["lost-update-local", "through a local made after the await", likes(`      await delay(50)
+      let n = likes + 1
+      likes := n`), null, "STALE_NEXT_READ"],
+  ["twin-functional", "the functional write (q40b)", likes(`      await delay(50)
+      likes := v => v + 1`), null],
+  ["twin-other-source", "a read after the await written into another source", likes(`      await delay(50)
+      last := tag + String(likes)`), null],
+  ["twin-before-await", "a self-read write with no await in the action", likes(`      likes := likes + 1`), null],
+];
+for (const [name, what, files, fix, code] of REFUSED) {
+  if (filter && !name.includes(filter)) continue;
+  const dir = path.join(root, name); mkdirSync(dir, { recursive: true });
+  for (const [f, text] of Object.entries(files)) writeFileSync(path.join(dir, f), text);
+  const r = both(path.join(dir, "main.rx"));
+  const codes = x => x.diagnostics.map(d => d.code);
+  if (fix === null && !code) { check(`${name}: ${what} — accepted by both checkers`, r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, show(r)); continue; }
+  const same = r.agree && r.crate.diagnostics.length === 1 && r.ref.diagnostics.length === 1 && r.crate.diagnostics[0].message === r.ref.diagnostics[0].message;
+  check(`${name}: ${what} — STALE_NEXT_READ in both checkers, one message`, same && codes(r.crate)[0] === "STALE_NEXT_READ", `${show(r)} ${r.crate.diagnostics.map(d => d.message).join(" | ")}`);
+  if (!fix) continue;
+  const msg = r.crate.diagnostics[0]?.message ?? "";
+  check(`${name}: the message prints \`${fix}\``, msg.includes("`" + fix + "`"), msg);
+  // the fix, pasted where the write was: accepted, and three quick clicks count three in both builds
+  const src = files["main.rx"], line = src.split("\n").find(l => /^\s*(likes|saved) := /.test(l) || /likes := likes \+ 1/.test(l));
+  const pasted = { ...files, "main.rx": src.replace(/(likes|saved) := (likes \+ 1|\[\.\.\.saved, r\])/, fix) };
+  const d2 = stage(`${name}-pasted`, pasted); if (!d2 || !line) continue;
+  for (const production of [false, true]) {
+    const got = await run(d2, THRICE, production), want = name === "lost-append" ? "likex,x,x" : "like3";
+    check(`${name}, the fix pasted (${production ? "production" : "development"}): three quick clicks — ends on ${JSON.stringify(want)}`, got.seen === want && !got.problems.length, got);
+  }
+}
 async function run(dir, script, production) {
   const h = new Runner(dir, "main.rx", undefined, { production });
   try {

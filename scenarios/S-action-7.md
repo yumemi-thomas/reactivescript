@@ -5,8 +5,9 @@ showed the older query's answer when it landed last, in both builds, with nothin
 
 `find` runs twice, for "a" and then for "ap". The answer to "ap" lands first, then the answer to "a": the second run
 wrote `results` with what it awaited, so the first run's answer, which lands later, is an older question's and is
-dropped, as an equation's older answer is (R-4). `count`, which each run writes from its own value (`count := count +
-1`), takes both.
+dropped, as an equation's older answer is (R-4). `count`, which each run writes functionally (`count := c => c + 1`,
+W-6), takes both. (Round A wrote it `count := count + 1`; since round C1 that read after the `await` is STALE_NEXT_READ,
+AC-1h: two runs out at once each read the same committed `count`.)
 
 ## Program
 
@@ -17,7 +18,7 @@ export default component App() {
   action find(q: string) {
     let r = await fetch(q) catch (e) => ""
     results := r
-    count := count + 1
+    count := c => c + 1
   }
   <p>{results}:{count}</p>
 }
@@ -34,8 +35,8 @@ export default component App() {
 | 4 | resolve "a" "answer to a" | `answer to ap:2` |
 
 Instant 3: the second run lands its answer and its count. Instant 4: the first run's answer is an older question's —
-the second run, which started after it, has written `results` — so `results := r` does not land; its `count := count
-+ 1` reads the source it writes, and lands (AC-1l).
+the second run, which started after it, has written `results` — so `results := r` does not land; its `count := c => c + 1`
+is functional, and lands (AC-1l).
 
 ## Divergences (DV-32)
 

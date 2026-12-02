@@ -555,6 +555,7 @@ function makeApp(opts: { api?: Record<string, (...a: any[]) => unknown>; conform
       createEffect((() => { try { return inputs(); } catch (e) { if (e instanceof NotReadyError) throw e; return ERR; } }) as any, { effect() {}, error() {} } as any);
     },
     action(_gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) { return onServer("an action"); },
+    inferred(_f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>) { return onServer("an action"); },   // AC-1b: a handler that is an action
     /** AC-1l: no action and no apply runs on the server: a plain write. */
     over: (w: { set: (v: unknown) => void }, v: unknown) => w.set(v),
     now(_fn: (...a: unknown[]) => unknown) { return onServer("an action"); },

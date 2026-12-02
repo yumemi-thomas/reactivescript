@@ -156,7 +156,10 @@ export const triggerText = (t: Trigger): string => t === "write+await" ? "it wri
 
 export type Finding = { code: "HELD_WRITE" | "STALE_OWN_READ" | "STALE_WRITE_BACK" | "STALE_CAPTURE" | "STALE_NEXT_READ"; name: string; via?: string; /** AC-1h, AC-1d (2026-11-27): where the write or the read is — a called action, an equation read */ at?: string;
   /** spec/99 *Where a diagnostic is* (2026-11-29): the node the finding is about — the read, the write, the call whose writes are this run's — where the diagnostic is said */
-  sp?: [number, number] };
+  sp?: [number, number];
+  /** AC-1h (round C1, re-check 13's N13-4): a write after an \`await\` computed from its source as read there — the written
+   *  value, for the functional write the message prints (a whole write; \`null\` for a path's) */
+  after?: Expr | null };
 /** A parameter type that names a plain value (an id, a title, a position), not a row: `number`, `string`, `boolean`, literals, `null`. */
 export const scalarType = (t?: string): boolean => !!t && t.split("|").every(m => /^\s*(number|string|boolean|null|undefined|"[^"]*"|'[^']*'|-?\d+(\.\d+)?)\s*$/.test(m));
 export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; stateful?: (name: string) => boolean; isAction?: (name: string) => boolean;
@@ -352,6 +355,11 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           const wpath = s.target.path.map(p => typeof p === "string" ? p : ik(p));
           const back = s.k === "write" && s.e.k !== "fn" && deps(s.e).some(d => d.k === k && d.epoch < st.epoch && overlaps(d.path, wpath));
           if (back) report("STALE_WRITE_BACK", k, spanOf(s));
+          else if (s.k === "write" && action && st.epoch > 0 && !opts.collect && s.e.k !== "fn" && deps(s.e).some(d => d.k === k && d.epoch === st.epoch && overlaps(d.path, wpath))) {
+            // AC-1h (round C1, N13-4): read after an \`await\` and written back — another run of the action may be out at once,
+            // and runs out together land together: each reads the same committed value
+            const fk = "STALE_NEXT_READ" + k; if (!said.has(fk)) { said.add(fk); const sp = spanOf(s); out.push({ code: "STALE_NEXT_READ", name: k, ...(sp ? { sp } : {}), after: !s.target.path.length && !s.target.ctx ? s.e : null }); }
+          }
           else if (s.k === "write" && (s.e.k === "fn" ? seen.has(k) : deps(s.e).some(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)))) { const d = s.e.k === "fn" ? undefined : deps(s.e).find(d => d.k === k && (action || d.epoch === st.epoch) && overlaps(d.path, wpath)); pushNext(k, spanOf(s), d?.thru ? `through ${d.thru}` : undefined); }
           else if (s.k === "write" && st.epoch > 0 && !s.target.ctx && opts.answered?.(s.target.name)) {
             // the answer takes the server's answer, plain arguments and its own value at the write (the closure's argument):

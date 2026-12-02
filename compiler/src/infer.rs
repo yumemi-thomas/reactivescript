@@ -295,6 +295,8 @@ pub struct Finding {
     /// spec/99 *Where a diagnostic is* (2026-11-29): the node the finding is about — the read, the write, the call whose
     /// writes are this run's — where the diagnostic is said (`Span::NONE` for a node a pass made)
     pub span: Span,
+    /// AC-1h (round C1, N13-4): a write after an `await` computed from its source read there; the value for the printed fix
+    pub after: Option<Option<Expr>>,
 }
 
 /// AC-1g's inputs: a declared action's parameter types, and which names are sources with a question (answers).
@@ -576,11 +578,7 @@ impl<'o> Walker<'o> {
         let via = self.joins.take();
         self.seen.clear();
         if let Some(c) = &mut self.collect {
-            for n in next {
-                if !c.contains(&n) {
-                    c.push(n);
-                }
-            }
+            for n in next.into_iter().filter(|n| !c.contains(n)).collect::<Vec<_>>() { c.push(n); }
         } else if held && !self.inferred {
             for n in next {
                 let a = at.get(&n).cloned();
@@ -592,9 +590,7 @@ impl<'o> Walker<'o> {
     fn push_next(&mut self, k: String, sp: Span, at: Option<String>) {
         if !self.next.contains(&k) {
             self.next_span.insert(k.clone(), sp);
-            if let Some(a) = at {
-                self.next_at.insert(k.clone(), a);
-            }
+            if let Some(a) = at { self.next_at.insert(k.clone(), a); }
             self.next.push(k);
         }
     }
@@ -603,7 +599,7 @@ impl<'o> Walker<'o> {
     }
     fn report_at(&mut self, code: Code, name: String, span: Span, via: Option<String>, at: Option<String>) {
         if self.said.insert((code, name.clone())) {
-            self.out.push(Finding { code, name, via, at, span });
+            self.out.push(Finding { code, name, via, at, span, after: None });
         }
     }
     fn read<'a>(&mut self, e: &'a Expr, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[NodeId]) {
@@ -909,6 +905,10 @@ impl<'o> Walker<'o> {
                         if d.iter().any(|(dk, dp, ep, _)| *dk == k && *ep < st.epoch && overlaps(dp, &path)) {
                             self.report(Code::StaleWriteBack, k.clone(), s.span);
                             back = true;
+                        } else if self.action && st.epoch > 0 && self.collect.is_none() && matches!(s.k, StmtKind::Write { .. }) && d.iter().any(|(dk, dp, ep, _)| *dk == k && *ep == st.epoch && overlaps(dp, &path)) {
+                            // AC-1h (round C1, N13-4): read after an `await` and written back — runs out together read one value
+                            let after = Some((target.path.is_empty() && !target.is_ctx()).then(|| e.clone()));
+                            if self.said.insert((Code::StaleNextRead, k.clone())) { self.out.push(Finding { code: Code::StaleNextRead, name: k.clone(), via: None, at: None, span: s.span, after }); }
                         } else if let Some((_, _, _, thru)) = d.iter().find(|(dk, dp, ep, _)| *dk == k && (self.action || *ep == st.epoch) && overlaps(dp, &path)) {
                             let at = thru.as_ref().map(|t| format!("through {t}"));
                             self.push_next(k.clone(), s.span, at);

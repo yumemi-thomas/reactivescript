@@ -10,7 +10,7 @@ import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
 import { leaves, plainAt } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
-import { over, applyRuns, runs } from "./answers.ts";
+import { over, applyRuns, runs, gate, newKey, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
 import { getObserver } from "@solidjs/signals";
 import { Show, For, Loading, Errored, DEV } from "solid-js";
@@ -566,7 +566,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  go to the truth, guesses to the layer, and each guess ends when its action's hold commits, showing the truth then. */
     /** ST-4a: `source xs key id := …` — a new value written to it is reconciled by its key: a row whose key is kept
      *  keeps its identity (and what is declared in its row's region), wherever the new list puts it. */
-    source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
+    source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = app.source0(name, init, guessed, key); return [g, gate(w)]; },   // AC-1l: every write judged by the run that makes it
+    source0(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] {
       void name;
       if (plainData(leaves(init))) {
         const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
@@ -593,7 +594,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     },
     /** `source x = e` (ST-5): createSignal(fn); with a guess written to it, a createOptimistic layer over that truth (AC-3);
      *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
-    question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
+    question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] { const [g, w] = app.question0(name, compute, opts, mode, key); return [g, gate(w)]; },   // AC-1l
+    question0(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
       const fn = named(name, compute);
       const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key))(); return landDraft(draft, r, key); };
       const seed = () => key && !mode.record ? [] : {};
@@ -680,9 +682,15 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
       }, error: () => { last = null; } } as any);
     },
     /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
-    action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) {
-      const run = action(runs(gen) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own
+    action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, k?: Key) {
+      const run = action(runs(gen, k) as any) as (...a: unknown[]) => Promise<unknown>;   // AC-1l: each run's writes are its own, numbered by the action's key
       return (...a: unknown[]) => { const p = run(...a.map(x => calledWith(x))); p.catch(e => { app.asyncError = e; }); return p; };
+    },
+    /** AC-1b, AC-1l: a handler that is an action — one key per closure made (a row's handler is its own), its runs numbered
+     *  as a declared action's: \`(e) => __rt.action(function* () { … })()\` with the closure's key. */
+    inferred(f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>): (...a: unknown[]) => Promise<unknown> {
+      const k = newKey();
+      return (...a: unknown[]) => app.action(f(...a), k)();
     },
     /** \`action f(…): T { … }\` (AC-1i, B10): an action that answers at the call never waits — its body runs
      *  as a handler's, and what it answers is the call's value. A panic ends it as it ends an action (DV-2): the app's. */

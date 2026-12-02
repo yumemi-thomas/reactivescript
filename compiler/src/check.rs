@@ -2827,6 +2827,69 @@ struct Whole {
     record: bool,
     ty: Option<String>,
 }
+/// AC-1h (round C1, re-check 13's N13-4): `n := e` written functionally — `e`'s text with each read of `n` read as the
+/// updater's parameter (`likes + 1` → `likes := v => v + 1`); `None` where a read of `n` is not plainly in `e` (in a
+/// closure, a probe, a record's shorthand) or the text is not at hand. `ref/src/check.ts` `functionalFix`.
+pub fn functional_fix(n: &str, e: &Expr, src: &str) -> Option<String> {
+    fn go(x: &Expr, n: &str, out: &mut Vec<Span>) -> bool {
+        match &x.k {
+            ExprKind::Lit(_) => true,
+            ExprKind::Id(m) => {
+                if m == n {
+                    if x.span.is_none() {
+                        return false;
+                    }
+                    out.push(x.span);
+                }
+                true
+            }
+            ExprKind::Bin { l, r, .. } => go(l, n, out) && go(r, n, out),
+            ExprKind::Un { e, .. } | ExprKind::Spread(e) => go(e, n, out),
+            ExprKind::If { c, t, f } => go(c, n, out) && go(t, n, out) && go(f, n, out),
+            ExprKind::Tpl(ps) => ps.iter().all(|p| match p { TplPart::Expr(e) => go(e, n, out), TplPart::Str(_) => true }),
+            ExprKind::Member { o, .. } => go(o, n, out),
+            ExprKind::Index { o, i, .. } => go(o, n, out) && go(i, n, out),
+            ExprKind::Call { f, args, .. } => go(f, n, out) && args.iter().all(|a| go(a, n, out)),
+            ExprKind::Arr(xs) => xs.iter().all(|a| go(a, n, out)),
+            ExprKind::Rec(fs) => fs.iter().all(|f| match f {
+                Field::Kv { key, v } => !(key == n && matches!(&v.k, ExprKind::Id(m) if m == n)) && go(v, n, out),
+                Field::Spread(e) => go(e, n, out),
+            }),
+            _ => false,
+        }
+    }
+    if e.span.is_none() || src.is_empty() {
+        return None;
+    }
+    let mut at = vec![];
+    if !go(e, n, &mut at) || at.is_empty() {
+        return None;
+    }
+    let mut names = IndexSet::new();
+    free_names(e, &HashSet::new(), &mut names);
+    let p = ["v", "cur", "prev", "old"].into_iter().find(|p| !names.contains(*p))?;
+    let (s0, s1) = (e.span.start as usize, e.span.end as usize);
+    let mut t = src.get(s0..s1)?.to_string();
+    at.sort_by_key(|s| std::cmp::Reverse(s.start));
+    for sp in at {
+        let (a, b) = ((sp.start as usize).checked_sub(s0)?, (sp.end as usize).checked_sub(s0)?);
+        if b > t.len() || a > b || !t.is_char_boundary(a) || !t.is_char_boundary(b) {
+            return None;
+        }
+        t.replace_range(a..b, p);
+    }
+    let t = t.trim();
+    Some(if matches!(e.k, ExprKind::Rec(_)) { format!("{n} := {p} => ({t})") } else { format!("{n} := {p} => {t}") })
+}
+/// AC-1h (round C1, re-check 13's N13-4): a write after an `await` computed from its source as read there. `ref/src/check.ts`
+/// `afterAwaitMsg`.
+fn after_await_msg(n: &str, fix: Option<&str>) -> String {
+    let fix = match fix {
+        Some(f) => format!("`{f}`"),
+        None => format!("`{n} := v => …`, the value computed from `v` where it reads {n}"),
+    };
+    format!("{n} := … after an `await` is computed from {n} as this run reads it there: another run of this action may be out at once (a second click before the first answers), runs out together land their writes together when the last one ends (AC-1), so each reads the same committed {n} and the later writes erase the earlier — three quick clicks count one; and once a later run has started, a write an older run makes after its `await` is dropped (AC-1l). Write it functionally, {fix} (W-6): it applies to {n} as it stands when it lands, and it always lands")
+}
 /// `t` with its first word `w` (whole, not part of a longer name) replaced by `by`.
 fn replace_word(t: &str, w: &str, by: &str) -> String {
     let id = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
@@ -12262,6 +12325,10 @@ impl<'a> Checker<'a> {
                 Code::HeldWrite if f.via.as_deref() == Some("declared") => self.advise("UNSEEN_WRITE", "AC-1c", format!("{n} := … comes before an `await` in an action, whose writes land together when its body ends (AC-1), and the action writes {n} again after the `await` on every way to its end (after the `await`, or in a `finally`): the screen never shows this value. To show it while the work runs, write it in its own instant, `onFlush(() => {{ {n} := … }})` (EF-8); for a flag that is true while the action runs, drop the source and read `pending? x` of a source the action `affects` (`affects x`, AC-5)")),
                 Code::HeldWrite => self.err("HELD_WRITE", "AC-1c", format!("{n} := … comes before an `await` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, `guess {n} := …` (a source with a question, ST-5c); for a reset that lands now, `onFlush(() => {{ {n} := … }})` (EF-8); to hold it on purpose, declare the action (`action name() {{ … }}`); or write it after the `await`")),
                 Code::StaleOwnRead => self.err("STALE_OWN_READ", "AC-1d", format!("{} is read after this change wrote {}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (`let v = …; {n} := v`) and read that, or write functionally (`{n} := v => …`, W-6){}", match &f.at { Some(a) => format!("{a} is computed from {n}, and it"), None => n.clone() }, if f.at.is_some() { n.as_str() } else { "it" }, if f.via.as_deref() == Some("key") { " (a computed key is told apart from one this change wrote only where it is a parameter plus a number, `i + 1`, or plus a parameter whose type has no 0, `by: -1 | 1`)" } else { "" })),
+                Code::StaleNextRead if f.after.is_some() => {
+                    let fix = f.after.as_ref().and_then(|e| e.as_ref()).and_then(|e| functional_fix(n, e, self.opts.src));
+                    self.err("STALE_NEXT_READ", "AC-1h", after_await_msg(n, fix.as_deref()));
+                }
                 Code::StaleNextRead => {
                     let held = match &f.via {
                         Some(v) => format!("this run calls {v}, so its writes join that action's change"),

@@ -35,8 +35,14 @@ Don't write sequence numbers, request ids, "latest token" checks, `if (stillCurr
 or lists of pending requests. In .rx those are bugs waiting to happen, and they are never needed. The language
 already knows which question is current and which change a write belongs to. If you're reaching for a counter, you
 want one of the moves below. That holds of an action too: when two runs of one action are out at once (a search per
-keystroke), what the older one awaited does not overwrite what a later one wrote (spec/06 AC-1l). Still, a question
-the screen shows is best an equation (section 1).
+keystroke, a handler that awaits), the run that started last writes. Once a later run has started, what an older run
+writes after its `await` is dropped, whatever it writes: its answer, a constant, a `catch` value, the answer through a
+fn, a helper action or a path such as `state.results` (spec/06 AC-1l). What still lands from every run: a functional
+write (`count := v => v + 1`, `log := v => [...v, entry]`), and a path the run's own values choose (`done[id] := …`,
+so two rows saved at once both land). So a count or a list that every run adds to is written functionally — the plain
+`likes := likes + 1` after an `await` is refused (`STALE_NEXT_READ`: runs out together each read the same value), and
+"the last upload to finish" is `lastDone := _ => name`. Still, a question the screen shows is best an equation
+(section 1).
 
 ## What lands together, and what waits
 

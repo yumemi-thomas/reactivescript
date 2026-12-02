@@ -603,7 +603,19 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   answer. The language keeps the answer of the run that asked last, R-4's
   rule for an equation applied to an action's own answer (S-action-7: the
   oracle's frame at instant 4 is `answer to a:2`, the language's `answer to
-  ap:2`). Not a Solid bug, and not to be filed.
+  ap:2`). Not a Solid bug, and not to be filed. *Round C1 (2026-12-02):*
+  the language drops every write an older run makes after its `await` once
+  a later run has started, to a place every run writes (a whole source, a
+  path of written-out keys) or one a later run wrote — a constant, a helper
+  action's write, a path (S-action-8: the oracle's frames at instants 4 and
+  5 are `answer to ap:answer to ap:1` and `answer to a:answer to a:2`, the
+  language's `none::1`, `none::2`); Solid lands them all. One more thing
+  Solid does is the same in both: a read after an `await` in two runs held in
+  one transaction sees the same committed value (plain Solid's
+  `action(function* () { yield delay(100); setLikes(likes() + 1) })`, three
+  quick clicks: 1, re-check 13's `tsx/q40t`), which the language refuses
+  (AC-1h, *after an `await`*) rather than diverging: Solid's transaction is
+  as designed.
 - **DV-31 (an outer boundary keeps a rethrown failure after the inner one
   takes the next) — a Solid bug; open, 2026-11-28**
   (`ref/oracle/repros/dv31-rethrow-then-caught.mjs async own effect`, plain

@@ -448,6 +448,38 @@ type Ctx = { scope: "reactive" | "imperative"; inFn?: boolean; lifted?: boolean;
 
 // ---------------------------------------------------------------- free names
 /** Free identifiers of an expression (`pre:x` for `pre x`), minus names bound inside it. */
+/** AC-1h (round C1, re-check 13's N13-4): \`n := e\` written functionally — \`e\`'s text with each read of \`n\` read as the
+ *  updater's parameter (\`likes + 1\` → \`likes := v => v + 1\`); undefined where a read of \`n\` is not plainly in \`e\` (in a
+ *  closure, a probe, a record's shorthand) or the text is not at hand. The crate's \`functional_fix\`. */
+export function functionalFix(n: string, e: Expr, src: string | undefined): string | undefined {
+  const at: [number, number][] = [];
+  const go = (x: Expr): boolean => {
+    switch (x.k) {
+      case "lit": return true;
+      case "id": if (x.name === n) { const sp = spanOf(x); if (!sp) return false; at.push(sp); } return true;
+      case "bin": return go(x.l) && go(x.r);
+      case "un": case "spread": return go(x.e);
+      case "if": return go(x.c) && go(x.t) && go(x.f);
+      case "tpl": return x.parts.every(p => typeof p === "string" || go(p));
+      case "member": return go(x.o);
+      case "index": return go(x.o) && go(x.i);
+      case "call": return go(x.f) && x.args.every(go);
+      case "arr": return x.items.every(go);
+      case "rec": return x.fields.every(f => "spread" in f ? go(f.spread) : !(f.key === n && f.v.k === "id" && f.v.name === n) && go(f.v));
+      default: return false;
+    }
+  };
+  const sp = spanOf(e);
+  if (!sp || !src || !go(e) || !at.length) return undefined;
+  const names = new Set<string>(); freeNames(e, new Set(), names);
+  const p = ["v", "cur", "prev", "old"].find(p => !names.has(p)); if (!p) return undefined;
+  let t = src.slice(sp[0], sp[1]);
+  for (const [a, b] of at.sort((x, y) => y[0] - x[0])) { if (a < sp[0] || b > sp[1] || a > b) return undefined; t = t.slice(0, a - sp[0]) + p + t.slice(b - sp[0]); }
+  t = t.trim();
+  return e.k === "rec" ? `${n} := ${p} => (${t})` : `${n} := ${p} => ${t}`;
+}
+/** AC-1h (round C1, N13-4): a write after an \`await\` computed from its source as read there. The crate's \`after_await_msg\`. */
+export const afterAwaitMsg = (n: string, fix: string | undefined): string => `${n} := … after an \`await\` is computed from ${n} as this run reads it there: another run of this action may be out at once (a second click before the first answers), runs out together land their writes together when the last one ends (AC-1), so each reads the same committed ${n} and the later writes erase the earlier — three quick clicks count one; and once a later run has started, a write an older run makes after its \`await\` is dropped (AC-1l). Write it functionally, ${fix ? `\`${fix}\`` : `\`${n} := v => …\`, the value computed from \`v\` where it reads ${n}`} (W-6): it applies to ${n} as it stands when it lands, and it always lands`;
 export function freeNames(e: Expr, bound: Set<string>, out: Set<string>): void {
   const go = (x: Expr) => freeNames(x, bound, out);
   switch (e.k) {
@@ -5439,6 +5471,7 @@ class Checker {
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
       if (f.code === "HELD_WRITE" && f.via === "declared") this.advise("UNSEEN_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in an action, whose writes land together when its body ends (AC-1), and the action writes ${f.name} again after the \`await\` on every way to its end (after the \`await\`, or in a \`finally\`): the screen never shows this value. To show it while the work runs, write it in its own instant, \`onFlush(() => { ${f.name} := … })\` (EF-8); for a flag that is true while the action runs, drop the source and read \`pending? x\` of a source the action \`affects\` (\`affects x\`, AC-5)`);
       else if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
+      else if (f.code === "STALE_NEXT_READ" && f.after !== undefined) this.err("STALE_NEXT_READ", "AC-1h", afterAwaitMsg(f.name, f.after ? functionalFix(f.name, f.after, this.src) : undefined));
       else if (f.code === "STALE_NEXT_READ") this.err("STALE_NEXT_READ", "AC-1h", `${f.name} := … ${f.at ? `(${f.at}) ` : ""}is computed from ${f.name}, and it is held: ${f.via ? `this run calls ${f.via}, so its writes join that action's change` : "an action holds its writes"} until the change settles (AC-1). Until then the next run reads the committed ${f.name}, not this write, and computes the same value again (a counter mints one id twice). For the next run to build on the held value while the screen waits, read it with \`latest ${f.name}\` (R-9), or write functionally (\`${f.name} := v => …\`, W-6) when this run doesn't need the value; for the write to show now, give it its own instant, \`onFlush(() => { ${f.name} := … })\` (EF-8)`);
       else if (f.code === "STALE_WRITE_BACK") this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` is computed from ${f.name} as it was read before that \`await\`: whatever changed ${f.name} in between (another action, a reload) is overwritten — write functionally (\`${f.name} := v => …\`, W-6), which applies to ${f.name} as it stands at the write, or guess it (\`guess\`, AC-3) and let the answer replace the guess`);
       else this.err("STALE_OWN_READ", "AC-1d", `${f.at ? `${f.at} is computed from ${f.name}, and it` : f.name} is read after this change wrote ${f.at ? f.name : "it"}: the read sees the committed value, not the write (W-4) — keep the value you wrote in a local (\`let v = …; ${f.name} := v\`) and read that, or write functionally (\`${f.name} := v => …\`, W-6)${f.via === "key" ? " (a computed key is told apart from one this change wrote only where it is a parameter plus a number, \`i + 1\`, or plus a parameter whose type has no 0, \`by: -1 | 1\`)" : ""}`);

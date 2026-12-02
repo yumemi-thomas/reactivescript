@@ -2839,3 +2839,40 @@ round A's two left gaps. What was decided, and why:
 - **`rxc check` and `ref/check.ts` read the project's build** as rx-tsc does (tsconfig `reactivescript.spa`, else the
   vite.config); `--no-spa` for a harness that says its own (the benchmark's).
 - **MO-15d follows a claimed import's method into a view**: handed out behind an `apply` trap, kept as a claimed call.
+
+## Re-check 13, round C1: the run that started last writes, one rule (2026-12-02)
+
+Re-check 13 (`rx-review-final.noindex/RECHECK-13.md`, C1, "Top 3" items 1–2) found that round A's AC-1l followed the
+run's own answer through the expression that wrote it, and missed six spellings: a handler that awaits (N13-1), a
+later run's constant or `catch` value (N13-2), the answer through a fn, a helper action or a path (N13-3); and that
+`likes := likes + 1` after an `await` lost updates (N13-4: three clicks → 1, in plain Solid too).
+
+### Decided, and why
+
+- **One rule, judged where the write is made** (06 AC-1l). Every source's writer is gated (`ref/compile/answers.ts`):
+  once a run has passed an `await`, its write is dropped when a later run of the same action (a) wrote an overlapping
+  place, or (b) has started and the place is one every run writes — a whole source, or a path whose keys are written
+  out. A helper action runs under its caller (`up`), a closure the run calls writes as the run. Inverting round A's
+  test (drop unless proven an own value → drop unless it must land) is what makes the shapes not matter.
+- **What lands, on purpose:** functional writes (counts and lists every run adds to), paths a run's own values choose
+  (`done[id] := …`: two rows saved at once must both land — "take latest" over a whole action would lose one), a guess,
+  any write before the first `await`. "The last to finish" (N13-5) shows the last started; the program that means the
+  other writes it functionally. Said in guide/async.md and the known limits.
+- **N13-4 refused, not worked around** (AC-1h, *after an `await`*): a plain self-read write after an `await` in an
+  action is STALE_NEXT_READ, the functional write printed from the write's own text (`likes := v => v + 1`,
+  `saved := v => [...v, r]`; through a local, `x := v => …` with what to compute). Solid's transaction holding every
+  write until every action in it returns is Solid's design, not a bug: recorded under DV-32, no DV of its own.
+- **A handler that is an action** lowers to `__rt.inferred((e) => function* () { … })`: one key per closure made (a
+  row's handler is its own). An inline `action { … }` stays one run per call. An effect's callbacks keep round A's rule.
+
+### Measured
+
+| what | result |
+| --- | --- |
+| `compiler/test/races.mjs` (dev + prod, Chromium) | 70 passed; `RACES_TOOLS=c373472e` fails 27 (every N13 race in both builds, the four refusals), every landing twin passes on both |
+| scenarios | S-action-8 new, S-action-7 and S-action-1 written functionally; interpreter, compiled alike; the oracle's plain Solid as DV-32 rows |
+| review sets (`scripts/matrix.mjs`, interp, oracle, js, rust, same, lower; `rx-c1.noindex/{progs,out}`): the 2,608 of the 18,798 that hold an `await`, an action, a guess, `refresh` or `affects`; before = c373472e | **every verdict the same, 0 agree in both and show something else, `same` and `lower` all** |
+| `ref/census.ts --bench` (2,162 programs) | newly refused: S-action-1 (`orders := orders + 1` after the receipt: the N13-4 shape, rewritten) and the four refusal programs of races.mjs; newly accepted 0 |
+| 149 apps and probes (r7–r11's 49, r12's apps and probes, r13's apps and probes; `rx-c1.noindex/apps/v2`, copied without their `node_modules`) | checkers: newly refused b13-upload (`sent := sent + len(r)` after the upload), p01, q14, q40, q40c — the N13-4 shape each, its printed fix pasted, accepted, counted right in both builds; frames: q01–q05, q12, q13, q55 now end on the last run's answer in both builds; the rest the same (d08's pixels, q25's nanoid, run to run) |
+| full `scripts/ci`, uncached | 68 passed, 3 failed: `structure` (two files past their margin: compacted), `srcmap` (identifiers off their column 91,549 → 91,705, recorded, not attributed one by one), `pasted` (b13 refused: now a paste case); the three rerun green, with cargo-test, ref-crate, races, told |
+| bench `--check --strict` | as committed |

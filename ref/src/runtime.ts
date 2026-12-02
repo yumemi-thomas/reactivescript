@@ -10,7 +10,7 @@ import { instantiates, keptParts, ownUses, readsOwn } from "./ast.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
 import { RuleError, CheckError } from "./errors.ts";
-import { checkModules, unwrapServer, freeNames } from "./check.ts";
+import { checkModules, unwrapServer } from "./check.ts";
 export { RuleError, CheckError };
 import { makeErrorClass, isA, PANIC, wireCopy, wireFailure } from "./failure.ts";
 import { singleModule, shownAll, shownIn, usedIn, heldReads, viewCtxAll, viewsAll, type ModuleSet, type Shown } from "./modules.ts";
@@ -110,8 +110,14 @@ type Binding = Node | { constant: unknown } | CtxBinding | { fn: FnDecl; home: R
 /** A block being executed: a plain block, a `try` body (with its handlers), a catch handler, or a finally. */
 type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown> };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
 type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string };
-  /** 06 AC-1l: a declared action's run — the action, which call of it this is, and the names that hold the run's own values (its parameters, what it awaited, what it computed from them alone) */
-  own?: { k: object; n: number; names: Set<string> } };   // settle: a server function's body — its end settles the call (12 SF-7b)
+  /** 06 AC-1l: the run of an action (declared, a handler that is one, an inline one) — its key, which run of it this is, the
+   *  run that called it, whether it has passed an \`await\`; \`lent\`: a closure's run inside it, whose writes are its */
+  own?: Own; lent?: boolean };
+/** 06 AC-1l: an action's key (one per declared action made, per closure a handler that is one is made in, per inline action
+ *  run): its runs started, and by source the places its runs wrote, with the latest run that wrote each. */
+type ActKey = { latest: number; wrote: Map<Node, Map<string, { keys: string[]; n: number }>> };
+type Own = { k: ActKey; n: number; up: Own | null; after: boolean };
+const newActKey = (): ActKey => ({ latest: 0, wrote: new Map() });   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
   scope = new Map<string, Binding>();
@@ -1008,7 +1014,7 @@ export class Runtime {
           return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, args[i])); return f.named ? this.withLocals(f, home, en) : this.evalExpr(f.tail, home, en); };   // lexical: the declaration's names, not the caller's locals
         }
         if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
-        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true, { k: a, n: this.runOf(a), names: new Set(a.params) }); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
+        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true, this.ownRun(this.actKey(home, a))); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
       case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (v == null) { if (e.opt) return undefined; throw new TypeError(`Cannot read properties of ${v} (reading '${e.p}')`); } return (v as any)[e.p]; } this.track(v, e.p); return v[e.p]; }
@@ -1132,7 +1138,7 @@ export class Runtime {
       }
       case "fn": {
         const imperative = !this.demandMode;                           // SC-3
-        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts); return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return this.runStmts(e.stmts!, region, en, [], act); }; }   // AC-1b: an inferred action
+        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), k = act ? newActKey() : null; return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return k ? this.startRun(e.stmts!, region, en, true, this.ownRun(k)) : this.runStmts(e.stmts!, region, en, [], false); }; }   // AC-1b: an inferred action; AC-1l: one key per closure made
         return (...args: unknown[]) => {
           const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i]));
           if (!imperative) return this.ev(e.body, region, en);
@@ -1267,13 +1273,28 @@ export class Runtime {
     return this.startRun(stmts, region, env, action);
   }
   /** Start an imperative run (a handler, an apply block, or an action body — AC-1); it may suspend at `await`. */
-  /** 06 AC-1l: by action, how many runs it has had; by action and source, the latest run that wrote it with an answer. */
-  private runs = new WeakMap<object, number>(); private answered = new WeakMap<object, Map<Node, number>>();
-  private runOf(a: object): number { const n = (this.runs.get(a) ?? 0) + 1; this.runs.set(a, n); return n; }
-  /** AC-1l: a value of the run's own — an \`await\`, or an expression that names only what the run holds of its own. */
-  private ownValue(run: Run, e: Expr): boolean { if (!run.own) return false; if (e.k === "await") return true; if (e.k === "fn") return false; const ns = new Set<string>(); freeNames(e, new Set(), ns); return ns.size > 0 && [...ns].every(n => run.own!.names.has(n)); }
-  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, own?: Run["own"]): unknown {
-    const run: Run = { frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(own ? { own } : {}) };
+  /** 06 AC-1l: by region and declared action, its key. */
+  private actKeys = new WeakMap<object, Map<object, ActKey>>();
+  private actKey(home: object, a: object): ActKey { let by = this.actKeys.get(home); if (!by) this.actKeys.set(home, by = new Map()); let k = by.get(a); if (!k) by.set(a, k = newActKey()); return k; }
+  /** AC-1l: a new run of the action keyed \`k\`, under the run on the stack. */
+  private ownRun(k: ActKey): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false }; }
+  /** AC-1l (one rule since round C1): whether a write of \`b\` at \`keys\` by \`own\`'s run is dropped — after an \`await\`, a
+   *  later run of the same action wrote an overlapping place, or has started and the place is one every run writes
+   *  (\`fixed\`); a functional write lands. A write that lands is recorded for each run on the chain. (ref/compile/answers.ts) */
+  private dropped(own: Own, b: Node, keys: string[], fixed: boolean, functional: boolean): boolean {
+    const over = (a: string[], c: string[]) => { for (let i = 0; i < Math.min(a.length, c.length); i++) if (a[i] !== c[i]) return false; return true; };
+    if (!functional) for (let r: Own | null = own; r; r = r.up) {
+      if (!r.after) continue;
+      if (fixed && r.n < r.k.latest) return true;
+      for (const x of r.k.wrote.get(b)?.values() ?? []) if (x.n > r.n && over(x.keys, keys)) return true;
+    }
+    const at = keys.join("\u0000");
+    for (let r: Own | null = own; r; r = r.up) { let by = r.k.wrote.get(b); if (!by) r.k.wrote.set(b, by = new Map()); const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n }); }
+    return false;
+  }
+  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, own?: Own): unknown {
+    const by = this.currentRun?.own;                                      // AC-1l: a closure called in an action's run writes as that run
+    const run: Run = { frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(own ? { own } : by ? { own: by, lent: true } : {}) };
     if (action) { this.openActions.add(run); this.started.push(run); }
     return this.resume(run);
   }
@@ -1296,7 +1317,7 @@ export class Runtime {
           if (!ok && !(c && isA(v, this.classValues(c.classes, region)))) return raise(v);
           let val = v;
           if (!ok) { const en = new Map(env); if (c!.name) en.set(c!.name, v); val = this.ev(c!.alt, region, en); }
-          if (bind) { env.set(bind, new Cell(val)); run.own?.names.add(bind); } else run.result = val;
+          if (bind) env.set(bind, new Cell(val)); else run.result = val;
           return true;
         };
         if (run.flight) {                                                  // resuming after `await`
@@ -1317,6 +1338,7 @@ export class Runtime {
             const caught = top?.k === "catch" && top.e.k === "await" ? top : null;
             const awaited = top?.k === "await" ? top : caught ? caught.e as Extract<Expr, { k: "await" }> : null;
             if (awaited) {                                                 // statement-level await (AC-1), with its catch: suspend the run on a pending flight
+              if (run.own && !run.lent) run.own.after = true;               // AC-1l: past an \`await\`, a later run may have started
               const bind = s.k === "let" ? s.name : null;
               let v: unknown;
               try { v = this.ev(awaited.e, region, env); } catch (err) { if (err instanceof RuleError) throw err; if (!land(bind, caught, false, err)) return undefined; continue; }
@@ -1324,8 +1346,8 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") { if (run.own) { if (this.ownValue(run, s.e)) run.own.names.add(s.name); else run.own.names.delete(s.name); } env.set(s.name, new Cell(this.ev(s.e, region, env))); }
-            else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { run.own?.names.delete(s.target.name); (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
+            if (s.k === "let") env.set(s.name, new Cell(this.ev(s.e, region, env)));
+            else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }
             else if (s.k === "sif") run.frames.push({ stmts: this.ev(s.c, region, env) ? s.t : s.f, i: 0, kind: "block", env: f.env });
@@ -1346,7 +1368,7 @@ export class Runtime {
   /** One imperative statement that neither suspends nor branches. */
   private resumeStmtOnly(s: Stmt, region: Region, env: Map<string, unknown>) {
     const run = this.currentRun ?? { action: false };
-    if (s.k === "action") this.startRun(s.body, region, new Map(env), true);
+    if (s.k === "action") this.startRun(s.body, region, new Map(env), true, this.ownRun(newActKey()));   // AC-1l: an inline action is one run of its own
     else if (s.k === "refresh") { const n = this.nodeNamed(s.name, region); if (!n || (n.kind !== "eq") || !(n.question || n.flight || n.compute)) throw new RuleError("INVALID_REFRESH_TARGET", `${s.name} has no question to re-ask`); for (const l of this.withLifted(n)) { l.refreshInAction = !!run.action; this.pendingRefresh.push(l); } }
     else if (s.k === "affects") { const n = this.nodeNamed(s.name, region); if (!n) throw new RuleError("INVALID_AFFECTS_TARGET", `${s.name} is not reactive`); this.pendingAffects.push(n); }
     else if (s.k === "optimistic") {
@@ -1361,9 +1383,9 @@ export class Runtime {
       if (!b || !(b instanceof Node) || !(b.kind === "source" || b.question)) throw new RuleError("W-1", `write to non-source ${s.target.name}`);
       const path = s.target.path.map(p => typeof p === "string" ? p : String(this.ev(p, region, env)));
       const value = this.ev(s.e, region, env);
-      // AC-1l: an answer is written by the run that asked last — an older run's lands only if no later one wrote it
+      // AC-1l: the run that started last writes — after its \`await\`, an older run's write is dropped (\`dropped\`)
       const own = (run as Run).own;
-      if (own && !s.target.ctx && !path.length && this.ownValue(run as Run, s.e)) { let by = this.answered.get(own.k); if (!by) this.answered.set(own.k, by = new Map()); if ((by.get(b) ?? 0) > own.n) return; by.set(b, own.n); }
+      if (own && this.dropped(own, b, path, !s.target.path.length || (!(run as Run).lent && s.target.path.every(p => typeof p === "string")), typeof value === "function")) return;
       this.pendingWrites.push({ node: b, path, value });
     }
   }

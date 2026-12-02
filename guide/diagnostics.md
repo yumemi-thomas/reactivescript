@@ -643,6 +643,34 @@ export default component App() {
 }
 ```
 
+The same code is given to a write after an `await` that reads its own source there (`likes := likes + 1`). Two runs
+of the action can be out at once (a second click before the first answers), and runs out together land their writes
+together when the last one ends, so each reads the same `likes` and three quick clicks count one; and once a later run
+has started, an older run's write after its `await` is dropped (spec/06 AC-1l). Write it functionally — the message
+prints it from your write — which applies to the value as it stands when it lands, and always lands.
+
+```rx before
+import { post } from "./api.js"
+export default component App() {
+  source likes := 0
+  action like() {
+    try { let r = await post("like"); likes := likes + 1 } catch (e) { }
+  }
+  <button onClick={() => like()}>{likes}</button>
+}
+```
+
+```rx after
+import { post } from "./api.js"
+export default component App() {
+  source likes := 0
+  action like() {
+    try { let r = await post("like"); likes := v => v + 1 } catch (e) { }
+  }
+  <button onClick={() => like()}>{likes}</button>
+}
+```
+
 
 ### ACTION_ANSWER_HELD
 

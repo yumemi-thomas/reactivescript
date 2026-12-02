@@ -537,7 +537,7 @@ Kept, each with what the user sees and why:
 What was fixed is in the CHANGELOG and the rules it names (06 AC-1l, AC-1c, AC-1d; 04 R-io-5, R-io-6; 02 W-1a, C-3a;
 09 MO-6d, MO-10i, MO-15a–c; 08 CN-3d). What stays, and why:
 
-- *AC-1l is told only of what a run writes from its own values.* A write that also reads another source (`results :=
+- *(Superseded by round C1, below: AC-1l is one rule now.)* *AC-1l is told only of what a run writes from its own values.* A write that also reads another source (`results :=
   r.filter((x) => x != selected)`) is not an answer of the run alone, and lands in the order the runs end, as before:
   dropping it could drop an update. A callback an apply hands out is followed where it is written in the apply (its
   parameters are its own values); one made elsewhere and passed in is not. The interpreter (`ref/src/runtime.ts`)
@@ -589,4 +589,37 @@ were not printed (b02, b06, b08, the loader's word). What stays, and why:
   run.* A client that registers a listener or starts a timer when made is shown nothing, and its word stays a person's.
 - *`pure` over a loader stays accepted* (R-io-4's old reading, the guide's `import pure { fetchUser }`): rx-verify never
   compares promises and the audit never asks a promise again. The messages offer `reads`, which is true.
+
+
+### 2026-12-02, re-check 13 (round C1): the run that started last writes
+
+What was fixed is in the CHANGELOG and the rules it names (06 AC-1l, made one rule; AC-1h, *after an `await`*; 05
+DV-32). What stays, and why:
+
+- *What lands from an older run, on purpose.* Once a later run of the same action has started, an older run's writes
+  after its `await` are dropped to a whole source and to a path whose keys are written out (`state.results`), and to a
+  place the later run wrote already. These land: a functional write (`x := v => …`, a path's too — a count or a list
+  every run adds to), a path a run's own values choose (`done[id] := …`: two rows saved at once both land; only a later
+  run that wrote the same row drops the older one's), a guess, and a write before the first `await`. So "the last run
+  to finish" (`lastDone := name` after an upload; re-check 13's N13-5) shows the last *started*, as a search should:
+  the program that means the other writes it functionally (`lastDone := _ => name`). Nothing is said about it: the
+  checkers cannot tell the two intents apart, and the search is the common case (guide/async.md says which to write).
+- *A later run that writes nothing still drops an older one's.* A cleared box whose run returns early drops the older
+  query's answer (the screen keeps what it showed before the first query). A run that fails before writing does too.
+- *A path whose key is computed is followed by the place written, not by the run.* `rows[i].title := r` from two runs
+  with the same `i` drops the older one only once the later one has written it; with keys from another source
+  (`rows[selected]`), as with `i`, each run's place is its own. A path written in a closure the run calls, rather than
+  in the action's body, is followed the same way (its keys are not known to be written out).
+- *An inline `action { … }` is a run of its own each time it runs:* two of one are not numbered against each other (no
+  program of the census or the review sets has two out at once). A handler that is an action (AC-1b) is numbered per
+  closure the program makes; the scenario harness drives a handler's body, not the closure in the markup, so the
+  interpreter's half of that is held by `compiler/test/races.mjs` in the browser, not by a scenario.
+- *An effect's callbacks keep round A's rule* (a write of what the callback was called with, by an older run of the
+  apply that a later run's write of the same source overtook, is dropped). A constant or a computed value a callback
+  writes lands in the order the callbacks run; a listener the apply hands out is the cleanup's to end (EF-5).
+- *STALE_NEXT_READ after an `await` does not ask whether the action can overlap itself.* A run started per click can,
+  and the language has no word that says one can't; the functional write is right either way, and the message prints
+  it from the write's own text (where `x` is read through a local or an equation, `x := v => …` with what to compute).
+  S-action-1 held the shape and was rewritten; the 2,608 review-set programs that hold an action, an `await`, a guess,
+  `refresh` or `affects` do not.
 
