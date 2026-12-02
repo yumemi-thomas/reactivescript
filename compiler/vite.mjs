@@ -348,6 +348,7 @@ export default function rx(options = {}) {
   }
   const builds = new Map();
   const via = new Map();   // E-5a: what this instance's Vite resolved each ?rx-lib import to (hostsVia)
+  let saidServerFns = false;   // re-check 14's F7: the client-only build's note on its server fns, said once
   let serving = false;   // the dev server (Vite's `serve`, as Solid's plugin says it: `solid.dev` with hot updates or a dev build's transform)
   let lastRoot;   // the Vite root, for whole-program checking's ?rx-lib hosts   // entry\0target\0moduleName\0spa\0lib → { entry, target, moduleName, spa, lib, out, stamps }
   // E-5a: the hosts a whole-program check counted are part of what it was checked against: a JS file that starts or stops
@@ -501,6 +502,12 @@ export default function rx(options = {}) {
       // takes its app from the runtime — the request's (`serverApp`, @reactivescript/runtime/server), so that the module
       // that holds it brings the runtime in even where nothing else of the app is on the server (a client-only app's
       // server, answering a request to the function alone). The line stays where it was (CP-1c)
+      // re-check 14's F7: a client-only build (nothing hydrates) answers its server fns only where a server is built — Solid's
+      // client start mode (`start: { nodeServer: true }`, then `node dist/server/node.js`); with no `start` none is, and
+      // `vite preview` serves the client's files alone, every call a 404. A front end is not told the plugin's options, so
+      // the build says so once, where a server fn is lowered for the browser (guide/libraries.md, "Server functions")
+      if (target !== "ssr" && spa && !serving && !saidServerFns && SERVER_FN_GUARD.test(m.code)) { SERVER_FN_GUARD.lastIndex = 0; saidServerFns = true; console.warn(`[reactivescript] ${path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/")} declares a server fn, and this is a client-only build: its calls are answered only by a server the build makes — Solid's client start mode, solid({ serverFunctions: true, start: { nodeServer: true } }), then \`node dist/server/node.js\` (or your server, mounting virtual:solid-server-function-handler). \`vite preview\` serves the client's files alone, and each call answers 404 (guide/libraries.md, "A client-only app's server fns")`); }
+      SERVER_FN_GUARD.lastIndex = 0;
       const guard = code => target !== "ssr" ? guardServerFns(code, path.relative(lastRoot ?? process.cwd(), file).split(path.sep).join("/"))
         : !code.includes("const __app = globalThis.__rx_app;") ? code : `${code.replace(SERVER_APP_LINE, "$1const __app = __rxServerApp();")}\nimport { serverApp as __rxServerApp } from ${JSON.stringify(serverRuntimeFor(path.resolve(root ?? lastRoot ?? process.cwd())))};\n`;
       for (const p of Object.keys(out.modules)) if (p !== file) addWatchFile(p);

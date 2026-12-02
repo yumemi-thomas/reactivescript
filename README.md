@@ -176,7 +176,9 @@ export actions to change it ([spec/09](spec/09-modules.md)), streamed SSR with
 hydration ([spec/10](spec/10-server.md)), `server fn` for code that runs on
 the server ([spec/12](spec/12-server-functions.md); in a Vite app it needs
 Solid's server-function pass, `solid({ serverFunctions: true })`, and a build
-without it fails), scoped `<style>`
+without it fails; a client-only app's are answered in production by the server
+Solid's client start mode builds, `start: { nodeServer: true }`, not by `vite
+preview`: [guide/libraries.md](guide/libraries.md)), scoped `<style>`
 ([spec/07](spec/07-surface.md)), and types checked by TypeScript through a
 TSX projection ([spec/13](spec/13-types.md)). For whole apps, start with
 [`examples/todo.rx`](examples/todo.rx) and

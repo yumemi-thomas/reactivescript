@@ -942,6 +942,25 @@ whole-program build, since JavaScript may render that one anywhere.
   an app of its own request (each request its own, whatever page the server rendered before), so a page reached by a
   link and a client-only app call it as a served page does (`compiler/test/server-fns.mjs`).
 
+  *A client-only app's server fns*, in production: `vite` answers them from the dev server, but `vite build` of
+  `solid({ serverFunctions: true })` makes the client's files and no server, and `vite preview` serves those files
+  alone — every call answers 404 (the build says so when it lowers a server fn for the browser). Build Solid's client
+  start mode instead, which makes a server that serves the client's files (with an `index.html` fallback) and answers
+  the calls; its entry mounts the app (start mode writes its own `index.html`, with no `#app`):
+
+  ```js
+  // vite.config.js
+  export default defineConfig({ plugins: [solid({ serverFunctions: true, start: { nodeServer: true } })] });
+  // src/entry-client.js
+  import { createApp } from "@reactivescript/runtime";
+  import main from "./app.rx";
+  const app = createApp({ root: document.body.appendChild(document.createElement("div")) });
+  app.mount(main(app));
+  ```
+
+  then `vite build` and `node dist/server/node.js` (`PORT`, `HOST`). A server of your own mounts Solid's handler
+  instead (`virtual:solid-server-function-handler`, its `handleServerFunctionRequest(request)`, on `/_server`).
+
   The router's cache over a server fn is the wrapper it is in Solid (spec/12 SF-1d): `server fn (…) { … }` is also an
   expression, and `query` is applied to it where it is declared, once, as the module loads —
 

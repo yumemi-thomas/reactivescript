@@ -391,6 +391,28 @@ export default component App() {
       check("a client-only app's server fn is answered in an app of its request's own (no render ran on the server)", await until(async () => /user Ann/.test(await text()), 300), await text());
       await p.close();
     } finally { dev.kill(); }
+    // re-check 14's F7: `vite build` of that app makes no server — `vite preview` served the client alone, and every call
+    // answered 404 — and the build says so, naming the way that makes one
+    console.log("a client-only app with the pass on, built");
+    rmSync(path.join(spa, "dist"), { recursive: true, force: true });
+    const plain = build(spa);
+    check("built with no `start`: the build says its server fns are answered only by a server it makes, and how to make one", plain.status === 0 && /declares a server fn, and this is a client-only build: .*start: \{ nodeServer: true \}.*node dist\/server\/node\.js.*`vite preview` serves the client's files alone/.test(plain.stdout + plain.stderr), (plain.stdout + plain.stderr).slice(-1500));
+    check("…and it made none", !existsSync(path.join(spa, "dist/server")), existsSync(path.join(spa, "dist")) ? files(path.join(spa, "dist")) : []);
+    // the way the note says: Solid's client start mode, its server serving the files and the calls
+    rmSync(path.join(spa, "dist"), { recursive: true, force: true });
+    writeFileSync(path.join(spa, "vite.config.ts"), linkedSolid(`import { defineConfig } from "vite";\nimport solid from "@solidjs/vite-plugin";\nexport default defineConfig({ plugins: [solid({ serverFunctions: true, start: { nodeServer: true } })] });\n`));
+    writeFileSync(path.join(spa, "src/entry-client.ts"), `import main from "./App.rx";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp({ root: document.body.appendChild(document.createElement("div")) });\napp.mount(main(app));\n`);
+    const started = build(spa);
+    check("built in Solid's client start mode: a server is made (dist/server/node.js)", started.status === 0 && existsSync(path.join(spa, "dist/server/node.js")), (started.stdout + started.stderr).slice(-1500));
+    if (started.status === 0) {
+      const s = await serve(spa);
+      try {
+        const { p, text } = await page();
+        await p.goto(s.base + "/");
+        check("…`node dist/server/node.js` serves the page, and answers its server fn in production", await until(async () => /user Ann/.test(await text()), 300), `${await text()} ${s.err()}`);
+        await p.close();
+      } finally { s.stop(); }
+    }
   }
 } finally { await browser.close(); }
 
