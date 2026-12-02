@@ -209,6 +209,17 @@ Two libraries have no Solid 2 build yet, and each has a small adapter in its tas
 lists the words of the declarations that the code neither shows nor refutes: what a reviewer has left to check. Earlier
 runs and how the suite came to be as it is: [archive/HISTORY.md](archive/HISTORY.md).
 
+## What a program ships
+
+`size.mjs` (run by `--check`, alone with `node bench/size.mjs [--check | --write]`) builds four programs of
+`size/` for production with Vite and Solid's plugin, as an app installs the compiler and the runtime, and holds each
+one's JavaScript, gzipped at level 9, to `size.json` within 1% (at least 256 bytes): a counter, 1,000 rows (the list a
+source, a store: 06 ST-1), a search (a keyed question, an action with a path guess, `refresh`, `pending?`) and a page
+over server fns (the browser's bundle, Solid's server-function pass on). The same programs in plain Solid are built
+beside them, measured and not held. The rows' timings in Chromium (create, update every tenth, swap, clear, ten
+replaces; the median of five interleaved rounds) are recorded with the machine's load, and never held. A program that
+is smaller than its record by more than the tolerance is said: record it with `--write`.
+
 ## What the numbers mean
 
 - **A check is one fact.** A good entry is one check: both checkers accept it and say the same (it was three until

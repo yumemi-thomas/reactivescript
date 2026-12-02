@@ -340,6 +340,8 @@ if (flag("--check")) {
   if (!filters.length && !shard) for (const a of allowDrafts) if (!wholeRows.some(x => x.entry === a)) problems.push(`bench/any-allowlist.json: ${a.task} · whole draft of ${a.draft} · ${a.name} holds no introduced \`any\` now (remove the entry)`);
   if (!filters.length && !shard) for (const a of allow) if (!introducedRows.some(x => x.entry === a)) problems.push(`bench/any-allowlist.json: ${a.task}/${a.file} · ${a.name} holds no introduced \`any\` now (remove the entry)`);
   problems.push(...coverage.problems);
+  // what a compiled program ships (bench/size.mjs, bench/size.json): the gzip of four programs, held; the rows' timings, said
+  if (!filters.length && !shard && !flag("--coverage-only")) { const s = await (await import("./size.mjs")).sizes({ check: true }); console.log(`\n${s.text}`); problems.push(...s.problems.map(p => `size · ${p}`)); }
   if (problems.length) { console.log(`\n--check: ${problems.length} problem(s)\n${problems.map(p => `  ${p}`).join("\n")}`); exit = 1; } else console.log("\n--check: as bench/scorecard.json, or better; every failure is a documented one");
 }
 await end();
