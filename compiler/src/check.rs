@@ -434,6 +434,8 @@ struct Sym<'a> {
     reads_why: Option<String>,
     reads_by: Option<&'static str>,
     claimed_pure: bool,
+    /// re-check 14's F4: a `reads` row whose result is a promise — a loader (the reference's `readsLoader`)
+    reads_loader: bool,
     /// MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
     generated: Option<String>,
     /// MO-8y (N7-1): a JS fn whose row a project's declaration of its package extends (`extend fn …`): the package's
@@ -587,6 +589,7 @@ impl<'a> Sym<'a> {
             reads_why: None,
             reads_by: None,
             claimed_pure: false,
+            reads_loader: false,
             generated: None,
             extended: None,
             row_params: vec![],
@@ -3149,6 +3152,25 @@ struct VTree {
     sp: Span,
     kids: Vec<VTree>,
 }
+/// Re-check 14's F3: a type written in a row is a function's — `=>` at its top level, outside every bracket. The reference's
+/// `fnTyped`.
+fn fn_typed(t: &str) -> bool {
+    let b = t.as_bytes();
+    let mut depth = 0i32;
+    for i in 0..b.len() {
+        let c = b[i];
+        if b"([{<".contains(&c) {
+            depth += 1;
+        } else if b")]}".contains(&c) || (c == b'>' && (i == 0 || b[i - 1] != b'=')) {
+            depth -= 1;
+        } else if c == b'=' && b.get(i + 1) == Some(&b'>') && depth == 0 {
+            return true;
+        }
+    }
+    false
+}
+/// Re-check 14 (c08): JavaScript's error constructors, written where .rx declares an error class (R-f-1). The reference's `JS_ERRORS`.
+const JS_ERRORS: &str = "Error TypeError RangeError SyntaxError ReferenceError EvalError URIError AggregateError";
 const JS_GLOBALS: &str = "Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert encodeURIComponent decodeURIComponent encodeURI decodeURI";
 /// A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`.
 fn one_line(t: &str) -> String {
@@ -3789,6 +3811,8 @@ pub struct Checker<'a> {
     stmt_awaits: IdSet,
     /// MO-10b: the expressions an `await` is written on (`await x.load()`): a promise that is awaited is asked for
     awaited: IdSet,
+    /// re-check 14's F4: loaders' calls an expression closure given to JavaScript answers (`mark_handed`)
+    handed_loaders: IdSet,
     shapes: HashMap<SId, Option<Shape>>,
     /// RG-4c: each reader that shows a view its component was given, each argument and each content that gives one on (by
     /// the address of the `Markup` or the `Attr`): the props it is of. Per component, once (`view_placed`).
@@ -4315,6 +4339,7 @@ impl<'a> Checker<'a> {
             server_exprs: Default::default(),
             stmt_awaits: Default::default(),
             awaited: Default::default(),
+            handed_loaders: Default::default(),
             shapes: HashMap::new(),
             view_places: Default::default(),
             view_only: Default::default(),
@@ -5253,16 +5278,35 @@ impl<'a> Checker<'a> {
             changed = false;
             for (name, params, body) in &servers {
                 let s = self.envs[env].vars[*name];
-                if self.syms[s].io {
+                if self.syms[s].io && !self.syms[s].reads {
                     continue;
                 }
-                let hit = crate::scope::free_calls(params, body).into_iter().find(|n| match self.lookup(env, n) {
-                    Some(t) => self.syms[t].io,
+                let calls = crate::scope::free_calls(params, body);
+                let hit = calls.iter().find(|n| match self.lookup(env, n) {
+                    Some(t) => self.syms[t].io && !self.syms[t].reads,
                     None => self.lang(env, n) == Some(Lang::Log),
                 });
                 if let Some(h) = hit {
                     self.syms[s].io = true;
                     self.syms[s].io_via = Some(format!("{}(…)", h));
+                    self.syms[s].reads = false;
+                    self.syms[s].reads_by = None;
+                    self.syms[s].reads_loader = false;
+                    changed = true;
+                    continue;
+                }
+                // re-check 14's F6 (R-io-5, SF-1b): a body that only reads makes the server fn a loader that only reads —
+                // honest where it is asked once (awaited: `refresh` asks it again), never `pure`
+                if self.syms[s].reads {
+                    continue;
+                }
+                let rd = calls.iter().find(|n| self.lookup(env, n).is_some_and(|t| self.syms[t].reads));
+                if let Some(r) = rd {
+                    self.syms[s].io = true;
+                    self.syms[s].reads = true;
+                    self.syms[s].reads_by = Some("server");
+                    self.syms[s].reads_loader = true;
+                    self.syms[s].io_via = Some(format!("{}(…)", r));
                     changed = true;
                 }
             }
@@ -5672,6 +5716,7 @@ impl<'a> Checker<'a> {
                     s.reads_why = if rd && *xreads { xreads_why.clone() } else { None };
                     s.reads_by = rd.then_some(if *xreads { if generated.is_some() { "draft" } else { "row" } } else { "import" });
                     s.claimed_pure = rd && *xreads && *d_pure;
+                    s.reads_loader = rd && xret.as_deref().is_some_and(|t| ty_clean(t).starts_with("Promise<"));
                     s.makes = *xmakes;
                     s.renders_in = renders_in(self);
                     s.generated = generated.clone();
@@ -6324,6 +6369,8 @@ impl<'a> Checker<'a> {
                     if let ExprKind::Id(fname) = &f.k {
                         if let Some(fs) = self.lookup(env, fname) {
                             if self.syms[fs].kind == SymKind::Fn && self.syms[fs].instantiating {
+                                self.mark_handed(f, args, env);
+                                self.ref_accessor(f, args, env);
                                 self.call_marks(f, args, env);
                                 self.io_given(f, args, env, false); // W2: an instantiation runs where it is written, in reactive scope
                                 self.js_given(f, args, Some(fs), env); // B3
@@ -8781,7 +8828,7 @@ impl<'a> Checker<'a> {
         if ctx.imperative && (lang == Some(Lang::Log) || DOLLAR_PARAM.is_match(name)) {
             return None;
         }
-        let why = if let Some(why) = harness_reason(name) { why } else if name == "as" { ": `as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)" } else if JS_GLOBALS.split(' ').any(|g| g == name) { ": JavaScript's globals are not in scope — export what you use of it from a `.js` module, and import that" } else { " (a component sees its declaration site, not its caller — RG-7a)" };
+        let why = if let Some(why) = harness_reason(name) { why } else if name == "as" { ": `as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)" } else if JS_ERRORS.split(' ').any(|g| g == name) { ": a failure in .rx is an error class the program declares (R-f-1) — declare one at the module's top, `error Failed(message: string) => message`, and throw it, `throw Failed(\"…\")` (its `message` is what it says); a `catch` or an `errored` region that names `Error` takes every failure" } else if JS_GLOBALS.split(' ').any(|g| g == name) { ": JavaScript's globals are not in scope — export what you use of it from a `.js` module, and import that" } else { " (a component sees its declaration site, not its caller — RG-7a)" };
         self.err("UNBOUND", "SCOPE", format!("{} is not declared here{}", name, why));
         None
     }
@@ -9333,6 +9380,92 @@ impl<'a> Checker<'a> {
         format!(". Where it runs later — called from an event, as a listener a library adds — it is an action of the component, given by name: `action {name}({}) {{ … }}`, with this closure's statements as its body, declared in the component, and `{name}` written where the closure is", ps.join(", "))
     }
     /// B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`.
+    /// Re-check 14's F4 (R-io-5, 2026-12-02): a loader's call — a `reads` row that answers a promise — that an expression
+    /// closure given to JavaScript answers (its body, or an arm of `?:`, `??`, `||`, `&&` in it), as an argument or a
+    /// record's field: TanStack's `queryFn: () => fetchTodo(id)`. The library asks the closure again when it decides, as
+    /// `refresh` asks an awaited equation again: `reads` is honest there. The reference's `markHanded`.
+    fn mark_handed(&mut self, f: &'a Expr, args: &'a [Expr], env: EId) {
+        let ExprKind::Id(name) = &f.k else { return };
+        let Some(s) = self.lookup(env, name) else { return };
+        if !(self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) || self.syms[s].standin {
+            return;
+        }
+        fn tails<'b>(x: &'b Expr, out: &mut Vec<&'b Expr>) {
+            match &x.k {
+                ExprKind::Call { .. } => out.push(x),
+                ExprKind::If { t, f, .. } => {
+                    tails(t, out);
+                    tails(f, out);
+                }
+                ExprKind::Bin { op, l, r } if op == "??" || op == "||" || op == "&&" => {
+                    tails(l, out);
+                    tails(r, out);
+                }
+                _ => {}
+            }
+        }
+        let mut calls: Vec<&Expr> = vec![];
+        let mut put = |x: &'a Expr| {
+            if let ExprKind::Fn { body, stmts: None, .. } = &x.k {
+                tails(body, &mut calls);
+            }
+        };
+        for a in args {
+            match &a.k {
+                ExprKind::Fn { .. } => put(a),
+                ExprKind::Rec(fields) => {
+                    for fl in fields {
+                        if let Field::Kv { v, .. } = fl {
+                            put(v);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for c in calls {
+            if let ExprKind::Call { f: cf, .. } = &c.k {
+                if let ExprKind::Id(cn) = &cf.k {
+                    if self.lookup(env, cn).is_some_and(|cs| self.syms[cs].reads_loader) {
+                        self.handed_loaders.insert(c.id());
+                    }
+                }
+            }
+        }
+    }
+    /// Re-check 14's F3 (RG-6b, 2026-12-02): Solid's accessor form, `useQuery(() => ({ … }))`, given where the row's
+    /// parameter is `ref` and its type is no function's: .rx passes what is written there as an accessor already, so the
+    /// library was handed an accessor of an accessor. The record is what is written. The reference's `refAccessor`.
+    fn ref_accessor(&mut self, f: &'a Expr, args: &'a [Expr], env: EId) {
+        let ExprKind::Id(name) = &f.k else { return };
+        let Some(s) = self.lookup(env, name) else { return };
+        if self.syms[s].foreign.is_none() {
+            return;
+        }
+        let Some(ps) = self.syms[s].params.clone() else { return };
+        let rows = self.syms[s].row_params.clone();
+        for (i, a) in args.iter().enumerate() {
+            if !ps.get(i).is_some_and(|p| p.r#ref) {
+                continue;
+            }
+            let ExprKind::Fn { params, body, stmts: None, .. } = &a.k else { continue };
+            if !params.is_empty() || !matches!(body.k, ExprKind::Rec(_)) {
+                continue;
+            }
+            let Some(Some(ty)) = rows.get(i).map(|r| r.1.clone()) else { continue };
+            if fn_typed(&ty) {
+                continue;
+            }
+            let callee = show(f);
+            let raw = self.src_of(body);
+            let t = raw.trim();
+            let t = if t.starts_with('(') && t.ends_with(')') { t[1..t.len() - 1].trim() } else { t };
+            let rec = t.split_whitespace().collect::<Vec<_>>().join(" ");
+            let ord = match i { 0 => "1st".to_string(), 1 => "2nd".to_string(), 2 => "3rd".to_string(), n => format!("{}th", n + 1) };
+            let shown = if rec.chars().count() > 160 { "{ … }".to_string() } else { rec };
+            self.err("REF_GIVEN_ACCESSOR", "RG-6b", format!("{callee}(…)'s {ord} parameter is `ref` in its row: .rx passes what is written there as an accessor already, and reads it again whenever the library calls it — so `() => …` hands the library an accessor of an accessor. Write the record, `{callee}({shown})`, without `() =>` (what it reads is read again when the library asks: Solid's `{callee}(() => ({{ … }}))` is this)"));
+        }
+    }
     fn js_given(&mut self, f: &'a Expr, args: &'a [Expr], s: Option<SId>, env: EId) {
         let (Some(s), ExprKind::Id(name)) = (s, &f.k) else { return };
         if !(self.syms[s].kind == SymKind::Import || (self.syms[s].kind == SymKind::Fn && self.syms[s].foreign.is_some())) || self.syms[s].standin {
@@ -10137,6 +10270,9 @@ impl<'a> Checker<'a> {
         if self.awaited.contains(&call) && self.fn_stack.is_empty() {
             return true;
         }
+        if self.handed_loaders.contains(&call) {
+            return true;
+        }
         self.once_eq == Some(self.fn_stack.len())
     }
     /// MO-15f (R-io-5): where an io import is called once, a call that only reads needs no more than `reads` — said after the
@@ -10150,6 +10286,29 @@ impl<'a> Checker<'a> {
         self.io_fixed = false;
         self.const_eqs = memo;
         ok
+    }
+    /// Re-check 14's F6: a server fn that is io for a call in its body — where that call only reads, the word that says so,
+    /// and where the server fn is then honest. The reference's `serverIoFix`.
+    fn server_io_fix(&self, via: &str, call: &str, env: EId) -> String {
+        let Some(t) = self.lookup(env, via.trim_end_matches("(…)")) else { return String::new() };
+        let ty = &self.syms[t];
+        let Some((name, _, from)) = ty.import_as.as_ref() else { return String::new() };
+        if ty.side.is_some() || !ty.draft_args.is_empty() {
+            return String::new();
+        }
+        let kind = if ty.ctor_row { "class" } else { "fn" };
+        let word = if let Some(g) = &ty.extended {
+            format!("say so over the row, `extend reads {kind} {name}`, in rx-types/{g}.d.rx")
+        } else if let Some(g) = &ty.generated {
+            format!("say so over the draft, `extend reads {kind} {name}`, in rx-types/{g}.d.rx")
+        } else if ty.undeclared.is_some() {
+            format!("say so at the import, `import reads {{ {name} }} from {}`", serde_json::to_string(from).unwrap_or_default())
+        } else if let Some(file) = &ty.declared_in {
+            if file.contains("node_modules/") { format!("say so over its row, `extend reads {kind} {name}`, in rx-types/{from}.d.rx") } else { format!("its row says so, `export reads {kind} {name}`, in {}", row_file(file, from)) }
+        } else {
+            return String::new();
+        };
+        format!(". If {via} writes nothing — it only reads what may change (a table, a file) — {word}: {call} then only reads, a loader (R-io-5, SF-1b), and awaited (`x = await {call}(…)`) it is asked again when what it is given changes, or by `refresh` (`pure` is not true of it: what it answers is the server's, R-io-6). If it writes, call {call}(…) from a handler or an action")
     }
     fn reads_hint(&self, s: SId, call: NodeId) -> String {
         let sy = &self.syms[s];
@@ -10185,7 +10344,7 @@ impl<'a> Checker<'a> {
     fn reads_refusal(&mut self, s: SId, call: &str, ctx: Ctx, at: NodeId) {
         let sy = &self.syms[s];
         let (name, alias, from) = match sy.import_as.as_ref() { Some((n, a, f)) => (n.clone(), a.clone(), Some(f.clone())), None => (call.to_string(), call.to_string(), None) };
-        let why = match (&sy.reads_why, sy.reads_by) { (Some(w), _) => format!("rx-declare read its code: {w}"), (None, Some("import")) => "its import says `reads`".to_string(), _ => "its row says `reads`".to_string() };
+        let why = match (&sy.reads_why, sy.reads_by) { (Some(w), _) => format!("rx-declare read its code: {w}"), (None, Some("import")) => "its import says `reads`".to_string(), (None, Some("server")) => format!("its server body calls {}, which only reads", sy.io_via.clone().unwrap_or_else(|| "a call".into())), _ => "its row says `reads`".to_string() };
         let kind = if sy.ctor_row { "class" } else { "fn" };
         let v = self.bound_calls.get(&at).cloned().unwrap_or_else(|| "x".to_string());
         let (o_name, o_alias) = (name.split('.').next().unwrap_or("").to_string(), alias.split('.').next().unwrap_or("").to_string());
@@ -10211,7 +10370,13 @@ impl<'a> Checker<'a> {
         } else {
             (alias.clone(), format!(", awaited (`{v} = await {alias}(…)`)"), String::new())
         };
-        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {call_text}(…)`, written again from a handler where it should change){awaited}, or in a handler.{claimed}{made} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — `pure` is true (configuration changed later goes in as an argument, `f(x, {{ locale }})`; the clock, chance and storage change by themselves and are never `pure`, R-io-6): {fix}");
+        // re-check 14's F4: a loader (a promise) is never offered `pure`: what it answers is the world's (R-io-6)
+        let tail = if sy.reads_loader {
+            format!(" What a loader answers is the world's, not its arguments': `pure` is not true of it (R-io-6). A closure that answers its promise to a library that asks it again is honest too (TanStack's `queryFn: () => {alias}(…)`)")
+        } else {
+            format!(" Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — `pure` is true (configuration changed later goes in as an argument, `f(x, {{ locale }})`; the clock, chance and storage change by themselves and are never `pure`, R-io-6): {fix}")
+        };
+        let place = format!("a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (`source {v} := {call_text}(…)`, written again from a handler where it should change){awaited}, or in a handler.{claimed}{made}{tail}");
         if ctx.in_fn {
             self.err("IO_IN_FN", "R-io-5", format!("{call}(…) writes nothing, but reads what may change ({why}); a fn is computed again only when what it is given changes, so nothing would ask it again — {place}"));
         } else {
@@ -11823,6 +11988,10 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Call { f, args, make, .. } => {
+                if !ctx.imperative {
+                    self.mark_handed(f, args, env);
+                }
+                self.ref_accessor(f, args, env);
                 // 10 SV-7a
                 if let ExprKind::Id(g) = &f.k {
                     if builtin(g, self.lookup(env, g).is_some()).is_some() {
@@ -12082,7 +12251,8 @@ impl<'a> Checker<'a> {
                                 }
                             }
                             let hint = match s { Some(s) if code != "ACTION_CALLED_IN_OWNED_SCOPE" && self.asked_once(e.id(), ctx) => self.reads_hint(s, e.id()), _ => String::new() };
-                            self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}{hint}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
+                            let via_fix = io_via.as_deref().map(|v| self.server_io_fix(v, fname, env)).unwrap_or_default();
+                            self.err(code, "IO-2", format!("{}{}(…) is io and is called in reactive scope (R-io-3){}{}{hint}", if *make { "new " } else { "" }, fname, io_via.map(|v| format!(" — its server body calls {}{via_fix}", v)).unwrap_or_default(), gen));
                             if code == "IO_IN_REACTIVE" {
                                 let mut comps = vec![];
                                 for a in args {
@@ -16273,8 +16443,9 @@ impl<'a> Checker<'a> {
                     "ASYNC_OUTSIDE_LOADING_BOUNDARY",
                     "CN-3d",
                     format!(
-                        "{} can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback {{ … }} {{ … }}`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region",
-                        it.what
+                        "{} reads what can have no value yet (a first load{}), and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback {{ … }} {{ … }}`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region",
+                        it.what,
+                        if it.what.starts_with("a reader of pending? ") || it.what.starts_with("a reader of latest ") { ": a probe of it waits for a first answer too" } else { "" }
                     ),
                 );
                 continue;

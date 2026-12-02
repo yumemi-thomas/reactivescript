@@ -156,7 +156,26 @@ and where they may not go.
   - a source's first value, `source x := f()` (E-4: a snapshot);
   - an awaited call, `x = await f(id)` (asked again when what it is given
     changes, or by `refresh`: a loader's answer is the world's);
-  - imperative scope: a handler, an action, an effect's apply block.
+  - imperative scope: a handler, an action, an effect's apply block;
+  - *(2026-12-02, re-check 14's F4)* a loader's call — a `reads` row whose
+    result is a promise — that an expression closure given to JavaScript
+    answers (its body, or an arm of `?:`, `??`, `||`, `&&` in it), as an
+    argument or a field of a record argument: TanStack's `queryFn: () =>
+    fetchTodo(id)`. The promise is the library's, which asks the closure
+    again when it decides (a key that changes, `invalidateQueries`, a
+    refetch), as `refresh` asks an awaited equation: what is true of the
+    loader is `reads`, and the message for one refused elsewhere never
+    offers `pure` (R-io-6: its answer is the world's). Not a closure given
+    to a `.rx` fn, nor a `reads` call that answers no promise (one a library
+    may keep from a computation, as an equation would).
+  A `server fn` whose body calls only `reads` rows, `pure` ones and server
+  fns that only read is itself a loader that only reads (*2026-12-02,
+  re-check 14's F6*; SF-1b: a server fn is io only where its body calls
+  io): accepted awaited (`list = await listEntries()`), refused where its
+  answer is kept, as a `reads` row is, with what its body calls named; one
+  whose body calls io is refused as before, with the word that would say
+  the call only reads printed where its row is (`export reads fn entries`,
+  in ./db.d.rx), never `pure`.
   A JS fn whose row says `export reads fn f(…)` (or that `import reads
   { f } from "m"` names, or a method of such an import) writes nothing and
   reads what may change — the clock, the host's locale or zone, a stored

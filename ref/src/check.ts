@@ -296,6 +296,14 @@ const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 /** SV-7a: why an io built-in is one. */
 const IO_WHY = "it reads the clock, chance or the console, or schedules work on the page: 10 SV-7a";
+/** Re-check 14's F3: a type written in a row is a function's — \`=>\` at its top level, outside every bracket. */
+function fnTyped(t: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if ("([{<".includes(c)) depth++; else if (")]}".includes(c) || (c === ">" && t[i - 1] !== "=")) depth--; else if (c === "=" && t[i + 1] === ">" && depth === 0) return true; }
+  return false;
+}
+/** Re-check 14 (c08): JavaScript's error constructors, written where .rx declares an error class (R-f-1). */
+const JS_ERRORS = new Set("Error TypeError RangeError SyntaxError ReferenceError EvalError URIError AggregateError".split(" "));
 const JS_GLOBALS = new Set("Math JSON Date Number String Boolean Array Object Promise Set Map WeakMap WeakSet Symbol RegExp BigInt Intl URL console document window globalThis navigator localStorage sessionStorage location history setTimeout setInterval clearTimeout clearInterval requestAnimationFrame queueMicrotask structuredClone parseInt parseFloat isNaN crypto performance alert encodeURIComponent decodeURIComponent encodeURI decodeURI".split(" "));
 /** A type's text on one line, as a signature's row is (MO-9b): a line's end between two members is their `;`. */
 const oneLine = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean).reduce((a, b) => a === "" ? b : a + (/[{([<|&,;:>]$/.test(a) || /^[})\]>|&]/.test(b) ? " " : "; ") + b, "");
@@ -399,7 +407,7 @@ type Sym = {
   /** MO-15f: `reads` — a call that writes nothing and reads what may change: accepted where it is asked once, refused where
    *  an answer is kept (R-io-5); `io` stays set. `readsWhy`: why it is not `pure`, as rx-declare read the code; `readsBy`:
    *  who says it (the draft, a row, the import); `claimedPure`: the import says `pure` over a draft that says `reads` */
-  reads?: true; readsWhy?: string; readsBy?: "draft" | "row" | "import"; claimedPure?: true;
+  reads?: true; readsWhy?: string; readsBy?: "draft" | "row" | "import" | "server"; claimedPure?: true;
   pureFn?: boolean;                    // MO-11g: a JS fn declared or imported `pure` that makes nothing: among a factory's arguments it hands the components it is given on
   drafts?: [number, number[]][];       // MO-10i: a JS fn's callbacks whose parameters are its drafts (argument index, parameter positions)
   fieldDrafts?: [number, string, number[]][];   // MO-10i, N7-3: the fields of an options record whose callbacks a JS fn gives a library's draft
@@ -412,6 +420,7 @@ type Sym = {
   draftArgs?: number[];                // MO-10i (2026-11-22): a declared JS fn's parameters marked `draft`: changed in place by the call
   disposer?: string;                   // EF-5a (2026-11-22): a declared JS fn whose result undoes the call (a subscription's disposer): the declared type that says so, `() => void` or `{ unsubscribe: () => void }` (tyUndoes)
   updater?: number[];                  // MO-10i (2026-11-22): a closure bound to this name that is used only as the callback of a function that hands it a draft: the parameter positions that are drafts
+  readsLoader?: boolean;               // re-check 14's F4: a `reads` row whose result is a promise — a loader
   retTy?: string;                      // MO-10k: a declared JS fn's result type as written (rows and `ref` taken out), and on a binding of its result or of a part of it, that part's: the closed set of what the value answers (`tyStep`)
   made?: { e: Expr; env: Env; ty?: string };   // W-1a: what a source or an equation is made from, and the type written on it
   eqExpr?: { e: Expr; env: Env };   // every equation's expression (E-10: whether it ever changes)
@@ -1470,6 +1479,7 @@ class Checker {
   private once(e: Expr, ctx: Ctx): boolean {
     if (ctx.scope === "imperative") return true;
     if (ctx.inFn) return false;
+    if (this.handed.has(e)) return true;
     if (this.seed && this.fnStack.length === this.seed.depth) return true;
     if (this.awaited.has(e) && !this.fnStack.length) return true;
     return this.onceEq !== undefined && this.fnStack.length === this.onceEq;
@@ -1494,11 +1504,24 @@ class Checker {
     const imp = oName === "default" ? `import reads ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import reads { ${oName} } from ${JSON.stringify(ia.from)}` : `import reads { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
     return `. It is called once here (R-io-5): if calling it writes nothing that was there before — it only reads what may change (the clock, a stored value), or only makes new state of its own (a client, a cache: nothing it registers, starts or configures) — no more than \`${imp}\` is true. If it writes what was there (a library configured: \`init\`, \`use\`, \`set…\`; something started), no word of a row says so truthfully: make the call in a JavaScript module of your own, imported for its effect where the program starts (\`import "./setup.js"\`, 07 §1a), or from a handler`;
   }
+  /** Re-check 14's F6: a server fn that is io for a call in its body — where that call only reads, the word that says so,
+   *  and where the server fn is then honest. The crate's \`server_io_fix\`. */
+  private serverIoFix(via: string, call: string, env: Env): string {
+    const t = env.lookup(via.replace(/\(…\)$/, "")), ia = t?.importAs; if (!t || !ia || t.side || t.draftArgs?.length) return "";
+    const kind = t.ctorRow ? "class" : "fn";
+    const word = t.extended !== undefined ? `say so over the row, \`extend reads ${kind} ${ia.name}\`, in rx-types/${t.extended}.d.rx`
+      : t.generated !== undefined ? `say so over the draft, \`extend reads ${kind} ${ia.name}\`, in rx-types/${t.generated}.d.rx`
+      : t.undeclared !== undefined ? `say so at the import, \`import reads { ${ia.name} } from ${JSON.stringify(ia.from)}\``
+      : t.declaredIn === undefined ? undefined
+      : t.declaredIn.includes("node_modules/") ? `say so over its row, \`extend reads ${kind} ${ia.name}\`, in rx-types/${ia.from}.d.rx` : `its row says so, \`export reads ${kind} ${ia.name}\`, in ${rowFile(t.declaredIn, ia.from)}`;
+    if (word === undefined) return "";
+    return `. If ${via} writes nothing — it only reads what may change (a table, a file) — ${word}: ${call} then only reads, a loader (R-io-5, SF-1b), and awaited (\`x = await ${call}(…)\`) it is asked again when what it is given changes, or by \`refresh\` (\`pure\` is not true of it: what it answers is the server's, R-io-6). If it writes, call ${call}(…) from a handler or an action`;
+  }
   /** MO-15f: IO_IN_REACTIVE (IO_IN_FN in a fn) for a `reads` call where its answer is kept — why it is not `pure`, where
    *  it would be honest, and the word that says otherwise, where it goes. The crate's `reads_refusal`. */
   private readsRefusal(s: Sym, call: string, ctx: Ctx, at: Expr) {
     const ia = s.importAs, name = ia?.name ?? call, alias = ia?.alias ?? call;
-    const why = s.readsWhy !== undefined ? `rx-declare read its code: ${s.readsWhy}` : s.readsBy === "import" ? "its import says `reads`" : "its row says `reads`";
+    const why = s.readsWhy !== undefined ? `rx-declare read its code: ${s.readsWhy}` : s.readsBy === "import" ? "its import says `reads`" : s.readsBy === "server" ? `its server body calls ${s.ioVia ?? "a call"}, which only reads` : "its row says `reads`";
     const kind = s.ctorRow ? "class" : "fn", v = this.boundCalls.get(at) ?? "x";
     const oName = name.split(".")[0], oAlias = alias.split(".")[0];
     const imp = ia === undefined ? "" : oName === "default" ? `import pure ${oAlias} from ${JSON.stringify(ia.from)}` : oName === oAlias ? `import pure { ${oName} } from ${JSON.stringify(ia.from)}` : `import pure { ${oName} as ${oAlias} } from ${JSON.stringify(ia.from)}`;
@@ -1509,7 +1532,10 @@ class Checker {
     // (re-check 13's b02, 2026-12-02: a constructor's call is `new C(…)`, and answers no promise to await; one whose instance is
     // state of its own that lives with the component says `instantiates`. The crate's `reads_refusal`)
     const made = s.ctorRow ? ` A constructor whose instance is state of its own that lives with the component — a client, a cache — is \`instantiates\`, bound where the component is made (\`${v} = new ${alias}(…)\`)${s.readsBy === "import" ? `: take ${alias} out of \`import reads\`, and say it over the row, in rx-types/${ia?.from ?? "…"}.d.rx, \`extend class ${name} instantiates\`` : s.readsBy === "row" ? `: its row ends \`instantiates\` in place of \`reads\`, \`export class ${name}(…): … instantiates\`${s.declaredIn ? `, in ${rowFile(s.declaredIn, ia?.from ?? "")}` : ""}` : `: say it over the draft, in rx-types/${s.generated ?? ia?.from ?? "…"}.d.rx, \`extend class ${name} instantiates\``}` : "";
-    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${s.ctorRow ? "new " : ""}${alias}(…)\`, written again from a handler where it should change)${s.ctorRow ? "" : `, awaited (\`${v} = await ${alias}(…)\`)`}, or in a handler.${claimed}${made} Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — \`pure\` is true (configuration changed later goes in as an argument, \`f(x, { locale })\`; the clock, chance and storage change by themselves and are never \`pure\`, R-io-6): ${fix}`;
+    // re-check 14's F4: a loader (a promise) is never offered \`pure\`: what it answers is the world's (R-io-6)
+    const tail = s.readsLoader ? ` What a loader answers is the world's, not its arguments': \`pure\` is not true of it (R-io-6). A closure that answers its promise to a library that asks it again is honest too (TanStack's \`queryFn: () => ${alias}(…)\`)`
+      : ` Where what it reads does not change while the page is open — the host's locale and time zone, configuration the program sets where it starts, if ever — \`pure\` is true (configuration changed later goes in as an argument, \`f(x, { locale })\`; the clock, chance and storage change by themselves and are never \`pure\`, R-io-6): ${fix}`;
+    const where = `a call that only reads is honest where it is asked once: at the module's top level, as a source's first value (\`source ${v} := ${s.ctorRow ? "new " : ""}${alias}(…)\`, written again from a handler where it should change)${s.ctorRow ? "" : `, awaited (\`${v} = await ${alias}(…)\`)`}, or in a handler.${claimed}${made}${tail}`;
     if (ctx.inFn) this.err("IO_IN_FN", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}); a fn is computed again only when what it is given changes, so nothing would ask it again — ${where}`);
     else this.err("IO_IN_REACTIVE", "R-io-5", `${call}(…) writes nothing, but reads what may change (${why}), and is called where its answer is kept: a view or an equation is computed again only when what it is given changes, so nothing will ask it again, and what it shows never updates. ${where[0].toUpperCase()}${where.slice(1)}`);
   }
@@ -2259,9 +2285,14 @@ class Checker {
     for (let changed = true; changed;) {
       changed = false;
       for (const d of servers) {
-        const sym = env.vars.get(d.name)!; if (sym.io) continue;
-        const hit = freeCalls(d).find(n => (env.lookup(n)?.io ?? lang(env, n) === "log"));
-        if (hit) { sym.io = true; sym.ioVia = `${hit}(…)`; changed = true; }
+        const sym = env.vars.get(d.name)!; if (sym.io && !sym.reads) continue;
+        const calls = freeCalls(d);
+        const hit = calls.find(n => { const t = env.lookup(n); return t ? !!t.io && !t.reads : lang(env, n) === "log"; });
+        if (hit) { sym.io = true; sym.ioVia = `${hit}(…)`; delete sym.reads; delete sym.readsBy; delete sym.readsLoader; changed = true; continue; }
+        // re-check 14's F6 (R-io-5, SF-1b): a body that only reads (\`reads\` rows, server fns that only read) makes the server
+        // fn a loader that only reads — honest where it is asked once (awaited: \`refresh\` asks it again), never \`pure\`
+        const rd = sym.reads ? undefined : calls.find(n => !!env.lookup(n)?.reads);
+        if (rd) { sym.io = true; sym.reads = true; sym.readsBy = "server"; sym.readsLoader = true; sym.ioVia = `${rd}(…)`; changed = true; }
       }
     }
   }
@@ -2349,7 +2380,7 @@ class Checker {
       // (where the call is made once that is no matter; where its answer is kept, the call says why, R-io-5)
       const pure = x.pure || (stated && !x.reads);
       const reads = !pure && (!!x.reads || !!d.reads);
-      const readsSym: Partial<Sym> = reads ? { reads: true, ...(x.reads && x.readsWhy !== undefined ? { readsWhy: x.readsWhy } : {}), readsBy: x.reads ? (generated !== undefined ? "draft" : "row") : "import", ...(x.reads && d.pure ? { claimedPure: true } : {}) } : {};
+      const readsSym: Partial<Sym> = reads ? { reads: true, ...(x.kind === "fn" && x.ret !== undefined && tyClean(x.ret).startsWith("Promise<") ? { readsLoader: true } : {}), ...(x.reads && x.readsWhy !== undefined ? { readsWhy: x.readsWhy } : {}), readsBy: x.reads ? (generated !== undefined ? "draft" : "row") : "import", ...(x.reads && d.pure ? { claimedPure: true } : {}) } : {};
       // (2026-12-01, MO-15c: a hook or a primitive is no value a `pure` fn computes — the crate's the same)
       if (base && d.pure && !pure && generated === undefined && instance(x, false, true)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared \`instantiates\` in ${file}: calling it makes what lives with the component (state, an effect, a context it reads), which is no value a \`pure\` fn computes, and \`pure\` on the import cannot say otherwise — the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`pure\`, and the call is made once, where the component is made (MO-10a)`);
       else if (base && d.reads && !pure && !x.reads && generated === undefined && !instance(x, false, false)) this.errOn(this.nameIn(spanOf(d), name), "IMPORT_ROW_MISMATCH", "MO-15f", `${name} is declared io in ${file} (\`export ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`, not \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"}\`); \`reads\` on the import cannot lower it — where calling it writes nothing, its row says so, \`export reads ${x.kind === "fn" && x.ctor ? "class" : "fn"} ${name}\` in ${rowFile(d.declared!, d.from)}; otherwise the import is \`import { ${name} } from ${JSON.stringify(d.from)}\`, without \`reads\``);
@@ -2659,7 +2690,7 @@ class Checker {
         if (d.e.k === "id" || d.e.k === "member" || d.e.k === "index") this.wholeOk.add(d.e);   // MO-10f, MO-10i: an equation may give a result another name (`q = orig`, `r = q.result`)
         { const ps = this.updaterPositions(d.name, d.line, d.e, env);                               // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
           if (ps) { if (made) made.updater = ps; if (d.exported) this.err("DRAFT_ESCAPES", "MO-10i", `${d.name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter`); } }
-        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.markHanded(call, env); this.refAccessor(call, env); this.callMarks(call.f, call.args, env); this.ioGiven(call, env, false); this.jsGiven(call, f, env);   /* W2: an instantiation runs where it is written, in reactive scope */ this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && f.foreign !== "comp") this.unplaced(call, env, f);   /* MO-11s, MO-11u */ this.snapshotArgs(call, f, env); this.hookCalls.push({ region: env.region, fn: f, line: this.line, at: spanOf(d.e), display: `${d.e.f.name}()` });   /* RG-7b, MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         if (ctx.lifted) { this.expr(d.e, env, { ...reactive, lifted: true }); this.rowCheck(d.name, d.type, env); return; }   // E-9b: a part of the fn's result, no equation of its own
         if (d.e.k === "call") this.boundCalls.set(d.e, d.name);
         // MO-15f (R-io-5): an equation of the module's top level that never changes is computed once, where the app is made
@@ -3731,7 +3762,7 @@ class Checker {
     const l = lang(env, name);
     if (l === "fn") return undefined;
     if (ctx.scope === "imperative" && (l === "log" || /^\$\d+$/.test(name))) return undefined;   // the apply block's parameters; `log` is io and only in imperative scope
-    this.err("UNBOUND", "SCOPE", HARNESS.has(name) ? `${name} is not declared here${HARNESS.get(name)}` : name === "as" ? "as is not declared here: `as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)" : JS_GLOBALS.has(name) ? `${name} is not declared here: JavaScript's globals are not in scope — export what you use of it from a \`.js\` module, and import that` : `${name} is not declared here (a component sees its declaration site, not its caller — RG-7a)`);
+    this.err("UNBOUND", "SCOPE", HARNESS.has(name) ? `${name} is not declared here${HARNESS.get(name)}` : name === "as" ? "as is not declared here: `as` is not .rx: a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)" : JS_ERRORS.has(name) ? `${name} is not declared here: a failure in .rx is an error class the program declares (R-f-1) — declare one at the module's top, \`error Failed(message: string) => message\`, and throw it, \`throw Failed("…")\` (its \`message\` is what it says); a \`catch\` or an \`errored\` region that names \`Error\` takes every failure` : JS_GLOBALS.has(name) ? `${name} is not declared here: JavaScript's globals are not in scope — export what you use of it from a \`.js\` module, and import that` : `${name} is not declared here (a component sees its declaration site, not its caller — RG-7a)`);
     return undefined;
   }
   /** 12 SF-3/SF-5: what a name may be on this side. In a server body: nothing reactive (captured by kind, not position), and
@@ -5059,6 +5090,38 @@ class Checker {
     const g = c.s.generated ?? c.s.extended;
     return ` — ${pname} is a parameter of the callback written at \`${c.key}\`, given to ${c.name}(…): a field of it is written only when the library declares it a draft (MO-10i), \`${field}\` (${rp[0]}'s field)${g !== undefined ? ` in its row, written whole in rx-types/${g}.d.rx (an \`extend\` row states no type) as the draft has it but for that field` : `, in the record of ${c.name}'s row`}; \`handler\` there says the library calls it later, from an event (MO-10g)`;
   }
+  /** Re-check 14's F4 (R-io-5, 2026-12-02): a loader's call — a \`reads\` row that answers a promise — that an expression
+   *  closure given to JavaScript answers (its body, or an arm of \`?:\`, \`??\`, \`||\`, \`&&\` in it), as an argument or a
+   *  record's field: TanStack's \`queryFn: () => fetchTodo(id)\`. The promise is the library's; it asks the closure again
+   *  when it decides (a key that changes, \`invalidateQueries\`, a refetch), as \`refresh\` asks an awaited equation again:
+   *  \`reads\` is honest there, as at \`x = await f(…)\`. The crate's \`mark_handed\`. */
+  private handed = new WeakSet<Expr>();
+  private markHanded(e: Extract<Expr, { k: "call" }>, env: Env) {
+    const s = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
+    if (!s || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;
+    const tails = (x: Expr): void => {
+      if (x.k === "call") { if (x.f.k === "id" && env.lookup(x.f.name)?.readsLoader) this.handed.add(x); }
+      else if (x.k === "if") { tails(x.t); tails(x.f); }
+      else if (x.k === "bin" && (x.op === "??" || x.op === "||" || x.op === "&&")) { tails(x.l); tails(x.r); }
+    };
+    const put = (x: Expr): void => { if (x.k === "fn" && !x.stmts) tails(x.body); };
+    for (const a of e.args) { if (a.k === "fn") put(a); else if (a.k === "rec") for (const f of a.fields) if ("key" in f) put(f.v); }
+  }
+  /** Re-check 14's F3 (RG-6b, 2026-12-02): Solid's accessor form, \`useQuery(() => ({ … }))\`, given where the row's parameter
+   *  is \`ref\` and its type is no function's: .rx passes what is written there as an accessor already, so the library was
+   *  handed an accessor of an accessor (TanStack: "Missing queryFn", in both builds). The record is what is written. Known
+   *  by what is written (a closure with no parameter that answers a record) and the row (\`ref\`, a type with no \`=>\` at its
+   *  top). The crate's \`ref_accessor\`. */
+  private refAccessor(e: Extract<Expr, { k: "call" }>, env: Env) {
+    const s = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
+    if (!s || !s.params || s.foreign === undefined) return;
+    e.args.forEach((a, i) => {
+      if (!s.params![i]?.ref || a.k !== "fn" || a.params.length || a.stmts || a.body.k !== "rec") return;
+      const ty = s.rowParams?.[i]?.[1]; if (ty === undefined || fnTyped(ty)) return;
+      const callee = show(e.f), rec = this.srcOf(a.body).replace(/^\(\s*([\s\S]*?)\s*\)$/, "$1").replace(/\s+/g, " ");
+      this.err("REF_GIVEN_ACCESSOR", "RG-6b", `${callee}(…)'s ${["1st", "2nd", "3rd"][i] ?? `${i + 1}th`} parameter is \`ref\` in its row: .rx passes what is written there as an accessor already, and reads it again whenever the library calls it — so \`() => …\` hands the library an accessor of an accessor. Write the record, \`${callee}(${rec.length > 160 ? "{ … }" : rec})\`, without \`() =>\` (what it reads is read again when the library asks: Solid's \`${callee}(() => ({ … }))\` is this)`);
+    });
+  }
   /** B3: a call of JavaScript in reactive scope, given a statement closure where its declaration does not say `handler`. */
   private jsGiven(e: Extract<Expr, { k: "call" }>, s: Sym | undefined, env: Env) {
     if (!s || e.f.k !== "id" || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;   // MO-6g: a stand-in takes a closure where a handler is taken
@@ -5273,6 +5336,8 @@ class Checker {
       case "arr": for (const x of e.items) if (x.k === "fn" && x.stmts) this.callbackFns.add(x); e.items.forEach(go); return;
       case "rec": for (const f of e.fields) if (!("spread" in f) && f.v.k === "fn" && f.v.stmts) this.callbackFns.add(f.v); for (const f of e.fields) go("spread" in f ? f.spread : f.v); return;
       case "call": {
+        if (ctx.scope === "reactive") this.markHanded(e, env);
+        this.refAccessor(e, env);
         if (e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))) { this.builtinCallees.add(e.f); if (e.make) this.builtinMade.set(e.f, e.args.length > 0 && builtin(e.f.name, env.lookup(e.f.name))!.make !== "io"); }   // SV-7a
         if (e.make && !(e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))?.make) && !this.jsMade(e.f, env)) this.err("UNBOUND", "SV-7a", madeMsg(show(e.f)));
         this.refCalled(e, env);
@@ -5392,7 +5457,7 @@ class Checker {
               // R9-3: inside a closure given to a JS fn, the innermost one's way through
               const sp = spanOf(e);
               if (s?.kind === "action" && !gen && sp) { const at = this.givenAct.filter(([a, b]) => a <= sp[0] && sp[1] <= b).sort((x, y) => (x[1] - x[0]) - (y[1] - y[0]))[0]; if (at) gen = at[2]; }
-              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${gen}${s && s.kind !== "action" && this.once(e, ctx) ? this.readsHint(s, e) : ""}`);
+              this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${nw}${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}${this.serverIoFix(s.ioVia, e.f.name, env)}` : ""}${gen}${s && s.kind !== "action" && this.once(e, ctx) ? this.readsHint(s, e) : ""}`);
             }
             // (2026-12-01, the sixth review's a08) the components it is given: what is above them is not followed
             if (!ctx.inFn && s?.kind !== "action") { const comps: string[] = []; const walk = (x: Expr): void => { if (x.k === "id") { if (env.lookup(x.name)?.kind === "comp" && !comps.includes(x.name)) comps.push(x.name); } else if (x.k === "rec") { for (const f of x.fields) walk("spread" in f ? f.spread : f.v); } else if (x.k === "arr") x.items.forEach(walk); else if (x.k === "call") x.args.forEach(walk); else if (x.k === "spread") walk(x.e); }; e.args.forEach(walk); for (const c of comps) if (!this.ioComps.has(c)) this.ioComps.set(c, [e.f.name, this.line]); }
@@ -6658,7 +6723,7 @@ class Checker {
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
     for (const it of top.fails) { this.line = it.line; this.at = it.at; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
-    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
+    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body. Where a caller is to show the failure (a sign-in that shows its error), an awaited action fails with nothing (R-f-6): the step that can fail goes in the caller's own \`try\`, and the action is given what it answered (\`try { let v = await load(…); ${a.name}(v) } catch (e) { error := e.message }\`) — or the action catches and writes the failure into a source the caller shows`); }
     // MO-3: the summaries an importing module checks against
     const meet = (a: Catch, b: Catch): Catch => a === "all" ? b : b === "all" ? a : new Set([...a].filter(x => b.has(x)));

@@ -3375,3 +3375,46 @@ export default component App() {
   <button disabled={submitting} onClick={() => { submit("a") }}>{done}</button>
 }
 ```
+
+### REF_GIVEN_ACCESSOR
+
+A JavaScript function whose row says a parameter is `ref` (TanStack Query's `useQuery(ref options: …)`) is given what is
+written there as an accessor: `.rx` makes it, and the library reads the options again whenever it calls it — so what the
+record reads (`id` below) is followed (RG-6b). Solid's own spelling, `useQuery(() => ({ … }))`, writes the accessor as
+well, which hands the library an accessor of an accessor: TanStack then says `Missing queryFn`. Write the record.
+
+```rx before
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { fetchTodo } from "./api.js"
+component Todo(props: { id: number }) {
+  todo = useQuery(() => ({ queryKey: ["todo", props.id], queryFn: () => fetchTodo(props.id) }))
+  <p>{todo.data}</p>
+}
+export default component App() {
+  client = new QueryClient()
+  <QueryClientProvider client={client}>
+    {errored fallback(e) { <p>failed</p> } {
+      {loading fallback { <p>…</p> } { <Todo id={1} /> }}
+    }}
+  </QueryClientProvider>
+}
+```
+
+```rx after
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { fetchTodo } from "./api.js"
+component Todo(props: { id: number }) {
+  todo = useQuery({ queryKey: ["todo", props.id], queryFn: () => fetchTodo(props.id) })
+  <p>{todo.data}</p>
+}
+export default component App() {
+  client = new QueryClient()
+  <QueryClientProvider client={client}>
+    {errored fallback(e) { <p>failed</p> } {
+      {loading fallback { <p>…</p> } { <Todo id={1} /> }}
+    }}
+  </QueryClientProvider>
+}
+```
+
+A row whose parameter is a function's (`ref pick: () => T`), or one that is not `ref`, is given the closure as written.

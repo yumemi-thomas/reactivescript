@@ -287,7 +287,13 @@ A call to a function with a `ref` parameter or a node-declaring body (E-9; a bod
   instantiation (E-4). An expression passed to a ref parameter is wrapped as an
   equation at the call site. To a declared JS primitive (09 MO-10a), one
   written out as a constant is passed as the plain accessor `() => e`: an
-  equation of a constant has nothing to follow (2026-11-23).
+  equation of a constant has nothing to follow (2026-11-23). To a JS fn's
+  `ref` parameter whose row's type is no function's (no `=>` at its top),
+  a closure with no parameter that answers a record — Solid's accessor
+  form, `useQuery(() => ({ … }))` — is `REF_GIVEN_ACCESSOR`, the record
+  printed (2026-12-02, re-check 14's F3: both checkers accepted it, and
+  the library was handed an accessor of an accessor: TanStack's "Missing
+  queryFn" in both builds). S-module-55.
 - **RG-6c (Composition).** Pure transforms compose by lifting (`double(count)`
   is an equation); primitives compose by instantiation (`debounce(ref query,
   300)` owns an effect). A function's kind is visible in its signature; the
