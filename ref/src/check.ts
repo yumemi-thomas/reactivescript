@@ -1618,7 +1618,7 @@ class Checker {
   private loadOns: { region: Region; e: Expr; env: Env; line: number }[] = [];
   private effectIns: { region: Region; e: Expr; env: Env; line: number }[] = [];
   private apps: { comp: Region; site: Region; line: number; at?: [number, number]; tag: string; args: { field: string; e: Expr; env: Env }[]; passed: { field: string; e: Expr; env: Env }[] }[] = [];   // passed: every attribute, handlers too (O-3)
-  private actions: { name: string; body: Stmt[]; env: Env; line: number; at?: [number, number] }[] = [];
+  private actions: { name: string; body: Stmt[]; env: Env; line: number; at?: [number, number]; /** a handler that is an action: its parameters */ params?: string[] }[] = [];
   private scalarAliases = new Set<string>();
   private handlers: { attrs: { name: string; e: Expr }[]; kids: Markup[]; h: Expr; env: Env; region: Region; line: number; what: string }[] = [];   // AC-3a: element handlers, by where they are
   private ownCtx: string[] = [];   // RG-7b: the contexts whose provision's expression is being read: a `use` of one there is what is above it
@@ -2809,7 +2809,7 @@ class Checker {
         d.params.forEach((p, i) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: d.line, ...(me ? { givenAt: this.argsGiven(me, i) } : {}) }));   // R-io-3f: what the module's calls give each parameter
         this.comp("action", env, { name: d.name }, () => this.stmts(d.body, inner, { scope: "imperative", inAction: true }));
         this.actions.push({ name: d.name, body: d.body, env: inner, line: d.line, at: this.at });
-        this.lateCallbacks(d.body, inner);   // AC-1n
+        this.lateCallbacks(d.body, inner, n => d.params.includes(n) && inner.vars.has(n), true);   // AC-1n
         if (d.ret !== undefined) {
           // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's do, so
           // nothing would hold a change, and its body is checked as a handler's run (AC-1h's form for a run, not an action's)
@@ -5616,15 +5616,17 @@ class Checker {
           if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", this.jsProp?.e === e ? `a statement-bodied closure given ${this.jsProp.tail}` : this.givenTail.has(e) ? `a statement-bodied closure given ${this.givenTail.get(e)}` : `a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)${actionSpelling(e.params, e.ptypes, env)}`); return; }
           const why = ctx.server ? null : inferredAction(e.stmts);                          // AC-1b: an arrow that guesses, or writes and awaits, is an action
           this.stmts(e.stmts, inner, { scope: "imperative", server: ctx.server, inAction: !!why });
-          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at });
+          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at, params: e.params });
           if (!ctx.server) this.runChecks(e.stmts, inner, !!why, e.params, !!why, this.runScope(inner));
           if (!why && !ctx.server && stmtsAwait(e.stmts)) this.awaitThenCall(e, inner);   // AC-1m
-          if (!ctx.server) this.lateCallbacks(e.stmts, inner);   // AC-1n
+          if (!ctx.server) this.lateCallbacks(e.stmts, inner, n => inner.vars.get(n)?.ofFn === e);   // AC-1n
           return;
         }
         // MO-10g (R9-3, 2026-12-04): an expression closure where a handler is taken (`listen(() => bump())`, `cb: handler`)
         // is imperative scope, as a statement-bodied one there is: the action it calls was refused (ACTION_CALLED_IN_OWNED_SCOPE)
-        this.expr(e.body, inner, { scope: this.callbackFns.has(e) ? "imperative" : ctx.scope, inFn: ctx.inFn, server: ctx.server }); return;
+        this.expr(e.body, inner, { scope: this.callbackFns.has(e) ? "imperative" : ctx.scope, inFn: ctx.inFn, server: ctx.server });
+        if (!ctx.server && (this.callbackFns.has(e) || ctx.scope === "imperative")) this.lateCallbacks([{ k: "expr", e: e.body }], inner, n => inner.vars.get(n)?.ofFn === e, false, true);   // AC-1n: `() => load().then(…)`, a handler with no braces (re-check 16)
+        return;
       }
       case "draft": {
         go(e.seed);
@@ -5650,32 +5652,85 @@ class Checker {
    *  functional write (W-6, every call's lands) is printed for a listener. Of a \`handler\` callback only a write of what
    *  it is called with is refused (a listener's constant is no answer). A listener (\`listener(…)\`), a timer, a
    *  functional write and a guess are not this. The crate's \`late_callbacks\`. */
-  private lateCallbacks(body: Stmt[], env: Env) {
+  /** the actions LATE_CALLBACK_WRITE printed, by line: each a name of its own (re-check 16's M2) */
+  private lateNames = new Map<string, number>();
+  private lateName(k: string): string { const n = (this.lateNames.get(k) ?? 0) + 1; this.lateNames.set(k, n); return n === 1 ? k : `${k}${String.fromCharCode(96 + n)}`; }
+  private lateCallbacks(body: Stmt[], env: Env, given: (name: string) => boolean = () => false, declared = false, bare = false) {
+    type Fn = Extract<Expr, { k: "fn" }>; type Call = Extract<Expr, { k: "call" }>;
     const plainWrites = (ss: Stmt[], params: string[]): Extract<Stmt, { k: "write" }>[] => ss.flatMap((x): Extract<Stmt, { k: "write" }>[] =>
       x.k === "write" ? (!params.includes(x.target.name) && x.e.k !== "fn" && (x.target.ctx || env.lookup(x.target.name)?.kind === "source") ? [x] : [])
       : x.k === "sif" ? [...plainWrites(x.t, params), ...plainWrites(x.f, params)] : x.k === "for" ? plainWrites(x.body, params)
       : x.k === "try" ? [...plainWrites(x.body, params), ...plainWrites(x.handler ?? [], params), ...plainWrites(x.fin ?? [], params)] : []);
-    const inner = (fn: Extract<Expr, { k: "fn" }>): string => { const t = this.srcOf(fn), a = t.indexOf("=>"); const b = a < 0 ? t : t.slice(a + 2).trim(); return b.startsWith("{") && b.endsWith("}") ? b.slice(1, -1).trim() : b; };
+    const inner = (fn: Fn): string => { const t = this.srcOf(fn), a = t.indexOf("=>"); const b = a < 0 ? t : t.slice(a + 2).trim(); return b.startsWith("{") && b.endsWith("}") ? b.slice(1, -1).trim() : b; };
+    // the closures this body binds (`let done = (r) => { … }`), and every name it binds: what a printed action cannot see
+    const locals = new Map<string, Fn>(), bound = new Set<string>();
+    const bind = (ss: Stmt[]) => { for (const x of ss) { if (x.k === "let") { bound.add(x.name); if (x.e.k === "fn") locals.set(x.name, x.e); } else if (x.k === "sif") { bind(x.t); bind(x.f); } else if (x.k === "for") bind(x.body); else if (x.k === "try") { bind(x.body); bind(x.handler ?? []); bind(x.fin ?? []); } } };
+    bind(body);
+    // (re-check 16's F2) what a call calls, where calling it late is a write nothing orders: an action, a function given
+    // (a prop's, a context's, a parameter), a closure that writes — of the component, or one this body binds
+    const callsIn = (e: Expr, out: Call[] = []): Call[] => { if (e.k === "fn") return out; if (e.k === "call") out.push(e); for (const x of subExprs(e)) callsIn(x, out); return out; };
+    const stmtCalls = (ss: Stmt[], out: Call[] = []): Call[] => { for (const x of ss) {
+      if (x.k === "expr" || x.k === "let" || x.k === "write" || x.k === "optimistic" || x.k === "throw") callsIn(x.e, out); else if (x.k === "return") { if (x.e) callsIn(x.e, out); }
+      else if (x.k === "sif") { callsIn(x.c, out); stmtCalls(x.t, out); stmtCalls(x.f, out); } else if (x.k === "for") { callsIn(x.e, out); stmtCalls(x.body, out); }
+      else if (x.k === "try") { stmtCalls(x.body, out); stmtCalls(x.handler ?? [], out); stmtCalls(x.fin ?? [], out); } } return out; };
+    const fnCalls = (fn: Fn): Call[] => fn.stmts ? stmtCalls(fn.stmts) : callsIn(fn.body);
+    const lateCallee = (f: Expr, depth = 0): { who: string; local: boolean } | undefined => {
+      if (f.k === "id" && locals.has(f.name)) { const c = locals.get(f.name)!; return depth < 4 && ((c.stmts && plainWrites(c.stmts, c.params).length > 0) || fnCalls(c).some(x => lateCallee(x.f, depth + 1))) ? { who: `${f.name}, a closure that writes`, local: true } : undefined; }
+      // (a declared action's parameter; a closure's is not read as one: `new Promise((res) => after(…, res))` hands on its own)
+      if (f.k === "id" && declared && given(f.name)) return { who: `${f.name}, a function it is given`, local: false };
+      const who = this.givenCallee(f, env, f); return who ? { who, local: false } : undefined;
+    };
+    // a callback: what it writes itself, and what it calls that writes (`reads`: only a call given what the callback is called with)
+    const lateOf = (a: Expr, reads?: (x: Expr) => boolean): { w?: Extract<Stmt, { k: "write" }>; call?: Call; who?: string; local: boolean } | undefined => {
+      if (a.k === "fn") {
+        const w = a.stmts ? plainWrites(a.stmts, a.params).find(x => !reads || reads(x.e)) : undefined; if (w) return { w, local: true };
+        for (const c of fnCalls(a)) { if (reads && !c.args.some(reads)) continue; const l = lateCallee(c.f); if (l) return { call: c, who: l.who, local: l.local }; }
+        return undefined;
+      }
+      if (a.k !== "id" && a.k !== "member") return undefined;
+      const l = lateCallee(a); return l ? { who: l.who, local: l.local } : undefined;
+    };
+    const fresh = (base: string, text: string) => { let n = base; for (let i = 2; new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(text) || env.lookup(n); i++) n = `${base}${i}`; return n; };
+    // a callback's steps where the run awaits: a closure's own, or the call of what was given by its name
+    const steps = (a: Expr | undefined, arg: string | undefined): { p?: string; text: string } => !a ? { text: "" } : a.k === "fn" ? { p: a.params[0], text: a.stmts ? inner(a) : this.srcOf(a.body) } : { p: arg, text: `${this.srcOf(a)}(${arg ?? ""})` };
+    /** where the awaited form goes: in the handler where it then writes itself (an action, AC-1b) or calls only its own
+     *  closures; as a declared action where it calls what was given or an action (AC-1m: a closure that awaits and
+     *  writes nothing itself is numbered by nothing) */
+    const place = (fix: string, chain: string, lates: { w?: unknown; local: boolean }[], line: number, ac = ""): string | undefined => {
+      if (declared || lates.some(l => l.w) || lates.every(l => l.local)) return `in the handler, where the run that started last writes${ac}: write \`${bare ? `{ ${fix} }` : fix}\` in place of \`${chain}\``;
+      if ([...bound].some(n => new RegExp(`(?<![\\w$.])${n.replace(/[$]/g, "\\$")}(?![\\w$])`).test(fix))) return undefined;
+      if ((fix.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []).some(n => given(n))) return undefined;   // (…nor what the handler is given: its event)
+      const name = this.lateName(`after${line}`);
+      return `in an action, whose runs are numbered (AC-1l): write \`action ${name}() { ${fix} }\` beside the declarations of the block this is in (the component's, or a \`for\`'s), and \`${name}()\` in place of \`${chain}\``;
+    };
+    // (M1) the plain writes of this list before the statement: held until the body ends once it awaits (AC-1c)
+    const before = (list: Stmt[], at: Stmt): string => declared ? "" : list.slice(0, list.indexOf(at)).filter((x): x is Extract<Stmt, { k: "write" }> => x.k === "write" && plainWrites([x], []).length > 0).map(x => { const t = spanOf(x); const s = t ? this.src.slice(t[0], t[1]).trim().replace(/;$/, "") : undefined; return s ? `, and \`onFlush(() => { ${s} })\` in place of \`${s}\` (a write before the \`await\` is held until the handler ends, AC-1c; \`onFlush\` lands it now)` : ""; }).join("");
     const said = new Set<Expr>();
-    let stmtRoot: Expr | undefined;
-    const visit = (e: Expr, top?: Expr): void => {
+    let stmtRoot: Expr | undefined, stmtAt: { list: Stmt[]; s: Stmt } | undefined;
+    const visit = (e: Expr): void => {
       if (e.k === "fn") return;   // (a closure's own body is read where it is checked)
       if (e.k === "call") {
         const f = e.f;
         if (f.k === "member" && (f.p === "then" || f.p === "catch" || f.p === "finally") && !said.has(e)) {
-          const cb = e.args.find((a): a is Extract<Expr, { k: "fn" }> => a.k === "fn" && !!a.stmts && plainWrites(a.stmts, a.params).length > 0);
-          if (cb) {
-            said.add(e);
-            // the chain as the statement wrote it: \`p.then(cb)\`, \`p.then(cb).catch(ce)\`, \`p.then(cb, ce)\`
-            const then = f.p === "then" ? e : f.o.k === "call" && f.o.f.k === "member" && f.o.f.p === "then" ? f.o : undefined;
-            const outer = top && top.k === "call" && top.f.k === "member" && top.f.p === "catch" && top.f.o === e ? top : e;
-            if (then) said.add(then); if (outer !== e) said.add(outer);   // (one message for the chain)
-            const ok = then?.args[0]?.k === "fn" ? then.args[0] : undefined, ce = (outer.k === "call" && outer.f.k === "member" && outer.f.p === "catch" ? outer.args[0] : then?.args[1]);
-            const recv = then && then.f.k === "member" ? this.srcOf(then.f.o) : undefined, w = plainWrites(cb.stmts!, cb.params)[0];
-            const p = ok?.params[0], ceFn = ce?.k === "fn" ? ce : undefined;
-            const fix = recv !== undefined && ok ? `try { ${p ? `let ${p} = ` : ""}await ${recv}; ${inner(ok)} } catch (${ceFn?.params[0] ?? "e"}) { ${ceFn ? inner(ceFn) : ""} }`.replace(/\{\s+\}/g, "{ }") : undefined;
-            const was = this.at; this.at = spanOf(w.e) ?? spanOf(cb) ?? this.at;
-            this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${w.target.name} := …\` is written in a promise's \`.${f.p}\` callback: it lands when the promise settles, in the order the promises settle, and nothing orders it — the handler that made it is no action (AC-1b) — so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it in the handler, where the run that started last writes${fix ? `: write \`${fix}\` in place of \`${this.srcOf(outer)}\`` : ` — \`let r = await …\` in place of \`.then(r => …)\``} (statements after it then run after the answer: move above it what must not wait)`);
+          // the chain, from what answers the promise: `p.then(ok)`, `p.then(ok).catch(ce)`, `p.then(ok, ce)`, `….finally(fin)`
+          const links: Call[] = []; let recv: Expr = e;
+          while (recv.k === "call" && recv.f.k === "member" && (recv.f.p === "then" || recv.f.p === "catch" || recv.f.p === "finally")) { links.unshift(recv); said.add(recv); recv = recv.f.o; }
+          const lates = links.flatMap(l => l.args.map(a => lateOf(a))).filter(x => !!x);
+          if (lates.length) {
+            const m = (l: Call) => (l.f as Extract<Expr, { k: "member" }>).p;
+            const shape = links.map(m).join(" ");
+            let fix: string | undefined;
+            if (/^(then)?( ?catch)?( ?finally)?$/.test(shape) && links.every(l => l.args.length <= (m(l) === "then" ? 2 : 1) && l.args.every(a => a.k === "fn" || a.k === "id" || a.k === "member"))) {
+              const th = links.find(l => m(l) === "then"), ca = links.find(l => m(l) === "catch"), fi = links.find(l => m(l) === "finally");
+              const all = this.srcOf(e), ok = steps(th?.args[0], th?.args[0] && th.args[0].k !== "fn" ? fresh("r", all) : undefined), ce = steps(ca?.args[0] ?? th?.args[1], fresh("e", all)), fin = steps(fi?.args[0], undefined);
+              fix = `try { ${ok.p ? `let ${ok.p} = ` : ""}await ${this.srcOf(recv)}${ok.text ? `; ${ok.text}` : ""} } catch (${ce.p ?? "e"}) { ${ce.text} }${fi ? ` finally { ${fin.text} }` : ""}`.replace(/\{\s+\}/g, "{ }");
+            }
+            const l0 = lates[0], line = stmtAt?.s.line ?? this.line;
+            const where = fix ? place(fix, this.srcOf(e), lates, line) : undefined;
+            const what = l0.w ? `\`${l0.w.target.name} := …\` is written` : `\`${this.srcOf(l0.call?.f ?? links.flatMap(l => l.args).find(a => lateOf(a) === undefined ? false : true)!)}(…)\` is called (${l0.who})`;
+            const lm = m(links.find(l => l.args.some(a => !!lateOf(a)))!);
+            const was = this.at; this.at = (l0.w ? spanOf(l0.w.e) : spanOf(l0.call)) ?? spanOf(e) ?? this.at;
+            this.err("LATE_CALLBACK_WRITE", "AC-1n", `${what} in a promise's \`.${lm}\` callback: ${l0.w ? "it" : "what it writes"} lands when the promise settles, in the order the promises settle, and nothing orders it — the handler that made it is no action (AC-1b) — so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it${where ? ` ${where}${stmtAt && stmtRoot === e && where.startsWith("in the handler") ? before(stmtAt.list, stmtAt.s) : ""}` : ` in an action, where the run that started last writes — \`let r = await …\` in place of \`.then(r => …)\`, in \`action name(…) { … }\` given what these steps read of the handler`} (statements after it then run after the answer: move above it what must not wait)`);
             this.at = was;
           }
         }
@@ -5684,32 +5739,41 @@ class Checker {
           if (sym?.cbs) e.args.forEach((a0, i) => {
             const c = sym.cbs![i]; if (!c || sym.listens?.some(l => l[0] === i)) return;
             const a = a0.k === "spread" ? a0.e : a0;
-            const cbs: [Extract<Expr, { k: "fn" }>, string][] = [];
-            if (c[0] && a.k === "fn") cbs.push([a, `${f.name}(…)`]);
-            if (a.k === "rec") for (const fl of a.fields) if ("key" in fl && c[1].includes(fl.key) && fl.v.k === "fn") cbs.push([fl.v, `${f.name}(…)'s \`${fl.key}\``]);
+            const cbs: [Expr, string][] = [];
+            if (c[0] && (a.k === "fn" || a.k === "id" || a.k === "member")) cbs.push([a, `${f.name}(…)`]);
+            if (a.k === "rec") for (const fl of a.fields) if ("key" in fl && c[1].includes(fl.key) && (fl.v.k === "fn" || fl.v.k === "id" || fl.v.k === "member")) cbs.push([fl.v, `${f.name}(…)'s \`${fl.key}\``]);
             for (const [cb, where] of cbs) {
               // (what the call answers, written: a write of what the callback is called with — a listener's constant is no answer)
-              const reads = (x: Expr): boolean => x.k === "id" ? cb.params.includes(x.name) : subExprs(x).some(reads);
-              const ws = cb.stmts ? plainWrites(cb.stmts, cb.params).filter(w => reads(w.e)) : []; if (!ws.length) continue;
-              const w = ws[0], v0 = this.srcOf(w.e), self = !w.target.path.length && !w.target.ctx && new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`).test(v0), v = self ? v0.replace(new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), "cur") : v0, path = `${w.target.ctx ? "use " : ""}${w.target.name}${w.target.path.map(q => typeof q === "string" ? `.${q}` : `[${this.srcOf(q)}]`).join("")}`;
+              const ps = cb.k === "fn" ? cb.params : [];
+              const reads = (x: Expr): boolean => x.k === "id" ? ps.includes(x.name) : subExprs(x).some(reads);
+              const late = lateOf(cb, cb.k === "fn" ? reads : undefined); if (!late) continue;
               // the call awaited where it is a statement: the callback is the promise's \`res\`, its first parameter the answer
               // (typed as the row types it: a promise's value is said where it is held, 07 §2)
-              const ty = cb.ptypes?.[0] ?? (c[0] ? /^\s*(?:handler\s*)?\(\s*[\w$]+\??\s*:\s*([^,)]+?)\s*[,)]/.exec(sym.rowParams?.[i]?.[1] ?? "")?.[1] : undefined);
-              const call = this.srcOf(e), cbText = this.srcOf(cb), p0 = cb.params[0];
-              const awaitFix = stmtRoot === e && cb.params.length <= 1 && (p0 === undefined || ty !== undefined) && call.includes(cbText)
-                ? `try { ${p0 !== undefined ? `let ${p0}: ${ty!.trim()} = ` : ""}await new Promise((res) => ${call.replace(cbText, "res")}); ${inner(cb)} } catch (e) { }` : undefined;
+              const rowTy = c[0] ? /^\s*(?:handler\s*)?\(\s*[\w$]+\??\s*:\s*([^,)]+?)\s*[,)]/.exec(sym.rowParams?.[i]?.[1] ?? "")?.[1] : undefined;
+              const ty = (cb.k === "fn" ? cb.ptypes?.[0] : undefined) ?? rowTy;
+              const call = this.srcOf(e), cbText = this.srcOf(cb), line = stmtAt?.s.line ?? this.line;
+              const st = steps(cb, cb.k === "fn" ? undefined : fresh("v", call)), p0 = st.p;
+              const awaited = stmtRoot === e && ps.length <= 1 && (p0 === undefined || ty !== undefined) && call.includes(cbText)
+                ? `try { ${p0 !== undefined ? `let ${p0}: ${ty!.trim()} = ` : ""}await new Promise((res) => ${call.replace(cbText, "res")}); ${st.text} } catch (e) { }` : undefined;
+              const placed = awaited ? place(awaited, call, [late], line, " (AC-1l)") : undefined;
               const imp = env.lookup("Promise") ? "" : ` (with \`import { Promise } from "@reactivescript/std/platform"\`)`;
-              const was = this.at; this.at = spanOf(w.e) ?? spanOf(cb) ?? this.at;
-              this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${path} := …\` is written in the callback given to ${where}, which its declaration says runs later (\`handler\`): it lands when ${f.name} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ${awaitFix ? `Await it in the handler, where the run that started last writes (AC-1l): write \`${awaitFix}\` in place of \`${call}\`${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), write it functionally instead` : `Write it functionally`}, \`${path} := ${self ? "cur" : "_"} => ${v}\` in place of \`${path} := ${v0}\` (W-6): every call's write lands, and the last to come back shows${awaitFix ? "" : `; for the last click to show, call what answers a promise and await it in the handler (\`let r = await …; ${path} := r\`, AC-1l)`}`);
+              const was = this.at; this.at = (late.w ? spanOf(late.w.e) : spanOf(late.call)) ?? spanOf(cb) ?? this.at;
+              if (late.w) {
+                const w = late.w, v0 = this.srcOf(w.e), self = !w.target.path.length && !w.target.ctx && new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`).test(v0), v = self ? v0.replace(new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), "cur") : v0, path = `${w.target.ctx ? "use " : ""}${w.target.name}${w.target.path.map(q => typeof q === "string" ? `.${q}` : `[${this.srcOf(q)}]`).join("")}`;
+                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${path} := …\` is written in the callback given to ${where}, which its declaration says runs later (\`handler\`): it lands when ${f.name} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), write it functionally instead` : `Write it functionally`}, \`${path} := ${self ? "cur" : "_"} => ${v}\` in place of \`${path} := ${v0}\` (W-6): every call's write lands, and the last to come back shows${placed ? "" : `; for the last click to show, call what answers a promise and await it in the handler (\`let r = await …; ${path} := r\`, AC-1l)`}`);
+              } else {
+                const callee = this.srcOf(late.call?.f ?? cb);
+                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${callee}(…)\` is called (${late.who}) ${cb.k === "fn" ? "in" : "as"} the callback given to ${where}, which its declaration says runs later (\`handler\`): what it writes lands when ${f.name} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), what ${callee} writes is written functionally instead (\`x := cur => …\`, W-6)` : `Call what answers a promise and await it in an action (\`let r = await …; ${callee}(r)\`, AC-1l), or, where ${f.name} calls it many times (a listener), write what ${callee} writes functionally (\`x := cur => …\`, W-6)`}`);
+              }
               this.at = was;
             }
           });
         }
       }
-      for (const x of subExprs(e)) visit(x, e);
+      for (const x of subExprs(e)) visit(x);
     };
     const walk = (ss: Stmt[]) => { for (const x of ss) {
-      if (x.k === "expr" || x.k === "let" || x.k === "write" || x.k === "optimistic" || x.k === "throw") { if (x.k === "write" || x.k === "optimistic") x.target.path.forEach(p => typeof p !== "string" && visit(p)); stmtRoot = x.k === "expr" ? x.e : undefined; visit(x.e); stmtRoot = undefined; }
+      if (x.k === "expr" || x.k === "let" || x.k === "write" || x.k === "optimistic" || x.k === "throw") { if (x.k === "write" || x.k === "optimistic") x.target.path.forEach(p => typeof p !== "string" && visit(p)); stmtRoot = x.k === "expr" ? x.e : undefined; stmtAt = { list: ss, s: x }; visit(x.e); stmtRoot = undefined; stmtAt = undefined; }
       else if (x.k === "return") { if (x.e) visit(x.e); }
       else if (x.k === "sif") { visit(x.c); walk(x.t); walk(x.f); }
       else if (x.k === "for") { visit(x.e); walk(x.body); }
@@ -5730,7 +5794,7 @@ class Checker {
       const body = arrow < 0 ? "{ … }" : text.slice(arrow + 2).trim();
       const was = this.at; this.at = spanOf(c.e) ?? this.at;
       const why = `after its \`await\` this closure calls ${who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays`;
-      if (who.startsWith("the action ")) this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action handle${params} ${body}\` beside it, and \`${params} => handle(${fn.params.join(", ")})\` where the closure is`);
+      if (who.startsWith("the action ")) { const name = this.lateName(`handle${this.line}`); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
       else this.err("AWAIT_THEN_CALL", "AC-1m", `${why}; and what else calls it — another component, another action — is numbered apart. The waiting is the state's: call it before any \`await\`, with what is to be asked for, and where what it writes is declared, make it the action that awaits and writes (\`action load(q: string) { let r = await save(q); shown := r }\`, given as the prop or the context's value)`);
       this.at = was; return;
     }
@@ -5778,7 +5842,9 @@ class Checker {
    *  The crate's \`one_action\`. */
   private oneAction(name: string, a1: (typeof this.actions)[number], a2: (typeof this.actions)[number]): string | undefined {
     const decl = (a: typeof a1) => a.name !== "(inline)" && !a.name.startsWith("inferred here") && a.env.parent?.lookup(a.name)?.arity === 0;
-    if (!decl(a1) || !decl(a2) || !a1.body.length || !a2.body.length) return undefined;
+    // (re-check 16's M3) …or one is a handler that takes nothing: its steps become the call
+    const handler = (a: typeof a1) => a.name.startsWith("inferred here") && a.params?.length === 0;
+    if (!(decl(a1) || handler(a1)) || !(decl(a2) || handler(a2)) || !a1.body.length || !a2.body.length) return undefined;
     const text = (a: typeof a1) => { const x = spanOf(a.body[0] as object), y = spanOf(a.body[a.body.length - 1] as object); return x && y ? [x[0], this.src.slice(x[0], y[1])] as const : undefined; };
     const t1 = text(a1), t2 = text(a2); if (!t1 || !t2) return undefined;
     const k1 = lexLits(t1[1]), k2 = lexLits(t2[1]); if (k1.length !== k2.length) return undefined;
@@ -5793,7 +5859,9 @@ class Checker {
     const ps = params.map((p, i) => `v${i + 1}`);
     let body = t1[1]; for (const [s0, e0, j] of [...at].reverse()) body = body.slice(0, s0) + ps[j] + body.slice(e0);
     const one = `load${name[0].toUpperCase()}${name.slice(1)}`;
-    return `\`action ${one}(${params.map((p, i) => `${ps[i]}: ${p[0]}`).join(", ")}) { ${body.trim()} }\` in place of the actions ${a1.name} and ${a2.name}, and \`${one}(${params.map(p => p[1]).join(", ")})\` where \`${a1.name}()\` is called, \`${one}(${params.map(p => p[2]).join(", ")})\` where \`${a2.name}()\` is called`;
+    const gone = [a1, a2].filter(decl).map(a => a.name);
+    const call = (a: typeof a1, t: string, k: 1 | 2) => decl(a) ? `\`${one}(${params.map(p => p[k]).join(", ")})\` where \`${a.name}()\` is called` : `\`${one}(${params.map(p => p[k]).join(", ")})\` in place of the handler's steps \`${t.trim()}\``;
+    return `\`action ${one}(${params.map((p, i) => `${ps[i]}: ${p[0]}`).join(", ")}) { ${body.trim()} }\` ${gone.length === 2 ? `in place of the actions ${gone[0]} and ${gone[1]}` : gone.length === 1 ? `in place of the action ${gone[0]}` : "beside the declarations"}, and ${call(a1, t1[1], 1)}, ${call(a2, t2[1], 2)}`;
   }
   /** AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
    *  prop's or a context's function, a closure of the component that writes. */

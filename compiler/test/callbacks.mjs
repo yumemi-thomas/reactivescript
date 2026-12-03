@@ -23,9 +23,11 @@ const tsc = dir => { writeFileSync(path.join(dir, "tsconfig.json"), TSCONFIG_TEX
 const API = {
   "api.js": `export const load = (v, ms) => new Promise((r) => setTimeout(() => r(v), ms))
 export const after = (v, ms, cb) => { setTimeout(() => cb(v), ms) }
+export const fail = (v, ms) => new Promise((_, no) => setTimeout(() => no(new Error(v)), ms))
 `,
   "api.d.rx": `export fn load(v: string, ms: number): Promise<string>
 export fn after(v: string, ms: number, cb: handler (v: string) => void): void
+export fn fail(v: string, ms: number): Promise<string>
 `,
 };
 const stage = (name, src) => {
@@ -105,6 +107,123 @@ export default component App() {
       if (check("two-actions, pasted: accepted by both checkers", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length, show(r2) + "\n" + pasted)) {
         { const t = tsc(dir); check("two-actions, pasted: rx-tsc clean", t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
         for (const production of [false, true]) { const got = await run(dir, production); check(`two-actions, pasted (${production ? "production" : "development"}): the last click shows`, got.seen === "bob" && !got.problems.length, got); }
+      }
+    }
+  }
+}
+// Re-check 16 (F2, M1–M3): the same write through a call — a `.then` given a closure by its name, a callback that calls a
+// closure, an action or a prop's function, a prop's function handed to a library — was accepted, and the older answer
+// showed (q48, q51–q53, q55); a handler with no braces was not read at all. Each is refused now, and what each message
+// prints is applied here as it is printed, message after message until both checkers accept: then rx-tsc is clean and
+// the last click shows in both builds. The same for a `.finally` (M1: its steps are the `finally`, and a write before the
+// `await` is `onFlush`'s), a `.catch` alone, AWAIT_THEN_CALL's actions (M2: a name each) and an action beside a handler
+// (M3: TWO_ASYNC_WRITERS prints the one action whole).
+const applyPrinted = (src, msgs, anchor) => {
+  const put = line => { src = src.replace(anchor, `${line}\n  ${anchor}`); };
+  for (const m of msgs) {
+    let x;
+    if ((x = /write `(action \w+\(\) \{[^`]*\})` beside the declarations of the block this is in \(the component's, or a `for`'s\), and `([^`]*)` in place of `([^`]*)`/.exec(m))) { src = src.replace(x[3], x[2]); put(x[1]); }
+    else if ((x = /write `([^`]*)` in place of `([^`]*)`/.exec(m))) src = src.replace(x[2], x[1]);
+    else if ((x = /`(action \w+(\([^`)]*\)) (\{[^`]*\}))` beside it, and `([^`]*)` where the closure is/.exec(m))) { src = src.replace(`${x[2]} => ${x[3]}`, x[4]); put(x[1]); }
+    else if ((x = /in one action, which both call with what tells them apart: `(action [^`]*)` (?:in place of the actions? ([\w ]+?)|beside the declarations), and (.*)$/.exec(m))) {
+      for (const n of (x[2] ?? "").split(" and ").filter(Boolean)) src = src.split("\n").filter(l => !l.includes(`action ${n}()`)).join("\n");
+      for (const c of x[3].matchAll(/`([^`]*)` (?:where `(\w+\(\))` is called|in place of the handler's steps `([^`]*)`)/g)) src = src.replaceAll(c[2] ?? c[3], c[1]);
+      put(x[1]);
+    } else return null;
+    for (const y of m.matchAll(/, and `(onFlush\([^`]*\))` in place of `([^`]*)`/g)) src = src.replace(y[2], y[1]);
+    const imp = /\(with `(import [^`]*)`\)/.exec(m)?.[1]; if (imp && !src.includes(imp)) src = `${imp}\n${src}`;
+  }
+  return src;
+};
+const BOX = `export default component App() {
+  source shown := "none"
+  <div class="out">
+    <Btn v="ann" ms={300} onDone={r => { shown := r }} />
+    <Btn v="bob" ms={20} onDone={r => { shown := r }} />
+    <p>{shown}</p>
+  </div>
+}
+`;
+const one = (decls, a, b) => `import { load, after, fail } from "./api.js"
+export default component App() {
+  source shown := "none"
+${decls}  <div class="out">
+    <button onClick={${a}}>ann</button>
+    <button onClick={${b}}>bob</button>
+    <p>{shown}</p>
+  </div>
+}
+`;
+// [name, what, source, the line a printed declaration goes above, the codes of each round, the text at the end]
+const THROUGH = [
+  ["then-named", "`.then(done)`, a closure that writes given by its name (q48)", one("", `() => { let done = (r: string) => { shown := r }; load("ann", 300).then(done) }`, `() => { let done = (r: string) => { shown := r }; load("bob", 20).then(done) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["then-local-call", "a `.then` callback calls a closure of the handler that writes (q53)", one("", `() => { let put = (r: string) => { shown := r }; load("ann", 300).then(r => put(r)) }`, `() => { let put = (r: string) => { shown := r }; load("bob", 20).then(r => put(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["then-action", "a `.then` callback calls an action that writes (q52): an action each, then the one action", one(`  action set(r: string) { shown := r }\n`, `() => { load("ann", 300).then(r => set(r)) }`, `() => { load("bob", 20).then(r => set(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE", "TWO_ASYNC_WRITERS"]],
+  ["then-action-name", "`.then(set)`, an action given by its name, in a handler with no braces", one(`  action set(r: string) { shown := r }\n`, `() => load("ann", 300).then(set)`, `() => load("bob", 20).then(set)`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE", "TWO_ASYNC_WRITERS"]],
+  ["bare-then", "a handler with no braces whose `.then` writes", one("", `() => load("ann", 300).then(r => { shown := r })`, `() => load("bob", 20).then(r => { shown := r })`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["then-prop", "a child's `.then` callback calls a prop's function (q51)", `import { load } from "./api.js"
+component Btn(props: { v: string; ms: number; onDone: (r: string) => void }) {
+  <button onClick={() => { load(props.v, props.ms).then(r => props.onDone(r)) }}>{props.v}</button>
+}
+${BOX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["handler-prop", "a prop's function handed to a library's `handler` parameter (q55)", `import { after } from "./api.js"
+component Btn(props: { v: string; ms: number; onDone: (r: string) => void }) {
+  <button onClick={() => { after(props.v, props.ms, props.onDone) }}>{props.v}</button>
+}
+${BOX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["catch-only", "a `.catch` alone writes (q54)", one("", `() => { fail("ann", 300).catch(e => { shown := "ann" }) }`, `() => { fail("bob", 20).catch(e => { shown := "bob" }) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["await-then-call", "M2: two handlers that await and call an action — a name each, then the one action (q61)", one(`  action put(v: string) { shown := v }\n`, `() => { try { let r = await load("ann", 300); put(r) } catch (e) { } }`, `() => { try { let r = await load("bob", 20); put(r) } catch (e) { } }`), `<div class="out">`, ["AWAIT_THEN_CALL,AWAIT_THEN_CALL", "TWO_ASYNC_WRITERS"]],
+  ["action-and-handler", "M3: an action and a handler write after their `await` (q63)", one(`  action showA() { try { let r = await load("ann", 300); shown := r } catch (e) { } }\n`, `() => showA()`, `() => { try { let r = await load("bob", 20); shown := r } catch (e) { } }`), `<div class="out">`, ["TWO_ASYNC_WRITERS"]],
+];
+for (const [name, what, src0, anchor, rounds] of THROUGH) {
+  if (process.argv[2] && !name.includes(process.argv[2])) continue;
+  let src = src0, dir, r, ok = true;
+  for (let i = 0; ok && i <= rounds.length; i++) {
+    [dir, r] = stage(`${name}-${i}`, src);
+    const same = r.agree && JSON.stringify(r.crate.diagnostics.map(d => d.message)) === JSON.stringify(r.ref.diagnostics.map(d => d.message));
+    if (i === rounds.length) { ok = check(`${name}: ${what} — every printed edit pasted: accepted by both checkers`, same && !r.crate.diagnostics.length, show(r) + "\n" + src); break; }
+    ok = check(`${name}, round ${i + 1}: ${rounds[i]}, both checkers, the same messages`, same && codes(r.crate).join() === rounds[i], show(r));
+    if (!ok) break;
+    const next = applyPrinted(src, r.crate.diagnostics.map(d => d.message), anchor);
+    ok = check(`${name}, round ${i + 1}: each message prints what to write`, next !== null && next !== src, r.crate.diagnostics.map(d => d.message));
+    src = next;
+  }
+  if (!ok) continue;
+  { const t = tsc(dir); check(`${name}, pasted: rx-tsc clean`, t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
+  for (const production of [false, true]) {
+    const got = await run(dir, production);
+    check(`${name}, pasted (${production ? "production" : "development"}): the last click shows`, got.seen === "bob" && !got.problems.length, got);
+  }
+}
+// M1: `.then(…).finally(…)` with a flag set before it — the `finally` keeps its steps, the flag is `onFlush`'s
+{
+  const src = `import { load } from "./api.js"
+export default component App() {
+  source busy := false
+  source shown := "none"
+  <div class="out">
+    <button onClick={() => { busy := true; load("ann", 300).then(r => { shown := r }).finally(() => { busy := false }) }}>go</button>
+    <p>{busy ? "busy" : "idle"} {shown}</p>
+  </div>
+}
+`;
+  const [, r] = stage("finally", src), msgs = r.crate.diagnostics.map(d => d.message);
+  if (check("finally: LATE_CALLBACK_WRITE once, both checkers, the same message", r.agree && codes(r.crate).join() === "LATE_CALLBACK_WRITE" && msgs[0] === r.ref.diagnostics[0]?.message, show(r))) {
+    const pasted = applyPrinted(src, msgs, `<div class="out">`);
+    check("finally: the printed form keeps the `finally`'s steps and gives the flag to `onFlush`", /finally \{ busy := false \}/.test(pasted ?? "") && /onFlush\(\(\) => \{ busy := true \}\)/.test(pasted ?? ""), msgs[0]);
+    const [dir, r2] = stage("finally-pasted", pasted ?? src);
+    if (check("finally, pasted: accepted by both checkers", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length, show(r2) + "\n" + pasted)) {
+      { const t = tsc(dir); check("finally, pasted: rx-tsc clean", t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
+      for (const production of [false, true]) {
+        const h = new Runner(dir, "main.rx", undefined, { production });
+        try {
+          const page = await h.open(await h.serve()); await sleep(300);
+          await page.evaluate(`document.querySelector(".out button").click()`); await sleep(100);
+          const during = (await h.text(page, ".out p")).trim(); await sleep(600);
+          const end = (await h.text(page, ".out p")).trim();
+          check(`finally, pasted (${production ? "production" : "development"}): busy while it waits, then idle with the answer`, during === "busy none" && end === "idle ann" && !h.problems.length, { during, end, problems: h.problems });
+        } catch (e) { check(`finally, pasted (${production ? "production" : "development"})`, false, String(e.message ?? e)); }
+        finally { await h.close().catch(() => {}); }
       }
     }
   }
