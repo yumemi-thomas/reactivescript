@@ -9,7 +9,7 @@
 // — is read once for such objects, and each is marked raw (Solid's `markRaw`: every store serves it as it is). A Date,
 // a Map and a Set are not wrapped by Solid in the first place. What was read is not read again (a list written back
 // with one row replaced costs one look at each row), and a store's own proxy is what it already holds.
-import { markRaw } from "solid-js";
+import { markRaw, untrack, createStore } from "solid-js";
 import { $PROXY } from "@solidjs/signals";
 
 const seen = new WeakSet<object>();
@@ -19,23 +19,80 @@ const seen = new WeakSet<object>();
  *  saw the new value. A source whose root store is held here is moved to a fresh store before its next root write
  *  (`storeOf`); a path write still changes the object every holder shares, as ST-2 says (S-region-3). */
 export const held = new WeakSet<object>();
-/** `v`, with every instance of a class it holds (in its records and lists, at any depth) marked as a leaf of the stores. */
-export function leaves<T>(v: T): T {
-  if (v !== null && typeof v === "object") scan(v);
+const isProxy = (x: object): boolean => (x as { [$PROXY]?: unknown })[$PROXY] === x;
+/** W-1a, ST-4a (re-check 16's F1, 2026-12-03): a store's record or list kept somewhere else, with all it holds — a keyed
+ *  write changes none of it where it is (`apart`). `again`: what was put below a held record since is read too. */
+export function holdAll(p: object, again: boolean): void {
+  if (!isProxy(p) || (!again && held.has(p))) return;
+  held.add(p);
+  for (const x of Array.isArray(p) ? p : Object.values(p)) if (x !== null && typeof x === "object") holdAll(x, again);
+}
+/** The records and lists a store holds, at any depth: what a keyed source is given back of these is its own, not kept
+ *  elsewhere (`todos := todos.filter(…)`). */
+export function treeOf(root: () => object): () => Set<object> {
+  let out: Set<object> | undefined;
+  const walk = (x: object) => { if (!isProxy(x) || out!.has(x)) return; out!.add(x); for (const y of Array.isArray(x) ? x : Object.values(x)) if (y !== null && typeof y === "object") walk(y); };
+  return () => { if (!out) { out = new Set(); untrack(() => walk(root())); } return out; };
+}
+/** `v`, with every instance of a class it holds (in its records and lists, at any depth) marked as a leaf of the stores,
+ *  and every store's record or list in it held (`own`: but those of the keyed store it is written to; `false`: none — a
+ *  projection's answer is derived, not kept). */
+export function leaves<T>(v: T, own?: (() => Set<object>) | false): T {
+  if (v !== null && typeof v === "object") scan(v, own);
   return v;
+}
+/** W-1a, ST-4a (re-check 16's F1): before a keyed write reconciles `v` into the draft `d` — a record or a list of the
+ *  store that is held elsewhere (an undo history, another source, a local that names the list) and that the write would
+ *  change is not changed where it is: the store takes the written one in its place, and what held the old one keeps it
+ *  as it was. Rows are paired as Solid's `reconcile(v, key)` pairs them: by the key, at any depth; with no key, by place. */
+export function apart(d: any, v: any, key: string): void {
+  if (d === v || v === null || typeof v !== "object" || !isProxy(d) || Array.isArray(d) !== Array.isArray(v)) return;
+  const pair = (o: any, e: any): boolean => {
+    if (o === e || o === null || e === null || typeof o !== "object" || typeof e !== "object" || !isProxy(o) || Array.isArray(o) !== Array.isArray(e)) return false;
+    if (!held.has(o)) { apart(o, e, key); return false; }
+    if (!differs(o, e)) return false;
+    holdAll(o, true); return true;
+  };
+  if (!Array.isArray(d)) { for (const k of Object.keys(v)) if (pair(d[k], v[k])) d[k] = v[k]; return; }
+  let at: Map<unknown, number> | undefined;
+  for (let j = 0; j < v.length; j++) {
+    const e = v[j]; if (e === null || typeof e !== "object") continue;
+    let i: number | undefined = j;
+    if (!Array.isArray(e) && e[key] !== undefined) {
+      if (!at) { at = new Map(); for (let n = 0; n < d.length; n++) { const k = d[n]?.[key]; if (k !== undefined && !at.has(k)) at.set(k, n); } }
+      i = at.get(e[key]); if (i !== undefined) at.delete(e[key]);
+    } else if (!Array.isArray(e) && d[j]?.[key] !== undefined) i = undefined;
+    if (i !== undefined && pair(d[i], e)) d[i] = e;
+  }
+}
+/** E-6: two values differ by their paths (a record and a list are their contents; anything else is itself). */
+function differs(a: any, b: any): boolean {
+  if (a === b) return false;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return !Object.is(a, b);
+  const arr = Array.isArray(a); if (arr !== Array.isArray(b)) return true;
+  if (!arr) { const p = Object.getPrototypeOf(a), q = Object.getPrototypeOf(b); if ((p !== Object.prototype && p !== null) || (q !== Object.prototype && q !== null)) return true; }
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length || (arr && a.length !== b.length)) return true;
+  for (const k of kb) if (!(k in a) || differs(a[k], b[k])) return true;
+  return false;
 }
 /** A value kept where no store holds it (a local, an argument): the stores in it, as `leaves` marks them. */
 export function hold<T>(v: T): T {
   if (v !== null && typeof v === "object") { if ((v as { [$PROXY]?: unknown })[$PROXY] === v) held.add(v); else if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) for (const x of Array.isArray(v) ? v : Object.values(v)) if (x !== null && typeof x === "object" && (x as { [$PROXY]?: unknown })[$PROXY] === x) held.add(x); }
   return v;
 }
-function scan(v: object): void {
-  if ((v as { [$PROXY]?: unknown })[$PROXY] === v) { held.add(v); return; }
-  if (seen.has(v)) return;
+function scan(v: object, own?: (() => Set<object>) | false): void {
+  if (isProxy(v)) { if (own !== false && !held.has(v) && !(own && own().has(v))) untrack(() => holdAll(v, false)); return; }
+  if (seen.has(v)) {
+    // (a record or a list a store already holds, met as itself — an action's argument, a value written to two sources:
+    // Solid gives one object one proxy in every store, so it is that store's, kept here too)
+    if (own !== false && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype)) scan(createStore(v)[0] as object, own);
+    return;
+  }
   seen.add(v);
-  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x !== null && typeof x === "object") scan(x); } return; }
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x !== null && typeof x === "object") scan(x, own); } return; }
   const p = Object.getPrototypeOf(v);
-  if (p === Object.prototype || p === null) { for (const k of Object.keys(v)) { const x = (v as Record<string, unknown>)[k]; if (x !== null && typeof x === "object") scan(x); } return; }
+  if (p === Object.prototype || p === null) { for (const k of Object.keys(v)) { const x = (v as Record<string, unknown>)[k]; if (x !== null && typeof x === "object") scan(x, own); } return; }
   if (Object.prototype.toString.call(v) === "[object Object]") markRaw(v);
 }
 /** …and what a path is written into is a record or a list: a value JavaScript made has no path `.rx` writes (ST-1). */

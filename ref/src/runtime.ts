@@ -188,6 +188,36 @@ export class Runtime {
   private demandMode = true;
   /** B3 (2026-11-26): statement closures written as items of a list or fields of a record: io values, made in reactive scope */
   private heldClosures = new WeakSet<Expr>();
+  /** W-1a, ST-4a (re-check 16's F1): the records and lists that are, or were, part of a source's value (`inState`), and of
+   *  those the ones kept somewhere else too (`keptElsewhere`) — written into another source, held by a local that names a
+   *  whole source, or below a root so held when the source is next written. A keyed write does not change such an object
+   *  where it is: what kept it keeps it as it was, and the list takes the written row. */
+  private inState = new WeakSet<object>();
+  private keptElsewhere = new WeakSet<object>();
+  /** What a write gives a source: each record or list in it that a source already holds is kept in two places now —
+   *  but for what a keyed source is given back of its own (`todos := todos.filter(…)`), which stays its own. */
+  private keepWritten(v: unknown, own: Node | null) {
+    let mine: Set<unknown> | undefined;
+    const tree = (x: unknown, out: Set<unknown>) => { if (!isObj(x) || !isPlain(x) || out.has(x)) return out; out.add(x); for (const y of Object.values(x)) tree(y, out); return out; };
+    const walk = (x: unknown) => {
+      if (!isObj(x) || !isPlain(x)) return;
+      if (this.inState.has(x)) { if (!this.keptElsewhere.has(x) && !(own && (mine ??= tree(own.value, new Set())).has(x))) this.keepAll(x, false); return; }
+      this.inState.add(x); for (const y of Object.values(x)) walk(y);
+    };
+    walk(v);
+  }
+  /** `x` and what it holds are kept elsewhere: all of it (`again`: what was put below a kept record since is read too). */
+  private keepAll(x: unknown, again: boolean) {
+    if (!isObj(x) || !isPlain(x) || (!again && this.keptElsewhere.has(x))) return;
+    this.keptElsewhere.add(x); for (const y of Object.values(x)) this.keepAll(y, again);
+  }
+  /** A local that may hold a source's whole value (the emitters' `holdsRoot`, `__rt.hold`): the source itself, or an item
+   *  or a field of a list or a record written out. */
+  private keepLocal(e: Expr, v: unknown, region: Region, env: Map<string, unknown>) {
+    const root = (x: Expr): boolean => x.k === "id" ? !env.has(x.name) && region.lookup(x.name) instanceof Node : x.k === "peek" || x.k === "latest" ? root(x.e) : x.k === "if" ? root(x.t) || root(x.f) : x.k === "bin" ? (x.op === "??" || x.op === "||" || x.op === "&&") && (root(x.l) || root(x.r)) : x.k === "arr" ? x.items.some(i => i.k !== "spread" && root(i)) : x.k === "rec" ? x.fields.some(fl => "v" in fl && root(fl.v)) : false;
+    if (!isObj(v) || !isPlain(v) || !root(e)) return;
+    if (this.inState.has(v)) this.keptElsewhere.add(v); else for (const y of Object.values(v)) if (isObj(y) && this.inState.has(y)) this.keptElsewhere.add(y);
+  }
   private probing = 0;                                  // inside `latest`: reads σ′, never served
   private committedView = false;                        // D-25: evaluate a lane reader against the committed world
   private probeReads: Set<Node> | null = null;          // `pending?` over a composite: nodes read inside
@@ -263,6 +293,7 @@ export class Runtime {
         const n = region.scope.get(d.name) as Node;
         if (isReactive(d.init, region)) throw new RuleError("SNAPSHOT_INITIALIZER", `source ${d.name} := … reads a reactive value: write the snapshot as peek(…) (E-4, DV-6)`);
         n.value = this.demandMode && !this.currentRun ? this.unsubscribed(() => this.evalExpr(d.init, region)) : this.snapshot(d.init, region); n.hasValue = true; n.state = "clean"; n.changed = true; n.changedSinceCommit = true;   // E-4
+        this.keepWritten(n.value, null);
       } else if (d.k === "effect") {
         const computes = d.inputs.map((e, i) => this.mkNode("eq", `effect#${i}`, region, rt => rt.whole(rt.evalExpr(e, region))));
         const rec: EffectRec = { computes, body: d.body, region, ran: false, alive: true, last: [] };
@@ -381,11 +412,14 @@ export class Runtime {
       }
       if (w.node.question) w.node.overridden = true;                                                      // ST-5: written over
       if (w.path.length === 0) {
-        if (w.node.keyBy && Array.isArray(w.value) && Array.isArray(w.node.value)) w = { ...w, value: this.reconcile(w.node.value, w.value, w.node.keyBy) };   // ST-4a on a source: a root write reconciles by key
+        this.keepWritten(w.value, w.node.keyBy ? w.node : null);
+        if (w.node.keyBy && isObj(w.node.value) && this.keptElsewhere.has(w.node.value)) this.keepAll(w.node.value, true);   // (what holds the list holds its rows)
+        if (w.node.keyBy && Array.isArray(w.value) && Array.isArray(w.node.value)) w = { ...w, value: this.reconcile(w.node.value, w.value, w.node.keyBy, true) };   // ST-4a on a source: a root write reconciles by key
         else if (plainBox(w.node.value) && plainBox(w.value) && Array.isArray(w.node.value) === Array.isArray(w.value)) w = { ...w, value: Array.isArray(w.value) ? [...w.value] : { ...(w.value as object) } };   // W-1a, ST-2a (re-check 15's F-C): a list or a record source's root is its own — written another's list (\`saved := form\`, \`items := past[0]\`), it holds that list's items, not the list itself, so a path write of either leaves the other as it is (Solid's store: a root write is written into the store's own root); the items are the same objects (ST-2)
         const d = new Set<Path>(); diffPaths(w.node.value, w.value, "", d);
         if (d.size === 0) continue;
         w.node.prev = w.node.value; w.node.hasPrev = true;
+        if (isObj(w.value)) this.inState.add(w.value);
         w.node.value = w.value; w.node.changed = true; w.node.changedSinceCommit = true; w.node.evaluated = true; w.node.heldBy = this.instant; w.node.heldKeys.set("", this.instant); this.notify(w.node, "");
       } else {
         let o = w.node.value as Record<string, unknown>;
@@ -393,6 +427,7 @@ export class Runtime {
         for (const k of keys) { if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); } o = o[k] as Record<string, unknown>; }
         const d = new Set<Path>(); diffPaths(o[last], w.value, "", d);
         if (d.size === 0) continue;
+        this.keepWritten(w.value, null);
         o[last] = w.value; w.node.changedSinceCommit = true; w.node.heldBy = this.instant; w.node.heldKeys.set(keys.concat(last).join("."), this.instant); this.notify(o, last);
         if (Array.isArray(o)) this.notify(o, "length");
       }
@@ -852,7 +887,7 @@ export class Runtime {
   /** ST-4a: reconcile a new collection by key — same key: the old object, updated in place per key; new key: the new object.
    *  The key holds at any depth, as Solid's (`reconcile(v, key)`): a list inside a row is reconciled by it too, and a row
    *  with no key is paired by its position (Solid: "unkeyed items fall back to position"). */
-  private reconcile(old: unknown[], nu: unknown[], key: string): unknown[] {
+  private reconcile(old: unknown[], nu: unknown[], key: string, src = false): unknown[] {
     const byKey = new Map<unknown, Record<string, unknown>>();
     for (const o of old) if (isObj(o) && !Array.isArray(o) && o[key] !== undefined && !byKey.has(o[key])) byKey.set(o[key], o);
     return nu.map((e, i) => {
@@ -860,19 +895,23 @@ export class Runtime {
       let o: Record<string, unknown> | undefined;
       if (e[key] !== undefined) { o = byKey.get(e[key]); if (o) byKey.delete(e[key]); }   // one row for one key (ST-4d)
       else { const p = old[i]; if (isObj(p) && !Array.isArray(p) && p[key] === undefined) o = p; }
-      if (!o) return e; if (o !== e) this.applyDiff(o, e, key); return o;
+      if (!o) return e;
+      if (o !== e && src && this.keptApart(o, e)) return e;   // W-1a (re-check 16's F1): a row kept elsewhere is not changed where it is
+      if (o !== e) this.applyDiff(o, e, key, src); return o;
     });
   }
-  private applyDiff(o: Record<string, unknown>, e: Record<string, unknown>, key?: string) {
+  /** W-1a: `o` is kept somewhere else, and the write would change it. */
+  private keptApart(o: unknown, e: unknown): boolean { if (!isObj(o) || !this.keptElsewhere.has(o)) return false; const d = new Set<Path>(); diffPaths(o, e, "", d); if (d.size > 0) this.keepAll(o, true); return d.size > 0; }
+  private applyDiff(o: Record<string, unknown>, e: Record<string, unknown>, key?: string, src = false) {
     if (key !== undefined && Array.isArray(o) && Array.isArray(e)) {   // a list inside a row: by the key, as the root is
-      const r = this.reconcile(o, e, key);
+      const r = this.reconcile(o, e, key, src);
       for (let i = 0; i < r.length; i++) if (!Object.is(o[i], r[i]) || !(i in o)) { o[i] = r[i]; this.notify(o, String(i)); }
       if (o.length !== r.length) { o.length = r.length; this.notify(o, "length"); }
       return;
     }
     for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) {
       const a = o[k], b = e[k];
-      if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) { this.applyDiff(a, b, key); continue; }
+      if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) { if (a !== b && src && this.keptApart(a, b)) { o[k] = b; this.notify(o, k); } else this.applyDiff(a, b, key, src); continue; }
       if (Object.is(a, b) && (k in o) === (k in e)) continue;
       if (!(k in e)) delete o[k]; else o[k] = b;
       this.notify(o, k);
@@ -1367,7 +1406,7 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") env.set(s.name, new Cell(this.ev(s.e, region, env)));
+            if (s.k === "let") { const v = this.ev(s.e, region, env); this.keepLocal(s.e, v, region, env); env.set(s.name, new Cell(v)); }
             else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }

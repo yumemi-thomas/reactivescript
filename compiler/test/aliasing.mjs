@@ -56,6 +56,82 @@ export default component App() {
     <p>{todos.map(t => t.text).join(",")} | {past.map(p => str(len(p))).join(" / ")}</p>
   </div>
 }`, [".add", ".add", ".undo"], "a,n | 1", null],
+  // re-check 16's F1: a keyed write changed the rows a history kept, where they were (q01, q09, q14, app c01)
+  ["keyed-edit-undo", "a keyed list's row edited by map, then undone: the history keeps the row as it was (q01)", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }]
+  source past: T[][] := []
+  <div class="out">
+    <button class="edit" onClick={() => { past := p => [...p, todos]; todos := todos.map(t => t.id == 1 ? { ...t, text: t.text + "z" } : t) }}>edit</button>
+    <button class="undo" onClick={() => { let prev = past[past.length - 1]; past := p => p.slice(0, -1); todos := prev }}>undo</button>
+    <p>{todos.map(t => t.text).join(",")} | {past.map(p => p.map(t => t.text).join(",")).join(" / ")}</p>
+  </div>
+}`, [".edit", ".edit", ".undo"], "az | a", null],
+  ["keyed-redo", "a keyed list's undo then redo (q09)", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }, { id: 2, text: "b" }]
+  source past: T[][] := []
+  source future: T[][] := []
+  <div class="out">
+    <button class="edit" onClick={() => { past := p => [...p, todos]; future := []; todos := todos.map(t => t.id == 1 ? { ...t, text: "z" } : t) }}>edit</button>
+    <button class="undo" onClick={() => { let prev = past[past.length - 1]; past := p => p.slice(0, -1); future := f => [todos, ...f]; todos := prev }}>undo</button>
+    <button class="redo" onClick={() => { let next = future[0]; future := f => f.slice(1); past := p => [...p, todos]; todos := next }}>redo</button>
+    <p>{todos.map(t => t.text).join(",")} | {past.map(p => p.map(t => t.text).join(",")).join(" / ")} | {future.map(p => p.map(t => t.text).join(",")).join(" / ")}</p>
+  </div>
+}`, [".edit", ".undo", ".redo", ".undo"], "a,b | | z,b", null],
+  ["keyed-saved", "a keyed list saved whole, then edited: the saved copy is the list as it was (q14)", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }]
+  source saved: T[] := []
+  dirty = todos.map(t => t.text).join(",") != saved.map(t => t.text).join(",")
+  <div class="out">
+    <button class="snap" onClick={() => { saved := todos }}>snap</button>
+    <button class="edit" onClick={() => { todos := todos.map(t => ({ ...t, text: t.text + "z" })) }}>edit</button>
+    <p>{todos.map(t => t.text).join(",")} | {saved.map(t => t.text).join(",")} | {dirty ? "dirty" : "clean"}</p>
+  </div>
+}`, [".snap", ".edit", ".edit"], "azz | a | dirty", null],
+  ["keyed-board", "a keyed board's cards moved twice, undone twice, redone once (app c01)", `type Card = { id: number; col: string }
+export default component App() {
+  source cards: Card[] key id := [{ id: 1, col: "todo" }, { id: 2, col: "todo" }]
+  source past: Card[][] := []
+  source future: Card[][] := []
+  action move(id: number, col: string) { past := p => [...p, cards]; future := []; cards := cards.map(c => c.id == id ? { ...c, col: col } : c) }
+  <div class="out">
+    <button class="m1" onClick={() => move(1, "doing")}>1</button>
+    <button class="m2" onClick={() => move(2, "done")}>2</button>
+    <button class="undo" onClick={() => { let prev = past[past.length - 1]; past := p => p.slice(0, -1); future := f => [cards, ...f]; cards := prev }}>undo</button>
+    <button class="redo" onClick={() => { let next = future[0]; future := f => f.slice(1); past := p => [...p, cards]; cards := next }}>redo</button>
+    <p>{cards.map(c => c.col).join(",")} | {str(len(past))} | {str(len(future))}</p>
+  </div>
+}`, [".m1", ".m2", ".undo", ".undo", ".redo"], "doing,todo | 1 | 1", null],
+  ["keyed-row-kept", "a keyed row nothing else keeps is changed where it is: its region's state stays (ST-4a), whole write or an action given the row", `type T = { id: number; done: boolean }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, done: false }, { id: 2, done: false }]
+  action toggle(t: T) { todos := todos.map(x => x.id == t.id ? { ...x, done: !x.done } : x) }
+  <div class="out">
+    {for t in todos {
+      source hits := 0
+      <button class={"h" + str(t.id)} onClick={() => { hits := hits + 1 }}>hit</button>
+      <button class={"t" + str(t.id)} onClick={() => toggle(t)}>toggle</button>
+      <span>{t.done ? "x" : "o"}{hits} </span>
+    }}
+    <p>| end</p>
+  </div>
+}`, [".h1", ".t1", ".h1", ".t1", ".t1", ".h2"], "x2 hittoggleo1 | end", null],
+  ["keyed-row-apart", "a keyed row a history keeps is a new row once it is written (its region made again); the rows not written keep theirs", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }, { id: 2, text: "b" }]
+  source past: T[][] := []
+  <div class="out">
+    {for t in todos {
+      source hits := 0
+      <button class={"h" + str(t.id)} onClick={() => { hits := hits + 1 }}>hit</button>
+      <span>{t.text}{hits} </span>
+    }}
+    <button class="edit" onClick={() => { past := p => [...p, todos]; todos := todos.map(t => t.id == 1 ? { ...t, text: t.text + "z" } : t) }}>edit</button>
+    <p>| {past.map(p => p.map(t => t.text).join(",")).join(" / ")}</p>
+  </div>
+}`, [".h1", ".h2", ".edit"], "hitaz0 hitb1 edit| a,b", null],
   ["rollback", "a local kept across a write: the list written back from it is the list as it was", `export default component App() {
   source items: string[] := ["a"]
   <div class="out">
@@ -89,7 +165,8 @@ async function run(dir, script, production) {
   try {
     const page = await h.open(await h.serve()); await sleep(300);
     await page.evaluate(script); await sleep(500);
-    return { seen: (await Promise.race([h.text(page, ".out"), sleep(3000).then(() => "<no answer in 3 s>")])).replace(/\s+/g, " ").replace(/^.*?(?=\S+ \|| ?[a-z0-9,]+$)/, "").trim(), problems: [...h.problems] };
+    const full = (await Promise.race([h.text(page, ".out"), sleep(3000).then(() => "<no answer in 3 s>")])).replace(/\s+/g, " ").trim();
+    return { seen: full.replace(/^.*?(?=\S+ \|| ?[a-z0-9,]+$)/, "").trim(), full, problems: [...h.problems] };
   } catch (e) { return { seen: `run threw: ${String(e.message ?? e).slice(0, 200)}`, problems: [...h.problems] }; }
   finally { await h.close().catch(() => {}); }
 }
@@ -106,7 +183,7 @@ for (const [name, what, src, sels, want, copy] of CASES) {
   if (!check(`${name}: accepted by both checkers${copy ? ", ALIASED_STATE advised by both" : ", nothing advised"}`, r.agree && !errors(r.crate).length && !errors(r.ref).length && advised(r.crate).length === (copy ? 1 : 0) && advised(r.ref).length === (copy ? 1 : 0), show(r))) continue;
   for (const production of [false, true]) {
     const got = await run(dir, clicks(...sels), production);
-    check(`${name} (${production ? "production" : "development"}): ${what} — ends on ${JSON.stringify(want)}`, got.seen.endsWith(want) && !got.problems.length, got);
+    check(`${name} (${production ? "production" : "development"}): ${what} — ends on ${JSON.stringify(want)}`, (got.seen.endsWith(want) || (got.full ?? "").endsWith(want)) && !got.problems.length, got);
   }
   if (!copy) continue;
   // the advice's copy, pasted where the record was kept: the history keeps each value

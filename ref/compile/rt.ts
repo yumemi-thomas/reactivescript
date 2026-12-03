@@ -8,7 +8,7 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt, held, hold } from "./leaves.ts";
+import { leaves, plainAt, held, hold, apart, treeOf, holdAll } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
@@ -102,15 +102,16 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootOf = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { ...v });
-const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void) => {
+const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void, keyed = false) => {
+  const own = () => keyed ? treeOf(store as () => object) : undefined;   // (a keyed store given back its own rows keeps them its own: leaves.ts)
   // (DV-33: Solid's root write handed another store's proxy takes that store's object as it was made, not what was written to it since: its root read through it — the rows are the same, a proxy below the root is read right)
-  const put = (v: unknown) => { leaves(v); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
+  const put = (v: unknown) => { leaves(v, own()); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store()) return put(v(at));
     let other: { v: unknown } | undefined;
-    move(); edit(d => { let r = leaves(v(d)); if (isStore(r) && r !== d) r = rootOf(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    move(); edit(d => { let r = leaves(v(d), own()); if (isStore(r) && r !== d) r = rootOf(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store());
   };
 };
@@ -123,7 +124,7 @@ export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_
  *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
 const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v === null || typeof v !== "object" || seen.has(v)) return v;
-  if (isStore(v)) { held.add(v); return untrack(() => snapshot(v)); }   // (W-1a: the store moves before its next root write, F-C)
+  if (isStore(v)) { if (roots.has(v)) held.add(v); return untrack(() => snapshot(v)); }   // (W-1a: a source's store moves before its next root write, F-C; a row given is held where it is written — leaves.ts)
   const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
   seen.add(v); let changed = false;
   const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
@@ -602,23 +603,11 @@ function $source(name: string, init: unknown, guessed = false, key?: string): [A
 function storeOf(init: unknown, key: string | undefined): [Acc, Writer] {
   let [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
   // W-1a (re-check 15's F-C): a root held elsewhere is left as it is; the source moves to a store whose root is a copy (rt-web.ts)
-  const move = () => { if (key !== undefined || !held.has(store as object)) return; [store, setStore] = createStore((Array.isArray(store) ? [...store] : { ...store }) as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); };
-  // ST-4a with a held root: the rows a key keeps are written where they are (what holds them sees it, as the interpreter's
-  // reconcile does), and the source moves to a root of its own that holds those same rows
-  const keyedMove = (v: unknown): boolean => {
-    if (!Array.isArray(v) || !Array.isArray(store)) return false;
-    const old = store as any[], at = new Map<unknown, number>();
-    old.forEach((r, i) => { const k = r !== null && typeof r === "object" ? r[key!] : undefined; if (k !== undefined && !at.has(k)) at.set(k, i); });
-    const kept = v.map(e => { const k = e !== null && typeof e === "object" && !Array.isArray(e) ? (e as any)[key!] : undefined; const i = k === undefined ? undefined : at.get(k); if (i !== undefined) at.delete(k); return i; });
-    setStore((d: any) => { kept.forEach((i, j) => { if (i !== undefined) (reconcile as any)(v[j], key)(d[i]); }); });
-    [store, setStore] = createStore(v.map((e, j) => kept[j] !== undefined ? old[kept[j]!] : e) as any); rooted(store as object);
-    return true;
-  };
-  const heldKeyed = () => key !== undefined && held.has(store as object);
-  const keyedEdit = (f: (d: unknown) => unknown) => { let r: unknown; setStore(((d: unknown) => { r = f(d); }) as any); if (r !== undefined && r !== null && typeof r === "object" && !isStore(r)) keyedMove(r); };
+  // (ST-4a, re-check 16's F1: what holds a keyed list holds its rows — `apart` then leaves each as it was)
+  const move = () => { if (!held.has(store as object)) return; if (key !== undefined) untrack(() => holdAll(store as object, true)); [store, setStore] = createStore(untrack(() => (Array.isArray(store) ? [...store] : { ...store })) as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); };
   const w: Writer = {
-    set: rootSet(() => store, set as never, v => { if (heldKeyed() && keyedMove(v)) return; setStore(key !== undefined ? (reconcile as any)(v, key) as any : () => v as any); },
-      f => heldKeyed() ? keyedEdit(f) : setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; (reconcile as any)(r, key)(d); } : f) as any), move),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (keyed.ts)
+    set: rootSet(() => store, set as never, v => { setStore(key !== undefined ? ((d: unknown) => { apart(d, v, key); (reconcile as any)(v, key)(d); }) as any : () => v as any); },
+      f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; apart(d, r, key); (reconcile as any)(r, key)(d); } : f) as any), move, key !== undefined),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (keyed.ts)
     path: pathWrite(f => setStore(f as any)),
     guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
   };
@@ -729,7 +718,7 @@ const $copy = (v: unknown): unknown => copyOf(v, new Map());
 const $word = <T>(app: App, f: T, name: string, row: string, words: string): T => wordCheck(hostOf(app), f, name, row, words);
 const $deferred = (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc;
 /** `x key k = e` (ST-4): a keyed projection. */
-const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(unkeyed(fn()))) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; };   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
+const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(unkeyed(fn()), false)) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; };   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key; a source with no key (`rows key id = input`) is copied: its own rows are replaced by position
 /** `x = draft(pre x -> seed) { … }` (ST-3). */
 const $draft = (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); return acc; };   // `affects` takes the projection (as a store's accessor)
 /** `pre y` of another node (C-2): a companion memo carrying (current, previous), owned where `y` is declared. */

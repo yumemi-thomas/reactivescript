@@ -6,6 +6,12 @@
 // (ref/src/runtime.ts); each program is then run compiled — by ref/compile/emit.ts and by the crate, in production and
 // development — and must show the same frames. F-C was a program of this family that no scenario held: the compiled code
 // kept the live store in the history, and every runner agreed with itself.
+// Re-check 16's F1 (2026-12-03) was a program of this family too, and this file passed it: the keyed shape was generated,
+// but the frames it was held to were the interpreter's, and the interpreter's keyed write changed the kept row in place as
+// the store's did — every runner agreed, and all were wrong against W-1a. So what W-1a says is now held apart from any
+// runner (`model`): where the list is only ever written whole or by an updater, a kept value is a value — the frames
+// are computed here with every keep a deep copy, and the interpreter's must be those. A path write shares (ST-2), so its
+// frames stay the interpreter's. The keyed shapes that F1 was are generated: a row edited by `map`, a keyed record.
 //   node --experimental-strip-types --no-warnings ref/aliasing.ts
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -17,6 +23,8 @@ const shapes: Shape[] = [
   { name: "nums", type: "number[]", init: "[1, 2]", other: "[5]", show: x => `${x}.join(",")`, whole: "[...X, 9]", upd: "v => [...v, 8]", root: "X[0] := 7" },
   { name: "rows", type: "R[]", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[...X, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
   { name: "keyed", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[{ id: 1, n: 4 }, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
+  { name: "keyed-edit", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }, { id: 2, n: 2 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "X.map(r => r.id == 1 ? { ...r, n: r.n + 1 } : r)", upd: "v => v.map(r => r.id == 2 ? { ...r, n: r.n + 10 } : r)", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
+  { name: "keyed-rec", type: "K", key: "id", init: "{ rows: [{ id: 1, n: 1 }] }", other: "{ rows: [{ id: 5, n: 5 }] }", show: x => `${x}.rows.map(r => str(r.n)).join(",")`, whole: "{ rows: X.rows.map(r => ({ ...r, n: r.n + 1 })) }", upd: "v => ({ rows: [...v.rows.map(r => ({ ...r, n: r.n + 10 })), { id: 8, n: 8 }] })", root: "X.rows := [{ id: 1, n: 7 }]", below: "X.rows[0].n := 6" },
   { name: "rec", type: "O", init: "{ n: 1, m: { k: 1 } }", other: "{ n: 5, m: { k: 5 } }", show: x => `str(${x}.n) + "/" + str(${x}.m.k)`, whole: "{ n: 9, m: { k: 9 } }", upd: "v => ({ ...v, n: 8 })", root: "X.n := 7", below: "X.m.k := 6" },
 ];
 const keeps: [string, (x: string) => string][] = [
@@ -26,7 +34,7 @@ const keeps: [string, (x: string) => string][] = [
 ];
 const out = fileURLToPath(new URL("./compile/.out/aliasing/", import.meta.url));
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-let n = 0; const made: string[] = [];
+let n = 0, modelled = 0; const made: string[] = [];
 for (const s of shapes) {
   const writes: [string, string][] = [["whole", `X := ${s.whole}`], ["updater", `X := ${s.upd}`], ["root", s.root], ...(s.below ? [["below", s.below] as [string, string]] : []), ["back", `let b = X; X := ${s.whole}; X := b`],
     // (an undo: what a history kept written back, after a path write of the list — r12's p53b)
@@ -35,10 +43,11 @@ for (const s of shapes) {
     // (known limit, 2026-12-02: a keyed source written whole and written back from a local in the same handler shows the
     // kept row as it was before the handler — the write back reads the row inside Solid's transaction, where the first
     // write's change to it is not yet there; the interpreter's row is changed in place first. Not generated.)
-    if (s.key && wn === "back") continue;
+    if (s.key && wn === "back" && kn !== "item") continue;
     const X = "x", w = (t: string) => t.replaceAll("X", X);
     const program = `type R = { id: number; n: number }
 type O = { n: number; m: { k: number } }
+type K = { rows: R[] }
 export default component App() {
   source x: ${s.type} ${s.key ? `key ${s.key} ` : ""}:= ${s.init}
   source h: ${s.type}[] := []
@@ -54,10 +63,26 @@ export default component App() {
     const frames: string[] = [];
     for (const l of r.lines) { const m = /instant (\d+): (?:expected frame '.*?' effects \[.*?\], got '(.*)' effects \[.*\]|(.*))$/.exec(l); if (m) frames[Number(m[1])] = (m[2] ?? m[3]).trim(); }
     if (frames.length !== acts.length + 1 || frames.some(f => f === undefined)) { console.log(`FAIL ${name}: the interpreter did not run it\n${r.lines.join("\n")}`); process.exitCode = 1; continue; }
+    // W-1a, held apart from the interpreter: with whole writes only, every keep is a value
+    if (wn === "whole" || wn === "updater" || wn === "back") {
+      const js = (t: string) => t.replaceAll("str(", "String(").replaceAll("==", "===");
+      const ev = (t: string, x: unknown) => new Function("X", `return (${js(t)})`)(x);
+      const show = new Function("x", `return ${js(s.show("x"))}`) as (x: unknown) => string;
+      let x = ev(s.init, null), h: unknown[] = [], wv = ev(s.other, null);
+      const wr = () => { x = wn === "whole" ? ev(s.whole, x) : wn === "updater" ? (ev(s.upd, null) as (v: unknown) => unknown)(structuredClone(x)) : x; };
+      const kp = (v: unknown) => { if (kn === "whole") wv = structuredClone(v); else h = [...h, structuredClone(v)]; };
+      const fr = () => `${show(x)} ; ${h.map(show).join(" / ")} ; ${show(wv)}`;
+      const want = [fr()];
+      { const k = x; wr(); kp(k); want.push(fr()); } wr(); want.push(fr()); kp(x); want.push(fr()); wr(); want.push(fr());
+      { const k = structuredClone(x); wr(); h = [...h, k]; want.push(fr()); } wr(); want.push(fr());
+      modelled++;
+      const bad = want.findIndex((f, i) => f.replace(/\s+/g, " ").trim() !== frames[i].replace(/\s+/g, " ").trim());
+      if (bad >= 0) { console.log(`FAIL ${name} (${s.name}, kept as ${kn}, written ${wn}): W-1a — instant ${bad}: a kept value is ${JSON.stringify(want[bad])}, the interpreter shows ${JSON.stringify(frames[bad])}`); process.exitCode = 1; continue; }
+    }
     writeFileSync(`${out}${name}.md`, md(frames)); made.push(name);
   }
 }
-console.log(`${made.length} programs, frames by the interpreter`);
+console.log(`${made.length} programs, frames by the interpreter; ${modelled} of them written whole only, where the interpreter's frames are W-1a's (every keep a value)`);
 const here = fileURLToPath(new URL(".", import.meta.url));
 for (const [label, env, conds] of [["ref, production", {}, ["--conditions=browser"]], ["ref, development", {}, ["--conditions=browser", "--conditions=development"]], ["crate, production", { RX_CRATE: "1", RX_BUILT: "1" }, ["--conditions=browser"]], ["crate, development", { RX_CRATE: "1", RX_BUILT: "1" }, ["--conditions=browser", "--conditions=development"]]] as const) {
   let text = "";
