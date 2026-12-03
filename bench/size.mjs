@@ -73,10 +73,10 @@ export const PAIRS = [
     why: "an action's arguments as they were at the call (06 AC-1j: `snapshot`, and with it Solid's store engine), its run judged by `dropped` (AC-1l, every place it writes), a JS fn lent its arguments (MO-10i)" },
   { rx: "typed", twin: "typed-solid", margin: 1536, script: [["click", "#next"], ["click", "#next"], ["click", "#next"]],
     why: "an error class's declaration (R-f-1: its identity, `isA`), `TypedErrored` (a boundary of its classes, others passed up as they were thrown)" },
-  { rx: "guess", twin: "guess-solid", margin: 15488, script: [["click", "#like"], ["wait", 100], ["click", "#like"], ["wait", 5], ["click", "#like"], ["wait", 150]],
-    why: "a source that decides its shape as it runs (`source`: a guessed one keeps it), an action's arguments as they were (`snapshot`: Solid's store engine), `dropped`, `bump` lent its argument; re-check 15's round (+128): a held root's move (W-1a, F-C) and the later writer's order (AC-1l (c), F-B)" },
-  { rx: "lend", twin: "lend-solid", margin: 2688, script: [["click", "#add"], ["click", "#add"]],
-    why: "the lending guard's copy (MO-10i: `copyOf`, any value a JS fn may be given), a store source's root slot (ST-1: a store behind a signal, `rootSet`, `leaves`), the word check's shape; re-check 15's round (+128): a held root's move (W-1a, F-C) and the later writer's order (AC-1l (c), F-B)" },
+  { rx: "guess", twin: "guess-solid", margin: 15872, script: [["click", "#like"], ["wait", 100], ["click", "#like"], ["wait", 5], ["click", "#like"], ["wait", 150]],
+    why: "a source that decides its shape as it runs (`source`: a guessed one keeps it), an action's arguments as they were (`snapshot`: Solid's store engine), `dropped`, `bump` lent its argument; re-check 15's round (+128): a held root's move (W-1a, F-C) and the later writer's order (AC-1l (c), F-B); re-check 16's round (guess +384, lend +384): what is held is held with all it holds, a record met again as itself is its store's, and a guessed source's view is kept by its value (W-1a, ST-4a, F1: `leaves`, `holdAll`, `kept`) — a keyed source ships `apart` besides (rows: +1,008)" },
+  { rx: "lend", twin: "lend-solid", margin: 3072, script: [["click", "#add"], ["click", "#add"]],
+    why: "the lending guard's copy (MO-10i: `copyOf`, any value a JS fn may be given), a store source's root slot (ST-1: a store behind a signal, `rootSet`, `leaves`), the word check's shape; re-check 15's round (+128): a held root's move (W-1a, F-C) and the later writer's order (AC-1l (c), F-B); re-check 16's round (guess +384, lend +384): what is held is held with all it holds, a record met again as itself is its store's, and a guessed source's view is kept by its value (W-1a, ST-4a, F1: `leaves`, `holdAll`, `kept`) — a keyed source ships `apart` besides (rows: +1,008)" },
 ];
 const tolerance = bytes => Math.max(256, Math.ceil(bytes * 0.01));
 

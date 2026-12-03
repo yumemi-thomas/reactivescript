@@ -3294,3 +3294,78 @@ Re-check 15 (`rx-review-final.noindex/RECHECK-15.md`, at 123ae8cd) failed C1 thr
 | `scripts/ci`, uncached (`RX_CORES=14`, the plugin fork), run 1 | 65 passed, 12 failed: `structure` (check.rs, emit.rs, overlay.rs past their margins, and nests → check sideways: the round's free helpers moved to `compiler/src/hints.rs`, layer 7), `ref-ssr`, `ref-ssr-dev` and `test262` (rt-server.ts has its own `hold`: the import renamed), `corpus` and `pasted` (their appliers did not know the merged row: `extend-replace`; the guide's before fences renumbered for LATE_CALLBACK_WRITE's), `told` and `async-writers` (their regexes held the old messages), `loops` ctl-burst and `words-dev` handler-false-in-a-handler (a library callback given in a handler, written plainly: now `LATE_CALLBACK_WRITE`, B1 — the tests write it functionally, as printed; the printed updater reads its own argument where the value reads the target, `k := cur => cur + v`), `proposals` (its six setups run the server runtime: the same `hold`), `srcmap` (as run 2) |
 | `scripts/ci`, uncached, run 2 | 76 passed, 1 failed: `srcmap` (identifiers off their column 92,163 → 92,403, the new scenarios' and `hold`'s: recorded, not attributed one by one) |
 | `scripts/ci`, uncached, run 3 (after the srcmap record, at 6c984be1) | **77 passed, 0 failed**, no step skipped (1,738 s) |
+
+## Re-check 16's findings: a keyed list's history, a callback's write through a call, and messages that did not paste (round F, 2026-12-03)
+
+Re-check 16 (`rx-review-final.noindex/RECHECK-16.md`, at cd7d2a25) failed C1 two ways (F1, F2; F3 minor) and C2 with B2 =
+1 of 8 (c01). This round fixes each, by the user's brief (the bar: nothing wrong accepted on ordinary code, and no refusal
+without a printed fix that pastes and runs).
+
+### Decided, and why
+
+- **F1, a keyed list written whole changed the rows a history kept: the row a holder keeps is left as it was** (06
+  ST-4a, *A row kept elsewhere*; ST-2a). ST-4a said a kept row "keeps its object identity and receives per-key path
+  updates", and a path update reaches every holder (ST-2): `past := p => [...p, todos]; todos := todos.map(…)` put the
+  rows themselves in the history, and the write changed them there. The interpreter reconciled the same way, so every
+  runner agreed and all were wrong against W-1a. *Taken:* a record or a list of a keyed source that is held elsewhere —
+  written into another source, named whole by a local, below a root so held when the source is next written — and that
+  a whole write would change is not written in place; the list takes the written row (a new row: its region is made
+  again), and the holder keeps the old one. A row nothing else holds is changed where it is, as before; what a keyed
+  source is given back of its own stays its own (`todos := todos.filter(…)`), and so does a row given to an action
+  (`toggle(t)`: round E marked every store an action was given, which would have made each toggled row a new row).
+  *Not taken:* (a) a copy at the keep — it would undo ST-2's sharing for path writes, and copy a list at every keep and
+  every `let`; (b) every changed row a new object — the point of a key (a row's region survives an edit) would be gone
+  for every list, kept or not; (c) a refusal or an advice with the copy to paste — the guide's own undo would be
+  refused, and the brief prefers the semantic fix. *What it costs:* a row that is kept and then changed by a whole
+  write loses its region's state (an input's focus, a row's own source), as every row of a list with no key does; a
+  history of copies (`todos.map((t) => ({ ...t }))`) or a path write keeps the row. "Held" is kept once said (a mark, not
+  a count of holders): a row a history has since dropped is still left as it was by the next write that changes it.
+- **Where it is done.** The interpreter marks what is part of a source's value and what is kept elsewhere
+  (`ref/src/runtime.ts`, `inState`, `keptElsewhere`) and its reconcile leaves a kept row that would change. The runtimes
+  have one path for a keyed root write (`ref/compile/leaves.ts`, `apart`, before Solid's `reconcile(v, key)`); a held
+  keyed root moves as any root does and its rows are then held (`keyedMove`, `keyedEdit` are gone). Solid gives one
+  object one proxy in every store, and its `snapshot` answers the object itself where nothing was written: a record
+  met again as itself (an action's argument written to a history) is that store's, and is held. The server runtime
+  writes no source after its render: unchanged.
+- **A guessed source kept in a history** (round E listed it as open, not measured): its view is one optimistic store
+  for the source's life, which no write moves, so a history that kept it followed every later write — measured this
+  round on a keyed list and on a plain one. What keeps a guessed source's view (a value written to a source, a local,
+  an action's argument) keeps its value as it is then (Solid's `snapshot`).
+- **Why `ref/aliasing.ts` (66 programs) missed F1, and what holds it now.** It generated the keyed shape, kept by a
+  history, written whole — and took the interpreter's frames as the truth, which carried the defect. The family now
+  has a truth that is no runner's: where the list is only written whole or by an updater, every keep is a value, so
+  the frames are computed in the generator with each keep a deep copy, and the interpreter's must be those (54 of 105
+  programs). On cd7d2a25's interpreter 11 of them fail (the positive control). A path write shares (ST-2), so those
+  programs' frames stay the interpreter's. Two keyed shapes were added (a row edited by `map`, a keyed record), and
+  the keyed write back from a local, a known limit of round E, is generated and passes.
+- **F2, a callback's write through a call: read through the call, and printed where it is accepted** (06 AC-1n). The
+  rule read only a write written in the callback. Both checkers read the chain (`.then`, `.catch`, `.finally`, each
+  callback a closure or a name) and what a callback calls: an action, a prop's or a context's function, a declared
+  action's parameter, a closure that writes (the component's or one the body binds). A handler with no braces is read
+  (it was not read at all: `() => load(a).then(r => { shown := r })` was accepted). *Not read as a writer:* a
+  closure's own parameter — the first version refused the rule's own printed fix, `new Promise((res) => after(…,
+  res))`, found by the test that pastes it. *Where the awaited form is printed:* in the handler where it then writes
+  itself or calls only its own closures (measured: accepted and ordered); as a declared action with a name of its own (`awaited`,
+  `awaited2`) where it calls an action or a given function — the same steps in the handler are AWAIT_THEN_CALL, and a declared action
+  that awaits and calls a prop's function is accepted and ordered across the component's instances (measured: two
+  `Btn`s, the last click shows). *Not taken:* inlining the callee's body into the handler (exact only for the simplest
+  bodies), and widening AC-1b so that a handler that awaits and calls is an action (the user's ruling: restrict, and
+  say what to write). Two printed actions that write one source meet TWO_ASYNC_WRITERS, which prints the one action:
+  two rounds of printed edits, each pasted as printed (the test applies them so).
+- **F3:** ALIASED_STATE reads a keep through an action's parameter, by what the module's calls give it, and prints the
+  copy at the parameter.
+- **c01, `as` after a literal: accepted** (07 §2). A list, a record or a literal written out is made where it is
+  written, so `as T` after one says its type there, in any scope; the type projection carries it, as in imperative
+  code. *Over printing a paste* (declare `cols: Col[] = […]` beside the declarations): the program is correct
+  TypeScript and nothing that runs changes. Any other value is refused in reactive scope as before.
+- **Messages.** M1: a `.finally`'s steps are the `finally` of the printed `try`; a `.catch` alone prints `try { await p
+  } catch (e) { … }` (it printed a template); a plain write before the chain is printed as `onFlush(() => { … })`,
+  since the pasted handler awaits and that write would be HELD_WRITE. M2: AWAIT_THEN_CALL's actions are `handle`, `handle2`, … (an ordinal, passing over a name the scope has; the first
+  version named them by their line, and `ref/crate.ts --text` showed a message that changed with a comment above the
+  program).
+  M3: TWO_ASYNC_WRITERS prints the one action for an action and a handler that takes nothing. M5: `PENDING_NEVER`,
+  advice — `pending? x` of a source that asks nothing, every write of it an action's after an `await` (or a guess), no
+  `affects x`; it names the statement, the action and its line. *An advice, not an error:* the program is not wrong,
+  the probe is idle. *Narrow on purpose:* a write before the `await` in an action is held, and a held source is
+  pending (measured), so only the shape where nothing can make it pending is advised. T-1: `rx-declare` names a
+  relative module from the `--out` file's folder.

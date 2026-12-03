@@ -807,9 +807,10 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   `console.log`). *What is printed is where the awaited form is accepted:*
   in the handler, where the steps then write themselves (the handler is an
   action, AC-1b) or call only the handler's own closures; as a declared
-  action with a name of its own (`action after<line>() { try { let r =
-  await load(a); props.onDone(r) } catch (e) { } }`, `after<line>()` in
-  place of the chain) beside the declarations of the block the handler is
+  action with a name of its own (`action awaited() { try { let r =
+  await load(a); props.onDone(r) } catch (e) { } }`, `awaited()` in
+  place of the chain; the next is `awaited2`, and a name the scope has is
+  passed over) beside the declarations of the block the handler is
   in (a `for`'s row keeps its names), where they call an action or what the
   component was given — in the handler that form is AWAIT_THEN_CALL (AC-1m).
   Two such actions that write one source are then TWO_ASYNC_WRITERS, which
@@ -856,9 +857,10 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   calling it after an `await` in a declared action of its own — two families,
   and the write is the function's, which neither sees. Executable:
   S-action-10, `compiler/test/async-writers.mjs`. *The printed forms
-  (2026-12-03, re-check 16's M2, M3):* AWAIT_THEN_CALL's action is named by
-  its line (`handle<line>`: two buttons printed two actions `handle`, a
-  DUPLICATE_DECLARATION once pasted), and TWO_ASYNC_WRITERS prints the one
+  (2026-12-03, re-check 16's M2, M3):* AWAIT_THEN_CALL's actions have a name
+  each (`handle`, `handle2`, …, none the scope has: two buttons printed two
+  actions `handle`, a DUPLICATE_DECLARATION once pasted; not the line, which
+  a message must not change with — a comment above the program moved it), and TWO_ASYNC_WRITERS prints the one
   action whole for an action and a handler that takes nothing too — the
   handler's steps become the call (`loadPanel("fast", 30)` in place of
   them). `compiler/test/callbacks.mjs`.

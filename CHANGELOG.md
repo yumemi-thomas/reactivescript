@@ -19,7 +19,7 @@
 - **Accepted now:** `as T` (and `as const`) after a list, a record or a literal written out, in any scope: `{for col in
   ["todo", "doing", "done"] as Col[] {`.
 - **Messages:** a `.finally`'s steps are kept in the printed `try … finally`, with `onFlush` for a flag set before the
-  chain; AWAIT_THEN_CALL names each printed action by its line; TWO_ASYNC_WRITERS prints the one action for an action
+  chain; AWAIT_THEN_CALL gives each printed action a name of its own; TWO_ASYNC_WRITERS prints the one action for an action
   and a handler; ALIASED_STATE reads a list kept through an action's argument.
 - **New advice, `PENDING_NEVER`:** `pending? x` of a source that only an action's write after its `await` changes, with
   no `affects x`, is never true; the advice names the statement to write.

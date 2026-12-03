@@ -4598,7 +4598,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.ws(false);
         let prelude = crate::names::is_prelude(&from);
         if reads && from.ends_with(".rx") {
-            return c.fail(&format!("import reads … from {:?}: `reads` is said of JavaScript; an .rx module's signature says what each export does (MO-4)", from));
+            // (the name as JSON writes it, as ref does: `{:?}` wrote a no-break space as an escape)
+            return c.fail(&format!("import reads … from \"{}\": `reads` is said of JavaScript; an .rx module's signature says what each export does (MO-4)", from.replace('\\', "\\\\").replace('"', "\\\"")));
         }
         let mk = |fails| Decl::Import { ns, names, from, pure, reads, side, span: Span::NONE, nid: crate::ast::OwnId::new(), fails, resolved: None, prelude, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None, reexport: false, through: None };
         if c.keyword("fails") {

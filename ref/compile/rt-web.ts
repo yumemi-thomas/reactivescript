@@ -6,7 +6,7 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt, held, hold, apart, treeOf, holdAll, views } from "./leaves.ts";
+import { leaves, plainAt, held, hold, apart, treeOf, holdAll, views, mark } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
@@ -41,7 +41,7 @@ const readWhole = (v: unknown) => { if (v !== null && typeof v === "object") Ref
  *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
 const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v === null || typeof v !== "object" || seen.has(v)) return v;
-  if (isStore(v)) { if (roots.has(v)) held.add(v); return untrack(() => snapshot(v)); }   // (W-1a: a source's store moves before its next root write, F-C; a row given is held where it is written — leaves.ts)
+  if (isStore(v)) { if (roots.has(v)) mark(v); return untrack(() => snapshot(v)); }   // (W-1a: a source's store moves before its next root write, F-C; a row given is held where it is written — leaves.ts)
   const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
   seen.add(v); let changed = false;
   const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
@@ -123,7 +123,7 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootOf = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { ...v });
 const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void, keyed = false) => {
-  const own = () => keyed ? treeOf(store as () => object) : undefined;   // (a keyed store given back its own rows keeps them its own: leaves.ts)
+  const own = () => treeOf(store as () => object);   // (a store given back its own rows keeps them its own: leaves.ts)
   // (DV-33: Solid's root write handed another store's proxy takes that store's object as it was made, not what was written to it since: its root read through it — the rows are the same, a proxy below the root is read right)
   const put = (v: unknown) => { v = leaves(v, own()); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
   return (v: unknown) => {

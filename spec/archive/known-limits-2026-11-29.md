@@ -782,7 +782,7 @@ Open, each with what the user sees and why it is kept:
 - **`LATE_CALLBACK_WRITE` prints no exact form where the awaited steps read the handler's own names** (its event, a
   `let`) and call an action or a given function: the printed action cannot see them. The message says to write the
   action with what it reads as its parameters.
-- **A printed action for a prop's function, twice in one component** (two chains, two `after<line>` actions, each
+- **A printed action for a prop's function, twice in one component** (two chains, two printed actions, `awaited` and `awaited2`, each
   calling the same given function): two families, and the function's write is neither's — round D1's limit (a function
   given to two components), reached by pasting. TWO_ASYNC_WRITERS cannot see a given function's writes.
 - **`PENDING_NEVER` is not said** where anything but an action's write after its `await` (or a guess) writes the

@@ -5687,9 +5687,9 @@ class Checker {
    *  functional write (W-6, every call's lands) is printed for a listener. Of a \`handler\` callback only a write of what
    *  it is called with is refused (a listener's constant is no answer). A listener (\`listener(…)\`), a timer, a
    *  functional write and a guess are not this. The crate's \`late_callbacks\`. */
-  /** the actions LATE_CALLBACK_WRITE printed, by line: each a name of its own (re-check 16's M2) */
+  /** the actions a message printed: each a name of its own, and none the scope has (re-check 16's M2) */
   private lateNames = new Map<string, number>();
-  private lateName(k: string): string { const n = (this.lateNames.get(k) ?? 0) + 1; this.lateNames.set(k, n); return n === 1 ? k : `${k}${String.fromCharCode(96 + n)}`; }
+  private lateName(k: string, env: Env): string { for (;;) { const n = (this.lateNames.get(k) ?? 0) + 1; this.lateNames.set(k, n); const name = n === 1 ? k : `${k}${n}`; if (!env.lookup(name)) return name; } }
   private lateCallbacks(body: Stmt[], env: Env, given: (name: string) => boolean = () => false, declared = false, bare = false) {
     type Fn = Extract<Expr, { k: "fn" }>; type Call = Extract<Expr, { k: "call" }>;
     const plainWrites = (ss: Stmt[], params: string[]): Extract<Stmt, { k: "write" }>[] => ss.flatMap((x): Extract<Stmt, { k: "write" }>[] =>
@@ -5735,7 +5735,7 @@ class Checker {
       if (declared || lates.some(l => l.w) || lates.every(l => l.local)) return `in the handler, where the run that started last writes${ac}: write \`${bare ? `{ ${fix} }` : fix}\` in place of \`${chain}\``;
       if ([...bound].some(n => new RegExp(`(?<![\\w$.])${n.replace(/[$]/g, "\\$")}(?![\\w$])`).test(fix))) return undefined;
       if ((fix.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []).some(n => given(n))) return undefined;   // (…nor what the handler is given: its event)
-      const name = this.lateName(`after${line}`);
+      const name = this.lateName("awaited", env);
       return `in an action, whose runs are numbered (AC-1l): write \`action ${name}() { ${fix} }\` beside the declarations of the block this is in (the component's, or a \`for\`'s), and \`${name}()\` in place of \`${chain}\``;
     };
     // (M1) the plain writes of this list before the statement: held until the body ends once it awaits (AC-1c)
@@ -5829,7 +5829,7 @@ class Checker {
       const body = arrow < 0 ? "{ … }" : text.slice(arrow + 2).trim();
       const was = this.at; this.at = spanOf(c.e) ?? this.at;
       const why = `after its \`await\` this closure calls ${who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays`;
-      if (who.startsWith("the action ")) { const name = this.lateName(`handle${this.line}`); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
+      if (who.startsWith("the action ")) { const name = this.lateName("handle", env); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
       else this.err("AWAIT_THEN_CALL", "AC-1m", `${why}; and what else calls it — another component, another action — is numbered apart. The waiting is the state's: call it before any \`await\`, with what is to be asked for, and where what it writes is declared, make it the action that awaits and writes (\`action load(q: string) { let r = await save(q); shown := r }\`, given as the prop or the context's value)`);
       this.at = was; return;
     }

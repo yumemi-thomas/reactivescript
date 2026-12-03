@@ -137,6 +137,7 @@ export const TSCONFIG_GUIDE = TSCONFIG.replace('"noImplicitAny": true', '"noImpl
 
 /** The codes that print a spelling and have no case here yet, each with why: what is left of the property to show. */
 export const OPEN = new Map([
+  ["PENDING_NEVER", "the statement it prints (`affects x`) goes where the message says in words — the first statement of the action it names, with its line: compiler/test/callbacks.mjs pastes it there and runs it in both builds"],
   ["TWO_ASYNC_WRITERS", "the one action it prints takes what tells the two places apart, which is the program's (an argument, which value): `action loadX(which: string) { … }` is a form, and compiler/test/async-writers.mjs writes and runs it"],
   ["ROW_NARROWER_THAN_INFERRED", "the row's words a value has (`pending`, `fails(E)`) are said one a message, and which the program means to discharge where it is read is its own"],
   ["UNGUARDED_SNAPSHOT", "a value that has none yet on its first load is shown under a `loading` region the program's view places: the message says which, in words"],

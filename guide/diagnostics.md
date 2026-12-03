@@ -700,8 +700,8 @@ The write may be one call away, and it is the same write: a closure that writes 
 callback that calls one, an action or a prop's function (`.then(r => props.onDone(r))`), a prop's function handed to a
 library (`after(v, ms, props.onDone)`). A handler written with no braces is read too (`() => load(a).then(…)`). What is
 printed is the form that is accepted where it stands. In the handler, where the awaited steps write themselves or call
-only the handler's own closures. As a declared action with a name of its own (`action after12() { try { let r = await
-load(a); props.onDone(r) } catch (e) { } }`, and `after12()` where the chain was), beside the declarations of the block
+only the handler's own closures. As a declared action with a name of its own (`action awaited() { try { let r = await
+load(a); props.onDone(r) } catch (e) { } }`, and `awaited()` where the chain was; a second one is `awaited2`), beside the declarations of the block
 the handler is in, where they call an action or a function the component was given: a handler that awaits and writes
 nothing itself is numbered by nothing (`AWAIT_THEN_CALL`). A `.finally`'s steps become the `finally`, and a plain write
 before the chain is printed as `onFlush(() => { busy := true })`: once the handler awaits, a write before the `await`
