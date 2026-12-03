@@ -196,5 +196,29 @@ for (const [name, what, src, sels, want, copy] of CASES) {
     check(`${name}, the copy pasted (${production ? "production" : "development"}): ends on "2 | 0,1"`, got.seen.endsWith("2 | 0,1") && !got.problems.length, got);
   }
 }
+// re-check 16's F3: a list kept through an action's argument, then written along a path (q06) — advised by both checkers
+// with the copy; pasted, the history keeps the list as it was, in both builds
+if (!filter || "argument-path".includes(filter)) {
+  const src = `export default component App() {
+  source items: number[] := [1, 2]
+  source past: number[][] := []
+  action keep(list: number[]) { past := p => [...p, list] }
+  <div class="out">
+    <button class="keep" onClick={() => keep(items)}>keep</button>
+    <button class="poke" onClick={() => { items[0] := 9 }}>poke</button>
+    <p>{items.join(",")} | {past.map(p => p.join(",")).join(" / ")}</p>
+  </div>
+}`;
+  const dir = stage("argument-path", src), r = both(path.join(dir, "main.rx"));
+  const adv = x => (x.advice ?? []).filter(d => d.code === "ALIASED_STATE");
+  if (check("argument-path: accepted, ALIASED_STATE advised by both checkers with the same message", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length && adv(r.crate).length === 1 && adv(r.ref).length === 1 && adv(r.crate)[0].message === adv(r.ref)[0].message, show(r) + JSON.stringify([adv(r.crate), adv(r.ref)]))) {
+    const m = /Keep a copy there: `([^`]*)` in place of `([^`]*)`/.exec(adv(r.crate)[0].message);
+    if (check("argument-path: the advice prints the copy", !!m, adv(r.crate)[0].message)) {
+      const dir2 = stage("argument-path-pasted", src.replace(`[...p, ${m[2]}]`, `[...p, ${m[1]}]`)), r2 = both(path.join(dir2, "main.rx"));
+      if (check("argument-path, the copy pasted: accepted by both checkers, nothing advised", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length && !adv(r2.crate).length && !adv(r2.ref).length, show(r2)))
+        for (const production of [false, true]) { const got = await run(dir2, clicks(".keep", ".poke"), production); check(`argument-path, the copy pasted (${production ? "production" : "development"}): ends on "9,2 | 1,2"`, got.seen.endsWith("9,2 | 1,2") && !got.problems.length, got); }
+    }
+  }
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

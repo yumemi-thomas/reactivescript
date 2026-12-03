@@ -1735,15 +1735,26 @@ class Checker {
 
   /** Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, \`ALIASED_STATE\`,
    *  advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack). */
-  private aliased: { t: string; n: string; k: Sym; path: string[]; whole: boolean; line: number; at?: [number, number] }[] = [];
+  private aliased: { t: string; n: string; k: Sym; path: string[]; whole: boolean; line: number; at?: [number, number]; /** (re-check 16's F3) kept through an action's parameter: what the module's calls give it, and the source written */ via?: { e: Expr; env: Env }[]; tk?: Sym; as?: string }[] = [];
   private aliasedState() {
-    for (const a of this.aliased) {
+    // (F3) a list kept through an action's argument (`action keep(list) { past := p => [...p, list] }`, `keep(items)`) is
+    // the source's too: each call's argument that names a source, with the parameter's path below it
+    const all = this.aliased.flatMap(a => !a.via ? [a] : a.via.flatMap(g => {
+      const path: string[] = []; let r = g.e; while (r.k === "member") { path.unshift(r.p); r = r.o; }
+      const k = r.k === "id" ? g.env.lookup(r.name) : undefined;
+      return r.k === "id" && k?.kind === "source" && k !== a.tk && !k.imported ? [{ ...a, k, as: a.n, n: [r.name, ...path, ...a.path].join("."), path: [...path, ...a.path] }] : [];
+    }));
+    const said = new Set<string>();
+    for (const a of all) {
       // a write below what is kept, along its path (\`items[0] := …\`, \`doc.items[i] := …\`): a write of it whole replaces it;
       // kept whole, the root is the target's own (W-1a), so a write of one of its items' paths (two below)
       const pw = this.srcWrites.get(a.k)?.find(w => w.path.length > a.path.length + (a.whole ? 1 : 0) && a.path.every((p, i) => w.path[i] === p)); if (!pw) continue;
+      if (a.as !== undefined) { if (said.has(`${a.line}:${a.as}`)) continue; said.add(`${a.line}:${a.as}`); }
       this.line = a.line; this.at = a.at;
       const below = pw.path.slice(a.path.length), list = typeof below[0] !== "string", n = a.n;
       const copy = below.length === 1 ? (list ? `[...${n}]` : `{ ...${n} }`) : below.length === 2 && list ? `${n}.map((r) => ({ ...r }))` : `a copy as deep as that write goes`;
+      const copy1 = a.as === undefined ? copy : copy.startsWith("a copy") ? copy : copy.replace(n, a.as);
+      if (a.as !== undefined) { this.advise("ALIASED_STATE", "W-1a", `\`${a.t} := …\` keeps ${a.whole ? `${a.as}'s items themselves, not copies` : `${a.as} itself, not a copy`}: ${a.as} is ${n} where the action is called with it, a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — ${n} is written along a path below it (line ${pw.line}), and that write changes what ${a.t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: ${copy1.startsWith("a copy") ? copy1 : `\`${copy1}\``} in place of \`${a.as}\``); continue; }
       this.advise("ALIASED_STATE", "W-1a", `\`${a.t} := …\` keeps ${a.whole ? `${n}'s items themselves, not copies` : `${n} itself, not a copy`}: ${n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — ${n} is written along a path below it (line ${pw.line}), and that write changes what ${a.t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: ${copy.startsWith("a copy") ? copy : `\`${copy}\``} in place of \`${n}\``);
     }
   }
@@ -6021,6 +6032,7 @@ class Checker {
             if (target?.kind === "source" && s.k === "write" && !target.imported) for (const [x, whole] of [...(body.k === "arr" ? body.items : body.k === "rec" ? body.fields.flatMap(f => "spread" in f ? [] : [f.v]) : []).map(x => [x, false] as const), ...(body.k === "id" || body.k === "member" ? [[body, true] as const] : [])]) {
               const path: string[] = []; let r = x; while (r.k === "member") { path.unshift(r.p); r = r.o; }
               if (r.k !== "id" || params.has(r.name)) continue; const k = env.lookup(r.name);
+              if (k?.givenAt) { this.aliased.push({ t: s.target.name, n: [r.name, ...path].join("."), k, path, whole, line: this.line, at: this.at, via: k.givenAt, tk: target }); continue; }   // (F3: an action's parameter)
               if (k?.kind !== "source" || k === target || k.imported) continue;
               this.aliased.push({ t: s.target.name, n: [r.name, ...path].join("."), k, path, whole, line: this.line, at: this.at });
             }

@@ -3662,6 +3662,11 @@ pub struct Checker<'a> {
     /// re-check 12's N12-3: a source's list or record written into another source by itself (target, name, source, line,
     /// place, whether it is a record), advised where the first is also written along a path (`aliased_state`)
     aliased: Vec<(String, String, SId, Vec<String>, bool, i64, Span)>,
+    /// (re-check 16's F3) …kept through an action's parameter: the target, the parameter's text, what the calls give it
+    /// (`given_at`), its path, whole, the line, the place, the source written
+    aliased_via: Vec<(String, String, (SId, usize), Vec<String>, bool, i64, Span, SId)>,
+    /// the order the two lists were filled in, as one
+    alias_seq: HashMap<(bool, usize), usize>,
     /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
     /// are handed the draft, the call's arguments): what `alias_links` reads for one object put under two paths
     store_calls: Vec<(SId, Vec<(usize, Vec<usize>)>, &'a [Expr], EId, i64)>,
@@ -4286,6 +4291,8 @@ impl<'a> Checker<'a> {
             handed: HashSet::new(),
             field_closures: HashMap::new(),
             action_args: HashMap::new(),
+            aliased_via: vec![],
+            alias_seq: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
             results: HashMap::new(),
@@ -7714,7 +7721,38 @@ impl<'a> Checker<'a> {
     /// Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, `ALIASED_STATE`,
     /// advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack).
     fn aliased_state(&mut self) {
-        for (t, n, k, path, whole, line, at) in std::mem::take(&mut self.aliased) {
+        // (F3) a list kept through an action's argument (`action keep(list) { past := p => [...p, list] }`, `keep(items)`) is
+        // the source's too: each call's argument that names a source, with the parameter's path below it
+        let mut all: Vec<(String, String, SId, Vec<String>, bool, i64, Span, Option<String>)> = vec![];
+        let (plain, via) = (std::mem::take(&mut self.aliased), std::mem::take(&mut self.aliased_via));
+        // (in the order they were met: ref's one list)
+        let mut order: Vec<(i64, u32, bool, usize)> = plain.iter().enumerate().map(|(i, a)| (a.5, a.6.start, false, i)).chain(via.iter().enumerate().map(|(i, a)| (a.5, a.6.start, true, i))).collect();
+        order.sort_by_key(|o| self.alias_seq.get(&(o.2, o.3)).copied().unwrap_or(usize::MAX));
+        for (_, _, is_via, i) in order {
+            if !is_via {
+                let a = plain[i].clone();
+                all.push((a.0, a.1, a.2, a.3, a.4, a.5, a.6, None));
+                continue;
+            }
+            let (t, as_, key, ppath, whole, line, at, tk) = via[i].clone();
+            for (g, genv) in self.action_args.get(&key).cloned().unwrap_or_default() {
+                let (mut path, mut r) = (vec![], g);
+                while let ExprKind::Member { o, p, .. } = &r.k {
+                    path.insert(0, p.clone());
+                    r = o;
+                }
+                let ExprKind::Id(rn) = &r.k else { continue };
+                let Some(k) = self.lookup(genv, rn) else { continue };
+                if self.syms[k].kind != SymKind::Source || k == tk || self.syms[k].imported.is_some() {
+                    continue;
+                }
+                path.extend(ppath.iter().cloned());
+                let n = std::iter::once(rn.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
+                all.push((t.clone(), n, k, path, whole, line, at, Some(as_.clone())));
+            }
+        }
+        let mut said: HashSet<(i64, String)> = HashSet::new();
+        for (t, n, k, path, whole, line, at, as_) in all {
             // a write below what is kept, along its path (`items[0] := …`, `doc.items[i] := …`): a write of it whole replaces it;
             // kept whole, the root is the target's own (W-1a), so a write of one of its items' paths (two below)
             let below = |w: &[PathSeg]| w.len() > path.len() + usize::from(whole) && path.iter().zip(w).all(|(p, q)| matches!(q, PathSeg::Name(x) if x == p));
@@ -7726,6 +7764,16 @@ impl<'a> Checker<'a> {
                 (2, true) => format!("`{n}.map((r) => ({{ ...r }}))`"),
                 _ => "a copy as deep as that write goes".to_string(),
             };
+            if let Some(a) = &as_ {
+                if !said.insert((line, a.clone())) {
+                    continue;
+                }
+                let copy1 = if copy.starts_with("a copy") { copy.clone() } else { copy.replacen(n.as_str(), a, 1) };
+                self.set_line(line);
+                self.at = at;
+                self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {}: {a} is {n} where the action is called with it, a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy1} in place of `{a}`", if whole { format!("{a}'s items themselves, not copies") } else { format!("{a} itself, not a copy") }));
+                continue;
+            }
             self.set_line(line);
             self.at = at;
             self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {}: {n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy} in place of `{n}`", if whole { format!("{n}'s items themselves, not copies") } else { format!("{n} itself, not a copy") }));
@@ -13549,10 +13597,18 @@ impl<'a> Checker<'a> {
                                     continue;
                                 }
                                 let Some(k) = self.lookup(env, n) else { continue };
+                                // (F3: an action's parameter)
+                                if let Some(key) = self.syms[k].given_at {
+                                    let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
+                                    self.alias_seq.insert((true, self.aliased_via.len()), self.alias_seq.len());
+                                    self.aliased_via.push((target.name.clone(), shown, key, path, whole, self.line, self.at, t));
+                                    continue;
+                                }
                                 if self.syms[k].kind != SymKind::Source || k == t || self.syms[k].imported.is_some() {
                                     continue;
                                 }
                                 let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
+                                self.alias_seq.insert((false, self.aliased.len()), self.alias_seq.len());
                                 self.aliased.push((target.name.clone(), shown, k, path, whole, self.line, self.at));
                             }
                         }
