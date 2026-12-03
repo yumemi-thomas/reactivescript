@@ -3665,6 +3665,9 @@ pub struct Checker<'a> {
     /// (re-check 16's F3) …kept through an action's parameter: the target, the parameter's text, what the calls give it
     /// (`given_at`), its path, whole, the line, the place, the source written
     aliased_via: Vec<(String, String, (SId, usize), Vec<String>, bool, i64, Span, SId)>,
+    /// (re-check 16's M5) each `pending? x` of a source that asks nothing, and the sources an `affects` names
+    probed_plain: Vec<(SId, String, i64, Span)>,
+    affects_said: HashSet<SId>,
     /// the order the two lists were filled in, as one
     alias_seq: HashMap<(bool, usize), usize>,
     /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
@@ -4292,6 +4295,8 @@ impl<'a> Checker<'a> {
             field_closures: HashMap::new(),
             action_args: HashMap::new(),
             aliased_via: vec![],
+            probed_plain: vec![],
+            affects_said: HashSet::new(),
             alias_seq: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
@@ -4663,6 +4668,7 @@ impl<'a> Checker<'a> {
         self.named_lit_check();
         self.effect_cycles();
         self.aliased_state();
+        self.pending_never(&p.decls);
         // 07 CSS-2a
         for (line, msg, at) in style_scope(&p.decls, &p.lines) {
             self.set_line(line);
@@ -7718,6 +7724,38 @@ impl<'a> Checker<'a> {
     /// else makes: the second write is equal, and an equal write tells no reader (W-3). Such a write carries no loop and is
     /// no step of a cycle — `effect (text) { open := true }` beside `effect (open) { text := "" }` settles in two runs. Two
     /// constants written to one place by turns (`if ($0) { on := false } else { on := true }`) do not settle, and count.
+    /// Re-check 16's M5 (2026-12-03): `pending? x` of a source that asks nothing, where every write of it in the module
+    /// comes after an `await` of an action (or is a guess) and no action says `affects x`: it is never true —
+    /// `PENDING_NEVER`, advice (99), with the statement to write. ref's `pendingNever`.
+    fn pending_never(&mut self, decls: &[Decl]) {
+        let exported: HashMap<&str, i64> = decls.iter().filter_map(|d| match d { Decl::Source { name, exported: true, span, .. } => Some((name.as_str(), self.lines.of(*span) as i64)), _ => None }).collect();
+        let mut said: HashSet<SId> = HashSet::new();
+        for (t, name, line, at) in std::mem::take(&mut self.probed_plain) {
+            if said.contains(&t) || self.affects_said.contains(&t) || exported.get(self.syms[t].name.as_str()) == Some(&self.syms[t].line) {
+                continue;
+            }
+            let total = self.src_writes.get(&t).map_or(0, |w| w.len());
+            let (mut late, mut who): (usize, Option<(String, i64)>) = (0, None);
+            for a in &self.actions {
+                for (w, after) in await_order(a.body).1 {
+                    let (target, guess) = match &w.k { StmtKind::Write { target, .. } => (target, false), StmtKind::Optimistic { target, .. } => (target, true), _ => continue };
+                    if target.is_ctx() || self.lookup(a.env, &target.name) != Some(t) || !(after || guess) {
+                        continue;
+                    }
+                    late += 1;
+                    if after && !guess && who.is_none() {
+                        who = Some((a.name.clone(), a.line));
+                    }
+                }
+            }
+            let Some((wn, wl)) = who.filter(|_| late == total) else { continue };
+            said.insert(t);
+            self.set_line(line);
+            self.at = at;
+            let place = if wn.starts_with("inferred here") { format!("the handler that writes it (line {wl})") } else if wn == "(inline)" { format!("the `action {{ … }}` block that writes it (line {wl})") } else { format!("`action {wn}` (line {wl})") };
+            self.advise("PENDING_NEVER", "AC-5", format!("`pending? {name}` is never true here: {name} is a source that asks nothing (`:=`), every write of it comes after an `await` (it lands when its action ends, and nothing is pending while the action runs), and no action says `affects {name}`. Say that the action changes it — write `affects {name}` as the first statement of {place}: `pending? {name}` is then true until the action ends"));
+        }
+    }
     /// Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, `ALIASED_STATE`,
     /// advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack).
     fn aliased_state(&mut self) {
@@ -12621,6 +12659,19 @@ impl<'a> Checker<'a> {
                 self.model.snap -= 1;
             }
             ExprKind::Latest(x) | ExprKind::Pending(x) => {
+                // (re-check 16's M5) `pending? x` of a source that asks nothing: read again once every write and `affects` is known
+                if matches!(&e.k, ExprKind::Pending(_)) {
+                    let mut r: &Expr = x;
+                    while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k {
+                        r = o;
+                    }
+                    if let ExprKind::Id(n) = &r.k {
+                        if let Some(t) = self.lookup(env, n).filter(|&t| self.syms[t].kind == SymKind::Source && !self.syms[t].question && self.syms[t].imported.is_none()) {
+                            let at = if e.span.is_none() { self.at } else { e.span };
+                            self.probed_plain.push((t, n.clone(), self.line, at));
+                        }
+                    }
+                }
                 let save = self.model.probe;
                 self.model.probe = Some(if matches!(&e.k, ExprKind::Latest(_)) { "latest" } else { "pending" });
                 self.expr(x, env, ctx, None);
@@ -13711,6 +13762,9 @@ impl<'a> Checker<'a> {
                     let t = self.resolve(name, env, ctx);
                     if let Some(t) = t {
                         self.changed.insert(t); // E-5a
+                        if !is_refresh {
+                            self.affects_said.insert(t);
+                        }
                     }
                     if is_refresh {
                         self.model.write(t, "refresh", false);

@@ -228,6 +228,49 @@ export default component App() {
     }
   }
 }
+// M5 (re-check 16): `pending? x` of a source that asks nothing, written only after an `await`, with no `affects x`: it
+// stayed false and nothing said so (q66, q67). Advice now (PENDING_NEVER), with the statement to write; pasted as the
+// first statement of the action it names, the flag is true while the action runs, in both builds. Not advised: with
+// `affects`, and where the action writes the source before its `await` (a held write is pending).
+{
+  const prog = body => `import { load } from "./api.js"
+export default component App() {
+  source title := "old"
+  action rename(v: string) { ${body} }
+  <div class="out">
+    <button onClick={() => rename("new")}>go</button>
+    <p>{title}{pending? title ? " (saving)" : ""}</p>
+  </div>
+}
+`;
+  const adv = x => (x.advice ?? []).filter(d => d.code === "PENDING_NEVER");
+  const src = prog(`try { let r = await load(v, 300); title := r } catch (e) { }`);
+  const [, r] = stage("pending-never", src);
+  if (check("pending-never: accepted, PENDING_NEVER advised by both checkers with the same message", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length && adv(r.crate).length === 1 && adv(r.ref).length === 1 && adv(r.crate)[0].message === adv(r.ref)[0].message, show(r) + JSON.stringify([adv(r.crate), adv(r.ref)]))) {
+    const m = /write `(affects \w+)` as the first statement of `action (\w+)` \(line (\d+)\)/.exec(adv(r.crate)[0].message);
+    if (check("pending-never: the advice prints the statement and names the action and its line", !!m && m[2] === "rename" && src.split("\n")[Number(m?.[3]) - 1]?.includes("action rename"), adv(r.crate)[0].message)) {
+      const [dir, r2] = stage("pending-never-pasted", src.replace("action rename(v: string) { ", `action rename(v: string) { ${m[1]}; `));
+      if (check("pending-never, pasted: accepted by both checkers, nothing advised", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length && !adv(r2.crate).length && !adv(r2.ref).length, show(r2))) {
+        { const t = tsc(dir); check("pending-never, pasted: rx-tsc clean", t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
+        for (const production of [false, true]) {
+          const h = new Runner(dir, "main.rx", undefined, { production });
+          try {
+            const page = await h.open(await h.serve()); await sleep(300);
+            await page.evaluate(`document.querySelector(".out button").click()`); await sleep(100);
+            const during = (await h.text(page, ".out p")).trim(); await sleep(600);
+            const end = (await h.text(page, ".out p")).trim();
+            check(`pending-never, pasted (${production ? "production" : "development"}): pending while the action runs, then the answer`, during === "old (saving)" && end === "new" && !h.problems.length, { during, end, problems: h.problems });
+          } catch (e) { check(`pending-never, pasted (${production ? "production" : "development"})`, false, String(e.message ?? e)); }
+          finally { await h.close().catch(() => {}); }
+        }
+      }
+    }
+  }
+  for (const [name, body] of [["pending-held", `title := v; try { let r = await load(v, 300) } catch (e) { }`], ["pending-affects", `affects title; try { let r = await load(v, 300); title := r } catch (e) { }`]]) {
+    const [, r3] = stage(name, prog(body));
+    check(`${name}: accepted by both checkers, PENDING_NEVER not advised`, r3.agree && !r3.crate.diagnostics.length && !r3.ref.diagnostics.length && !adv(r3.crate).length && !adv(r3.ref).length, show(r3) + JSON.stringify([adv(r3.crate), adv(r3.ref)]));
+  }
+}
 // what stays accepted
 const KEPT = [
   ["then-functional", "a `.then` that appends functionally: both land", `load("ann", 300).then(r => { log := v => [...v, r] })`, `load("bob", 20).then(r => { log := v => [...v, r] })`, "nonebob,ann"],

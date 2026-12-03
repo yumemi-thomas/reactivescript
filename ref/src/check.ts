@@ -1730,9 +1730,30 @@ class Checker {
     this.litCheck();
     this.effectCycles();
     this.aliasedState();
+    this.pendingNever(p.decls);
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
 
+  /** Re-check 16's M5 (2026-12-03): \`pending? x\` of a source that asks nothing, where every write of it in the module
+   *  comes after an \`await\` of an action (or is a guess) and no action says \`affects x\`: it is never true —
+   *  \`PENDING_NEVER\`, advice (99), with the statement to write. A write before an \`await\` in an action is held, and
+   *  that is pending; a write nothing here places (a plain handler's, a closure's) is not judged. The crate's
+   *  \`pending_never\`. */
+  private probedPlain: { t: Sym; name: string; line: number; at?: [number, number] }[] = [];
+  private affectsSaid = new Set<Sym>();
+  private pendingNever(decls: Decl[]) {
+    const exported = new Map(decls.flatMap(d => d.k === "source" && d.exported ? [[d.name, d.line] as const] : []));
+    const said = new Set<Sym>();
+    for (const q of this.probedPlain) {
+      if (said.has(q.t) || this.affectsSaid.has(q.t) || exported.get(q.t.name) === q.t.line) continue;
+      const total = this.srcWrites.get(q.t)?.length ?? 0; let late = 0; let who: (typeof this.actions)[number] | undefined;
+      for (const a of this.actions) for (const w of awaitOrder(a.body).writes) if (!w.s.target.ctx && a.env.lookup(w.s.target.name) === q.t && (w.after || w.s.k === "optimistic")) { late++; if (w.after && w.s.k === "write") who ??= a; }
+      if (!who || late !== total) continue;
+      said.add(q.t); this.line = q.line; this.at = q.at;
+      const where = who.name.startsWith("inferred here") ? `the handler that writes it (line ${who.line})` : who.name === "(inline)" ? `the \`action { … }\` block that writes it (line ${who.line})` : `\`action ${who.name}\` (line ${who.line})`;
+      this.advise("PENDING_NEVER", "AC-5", `\`pending? ${q.name}\` is never true here: ${q.name} is a source that asks nothing (\`:=\`), every write of it comes after an \`await\` (it lands when its action ends, and nothing is pending while the action runs), and no action says \`affects ${q.name}\`. Say that the action changes it — write \`affects ${q.name}\` as the first statement of ${where}: \`pending? ${q.name}\` is then true until the action ends`);
+    }
+  }
   /** Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, \`ALIASED_STATE\`,
    *  advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack). */
   private aliased: { t: string; n: string; k: Sym; path: string[]; whole: boolean; line: number; at?: [number, number]; /** (re-check 16's F3) kept through an action's parameter: what the module's calls give it, and the source written */ via?: { e: Expr; env: Env }[]; tk?: Sym; as?: string }[] = [];
@@ -5430,7 +5451,10 @@ class Checker {
       case "pre": { const s = this.resolve(e.name, env, ctx); if (s) this.model.read(s, ctx.scope === "imperative", true); if (s && (!reactiveKinds.has(s.kind) || s.kind === "props")) this.err("PRE_OF_NON_REACTIVE", "C-2", s.kind === "props" ? `pre of ${e.name}: props are not a value of their own — name the field, \`x = ${e.name}.x\`, and read \`pre x\`` : `pre of ${e.name}, which is not reactive`); if (e.init) go(e.init); return; }
       case "use": { if (ctx.server) this.err("SERVER_CAPTURE", "SF-3", `a server function's body reads \`use ${e.name}\`: a provision is the client's — pass it as an argument`); const c = this.ctxOf(e.name, env); if (c?.ctx!.view && (c.ctx!.view.fn || e !== this.shownUse)) this.err("VIEW_NOT_SHOWN", "RG-4c", `context ${e.name} holds a view, and a view is only shown: ${c.ctx!.view.fn ? `\`<use.${e.name} … />\`` : `\`{use ${e.name}}\``} in a view, where it is made and owned — it is not read as a value, asked, kept, given on or provided again`); if (c) { this.model.read(c, ctx.scope === "imperative"); } if (c && !c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, at: this.at, display: e.name, ...(this.ownCtx.includes(e.name) ? { above: true } : {}) }); return; }
       case "peek": this.model.snap++; go(e.e); this.model.snap--; return;                  // E-5: a snapshot
-      case "latest": case "pending": { const save = this.model.probe; this.model.probe = e.k; go(e.e); this.model.probe = save; return; }   // R-9, R-12: probes
+      case "latest": case "pending": {
+        // (re-check 16's M5) `pending? x` of a source that asks nothing: read again once every write and `affects` is known
+        if (e.k === "pending") { let r = e.e; while (r.k === "member" || r.k === "index") r = r.o; const t = r.k === "id" ? env.lookup(r.name) : undefined; if (r.k === "id" && t?.kind === "source" && !t.question && !t.imported) this.probedPlain.push({ t, name: r.name, line: this.line, at: spanOf(e) ?? this.at }); }
+        const save = this.model.probe; this.model.probe = e.k; go(e.e); this.model.probe = save; return; }   // R-9, R-12: probes
       case "un": this.wholeOk.add(e.e); go(e.e); return;                                  // `!q`, `typeof q`: no field of it is read
       case "spread": go(e.e); return;
       case "omit": {                                                                       // MO-10f: the rest of a result is a value: every field that holds or fails is named beside it
@@ -6059,7 +6083,7 @@ class Checker {
         }
         case "refresh": case "affects": case "action": if (ctx.server) { this.err("SERVER_CAPTURE", "SF-3", `\`${s.k}${s.k === "action" ? " { … }" : ` ${(s as { name: string }).name}`}\` in a server function's body: it is the client's (do it in the action that awaited the call)`); break; }
           if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line, at: this.at }); this.runChecks(s.body, env, true, []); this.lateCallbacks(s.body, env); break; }
-          if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
+          if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) { this.changed.add(t); this.affectsSaid.add(t); } if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
           { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) this.changed.add(t); if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`);
             else if ((t?.kind === "eq" || t?.kind === "source") && !t.imported && t.foreign === undefined && !t.factory && t.expr && t.env && !this.asksItself(t.expr, t.env)) {
               // AC-4 (2026-11-27): an equation that asks nothing itself re-asks nothing — the question is the one it reads
