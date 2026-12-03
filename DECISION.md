@@ -3369,3 +3369,26 @@ without a printed fix that pastes and runs).
   the probe is idle. *Narrow on purpose:* a write before the `await` in an action is held, and a held source is
   pending (measured), so only the shape where nothing can make it pending is advised. T-1: `rx-declare` names a
   relative module from the `--out` file's folder.
+
+### Measured
+
+Tree: d91b8298 (the commit before this table), Solid `solid-js 2.0.4 (next @ caba92a)`, the review's installs.
+
+| what | result |
+| --- | --- |
+| scenarios | S-alias-3, S-as-literal new; interpreter 303 scenarios, ref compiled 303/303; S-alias-3's oracle frames recorded under DV-34 (7 instants) |
+| `ref/aliasing.ts` | 105 programs, every compiled runner (ref and crate, production and development) the interpreter's frames; 54 of them also held to frames computed with every keep a copy. Positive control: on cd7d2a25's interpreter 11 of those fail |
+| `compiler/test/aliasing.mjs` (Chromium, both builds) | 51 passed: the keyed undo, redo, saved copy and board; a row nothing keeps stays the same row (whole write, an action given the row); a kept row written is a new row; a guessed list, keyed and not; the argument's copy pasted |
+| `compiler/test/callbacks.mjs` | 108 passed: ten shapes through a call or with no braces, each refused alike by both checkers, every printed edit applied as printed until accepted (one or two rounds), rx-tsc clean, the last click in both builds; `.finally` with its flag; PENDING_NEVER pasted |
+| `tooling/rx-language-server/test/declare.js` | 126 passed; T-1's first two checks fail with cd7d2a25's `bin/declare.js` |
+| r16's 64 probes, both checkers, rx-tsc, both builds | 40 the same; 9 changed as meant (q01, q09, q14, q15 right; q48, q51, q52, q53, q55 LATE_CALLBACK_WRITE); q06 advised; q66, q67 advised (PENDING_NEVER); the others are refused shapes with no stored run |
+| r16's 8 apps (the review's installs, this tree's packed packages) | rx-tsc clean on all 8, and on c01 as first written; frames as the review's in `vite`, `vite build` + preview and start mode, but c01, whose undo and redo are right in both builds |
+| r7–r11's 49 apps, r12–r15's probes (35, 37, 40, 26), r12/r13's 28 apps: 215 programs, both builds, against r16's stored runs | frames the same but d08's pixels, e06's debounce timing, q25's random ids and e01's mount under load (the same alone); rx-tsc verdicts 234 of 234 the same |
+| `ref/census.ts`, cd7d2a25 → this tree (1,905 programs) | newly refused 0, newly accepted 0, other changes 0, added 4 |
+| bench `--check --strict` | 48/48, 198/198, 310/310, 268/270 (the two documented), 14/14, 403 hand-written words: as bench/scorecard.json. Sizes re-recorded: counter unchanged (970 over its twin), rows +1,070 gzip (25,232), guess and lend margins +384 each. Rows, ms (load 30): rx create 7.1, update 3.9, replace10 79.8; Solid's store 7.1, 3.6, 79.8 |
+| `scripts/ci`, uncached (`RX_CORES=14`, the plugin fork), run 1 at 0b007ed9 + DECISION | 71 passed, 6 failed: `structure` (check.rs past its margin: AC-1n's methods moved to `compiler/src/late.rs`), `ref-crate` (`--text`: a printed action named by its line changed with a comment above the program — names by ordinal; and `{:?}` of an import's name with a no-break space, S-module-54's variant, reached with two more programs), `async-writers` and `pasted` (the same names; PENDING_NEVER listed open), `srcmap` (off their column 92,403 → 92,637, the new scenarios: recorded), `bench` (sizes over their records and two margins; and `latest`'s frame 3 once on the older answer under load, right in run 2) |
+| `scripts/ci`, uncached, run 2 at d91b8298 | **77 passed, 0 failed**, no step skipped (1,932 s) |
+
+Found on the way and fixed in this round: the first version marked a store's own rows held at every write that handed
+them back (`rows.map(…)`): the rows benchmark's `update` was about 1 ms slower (4.5 against Solid's 3.3), and a keyed
+list would have made every edited row a new row. A store now looks at its rows once and marks nothing.
