@@ -142,6 +142,14 @@ if (!spec) { process.stderr.write("usage: rx-declare <module> [--out file.d.rx] 
   // the process ends once the draft is written out (a pipe takes a long draft in parts: exiting before the last cut it short)
   // (N8-3, 2026-12-03: the folder the messages name, `rx-types/`, is made where it is not yet — the command they print is
   // the first that writes there)
+  // T-1 (re-check 16): a relative module is named in the draft as the draft's own file reaches it — `rx-declare ./src/feed.js
+  // --out ./src/feed.d.rx` from the project's root wrote `import("./src/feed.js")` into src/feed.d.rx, which names no file
+  // from there (rx-tsc: DECLARATION_MISMATCH, "Cannot find module")
+  if (outAt >= 0 && spec.startsWith(".")) {
+    const nodePath = require("node:path"), outDir = nodePath.dirname(nodePath.resolve(args[outAt + 1]));
+    let rel = nodePath.relative(outDir, nodePath.resolve(spec)).split(nodePath.sep).join("/"); if (!rel.startsWith(".")) rel = `./${rel}`;
+    if (rel !== spec) text = text.split(`"${spec}"`).join(`"${rel}"`).split(`from ${spec}'s`).join(`from ${rel}'s`);
+  }
   if (outAt >= 0) { fs.mkdirSync(require("node:path").dirname(require("node:path").resolve(args[outAt + 1])), { recursive: true }); fs.writeFileSync(args[outAt + 1], text); process.exit(0); }
   else process.stdout.write(text, () => process.exit(0));
 })();

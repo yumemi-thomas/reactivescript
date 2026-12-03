@@ -718,5 +718,32 @@ fs.writeFileSync(path.join(ws, "sched.d.ts"), [
   check("...and refused where it answers a value: a prop, an option's field given a closure, and the same field given an action", no.every(x => x[0] === "REACTIVE_WRITE_IN_OWNED_SCOPE" && x[1] === "REACTIVE_WRITE_IN_OWNED_SCOPE"), no);
 }
 
+// T-1 (re-check 16): `rx-declare ./src/feed.js --out ./src/feed.d.rx`, run from the project's root (as the README's
+// layout has it), wrote `import("./src/feed.js")` into src/feed.d.rx — a path that names no file from the draft's own
+// folder, so rx-tsc said DECLARATION_MISMATCH ("Cannot find module './src/feed.js'"). The draft names the module as its
+// own file reaches it.
+{
+  const app = path.join(ws, "t1"); fs.rmSync(app, { recursive: true, force: true }); fs.mkdirSync(path.join(app, "src"), { recursive: true });
+  fs.writeFileSync(path.join(app, "src/feed.js"), "export const fetchPosts = (page) => new Promise((r) => setTimeout(() => r({ page, items: [page] }), 1))\n");
+  fs.writeFileSync(path.join(app, "src/feed.d.ts"), "export interface Page { page: number; items: number[] }\nexport function fetchPosts(page: number): Promise<Page>\n");
+  fs.writeFileSync(path.join(app, "src/app.rx"), [
+    "import { fetchPosts } from \"./feed.js\"",
+    "export default component App() {",
+    "  source n := 0",
+    "  <button onClick={() => { try { let p = await fetchPosts(1); n := p.items.length } catch (e) { } }}>{n}</button>",
+    "}",
+    "",
+  ].join("\n"));
+  fs.writeFileSync(path.join(app, "tsconfig.json"), JSON.stringify({ extends: "../tsconfig.json", include: ["src/app.rx"] }));
+  const d = spawnSync(process.execPath, [path.join(__dirname, "../bin/declare.js"), "./src/feed.js", "--out", "./src/feed.d.rx"], { cwd: app, encoding: "utf8" });
+  const text = fs.existsSync(path.join(app, "src/feed.d.rx")) ? fs.readFileSync(path.join(app, "src/feed.d.rx"), "utf8") : d.stderr;
+  check("T-1: a draft written into another folder names the module from there (`import(\"./feed.js\")`, not the path it was run with)", d.status === 0 && text.includes("import(\"./feed.js\")") && !text.includes("./src/feed.js"), { status: d.status, text, err: d.stderr });
+  const tt = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), "--noEmit", "-p", "tsconfig.json"], { cwd: app, encoding: "utf8" });
+  check("T-1: …and rx-tsc reads it: no DECLARATION_MISMATCH", tt.status === 0 && !/DECLARATION_MISMATCH|Cannot find module/.test(tt.stdout + tt.stderr), { status: tt.status, out: (tt.stdout + tt.stderr).slice(0, 1200) });
+  // the same module drafted from its own folder is the same text
+  const d2 = spawnSync(process.execPath, [path.join(__dirname, "../bin/declare.js"), "./feed.js"], { cwd: path.join(app, "src"), encoding: "utf8" });
+  check("T-1: the draft is the one written from the module's own folder", d2.status === 0 && d2.stdout === text, { a: text, b: d2.stdout, err: d2.stderr });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
