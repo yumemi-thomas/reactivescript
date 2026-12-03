@@ -132,6 +132,33 @@ export default component App() {
     <p>| {past.map(p => p.map(t => t.text).join(",")).join(" / ")}</p>
   </div>
 }`, [".h1", ".h2", ".edit"], "hitaz0 hitb1 edit| a,b", null],
+  // a guessed source's view is one optimistic store for its life (round E listed "a guessed source whose root is kept" as
+  // open, unmeasured): what keeps it keeps its value as it is then
+  ["guessed-keyed-undo", "a keyed list that is guessed, kept in a history, saved, then undone", `import { save } from "./api.js"
+type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }, { id: 2, text: "b" }]
+  source past: T[][] := []
+  action edit() { past := p => [...p, todos]; guess todos := ts => ts.map(t => t.id == 1 ? { ...t, text: "z?" } : t); try { await save(true); todos := ts => ts.map(t => t.id == 1 ? { ...t, text: "z" } : t) } catch (e) { } }
+  <div class="out">
+    <button class="edit" onClick={() => edit()}>edit</button>
+    <button class="undo" onClick={() => { let prev = past[past.length - 1]; past := p => p.slice(0, -1); todos := prev }}>undo</button>
+    <button class="wait" onClick={() => { }}>wait</button>
+    <p>{todos.map(t => t.text).join(",")} | {past.map(p => p.map(t => t.text).join(",")).join(" / ")}</p>
+  </div>
+}`, [".edit", ".wait", ".wait", ".wait", ".wait"], "z,b | a,b", null],
+  ["guessed-undo", "a list with no key that is guessed, kept in a history, saved, then undone", `import { save } from "./api.js"
+export default component App() {
+  source items: string[] := ["a"]
+  source past: string[][] := []
+  action add() { past := p => [...p, items]; guess items := v => [...v, "n?"]; try { await save(true); items := v => [...v, "n"] } catch (e) { } }
+  <div class="out">
+    <button class="add" onClick={() => add()}>add</button>
+    <button class="undo" onClick={() => { let prev = past[past.length - 1]; past := p => p.slice(0, -1); items := prev }}>undo</button>
+    <button class="wait" onClick={() => { }}>wait</button>
+    <p>{items.join(",")} | {past.map(p => p.join(",")).join(" / ")}</p>
+  </div>
+}`, [".add", ".wait", ".wait", ".wait", ".wait", ".undo"], "a |", null],
   ["rollback", "a local kept across a write: the list written back from it is the list as it was", `export default component App() {
   source items: string[] := ["a"]
   <div class="out">

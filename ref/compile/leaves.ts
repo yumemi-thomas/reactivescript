@@ -9,7 +9,7 @@
 // — is read once for such objects, and each is marked raw (Solid's `markRaw`: every store serves it as it is). A Date,
 // a Map and a Set are not wrapped by Solid in the first place. What was read is not read again (a list written back
 // with one row replaced costs one look at each row), and a store's own proxy is what it already holds.
-import { markRaw, untrack, createStore } from "solid-js";
+import { markRaw, untrack, createStore, snapshot } from "solid-js";
 import { $PROXY } from "@solidjs/signals";
 
 const seen = new WeakSet<object>();
@@ -20,6 +20,12 @@ const seen = new WeakSet<object>();
  *  (`storeOf`); a path write still changes the object every holder shares, as ST-2 says (S-region-3). */
 export const held = new WeakSet<object>();
 const isProxy = (x: object): boolean => (x as { [$PROXY]?: unknown })[$PROXY] === x;
+/** A guessed source's view (AC-3): an optimistic store derived from the truth, one object for the source's life that no
+ *  write moves. What keeps it — a history, a local — keeps its value as it is now instead (Solid's `snapshot`: the
+ *  truth's own records where no guess stands over them, which are then held as any store's are). Round E listed this
+ *  as open ("a guessed source whose root is kept is not moved"); re-check 16's F1 measured it on a keyed list. */
+export const views = new WeakSet<object>();
+const kept = <T>(v: T): T => v !== null && typeof v === "object" && views.has(v) ? untrack(() => snapshot(v)) : v;
 /** W-1a, ST-4a (re-check 16's F1, 2026-12-03): a store's record or list kept somewhere else, with all it holds — a keyed
  *  write changes none of it where it is (`apart`). `again`: what was put below a held record since is read too. */
 export function holdAll(p: object, again: boolean): void {
@@ -38,6 +44,7 @@ export function treeOf(root: () => object): () => Set<object> {
  *  and every store's record or list in it held (`own`: but those of the keyed store it is written to; `false`: none — a
  *  projection's answer is derived, not kept). */
 export function leaves<T>(v: T, own?: (() => Set<object>) | false): T {
+  if (own !== false) v = kept(v);
   if (v !== null && typeof v === "object") scan(v, own);
   return v;
 }
@@ -78,7 +85,10 @@ function differs(a: any, b: any): boolean {
 }
 /** A value kept where no store holds it (a local, an argument): the stores in it, as `leaves` marks them. */
 export function hold<T>(v: T): T {
-  if (v !== null && typeof v === "object") { if ((v as { [$PROXY]?: unknown })[$PROXY] === v) held.add(v); else if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) for (const x of Array.isArray(v) ? v : Object.values(v)) if (x !== null && typeof x === "object" && (x as { [$PROXY]?: unknown })[$PROXY] === x) held.add(x); }
+  v = kept(v);
+  if (v === null || typeof v !== "object") return v;
+  if (isProxy(v)) { held.add(v); return v; }
+  if (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) for (const [k, x0] of Object.entries(v)) { const x = kept(x0); if (x !== x0) (v as Record<string, unknown>)[k] = x; if (x !== null && typeof x === "object" && isProxy(x)) held.add(x); }
   return v;
 }
 function scan(v: object, own?: (() => Set<object>) | false): void {
@@ -90,9 +100,10 @@ function scan(v: object, own?: (() => Set<object>) | false): void {
     return;
   }
   seen.add(v);
-  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x !== null && typeof x === "object") scan(x, own); } return; }
+  // (a guessed source's view in what is written: its value as it is now — `kept`)
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { let x = v[i]; if (x !== null && typeof x === "object") { if (own !== false && views.has(x)) v[i] = x = kept(x); scan(x, own); } } return; }
   const p = Object.getPrototypeOf(v);
-  if (p === Object.prototype || p === null) { for (const k of Object.keys(v)) { const x = (v as Record<string, unknown>)[k]; if (x !== null && typeof x === "object") scan(x, own); } return; }
+  if (p === Object.prototype || p === null) { for (const k of Object.keys(v)) { let x = (v as Record<string, unknown>)[k]; if (x !== null && typeof x === "object") { if (own !== false && views.has(x as object)) (v as Record<string, unknown>)[k] = x = kept(x); scan(x as object, own); } } return; }
   if (Object.prototype.toString.call(v) === "[object Object]") markRaw(v);
 }
 /** …and what a path is written into is a record or a list: a value JavaScript made has no path `.rx` writes (ST-1). */

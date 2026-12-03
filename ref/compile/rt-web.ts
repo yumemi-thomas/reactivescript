@@ -6,7 +6,7 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt, held, hold, apart, treeOf, holdAll } from "./leaves.ts";
+import { leaves, plainAt, held, hold, apart, treeOf, holdAll, views } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
@@ -125,7 +125,7 @@ const rootOf = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { 
 const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void, keyed = false) => {
   const own = () => keyed ? treeOf(store as () => object) : undefined;   // (a keyed store given back its own rows keeps them its own: leaves.ts)
   // (DV-33: Solid's root write handed another store's proxy takes that store's object as it was made, not what was written to it since: its root read through it — the rows are the same, a proxy below the root is read right)
-  const put = (v: unknown) => { leaves(v, own()); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
+  const put = (v: unknown) => { v = leaves(v, own()); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
@@ -682,7 +682,7 @@ function source0(name: string, init: unknown, guessed = false, key?: string): [A
   if (plainData(leaves(init))) {
     const [get, w] = storeOf(name, init, key);
     if (guessed) {                                                    // createOptimisticStore(() => truth) over createStore(v)
-      const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); if (key === undefined) byPosition.add(view);
+      const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); views.add(view); if (key === undefined) byPosition.add(view);
       const acc = () => view; storeAccs.add(acc);
       return [acc, { ...w, guess: guessInto(setView) }];
     }

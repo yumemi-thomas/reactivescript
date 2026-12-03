@@ -40,10 +40,8 @@ for (const s of shapes) {
     // (an undo: what a history kept written back, after a path write of the list — r12's p53b)
     ["restore", `${s.root}; X := h.length > 0 ? h[h.length - 1] : X`]];
   for (const [kn, keep] of keeps) for (const [wn, write] of writes) {
-    // (known limit, 2026-12-02: a keyed source written whole and written back from a local in the same handler shows the
-    // kept row as it was before the handler — the write back reads the row inside Solid's transaction, where the first
-    // write's change to it is not yet there; the interpreter's row is changed in place first. Not generated.)
-    if (s.key && wn === "back" && kn !== "item") continue;
+    // (a keyed source written whole and written back from a local in one handler was a known limit of round E: the kept
+    // row is held, so the first write leaves it as it was — generated since round F)
     const X = "x", w = (t: string) => t.replaceAll("X", X);
     const program = `type R = { id: number; n: number }
 type O = { n: number; m: { k: number } }
