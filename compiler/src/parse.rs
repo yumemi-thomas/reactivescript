@@ -752,7 +752,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         return Some(("PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn".into()));
     }
     if AS_CAST.is_match(rest.split('\n').next().unwrap_or("")) || (msg.starts_with("expected a declaration or markup") && AS_LINE.is_match(line)) {
-        return Some(("PARSE", "`as` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (`(e.target as HTMLInputElement).value`); in reactive scope a value has the type it was made with — give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
+        return Some(("PARSE", "`as` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (`(e.target as HTMLInputElement).value`); in reactive scope a value has the type it was made with — a list, a record or a literal written out takes it there too (`[\"todo\", \"done\"] as Col[]`, `as const`); for any other value give the type where the value is declared (`source s: T := …`, a parameter, a fn's result), or narrow it with a fn, `fn asT(v: string): T => …` (07 §2)".into()));
     }
     // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
     if msg.starts_with("type name") && rest.starts_with('=') && !rest[1..].starts_with('=') {
@@ -5482,7 +5482,8 @@ fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
                 && !(**o == ">" && c.peek_at(1) == '>')
         });
         // 07 §2 (2026-11-29): `e as T` in imperative scope — TypeScript's, read by the projection alone: the tree holds `e`
-        if op.is_none() && LEVELS[lvl][0] == "<=" && c.stmt_depth > 0 && c.starts_with("as") && c.peek_at(2).is_whitespace() && !c.rest()[2..].trim_start().starts_with('=') {
+        // (re-check 16, app c01: …and on a list, a record or a literal written out, wherever it is written)
+        if op.is_none() && LEVELS[lvl][0] == "<=" && (c.stmt_depth > 0 || matches!(l.k, ExprKind::Arr(_) | ExprKind::Rec(_) | ExprKind::Lit(_))) && c.starts_with("as") && c.peek_at(2).is_whitespace() && !c.rest()[2..].trim_start().starts_with('=') {
             c.i += 2;
             c.ws(false);
             let t = parse_as_type(c)?;

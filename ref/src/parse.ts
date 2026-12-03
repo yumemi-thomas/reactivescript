@@ -69,7 +69,7 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if ((msg.startsWith("field") && rest.startsWith("[")) || /[{,]\s*\[[^\]\n]+\]\s*:/.test(line))   // R2 (2026-11-27): a computed key is a field no rule can name
     return ["PARSE", "a record's keys are names in .rx (07 §2): a key computed while it runs is a field no check can follow (paths, rows, the type) — write the one entry instead, `x[k] := v` or `guess x[k] := v` (a path write, ST-2), or build the record in a JavaScript fn"];
   if (AS_CAST.test(rest.split("\n")[0]) || (msg.startsWith("expected a declaration or markup") && AS_LINE.test(line)))
-    return ["PARSE", "\`as\` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (\`(e.target as HTMLInputElement).value\`); in reactive scope a value has the type it was made with — give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
+    return ["PARSE", "\`as\` is written in imperative code — a handler, an action, an effect's apply block — where TypeScript reads it (\`(e.target as HTMLInputElement).value\`); in reactive scope a value has the type it was made with — a list, a record or a literal written out takes it there too (`[\"todo\", \"done\"] as Col[]`, `as const`); for any other value give the type where the value is declared (\`source s: T := …\`, a parameter, a fn's result), or narrow it with a fn, \`fn asT(v: string): T => …\` (07 §2)"];
   // `type` is a word of .rx's, as TypeScript has it at a statement's head (`type T = …`), not a name
   if (msg.startsWith("type name") && /^=(?!=)/.test(rest))
     return ["TYPE_AS_NAME", "`type` begins a type declaration in .rx (`type T = …`), so it is no value's name: call the value something else, `kind = …` (07 §2)"];
@@ -1688,7 +1688,9 @@ function parseBin(c: Cursor, lvl: number): Expr {
     const word = !op && LEVELS[lvl][0] === "<=" ? ["instanceof", "in"].find(w => c.startsWith(w) && !/^[A-Za-z0-9_$]$/.test(c.peek(w.length))) : undefined;   // `in` and `instanceof`, words, beside the comparisons
     if (word) { c.i += word.length; c.ws(); l = ex(start, { k: "bin", op: word, l, r: parseBin(c, lvl + 1) }, c); continue; }
     // 07 §2 (2026-11-29): `e as T` in imperative scope — TypeScript's, read by the projection alone: the tree holds `e`
-    if (LEVELS[lvl][0] === "<=" && c.stmtDepth > 0 && c.startsWith("as") && /^\s/.test(c.peek(2)) && !c.src.slice(c.i + 2).trimStart().startsWith("=")) {
+    // (re-check 16, app c01: …and on a list, a record or a literal written out, wherever it is written — `["todo", "done"] as
+    // Col[]`, `as const` — which says the type of a value the program makes there and changes nothing that runs)
+    if (LEVELS[lvl][0] === "<=" && (c.stmtDepth > 0 || l.k === "arr" || l.k === "rec" || l.k === "lit") && c.startsWith("as") && /^\s/.test(c.peek(2)) && !c.src.slice(c.i + 2).trimStart().startsWith("=")) {
       c.i += 2; c.ws(false); const t = parseAsType(c); const was = CASTS.get(l); CASTS.set(l, was === undefined ? t : `${was} as ${t}`); continue;
     }
     if (!op) return l;
