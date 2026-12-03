@@ -117,7 +117,7 @@ named.
 | `STALE_NEXT_READ`                 | S   | AC-1h | S-infer-8, S-action-1 (after an `await`, round C1) |
 | `AWAIT_THEN_CALL`                 | S   | AC-1m | S-action-10 (round D1) |
 | `TWO_ASYNC_WRITERS`               | S   | AC-1m | S-action-10 (round D1) |
-| `LATE_CALLBACK_WRITE`             | S   | AC-1n | `compiler/test/callbacks.mjs` (re-check 15) |
+| `LATE_CALLBACK_WRITE`             | S   | AC-1n | `compiler/test/callbacks.mjs` (re-check 15; through a call, re-check 16) |
 | `ACTION_ANSWER_HELD`              | S   | AC-1i: an action that declares what it answers, with a word in its own statements that makes its change outlive the call | S-answer-1 |
 | `GUESS_ON_DEFERRED`          | S   | AC-3 / ST-5c (a deferred equation lags its truth, V-16) | S-guess-equation |
 | `GUESS_WHILE_LOADING`        | S   | AC-3a (Solid's `OPTIMISTIC_WRITE_WHILE_LOADING`, at compile time) | S-guess-equation, check.rs unit test |
@@ -228,9 +228,20 @@ advised), where the
 first is also written along a path below what was kept (`items[0] := …`),
 which changes what the second holds (an undo that puts it back puts back
 the changed one) — on the write, with the copy to keep (`[...items]`; a
-copy of each row where a row's field is written); and `UNSEEN_WRITE` (06
+copy of each row where a row's field is written; kept through an action's
+argument — `action keep(list) { past := p => [...p, list] }`, `keep(items)`
+— it is advised at the parameter, `[...list]`, re-check 16's F3); and `UNSEEN_WRITE` (06
 AC-1c) — a declared action's write before an `await` that it writes again
-on every way to its end, never shown — on the write. `compiler/test/told.mjs`.)
+on every way to its end, never shown — on the write. `compiler/test/told.mjs`.
+The ninth (2026-12-03, re-check 16's M5): `PENDING_NEVER` (06 AC-5) —
+`pending? x` of a source that asks nothing, where every write of it in the
+module is an action's after an `await` (or a guess) and no action says
+`affects x`: the probe is never true, and the guide's table read as if a
+write were enough. On the probe, with the statement to write (`affects x`),
+the action and its line. Not advised where an action writes the source
+before its `await` (a held write is pending: measured in both builds),
+where a write is placed by nothing the checker reads (a plain handler's, a
+closure's), or for an exported source. `compiler/test/callbacks.mjs`.)
 
 *Where advice is said (2026-11-29).* Every surface that reports the
 checker says its advice: `rxc check` as `advice`, the language server as

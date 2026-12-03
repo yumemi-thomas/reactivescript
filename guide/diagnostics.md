@@ -696,6 +696,17 @@ promise whose `res` is the callback (`new Promise((res) => after(…, res))`, wi
 v`: every call's write lands. A functional write, a guess, a listener (`listener(…)`) and a callback an effect's apply
 hands out are not this; of a `handler` callback, only a write of what it is called with is.
 
+The write may be one call away, and it is the same write: a closure that writes given by its name (`.then(done)`), a
+callback that calls one, an action or a prop's function (`.then(r => props.onDone(r))`), a prop's function handed to a
+library (`after(v, ms, props.onDone)`). A handler written with no braces is read too (`() => load(a).then(…)`). What is
+printed is the form that is accepted where it stands. In the handler, where the awaited steps write themselves or call
+only the handler's own closures. As a declared action with a name of its own (`action after12() { try { let r = await
+load(a); props.onDone(r) } catch (e) { } }`, and `after12()` where the chain was), beside the declarations of the block
+the handler is in, where they call an action or a function the component was given: a handler that awaits and writes
+nothing itself is numbered by nothing (`AWAIT_THEN_CALL`). A `.finally`'s steps become the `finally`, and a plain write
+before the chain is printed as `onFlush(() => { busy := true })`: once the handler awaits, a write before the `await`
+would be held until it ends (`HELD_WRITE`).
+
 ```rx before
 -- module: ./api.d.rx
 export fn load(which: string): Promise<string>
@@ -3434,6 +3445,10 @@ written too. The two sources then hold one object: the path write changes what t
 stack that puts the old list back puts back the changed one (spec/02 W-1a, 06 ST-2). A whole write of the list leaves
 the history as it was (re-check 15: the runtime moves a source whose root is held before its next root write); a
 source written another's list whole (`saved := items`) holds its items, so only a write below an item is advised there.
+That holds for a keyed list too (`source todos: T[] key id`, re-check 16): a whole write changes a row that nothing else
+keeps where it is, and a row a history keeps is left as it was — the list takes the written row, a new row whose
+region is made again. A list kept through an action's argument (`action keep(list: T[]) { past := p => [...p, list] }`,
+called `keep(items)`) is advised at the parameter, with the copy to keep there (`[...list]`).
 
 ```rx advice
 export default component App() {
@@ -3450,6 +3465,38 @@ export default component App() {
   source items := ["a", "b"]
   source history: string[][] := []
   <button onClick={() => { history := [...history, [...items]]; items[0] := "X" }}>{items.join(",")} {history.length}</button>
+}
+```
+
+### PENDING_NEVER
+
+Advice, not an error. `pending? x` is read of a source that asks nothing (`source x := …`), every write of it in the
+module is an action's after an `await` (or a guess), and no action says `affects x`: the probe is never true. A write
+that lands when its action ends makes nothing pending while the action runs; `affects x` is what says the action will
+change it (spec/06 AC-5). The advice names the statement, the action and its line. Not advised where an action writes
+the source before its `await` (that write is held, and a held source is pending), or where anything else writes it.
+
+```rx advice
+import { save } from "./api.js"
+-- module: ./api.d.rx
+export fn save(x: string): Promise<string>
+-- main
+export default component App() {
+  source title := "old"
+  action rename(v: string) { try { let r = await save(v); title := r } catch (e) { } }
+  <button onClick={() => rename("new")}>{title}{pending? title ? " (saving)" : ""}</button>
+}
+```
+
+```rx after
+import { save } from "./api.js"
+-- module: ./api.d.rx
+export fn save(x: string): Promise<string>
+-- main
+export default component App() {
+  source title := "old"
+  action rename(v: string) { affects title; try { let r = await save(v); title := r } catch (e) { } }
+  <button onClick={() => rename("new")}>{title}{pending? title ? " (saving)" : ""}</button>
 }
 ```
 

@@ -70,8 +70,9 @@ in JS; that holds for destructuring too. Mutation is only `:=` and `guess`. A re
 ## Expressions
 
 TypeScript's, minus assignment operators (`=`, `+=`, `++`), `this`, `function`, `async`, `new` but for `new
-Date(…)`, and `as` outside imperative code: in an equation or the view a value has the type it was made with, so give
-the type where the value is declared (`source s: Status := …`, a parameter, a fn's result) or narrow with a fn, `fn
+Date(…)`, and `as` outside imperative code: in an equation or the view a value has the type it was made with — a list,
+a record or a literal written out takes its type right there (`["todo", "done"] as Col[]`, `{ … } as const`); for any
+other value give the type where the value is declared (`source s: Status := …`, a parameter, a fn's result) or narrow with a fn, `fn
 asStatus(v: string): Status => v == "open" ? "open" : "closed"`; in a handler or an action, `(e.target as
 HTMLInputElement).value` is written as in TypeScript. Nor computed keys (`{ ...u, [r]: 0 }`): a record's keys are names, which paths, rows
 and the types follow; write the one entry as a path, `guess unread[r] := 0` or `unread[r] := 0`. An arrow whose body
@@ -86,7 +87,7 @@ Numbers, regular expressions and operators are JavaScript's: `1e3`, `.5`, `0x1F`
 | Form | Meaning |
 | --- | --- |
 | `await e` | the answer to `e` (in an equation: re-asked when inputs change, stale answers dropped) |
-| `pending? x` | `true` while `x` is being re-asked or written by an action in flight |
+| `pending? x` | `true` while `x` is being re-asked, or while an action that says `affects x` runs (a write after the action's `await` alone does not make it so: `PENDING_NEVER`) |
 | `latest x` | the value `x` is moving toward (what was typed, before the answer lands) |
 | `peek(x)` | `x` read once, without depending on it |
 | `await e catch (err) => alt` | `alt` is the answer when the `await` rejects (only after an `await`) |

@@ -602,7 +602,11 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   later write of the first changes what the second holds (S-alias-1: the
   oracle's frames keep every history entry equal to the list). The language
   keeps what was written (02 W-1a, 06 ST-2a: a held root moves before its
-  next root write). Not a Solid bug, and not to be filed.
+  next root write). Not a Solid bug, and not to be filed. The same of a
+  keyed list's rows (2026-12-03, S-alias-3): Solid's `reconcile(v, key)`
+  writes a kept row where it is, and a history that holds the row takes
+  every later value; the language leaves a row held elsewhere as it was
+  (06 ST-4a).
 - **DV-33 (a root write handed another store's proxy) — a Solid bug, open,
   2026-12-02** (`ref/oracle/repros/dv33-root-write-another-store.mjs`, plain
   Solid, the browser build). `setB(() => a)` where `a` is a store written

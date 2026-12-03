@@ -129,12 +129,15 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   holds it) moves to a fresh store before its next root write — a shallow
   copy of the root, whose rows are the same rows (Solid keeps a row's proxy
   across stores), so a path write below still reaches every holder (ST-2,
-  S-region-3) and a keyed write updates a kept row where it is (ST-4a, as the
-  interpreter's reconcile). A source written another source's list whole
+  S-region-3). *A keyed write does not reach them (2026-12-03, re-check 16's
+  F1; this sentence said it did, "as the interpreter's reconcile"):* what
+  holds a keyed list holds its rows as they were — ST-4a, *A row kept
+  elsewhere*. A source written another source's list whole
   (`saved := form`) holds its items, not the list (the interpreter copies the
   root there now, as the store does: S-alias-2). S-alias-1, `ref/aliasing.ts`
-  (54 generated programs, the interpreter's frames, every compiled runner),
-  `compiler/test/aliasing.mjs`.
+  (105 generated programs, the interpreter's frames, every compiled runner;
+  where the list is only written whole, the frames are also computed with
+  every keep a deep copy, and the interpreter's must be those), `compiler/test/aliasing.mjs`.
   `x.a.b := v` mutates in place and notifies `(x.a, b)`; readers of `x`
   alone are not notified. Several path writes in one imperative run are one
   change (W-3).
@@ -200,6 +203,41 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   is reconciled as a written value is (S-store-kept-row, 2026-11-26: Solid's
   `reconcile` alone remakes a row nothing has read; the runtime keeps it). `pending?`
   and `latest` on an element follow the key.
+  *A row kept elsewhere is not changed where it is (2026-12-03, re-check
+  16's F1).* "Rows with the same key keep their object identity and receive
+  per-key path updates" made a keyed whole write a set of path writes, and a
+  path write reaches every holder (ST-2): the guide's undo on a keyed list
+  (`past := p => [...p, todos]; todos := todos.map(…)`) kept the rows
+  themselves, the write changed them in place, and undo, redo and a saved
+  copy all showed the list as it is now — in both builds and in the
+  interpreter, so every runner agreed (r16 q01, q09, q14, q15, app c01). W-1a
+  is the rule that decides: a write is the only change of a value, and a
+  history is not written. So a record or a list of a keyed source that is
+  *held elsewhere* — it was written into another source (by itself, in a
+  list or a record, or whole: `saved := todos` holds its rows), a local
+  names the whole source (`let before = todos`), or it is below a root so
+  held when the source is next written — and that the write would change (it
+  differs by its paths, E-6) is left as it is: the list takes the written
+  row in its place, a new row whose region is made again, as a list with no
+  key makes it; what held the old row keeps it. A row nothing else holds is
+  changed where it is, as before, and what a keyed source is given back of
+  its own (`todos := todos.filter(…)`, `todos.map(t => t.id == id ? { ...t,
+  done: true } : t)`) stays its own — a row given to an action
+  (`toggle(t)`) too. "Held" is kept once said: a row a history held and has
+  since dropped is still left as it was by the next write that changes it
+  (once: the row the list takes then is held by nothing). *Taken over the
+  alternatives:* a copy made at the keep would undo ST-2's sharing for
+  every path write and copy a list at every keep; a refusal would have
+  refused the guide's own undo. *What it costs:* a row that is both kept
+  and then changed by a whole write loses its region's state (an input's
+  focus, a row's own source) — what every row of a list with no key
+  loses; a path write keeps the row and reaches the holder (ALIASED_STATE
+  advises it), and a history of copies (`todos.map((t) => ({ ...t }))`)
+  holds nothing. The interpreter holds the same marks (`ref/src/runtime.ts`,
+  `keptElsewhere`), the runtimes read them before Solid's `reconcile`
+  (`ref/compile/leaves.ts`, `apart`). A keyed *equation*'s rows are
+  derived, not kept: unchanged. S-alias-3, `ref/aliasing.ts`,
+  `compiler/test/aliasing.mjs`.
   The key applies at any depth, as Solid's: on a record (`x key k = { a: …,
   b: … }`) every list inside it is reconciled by `k` (taken by default,
   2026-11-15).
@@ -753,6 +791,36 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   is refused (a listener that writes a constant answers nothing). Not this: a
   functional write, a guess, a `listener(…)` parameter, a timer, a callback an
   effect's apply hands out (round A's rule). `compiler/test/callbacks.mjs`.
+  *The write through a call (2026-12-03, re-check 16's F2).* The rule read
+  only a write written in the callback itself, so the first refactor of the
+  refused form was accepted and showed the older answer in both builds (r16
+  q48, q51–q53, q55): `.then(done)` with a closure that writes, a callback
+  that calls one, an action or a prop's function, a prop's function handed
+  to a `handler` parameter (`after(v, ms, props.onDone)`). A handler
+  written with no braces (`() => load(a).then(…)`) was not read at all.
+  Both checkers now read the whole chain (`.then`, `.catch`, `.finally`;
+  each callback a closure or a name) and what a callback calls: an action,
+  a prop's or a context's function, a declared action's parameter, a
+  closure that writes — the component's, or one the body binds. Not read
+  as one: a closure's own parameter (`new Promise((res) => after(…,
+  res))` hands on its own), a function of JavaScript's (a library's,
+  `console.log`). *What is printed is where the awaited form is accepted:*
+  in the handler, where the steps then write themselves (the handler is an
+  action, AC-1b) or call only the handler's own closures; as a declared
+  action with a name of its own (`action after<line>() { try { let r =
+  await load(a); props.onDone(r) } catch (e) { } }`, `after<line>()` in
+  place of the chain) beside the declarations of the block the handler is
+  in (a `for`'s row keeps its names), where they call an action or what the
+  component was given — in the handler that form is AWAIT_THEN_CALL (AC-1m).
+  Two such actions that write one source are then TWO_ASYNC_WRITERS, which
+  prints the one action. No exact form is printed where the steps read the
+  handler's own names (its event, a `let`): an action cannot see them. A
+  `.finally`'s steps are the `finally` of the printed `try` (M1: they were
+  dropped), a `.catch` alone prints `try { await p } catch (e) { … }`, and
+  a plain write before the chain is printed as `onFlush(() => { … })` — it
+  would be HELD_WRITE once the handler awaits. *Not taken: reading a
+  handler that awaits and calls as an action* (it would widen AC-1b's
+  inference; the user's ruling is restrictions with what to write).
 - **AC-1m (One family writes after an `await`) — taken 2026-12-02 (round D1,
   a restriction, not an inference).** AC-1l orders the runs of one family: a
   declared action's, or every handler that is an action (F1). Judged with
@@ -787,7 +855,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   *Not reached (known limit):* a function given to two components, each
   calling it after an `await` in a declared action of its own — two families,
   and the write is the function's, which neither sees. Executable:
-  S-action-10, `compiler/test/async-writers.mjs`.
+  S-action-10, `compiler/test/async-writers.mjs`. *The printed forms
+  (2026-12-03, re-check 16's M2, M3):* AWAIT_THEN_CALL's action is named by
+  its line (`handle<line>`: two buttons printed two actions `handle`, a
+  DUPLICATE_DECLARATION once pasted), and TWO_ASYNC_WRITERS prints the one
+  action whole for an action and a handler that takes nothing too — the
+  handler's steps become the call (`loadPanel("fast", 30)` in place of
+  them). `compiler/test/callbacks.mjs`.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.
@@ -908,6 +982,12 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   the change it was declared in commits (S-solid-26 instants 6–8). In an
   arrow it makes the arrow an action (AC-1b), since only an action's change
   lasts across the work (S-infer-4); in an apply block it lasts one instant.
+  A write is not that declaration: an action that writes `x` after its
+  `await`, or guesses it, leaves `pending? x` false while it runs (the
+  write lands when the action ends; measured, both builds), and one that
+  writes it before its `await` holds the write, which is pending. Where a
+  source that asks nothing can so never be pending, the probe is advised,
+  `PENDING_NEVER`, with the statement to write (99; re-check 16's M5).
 - **AC-7 (try/catch).** [ruled 2026-10-23] Actions are imperative code,
   so they fail the way imperative code does: `try { … } catch (e) { … }
   finally { … }` and `throw e` are statements of imperative scope. A

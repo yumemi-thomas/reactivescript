@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+**A keyed list's history stays as it was; a callback's write through a call is refused** (round F, re-check 16)
+
+- **Fixed (wrong at run time): undo, redo and a saved copy of a keyed list.** `source todos: T[] key id` with
+  `past := p => [...p, todos]; todos := todos.map(…)` kept the rows themselves, and the keyed write changed them where
+  they were: the history showed the list as it is now, in both builds. A row that something else holds is now left as
+  it was, and the list takes the written row (06 ST-4a). *What changes for a program that relied on it:* a row kept in
+  another source (`selected := row`) no longer follows a later whole write of the list, as it never did for a list with
+  no key — read the row by its key (`selected = todos.find((t) => t.id == selectedId)`), or write the field along its
+  path. A row that is kept and then changed by a whole write is a new row: its region is made again.
+- **Fixed: a guessed source kept in a history** followed every later write. What keeps it keeps its value.
+- **Refused now (it showed the older answer): a callback that writes through a call** — `.then(done)` with a closure
+  that writes, `.then(r => set(r))`, `.then(r => props.onDone(r))`, a prop's function handed to a library's `handler`
+  parameter, and any of these in a handler written with no braces. `LATE_CALLBACK_WRITE` prints the awaited form where
+  it is accepted: in the handler, or as a declared action with a name of its own.
+- **Accepted now:** `as T` (and `as const`) after a list, a record or a literal written out, in any scope: `{for col in
+  ["todo", "doing", "done"] as Col[] {`.
+- **Messages:** a `.finally`'s steps are kept in the printed `try … finally`, with `onFlush` for a flag set before the
+  chain; AWAIT_THEN_CALL names each printed action by its line; TWO_ASYNC_WRITERS prints the one action for an action
+  and a handler; ALIASED_STATE reads a list kept through an action's argument.
+- **New advice, `PENDING_NEVER`:** `pending? x` of a source that only an action's write after its `await` changes, with
+  no `affects x`, is never true; the advice names the statement to write.
+- **`rx-declare ./src/api.js --out ./src/api.d.rx`** run from the project's root names the module as the draft's own
+  file reaches it (it wrote `import("./src/api.js")`, which rx-tsc could not find).
+
 **A library's words are the app's: no library's declaration is shipped** (round D2, the declarations review's stages 0–2)
 
 - **Removed:** `@rx-types/solidjs__router`, `@rx-types/tanstack__solid-query` and `@rx-types/solid-i18next` (the

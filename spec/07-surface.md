@@ -58,8 +58,9 @@ export component Profile(props: { id: number }) { … }
 - **§1b A name imported from JavaScript and written nowhere** (2026-11-27) is not imported when the module runs, as
   one written only in types is not (TypeScript leaves both out): it may be a type of the module's `.d.ts`, which the
   JS module does not export (`import { fetchIssues, Issue } from "./api.js"` with `Issue` unused failed the bundle,
-  `MISSING_EXPORT`). In reactive scope there is no `as`: an expression carries no type of its own (§2); a parse
-  failure at `as` there, and a name `as` that is not declared, say so. In imperative code `e as T` is written (§5).
+  `MISSING_EXPORT`). In reactive scope there is no `as` but after a list, a record or a literal written out (§5): an
+  expression carries no type of its own (§2); a parse failure at `as` there, and a name `as` that is not declared, say
+  so. In imperative code `e as T` is written (§5).
 - **§1c A default and named exports in one import** (2026-12-05, re-check 10's R10-3): `import dayjs, { Dayjs } from
   "dayjs"` is read as `import { default as dayjs, Dayjs } from "dayjs"`, which it is — the standard spelling of both
   libraries' TypeScript examples, and a bare PARSE in 2 of re-check 10's 8 fresh apps. `import d, * as ns from "m"` is
@@ -547,7 +548,15 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   every other stage reading `e`. In reactive scope (an equation, the view,
   a fn's body, a draft block) it stays a parse error, whose message says
   where it is written: there a value has the type it was made with (§2),
-  which a type written where it is declared says.
+  which a type written where it is declared says. *A value written out
+  is made right there (2026-12-03, re-check 16's app c01):* after a list, a
+  record or a literal, `as T` is read in any scope — `{for col in ["todo",
+  "doing", "done"] as Col[] {`, `sizes = { small: 1, large: 2 } as const` —
+  by the projection alone, as in imperative code. It was PARSE with a
+  template for a fix ("give the type where the value is declared"), which
+  for a list written in the view names no line to write. Nothing is
+  claimed of a value the program did not make there: `n as string` stays
+  refused in reactive scope. S-as-literal.
 - An action catches every failure its body can produce (R-f-6): there is
   no one after the body to catch it.
 - An arrow that guesses, declares `affects`, or both writes and awaits is
