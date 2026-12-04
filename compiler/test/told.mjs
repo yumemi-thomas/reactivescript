@@ -5,8 +5,9 @@
 //    purpose); its `onFlush` spelling and a transition say nothing.
 //  - AC-1d: STALE_OWN_READ told keys apart — a parameter plus a number, or plus a parameter whose type has no 0 — and
 //    says so where it could not (re-check 12's C2-2, a07's `board.columns[col + by]`).
-//  - W-1a: ALIASED_STATE, advice, where a source's list or record (or a path of one) is written into another source by
-//    itself and written along a path below it (an undo stack, N12-3); the copy it prints, pasted, says nothing.
+//  - W-1a: a source's list or record (or a path of one) written into another source by itself and written along a path
+//    below it (an undo stack, N12-3) was ALIASED_STATE, advice with a copy to paste; since round H (re-check 18's F1) the
+//    path write leaves what the other source holds as it was, and nothing is advised.
 //  - C-3a: EFFECT_RELAY_TEAR through a same-module action the apply calls (N12-6).
 //  - R-io-5: the clock and chance, read once (a source's first value, a top-level constant), accepted as a `reads` call
 //    is; in a view, refused (cold start's U3).
@@ -25,7 +26,7 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TOOLS = process.env.TOLD_TOOLS ? path.resolve(process.env.TOLD_TOOLS) : path.resolve(here, "../..");
-const { ws, workspace, both } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
+const { ws, workspace, both, withDrafts } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
 if (!process.env.TOLD_TOOLS) workspace();
 const { TSCONFIG_TEXT } = await import("./pasted-cases.mjs");
 const root = path.join(ws, "told"); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true });
@@ -89,14 +90,16 @@ const CASES = [
   ["own-read-offset", "a key told apart by a number added to a parameter", board("i: number, k: number", "board.columns[i].name := \"x\"", "board.columns[i + 1].name := board.columns[i + 1].name + \"!\""), "accepted"],
   ["own-read-maybe-zero", "a key that may be the one written (`by: number`), refused, saying what tells keys apart", board("col: number, by: number", "board.columns[col].cards := []", "board.columns[col + by].cards := [...board.columns[col + by].cards, 1]"), "E STALE_OWN_READ@6", /a computed key is told apart from one this change wrote only where it is a parameter plus a number, `i \+ 1`, or plus a parameter whose type has no 0, `by: -1 \| 1`/],
   ["own-read-local", "a key computed from a local tells nothing apart (a local may be written again)", board("i: number, k: number", "let j = i; board.columns[j].name := \"x\"", "board.columns[j + 1].name := board.columns[j + 1].name + \"!\""), "E STALE_OWN_READ@6"],
-  ["aliased-root", "a source's list kept in another source by itself, then written along a path (re-check 12's p53b)", undo("items"), "A ALIASED_STATE@5", /keeps items itself, not a copy.*`\[\.\.\.items\]` in place of `items`/],
+  // (round H, re-check 18's F1: a path write leaves what another source holds as it was — ALIASED_STATE, which advised a
+  // copy there, is retired: nothing to advise)
+  ["aliased-root", "a source's list kept in another source by itself, then written along a path (re-check 12's p53b): nothing advised", undo("items"), "accepted"],
   ["aliased-root-pasted", "its fix, a copy", undo("[...items]"), "accepted"],
-  ["aliased-path", "a path of a source kept, a path below it written (re-check 12's p53, a07's `board.columns`)", { "main.rx": `export default component App() {
+  ["aliased-path", "a path of a source kept, a path below it written (re-check 12's p53, a07's `board.columns`): nothing advised", { "main.rx": `export default component App() {
   source board := { columns: [{ cards: [1] }] }
   source history: { cards: number[] }[][] := []
   <button onClick={() => { history := [...history, board.columns]; board.columns[0].cards := [] }}>{history.length}</button>
 }
-` }, "A ALIASED_STATE@4", /`board\.columns\.map\(\(r\) => \(\{ \.\.\.r \}\)\)` in place of `board\.columns`/],
+` }, "accepted"],
   ["aliased-whole-writes", "a source kept by itself and only ever written whole: no advice", { "main.rx": `export default component App() {
   source items := ["a"]
   source history: string[][] := []
@@ -203,6 +206,21 @@ export default component App() {
 const PRINTED = /say so in rx-types\/@tanstack\/solid-query\.d\.rx, `extend class QueryClient instantiates`/;
 // F1 of the design review of 2026-12-02: TanStack's hooks take the client as their second argument, and then read no
 // provider — a correct program, which the shared declaration's `uses(queryClient)` refused (CONTEXT_NOT_FOUND)
+// (round H, re-check 18's c03: the guide's wrapper of useQuery, in a module of the app's, its context the package's)
+const WRAPPED = { "main.rx": `import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
+import { useQuery } from "./query.js"
+import { fetchN } from "./api.js"
+component Count() {
+  q = useQuery({ queryKey: ["n"], queryFn: fetchN })
+  <p>{q.data}</p>
+}
+export default component App() {
+  client = new QueryClient()
+  <QueryClientProvider client={client}>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <Count /> }} }}</QueryClientProvider>
+}
+`, "api.js": "export const fetchN = async () => 1\n", "api.d.rx": "export pure fn fetchN(): Promise<number>\n",
+  "query.js": "import { useQuery as uq } from \"@tanstack/solid-query\"\nexport const useQuery = (o) => uq(() => o)\n",
+  "query.d.rx": "export context queryClient from \"@tanstack/solid-query\"\nexport pure fn useQuery<T>(ref options: { queryKey: unknown[]; queryFn: () => Promise<T> }): { data: pending fails(Error) ref T } uses(queryClient)\n" };
 const EXPLICIT = rows => ({ "main.rx": `import { QueryClient, useQuery } from "@tanstack/solid-query"
 import { fetchN } from "./api.js"
 client = new QueryClient()
@@ -285,6 +303,11 @@ export default component App() {
   ["d2-context-declared-again", "an app's file that declares the query client's context itself, as apps wrote before the draft did: accepted", { ...QUERY("client = new QueryClient()"), ...QWORDS(["export context queryClient", QCLASS, "extend component QueryClientProvider provides(queryClient)", "extend fn useQuery uses(queryClient)"]) }, "accepted"],
   ["d2-explicit-client", "`useQuery(opts, client)` with no provider (the design review's F1): accepted — the shared declaration's `uses(queryClient)` refused it until round D2", EXPLICIT([QCLASS]), "accepted"],
   ["d2-explicit-client-uses", "…with the app's own `uses(queryClient)` on `useQuery`: refused, the word's known limit (it holds of an app that passes no client)", EXPLICIT([QCLASS, "extend fn useQuery uses(queryClient)"]), "E CONTEXT_NOT_FOUND@5"],
+  // round H (re-check 18's C2 c03): a wrapper's `uses(queryClient)` (the guide's useQuery wrapper, the context taken from the
+  // package) under the package's own provider, whose draft says nothing of what it provides — the message printed a host
+  // declaration's advice; it prints the row now, and the file it goes in
+  ["h-c03-provider", "a wrapper hook's context under the package's provider, whose row says nothing of it: refused, the `provides` row printed with its file", { ...WRAPPED, ...QWORDS([QCLASS]) }, "E CONTEXT_NOT_FOUND@5", /`extend component QueryClientProvider provides\(queryClient\)` in rx-types\/@tanstack\/solid-query\.d\.rx/],
+  ["h-c03-provider-pasted", "…the row pasted there: accepted", { ...WRAPPED, ...QWORDS([QCLASS, "extend component QueryClientProvider provides(queryClient)"]) }, "accepted"],
   ["c2-reads-class", "a class whose row says `reads`, bound in a component: refused, the message writes `new` and no `await`, and names `instantiates`", { "clock.js": "export class Clock { constructor() { this.t = Date.now() } }\n", "clock.d.rx": "export reads class Clock(): { t: number }\n", "main.rx": `import { Clock } from "./clock.js"
 export default component App() {
   c = new Clock()
@@ -308,7 +331,7 @@ export default component App() {
 );
 for (const [name, what, files, want, msg] of CASES) {
   if (filter && !name.includes(filter)) continue;
-  const r = both(path.join(stage(name, files), "main.rx"));
+  const r = both(withDrafts(path.join(stage(name, files), "main.rx")));
   const codes = x => x.replace(/@-?\d+/g, "");   // (a PARSE is on line 0 in the reference: its place is the parser's)
   check(`${name}: ${what} — ${want}`, said(r) === want && codes(saidRef(r)) === codes(want) && (!msg || msg.test(message(r))), `crate: ${said(r)} / ref: ${saidRef(r)} — ${message(r).slice(0, 700)}`);
 }
@@ -449,7 +472,14 @@ for (const [name, what, files, ok] of CLI) {
 const applyEdits = (src, msgs) => {
   const done = new Set();
   for (const m of msgs) {
-    for (const x of m.matchAll(/`([^`]*)` in place of (?:its )?`([^`]*)`/g)) { const k = x[1] + "\u0000" + x[2]; if (done.has(k)) continue; done.add(k); if (!src.includes(x[2])) return null; src = src.replace(x[2], x[1]); }
+    // (round H: an edit that names its line is made on that line — \`} catch\` in place of the second \`catch\` — and a
+    // declaration to write at the module's top is written there)
+    for (const x of m.matchAll(/`([^`]*)` in place of (?:its )?`([^`]*)`(?: \(line (\d+)[;)])?/g)) {
+      const k = x[1] + "\u0000" + x[2] + "\u0000" + (x[3] ?? ""); if (done.has(k)) continue; done.add(k);
+      if (x[3]) { const lines = src.split("\n"), i = Number(x[3]) - 1; if (!lines[i]?.includes(x[2])) return null; lines[i] = lines[i].replace(x[2], x[1]); src = lines.join("\n"); continue; }
+      if (!src.includes(x[2])) return null; src = src.replace(x[2], x[1]);
+    }
+    const top = /declare one at the module's top, `([^`]*)`/.exec(m); if (top && !done.has(top[1])) { done.add(top[1]); src = `${top[1]}\n${src}`; }
     const ins = /write `([^`]*)` before `([^`]*)` \(line (\d+)\), and `([^`]*)` after its last line, `([^`]*)` \(line (\d+)\)/.exec(m);
     if (ins) {
       const k = ins[0]; if (done.has(k)) continue; done.add(k);
@@ -463,7 +493,43 @@ const applyEdits = (src, msgs) => {
 };
 const LOADS = { "api.js": `export const check = (d) => new Promise((r) => setTimeout(() => r({ ok: d != "", free: 3 }), 10))\nexport const save = (x) => new Promise((r, no) => setTimeout(() => x ? r(x) : no(new Error("no")), 10))\nexport const fetchPhotos = (p) => new Promise((r) => setTimeout(() => r({ items: [p] }), 10))\nexport const useQuery = (o) => ({ data: "" })\n`,
   "api.d.rx": `export reads fn check(d: string): Promise<{ ok: boolean; free: number }>\nexport fn save(x: string): Promise<string>\nexport reads fn fetchPhotos(p: number): Promise<{ items: number[] }>\nexport fn useQuery(options: { queryKey: unknown[]; queryFn: (ctx: { pageParam: number }) => Promise<{ items: number[] }> }): { data: string } instantiates\n` };
+// round H (re-check 18's c08): a second \`catch\` (PARSE with no fix: it failed inside the second body) prints ruling 14's
+// nested \`try\`s, a third nests once more; \`new Error("…")\` (UNBOUND) prints the error class and this call written with it
+const TAKE = (body) => ({ "main.rx": `error OutOfStock(name: string) => \`\${name} is out of stock\`
+error Missing(name: string) => name
+export default component App() {
+  source msg := ""
+  action take(id: number) {
+${body}
+  }
+  <button onClick={() => take(3)}>{msg}</button>
+}
+` });
 const PRINTED_G = [
+  ["h-c08-two-catch", "a `try` with a typed `catch` and a catch-all after it: the nested `try`s printed (c08)", TAKE(`    try {
+      if (id > 2) { throw OutOfStock("pens") }
+      msg := "ok"
+    } catch (e: OutOfStock) {
+      msg := e.message
+    } catch (e) {
+      msg := "failed: " + e.message
+    }`), ["PARSE"], /write `try \{ try` in place of `try` \(line 6\) and `\} catch` in place of `catch` \(line 11\)/],
+  ["h-c08-three-catch", "…three `catch`es: nested once per extra `catch`, round after round", TAKE(`    try {
+      if (id > 2) { throw OutOfStock("pens") }
+      msg := "ok"
+    } catch (e: OutOfStock) {
+      msg := e.message
+    } catch (e: Missing) {
+      msg := "missing"
+    } catch (e) {
+      msg := "failed: " + e.message
+    }`), ["PARSE", "PARSE"], /nest two `try`s/],
+  ["h-c08-error", "`throw new Error(\"no item \" + str(id))`: the error class and the call written with it, its own message (c08)", TAKE(`    try {
+      if (id > 2) { throw new Error("no item " + str(id)) }
+      msg := "ok"
+    } catch (e) {
+      msg := e.message
+    }`), ["UNBOUND"], /write `Failed\("no item " \+ str\(id\)\)` in place of `new Error\("no item " \+ str\(id\)\)` \(line 7;/],
   ["g-c03-pattern", "a closure's parameter written as a pattern: PARSE prints the closure with one name (c03)", { ...LOADS, "main.rx": `import { useQuery, fetchPhotos } from "./api.js"
 export default component App() {
   q = useQuery({ queryKey: ["photos"], queryFn: ({ pageParam }) => fetchPhotos(pageParam) })
@@ -532,7 +598,7 @@ for (const [name, what, files, rounds, msg] of PRINTED_G) {
   let src = files["main.rx"], ok = true, dir;
   for (let i = 0; ok && i <= rounds.length; i++) {
     dir = stage(`${name}-${i}`, { ...files, "main.rx": src });
-    const r = both(path.join(dir, "main.rx")), cm = r.crate.diagnostics.map(d => d.message), rm = r.ref.diagnostics.map(d => d.code === "PARSE" ? d.message.replace(/^.*?: line \d+: /, "") : d.message);   // (the reference's PARSE names its file and line)
+    const r = both(withDrafts(path.join(dir, "main.rx"))), cm = r.crate.diagnostics.map(d => d.message), rm = r.ref.diagnostics.map(d => d.code === "PARSE" ? d.message.replace(/^.*?: line \d+: /, "") : d.message);   // (the reference's PARSE names its file and line)
     const same = JSON.stringify(cm) === JSON.stringify(rm) && JSON.stringify(r.crate.diagnostics.map(d => d.code)) === JSON.stringify(r.ref.diagnostics.map(d => d.code));   // (a PARSE is on line 0 in the reference)
     if (i === rounds.length) { ok = check(`${name}: ${what} — every printed edit pasted: accepted by both checkers`, same && !cm.length, `${said(r)} / ${saidRef(r)}\n${src}`); break; }
     ok = check(`${name}, round ${i + 1}: ${rounds[i]}, both checkers, the same messages`, same && r.crate.diagnostics.map(d => d.code).join() === rounds[i] && (i > 0 || msg.test(cm.join(" | "))), `${said(r)} / ${saidRef(r)} — ${cm.join(" | ").slice(0, 1500)}`);
@@ -555,9 +621,9 @@ export default component App() {
   <p>{q.data}</p>
 }
 ` };
-  const r = both(path.join(stage("g-c3-reads", files), "main.rx"));
+  const r = both(withDrafts(path.join(stage("g-c3-reads", files), "main.rx")));
   check("g-c3-reads: `import reads` of a module with no row, answered by a closure given to JavaScript (C3) — accepted by both checkers", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, `${said(r)} / ${saidRef(r)} — ${message(r).slice(0, 700)}`);
-  const kept = both(path.join(stage("g-c3-reads-kept", { ...files, "main.rx": files["main.rx"].replace("<p>{q.data}</p>", "<p>{q.data}{str(fetchPhotos(1))}</p>") }), "main.rx"));
+  const kept = both(withDrafts(path.join(stage("g-c3-reads-kept", { ...files, "main.rx": files["main.rx"].replace("<p>{q.data}</p>", "<p>{q.data}{str(fetchPhotos(1))}</p>") }), "main.rx")));
   check("g-c3-reads: …the same call where its answer is kept, in a view — still IO_IN_REACTIVE, by both", kept.agree && kept.crate.diagnostics.map(d => d.code).join() === "IO_IN_REACTIVE", `${said(kept)} / ${saidRef(kept)}`);
 }
 console.log(`\n${pass} passed, ${fail} failed`);

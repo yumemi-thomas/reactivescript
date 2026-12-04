@@ -5,6 +5,7 @@
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
 import { inPrelude, language, scalar, builtin } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
+import { readAfterChange } from "../src/holds.ts";
 import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "../src/ast.ts";
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
 export { madeComponent };
@@ -1108,7 +1109,7 @@ class Gen {
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${this.holdsRoot(s.e, env, !!ctx.dyn) ? `__rt.hold(${e(s.e)})` : e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${this.holdsRoot(s.e, env, !!ctx.dyn) || (this.mayHold(s.e, env, 0) && readAfterChange(ss.slice(i + 1), s.name)) ? `__rt.hold(${e(s.e)})` : e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;

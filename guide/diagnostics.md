@@ -3437,50 +3437,17 @@ A host declaration (`host.d.rx`, MO-14) is asked for too, though no module impor
 it imports from JavaScript are rows `rx-verify --record host.d.rx` records, against the scene its probe gives.
 
 
-### ALIASED_STATE
-
-Advice, not an error. A source's list or record (or a path of one) is written by itself into a list or a record another
-source holds — written whole, or answered by an updater (`history := h => [...h, items]`) — and a path below it is
-written too. The two sources then hold one object: the path write changes what the second holds as well, so an undo
-stack that puts the old list back puts back the changed one (spec/02 W-1a, 06 ST-2). A whole write of the list leaves
-the history as it was (re-check 15: the runtime moves a source whose root is held before its next root write); a
-source written another's list whole (`saved := items`) holds its items, so only a write below an item is advised there.
-That holds for a keyed list too (`source todos: T[] key id`, re-check 16): a whole write changes a row that nothing else
-keeps where it is, and a row a history keeps is left as it was — the list takes the written row, a new row whose
-region is made again. So an input in such a row loses its focus where each keystroke both pushes the list to a history
-and writes the list whole (`past := p => [...p, todos]; todos := todos.map(…)` in `onInput`): keep copies in the
-history there, `past := p => [...p, todos.map((t) => ({ ...t }))]` — nothing is held, and the edited row stays the
-same row — or push the history once the edit is done (`onChange`). A list kept through an action's argument (`action
-keep(list: T[]) { past := p => [...p, list] }`, called `keep(items)`) is advised at the parameter, with the copy to keep
-there (`[...list]`).
-
-```rx advice
-export default component App() {
-  source items := ["a", "b"]
-  source history: string[][] := []
-  <button onClick={() => { history := [...history, items]; items[0] := "X" }}>{items.join(",")} {history.length}</button>
-}
-```
-
-Keep a copy where you keep it; where a row's field is written, copy each row too (`items.map((r) => ({ ...r }))`):
-
-```rx after
-export default component App() {
-  source items := ["a", "b"]
-  source history: string[][] := []
-  <button onClick={() => { history := [...history, [...items]]; items[0] := "X" }}>{items.join(",")} {history.length}</button>
-}
-```
-
 ### KEPT_ROW
 
 Advice, not an error. A source is written a row of a keyed source by itself (`selected := t`), and the keyed source is
-written whole somewhere (`todos := todos.map(…)`): the row it keeps is the row as it was when it was written (spec/02
-W-1a, 06 ST-4a) — a row that whole write changes is a new row — so a selection, a detail panel or `selected == t` no
-longer follows the edit. Where the source is to follow the row, keep its key and find the row: the advice prints the
+written somewhere — whole (`todos := todos.map(…)`) or along a path (`todos[i].text := …`): the row it keeps is the row
+as it was when it was written (spec/02 W-1a, 06 ST-2a, ST-4a) — a row that write changes is a new row — so a selection,
+a detail panel or `selected == t` no longer follows the edit. A row picked from an equation over the list (`for t in
+shown`, `shown = todos.filter(…)`) is the list's row. Where the source is to follow the row, keep its key and find the row: the advice prints the
 two declarations in place of the source's, and each write's key in place of the write (`selectedId := t.id`,
-`selectedId := null`). Advised only where that edit pastes whole: the source is declared with a type and `null` (or
-`undefined`), and every write of it is a row of that one keyed source or that literal. Where the row is kept on purpose
+`selectedId := null`; for a `T | undefined` source, `undefined`). Advised only where that edit pastes whole: the source
+is declared with a type and `null` (or `undefined`), and every write of it is a row of that one keyed source or that
+literal. Where the row is kept on purpose
 — a last value to put back, read where the list is written again — nothing is advised.
 
 ```rx advice

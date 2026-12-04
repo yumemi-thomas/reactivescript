@@ -3490,3 +3490,115 @@ Tree: this round's commit (df057d35 + round G), Solid `solid-js 2.0.4 (next @ ca
 | r17's 8 apps (Vite, the review's final sources) | rx-tsc clean on all 8 (`KEPT_ROW` advised on c02); frames the review's in `vite`, `vite build` + preview and c08's start mode, but c02's "Now playing" (stale, as advised) — with `KEPT_ROW`'s edit pasted, rx-tsc clean and the review's frames in both builds; c01's and c06's development console without IMMUTABLE_UPDATE_IN_STORE (it was ×2 and ×4); c03 with `import reads { fetchPhotos }` accepted |
 | per-keystroke history (k10) | as written the input loses its focus; with a history of copies it keeps it, both builds |
 | `bench/size.mjs --check` | counter 970 over its twin (unchanged); rows +107 gzip, guess +159, lend +111: margins 16,128 and 3,328, recorded with the reason |
+
+## Re-check 18's findings: kept values closed as a class, by one rule and a sequence fuzzer (round H, 2026-12-04)
+
+Re-check 18 (`rx-review-final.noindex/RECHECK-18.md`, at 7b2a6068) failed C1 on F1 (a list restored from a kept list,
+then written along a path, changed the kept list in both builds; a cancel form's second Cancel put back nothing in a
+development build) and C2 with B2 = 2 of 8 (c03, c08); F2–F5 and C6 were not gating. Kept keyed rows had failed three
+re-checks in a row (r16 keyed undo, r17 a row held alone or in a record, r18 restore then path write), each round
+marking one more case "held"; the interpreter was right each time, the compiled runtimes not. This round closes the
+class, by the user's brief: a fuzzer of sequences first, then one rule.
+
+### Decided, and why
+
+- **The fuzzer, before any fix** (`ref/sequences.ts`; CI steps `sequences` and `sequences-browser`). Sequences of 3–8
+  operations drawn at random (a fixed seed, plus 20 per shape from a printed seed of the clock; `--long` for more, with
+  shrinking) on a keyed list, a plain one and a keyed list of rows that hold a keyed list (58 operations, 63 for the nested shape): every keep
+  (`xs.map((r) => ({ ...r }))` as ALIASED_STATE printed it, `[...xs]`, the list itself, through an action's argument,
+  into `T[] | null`, a row into `T | null`, `T | undefined`, a record, a record source's field, another keyed list,
+  from a filtered equation, an undo history and its redo, a local kept across a write, a row saved in a local before
+  its edit), every write (whole by `map`, `filter`, new rows, the same rows, `toReversed`, an updater; along a path,
+  a function of the path's value, a row replaced at its index, a list inside a row, through a kept row as ST-1 prints
+  it) and every restore (`xs := snap`, `if (bk != null) { xs := bk }`, `xs := bk ?? xs`, a row put back, unarchive,
+  undo, redo). Each operation is an action of the generated program, so the emitter under test compiles it (the crate's
+  as ref's). *The expected frames are no runner's:* a model in which every write into a source places a deep copy (W-1a
+  read plainly), reads in a handler see the state as it began (H-10), writes apply in order (W-6). The interpreter and
+  each compiled runner (ref and crate, production and development) must show them; the Chromium tier runs one program
+  per shape with every operation a button, each sequence replayed on a fresh page, both builds, nothing in the console.
+  *Fail-before on 7b2a6068* (seed 7, 1,200 sequences): against the interpreter, every compiled runner failed 55 (r18's
+  class: shrunk to two steps, `keepList(xs); xs[1].n := 8`, `bk := xs; xs[0] := { …, n: 30 }`); against the model the
+  interpreter failed 270 and every compiled runner 292 (shrunk: `selRow0, pathN0`, `snapSpread, pathN0`,
+  `archRow0, pathFn0`, …); seed 1 (180): 11 and 50. Positive controls: with the path write's copy taken out the
+  Chromium tier fails 54 of 183.
+- **One rule, by construction: a write never changes in place a record or a list that is held elsewhere** (06 ST-2a, *A
+  path write*). Round F applied it to a keyed whole write (`apart`), round G to a signal-held source's writes; a path
+  write still changed the shared object, which ST-2 said was the language ("a path write reaches every holder"). That
+  sentence was the class: a restore from a kept copy shares the copy's rows with the list (Solid gives one object one
+  proxy in every store), and the next path write changed the copy; the interpreter kept the copy only because its
+  reconcile happens to copy fields into the list's own rows. *Taken:* `pathWrite` (`ref/compile/leaves.ts`, every
+  runtime's) copies the first held container on the path in its place, and each below it, and makes the write in the
+  copy; a held root moves to a fresh store first (`storeOf`, both browser runtimes), and every container on the path is
+  then copied. The copy's children are held (both places reach them). The interpreter's path write is the same, by its
+  `keptElsewhere` marks. So the language changed, deliberately: a kept value no longer follows a later path write of
+  the source it came from (S-region-3 instant 6 `A:0A:0` → `a:0a:0`; S-alias-1 instants 7–10; both recorded under DV-34
+  for the hand-written Solid program, which shares). *Not taken:* a copy at every keep — `selected == t` (identity)
+  would be false the moment a row is selected, and a list would be copied at every `let`; copy-on-write keeps identity
+  until a write makes the two differ, as round F's whole write did. *What it costs:* a held row written along a path is
+  a new row (its region made again), as round F's held row written whole was; the per-keystroke history's focus note
+  moves to the known limits with its way through.
+- **Locals: held where they are read after a change** (`ref/src/holds.ts`, `compiler/src/holds.rs`, both emitters'
+  `let`, the interpreter's `keepLocal`). `let old = xs[0]; xs[0].n := 9; snap := [old]` (the undo of one row) kept the
+  edited row in every runner: the local named the row, which the write changed. A `let` whose value may hold the state
+  and that is read after a later statement writes, awaits or calls an action (or by one statement that does both) is
+  held (`__rt.hold`), as a local naming a whole source was since round E. Not every `let`: `let t = xs.find(…); xs :=
+  xs.map(…)` reads `t` before any change, and holding it would make the edited row a new row every time.
+- **Two defects the fuzzer found on the way, both fixed:** `holdAll` stopped at a record already marked, as if what it
+  holds were marked too, but a local's or an argument's mark covers its root only (`heldWhole`); and the interpreter's
+  method call on a list (`subs.map(…)`) tracked only the method's name, so a keyed write that shrank a list inside a row
+  in place was not shown (pre-existing on 7b2a6068, the interpreter alone).
+- **F1b, development ≠ production: closed by the rule, and the first batch no longer made where nothing splits.** In a
+  development build `keyedPut` asks whether a write splits writing nothing (`apart(…, "dry")`) and otherwise writes as
+  production does, in one batch.
+- **F5, IMMUTABLE_UPDATE_IN_STORE on an undo of copies: what a keyed write reconciles is the list's own or plain data**
+  (`detach`). Solid's `reconcile` given a history's rows put them in place of the list's own rows of the same key;
+  copied as plain data first they are reconciled a field at a time. Measured on r18's c01 under `vite`: 3×
+  IMMUTABLE_UPDATE_IN_STORE and UNSTABLE_LIST_IDENTITY before, nothing after, frames the same.
+- **F2, ALIASED_STATE: retired, nothing to advise.** Its message said a path write changes what the other source holds;
+  that is no longer so (h02b, h03, m03, m04, h17 keep their values in both builds). Both checkers' rule, its guide
+  entry and its tests are gone; told.mjs and aliasing.mjs hold the former cases accepted, silent, and right.
+- **F3, F4, KEPT_ROW.** A row picked through an equation over the keyed source was already its row; what hid c02 was the
+  put-back test, which took any handler that reads the kept source and writes the list (Close reads `selected.id`) for
+  a put-back — now a put-back is a whole write whose value comes in part from the keeping source (`origins`). A path
+  write of the list now counts as a whole one does (h03). The printed edit keeps the source's own empty value (`|
+  undefined := undefined`, `?? undefined`). `compiler/test/aliasing.mjs`: each advised alike, pasted, accepted, rx-tsc
+  clean, following the row in both builds.
+- **c03 (B2): CONTEXT_NOT_FOUND prints the provider's row.** Where the missing context is declared by a package and a
+  component the program imports from that same declaration renders the `use` (`<QueryClientProvider>` above a
+  wrapper's `useQuery`), the message prints `extend component QueryClientProvider provides(queryClient)` and its file,
+  `rx-types/@tanstack/solid-query.d.rx` — read off the declaration file and the program, nothing of one package.
+- **c08 (B2): a second `catch` and `new Error`.** Ruling 14 stands (one `catch` per `try`): both parsers stop at the
+  second `catch` and print the nested `try`s as two line-placed edits that paste round after round (three catches nest
+  twice). *Not taken:* accepting several clauses — a desugaring to nested `try`s would let the catch-all take a failure
+  thrown in the first clause's body, which JavaScript's own multi-clause languages do not. UNBOUND `Error` prints
+  `Failed(<its own arguments>)` in place of the call, with its line, and the declaration where `Failed` is not declared.
+- **C6.** `npm-ref` installs ref/ and every step that runs ref/ waits for it; told, loops and words-dev draft the
+  packages their programs import before they check them (`withDrafts`, the harness's `generate`: what rx-tsc does) and
+  also run after `generated`, as asked — ordering alone was not enough, `generated` leaves no drafts behind; `t-vite-hot`
+  clicks once the runtime has said the hot update was applied, not after a fixed 800 ms.
+
+### Measured
+
+Tree: this round's commits on 7b2a6068, Solid `solid-js 2.0.4 (next @ caba92a)`; before-numbers on a worktree of
+7b2a6068 itself (`rx-round-h.noindex/before`), r18's installs and probes copied (`rx-round-h.noindex/r18`), this tree's
+packed packages in them.
+
+| what | result |
+| --- | --- |
+| `ref/sequences.ts`, seed 7, 1,200 sequences | 7b2a6068: interpreter 930, ref and crate (production, development) 908 each, of the model's frames; against the interpreter, each compiled runner 1,145. This tree: 1,200 in all five |
+| …seed 1, 180 (the CI's fixed part) | 7b2a6068: interpreter 136, each compiled runner 130 (169 against the interpreter). This tree: 180 in all five |
+| …`--long`, a clock seed (368436790), 1,200 | 1,200 in all five (113 s) |
+| `compiler/test/sequences.mjs` (Chromium, 150 per shape + 50 from a clock seed) | 1,200 of 1,200 sequence runs, both builds, nothing in the console; with 7b2a6068's runtime 661 of 903 (41, 41, 39 of 150 per shape fail, the same in both builds); with the path write's copy taken out, 54 of 183 fail (the positive control) |
+| scenarios | interpreter 303; compiled 303/303 in ref and crate, production and development; S-region-3 (instant 6) and S-alias-1 (7–10) changed, the oracle's frames recorded under DV-34; `ref/aliasing.ts` 175/175 |
+| `ref/crate.ts`, all eight modes | 1,905 / 13,335 (`--text`) programs agree; 922 projected, 894 lowered alike |
+| `ref/census.ts`, 7b2a6068 → this tree (1,905 programs) | newly refused 0, newly accepted 0, other changes 0 (no program of the census was advised either way) |
+| r18's 51 probes, rxc + ref + rx-tsc | 46 the same; KEPT_ROW now on h03 (a path write) and h21 (a filtered equation); ALIASED_STATE gone from h14, h16, m03; no error added or removed |
+| r18's probes in Chromium, both builds, against r18's runs | the 17 that differ differ as meant: h02b, h03, h05, h17, m03, m04 keep the holder's value; h14, h15, h18, h19, h20 restore; h16, h16b, h16c's Cancel puts the backup back in both builds; development = production on all 53 (but the console's development-only lines) |
+| r18's 8 apps (Vite: dev, `vite build` + preview, c08 start mode) | rx-tsc clean on all 8 (KEPT_ROW on c02); frames as r18's in every mode; c01's development console empty (3× IMMUTABLE_UPDATE_IN_STORE and UNSTABLE_LIST_IDENTITY before: F5); c06's hold timing 303 → 302 ms. c02 with KEPT_ROW's edit pasted: accepted, rx-tsc clean, the panel follows Close and Save, both builds alike. c08 v1 → nested `try` → `Failed(…)` → `server reads` pasted: accepted by both checkers. c03 v2 → the printed `provides` row: the message, as told.mjs holds |
+| r14–r17's C1 probes (30, 24, 43, 54 accepted), both builds, against r18's runs | 30, 23, 40, 51 the same; the others the intended change (p45, q06, q07, k02, k08, s01: the holder keeps its value) and q45's timer count (noted by r18) |
+| r7–r11's 49 apps (r16's extra packages installed, drafts primed), both builds | 46 the same; d08's pixel counts, e06's debounce timing, f01 a blank line |
+| `compiler/test/aliasing.mjs` | 86 passed, both builds (round H's KEPT_ROW cases: F3, F4, a path write) |
+| `compiler/test/told.mjs` | 102 passed on an empty draft folder (`h-` cases: c03's row, two and three `catch`es, `new Error`); loops 76, words-dev 116 likewise |
+| `bench/size.mjs --check` | counter 970 over its twin (unchanged); rows 25,654 gzip (+323 over 7b2a6068), guess 32,989 (+300: 16,217 over its twin), lend 24,312 (+314: 3,441 over): the CI's first run failed on these records, re-recorded (`--write`) with the guess and lend margins raised to 16,384 and 3,584 and the reason stated beside them (`pathWrite`, `heldWhole`, `detach`, the dry split) |
+| `scripts/ci`, uncached, in a fresh worktree of this branch (`RX_CORES=14`, the plugin fork), run 1 at 4d817e90 | 79 passed, 1 failed: `bench` (the four size records above, before they were re-recorded at 928d7497); `sequences`, `sequences-browser`, `told`, `loops`, `words-dev`, `t-vite-hot`, `srcmap`, `structure` passed (2,125 s) |
+| `scripts/ci`, uncached, a fresh worktree, run 2 at 928d7497 | 79 passed, 1 failed: `bench`, on `latest`'s frame 3 showing the older answer under the full run's load (the flake round F recorded; right in run 1); `scripts/ci --only bench` alone: 9 of 9 passed (2,478 s) |

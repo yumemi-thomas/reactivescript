@@ -662,7 +662,9 @@ function storeOf(name: string, init: unknown, key: string | undefined): [Acc, Wr
     set: rootSet(() => store, set as never,
       v => { oneKeyEach(name, key, v); if (key !== undefined) keyedPut(f => setStore(f as any), key)(v); else plainPut(g => setStore(g as any))(v); },
       f => { if (key !== undefined) keyedUpdate(g => setStore(g as any), key, DEV ? r => oneKeyEach(name, key, r) : undefined)(f); else plainUpdate(g => setStore(g as any))(f); }, move, key !== undefined),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (leaves.ts)
-    path: pathWrite(f => setStore(f as any)),
+    // W-1a (round H, re-check 18's F1): a path write moves a held root as a root write does, and copies along the path what
+    // the holder still holds (leaves.ts `pathWrite`)
+    path: (keys, v) => { const was = held.has(store as object); if (was) move(); pathWrite(f => setStore(f as any), was)(keys, v); if (was) (set as (v: unknown) => void)(store); },
     guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
   };
   return [get, w];

@@ -32,8 +32,13 @@ current state.
   runtime), with `KEPT_ROW` advising the key to keep where a selection should follow. A guessed source kept in a history
   is kept by its value. `ref/aliasing.ts`: 105 generated
   shapes, every compiled runner the interpreter's frames, and 54 of them held to frames computed with every keep a
-  copy. A path write still reaches every holder, as ST-2 says, and `ALIASED_STATE` advises it (through an action's
-  argument too).
+  copy. Since round H (re-check 18) a path write does not reach another holder either — one rule for every write, a
+  record or a list held elsewhere is never changed in place (the first held container on the path is copied) — so a
+  kept value is a value whatever writes the source next; `ALIASED_STATE`, which advised a copy, is retired.
+  `ref/sequences.ts` draws sequences of 3–8 keeps, writes and restores (keyed, plain, nested keyed lists) against a
+  model where every write into a source is a deep copy: the interpreter and the four compiled runners 1,200 of 1,200
+  (seed 7), and Chromium in both builds (`compiler/test/sequences.mjs`); on 7b2a6068 the compiled runners failed 292
+  of those 1,200 (55 against the interpreter).
 - *The platform* (10 SV-7f, 12 SF-5d): `@reactivescript/std/platform` gives `window`, `document`, `fetch`, `URL`,
   `Map`, … by their own names; UNBOUND prints the import. rx-remaining's 30 everyday handler lines: 19 UNBOUND → 0, all
   30 accepted with the printed import. The browser's own objects are `client` values, read in handlers, actions and
@@ -80,7 +85,8 @@ and every other item is a known limit.
   against 594 / 529 / 533 ms for the round before.
 
 **Known limits** (each with what the user sees, the way through, and why it is kept):
-K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
+Round H's (a held row written along a path is a new row; C-3's linked places conservative; the sequence fuzzer's
+reach): the same file, section *Round H*. K-2, M-2, M-3, M-4, K-3, S-1, and round L's open items L-A1, L-A2, L-B, L-C:
 [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md), section *Round L / re-check 11*.
 The limits kept from earlier rounds (3, 8, DEV-8f, R1–R13) are in the same file; R1 was closed for `@solidjs/router` and `@tanstack/solid-query` on 2026-12-01 by shared declarations, and is open again
 since round D2 (2026-12-02) for an app that writes no words: no library's declaration is shipped (one of their words

@@ -6,6 +6,10 @@ import type { Shape as ContentShape } from "./content.ts";
 import { contentShapeOf } from "./signature.ts";
 
 /** A parse error; `code` names the habit it looks like when `hint` recognises one (guide/diagnostics.md), else `PARSE`. */
+/** 07 ruling 14: one \`catch\` per \`try\` — two kinds of failure handled apart nest two (round H, re-check 18's c08: a second
+ *  \`catch\` failed inside its own body, \`expected '}'\`, with no fix). The edits paste round after round: a third \`catch\`
+ *  nests once more. The crate's \`second_catch\`. */
+export const secondCatch = (tryLine: number, line: number) => `a \`try\` takes one \`catch\` (07 ruling 14: a typed \`catch (e: A)\` rethrows every other failure) — to handle two kinds apart, nest two \`try\`s: write \`try { try\` in place of \`try\` (line ${tryLine}) and \`} catch\` in place of \`catch\` (line ${line}); the inner \`catch\` takes its kind, the outer one the rest`;
 export class ParseError extends Error { code = "PARSE"; at?: number; }   // at: where the parse stopped
 /** `n`, spanned from `start` to where the cursor is (the crate's `ex`, `st`): its place in the text (`SPANS`). */
 function ex<T extends object>(start: number, n: T, c: { i: number }): T { SPANS.set(n, [start, c.i]); return n; }
@@ -1551,11 +1555,14 @@ function parseStmt0(c: Cursor): Stmt {
       c.pendingStmts.push(...out.slice(1)); return out[0];
     }
     const name = c.bound("let name"); const type = optType(c); c.ws(); c.expect("="); c.ws(); return { k: "let", name, e: parseExpr(c), type }; }
+  const tryLine = c.line;
   if (c.keyword("try")) {                                              // AC-7
     c.ws(); const body = parseBlock(c); c.ws();
     let catchName: string | undefined, handler: Stmt[] | undefined, fin: Stmt[] | undefined;
     let catchClasses: string[] | undefined;
     if (c.keyword("catch")) { c.ws(); if (c.eat("(")) { c.ws(); catchName = c.bound("catch name"); c.ws(false); if (c.eat(":")) catchClasses = parseClasses(c); c.ws(); c.expect(")"); } c.ws(); handler = parseBlock(c); c.ws(); }
+    // (round H, re-check 18's c08: a second \`catch\` read on as the body went on, and failed inside it with no fix)
+    if (handler && /^catch(?![\w$])/.test(c.src.slice(c.i))) c.fail(secondCatch(tryLine, c.line));
     if (c.keyword("finally")) { c.ws(); fin = parseBlock(c); }
     if (!handler && !fin) c.fail("catch or finally");
     return { k: "try", body, catchName, catchClasses, handler, fin };

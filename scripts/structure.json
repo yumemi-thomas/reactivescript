@@ -37,6 +37,7 @@
     "emit.rs": 3713,
     "extends.rs": 93,
     "hints.rs": 303,
+    "holds.rs": 33,
     "infer.rs": 1229,
     "js.rs": 210,
     "json.rs": 830,

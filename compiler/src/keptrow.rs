@@ -68,11 +68,15 @@ impl<'a> Checker<'a> {
                 rows.push((e, line));
             }
             let Some(k) = k.filter(|_| ok && !rows.is_empty()) else { continue };
-            let Some(whole) = self.src_writes.get(&k).and_then(|ws| ws.iter().find(|w| w.0.is_empty())).map(|w| w.3) else { continue };
-            // (a row kept to be put back — read where the keyed source is written, `todos := todos.map((x) => x.id == last.id
-            // ? last : x)` or through a local — is a copy on purpose)
-            let (ti, ki) = (self.model.id_of(t), self.model.id_of(k));
-            if self.model.computations.iter().any(|c| c.reads.iter().any(|r| Some(r.sym) == ti && r.mode == crate::model::ReadMode::Snapshot) && c.writes.iter().any(|w| Some(w.sym) == ki)) {
+            // (round H: a path write of the keyed source leaves a kept row as it was too — `todos[i].text := …` makes the row a
+            // new one where something else holds it — so the first write of either kind is the one named)
+            let Some((whole, how)) = self.src_writes.get(&k).and_then(|ws| ws.iter().min_by_key(|w| w.3)).map(|w| (w.3, if w.0.is_empty() { "whole" } else { "along a path" })) else { continue };
+            // (a row kept to be put back — what a whole write of the keyed source is given holds it, `todos := todos.map((x) =>
+            // x.id == last.id ? last : x)` or through a local — is a copy on purpose. Round H, re-check 18's F3: a write that
+            // reads only its key, `let id = selected.id; todos := todos.map(…)`, puts nothing back — it was taken for one,
+            // and c02's detail panel went stale with no advice)
+            let put_back = self.src_writes.get(&k).is_some_and(|ws| ws.iter().filter(|w| w.0.is_empty()).any(|w| self.origins(w.1, w.2, None, 0, true).iter().any(|o| matches!(o.root, Root::Sym(r) if r == t))));
+            if put_back {
                 continue;
             }
             let name = self.syms[t].name.clone();
@@ -118,9 +122,13 @@ impl<'a> Checker<'a> {
             }
             let Some(first) = written(rows[0].0) else { continue };
             let (kn, dl) = (self.syms[k].name.clone(), self.syms[t].line);
+            // (round H, re-check 18's F4: the source's own empty value — `undefined` where it begins so — and the empties its
+            // type names: `?? null` in a `T | undefined` source's place made its reader's `cur == undefined` false, and TS18047)
+            let empty = self.src_of(init);
+            let empties = { let e: Vec<&str> = ty.split('|').map(str::trim).filter(|x| *x == "null" || *x == "undefined").collect(); if e.is_empty() { empty.clone() } else { e.join(" | ") } };
             self.set_line(rows[0].1);
             self.at = rows[0].0.span;
-            self.advise("KEPT_ROW", "ST-4a", format!("`{first}` keeps the row of {kn} as it is when it is written (02 W-1a, 06 ST-4a): {kn} is written whole (line {whole}), and a row that write changes is a new row — {name} keeps the old one, so what shows {name} does not follow the edit, and `{name} == …` is false of the changed row. Where {name} is to follow the row, keep its key: write `source {id}: {}[\"{key}\"] | null := null` and `{name} = {kn}.find(({x}) => {x}.{key} == {id}) ?? null` in place of `{decl}` (line {dl}), and {}. Where {name} is a copy on purpose (a last value to put back), nothing is to change", non_null[0], edits.join(", ")));
+            self.advise("KEPT_ROW", "ST-4a", format!("`{first}` keeps the row of {kn} as it is when it is written (02 W-1a, 06 ST-4a): {kn} is written {how} (line {whole}), and a row that write changes is a new row — {name} keeps the old one, so what shows {name} does not follow the edit, and `{name} == …` is false of the changed row. Where {name} is to follow the row, keep its key: write `source {id}: {}[\"{key}\"] | {empties} := {empty}` and `{name} = {kn}.find(({x}) => {x}.{key} == {id}) ?? {empty}` in place of `{decl}` (line {dl}), and {}. Where {name} is a copy on purpose (a last value to put back), nothing is to change", non_null[0], edits.join(", ")));
         }
     }
 }

@@ -1,5 +1,6 @@
 // Reference runtime: spec/02-core §4 (instants), 03 (regions), 04 (rows), 05 (holds: two versions of state).
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
+import { readAfterChange } from "./holds.ts";
 import { inPrelude, language, builtin } from "./names.ts";
 import { classMap } from "./style.ts";
 import { isRegexLit } from "./parse.ts";
@@ -213,9 +214,11 @@ export class Runtime {
   }
   /** A local that may hold a source's whole value (the emitters' `holdsRoot`, `__rt.hold`): the source itself, or an item
    *  or a field of a list or a record written out. */
-  private keepLocal(e: Expr, v: unknown, region: Region, env: Map<string, unknown>) {
+  private keepLocal(e: Expr, v: unknown, region: Region, env: Map<string, unknown>, after = false) {
     const root = (x: Expr): boolean => x.k === "id" ? !env.has(x.name) && region.lookup(x.name) instanceof Node : x.k === "peek" || x.k === "latest" ? root(x.e) : x.k === "if" ? root(x.t) || root(x.f) : x.k === "bin" ? (x.op === "??" || x.op === "||" || x.op === "&&") && (root(x.l) || root(x.r)) : x.k === "arr" ? x.items.some(i => i.k !== "spread" && root(i)) : x.k === "rec" ? x.fields.some(fl => "v" in fl && root(fl.v)) : false;
-    if (!isObj(v) || !isPlain(v) || !root(e)) return;
+    // (round H, re-check 18's F1: `after`, a local read after its body may have changed the state — `readAfterChange`,
+    // the emitters' `__rt.hold` of it — holds what it names of the state, a row as a whole source)
+    if (!isObj(v) || !isPlain(v) || (!after && !root(e))) return;
     if (this.inState.has(v)) this.keptElsewhere.add(v); else for (const y of Object.values(v)) if (isObj(y) && this.inState.has(y)) this.keptElsewhere.add(y);
   }
   private probing = 0;                                  // inside `latest`: reads σ′, never served
@@ -422,9 +425,21 @@ export class Runtime {
         if (isObj(w.value)) this.inState.add(w.value);
         w.node.value = w.value; w.node.changed = true; w.node.changedSinceCommit = true; w.node.evaluated = true; w.node.heldBy = this.instant; w.node.heldKeys.set("", this.instant); this.notify(w.node, "");
       } else {
+        // W-1a (round H, re-check 18's F1): a path write changes no record or list that is kept elsewhere, as a keyed write
+        // does not (\`keptApart\`): the first one on the path so kept — the root itself, where a local or another source
+        // holds it — is copied in its place, and so is each below it on the path; the write is made in the copy, and what
+        // kept the old one keeps it as it was. The runtimes' \`pathWrite\` (ref/compile/leaves.ts).
+        // (a copy holds what the old one holds: both reach it now, so it is kept too)
+        const fresh = (x: object): Record<string, unknown> => { this.keepAll(x, true); const c = (Array.isArray(x) ? [...x] : { ...x }) as Record<string, unknown>; this.inState.add(c); return c; };
+        let copying = isObj(w.node.value) && isPlain(w.node.value) && this.keptElsewhere.has(w.node.value);
+        if (copying) { w.node.value = fresh(w.node.value as object); this.notify(w.node, ""); }
         let o = w.node.value as Record<string, unknown>;
         const keys = w.path.map(String); const last = keys.pop()!;
-        for (const k of keys) { if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); } o = o[k] as Record<string, unknown>; }
+        for (const k of keys) {
+          if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); }
+          else if (isPlain(o[k]) && (copying || this.keptElsewhere.has(o[k] as object))) { copying = true; o[k] = fresh(o[k] as object); this.notify(o, k); }
+          o = o[k] as Record<string, unknown>;
+        }
         const d = new Set<Path>(); diffPaths(o[last], w.value, "", d);
         if (d.size === 0) continue;
         this.keepWritten(w.value, null);
@@ -1191,7 +1206,7 @@ export class Runtime {
         const lang = e.f.k === "id" ? language(e.f.name, env?.has(e.f.name) || region.lookup(e.f.name)) : undefined;
         if (lang === "until") return this.until(e.args[0], region, env);   // AC-6
         if (lang === "onSettled" || lang === "onFlush") return this.hook(lang, e.args[0], region, env);   // EF-7, EF-8
-        if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; if (self == null && !e.f.opt) throw new TypeError(`Cannot read properties of ${self} (reading '${e.f.p}')`); f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
+        if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; if (self == null && !e.f.opt) throw new TypeError(`Cannot read properties of ${self} (reading '${e.f.p}')`); f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) { this.track(self, e.f.p); if (Array.isArray(self)) { this.track(self, "length"); for (let i = 0; i < self.length; i++) this.track(self, String(i)); } } }   // a method call: `xs.map(f)`, TS verbatim — of a list, a read of all of it (round H: a keyed write reconciles a list inside a row in place, by index and length — its \`map\` was not told)
         else if (e.f.k === "index") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; const k = this.ev(e.f.i, region, env); if (isAbsent(k)) return k; f = self == null ? undefined : (self as any)[k as PropertyKey]; if (isObj(self) && typeof k === "string") this.track(self, k); }   // a method read by a computed key keeps its receiver: `o["toString"]()`
         else f = this.ev(e.f, region, env);
         const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
@@ -1406,7 +1421,7 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") { const v = this.ev(s.e, region, env); this.keepLocal(s.e, v, region, env); env.set(s.name, new Cell(v)); }
+            if (s.k === "let") { const v = this.ev(s.e, region, env); this.keepLocal(s.e, v, region, env, readAfterChange(f.stmts.slice(f.i), s.name)); env.set(s.name, new Cell(v)); }
             else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }

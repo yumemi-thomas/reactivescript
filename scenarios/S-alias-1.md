@@ -7,9 +7,9 @@ the list changed every entry, and an undo put back nothing (the guide's undo, in
 compiled form (bisected to c85e3c6f, 2026-10-27). A source is one store for its life, and a root write changes that
 store in place; now a store whose root is held elsewhere — in what another source is written, in a local (instant 3,
 the rollback of instant 9), in an action's argument — moves to a fresh store before its next root write, so what held
-the old root keeps it. A path write is not a root write: it changes the object every holder shares (ST-2, S-region-3
-instant 6), and the history that keeps `pos` sees `pos.x := …` (instant 7) — ALIASED_STATE's advice, with the copy to
-keep. Instant 10 is DV-33: Solid's root write handed another store took that store's object as it was made.
+the old root keeps it. A path write changes no object another place holds either (revised 2026-12-04, round H,
+re-check 18's F1: it did, and the history that keeps `pos` saw `pos.x := …` at instant 7, `1` and then `1,1`, with
+ALIASED_STATE advising a copy): `pos` takes a new record in its place, and the history keeps the one it was given. Instant 10 is DV-33: Solid's root write handed another store took that store's object as it was made.
 
 ## Program
 
@@ -35,10 +35,10 @@ export default component App() {
 | 4 | handler `let prev = past[past.length - 1]; past := p => p.slice(0, -1); items := prev` | `1,2,3 ; 1 / 1,2 ; 0 ;` | — |
 | 5 | handler `items[0] := 9` | `9,2,3 ; 1 / 1,2 ; 0 ;` | — |
 | 6 | handler `items := past[0]; items[0] := 7` | `7 ; 1 / 1,2 ; 0 ;` | — |
-| 7 | handler `trail := t => [...t, pos]; pos.x := pos.x + 1` | `7 ; 1 / 1,2 ; 1 ; 1` | — |
-| 8 | handler `trail := t => [...t, pos]; pos := { x: 5 }` | `7 ; 1 / 1,2 ; 5 ; 1,1` | — |
-| 9 | handler `let before = items; items := [...items, 8]; items := before` | `7 ; 1 / 1,2 ; 5 ; 1,1` | — |
-| 10 | handler `items := past[1]` | `1,2 ; 1 / 1,2 ; 5 ; 1,1` | — |
+| 7 | handler `trail := t => [...t, pos]; pos.x := pos.x + 1` | `7 ; 1 / 1,2 ; 1 ; 0` | — |
+| 8 | handler `trail := t => [...t, pos]; pos := { x: 5 }` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
+| 9 | handler `let before = items; items := [...items, 8]; items := before` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
+| 10 | handler `items := past[1]` | `1,2 ; 1 / 1,2 ; 5 ; 0,1` | — |
 
 ## Divergences (DV-34)
 

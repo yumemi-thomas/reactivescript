@@ -10,7 +10,8 @@
 // but the frames it was held to were the interpreter's, and the interpreter's keyed write changed the kept row in place as
 // the store's did — every runner agreed, and all were wrong against W-1a. So what W-1a says is now held apart from any
 // runner (`model`): where the list is only ever written whole or by an updater, a kept value is a value — the frames
-// are computed here with every keep a deep copy, and the interpreter's must be those. A path write shares (ST-2), so its
+// are computed here with every keep a deep copy, and the interpreter's must be those. A path write shared (ST-2, until round
+// H: since then it copies what another place holds, and ref/sequences.ts holds every kind of write to that model), so its
 // frames stay the interpreter's. The keyed shapes that F1 was are generated: a row edited by `map`, a keyed record.
 // Re-check 17's F1 (round G, 2026-12-04) was one this file did not generate: a row kept by itself (\`sr := X[0]\`) or inside a
 // record (\`tr := { row: X[0] }\`), in a source whose first value is \`null\` — a signal, whose writes the runtimes did not

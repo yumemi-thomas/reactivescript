@@ -1760,7 +1760,6 @@ class Checker {
     this.keptPeekCheck();
     this.litCheck();
     this.effectCycles();
-    this.aliasedState();
     this.keptRow();
     this.pendingNever(p.decls);
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
@@ -1792,6 +1791,25 @@ class Checker {
    *  the edit that keeps the key instead is printed whole and pastes: the source is declared with a type and \`null\` (or
    *  \`undefined\`), and every write of it is that row (a name or a path, not a call) or that literal. A copy on purpose (a
    *  last value to put back) is the same shape, so it is advice. The crate's \`kept_row\`. */
+  /** Round H (re-check 18's C2 c03): a context a package declares, used below a component the same declaration declares
+   *  whose row says nothing of what it provides — \`<QueryClientProvider client={client}>\` above \`useQuery(…)\`: the message
+   *  prints the row that says it, \`extend component QueryClientProvider provides(queryClient)\`, and the project's declaration
+   *  of the package it goes in (read over its draft, 09 MO-8y), not a host declaration's advice. The crate's
+   *  \`library_provider\`. Nothing of any one package: the declaration file the context's key names, and the components the
+   *  program imports from that file and renders around the component of the \`use\`. */
+  private libraryProvider(key: string, what: string): string | undefined {
+    const file = key.split("#")[0], ctx = keyName(key);
+    const chain = new Set([...what.matchAll(/\(in <([^>]+)>\)/g)].map(m => m[1]));
+    const imps = new Map<string, { name: string; from: string }>();
+    for (const d of this.program?.decls ?? []) if (d.k === "import" && !d.ns && d.declared === file) for (const n of d.names) imps.set(n.alias, { name: n.name, from: d.from });
+    if (!imps.size) return undefined;
+    const holds = (x: unknown): boolean => { if (!x || typeof x !== "object") return false; const o = x as { k?: string; tag?: string }; if (o.k === "el" && typeof o.tag === "string" && chain.has(o.tag)) return true; return Object.values(x).some(holds); };
+    let found: { name: string; from: string; alias: string } | undefined;
+    const walk = (x: unknown): void => { if (found || !x || typeof x !== "object") return; const o = x as { k?: string; tag?: string; children?: unknown }; if (o.k === "el" && typeof o.tag === "string" && imps.has(o.tag) && holds(o.children)) { found = { ...imps.get(o.tag)!, alias: o.tag }; return; } for (const v of Object.values(x)) walk(v); };
+    walk([this.program?.decls, this.program?.view]);
+    if (!found) return undefined;
+    return ` — <${found.alias}> is above it, a component of the same declaration whose row says nothing of what it provides: where it provides ${ctx}, say so in the project's declaration of ${found.from}, read over its draft (09 MO-8y) — \`extend component ${found.name} provides(${ctx})\` in rx-types/${found.from}.d.rx`;
+  }
   private keptRow() {
     const src = this.src; if (!src) return;
     for (const t of this.allSources) {
@@ -1811,10 +1829,14 @@ class Checker {
         k = r; rows.push(w);
       }
       if (!ok || !k || !rows.length) continue;
-      const whole = this.srcWrites.get(k)?.find(w => !w.path.length); if (!whole) continue;
-      // (a row kept to be put back — read where the keyed source is written, \`todos := todos.map((x) => x.id == last.id ? last : x)\`
-      // or through a local — is a copy on purpose)
-      { const ti = this.model.idOf(t), ki = this.model.idOf(k); if (this.model.computations.some(c => c.reads.some(r => r.sym === ti && r.mode === "snapshot") && c.writes.some(w => w.sym === ki))) continue; }
+      // (round H: a path write of the keyed source leaves a kept row as it was too — \`todos[i].text := …\` makes the row a new
+      // one where something else holds it — so the first write of either kind is the one named)
+      const whole = [...(this.srcWrites.get(k) ?? [])].sort((a, b) => a.line - b.line)[0]; if (!whole) continue;
+      // (a row kept to be put back — what a whole write of the keyed source is given holds it, \`todos := todos.map((x) => x.id ==
+      // last.id ? last : x)\` or through a local — is a copy on purpose. Round H, re-check 18's F3: a write that reads only its
+      // key, \`let id = selected.id; todos := todos.map(…)\`, puts nothing back — it was taken for one, and c02's detail panel
+      // went stale with no advice)
+      if (this.srcWrites.get(k)!.some(w => !w.path.length && this.origins(w.e, w.env, undefined, 0, true).some(o => o.root === t))) continue;
       // the text to put in place of each, as written
       const written = (w: { e: Expr }): string | undefined => { const sp = spanOf(w.e); if (!sp) return undefined; const a = src.lastIndexOf(t.name, sp[0]); return a >= 0 && new RegExp(`^${t.name}\\s*:=\\s*$`).test(src.slice(a, sp[0])) ? src.slice(a, sp[1]) : undefined; };
       const isp = spanOf(m.e); if (!isp) continue;
@@ -1825,33 +1847,11 @@ class Checker {
       const edits: string[] = []; let bad = false;
       for (const w of [...rows, ...nulls].sort((a, b) => a.line - b.line)) { const was = written(w); if (!was) { bad = true; break; } edits.push(`\`${id} := ${w.e.k === "lit" ? this.srcOf(w.e) : `${this.srcOf(w.e)}.${key}`}\` in place of \`${was}\` (line ${w.line})`); }
       if (bad) continue;
+      // (round H, re-check 18's F4: the source's own empty value — \`undefined\` where it begins so — and the empties its type
+      // names: \`?? null\` in a \`T | undefined\` source's place made its reader's \`cur == undefined\` false, and TS18047)
+      const empty = this.srcOf(m.e), empties = m.ty.split("|").map(x => x.trim()).filter(x => x === "null" || x === "undefined").join(" | ") || empty;
       this.line = rows[0].line; this.at = spanOf(rows[0].e) ?? this.at;
-      this.advise("KEPT_ROW", "ST-4a", `\`${written(rows[0])}\` keeps the row of ${k.name} as it is when it is written (02 W-1a, 06 ST-4a): ${k.name} is written whole (line ${whole.line}), and a row that write changes is a new row — ${t.name} keeps the old one, so what shows ${t.name} does not follow the edit, and \`${t.name} == …\` is false of the changed row. Where ${t.name} is to follow the row, keep its key: write \`source ${id}: ${nonNull[0]}["${key}"] | null := null\` and \`${t.name} = ${k.name}.find((${x}) => ${x}.${key} == ${id}) ?? null\` in place of \`${decl}\` (line ${t.line}), and ${edits.join(", ")}. Where ${t.name} is a copy on purpose (a last value to put back), nothing is to change`);
-    }
-  }
-  /** Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, \`ALIASED_STATE\`,
-   *  advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack). */
-  private aliased: { t: string; n: string; k: Sym; path: string[]; whole: boolean; line: number; at?: [number, number]; /** (re-check 16's F3) kept through an action's parameter: what the module's calls give it, and the source written */ via?: { e: Expr; env: Env }[]; tk?: Sym; as?: string }[] = [];
-  private aliasedState() {
-    // (F3) a list kept through an action's argument (`action keep(list) { past := p => [...p, list] }`, `keep(items)`) is
-    // the source's too: each call's argument that names a source, with the parameter's path below it
-    const all = this.aliased.flatMap(a => !a.via ? [a] : a.via.flatMap(g => {
-      const path: string[] = []; let r = g.e; while (r.k === "member") { path.unshift(r.p); r = r.o; }
-      const k = r.k === "id" ? g.env.lookup(r.name) : undefined;
-      return r.k === "id" && k?.kind === "source" && k !== a.tk && !k.imported ? [{ ...a, k, as: a.n, n: [r.name, ...path, ...a.path].join("."), path: [...path, ...a.path] }] : [];
-    }));
-    const said = new Set<string>();
-    for (const a of all) {
-      // a write below what is kept, along its path (\`items[0] := …\`, \`doc.items[i] := …\`): a write of it whole replaces it;
-      // kept whole, the root is the target's own (W-1a), so a write of one of its items' paths (two below)
-      const pw = this.srcWrites.get(a.k)?.find(w => w.path.length > a.path.length + (a.whole ? 1 : 0) && a.path.every((p, i) => w.path[i] === p)); if (!pw) continue;
-      if (a.as !== undefined) { if (said.has(`${a.line}:${a.as}`)) continue; said.add(`${a.line}:${a.as}`); }
-      this.line = a.line; this.at = a.at;
-      const below = pw.path.slice(a.path.length), list = typeof below[0] !== "string", n = a.n;
-      const copy = below.length === 1 ? (list ? `[...${n}]` : `{ ...${n} }`) : below.length === 2 && list ? `${n}.map((r) => ({ ...r }))` : `a copy as deep as that write goes`;
-      const copy1 = a.as === undefined ? copy : copy.startsWith("a copy") ? copy : copy.replace(n, a.as);
-      if (a.as !== undefined) { this.advise("ALIASED_STATE", "W-1a", `\`${a.t} := …\` keeps ${a.whole ? `${a.as}'s items themselves, not copies` : `${a.as} itself, not a copy`}: ${a.as} is ${n} where the action is called with it, a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — ${n} is written along a path below it (line ${pw.line}), and that write changes what ${a.t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: ${copy1.startsWith("a copy") ? copy1 : `\`${copy1}\``} in place of \`${a.as}\``); continue; }
-      this.advise("ALIASED_STATE", "W-1a", `\`${a.t} := …\` keeps ${a.whole ? `${n}'s items themselves, not copies` : `${n} itself, not a copy`}: ${n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — ${n} is written along a path below it (line ${pw.line}), and that write changes what ${a.t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: ${copy.startsWith("a copy") ? copy : `\`${copy}\``} in place of \`${n}\``);
+      this.advise("KEPT_ROW", "ST-4a", `\`${written(rows[0])}\` keeps the row of ${k.name} as it is when it is written (02 W-1a, 06 ST-4a): ${k.name} is written ${whole.path.length ? "along a path" : "whole"} (line ${whole.line}), and a row that write changes is a new row — ${t.name} keeps the old one, so what shows ${t.name} does not follow the edit, and \`${t.name} == …\` is false of the changed row. Where ${t.name} is to follow the row, keep its key: write \`source ${id}: ${nonNull[0]}["${key}"] | ${empties} := ${empty}\` and \`${t.name} = ${k.name}.find((${x}) => ${x}.${key} == ${id}) ?? ${empty}\` in place of \`${decl}\` (line ${t.line}), and ${edits.join(", ")}. Where ${t.name} is a copy on purpose (a last value to put back), nothing is to change`);
     }
   }
   // ---- R-11 (99): a computation that reads ahead beside a plain read of a value that can be held ----
@@ -5581,6 +5581,13 @@ class Checker {
         if (ctx.scope === "reactive") this.markHanded(e, env);
         this.refAccessor(e, env);
         // EF-5 (2026-12-02, rx-remaining B2-4): Solid's \`onCleanup(f)\` in an effect is the apply block's \`return f\`, said with its own text
+        // R-f-1 (round H, re-check 18's c08): \`new Error("no item " + str(id))\` — the error class to declare, and this call
+        // written with it, its own message (it printed \`throw Failed("…")\`, a template whose argument was the author's to fill)
+        if (e.make && e.f.k === "id" && JS_ERRORS.has(e.f.name) && !env.lookup(e.f.name) && !lang(env, e.f.name)) {
+          this.saidUnbound.add(e.f);
+          const has = env.lookup("Failed")?.kind === "errclass", args = e.args.length ? e.args.map(a => this.srcOf(a)).join(", ") : `"${e.f.name}"`;
+          this.err("UNBOUND", "SCOPE", `${e.f.name} is not declared here: a failure in .rx is an error class the program declares (R-f-1)${has ? "" : " — declare one at the module's top, \`error Failed(message: string) => message\`,"} and throw it: write \`Failed(${args})\` in place of \`${this.srcOf(e)}\` (line ${this.line}; its \`message\` is what it says); a \`catch\` or an \`errored\` region that names \`Error\` takes every failure`);
+        }
         if (e.f.k === "id" && e.f.name === "onCleanup" && !env.lookup("onCleanup") && !lang(env, "onCleanup") && e.args.length === 1) { this.saidUnbound.add(e.f); this.err("UNBOUND", "EF-5", `onCleanup is not declared here: it is Solid's, and in .rx an effect's cleanup is what its apply block returns, run before its next run and when the effect goes (EF-5) — write \`return ${this.srcOf(e.args[0])}\` as the block's last statement, in place of \`onCleanup(${this.srcOf(e.args[0])})\``); }
         if (e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))) { this.builtinCallees.add(e.f); if (e.make) this.builtinMade.set(e.f, e.args.length > 0 && builtin(e.f.name, env.lookup(e.f.name))!.make !== "io"); }   // SV-7a
         if (e.make && !(e.f.k === "id" && builtin(e.f.name, env.lookup(e.f.name))?.make) && !this.jsMade(e.f, env)) { if (!(e.f.k === "id" && !env.lookup(e.f.name) && (stdPlatform(e.f.name) || JS_ERRORS.has(e.f.name)))) this.err("UNBOUND", "SV-7a", madeMsg(show(e.f))); }   /* SV-7f: a class of the platform's — the name's UNBOUND prints its import */
@@ -6180,17 +6187,6 @@ class Checker {
             { const whole = target && s.target.path.length ? this.heldWhole(target) : undefined;   // ST-1, R10-1 (2026-12-05): a path into what the runtime holds whole is no write of the source
               if (whole) { this.err("WRITE_TO_NON_SOURCE", "ST-1", wholeWriteMsg(s.target.name, s.target.path, s.e, whole, x => this.srcOf(x))); s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break; } }
             if (target?.kind === "source") { let ws = this.srcWrites.get(target); if (!ws) this.srcWrites.set(target, (ws = [])); ws.push({ path: s.target.path, e: s.e, env, line: this.line }); }   // R-io-3f
-            // re-check 12's N12-3: a list or a record of the state kept in another source, by itself — an item or a field of
-            // what is written, or of what an updater answers (re-check 15: \`trail := t => [...t, pos]\`); or written whole
-            // (\`saved := form\`), whose root is the target's own (W-1a) and whose items are the same objects
-            const body = s.e.k === "fn" && !s.e.stmts ? s.e.body : s.e, params = s.e.k === "fn" ? new Set(s.e.params) : new Set<string>();
-            if (target?.kind === "source" && s.k === "write" && !target.imported) for (const [x, whole] of [...(body.k === "arr" ? body.items : body.k === "rec" ? body.fields.flatMap(f => "spread" in f ? [] : [f.v]) : []).map(x => [x, false] as const), ...(body.k === "id" || body.k === "member" ? [[body, true] as const] : [])]) {
-              const path: string[] = []; let r = x; while (r.k === "member") { path.unshift(r.p); r = r.o; }
-              if (r.k !== "id" || params.has(r.name)) continue; const k = env.lookup(r.name);
-              if (k?.givenAt) { this.aliased.push({ t: s.target.name, n: [r.name, ...path].join("."), k, path, whole, line: this.line, at: this.at, via: k.givenAt, tk: target }); continue; }   // (F3: an action's parameter)
-              if (k?.kind !== "source" || k === target || k.imported) continue;
-              this.aliased.push({ t: s.target.name, n: [r.name, ...path].join("."), k, path, whole, line: this.line, at: this.at });
-            }
             if (ctx.inAction && s.k === "write" && target?.kind === "source") this.actionWritten.add(target);   // R-11: an action holds its writes until its body returns
             if (target?.jsDraft && s.k === "write" && s.target.path.length) {                  // MO-10i: a path of a library's draft: the library's write, not a source's
               this.draftHere(target, s.target.name);
@@ -7279,7 +7275,7 @@ class Checker {
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
     for (const it of top.fails) { this.line = it.line; this.at = it.at; const wrap = holeWrap(this.src, it.at, it.cls), around = wrap ? undefined : markupWrap(this.src ?? "", this.program, it.at, it.cls); this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: ${wrap ? `write \`${wrap[1]}\` in place of \`${wrap[0]}\`` : around ?? `\`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader`} (or \`await … catch (e) => …\` at the await, to make the rejection an answer)${this.nestsHint(it.what)}`); }
-    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
+    for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; const lp = g ? undefined : this.libraryProvider(it.name, it.what); this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${lp ? lp : g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
     this.twoAsyncWriters();   // AC-1m
     // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's \`try\` to print)
     for (const a of actF) if (a.f.cls.size && a.name.startsWith("inferred here")) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `this handler is an action (${a.name.slice(15, -1)}) and can fail with ${[...a.f.cls].join(", ")}, which it does not catch: nothing awaits a handler, so the failure would reach no one — put the steps that can fail in a \`try\` of its body, and show the failure in a source: \`try { … } catch (e) { error := e.message }\``); }

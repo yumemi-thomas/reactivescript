@@ -20,7 +20,7 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TOOLS = process.env.WORDS_TOOLS ? path.resolve(process.env.WORDS_TOOLS) : path.resolve(here, "../..");
-const { ws, workspace, both, Runner } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
+const { ws, workspace, both, withDrafts, Runner } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
 if (!process.env.WORDS_TOOLS) workspace();
 const root = path.join(ws, "words-dev"); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true });
 const filter = process.argv[2];
@@ -31,7 +31,7 @@ const show = r => `crate: ${r.crate.diagnostics.map(d => `${d.code}@${d.line}`).
 const stage = (name, files) => {
   const dir = path.join(root, name); mkdirSync(dir, { recursive: true });
   for (const [f, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), text); }
-  const r = both(path.join(dir, "main.rx"));
+  const r = both(withDrafts(path.join(dir, "main.rx")));
   return check(`${name}: accepted by both checkers`, r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, `${show(r)} ${r.crate.diagnostics.map(d => d.message).join(" | ").slice(0, 500)}`) ? dir : null;
 };
 const text = async (h, page, sel = ".out") => { try { return await Promise.race([h.text(page, sel), sleep(3000).then(() => "<no answer in 3 s>")]); } catch (e) { return `ERR ${String(e.message).slice(0, 120)}`; } };
@@ -397,7 +397,7 @@ for (const [name, text] of R1) {
   for (const words of [true, false]) for (const [where, src] of [["outside the provider", text.replace("PAGE", tag)], ["inside it", name === "R1-router" ? text.replace("PAGE", "") : text.replace("PAGE", "").replace("<span>in</span>", tag)]]) {
     const dir = path.join(root, `${name}-${where.split(" ")[0]}-${words ? "words" : "none"}`); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, "main.rx"), src);
     for (const [f, t] of Object.entries({ ...R1_API, ...(words ? R1_WORDS[name] : {}) })) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), t); }
-    const r = both(path.join(dir, "main.rx")), codes = d => d.map(x => x.code);
+    const r = both(withDrafts(path.join(dir, "main.rx"))), codes = d => d.map(x => x.code);
     const want = where === "inside it" || !words ? [] : ["CONTEXT_NOT_FOUND"];
     check(`${name}: a hook ${where} — ${want.length ? "CONTEXT_NOT_FOUND" : "accepted"} by both checkers, ${words ? "with the app's words" : "with no word (the limit)"}`, r.agree && JSON.stringify([...new Set(codes(r.crate.diagnostics))]) === JSON.stringify(want) && JSON.stringify([...new Set(codes(r.ref.diagnostics))]) === JSON.stringify(want), show(r));
   }

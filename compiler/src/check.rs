@@ -3658,17 +3658,11 @@ pub struct Checker<'a> {
     closure_stack: IdSet,
     /// R-io-3f: every write of a source (its path, the value, the scope), and each action's parameters
     src_writes: IndexMap<SId, Vec<(&'a [PathSeg], &'a Expr, EId, i64)>>,
-    /// re-check 12's N12-3: a source's list or record written into another source by itself (target, name, source, line,
-    /// place, whether it is a record), advised where the first is also written along a path (`aliased_state`)
-    aliased: Vec<(String, String, SId, Vec<String>, bool, i64, Span)>,
-    /// (re-check 16's F3) …kept through an action's parameter: the target, the parameter's text, what the calls give it
-    /// (`given_at`), its path, whole, the line, the place, the source written
-    aliased_via: Vec<(String, String, (SId, usize), Vec<String>, bool, i64, Span, SId)>,
     /// (re-check 16's M5) each `pending? x` of a source that asks nothing, and the sources an `affects` names
     probed_plain: Vec<(SId, String, i64, Span)>,
+    /// (round H) the program `run` checks, for what a message reads of it whole (`library_provider`)
+    prog: Option<&'a Program>,
     affects_said: HashSet<SId>,
-    /// the order the two lists were filled in, as one
-    alias_seq: HashMap<(bool, usize), usize>,
     /// C-3 (2026-11-30): every call of a JS store's setter (its root, the callbacks that
     /// are handed the draft, the call's arguments): what `alias_links` reads for one object put under two paths
     store_calls: Vec<(SId, Vec<(usize, Vec<usize>)>, &'a [Expr], EId, i64)>,
@@ -4286,7 +4280,6 @@ impl<'a> Checker<'a> {
             closure_calls: Default::default(),
             closure_stack: Default::default(),
             src_writes: IndexMap::new(),
-            aliased: vec![],
             store_calls: vec![],
             links_memo: RefCell::new(None),
             ovs: RefCell::new(vec![]),
@@ -4297,10 +4290,9 @@ impl<'a> Checker<'a> {
             handed: HashSet::new(),
             field_closures: HashMap::new(),
             action_args: HashMap::new(),
-            aliased_via: vec![],
             probed_plain: vec![],
+            prog: None,
             affects_said: HashSet::new(),
-            alias_seq: HashMap::new(),
             opaque_seen: std::cell::RefCell::new(vec![]),
             called_memo: HashMap::new(),
             results: HashMap::new(),
@@ -4630,6 +4622,7 @@ impl<'a> Checker<'a> {
         }
     }
     pub fn run(&mut self, p: &'a Program) {
+        self.prog = Some(p);
         self.lines = p.lines.clone();
         self.nss = p.decls.iter().filter_map(|d| if let Decl::Import { ns: Some(n), .. } = d { Some(n.clone()) } else { None }).collect();
         self.scope = scope_facts(&p.decls, &p.view);
@@ -4673,7 +4666,6 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         self.effect_cycles();
-        self.aliased_state();
         self.kept_row();
         self.pending_never(&p.decls);
         // 07 CSS-2a
@@ -7763,67 +7755,6 @@ impl<'a> Checker<'a> {
             self.at = at;
             let place = if wn.starts_with("inferred here") { format!("the handler that writes it (line {wl})") } else if wn == "(inline)" { format!("the `action {{ … }}` block that writes it (line {wl})") } else { format!("`action {wn}` (line {wl})") };
             self.advise("PENDING_NEVER", "AC-5", format!("`pending? {name}` is never true here: {name} is a source that asks nothing (`:=`), every write of it comes after an `await` (it lands when its action ends, and nothing is pending while the action runs), and no action says `affects {name}`. Say that the action changes it — write `affects {name}` as the first statement of {place}: `pending? {name}` is then true until the action ends"));
-        }
-    }
-    /// Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, `ALIASED_STATE`,
-    /// advice (99) — where the first is also written along a path, which changes what the second holds (an undo stack).
-    fn aliased_state(&mut self) {
-        // (F3) a list kept through an action's argument (`action keep(list) { past := p => [...p, list] }`, `keep(items)`) is
-        // the source's too: each call's argument that names a source, with the parameter's path below it
-        let mut all: Vec<(String, String, SId, Vec<String>, bool, i64, Span, Option<String>)> = vec![];
-        let (plain, via) = (std::mem::take(&mut self.aliased), std::mem::take(&mut self.aliased_via));
-        // (in the order they were met: ref's one list)
-        let mut order: Vec<(i64, u32, bool, usize)> = plain.iter().enumerate().map(|(i, a)| (a.5, a.6.start, false, i)).chain(via.iter().enumerate().map(|(i, a)| (a.5, a.6.start, true, i))).collect();
-        order.sort_by_key(|o| self.alias_seq.get(&(o.2, o.3)).copied().unwrap_or(usize::MAX));
-        for (_, _, is_via, i) in order {
-            if !is_via {
-                let a = plain[i].clone();
-                all.push((a.0, a.1, a.2, a.3, a.4, a.5, a.6, None));
-                continue;
-            }
-            let (t, as_, key, ppath, whole, line, at, tk) = via[i].clone();
-            for (g, genv) in self.action_args.get(&key).cloned().unwrap_or_default() {
-                let (mut path, mut r) = (vec![], g);
-                while let ExprKind::Member { o, p, .. } = &r.k {
-                    path.insert(0, p.clone());
-                    r = o;
-                }
-                let ExprKind::Id(rn) = &r.k else { continue };
-                let Some(k) = self.lookup(genv, rn) else { continue };
-                if self.syms[k].kind != SymKind::Source || k == tk || self.syms[k].imported.is_some() {
-                    continue;
-                }
-                path.extend(ppath.iter().cloned());
-                let n = std::iter::once(rn.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
-                all.push((t.clone(), n, k, path, whole, line, at, Some(as_.clone())));
-            }
-        }
-        let mut said: HashSet<(i64, String)> = HashSet::new();
-        for (t, n, k, path, whole, line, at, as_) in all {
-            // a write below what is kept, along its path (`items[0] := …`, `doc.items[i] := …`): a write of it whole replaces it;
-            // kept whole, the root is the target's own (W-1a), so a write of one of its items' paths (two below)
-            let below = |w: &[PathSeg]| w.len() > path.len() + usize::from(whole) && path.iter().zip(w).all(|(p, q)| matches!(q, PathSeg::Name(x) if x == p));
-            let Some((pl, rest)) = self.src_writes.get(&k).and_then(|ws| ws.iter().find(|w| below(w.0))).map(|w| (w.3, &w.0[path.len()..])) else { continue };
-            let list = matches!(rest[0], PathSeg::Expr(_));
-            let copy = match (rest.len(), list) {
-                (1, true) => format!("`[...{n}]`"),
-                (1, false) => format!("`{{ ...{n} }}`"),
-                (2, true) => format!("`{n}.map((r) => ({{ ...r }}))`"),
-                _ => "a copy as deep as that write goes".to_string(),
-            };
-            if let Some(a) = &as_ {
-                if !said.insert((line, a.clone())) {
-                    continue;
-                }
-                let copy1 = if copy.starts_with("a copy") { copy.clone() } else { copy.replacen(n.as_str(), a, 1) };
-                self.set_line(line);
-                self.at = at;
-                self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {}: {a} is {n} where the action is called with it, a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy1} in place of `{a}`", if whole { format!("{a}'s items themselves, not copies") } else { format!("{a} itself, not a copy") }));
-                continue;
-            }
-            self.set_line(line);
-            self.at = at;
-            self.advise("ALIASED_STATE", "W-1a", format!("`{t} := …` keeps {}: {n} is a list or a record of the state, and one written into another source is the same object under two names (02 W-1a) — {n} is written along a path below it (line {pl}), and that write changes what {t} holds too (an undo stack that puts it back puts back the changed one). Keep a copy there: {copy} in place of `{n}`", if whole { format!("{n}'s items themselves, not copies") } else { format!("{n} itself, not a copy") }));
         }
     }
     fn effect_cycles(&mut self) {
@@ -12501,6 +12432,17 @@ impl<'a> Checker<'a> {
                 }
                 self.ref_accessor(f, args, env);
                 // EF-5 (2026-12-02, rx-remaining B2-4): Solid's `onCleanup(f)` in an effect is the apply block's `return f`, said with its own text
+                // R-f-1 (round H, re-check 18's c08): `new Error("no item " + str(id))` — the error class to declare, and this call
+                // written with it, its own message (it printed `throw Failed("…")`, a template whose argument was the author's to fill)
+                if let ExprKind::Id(g) = &f.k {
+                    if *make && JS_ERRORS.split(' ').any(|x| x == g) && self.lookup(env, g).is_none() && self.lang(env, g).is_none() {
+                        self.said_unbound.insert(f.id());
+                        let has = self.lookup(env, "Failed").is_some_and(|s| self.syms[s].kind == SymKind::ErrClass);
+                        let a = if args.is_empty() { format!("\"{g}\"") } else { args.iter().map(|x| self.src_of(x)).collect::<Vec<_>>().join(", ") };
+                        let was = self.src_of(e);
+                        self.err("UNBOUND", "SCOPE", format!("{g} is not declared here: a failure in .rx is an error class the program declares (R-f-1){} and throw it: write `Failed({a})` in place of `{was}` (line {}; its `message` is what it says); a `catch` or an `errored` region that names `Error` takes every failure", if has { "" } else { " — declare one at the module's top, `error Failed(message: string) => message`," }, self.line));
+                    }
+                }
                 if matches!(&f.k, ExprKind::Id(g) if g == "onCleanup") && self.lookup(env, "onCleanup").is_none() && self.lang(env, "onCleanup").is_none() && args.len() == 1 {
                     self.said_unbound.insert(f.id());
                     let a = self.src_of(&args[0]);
@@ -13283,46 +13225,6 @@ impl<'a> Checker<'a> {
                         // R-io-3f
                         if let Some(t) = tsym.filter(|&t| self.syms[t].kind == SymKind::Source) {
                             self.src_writes.entry(t).or_default().push((&target.path[..], e, env, self.line));
-                            // re-check 12's N12-3: a list or a record of the state kept in another source, by itself
-                            // — an item or a field of what is written, or of what an updater answers (re-check 15: `trail := t =>
-                            // [...t, pos]`); or written whole (`saved := form`), whose root is the target's own (W-1a)
-                            let (body, params): (&Expr, &[String]) = match &e.k {
-                                ExprKind::Fn { params, body, stmts: None, .. } => (body, params),
-                                _ => (e, &[]),
-                            };
-                            let mut xs: Vec<(&Expr, bool)> = match &body.k {
-                                ExprKind::Arr(items) if op == "write" => items.iter().map(|x| (x, false)).collect(),
-                                ExprKind::Rec(fs) if op == "write" => fs.iter().filter_map(|f| if let Field::Kv { v, .. } = f { Some((v, false)) } else { None }).collect(),
-                                _ => vec![],
-                            };
-                            if op == "write" && matches!(body.k, ExprKind::Id(_) | ExprKind::Member { .. }) {
-                                xs.push((body, true));
-                            }
-                            for (x, whole) in xs.into_iter().filter(|_| self.syms[t].imported.is_none()) {
-                                let (mut path, mut r) = (vec![], x);
-                                while let ExprKind::Member { o, p, .. } = &r.k {
-                                    path.insert(0, p.clone());
-                                    r = o;
-                                }
-                                let ExprKind::Id(n) = &r.k else { continue };
-                                if params.contains(n) {
-                                    continue;
-                                }
-                                let Some(k) = self.lookup(env, n) else { continue };
-                                // (F3: an action's parameter)
-                                if let Some(key) = self.syms[k].given_at {
-                                    let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
-                                    self.alias_seq.insert((true, self.aliased_via.len()), self.alias_seq.len());
-                                    self.aliased_via.push((target.name.clone(), shown, key, path, whole, self.line, self.at, t));
-                                    continue;
-                                }
-                                if self.syms[k].kind != SymKind::Source || k == t || self.syms[k].imported.is_some() {
-                                    continue;
-                                }
-                                let shown = std::iter::once(n.clone()).chain(path.iter().cloned()).collect::<Vec<_>>().join(".");
-                                self.alias_seq.insert((false, self.aliased.len()), self.alias_seq.len());
-                                self.aliased.push((target.name.clone(), shown, k, path, whole, self.line, self.at));
-                            }
                         }
                         // R-11: an action holds its writes until its body returns
                         if ctx.in_action && op == "write" {
@@ -16942,6 +16844,43 @@ impl<'a> Checker<'a> {
     }
 
     // ---- R-f-5/6 and RG-7b over the static application tree ----
+    /// Round H (re-check 18's C2 c03): a context a package declares, used below a component the same declaration declares
+    /// whose row says nothing of what it provides — `<QueryClientProvider client={client}>` above `useQuery(…)`: the message
+    /// prints the row that says it, `extend component QueryClientProvider provides(queryClient)`, and the project's
+    /// declaration of the package it goes in (read over its draft, 09 MO-8y), not a host declaration's advice. ref/src/check.ts
+    /// `libraryProvider`. Nothing of any one package: the declaration file the context's key names, and the components the
+    /// program imports from that file and renders around the component of the `use`.
+    fn library_provider(&self, key: &str, what: &str) -> Option<String> {
+        use crate::ast::{any_node, children, Node};
+        let p = self.prog?;
+        let file = key.split('#').next().unwrap_or("");
+        let ctx = key_name(key);
+        let chain: Vec<&str> = what.split("(in <").skip(1).filter_map(|r| r.split_once(">)").map(|x| x.0)).collect();
+        let mut imps: Vec<(String, String, String)> = vec![]; // alias, name, from
+        for d in &p.decls {
+            if let Decl::Import { ns: None, names, from, declared: Some(dc), .. } = d {
+                if dc == file {
+                    imps.extend(names.iter().map(|n| (n.alias.clone(), n.name.clone(), from.clone())));
+                }
+            }
+        }
+        if imps.is_empty() {
+            return None;
+        }
+        fn find<'b>(n: Node<'b>, imps: &[(String, String, String)], chain: &[&str]) -> Option<(String, String, String)> {
+            if let Node::M(Markup { kind: MarkupKind::El { tag, children: kids, .. }, .. }) = n {
+                if let Some(i) = imps.iter().find(|i| &i.0 == tag) {
+                    if kids.iter().any(|k| any_node(Node::M(k), &|m| matches!(m, Node::M(Markup { kind: MarkupKind::El { tag: t, .. }, .. }) if chain.contains(&t.as_str())))) {
+                        return Some(i.clone());
+                    }
+                }
+            }
+            children(n, true).into_iter().find_map(|c| find(c, imps, chain))
+        }
+        let found = p.decls.iter().find_map(|d| find(Node::D(d), &imps, &chain)).or_else(|| p.view.iter().find_map(|m| find(Node::M(m), &imps, &chain)))?;
+        let (alias, name, from) = found;
+        Some(format!(" — <{alias}> is above it, a component of the same declaration whose row says nothing of what it provides: where it provides {ctx}, say so in the project's declaration of {from}, read over its draft (09 MO-8y) — `extend component {name} provides({ctx})` in rx-types/{from}.d.rx"))
+    }
     fn resolve_tree(&mut self) {
         let readers: Vec<(RId, &'a Expr, EId, i64)> = self.readers.iter().map(|r| (r.region, r.e, r.env, r.line)).collect();
         let mut reader_f = vec![];
@@ -17076,10 +17015,11 @@ impl<'a> Checker<'a> {
             }
             let file = it.name.split('#').next().unwrap_or("").split('/').last().unwrap_or("").to_string();
             let given = it.what.split_once("(in <").and_then(|(_, r)| r.split_once(">)")).and_then(|(c, _)| self.io_given.get(c).map(|(f, l)| (c.to_string(), f.clone(), *l)));
-            let tail = match given {
+            let lp = if given.is_none() { self.library_provider(&it.name, &it.what) } else { None };
+            let tail = if let Some(lp) = lp { lp } else { match given {
                 Some((c, f, l)) => format!(" — <{c}> is given to {f}(…) (line {l}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if {f} only builds what it is given (a table of routes), `import pure {{ {f} }}`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <{c}>"),
                 None => if self.opts.hosted { String::new() } else { UNHOSTED.to_string() },
-            };
+            } };
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
         self.two_async_writers(); // AC-1m

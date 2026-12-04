@@ -113,8 +113,11 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   halted).
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
-  `o` through `x` tracks every step. A shared object reached through two
-  names notifies readers through either (S-region-3 instant 6).
+  `o` through `x` tracks every step. An object reached through two names of
+  one source's value — the source and an equation or a `for` row over it —
+  notifies readers through either. Two sources never share one: what a
+  source is written is its own value (ST-2a, *A path write*; S-region-3
+  instant 6 showed a path write of `a` in `items := [a, a]` until 2026-12-04).
 - **ST-2a (Writes).** `x := v` replaces the root; E-6 per-path equality
   applies (an equal-by-paths value is a no-op and keeps the old identity).
   *What held the old root keeps it (2026-12-02, re-check 15's F-C).* A
@@ -128,8 +131,8 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   local the compiler sees may hold it, `__rt.hold`, or an action's argument
   holds it) moves to a fresh store before its next root write — a shallow
   copy of the root, whose rows are the same rows (Solid keeps a row's proxy
-  across stores), so a path write below still reaches every holder (ST-2,
-  S-region-3). *A keyed write does not reach them (2026-12-03, re-check 16's
+  across stores); a path write below leaves every other holder as it was
+  (*A path write*, below; until round H it reached them, ST-2, S-region-3). *A keyed write does not reach them (2026-12-03, re-check 16's
   F1; this sentence said it did, "as the interpreter's reconcile"):* what
   holds a keyed list holds its rows as they were — ST-4a, *A row kept
   elsewhere*. A source written another source's list whole
@@ -141,6 +144,42 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   `x.a.b := v` mutates in place and notifies `(x.a, b)`; readers of `x`
   alone are not notified. Several path writes in one imperative run are one
   change (W-3).
+  *A path write changes nothing another place holds (2026-12-04, round H,
+  re-check 18's F1).* A record or a list held in two places — a row a
+  history, a backup (`T[] | null`), a selection or another keyed list was
+  written, or that a list restored from one took (`todos := snap`); the
+  root a local or another source holds; a row a `let` local names where the
+  local is read after its body writes or awaits (`let old = xs[0]; xs[0].n
+  := 9; past := [old]`) — is not written in place by a path write either:
+  the first such container on the path is copied in its place, and each
+  below it, the write made in the copy (`ref/compile/leaves.ts`
+  `pathWrite`; the interpreter's path write the same, by its
+  `keptElsewhere` marks). So W-1a holds for every write of every kind, by
+  one rule — a write never changes in place what is held elsewhere — and a
+  kept value is a value: what a source was written does not follow a later
+  write of the source it came from, whole, by an updater, along a path, or
+  restored and then written. Before, a path write reached every holder (this
+  section said so): a restore from a kept copy followed by a path write
+  changed the copy (`todos := snap; todos[0].text := "Q"`, r18 h18), and a
+  cancel form's second Cancel put back nothing in a development build (h16c).
+  *Held apart from any runner:* `ref/sequences.ts` draws sequences of three
+  to eight keeps, writes and restores on keyed, plain and nested keyed lists
+  and holds the interpreter and every compiled runner, in both builds, to a
+  model in which every write into a source is a deep copy; on 7b2a6068 the
+  compiled runners failed 55 of 1,200 against the interpreter and 292 of
+  1,200 against the model (`compiler/test/sequences.mjs`: the same in
+  Chromium). *What it costs:* a held row written along a path is a new row
+  (its region is made again, as a held row a whole write changes is); a row
+  nothing else holds is written where it is. *Not taken:* a copy at every
+  keep — `selected == t` would be false the moment a row is selected, and
+  a list would be copied at every `let`; ALIASED_STATE, the advice that
+  printed a copy to keep, is retired: there is nothing left to advise.
+  And a keyed write given another store's rows (a restore, `ings :=
+  past[past.length - 1]`) reconciles them as plain data into the list's own
+  rows, a field at a time (`leaves.ts` `detach`): Solid's `reconcile` put
+  the history's rows in place of the list's own, and a development build
+  said IMMUTABLE_UPDATE_IN_STORE and UNSTABLE_LIST_IDENTITY of the guide's
+  undo with copies (r18's F5), every row's region made again.
 
   *One identity across writes — kept (revisited 2026-11-29).* A structured
   source is one object for its life: a path write changes what it holds,
@@ -231,9 +270,9 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   refused the guide's own undo. *What it costs:* a row that is both kept
   and then changed by a whole write loses its region's state (an input's
   focus, a row's own source) — what every row of a list with no key
-  loses; a path write keeps the row and reaches the holder (ALIASED_STATE
-  advises it), and a history of copies (`todos.map((t) => ({ ...t }))`)
-  holds nothing. The interpreter holds the same marks (`ref/src/runtime.ts`,
+  loses; a path write leaves the holder's row as it was too (since round H,
+  *A path write*, ST-2a), and a history of copies
+  (`todos.map((t) => ({ ...t }))`) holds nothing. The interpreter holds the same marks (`ref/src/runtime.ts`,
   `keptElsewhere`), the runtimes read them before Solid's `reconcile`
   (`ref/compile/leaves.ts`, `apart`). A keyed *equation*'s rows are
   derived, not kept: unchanged. S-alias-3, `ref/aliasing.ts`,
@@ -260,6 +299,18 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   not where the row is read where the list is written again (a last value
   put back). `ref/aliasing.ts` generates both keeps (175 programs; 8 fail in
   every compiled runner with the marks taken out).
+  *Round H (2026-12-04, re-check 18's F3, F4).* A path write of the list
+  leaves a kept row as it was too (ST-2a, *A path write*), so `KEPT_ROW`
+  counts a path write of the keyed source as it counts a whole one; a row
+  picked through an equation over it (`for t in shown`, `shown =
+  todos.filter(…)`) is its row, and a write that reads only the kept row's
+  key (`let id = selected.id; todos := todos.map(…)`) puts nothing back — it
+  was taken for a put-back, and r18's c02 detail panel went stale with no
+  advice: a put-back is a whole write of the keyed source whose value comes,
+  in part, from the source that keeps the row. The printed edit keeps the
+  source's own empty value: `| undefined := undefined` and `?? undefined`
+  for a `T | undefined` source (it printed `null`, and the reader's `cur ==
+  undefined` was then false: TS18047, a crash at mount).
   The key applies at any depth, as Solid's: on a record (`x key k = { a: …,
   b: … }`) every list inside it is reconciled by `k` (taken by default,
   2026-11-15).

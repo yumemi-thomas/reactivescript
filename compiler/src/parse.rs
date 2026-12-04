@@ -5071,6 +5071,7 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         let e = parse_expr(c)?;
         return Ok(st(start, StmtKind::Let { name, e, ty }, c));
     }
+    let try_line = c.line();
     if c.keyword("try") {
         c.ws(true);
         let body = parse_block(c)?;
@@ -5096,6 +5097,10 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
             c.ws(true);
             handler = Some(parse_block(c)?);
             c.ws(true);
+            // (round H, re-check 18's c08: a second `catch` read on as the body went on, and failed inside it with no fix)
+            if c.rest().starts_with("catch") && !c.rest()[5..].starts_with(|ch: char| ch.is_alphanumeric() || ch == '_' || ch == '$') {
+                return c.fail(&second_catch(try_line, c.line()));
+            }
         }
         if c.keyword("finally") {
             c.ws(true);
@@ -6982,4 +6987,11 @@ fn reads_why_above(src: &str, row0: usize) -> Option<String> {
     let start = src[..row0.min(src.len())].rfind('\n')?;
     let prev_start = src[..start].rfind('\n').map_or(0, |i| i + 1);
     src[prev_start..start].trim().strip_prefix("//@ reads: ").map(|s| s.trim_end().to_string())
+}
+
+/// 07 ruling 14: one `catch` per `try` — two kinds of failure handled apart nest two (round H, re-check 18's c08: a second
+/// `catch` failed inside its own body, `expected '}'`, with no fix). The edits paste round after round: a third `catch`
+/// nests once more. ref/src/parse.ts `secondCatch`.
+pub fn second_catch(try_line: usize, line: usize) -> String {
+    format!("a `try` takes one `catch` (07 ruling 14: a typed `catch (e: A)` rethrows every other failure) — to handle two kinds apart, nest two `try`s: write `try {{ try` in place of `try` (line {try_line}) and `}} catch` in place of `catch` (line {line}); the inner `catch` takes its kind, the outer one the rest")
 }

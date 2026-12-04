@@ -130,9 +130,12 @@ try {
   check("…and every source keeps its value: atomic, structured, a dependency module's (DEV-3c)", await state() === before, await state());
   check("…and the console says what was kept (DEV-3d)", said.some(s => /^\[rx\] hot update: kept 3 sources$/.test(s)), said.filter(s => s.startsWith("[rx]")).join(" / "));
 
+  // (round H, re-check 18's C6: a fixed 800 ms was not always enough under a full run's load — the click ran the old
+  // handler, "count 4" — so the click waits for the runtime's own word that this update was applied)
+  const updates = () => said.filter(s => s.startsWith("[rx] hot update")).length, u0 = updates();
   put("main.rx", main({ title: "v2", step: 10 }));
+  for (let i = 0; i < 300 && updates() === u0; i++) await page.waitForTimeout(100);
   for (let i = 0; i < 50 && !(await page.evaluate(() => document.getElementById("n").textContent)); i++) await page.waitForTimeout(100);
-  await page.waitForTimeout(800);
   await page.click("#inc");
   await until("#n", "count 13", "an edit of a handler");
   check("an edit of a handler: the new handler runs on the kept state, no reload", await samePage(), `loads ${loads}`);

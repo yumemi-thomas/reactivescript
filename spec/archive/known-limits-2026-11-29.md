@@ -832,3 +832,29 @@ Open, each with what the user sees and why it is kept:
 - **Observations of re-check 17 not taken this round** (not in the brief): `ALIASED_STATE` not said for a path of a record
   written into another source's record (s01); `` `k${n}` as Key `` and `-1 as number` are `PARSE` (a06, a08); o07's save
   dropped after another row's delete (follows AC-1l (c)).
+
+## Round H (2026-12-04): re-check 18's F1–F5, its C2 messages and C6
+
+- **A held row written is a new row, along a path too.** Since round H a record or a list held in two places is never
+  changed in place by any write (06 ST-2a, *A path write*): the writer takes a copy, the holder keeps the old one. A
+  row's region is made again where its row is held and written (an input in it loses its focus). The case that shows:
+  an input in a row whose `onInput` both pushes the list to a history and writes the row
+  (`past := p => [...p, todos]; todos[i].text := e.target.value`) — every keystroke holds the rows again, so every
+  keystroke makes the row anew. The way through, as before for a whole write: keep copies in the history
+  (`past := p => [...p, todos.map((t) => ({ ...t }))]` holds nothing, and the edited row stays the same row), or push
+  the history on `onChange`. (Moved here from the retired ALIASED_STATE's guide entry.)
+- **"Held" is kept once said.** A row a history held and has since dropped is still copied once by its next write (the
+  copy is then held by nothing). Cost only: a region made again once.
+- **02 C-3's "one object under two paths" is conservative now.** The effect-loop reading still links `sel := rows[0]` to
+  `rows[0]` (and a place given what another holds), though a path write of one no longer reaches the other: an effect
+  that writes one and reads the other may be refused as a loop it no longer is. Nothing is newly refused (the census
+  is unchanged); narrowing it is a rule change of its own, not taken this round.
+- **The sequence fuzzer's reach** (`ref/sequences.ts`, `compiler/test/sequences.mjs`): one component, a keyed list (or
+  a plain one, or a keyed list of rows that hold a keyed list) and the holders of 06 ST-4a; handlers and actions with no
+  `await`. Not generated: a local held across an `await` while another handler writes (the emitters hold a `let` read
+  after an `await`, `holds.ts`), a guessed source (AC-3) in a sequence, a draft lent to a JS helper (MO-10i), a value
+  kept through a context or a prop. Solid's development census (IMMUTABLE_UPDATE_IN_STORE) runs only where Solid's
+  diagnostics are loaded (Vite's dev server): the Chromium tier, through bench/harness.mjs, does not see it; r18's c01
+  under `vite` is where F5 is measured.
+- **An action's argument given another store's raw rows** (`snapshot` at the call, 06 AC-1j) and written into a keyed
+  source is reconciled as Solid's `reconcile` takes raw objects; `detach` copies another store's proxies only.

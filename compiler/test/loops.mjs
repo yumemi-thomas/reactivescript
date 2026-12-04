@@ -19,7 +19,7 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TOOLS = process.env.LOOP_TOOLS ? path.resolve(process.env.LOOP_TOOLS) : path.resolve(here, "../..");
-const { ws, workspace, both, Runner } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
+const { ws, workspace, both, withDrafts, Runner } = await import(pathToFileURL(path.join(TOOLS, "bench/harness.mjs")).href);
 if (!process.env.LOOP_TOOLS) workspace();
 const root = path.join(ws, "loops"); rmSync(root, { recursive: true, force: true }); mkdirSync(root, { recursive: true });
 const filter = process.argv[2];
@@ -31,7 +31,7 @@ const show = r => `crate: ${r.crate.diagnostics.map(d => `${d.code}@${d.line}`).
 const stage = (name, files) => {
   const dir = path.join(root, name); mkdirSync(dir, { recursive: true });
   for (const [f, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), text); }
-  const r = both(path.join(dir, "main.rx"));
+  const r = both(withDrafts(path.join(dir, "main.rx")));
   return check(`${name}: accepted by both checkers`, r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, `${show(r)} ${r.crate.diagnostics.map(d => d.message).join(" | ").slice(0, 500)}`) ? dir : null;
 };
 /** The page's text, or what stood in the way (a tab that does not answer in 3 s is a hang). */

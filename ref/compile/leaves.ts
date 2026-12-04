@@ -31,9 +31,11 @@ export const views = new WeakSet<object>();
 const kept = <T>(v: T): T => v !== null && typeof v === "object" && views.has(v) ? untrack(() => snapshot(v)) : v;
 /** W-1a, ST-4a (re-check 16's F1, 2026-12-03): a store's record or list kept somewhere else, with all it holds — a keyed
  *  write changes none of it where it is (`apart`). `again`: what was put below a held record since is read too. */
+/** (round H: what `holdAll` marked with all it holds — `mark` alone, of a local's or an argument's root, marks the root only) */
+const heldWhole = new WeakSet<object>();
 export function holdAll(p: object, again: boolean): void {
-  if (!isProxy(p) || (!again && held.has(p))) return;
-  mark(p);
+  if (!isProxy(p) || (!again && heldWhole.has(p))) return;
+  mark(p); heldWhole.add(p);
   for (const x of Array.isArray(p) ? p : Object.values(p)) if (x !== null && typeof x === "object") holdAll(x, again);
 }
 /** Whether a record or a list is the store's own — its rows first (what `rows.map(…)` hands back), then, only where
@@ -56,20 +58,22 @@ export function leaves<T>(v: T, own?: ((x: object) => boolean) | false): T {
  *  store that is held elsewhere (an undo history, another source, a local that names the list) and that the write would
  *  change is not changed where it is: the store takes the written one in its place, and what held the old one keeps it
  *  as it was. Rows are paired as Solid's `reconcile(v, key)` pairs them: by the key, at any depth; with no key, by place. */
-export function apart(d: any, v: any, key: string, split = false): boolean {
+export function apart(d: any, v: any, key: string, split: boolean | "dry" = false): boolean {
   if (!anyHeld || d === v || v === null || typeof v !== "object" || !isProxy(d) || Array.isArray(d) !== Array.isArray(v)) return false;
   let any = false;
   const pair = (o: any, e: any): boolean => {
     if (o === e || o === null || e === null || typeof o !== "object" || typeof e !== "object" || !isProxy(o) || Array.isArray(o) !== Array.isArray(e)) return false;
     if (!held.has(o)) { if (apart(o, e, key, split)) any = true; return false; }
     if (!differs(o, e)) return false;
-    holdAll(o, true); any = true; return true;
+    if (split !== "dry") holdAll(o, true);
+    any = true; return true;
   };
   // (`split`: a development build's first batch empties the place, and the reconcile after it fills it — `keyedPut`)
   // (\`split\`: a development build's first batch puts a stub in the place — its key alone, so reconcile pairs it as it
   // pairs the row — and the reconcile after it fills it: \`keyedPut\`)
   const stub = (e: any) => Array.isArray(e) ? [] : e[key] !== undefined ? { [key]: e[key] } : {};
-  if (!Array.isArray(d)) { for (const k of Object.keys(v)) if (pair(d[k], v[k])) d[k] = split ? stub(v[k]) : v[k]; return any; }
+  // (\`"dry"\`: whether the write would split, nothing written — \`keyedPut\`)
+  if (!Array.isArray(d)) { for (const k of Object.keys(v)) if (pair(d[k], v[k]) && split !== "dry") d[k] = split ? stub(v[k]) : v[k]; return any; }
   let at: Map<unknown, number> | undefined;
   for (let j = 0; j < v.length; j++) {
     const e = v[j]; if (e === null || typeof e !== "object") continue;
@@ -78,7 +82,7 @@ export function apart(d: any, v: any, key: string, split = false): boolean {
       if (!at) { at = new Map(); for (let n = 0; n < d.length; n++) { const k = d[n]?.[key]; if (k !== undefined && !at.has(k)) at.set(k, n); } }
       i = at.get(e[key]); if (i !== undefined) at.delete(e[key]);
     } else if (!Array.isArray(e) && d[j]?.[key] !== undefined) i = undefined;
-    if (i !== undefined && pair(d[i], e)) d[i] = split ? stub(e) : e;
+    if (i !== undefined && pair(d[i], e) && split !== "dry") d[i] = split ? stub(e) : e;
   }
   return any;
 }
@@ -91,20 +95,52 @@ export function apart(d: any, v: any, key: string, split = false): boolean {
  *  fewer than two leaves, and reconcile pairs the stub as it pairs the row); both are made in the one write, and nothing reads between
  *  them (readers run at the flush). A production build, which counts nothing, writes once. Every runtime writes a keyed
  *  source and a path through these. */
-export const keyedPut = (setStore: (f: (d: any) => unknown) => void, key: string) => (v: unknown): void => {
-  if (DEV && anyHeld) { let split = false; setStore(d => { split = apart(d, v, key, true); }); if (split) { setStore(d => { (reconcile as any)(v, key)(d); }); return; } }
-  setStore(d => { apart(d, v, key); (reconcile as any)(v, key)(d); });
+/** Round H (re-check 18's F5): what a keyed write reconciles, with each record or list of another store in it copied as
+ *  plain data — a restore of a history's copies (\`ings := past[past.length - 1]\`) handed Solid's \`reconcile\` the
+ *  history's rows, which it put in place of the list's own rows of the same key (a fresh container: IMMUTABLE_UPDATE_IN_STORE
+ *  and UNSTABLE_LIST_IDENTITY in development, every row's region made again, the two stores sharing the rows). Copied, they
+ *  are reconciled into the list's own rows, a field at a time, as any written value is (06 ST-4a). What is the list's own
+ *  (\`todos := todos.filter(…)\`) is given as it is, and so is what JavaScript made (ST-1). */
+function detach(v: unknown, own: (x: object) => boolean): unknown {
+  const plain = (x: unknown): unknown => {
+    if (x === null || typeof x !== "object") return x;
+    const p = Object.getPrototypeOf(x); if (!Array.isArray(x) && p !== Object.prototype && p !== null) return x;
+    return Array.isArray(x) ? x.map(plain) : Object.fromEntries(Object.keys(x).map(k => [k, plain((x as Record<string, unknown>)[k])]));
+  };
+  const go = (x: unknown): unknown => {
+    if (x === null || typeof x !== "object") return x;
+    if (isProxy(x)) return own(x) ? x : untrack(() => plain(x));
+    const p = Object.getPrototypeOf(x); if (!Array.isArray(x) && p !== Object.prototype && p !== null) return x;
+    let out: any = x;
+    for (const k of Object.keys(x)) { const y = (x as Record<string, unknown>)[k], z = go(y); if (z !== y) { if (out === x) out = Array.isArray(x) ? [...x] : { ...x }; out[k] = z; } }
+    return out;
+  };
+  return go(v);
+}
+export const keyedPut = (setStore: (f: (d: any) => unknown) => void, key: string) => (v0: unknown): void => {
+  let v = v0, made = false;
+  const of = (d: any) => { if (!made) { made = true; v = detach(v0, treeOf(() => d)); } return v; };
+  // (round H, re-check 18's F1b: the first batch was made, empty, also where nothing splits, and a development build then
+  // wrote in two batches what a production build writes in one — whether it splits is now asked first, writing nothing,
+  // and where nothing does, the write is production's, in one batch)
+  if (DEV && anyHeld) {
+    let split = false;
+    setStore(d => { of(d); if ((split = apart(d, v, key, "dry"))) apart(d, v, key, true); else { apart(d, v, key); (reconcile as any)(v, key)(d); } });
+    if (split) setStore(d => { (reconcile as any)(v, key)(d); });
+    return;
+  }
+  setStore(d => { of(d); apart(d, v, key); (reconcile as any)(v, key)(d); });
 };
 /** …what an updater answers, reconciled by the key as a written value is (ST-4a); \`check\`: ST-4d's keys, in development. */
 export const keyedUpdate = (setStore: (f: (d: any) => unknown) => void, key: string, check?: (r: unknown) => void) => (f: (d: unknown) => unknown): void => {
   const whole = (r: unknown, d: unknown) => !(r === undefined || r === d || typeof r !== "object" || r === null);
   if (DEV && anyHeld) {
     let r: unknown, split = false;
-    setStore(d => { r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; split = apart(d, r, key, true); if (!split) (reconcile as any)(r, key)(d); });
+    setStore(d => { r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; r = detach(r, treeOf(() => d)); split = apart(d, r, key, true); if (!split) (reconcile as any)(r, key)(d); });
     if (split) setStore(d => { (reconcile as any)(r, key)(d); });
     return;
   }
-  setStore(d => { const r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; apart(d, r, key); (reconcile as any)(r, key)(d); });
+  setStore(d => { let r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; r = detach(r, treeOf(() => d)); apart(d, r, key); (reconcile as any)(r, key)(d); });
 };
 /** …and a source with no key written whole (a history, \`future := f => [todos, ...f]\`): in a development build, each record
  *  or list of its root the write puts a different one in place of is emptied first, in a batch of its own (r17's c01). */
@@ -127,16 +163,35 @@ export const plainUpdate = (setStore: (f: (d: any) => unknown) => void) => (f: (
   }
   setStore(f);
 };
-/** A path written (W-1, W-6): the value, or what an updater answers given the one there. */
-export const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown): void => {
-  let nv: unknown, split = false; const last = keys[keys.length - 1];
-  const at = (d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; return o; };
+/** A path written (W-1, W-6): the value, or what an updater answers given the one there.
+ *  W-1a (round H, re-check 18's F1): a path write changes no record or list that is held elsewhere — the same rule as a
+ *  keyed write's (`apart`), so that a write of any kind (whole, by an updater, at a path, a restore) leaves what another
+ *  place holds as it was. The first container on the path that is held (a row an undo history, a `T[] | null` backup, a
+ *  selection, another keyed list or a local holds — or, `whole`, every one: the store's root was held, and the source
+ *  has moved to a fresh store whose rows are still the holder's) is copied in its place, and so is each below it on the
+ *  path, the write made in the copy: the holder keeps the old one. The written row is then a new row (its region is made
+ *  again, as a kept row a whole write changes is); a row nothing else holds is written where it is, as before. */
+export const pathWrite = (setStore: (f: (d: any) => unknown) => void, whole = false) => (keys: (string | number)[], v: unknown): void => {
+  let nv: unknown, split = false, top = -1, built: any; const last = keys[keys.length - 1];
+  const at = (d: any, n: number) => { let o = d; for (const k of keys.slice(0, n)) o = o[k]; return o; };
+  const fresh = (c: any) => Array.isArray(c) ? [...c] : { ...c };
   setStore((d: any) => {
-    const o = at(d); plainAt(o, last); const ov = o[last];
+    let o = d;
+    for (let i = 0; i < keys.length - 1; i++) { const c = o[keys[i]]; if (c !== null && typeof c === "object" && isProxy(c) && (whole || held.has(c))) { top = i; break; } o = c; }
+    if (top >= 0) {
+      // (the copy along the path, made of what is there now; the write in it)
+      // (a copy holds what the old one holds: both reach it now, so all of it is held — `holdAll`)
+      built = untrack(() => { holdAll(o[keys[top]], true); return fresh(o[keys[top]]); }); let b = built;
+      for (let i = top + 1; i < keys.length - 1; i++) { const x = b[keys[i]]; b = b[keys[i]] = x !== null && typeof x === "object" && (Array.isArray(x) || Object.getPrototypeOf(x) === Object.prototype || isProxy(x)) ? untrack(() => fresh(x)) : x; }
+      plainAt(b, last); nv = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(b[last]) : v); b[last] = nv;
+      if (DEV) { split = true; o[keys[top]] = null; } else o[keys[top]] = built;
+      return;
+    }
+    plainAt(o, last); const ov = o[last];
     nv = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(ov) : v);
     if (DEV && ov !== null && typeof ov === "object" && nv !== null && typeof nv === "object" && ov !== nv) { split = true; o[last] = null; } else o[last] = nv;
   });
-  if (split) setStore((d: any) => { at(d)[last] = nv; });
+  if (split) setStore((d: any) => { if (top >= 0) at(d, top)[keys[top]] = built; else at(d, keys.length - 1)[last] = nv; });
 };
 /** E-6: two values differ by their paths (a record and a list are their contents; anything else is itself). */
 function differs(a: any, b: any): boolean {
@@ -165,7 +220,7 @@ export function hold<T>(v: T): T {
   return v;
 }
 function scan(v: object, own?: ((x: object) => boolean) | false): void {
-  if (isProxy(v)) { if (own !== false && !held.has(v) && !(own && own(v))) untrack(() => holdAll(v, false)); return; }
+  if (isProxy(v)) { if (own !== false && !heldWhole.has(v) && !(own && own(v))) untrack(() => holdAll(v, false)); return; }
   if (seen.has(v)) {
     // (a record or a list a store already holds, met as itself — an action's argument, a value written to two sources:
     // Solid gives one object one proxy in every store, so it is that store's, kept here too)

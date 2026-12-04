@@ -19,6 +19,7 @@ pub mod dts;
 pub mod emit;
 pub mod extends;
 pub mod hints;
+pub mod holds;
 pub mod infer;
 pub mod js;
 pub mod keys;

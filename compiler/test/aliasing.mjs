@@ -177,7 +177,9 @@ export default component App() {
     <p>{items.join(",")} | {kept.map(k => k.join(",")).join(" / ")}</p>
   </div>
 }`, [".go", ".add"], "a,b | a", null],
-  ["record-path", "a record kept, then written along a path: the history holds the same record (ST-2) — advised (p45)", `type P = { x: number }
+  // (round H, re-check 18's F1: a path write leaves what another place holds as it was — it reached the history, and
+  // ALIASED_STATE advised a copy; the history keeps each value now, and nothing is advised)
+  ["record-path", "a record kept, then written along a path: the history keeps the record as it was (p45)", `type P = { x: number }
 export default component App() {
   source pos: P := { x: 0 }
   source trail: P[] := []
@@ -185,7 +187,7 @@ export default component App() {
     <button class="move" onClick={() => { trail := t => [...t, pos]; pos.x := pos.x + 1 }}>move</button>
     <p>{pos.x} | {trail.map(p => str(p.x)).join(",")}</p>
   </div>
-}`, [".move", ".move"], "2 | 2,2", "{ ...pos }"],
+}`, [".move", ".move"], "2 | 0,1", null],
   // re-check 17's F1: a keyed row written into a source by itself, or inside a record — a source held in a signal (its
   // first value \`null\`) — was not held, and the next whole write changed it where it was (k22, k17; the interpreter's
   // S-r17-row* kept it)
@@ -231,7 +233,7 @@ const stage = (name, src) => {
 for (const [name, what, src, sels, want, copy] of CASES) {
   if (filter && !name.includes(filter)) continue;
   const dir = stage(name, src), r = both(path.join(dir, "main.rx"));
-  const advised = x => (x.advice ?? []).filter(d => d.code === "ALIASED_STATE");
+  const advised = x => (x.advice ?? []).filter(d => d.code === "ALIASED_STATE");   // (retired in round H: never said now)
   const errors = x => x.diagnostics;
   if (!check(`${name}: accepted by both checkers${copy ? ", ALIASED_STATE advised by both" : ", nothing advised"}`, r.agree && !errors(r.crate).length && !errors(r.ref).length && advised(r.crate).length === (copy ? 1 : 0) && advised(r.ref).length === (copy ? 1 : 0), show(r))) continue;
   for (const production of [false, true]) {
@@ -249,8 +251,9 @@ for (const [name, what, src, sels, want, copy] of CASES) {
     check(`${name}, the copy pasted (${production ? "production" : "development"}): ends on "2 | 0,1"`, got.seen.endsWith("2 | 0,1") && !got.problems.length, got);
   }
 }
-// re-check 16's F3: a list kept through an action's argument, then written along a path (q06) — advised by both checkers
-// with the copy; pasted, the history keeps the list as it was, in both builds
+// re-check 16's F3: a list kept through an action's argument, then written along a path (q06). Round H (re-check 18's
+// F1): the path write leaves the history as it was, so nothing is advised (ALIASED_STATE advised the copy, retired), in
+// both builds
 if (!filter || "argument-path".includes(filter)) {
   const src = `export default component App() {
   source items: number[] := [1, 2]
@@ -263,15 +266,8 @@ if (!filter || "argument-path".includes(filter)) {
   </div>
 }`;
   const dir = stage("argument-path", src), r = both(path.join(dir, "main.rx"));
-  const adv = x => (x.advice ?? []).filter(d => d.code === "ALIASED_STATE");
-  if (check("argument-path: accepted, ALIASED_STATE advised by both checkers with the same message", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length && adv(r.crate).length === 1 && adv(r.ref).length === 1 && adv(r.crate)[0].message === adv(r.ref)[0].message, show(r) + JSON.stringify([adv(r.crate), adv(r.ref)]))) {
-    const m = /Keep a copy there: `([^`]*)` in place of `([^`]*)`/.exec(adv(r.crate)[0].message);
-    if (check("argument-path: the advice prints the copy", !!m, adv(r.crate)[0].message)) {
-      const dir2 = stage("argument-path-pasted", src.replace(`[...p, ${m[2]}]`, `[...p, ${m[1]}]`)), r2 = both(path.join(dir2, "main.rx"));
-      if (check("argument-path, the copy pasted: accepted by both checkers, nothing advised", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length && !adv(r2.crate).length && !adv(r2.ref).length, show(r2)))
-        for (const production of [false, true]) { const got = await run(dir2, clicks(".keep", ".poke"), production); check(`argument-path, the copy pasted (${production ? "production" : "development"}): ends on "9,2 | 1,2"`, got.seen.endsWith("9,2 | 1,2") && !got.problems.length, got); }
-    }
-  }
+  if (check("argument-path: accepted by both checkers, nothing advised", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length && !(r.crate.advice ?? []).length && !(r.ref.advice ?? []).length, show(r)))
+    for (const production of [false, true]) { const got = await run(dir, clicks(".keep", ".poke"), production); check(`argument-path (${production ? "production" : "development"}): the history keeps the list as it was — ends on "9,2 | 1,2"`, got.seen.endsWith("9,2 | 1,2") && !got.problems.length, got); }
 }
 // Round G (re-check 17's known limit): \`selected := t\` keeps the row as it was (W-1a, ST-4a, F1 above), so a selection
 // no longer follows an edit of the row (k03, app c02's "Now playing ♥"). KEPT_ROW advises keeping the key, with the edit
@@ -314,6 +310,59 @@ export default component App() {
   }
   const [, rr] = [0, both(path.join(stage("kept-row-revert", CASES.find(c => c[0] === "row-revert")[2]), "main.rx"))];
   check("row-revert: a row put back is a copy on purpose — KEPT_ROW not advised", !adv(rr.crate).length && !adv(rr.ref).length, JSON.stringify([adv(rr.crate), adv(rr.ref)]));
+}
+// Round H (re-check 18): KEPT_ROW where r18 found it silent or its edit not whole — F3, a row picked from an equation
+// that filters the keyed list, whose Close reads only the row's key (it was taken for a put-back: c02's detail panel);
+// F4, a `T | undefined` source (the edit printed `| null := null` and `?? null`: rx-tsc TS18047, a crash at mount); and
+// a path write of the list, which leaves a kept row as it was now (h03). Each: advised alike by both checkers, the edit
+// pasted as printed accepted, rx-tsc clean, and the source follows the row in both builds.
+for (const [name, src, sels, before, after] of [
+  ["kept-row-filtered", `type T = { id: number; text: string; open: boolean }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a", open: true }, { id: 2, text: "b", open: true }]
+  source selected: T | null := null
+  shown = todos.filter((t) => t.open)
+  <div class="out">
+    {for t in shown { <button class={"s" + str(t.id)} onClick={() => { selected := t }}>{t.text}</button> }}
+    <button class="close" onClick={() => { if (selected != null) { let id = selected.id; todos := todos.map((x) => x.id == id ? { ...x, open: false } : x) } }}>close</button>
+    <p>{todos.map((t) => t.text + (t.open ? "+" : "-")).join(",")}|{selected == null ? "-" : selected.text + (selected.open ? " open" : " closed")}</p>
+  </div>
+}`, [".s1", ".close"], "a-,b+|a open", "a-,b+|a closed"],
+  ["kept-row-undefined", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }, { id: 2, text: "b" }]
+  source cur: T | undefined := undefined
+  <div class="out">
+    <button class="c" onClick={() => { cur := todos[0] }}>c</button>
+    <button class="up" onClick={() => { todos := todos.map((x) => x.id == 1 ? { ...x, text: "A" } : x) }}>up</button>
+    <p>{todos.map((t) => t.text).join(",")}|{cur == undefined ? "-" : cur.text}</p>
+  </div>
+}`, [".c", ".up"], "A,b|a", "A,b|A"],
+  ["kept-row-path", `type T = { id: number; text: string }
+export default component App() {
+  source todos: T[] key id := [{ id: 1, text: "a" }, { id: 2, text: "b" }]
+  source selected: T | null := null
+  <div class="out">
+    <button class="sel" onClick={() => { selected := todos[0] }}>sel</button>
+    <button class="z" onClick={() => { todos[0].text := "Z" }}>z</button>
+    <p>{todos.map((t) => t.text).join(",")}|{selected == null ? "-" : selected.text}</p>
+  </div>
+}`, [".sel", ".z"], "Z,b|a", "Z,b|Z"],
+]) {
+  if (filter && !name.includes(filter)) continue;
+  const adv = x => (x.advice ?? []).filter(d => d.code === "KEPT_ROW");
+  const dir = stage(name, src), r = both(path.join(dir, "main.rx"));
+  if (!check(`${name}: accepted, KEPT_ROW advised by both checkers with the same message`, r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length && adv(r.crate).length === 1 && adv(r.ref).length === 1 && adv(r.crate)[0].message === adv(r.ref)[0].message, show(r) + JSON.stringify([adv(r.crate), adv(r.ref)]))) continue;
+  for (const production of [false, true]) { const got = await run(dir, clicks(...sels), production); check(`${name} (${production ? "production" : "development"}): as written, the kept row as it was — "${before}"`, (got.full ?? "").endsWith(before) && !got.problems.length, got); }
+  const msg = adv(r.crate)[0].message;
+  const m = /keep its key: write `([^`]*)` and `([^`]*)` in place of `([^`]*)` \(line \d+\), and (.*)\. Where/.exec(msg);
+  if (!check(`${name}: the advice prints the declarations and each write`, !!m, msg)) continue;
+  let pasted = src.replace(m[3], `${m[1]}\n  ${m[2]}`);
+  for (const e of m[4].matchAll(/`([^`]*)` in place of `([^`]*)` \(line \d+\)/g)) pasted = pasted.replace(e[2], e[1]);
+  const dir2 = stage(`${name}-pasted`, pasted), r2 = both(path.join(dir2, "main.rx"));
+  if (!check(`${name}, pasted: accepted by both checkers, nothing advised`, r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length && !adv(r2.crate).length && !adv(r2.ref).length, show(r2) + "\n" + pasted)) continue;
+  { const { TSCONFIG_TEXT } = await import("./pasted-cases.mjs"); const { spawnSync } = await import("node:child_process"); writeFileSync(path.join(dir2, "tsconfig.json"), TSCONFIG_TEXT); const t = spawnSync(process.execPath, [path.join(TOOLS, "tooling/rx-language-server/bin/tsc.js"), "-p", "."], { cwd: dir2, encoding: "utf8", timeout: 300000 }); const out = (t.stdout ?? "") + (t.stderr ?? ""); check(`${name}, pasted: rx-tsc clean`, t.status === 0 && !/error/.test(out), out.slice(0, 600)); }
+  for (const production of [false, true]) { const got = await run(dir2, clicks(...sels), production); check(`${name}, pasted (${production ? "production" : "development"}): the source follows the row — "${after}"`, (got.full ?? "").endsWith(after) && !got.problems.length, got); }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

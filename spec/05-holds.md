@@ -606,7 +606,9 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   keyed list's rows (2026-12-03, S-alias-3): Solid's `reconcile(v, key)`
   writes a kept row where it is, and a history that holds the row takes
   every later value; the language leaves a row held elsewhere as it was
-  (06 ST-4a).
+  (06 ST-4a). And of a path write (2026-12-04, round H, S-region-3 instant
+  6): Solid writes `a.id` in the object both sources hold; the language's
+  path write leaves what another place holds as it was (06 ST-2a).
 - **DV-33 (a root write handed another store's proxy) — a Solid bug, open,
   2026-12-02** (`ref/oracle/repros/dv33-root-write-another-store.mjs`, plain
   Solid, the browser build). `setB(() => a)` where `a` is a store written

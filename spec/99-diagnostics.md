@@ -220,7 +220,9 @@ be held only through what `x` is held through (`pending? cart ? "…" :
 count` with `count` computed from `cart`: read only where `cart` is not
 held). Once per computation, on its line. S-posture-1,
 `guide/diagnostics.md`. The seventh and the eighth (2026-12-02, re-check
-12 and the cold start): `ALIASED_STATE` (02 W-1a) — a source's list or
+12 and the cold start): `ALIASED_STATE` (02 W-1a; retired 2026-12-04, round
+H: a path write no longer reaches what another source holds, 06 ST-2a, so
+there is nothing to advise — it advised:) — a source's list or
 record, or a path of one, written by itself into a list or a record
 another source is written (`history := [...history, items]`, or answered by an updater, `history := h => [...h,
 items]`, re-check 15; written whole, `saved := items`, its items are kept and only a write below one of them is
@@ -252,7 +254,30 @@ todos.find((r) => r.id == selectedId) ?? null`, `selectedId := t.id`),
 printed only where it pastes whole (a typed source whose first value is
 `null`, every write a row of that keyed source or `null`); not advised where
 the row is read where the list is written again (a last value put back).
-`compiler/test/aliasing.mjs`.
+`compiler/test/aliasing.mjs`. Round H (re-check 18): a path write of the
+keyed source counts as a whole one does (the row it keeps is left as it
+was by either); a row picked through an equation over it counts; a write
+that reads only the kept row's key is no put-back (a put-back is a whole
+write whose value comes in part from the keeping source); and the edit
+keeps the source's own empty value (`?? undefined` for `T | undefined`).
+
+Round H's messages (re-check 18's C2, each pasted round after round in
+`compiler/test/told.mjs`, the `h-` cases): `CONTEXT_NOT_FOUND` of a context
+a package declares, used below a component the same declaration declares
+(`<QueryClientProvider>` above a wrapper's `useQuery`), prints the row that
+says it provides it, `extend component QueryClientProvider
+provides(queryClient)`, and the project's declaration of the package it
+goes in (`rx-types/@tanstack/solid-query.d.rx`), not a host declaration's
+advice — nothing of one package: the context's declaration file and the
+components the program imports from it. `PARSE` of a second `catch` (07
+ruling 14) prints the nested `try`s as two edits, `try { try` in place of
+`try` and `} catch` in place of `catch`, each with its line (a third
+`catch` nests once more on the next round); it failed inside the second
+body, `expected '}'`, with no fix. `UNBOUND` of `new Error(…)` prints the
+call written with the error class and its own arguments (`Failed("no item
+" + str(id))` in place of `new Error("no item " + str(id))`, with its line,
+and the declaration where `Failed` is not declared); it printed `throw
+Failed("…")`, a template.
 
 *Where advice is said (2026-11-29).* Every surface that reports the
 checker says its advice: `rxc check` as `advice`, the language server as

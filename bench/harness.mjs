@@ -221,6 +221,15 @@ export function generate(spec, from) {
   if (!r.hit && r.value.text !== null) { rmSync(file, { force: true }); r.keep(true); }   // (asked again as it was asked: with no draft there)
   if (r.value.text !== null && !existsSync(file)) { mkdirSync(folders, { recursive: true }); writeFileSync(`${file}.${process.pid}.tmp`, r.value.text); renameSync(`${file}.${process.pid}.tmp`, file); }
 }
+/** (round H, re-check 18's C6) What rx-tsc, the Vite plugin and the editor write before a program is read: a draft of each
+ *  package the program at \`entry\` imports (\`generate\`, once per package in a process). A suite that reads drafts calls it
+ *  before it checks (told, loops, words-dev): on a fresh workspace they read none — only the benchmark's steps had left
+ *  them there, and in a run from scratch these suites could run first. Answers \`entry\`. */
+const draftedSpecs = new Set();
+export function withDrafts(entry) {
+  for (const [spec, from] of packageImportSites(entry)) { if (draftedSpecs.has(spec)) continue; draftedSpecs.add(spec); generate(spec, from); }
+  return entry;
+}
 /** A tool of the language server, run over a folder: `{ status, signal, stdout, stderr, extra, keep }`. `keep(ok)`: the
  *  answer is kept, if whoever judges it says it is right. `file`: one it writes beside its answer (its name is this
  *  process's, so it is no part of the key). `sealed`: it reaches more of the crate than the requests it makes (a host's
