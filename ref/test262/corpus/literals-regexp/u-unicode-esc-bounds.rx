@@ -1,0 +1,6 @@
+// test262 test/language/literals/regexp/u-unicode-esc-bounds.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = /\u{110000}/u
+  w = str(v)
+  <p>{w}</p>
+}

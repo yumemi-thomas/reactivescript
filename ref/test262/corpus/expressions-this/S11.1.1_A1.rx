@@ -1,0 +1,6 @@
+// test262 test/language/expressions/this/S11.1.1_A1.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = this = 1
+  w = str(v)
+  <p>{w}</p>
+}

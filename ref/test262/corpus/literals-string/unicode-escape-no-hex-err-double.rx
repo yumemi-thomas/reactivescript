@@ -1,0 +1,6 @@
+// test262 test/language/literals/string/unicode-escape-no-hex-err-double.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = "\u"
+  w = str(v)
+  <p>{w}</p>
+}

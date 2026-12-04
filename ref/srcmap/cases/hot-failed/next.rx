@@ -1,0 +1,9 @@
+import { boom } from "./lib.js"
+
+source count := 0
+
+// the edited program: it fails as it runs, and the hot replacement is undone (14 DEV-3f)
+export default component App() {
+  label = boom("hot")
+  <p>{count} {label}</p>
+}

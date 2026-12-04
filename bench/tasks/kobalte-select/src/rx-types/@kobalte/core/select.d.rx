@@ -1,0 +1,13 @@
+//@ for @kobalte/core ^2.0.0
+// Kobalte's Select: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
+// type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the context the root shares with its parts (`rx-declare --run --dom @kobalte/core/select` drafts it by
+// running: hooks that throw with no provider read it). The root's `onChange` is a handler on the draft (MO-10g), and
+// the props an item component is given are the library's type.
+export context select   // drafted by running: hooks that throw with no provider read it
+extend component Select provides(select)
+extend component Select.Content uses(select)
+extend component Select.Listbox uses(select)
+extend component Select.Portal uses(select)
+extend component Select.Trigger uses(select)
+extend component Select.Value uses(select)

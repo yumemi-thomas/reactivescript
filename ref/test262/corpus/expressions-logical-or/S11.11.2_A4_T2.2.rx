@@ -1,0 +1,6 @@
+// test262 test/language/expressions/logical-or/S11.11.2_A4_T2.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = -1 || (0 / 0)
+  w = str(v)
+  <p>{w}</p>
+}

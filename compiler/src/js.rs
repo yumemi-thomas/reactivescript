@@ -8,10 +8,16 @@ pub enum E {
     Id(String),
     Str(String),
     Num(f64),
+    /// 07 §3b: a BigInt, in decimal digits
+    BigInt(String),
+    /// 07 §3b: a regular expression literal, pattern and flags
+    Regex(String, String),
     Bool(bool),
     Null,
     /// `f(args)`; an argument may be `E::Spread`
     Call(Box<E>, Vec<E>),
+    /// `new f(args)`: 10 SV-7a's `new Date(…)`
+    New(Box<E>, Vec<E>),
     /// `o.p`, `o?.p`
     Member(Box<E>, String, bool),
     /// `o[i]`, `o?.[i]`
@@ -30,6 +36,18 @@ pub enum E {
     /// `target op value`: `=` or `??=` on a name or a member
     Assign(&'static str, Box<E>, Box<E>),
     Jsx(Box<Jsx>),
+    /// `e`, lowered from what is written at `.rx` byte offset `at` (an expression's span's start): no JavaScript of its own,
+    /// only the position its node is given, so a source map places it there (CP-1c, rsvelte P4)
+    At(u32, Box<E>),
+}
+impl E {
+    /// What it is, under the positions it is given (`E::At`).
+    pub fn bare(&self) -> &E {
+        match self {
+            E::At(_, e) => e.bare(),
+            e => e,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -82,16 +100,22 @@ pub enum S {
     If(E, Vec<S>, Option<Vec<S>>),
     /// `if (c) s;` — no block
     IfThen(E, Box<S>),
+    /// `for (const x of e) { … }`
+    ForOf(String, E, Vec<S>),
     Block(Vec<S>),
-    Try { block: Vec<S>, param: Option<String>, handler: Option<Vec<S>>, fin: Option<Vec<S>> },
+    /// `param_at`: where the caught error's name is written in `.rx`, when it is
+    Try { block: Vec<S>, param: Option<String>, handler: Option<Vec<S>>, fin: Option<Vec<S>>, param_at: Option<u32> },
     Func(Func),
     /// `import local from "src"`
     ImportDefault(String, String),
     /// `import { name as local, … } from "src"`
     ImportNamed(Vec<(String, String)>, String),
+    /// `import "src"`, for its effect
+    ImportBare(String),
     ExportDefault(Func),
-    /// `s`, lowered from `.rx` line `line` (1-based): no JavaScript of its own, only the position its spans map to (CP-1c)
-    At(usize, Box<S>),
+    /// `s`, lowered from what is written at `.rx` byte offset `at` (a node's span's start): no JavaScript of its own, only
+    /// the position its spans map to (CP-1c; rsvelte P4, the line and column are computed when the map is written)
+    At(u32, Box<S>),
 }
 
 #[derive(Debug, Clone)]
@@ -116,10 +140,10 @@ pub enum Child {
 }
 
 #[derive(Debug, Clone)]
-/// `line`: the `.rx` line of the markup it is lowered from, `None` for a generated one (a view's fragment)
+/// `at`: where the markup it is lowered from was written (its span's start), `None` for a generated one (a view's fragment)
 pub enum Jsx {
-    El { name: JsxName, attrs: Vec<(String, AttrValue)>, children: Vec<Child>, self_closing: bool, line: Option<usize> },
-    Frag(Vec<Child>, Option<usize>),
+    El { name: JsxName, attrs: Vec<(String, AttrValue)>, children: Vec<Child>, self_closing: bool, at: Option<u32> },
+    Frag(Vec<Child>, Option<u32>),
 }
 
 // ---------------------------------------------------------------- constructors, so emit.rs reads like the reference
@@ -139,14 +163,6 @@ pub fn call(f: E, args: Vec<E>) -> E {
 /// `o.p`
 pub fn dot(o: E, p: &str) -> E {
     E::Member(Box::new(o), p.to_string(), false)
-}
-/// `__rt.name`
-pub fn rt(name: &str) -> E {
-    dot(id("__rt"), name)
-}
-/// `__rt.name(args)`
-pub fn rtc(name: &str, args: Vec<E>) -> E {
-    call(rt(name), args)
 }
 pub fn arrow(params: &[&str], body: E) -> E {
     E::Arrow { params: params.iter().map(|p| P::Id(p.to_string())).collect(), body: Body::Expr(Box::new(body)), is_async: false }
@@ -181,8 +197,12 @@ pub fn lit(l: &crate::ast::Lit) -> E {
         Lit::Null => E::Null,
         Lit::Bool(b) => E::Bool(*b),
         Lit::Num(n) if n.is_finite() => E::Num(*n),
-        Lit::Num(_) => E::Null,
+        // a literal past the largest number is Infinity, as JavaScript reads it (`1e400`); not the global's name, which a
+        // module may bind
+        Lit::Num(_) => E::Bin("/", Box::new(E::Num(1.0)), Box::new(E::Num(0.0))),
         Lit::Str(s) => str(s.clone()),
+        Lit::BigInt(d) => E::BigInt(d.clone()),
+        Lit::Regex(p, f) => E::Regex(p.clone(), f.clone()),
     }
 }
 pub fn strs(xs: &[String]) -> E {

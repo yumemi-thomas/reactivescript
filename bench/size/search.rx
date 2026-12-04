@@ -1,0 +1,24 @@
+import { search, setFav, Person } from "./api.js"
+export default component App() {
+  source q := ""
+  source results: Person[] key id = await search(q)
+  source failed: string := ""
+  action fav(i: number, id: string, on: boolean) {
+    try {
+      guess results[i].fav := on
+      await setFav(id, on)
+      refresh results
+    } catch (e) {
+      failed := id
+    }
+  }
+  <div>
+    <input value={q} onInput={(e) => { q := e.currentTarget.value }} />
+    <p>{failed}</p>
+    {errored fallback(e) { <p>failed</p> } {
+      {loading fallback { <p>loading…</p> } {
+        <ul class={pending? results ? "busy" : ""}>{for (r, i) in results { <li><button onClick={() => { fav(i, r.id, !r.fav) }}>{r.fav ? "★" : "☆"}</button> {r.name}</li> }}</ul>
+      }}
+    }}
+  </div>
+}

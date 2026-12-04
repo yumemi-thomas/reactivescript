@@ -9,14 +9,16 @@ import { parseScenario, moduleSet, type Scenario } from "../src/scenario.ts";
 import { parseProgram, parseStmts } from "../src/parse.ts";
 import { checkModules } from "../src/check.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "./emit.ts";
-import { createApp, flush } from "./rt.ts";
+import { createApp, flush, effect } from "./rt.ts";
+import * as RT from "./rt.ts";   // a handler row's `__rt` (emit.ts compileDynamic)
 import { build } from "./lowered.ts";
 import { resetErrorHalt } from "@solidjs/signals";
 
 process.on("unhandledRejection", () => {});
 const settle = async () => { await new Promise(r => setTimeout(r, 0)); flush(); await new Promise(r => setTimeout(r, 0)); flush(); };
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
-const outDir = fileURLToPath(new URL("./.out/", import.meta.url)); mkdirSync(outDir, { recursive: true });
+// (the crate's modules in a folder of their own: both runs at once)
+const outDir = fileURLToPath(new URL(`./.out/${process.env.RX_CRATE ? "crate/" : ""}${process.env.RX_DEV ? "dev/" : ""}`, import.meta.url));   // a run of its own per build: scripts/ci runs the production and the development runs at once (14 DEV-4b), which shared the folder and overwrote each other's modules mkdirSync(outDir, { recursive: true });
 let seq = 0, divergent = 0;
 
 async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scenario["tables"][number] | undefined, lines: string[]): Promise<boolean> {
@@ -34,7 +36,8 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
   catch (e) { if (e instanceof CompileError) { lines.push(`  ~ ${t.title}: not compiled — ${e.message}`); return ok; } lines.push(`  ✗ ${t.title}: ${(e as Error).message}`); return false; }
   const dir = `${outDir}${sc.name}.${++seq}/`; mkdirSync(dir, { recursive: true });
   const local = JSON.stringify(fileURLToPath(new URL("./server-functions-local.ts", import.meta.url)));
-  for (const [name, js] of views) writeFileSync(dir + name, js.replaceAll('"@solidjs/web/server-functions"', local));   // SF-7b: no network here
+  const rt = JSON.stringify(fileURLToPath(new URL("./rt.ts", import.meta.url)));   // 11 CP-4b: the runtime a compiled module imports by name is this runner's
+  for (const [name, js] of views) writeFileSync(dir + name, js.replaceAll('"@solidjs/web/server-functions"', local).replaceAll('"@reactivescript/runtime"', rt));   // SF-7b: no network here
   const file = dir + entry;
   const app = createApp();
   let dispose: () => void = () => {};
@@ -46,11 +49,11 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
       const logBefore = r.action === "mount" ? 0 : app.log.length;
       try {
         if (r.action === "mount") { flush(); await settle(); }
-        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__B", body)(app, app.B); flush(); await settle(); }
+        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__app", "__B", body)(RT, app, app.B); flush(); await settle(); }
         else if (/^(resolve|reject)\s/.test(r.action)) {
           const m = /^(resolve|reject)\s+(\S+)\s+([\s\S]*)$/.exec(r.action)!;
           const v = parseStmts(m[3])[0];
-          const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.B) : undefined;
+          const value = v.k === "expr" ? new Function("__rt", "__app", "__B", `return ${compileDynamicExpr(v.e)};`)(RT, app, app.B) : undefined;
           const key = /^".*"$/.test(m[2]) ? m[2].slice(1, -1) : app.lastKey.get(m[2]);
           if (key === undefined) throw new Error(`${m[2]} has no flight`);
           const f = app.flights.get(key); if (!f) throw new Error(`no flight ${key}`);
@@ -74,7 +77,7 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
 }
 
 const filter = process.argv[2];
-const dir = new URL("../../scenarios/", import.meta.url);
+const dir = process.env.RX_SCENARIOS ? pathToFileURL(process.env.RX_SCENARIOS.replace(/\/?$/, "/")) : new URL("../../scenarios/", import.meta.url);   // (RX_SCENARIOS: another folder of them — ref/aliasing.ts's generated ones)
 let pass = 0, fail = 0, skip = 0;
 for (const f of readdirSync(dir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md" && !f.startsWith("OPEN-") && (!filter || f.includes(filter))).sort()) {
   const sc = parseScenario(f.replace(/\.md$/, ""), readFileSync(new URL(f, dir), "utf8"), fileURLToPath(dir));
@@ -91,5 +94,28 @@ for (const f of readdirSync(dir).filter(f => f.endsWith(".md") && f !== "TEMPLAT
   console.log(`${ok ? (skipped ? "SKIP" : "PASS") : "FAIL"} ${sc.name}`); for (const l of lines) console.log(l);
   if (!ok) fail++; else if (skipped) skip++; else pass++;
 }
-console.log(`\n${pass} pass, ${fail} fail, ${skip} skip; ${divergent} recorded divergence(s) (compiled → ${SOLID})`);
-process.exit(fail ? 1 : 0);
+// 02 C-3c: the effect-run breaker on this runtime (rt.ts: what the scenarios above ran on), as rt-web.ts has it
+// (compiler/test/loops.mjs, runtime/test.mjs). No scenario can hold it: a loop has no last frame, and the interpreter
+// has no breaker. An effect whose apply writes its own input — through Solid's setter, as a setter JavaScript made does
+// (known limit R7) — is applied the limit's times, once more in the next turn and the limit's times again, then stopped;
+// each stop is the app's error (`asyncError`, what fails a scenario's row), naming the effect as the compiler gave it.
+let unitFail = 0;
+if (!filter) {
+  const { createRoot, createSignal } = await import("@solidjs/signals");
+  const turn = () => new Promise(r => setTimeout(r, 15));
+  const app = createApp({ effectLoopLimit: 50 }); const [n, setN] = createSignal(0); let runs = 0;
+  const dispose = createRoot((d: () => void) => { effect(app, 1, () => [n()], (p: unknown[]) => { runs++; setN((p[0] as number) + 1); }, ["shop/src/main.rx:7", "count"]); return d; });
+  flush(); const first = app.asyncError as (Error & { code?: string; effect?: string }) | null, at1 = runs; app.asyncError = null;
+  await turn(); await turn(); const second = app.asyncError as (Error & { code?: string }) | null; app.asyncError = null;
+  setN(1000); flush(); await turn();
+  const ok = at1 === 50 && first?.code === "EFFECT_LOOP" && first.effect === "shop/src/main.rx:7" && /^EFFECT_LOOP \[C-3c\] shop\/src\/main\.rx:7, effect \(count\): its apply ran 50 times before the page got a turn/.test(first.message)
+    && runs === 100 && second?.code === "EFFECT_LOOP" && /it feeds itself, and is not run again while its component lives/.test(second.message) && app.asyncError === null;
+  console.log(`${ok ? "PASS" : "FAIL"} C-3c: the effect-run breaker (rt.ts)`);
+  console.log(`  ${ok ? "✓" : "✗"} an effect that writes its own input: ${at1} runs, stopped and named; ${runs} after the run it was owed looped again; not run after that${ok ? "" : ` — ${JSON.stringify({ first: first?.message?.slice(0, 200), second: second?.message?.slice(0, 200), later: (app.asyncError as Error | null)?.message?.slice(0, 120) })}`}`);
+  if (!ok) unitFail++;
+  dispose();
+  let refused = false; try { createApp({ effectLoopLimit: 0 }); } catch (e) { refused = /effectLoopLimit/.test((e as Error).message); }
+  console.log(`  ${refused ? "✓" : "✗"} createApp({ effectLoopLimit: 0 }) is refused`); if (!refused) unitFail++;
+}
+console.log(`\n${pass} pass, ${fail} fail, ${skip} skip; ${divergent} recorded divergence(s) (compiled → ${SOLID})${unitFail ? `; ${unitFail} unit check(s) failed` : ""}`);
+process.exit(fail || unitFail ? 1 : 0);

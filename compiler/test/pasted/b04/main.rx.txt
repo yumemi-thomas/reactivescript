@@ -1,0 +1,41 @@
+// A presence list over a WebSocket: the server sends who is here on connect, then a message for each join and leave;
+// the store is patched by each message (createWSStore)
+import { createWS, createWSState, createWSStore } from "@solid-primitives/websocket"
+
+type Msg = { type: "snapshot"; users: string[] } | { type: "join"; name: string } | { type: "leave"; name: string }
+type Presence = { users: string[] }
+
+labels = ["connecting", "open", "closing", "closed"]
+
+export default component App() {
+  source name := "ada"
+  ws = createWS("ws://localhost:8791")
+  state = createWSState(ws)
+  [presence] = createWSStore<Presence, string>(ws, {
+    initial: { users: [] },
+    patch: (draft, raw) => {
+      let msg = JSON.parse(raw) as Msg
+      if (msg.type == "snapshot") {
+        draft.users := msg.users
+      } else if (msg.type == "join") {
+        draft.users.push(msg.name)
+      } else {
+        let gone = msg.name
+        draft.users := draft.users.filter(u => u != gone)
+      }
+    }
+  })
+
+  <div class="out">
+    <p class="state">{labels[state]}</p>
+    <input class="name" value={name} onInput={(e) => { name := e.currentTarget.value }} />
+    <button class="join" onClick={() => { ws.send(JSON.stringify({ type: "join", name: name })) }}>join</button>
+    <button class="leave" onClick={() => { ws.send(JSON.stringify({ type: "leave", name: name })) }}>leave</button>
+    <p class="count">{presence.users.length} here</p>
+    <ul>
+      {for user in presence.users {
+        <li>{user}</li>
+      }}
+    </ul>
+  </div>
+}

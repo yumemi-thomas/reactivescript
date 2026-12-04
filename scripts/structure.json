@@ -1,0 +1,70 @@
+{
+  "allowed": {
+    "app -> serve": {
+      "uses": 2,
+      "what": "serve::parse_error_in, parse_message: a parse error's place and text"
+    },
+    "infer -> check": {
+      "uses": 3,
+      "what": "check::show, check::free_names"
+    },
+    "modules -> check": {
+      "uses": 1,
+      "what": "the Diagnostic type"
+    },
+    "parse -> signature": {
+      "uses": 1,
+      "what": "signature::content_shape_of"
+    },
+    "parse -> spans": {
+      "uses": 2,
+      "what": "spans::Lines, a line counter"
+    },
+    "signature -> modules": {
+      "uses": 1,
+      "what": "modules::alias_head"
+    }
+  },
+  "sizes": {
+    "app.rs": 324,
+    "arrows.rs": 190,
+    "ast.rs": 986,
+    "awaits.rs": 252,
+    "check.rs": 18583,
+    "content.rs": 163,
+    "devkeys.rs": 157,
+    "dts.rs": 389,
+    "emit.rs": 3713,
+    "extends.rs": 93,
+    "hints.rs": 303,
+    "holds.rs": 33,
+    "infer.rs": 1229,
+    "js.rs": 210,
+    "json.rs": 830,
+    "keptrow.rs": 126,
+    "keys.rs": 90,
+    "late.rs": 465,
+    "lex.rs": 147,
+    "lib.rs": 26,
+    "link.rs": 197,
+    "main.rs": 559,
+    "mapper.rs": 250,
+    "model.rs": 242,
+    "modules.rs": 3357,
+    "names.rs": 286,
+    "nests.rs": 91,
+    "node.rs": 17,
+    "origins.rs": 1788,
+    "overlay.rs": 650,
+    "oxc.rs": 547,
+    "parse.rs": 6933,
+    "project.rs": 1849,
+    "scope.rs": 543,
+    "serve.rs": 586,
+    "signature.rs": 945,
+    "spans.rs": 520,
+    "tsx.rs": 1619,
+    "wasm.rs": 54,
+    "wrap.rs": 50
+  }
+}

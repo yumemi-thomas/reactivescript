@@ -1,0 +1,6 @@
+// test262 test/language/expressions/object/method-definition/gen-yield-spread-arr-single.js @ 4e4505c343d6 — outcome c: .rx removes YieldExpression (07 §3)
+export default component App() {
+  v = [...yield]
+  w = str(v)
+  <p>{w}</p>
+}

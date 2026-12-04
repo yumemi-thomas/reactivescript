@@ -1,0 +1,10 @@
+[{"eval": "'stylesheet applied: node position ' + getComputedStyle(document.querySelector('.solid-flow__node')).position + ', ' + [...document.styleSheets].length + ' stylesheets'"},
+{"eval": "[...document.querySelectorAll('.solid-flow__node')].map(n => n.getAttribute('data-id') + ':' + n.textContent).join(' | ') + ' ; edges ' + document.querySelectorAll('.solid-flow__edge').length"},
+{"click": ".add"},
+{"click": ".solid-flow__node[data-id=\"3\"]"},
+{"click": ".delete"},
+{"eval": "[...document.querySelectorAll('.solid-flow__node')].map(n => n.getAttribute('data-id') + ':' + n.textContent).join(' | ') + ' ; edges ' + document.querySelectorAll('.solid-flow__edge').length"},
+{"click": ".solid-flow__node[data-id=\"4\"]"},
+{"click": ".delete"},
+{"click": ".add"},
+{"eval": "[...document.querySelectorAll('.solid-flow__node')].map(n => n.getAttribute('data-id') + ':' + n.textContent).join(' | ') + ' ; edges ' + document.querySelectorAll('.solid-flow__edge').length"}]

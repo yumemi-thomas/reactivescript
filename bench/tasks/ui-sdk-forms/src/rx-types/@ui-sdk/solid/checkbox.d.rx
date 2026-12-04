@@ -1,0 +1,5 @@
+//@ for @ui-sdk/solid ^0.1.0-beta.13
+// @ui-sdk/solid/checkbox: the one word its types cannot show, over the declaration drafted from its types (09 MO-8y):
+// every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the change callback is called later (`handler`).
+extend component Checkbox(props: { onCheckedChange: handler })

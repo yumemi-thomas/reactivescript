@@ -1,0 +1,68 @@
+// A kanban board on @solid-primitives/drag-drop: three columns; a card is dragged onto another card (it takes its
+// place) or onto a column (it goes to the end)
+import { createDragContext, createDroppable, createSortable } from "@solid-primitives/drag-drop"
+
+type Card = { id: string; title: string }
+type Column = { id: string; title: string; cards: Card[] }
+
+fn without(cards: Card[], id: string): Card[] => cards.filter(c => c.id != id)
+fn placed(cards: Card[], card: Card, at: number): Card[] => [...cards.slice(0, at), card, ...cards.slice(at)]
+
+// the board after the card `cardId` was dropped on `overId`, a card or a column
+fn moved(cols: Column[], cardId: string, overId: string): Column[] {
+  card = cols.flatMap(c => c.cards).find(c => c.id == cardId)
+  to = cols.find(c => c.id == overId || c.cards.some(x => x.id == overId))
+  at = to == undefined ? -1 : to.id == overId ? to.cards.length : to.cards.findIndex(x => x.id == overId)
+  card == undefined || to == undefined || cardId == overId
+    ? cols
+    : cols.map(c => c.id == to.id ? { ...c, cards: placed(without(c.cards, cardId), card, at) } : { ...c, cards: without(c.cards, cardId) })
+}
+
+component CardItem(props: { card: Card }) {
+  s = createSortable(props.card.id)
+  <li
+    ref={s.ref}
+    class={`card card-${props.card.id}`}
+    style={{ "touch-action": "none", "list-style": "none", padding: "8px", margin: "4px", background: "#eee", opacity: s.isDragging ? "0.5" : "1", outline: s.isActiveDropzone ? "2px dashed blue" : "none" }}
+  >{props.card.title}</li>
+}
+
+component ColumnView(props: { column: Column }) {
+  drop = createDroppable(props.column.id)
+  <section ref={drop.ref} class={`col col-${props.column.id}`} style={{ width: "180px", "min-height": "240px", padding: "8px", background: drop.isOver ? "#dfd" : "#f8f8f8" }}>
+    <h3>{props.column.title} ({props.column.cards.length})</h3>
+    <ul style={{ padding: "0" }}>
+      {for card in props.column.cards {
+        <CardItem card={card} />
+      }}
+    </ul>
+  </section>
+}
+
+export default component App() {
+  source columns: Column[] key id := [
+    { id: "todo", title: "To do", cards: [{ id: "c1", title: "Write spec" }, { id: "c2", title: "Draw mocks" }, { id: "c3", title: "Plan sprint" }] },
+    { id: "doing", title: "Doing", cards: [{ id: "c4", title: "Build board" }] },
+    { id: "done", title: "Done", cards: [] }
+  ]
+  source last := "nothing moved yet"
+  ctx = createDragContext({
+    onDragEnd: (item, over) => {
+      if (over != null) {
+        columns := cs => moved(cs, str(item.id), str(over.id))
+        last := `${item.id} dropped on ${over.id}`
+      }
+    }
+  })
+
+  <div class="out">
+    <ctx.Provider>
+      <div style={{ display: "flex", gap: "16px" }}>
+        {for column in columns {
+          <ColumnView column={column} />
+        }}
+      </div>
+    </ctx.Provider>
+    <p class="last">{last}</p>
+  </div>
+}

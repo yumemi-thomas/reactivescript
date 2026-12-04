@@ -1,0 +1,7 @@
+// test262 test/language/expressions/logical-assignment/lgcl-nullish-assignment-operator-bigint.js @ 4e4505c343d6 — outcome c: .rx removes AssignmentExpression (07 §3)
+export default component App() {
+  source value := 0
+  v = value ??= 1n
+  w = str(v)
+  <p>{w}</p>
+}

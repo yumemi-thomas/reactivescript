@@ -19,7 +19,7 @@
 export type ReadMode = "tracked" | "snapshot" | "pre";
 export type Read = { sym: number; mode: ReadMode; field?: string; probe?: "latest" | "pending" };
 export type Write = { sym: number; op: "write" | "optimistic" | "refresh" | "affects"; path?: true };
-export type RegionKind = "program" | "component" | "imported" | "fn" | "then" | "else" | "for" | "loading" | "portal" | "errored" | "children";
+export type RegionKind = "program" | "component" | "imported" | "fn" | "then" | "else" | "for" | "loading" | "portal" | "errored" | "children" | "root";
 export type CompKind = "memo" | "deferred" | "keyed" | "question" | "seed" | "reader" | "prop" | "handler" | "effect" | "apply" | "action" | "server" | "fn" | "provide" | "default";
 export type ModelRegion = { id: number; kind: RegionKind; parent?: number; name?: string };
 export type ModelSymbol = { id: number; name: string; kind: string; region: number; line: number; question?: boolean; io?: true; from?: string };
@@ -41,6 +41,8 @@ export class ModelBuilder {
   probe: "latest" | "pending" | undefined;
 
   region(id: number, kind: RegionKind, parent: { id: number } | null, name?: string) { this.regions.push({ id, kind, ...(parent ? { parent: parent.id } : {}), ...(name !== undefined ? { name } : {}) }); }
+  /** (round G) a symbol's id in the model, where it is one */
+  idOf(s: SymLike): number | undefined { return this.ids.get(s); }
   sym(s: SymLike) { if (s.kind === "value" || this.ids.has(s)) return; this.ids.set(s, this.syms.length); this.syms.push(s); }
   within(kind: CompKind, region: { id: number }, line: number, info: { name?: string; at?: string }, f: () => void) {
     const c: Computation = { id: this.computations.length, kind, region: region.id, line, ...(info.name !== undefined ? { name: info.name } : {}), ...(info.at !== undefined ? { at: info.at } : {}), ...(this.cur ? { in: this.cur.id } : {}), reads: [], writes: [], calls: [] };

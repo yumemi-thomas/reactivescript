@@ -1,0 +1,138 @@
+{
+  "sizes": {
+    "counter": {
+      "raw": 31507,
+      "gzip": 12959,
+      "files": 1
+    },
+    "rows": {
+      "raw": 67674,
+      "gzip": 25654,
+      "files": 1
+    },
+    "search": {
+      "raw": 111525,
+      "gzip": 41995,
+      "files": 1
+    },
+    "page": {
+      "raw": 108624,
+      "gzip": 38791,
+      "files": 2
+    },
+    "counter-solid": {
+      "raw": 29332,
+      "gzip": 11989,
+      "files": 1,
+      "reference": true
+    },
+    "rows-solidstore": {
+      "raw": 57420,
+      "gzip": 22214,
+      "files": 1,
+      "reference": true
+    },
+    "rows-solid": {
+      "raw": 34692,
+      "gzip": 14114,
+      "files": 1,
+      "reference": true
+    },
+    "search-solid": {
+      "raw": 94158,
+      "gzip": 35934,
+      "files": 1,
+      "reference": true
+    },
+    "page-solid": {
+      "raw": 82334,
+      "gzip": 29624,
+      "files": 2,
+      "reference": true
+    },
+    "rows-signal": {
+      "raw": 37091,
+      "gzip": 15179,
+      "files": 1
+    },
+    "latest": {
+      "raw": 57932,
+      "gzip": 21975,
+      "files": 1
+    },
+    "typed": {
+      "raw": 37854,
+      "gzip": 15456,
+      "files": 1
+    },
+    "guess": {
+      "raw": 89228,
+      "gzip": 32989,
+      "files": 1
+    },
+    "lend": {
+      "raw": 64922,
+      "gzip": 24312,
+      "files": 1
+    },
+    "rows-signal-solid": {
+      "raw": 34836,
+      "gzip": 14192,
+      "files": 1,
+      "reference": true
+    },
+    "latest-solid": {
+      "raw": 30243,
+      "gzip": 12342,
+      "files": 1,
+      "reference": true
+    },
+    "typed-solid": {
+      "raw": 34678,
+      "gzip": 14099,
+      "files": 1,
+      "reference": true
+    },
+    "guess-solid": {
+      "raw": 42159,
+      "gzip": 16772,
+      "files": 1,
+      "reference": true
+    },
+    "lend-solid": {
+      "raw": 54594,
+      "gzip": 20871,
+      "files": 1,
+      "reference": true
+    }
+  },
+  "rows": {
+    "rows": {
+      "create": 7,
+      "update": 3.8,
+      "swap": 1.1,
+      "clear": 0.9,
+      "replace10": 75.6
+    },
+    "rows-solidstore": {
+      "create": 7.1,
+      "update": 3.5,
+      "swap": 1,
+      "clear": 0.9,
+      "replace10": 76.1
+    },
+    "rows-solid": {
+      "create": 6.2,
+      "update": 2.8,
+      "swap": 0.8,
+      "clear": 0.7,
+      "replace10": 68.3
+    }
+  },
+  "rowsLoad": [
+    6.4,
+    13.3,
+    12
+  ],
+  "rounds": 5
+}

@@ -1,0 +1,16 @@
+// r7's b06, its zoom listener: a closure that writes sources, given to a library's \`.on("zoom", …)\` where the component
+// computes (d3-zoom's, here a stand-in): the library calls it later, from an event
+type ZoomEvent = { transform: { k: number; x: number; y: number } }
+import { zoomish, zoomTo } from "./zoomish.js"
+export default component App() {
+  source k := 1
+  source tx := 0
+  behaviour = zoomish().on("zoom", (e: ZoomEvent) => {
+    k := e.transform.k
+    tx := e.transform.x
+  })
+  <div class="out">
+    <button class="zoom" onClick={() => { zoomTo(behaviour, 2) }}>zoom</button>
+    <p class="range">zoom {k.toFixed(2)} at {tx}</p>
+  </div>
+}

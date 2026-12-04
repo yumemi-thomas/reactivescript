@@ -1,0 +1,8 @@
+//@ for @ui-sdk/solid ^0.1.0-beta.13
+// @ui-sdk/solid/radio: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
+// type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the group's context is the app's own claim (2026-11-25: a radio fails alone, "<Radio> must be used inside
+// <RadioGroup>", and renders inside its group), and the group's change callback is called later (`handler`).
+export context radioGroup
+extend component Radio uses(radioGroup)
+extend component RadioGroup(props: { onValueChange: handler }) provides(radioGroup)

@@ -1,0 +1,1 @@
+export pure fn makeCounter(): [ref number, io (v: number) => void]

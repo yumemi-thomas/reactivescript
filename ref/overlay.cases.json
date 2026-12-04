@@ -1,0 +1,755 @@
+{
+ "entry": "/app/src/main.rx",
+ "files": {
+  "/app/package.json": "{\"name\":\"app\"}\n",
+  "/app/node_modules/.rx-types/@demo/query.d.rx": "//@ generated @demo/query@1.0.0 (MO-8l, draft 19): drafted\nexport type Result<T> = import(\"@demo/query\").Result<T>\nexport component ClientProvider(props: { children?: View })\nexport fn useQuery<T>(ref options: import(\"@demo/query\").Options<T>): Result<T>\nexport fn useMutation(ref options: import(\"@demo/query\").MOptions): { mutate: (v: string) => void }\nexport fn useClient(): unknown\nexport fn useOther(): number\n",
+  "/app/rx-types/@demo/query.d.rx": "export context client\nextend component ClientProvider provides(client)\nextend fn useQuery: { data: pending fails(Error) } uses(client)\nextend fn useMutation(options: { onSuccess: handler })\nextend pure fn useClient\n",
+  "/app/src/main.rx": "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"\nimport pure { useOther } from \"@demo/query\"\ncomponent Todos() {\n  c = useClient()\n  n = useOther()\n  q = useQuery({ key: \"todos\" })\n  source added := 0\n  add = useMutation({ onSuccess: () => { added := added + 1 } })\n  <p>{q.data.length} {q.isFetching ? \"…\" : \"\"} {added} {n}</p>\n  <button onClick={() => { add.mutate(\"milk\") }}>add</button>\n}\nexport default component App() {\n  <ClientProvider>\n    {errored fallback(e) { <p>bad</p> } { {loading fallback { <p>…</p> } { <Todos /> }} }}\n  </ClientProvider>\n}\n"
+ },
+ "cases": [
+  {
+   "name": "the words alone, over the draft: the program is accepted",
+   "edits": [],
+   "codes": []
+  },
+  {
+   "name": "a field the overlay marks is read with no errored boundary",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "{errored fallback(e) { <p>bad</p> } { {loading fallback { <p>…</p> } { <Todos /> }} }}",
+     "{loading fallback { <p>…</p> } { <Todos /> }}"
+    ]
+   ],
+   "codes": [
+    "UNHANDLED_FAILURE"
+   ]
+  },
+  {
+   "name": "a hook the overlay says uses a context, beside its provider",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  </ClientProvider>",
+     "  </ClientProvider>\n  <Todos />"
+    ]
+   ],
+   "codes": [
+    "UNHANDLED_FAILURE",
+    "CONTEXT_NOT_FOUND"
+   ]
+  },
+  {
+   "name": "a member every object has, of a result whose type is named",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "{q.data.length}",
+     "{q.valueOf()}"
+    ]
+   ],
+   "codes": [
+    "RESULT_AS_VALUE"
+   ]
+  },
+  {
+   "name": "control: without the project's file the draft alone refuses the program's closure and its pure call",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     null
+    ]
+   ],
+   "codes": [
+    "IO_IN_REACTIVE",
+    "REACTIVE_WRITE_IN_OWNED_SCOPE"
+   ]
+  },
+  {
+   "name": "control: without the project's file the two mistakes are accepted",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     null
+    ],
+    [
+     "/app/src/main.rx",
+     "{errored fallback(e) { <p>bad</p> } { {loading fallback { <p>…</p> } { <Todos /> }} }}",
+     "<Todos />"
+    ],
+    [
+     "/app/src/main.rx",
+     "  c = useClient()\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "onSuccess: () => { added := added + 1 }",
+     "onSuccess: undefined"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "an extend row with no declaration below",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     null
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "no declaration is below this file"
+  },
+  {
+   "name": "an extend row of an export the draft has no row for",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useNope"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "has no row for useNope"
+  },
+  {
+   "name": "extend fn of a component's row",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)",
+     "extend fn ClientProvider uses(client)"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "the row below is a component's: `extend component`"
+  },
+  {
+   "name": "an export row and an extend row of one name",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nexport fn useClient(): unknown"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "has an `export` row in this file"
+  },
+  {
+   "name": "two extend rows of one name",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nextend fn useClient instantiates"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "is extended again"
+  },
+  {
+   "name": "a parameter the row below has not",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "useMutation(options:",
+     "useMutation(opts:"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "has no parameter opts (it has options)"
+  },
+  {
+   "name": "a field a written record has not",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "useMutation(options: { onSuccess: handler })",
+     "useMutation(options: { onSuccess: handler }): { nope: pending }"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "a record with no field nope (it has mutate)"
+  },
+  {
+   "name": "a type in an extend row",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "{ onSuccess: handler }",
+     "{ onSuccess: handler () => void }"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "expected '}'"
+  },
+  {
+   "name": "an extend row that adds no word",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend fn useClient"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "adds no word"
+  },
+  {
+   "name": "a whole row in the project's file is the export's row",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "export pure fn useClient(): unknown"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "a row of the project's file is held to: import pure cannot lower it",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nexport fn useOther(): number"
+    ]
+   ],
+   "codes": [
+    "IMPORT_ROW_MISMATCH",
+    "IO_IN_REACTIVE"
+   ]
+  },
+  {
+   "name": "an extended row is the project's: import pure cannot lower a hook that uses a context",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient }",
+     "import { ClientProvider, useMutation, useClient }"
+    ],
+    [
+     "/app/src/main.rx",
+     "import pure { useOther }",
+     "import pure { useOther, useQuery }"
+    ]
+   ],
+   "codes": [
+    "IMPORT_ROW_MISMATCH"
+   ]
+  },
+  {
+   "name": "an export neither file has a row for is the draft's to leave unsaid, not NOT_EXPORTED",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "import pure { useOther }",
+     "import pure { useOther, useElse }"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "control: with no draft below, an export the project's file leaves out is NOT_EXPORTED",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     null
+    ],
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)\nextend fn useQuery: { data: pending fails(Error) } uses(client)\nextend fn useMutation(options: { onSuccess: handler })\nextend pure fn useClient\n",
+     "export pure fn useOther(): number\n"
+    ],
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"\n",
+     "import { useNope } from \"@demo/query\"\n"
+    ],
+    [
+     "/app/src/main.rx",
+     "  c = useClient()\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "  q = useQuery({ key: \"todos\" })\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "  add = useMutation({ onSuccess: () => { added := added + 1 } })\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "{q.data.length} {q.isFetching ? \"…\" : \"\"} ",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "  <ClientProvider>\n",
+     ""
+    ],
+    [
+     "/app/src/main.rx",
+     "  </ClientProvider>\n",
+     ""
+    ]
+   ],
+   "codes": [
+    "NOT_EXPORTED"
+   ]
+  },
+  {
+   "name": "R-8: a handler's snapshot of a field the overlay marks, in the regions whose content reads it (control)",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>",
+     "  <button onClick={() => { add.mutate(\"milk\"); added := q.data.length }}>add</button>"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "R-8: a handler's snapshot of a field the overlay marks, with no region around it",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "export default component App() {",
+     "component Count() {\n  q = useQuery({ key: \"n\" })\n  source n := 0\n  <button onClick={() => { n := q.data.length }}>{n}</button>\n}\nexport default component App() {"
+    ],
+    [
+     "/app/src/main.rx",
+     "  </ClientProvider>",
+     "    <Count />\n  </ClientProvider>"
+    ]
+   ],
+   "codes": [
+    "UNGUARDED_SNAPSHOT"
+   ]
+  },
+  {
+   "name": "R-8: the failure half handled by a try, the absent half not",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "export default component App() {",
+     "component Count() {\n  q = useQuery({ key: \"n\" })\n  source n := 0\n  <button onClick={() => { try { n := q.data.length } catch (e) { n := 0 } }}>{n}</button>\n}\nexport default component App() {"
+    ],
+    [
+     "/app/src/main.rx",
+     "  </ClientProvider>",
+     "    <Count />\n  </ClientProvider>"
+    ]
+   ],
+   "codes": [
+    "UNGUARDED_SNAPSHOT"
+   ]
+  },
+  {
+   "name": "R-8: a field the row does not mark is a value (control)",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "export default component App() {",
+     "component Count() {\n  q = useQuery({ key: \"n\" })\n  source n := false\n  <button onClick={() => { n := q.isFetching }}>{n ? 1 : 0}</button>\n}\nexport default component App() {"
+    ],
+    [
+     "/app/src/main.rx",
+     "  </ClientProvider>",
+     "    <Count />\n  </ClientProvider>"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "a function of the result, whose type is named, called while the view computes",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "{q.isFetching ? \"…\" : \"\"}",
+     "{q.refetch()}"
+    ]
+   ],
+   "codes": [
+    "IO_IN_REACTIVE"
+   ]
+  },
+  {
+   "name": "a function of the result called from a handler (control)",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "add.mutate(\"milk\") }}",
+     "add.mutate(\"milk\"); q.refetch() }}"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "an `extend` row marks a function of the result `io`: called while the view computes",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend fn useMutation(options: { onSuccess: handler })",
+     "extend fn useMutation(options: { onSuccess: handler }): { mutate: io }"
+    ],
+    [
+     "/app/src/main.rx",
+     "{added} {n}",
+     "{added} {n} {add.mutate(\"x\")}"
+    ]
+   ],
+   "codes": [
+    "IO_IN_REACTIVE"
+   ]
+  },
+  {
+   "name": "…and from a handler (control)",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend fn useMutation(options: { onSuccess: handler })",
+     "extend fn useMutation(options: { onSuccess: handler }): { mutate: io }"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "MO-10g (revised 2026-12-02, the seventh review's N7-1): an option's field typed to answer nothing, with no word, is a function the library may call while it computes — a closure that writes there is refused, and the message prints the extend row that says otherwise",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend fn useMutation(options: { onSuccess: handler })\n",
+     ""
+    ],
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useMutation(ref options: import(\"@demo/query\").MOptions): { mutate: (v: string) => void }",
+     "export fn useMutation(ref options: import(\"@demo/query\").MOptions & { onSuccess?: (...args: Parameters<NonNullable<import(\"@demo/query\").MOptions[\"onSuccess\"]>>) => Promise<unknown> | unknown; pick?: (v: string) => string }): { mutate: (v: string) => void } instantiates"
+    ]
+   ],
+   "codes": [
+    "REACTIVE_WRITE_IN_OWNED_SCOPE"
+   ],
+   "says": "`extend fn useMutation(options: { onSuccess: handler })`"
+  },
+  {
+   "name": "MO-10g: …and one typed to answer a value refuses it",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend fn useMutation(options: { onSuccess: handler })\n",
+     ""
+    ],
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useMutation(ref options: import(\"@demo/query\").MOptions): { mutate: (v: string) => void }",
+     "export fn useMutation(ref options: import(\"@demo/query\").MOptions & { onSuccess?: (...args: Parameters<NonNullable<import(\"@demo/query\").MOptions[\"onSuccess\"]>>) => Promise<unknown> | unknown; pick?: (v: string) => string }): { mutate: (v: string) => void } instantiates"
+    ],
+    [
+     "/app/src/main.rx",
+     "useMutation({ onSuccess: () => { added := added + 1 } })",
+     "useMutation({ pick: (v) => { added := added + 1; return v } })"
+    ]
+   ],
+   "codes": [
+    "REACTIVE_WRITE_IN_OWNED_SCOPE"
+   ]
+  },
+  {
+   "name": "N9: `break` in a loop says what to write",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>",
+     "  <button onClick={() => { for (const x of [1, 2]) { if (x == 2) { break } } }}>add</button>"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "`break` leaves a loop"
+  },
+  {
+   "name": "N9: `continue` in a loop",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>",
+     "  <button onClick={() => { for (const x of [1, 2]) { if (x == 2) { continue }; added := x } }}>add</button>"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "`continue` skips the rest of a turn"
+  },
+  {
+   "name": "N9: a `switch` as a fn's body",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "component Todos() {",
+     "fn pick(n: number) {\n  switch (n) { case 1: return 2; default: return 0 }\n}\ncomponent Todos() {"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "a fn's body is an expression"
+  },
+  {
+   "name": "N9: TypeScript's non-null `x!.f`",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>",
+     "  <button onClick={() => { added := q!.data.length }}>add</button>"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "non-null `x!` is not written in .rx"
+  },
+  {
+   "name": "N9: a pattern as a closure's parameter",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  n = useOther()",
+     "  n = useOther()\n  ks = [[1, 2]].map(([k, v]) => k + v)"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "a closure's parameter is a name"
+  },
+  {
+   "name": "N9: a pattern as a loop's variable",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  <button onClick={() => { add.mutate(\"milk\") }}>add</button>",
+     "  <button onClick={() => { for (const { a } of [{ a: 1 }]) { added := a } }}>add</button>"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "a loop's variable is a name"
+  },
+  {
+   "name": "N9: a type argument at `new`",
+   "edits": [
+    [
+     "/app/src/main.rx",
+     "  source added := 0",
+     "  source added := 0\n  source seen := new Set<number>()"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "a type argument is not written at `new`"
+  },
+  {
+   "name": "MO-10g: a record of actions handed on to a JS fn whose parameter the row does not type as a callback (`object`) is as it was",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nexport pure fn forward(ref options: object): number instantiates"
+    ],
+    [
+     "/app/src/main.rx",
+     "import pure { useOther } from \"@demo/query\"",
+     "import pure { useOther } from \"@demo/query\"\nimport { forward } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0",
+     "  source added := 0\n  action fin() { added := 1 }\n  opts = { onDone: fin }\n  fw = forward(opts)"
+    ],
+    [
+     "/app/src/main.rx",
+     "{added} {n}",
+     "{added} {n} {fw}"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "MO-10g: …and refused where the row types the field as a function that answers a value",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nexport pure fn forward(ref options: { onDone: (v: number) => number }): number instantiates"
+    ],
+    [
+     "/app/src/main.rx",
+     "import pure { useOther } from \"@demo/query\"",
+     "import pure { useOther } from \"@demo/query\"\nimport { forward } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0",
+     "  source added := 0\n  action fin() { added := 1 }\n  opts = { onDone: fin }\n  fw = forward(opts)"
+    ],
+    [
+     "/app/src/main.rx",
+     "{added} {n}",
+     "{added} {n} {fw}"
+    ]
+   ],
+   "codes": [
+    "REACTIVE_WRITE_IN_OWNED_SCOPE"
+   ]
+  },
+  {
+   "name": "MO-8l under MO-8y: `import pure` of a draft's value stands for its methods too",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useOther(): number",
+     "export fn useOther(): number\nexport const kit: typeof import(\"@demo/query\").kit\nexport fn kit.size(): number"
+    ],
+    [
+     "/app/src/main.rx",
+     "import pure { useOther } from \"@demo/query\"",
+     "import pure { useOther, kit } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "{added} {n}",
+     "{added} {n} {kit.size()}"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "R3-1: a prop a component's row writes out and has not",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)",
+     "extend component ClientProvider(props: { clint: handler }) provides(client)"
+    ]
+   ],
+   "codes": [
+    "PARSE"
+   ],
+   "says": "has no prop clint (it has children)"
+  },
+  {
+   "name": "R3-1: …a prop of a row that names its props' type is the type's to hold (13 TY-6g: rx-tsc) (control)",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export component ClientProvider(props: { children?: View })",
+     "export component ClientProvider(props: import(\"@demo/query\").ProviderProps)"
+    ],
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend component ClientProvider provides(client)",
+     "extend component ClientProvider(props: { onReady: handler }) provides(client)"
+    ]
+   ],
+   "codes": []
+  },
+  {
+   "name": "R3-5: a draft's fn bound where the block is made is offered `instantiates`, not `pure` alone",
+   "edits": [
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient\n",
+     ""
+    ]
+   ],
+   "codes": [
+    "IO_IN_REACTIVE"
+   ],
+   "says": "`extend fn useClient instantiates`"
+  },
+  {
+   "name": "C-3 (2026-12-01, N5-5): a callback given to a draft's fn that does not say `handler`, writing what the effect reads, is refused, and the message offers the row to paste over the draft",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useOther(): number",
+     "export fn useOther(): number\nexport fn every(ms: number, f: () => void): () => void"
+    ],
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"",
+     "import { ClientProvider, useQuery, useMutation, useClient, every } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0\n",
+     "  source added := 0\n  effect (added) { every(1000, () => { added := added + 1 }) }\n"
+    ]
+   ],
+   "codes": [
+    "EFFECT_WRITES_OWN_SOURCE"
+   ],
+   "says": "`extend fn every(f: handler)`"
+  },
+  {
+   "name": "…the row the message offers, pasted as it is printed (`extend fn every(f: handler)`): accepted",
+   "edits": [
+    [
+     "/app/node_modules/.rx-types/@demo/query.d.rx",
+     "export fn useOther(): number",
+     "export fn useOther(): number\nexport fn every(ms: number, f: () => void): () => void"
+    ],
+    [
+     "/app/src/main.rx",
+     "import { ClientProvider, useQuery, useMutation, useClient } from \"@demo/query\"",
+     "import { ClientProvider, useQuery, useMutation, useClient, every } from \"@demo/query\""
+    ],
+    [
+     "/app/src/main.rx",
+     "  source added := 0\n",
+     "  source added := 0\n  effect (added) { every(1000, () => { added := added + 1 }) }\n"
+    ],
+    [
+     "/app/rx-types/@demo/query.d.rx",
+     "extend pure fn useClient",
+     "extend pure fn useClient\nextend fn every(f: handler)"
+    ]
+   ],
+   "codes": []
+  }
+ ]
+}

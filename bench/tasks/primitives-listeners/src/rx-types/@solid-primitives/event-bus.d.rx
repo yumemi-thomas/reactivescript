@@ -1,0 +1,5 @@
+//@ for @solid-primitives/event-bus ^3.0.0
+// @solid-primitives/event-bus: the one word its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: a bus is made once, where the component is made (`instantiates`).
+extend fn createEventBus instantiates

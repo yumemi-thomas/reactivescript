@@ -1,0 +1,2 @@
+//@ for @solid-primitives/refs ^3.0.0
+export component Refs(props: { ref: (els: Element[]) => void; children: View })

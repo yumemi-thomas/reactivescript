@@ -1,0 +1,14 @@
+//@ for @kobalte/core ^2.0.0
+// @kobalte/core's toast: the words its types cannot show, over the declaration drafted from its types (09 MO-8y):
+// every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the region's context, which the list and a toast read; the toast's own, which its title and its close
+// button read; and the toaster — `toaster.show` is a method of an object, with a row of its own (09 MO-8t), and the
+// component it is given is rendered beneath the list (`renders(Toast.List)`, MO-11u).
+export context toastRegion
+export context toast
+extend component Toast uses(toastRegion) provides(toast)
+extend component Toast.CloseButton uses(toast)
+extend component Toast.List uses(toastRegion)
+extend component Toast.Region provides(toastRegion)
+extend component Toast.Title uses(toast)
+extend fn toaster.show renders(Toast.List)

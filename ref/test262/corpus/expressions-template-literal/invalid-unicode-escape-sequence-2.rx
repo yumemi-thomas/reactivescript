@@ -1,0 +1,6 @@
+// test262 test/language/expressions/template-literal/invalid-unicode-escape-sequence-2.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = `\u0g`
+  w = str(v)
+  <p>{w}</p>
+}

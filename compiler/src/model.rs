@@ -6,7 +6,6 @@
 //! `tracked` (reactive scope, SC-1), `snapshot` (imperative scope SC-2, `peek` E-5, a seed E-4, a value parameter's
 //! argument E-10) or `pre` (C-2), and a `probe` under `latest` / `pending?` (R-9, R-12).
 
-use serde_json::{json, Map, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMode {
@@ -89,6 +88,10 @@ impl ModelBuilder {
     pub fn region(&mut self, id: usize, kind: &'static str, parent: Option<usize>, name: Option<String>) {
         self.regions.push(ModelRegion { id, kind, parent, name });
     }
+    /// (Round G) a symbol's id in the model, where it is one (ref's `idOf`).
+    pub fn id_of(&self, index: usize) -> Option<usize> {
+        self.ids.get(&index).copied()
+    }
     /// A symbol bound (`kind` "value" is not one).
     pub fn sym(&mut self, index: usize, kind: &str) {
         if kind == "value" || self.ids.contains_key(&index) {
@@ -147,107 +150,97 @@ impl ModelBuilder {
             c.calls.push(id);
         }
     }
-    /// The model, given each recorded symbol as the checker ends with it.
-    pub fn build(&self, file: &str, sym: impl Fn(usize) -> ModelSymbol) -> Value {
-        let regions: Vec<Value> = self
-            .regions
-            .iter()
-            .map(|r| {
-                let mut m = Map::new();
-                m.insert("id".into(), json!(r.id));
-                m.insert("kind".into(), json!(r.kind));
-                if let Some(p) = r.parent {
-                    m.insert("parent".into(), json!(p));
-                }
-                if let Some(n) = &r.name {
-                    m.insert("name".into(), json!(n));
-                }
-                Value::Object(m)
-            })
-            .collect();
-        let symbols: Vec<Value> = self
-            .order
-            .iter()
-            .enumerate()
-            .map(|(id, &index)| {
-                let s = sym(index);
-                let mut m = Map::new();
-                m.insert("id".into(), json!(id));
-                m.insert("name".into(), json!(s.name));
-                m.insert("kind".into(), json!(s.kind));
-                m.insert("region".into(), json!(s.region));
-                m.insert("line".into(), json!(s.line));
-                if let Some(q) = s.question {
-                    m.insert("question".into(), json!(q));
-                }
-                if s.io {
-                    m.insert("io".into(), json!(true));
-                }
-                if let Some(f) = s.from {
-                    m.insert("from".into(), json!(f));
-                }
-                Value::Object(m)
-            })
-            .collect();
-        let comps: Vec<Value> = self
-            .computations
-            .iter()
-            .map(|c| {
-                let mut m = Map::new();
-                m.insert("id".into(), json!(c.id));
-                m.insert("kind".into(), json!(c.kind));
-                m.insert("region".into(), json!(c.region));
-                m.insert("line".into(), json!(c.line));
-                if let Some(n) = &c.name {
-                    m.insert("name".into(), json!(n));
-                }
-                if let Some(a) = &c.at {
-                    m.insert("at".into(), json!(a));
-                }
-                if let Some(i) = c.r#in {
-                    m.insert("in".into(), json!(i));
-                }
-                m.insert(
-                    "reads".into(),
-                    Value::Array(
-                        c.reads
-                            .iter()
-                            .map(|r| {
-                                let mut o = Map::new();
-                                o.insert("sym".into(), json!(r.sym));
-                                o.insert("mode".into(), json!(r.mode.as_str()));
-                                if let Some(f) = &r.field {
-                                    o.insert("field".into(), json!(f));
-                                }
-                                if let Some(p) = r.probe {
-                                    o.insert("probe".into(), json!(p));
-                                }
-                                Value::Object(o)
-                            })
-                            .collect(),
-                    ),
-                );
-                m.insert(
-                    "writes".into(),
-                    Value::Array(
-                        c.writes
-                            .iter()
-                            .map(|w| {
-                                let mut o = Map::new();
-                                o.insert("sym".into(), json!(w.sym));
-                                o.insert("op".into(), json!(w.op));
-                                if w.path {
-                                    o.insert("path".into(), json!(true));
-                                }
-                                Value::Object(o)
-                            })
-                            .collect(),
-                    ),
-                );
-                m.insert("calls".into(), json!(c.calls));
-                Value::Object(m)
-            })
-            .collect();
-        json!({ "file": file, "regions": regions, "symbols": symbols, "computations": comps })
+    /// The model, given each recorded symbol as the checker ends with it: the builder's regions and computations are moved
+    /// into it (the walk is over).
+    pub fn finish(&mut self, file: &str, sym: impl Fn(usize) -> ModelSymbol) -> Model {
+        Model { file: file.to_string(), regions: std::mem::take(&mut self.regions), symbols: self.order.iter().map(|&i| sym(i)).collect(), computations: std::mem::take(&mut self.computations) }
+    }
+}
+
+/// A module's resolved model, typed; JSON only where it is printed (`rxc model`, `conform`: what `ref/crate.ts` diffs).
+#[derive(Debug, Clone)]
+pub struct Model {
+    pub file: String,
+    pub regions: Vec<ModelRegion>,
+    pub symbols: Vec<ModelSymbol>,
+    pub computations: Vec<Computation>,
+}
+impl Model {
+    /// As `ref/src/model.ts` prints it; `file`: the file named (the module's path by default).
+    pub fn write(&self, j: &mut crate::json::Json, file: Option<&str>) {
+        j.obj();
+        j.f_str("file", file.unwrap_or(&self.file));
+        j.key("regions");
+        j.arr();
+        for r in &self.regions {
+            j.obj();
+            j.f_int("id", r.id);
+            j.f_str("kind", r.kind);
+            if let Some(p) = r.parent {
+                j.f_int("parent", p);
+            }
+            j.f_ostr("name", r.name.as_deref());
+            j.end();
+        }
+        j.end();
+        j.key("symbols");
+        j.arr();
+        for (id, s) in self.symbols.iter().enumerate() {
+            j.obj();
+            j.f_int("id", id);
+            j.f_str("name", &s.name);
+            j.f_str("kind", s.kind);
+            j.f_int("region", s.region);
+            j.f_int("line", s.line);
+            if let Some(q) = s.question {
+                j.f_bool("question", q);
+            }
+            j.f_flag("io", s.io);
+            j.f_ostr("from", s.from.as_deref());
+            j.end();
+        }
+        j.end();
+        j.key("computations");
+        j.arr();
+        for c in &self.computations {
+            j.obj();
+            j.f_int("id", c.id);
+            j.f_str("kind", c.kind);
+            j.f_int("region", c.region);
+            j.f_int("line", c.line);
+            j.f_ostr("name", c.name.as_deref());
+            j.f_ostr("at", c.at.as_deref());
+            if let Some(i) = c.r#in {
+                j.f_int("in", i);
+            }
+            j.key("reads");
+            j.arr();
+            for r in &c.reads {
+                j.obj();
+                j.f_int("sym", r.sym);
+                j.f_str("mode", r.mode.as_str());
+                j.f_ostr("field", r.field.as_deref());
+                j.f_ostr("probe", r.probe);
+                j.end();
+            }
+            j.end();
+            j.key("writes");
+            j.arr();
+            for w in &c.writes {
+                j.obj();
+                j.f_int("sym", w.sym);
+                j.f_str("op", w.op);
+                j.f_flag("path", w.path);
+                j.end();
+            }
+            j.end();
+            j.key("calls");
+            j.arr();
+            c.calls.iter().for_each(|x| j.int(x));
+            j.end();
+            j.end();
+        }
+        j.end();
+        j.end();
     }
 }

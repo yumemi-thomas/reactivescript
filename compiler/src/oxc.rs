@@ -9,8 +9,8 @@
 //! `.rx` positions: every statement, declarator, import binding, catch parameter, JSX element, fragment and attribute opens and
 //! closes on a counter in print order, the rest are unspanned, and `source_text` is that many blanks — the module's shape
 //! with no text, which the back ends only slice for comments and spreads, neither of which the lowering writes. Each
-//! position also records the `.rx` line it was lowered from (`S::At`, a markup's line), so a position in Solid's output —
-//! a source map's, an error's — is mapped back to `.rx` (`lines`).
+//! position also records the `.rx` byte offset it was lowered from (`S::At`, a markup's span), so a position in Solid's
+//! output — a source map's, an error's — is mapped back to `.rx` (`places`), its line and column computed then.
 
 use crate::js::{AttrValue, Body, Child, Func, Jsx, JsxName, Key, Pat, Prop, E, P, S};
 use oxc_allocator::{Allocator, ArenaBox, ArenaVec};
@@ -18,7 +18,7 @@ use std::cell::{Cell, RefCell};
 use oxc_ast::ast::*;
 use oxc_ast::builder::AstBuilder;
 use oxc_span::{GetSpanMut, SourceType, Span, SPAN};
-use oxc_syntax::number::NumberBase;
+use oxc_syntax::number::{BigintBase, NumberBase};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
 
 pub struct Build<'a> {
@@ -26,32 +26,35 @@ pub struct Build<'a> {
     alloc: &'a Allocator,
     /// the next print-order position
     at: Cell<u32>,
-    /// the `.rx` line being lowered (1-based; 0: none)
-    line: Cell<u32>,
-    /// each position's `.rx` line
-    lines: RefCell<Vec<u32>>,
+    /// where in the `.rx` text what is being lowered was written (a byte offset + 1; 0: nowhere)
+    place: Cell<u32>,
+    /// each position's `place`
+    places: RefCell<Vec<u32>>,
+    /// the place of an expression being built whose leftmost leaf is a name (a callee, a member's object, a left operand):
+    /// that name is given it (a generator maps a call where its arguments open, not where its callee starts)
+    lead: Cell<Option<u32>>,
 }
 
 impl<'a> Build<'a> {
     pub fn new(alloc: &'a Allocator) -> Self {
-        Build { b: AstBuilder::new(alloc), alloc, at: Cell::new(0), line: Cell::new(0), lines: RefCell::new(vec![]) }
+        Build { b: AstBuilder::new(alloc), alloc, at: Cell::new(0), place: Cell::new(0), places: RefCell::new(vec![]), lead: Cell::new(None) }
     }
-    /// The `.rx` line (1-based) each position of the program was lowered from; 0 where none is known.
-    pub fn lines(&self) -> Vec<u32> {
-        self.lines.borrow().clone()
+    /// The `.rx` byte offset each position of the program was lowered from, `None` where none is known.
+    pub fn places(&self) -> Vec<Option<u32>> {
+        self.places.borrow().iter().map(|&p| p.checked_sub(1)).collect()
     }
     fn open(&self) -> u32 {
         let at = self.at.get();
         self.at.set(at + 1);
-        self.lines.borrow_mut().push(self.line.get());
+        self.places.borrow_mut().push(self.place.get());
         at
     }
-    /// `f` lowers `.rx` line `line`, when there is one
-    fn on_line<T>(&self, line: Option<usize>, f: impl FnOnce() -> T) -> T {
-        let Some(l) = line else { return f() };
-        let prev = self.line.replace(l as u32);
+    /// `f` lowers what is written at `.rx` offset `at`, when it is known
+    fn on_place<T>(&self, at: Option<u32>, f: impl FnOnce() -> T) -> T {
+        let Some(a) = at else { return f() };
+        let prev = self.place.replace(a + 1);
         let x = f();
-        self.line.set(prev);
+        self.place.set(prev);
         x
     }
     fn close(&self, start: u32) -> Span {
@@ -106,7 +109,7 @@ impl<'a> Build<'a> {
     }
     fn stmt(&self, s: &S) -> Statement<'a> {
         if let S::At(l, s) = s {
-            return self.on_line(Some(*l), || self.stmt(s));
+            return self.on_place(Some(*l), || self.stmt(s));
         }
         let start = self.open();
         let mut st = self.stmt0(s);
@@ -130,11 +133,24 @@ impl<'a> Build<'a> {
                 b,
             ),
             S::IfThen(c, t) => Statement::new_if_statement(SPAN, self.expr(c), self.stmt(t), None, b),
+            S::ForOf(n, e, body) => {
+                let d = VariableDeclarator::new(SPAN, BindingPattern::new_binding_identifier(SPAN, self.s(n), b), None, None, false, b);
+                let left = ForStatementLeft::new_variable_declaration(SPAN, VariableDeclarationKind::Const, self.vec([d]), false, b);
+                Statement::new_for_of_statement(SPAN, false, left, self.expr(e), Statement::new_block_statement(SPAN, self.block(body), b), b)
+            }
             S::Block(ss) => Statement::new_block_statement(SPAN, self.block(ss), b),
-            S::Try { block, param, handler, fin } => {
+            S::Try { block, param, handler, fin, param_at } => {
                 let block = self.block_stmt(block);
                 let handler = handler.as_ref().map(|h| {
-                    let param = param.as_ref().map(|p| CatchParameter::new(self.leaf(), BindingPattern::new_binding_identifier(SPAN, self.s(p), b), None, b));
+                    // the caught error's name where it is written (a generator maps the name, not the parameter around it)
+                    let param = param.as_ref().map(|p| {
+                        let start = self.open();
+                        let name = match param_at {
+                            Some(a) => self.on_place(Some(*a), || self.leaf()),
+                            None => SPAN,
+                        };
+                        CatchParameter::new(self.close(start), BindingPattern::new_binding_identifier(name, self.s(p), b), None, b)
+                    });
                     self.boxed(CatchClause::new(SPAN, param, self.block_stmt(h), b))
                 });
                 Statement::new_try_statement(SPAN, block, handler, fin.as_ref().map(|f| self.block_stmt(f)), b)
@@ -182,6 +198,7 @@ impl<'a> Build<'a> {
                 ImportOrExportKind::Value,
                 b,
             ),
+            S::ImportBare(src) => Statement::new_import_declaration(SPAN, None, StringLiteral::new(SPAN, self.s(src), None, b), None, None, ImportOrExportKind::Value, b),
             S::ExportDefault(f) => {
                 let (params, body) = self.func_parts(f, FormalParameterKind::FormalParameter);
                 let decl = ExportDefaultDeclarationKind::new_function_declaration(
@@ -205,7 +222,8 @@ impl<'a> Build<'a> {
     fn params(&self, ps: &[P], kind: FormalParameterKind) -> ArenaBox<'a, FormalParameters<'a>> {
         let b = &self.b;
         let items = self.vec(ps.iter().filter_map(|p| match p {
-            P::Id(n) => Some(FormalParameter::new(SPAN, self.vec([]), BindingPattern::new_binding_identifier(SPAN, self.s(n), b), None, None, false, None, false, false, b)),
+            // at the place of what it is a parameter of (a generator maps an arrow where its body starts)
+            P::Id(n) => Some(FormalParameter::new(self.placed_leaf(), self.vec([]), BindingPattern::new_binding_identifier(SPAN, self.s(n), b), None, None, false, None, false, false, b)),
             P::Rest(_) => None,
         }));
         let rest = ps.iter().find_map(|p| match p {
@@ -230,6 +248,7 @@ impl<'a> Build<'a> {
     /// Whether an optional link is on `e`'s member/call spine (then the whole spine is one chain).
     fn optional_spine(e: &E) -> bool {
         match e {
+            E::At(_, x) => Self::optional_spine(x),
             E::Member(o, _, opt) => *opt || Self::optional_spine(o),
             E::Index(o, _, opt) => *opt || Self::optional_spine(o),
             E::Call(f, _) => Self::optional_spine(f),
@@ -237,7 +256,7 @@ impl<'a> Build<'a> {
         }
     }
     fn args(&self, args: &[E]) -> ArenaVec<'a, Argument<'a>> {
-        self.vec(args.iter().map(|a| match a {
+        self.vec(args.iter().map(|a| match a.bare() {
             E::Spread(x) => Argument::new_spread_element(SPAN, self.expr(x), &self.b),
             _ => Argument::from(self.expr(a)),
         }))
@@ -246,14 +265,51 @@ impl<'a> Build<'a> {
     fn link(&self, e: &E) -> Expression<'a> {
         let b = &self.b;
         match e {
+            E::At(at, x) => self.placed(*at, x, || self.link(x)),
             E::Member(o, p, opt) => Expression::new_static_member_expression(SPAN, self.link(o), IdentifierName::new(SPAN, self.s(p), b), *opt, b),
             E::Index(o, i, opt) => Expression::new_computed_member_expression(SPAN, self.link(o), self.expr(i), *opt, b),
             E::Call(f, args) => Expression::new_call_expression(SPAN, self.link(f), None, self.args(args), false, b),
             _ => self.expr(e),
         }
     }
+    /// An expression given a position of its own, lowered from `.rx` offset `at` (`e`: what it is).
+    fn placed(&self, at: u32, e: &E, f: impl FnOnce() -> Expression<'a>) -> Expression<'a> {
+        self.on_place(Some(at), || {
+            let start = self.open();
+            if Self::leads(e) {
+                self.lead.set(Some(at));
+            }
+            let mut x = f();
+            self.lead.set(None);
+            *x.span_mut() = self.close(start);
+            x
+        })
+    }
+    /// Whether `e`'s leftmost leaf is a name with no place of its own (`v$x()`, `v$props.title`, `v$a() + 1`).
+    fn leads(e: &E) -> bool {
+        match e {
+            E::Id(_) => true,
+            E::Call(f, _) => Self::leads(f),
+            E::Member(o, ..) | E::Index(o, ..) | E::Bin(_, o, _) | E::Cond(o, ..) | E::Assign(_, o, _) => Self::leads(o),
+            _ => false,
+        }
+    }
+    /// A node with nothing spanned inside it, where something is being lowered from a known place (else unspanned).
+    fn placed_leaf(&self) -> Span {
+        if self.place.get() == 0 { SPAN } else { self.leaf() }
+    }
+    /// A name's span: the place of the expression it leads, if it does.
+    fn name_span(&self) -> Span {
+        match self.lead.take() {
+            Some(at) => self.on_place(Some(at), || self.leaf()),
+            None => SPAN,
+        }
+    }
     pub fn expr(&self, e: &E) -> Expression<'a> {
         let b = &self.b;
+        if let E::At(at, x) = e {
+            return self.placed(*at, x, || self.expr(x));
+        }
         if matches!(e, E::Member(..) | E::Index(..) | E::Call(..)) && Self::optional_spine(e) {
             let el = match e {
                 E::Member(o, p, opt) => ChainElement::new_static_member_expression(SPAN, self.link(o), IdentifierName::new(SPAN, self.s(p), b), *opt, b),
@@ -264,12 +320,19 @@ impl<'a> Build<'a> {
             return Expression::new_chain_expression(SPAN, el, b);
         }
         match e {
-            E::Id(n) => Expression::new_identifier(SPAN, self.s(n), b),
+            E::Id(n) if n == "this" => Expression::new_this_expression(self.name_span(), b),
+            E::Id(n) => Expression::new_identifier(self.name_span(), self.s(n), b),
             E::Str(s) => Expression::new_string_literal(SPAN, self.s(s), None, b),
             E::Num(n) => Expression::new_numeric_literal(SPAN, *n, None, NumberBase::Decimal, b),
+            E::BigInt(d) => Expression::new_big_int_literal(SPAN, self.s(d), None, BigintBase::Decimal, b),
+            E::Regex(p, f) => {
+                let flags = f.chars().fold(RegExpFlags::empty(), |a, ch| a | RegExpFlags::try_from(ch).unwrap_or(RegExpFlags::empty()));
+                Expression::new_reg_exp_literal(SPAN, RegExp { pattern: RegExpPattern { text: self.s(p).into(), pattern: None }, flags }, None, b)
+            }
             E::Bool(v) => Expression::new_boolean_literal(SPAN, *v, b),
             E::Null => Expression::new_null_literal(SPAN, b),
             E::Member(..) | E::Index(..) | E::Call(..) => self.link(e),
+            E::New(f, args) => Expression::new_new_expression(SPAN, self.expr(f), None, self.args(args), b),
             E::Arrow { params, body, is_async } => {
                 let body = match body {
                     Body::Expr(x) => ArrowFunctionBody::from(self.expr(x)),
@@ -300,6 +363,7 @@ impl<'a> Build<'a> {
                     "&&" => Expression::new_logical_expression(SPAN, l, LogicalOperator::And, r, b),
                     "||" => Expression::new_logical_expression(SPAN, l, LogicalOperator::Or, r, b),
                     "??" => Expression::new_logical_expression(SPAN, l, LogicalOperator::Coalesce, r, b),
+                    "," => Expression::new_sequence_expression(SPAN, self.vec([l, r]), b),
                     op => Expression::new_binary_expression(SPAN, l, binary(op), r, b),
                 }
             }
@@ -310,6 +374,8 @@ impl<'a> Build<'a> {
                     "-" => UnaryOperator::UnaryNegation,
                     "+" => UnaryOperator::UnaryPlus,
                     "typeof" => UnaryOperator::Typeof,
+                    "~" => UnaryOperator::BitwiseNot,
+                    "void" => UnaryOperator::Void,
                     op => panic!("unary operator {op}"),
                 },
                 self.expr(x),
@@ -318,7 +384,7 @@ impl<'a> Build<'a> {
             E::Cond(c, t, f) => Expression::new_conditional_expression(SPAN, self.expr(c), self.expr(t), self.expr(f), b),
             E::Arr(items) => Expression::new_array_expression(
                 SPAN,
-                self.vec(items.iter().map(|x| match x {
+                self.vec(items.iter().map(|x| match x.bare() {
                     E::Spread(y) => ArrayExpressionElement::new_spread_element(SPAN, self.expr(y), b),
                     _ => ArrayExpressionElement::from(self.expr(x)),
                 })),
@@ -342,8 +408,8 @@ impl<'a> Build<'a> {
             E::Yield(x) => Expression::new_yield_expression(SPAN, false, Some(self.expr(x)), b),
             E::Await(x) => Expression::new_await_expression(SPAN, self.expr(x), b),
             E::Assign(op, t, x) => {
-                let target = match &**t {
-                    E::Id(n) => AssignmentTarget::new_assignment_target_identifier(SPAN, self.s(n), b),
+                let target = match t.bare() {
+                    E::Id(n) => AssignmentTarget::new_assignment_target_identifier(self.name_span(), self.s(n), b),
                     E::Index(o, i, false) => AssignmentTarget::new_computed_member_expression(SPAN, self.expr(o), self.expr(i), false, b),
                     E::Member(o, p, false) => AssignmentTarget::new_static_member_expression(SPAN, self.expr(o), IdentifierName::new(SPAN, self.s(p), b), false, b),
                     t => panic!("not an assignment target: {t:?}"),
@@ -356,6 +422,7 @@ impl<'a> Build<'a> {
                 Expression::new_assignment_expression(SPAN, op, target, self.expr(x), b)
             }
             E::Jsx(j) => self.jsx(j),
+            E::At(..) => unreachable!(),
         }
     }
 
@@ -377,14 +444,20 @@ impl<'a> Build<'a> {
     }
     fn children(&self, cs: &[Child]) -> ArenaVec<'a, JSXChild<'a>> {
         self.vec(cs.iter().map(|c| match c {
-            Child::Expr(e) => JSXChild::new_expression_container(SPAN, JSXExpression::from(self.expr(e)), &self.b),
+            // a container is spanned just before what it holds: Solid reads the layout between the two for a static
+            // marker (`marker_between`), which is then a byte, not the module up to the expression
+            Child::Expr(e) => {
+                let start = self.open();
+                let x = self.expr(e);
+                JSXChild::new_expression_container(self.close(start), JSXExpression::from(x), &self.b)
+            }
             Child::Text(t) => JSXChild::new_text(SPAN, self.s(t), Some(self.s(t).into()), &self.b),
-            Child::Jsx(Jsx::Frag(cs, line)) => self.on_line(*line, || {
+            Child::Jsx(Jsx::Frag(cs, at)) => self.on_place(*at, || {
                 let start = self.open();
                 let cs = self.children(cs);
                 JSXChild::new_fragment(self.close(start), JSXOpeningFragment::new(SPAN, &self.b), cs, JSXClosingFragment::new(SPAN, &self.b), &self.b)
             }),
-            Child::Jsx(j @ Jsx::El { line, .. }) => self.on_line(*line, || {
+            Child::Jsx(j @ Jsx::El { at, .. }) => self.on_place(*at, || {
                 let start = self.open();
                 let (o, cs, c) = self.element_parts(j);
                 JSXChild::new_element(self.close(start), o, cs, c, &self.b)
@@ -395,35 +468,59 @@ impl<'a> Build<'a> {
     fn element_parts(&self, j: &Jsx) -> (ArenaBox<'a, JSXOpeningElement<'a>>, ArenaVec<'a, JSXChild<'a>>, Option<ArenaBox<'a, JSXClosingElement<'a>>>) {
         let b = &self.b;
         let Jsx::El { name, attrs, children, self_closing, .. } = j else { unreachable!() };
+        // the tag's name, where it is written: just after the `<` the element starts at
+        let tag = match self.place.get() {
+            0 => self.jsx_name(name),
+            p => self.on_place(Some(p), || {
+                let start = self.open();
+                let mut n = self.jsx_name(name);
+                *n.span_mut() = self.close(start);
+                n
+            }),
+        };
         let attrs = self.vec(attrs.iter().map(|(n, v)| {
-            let start = self.open();
-            // 07 §4: `{...e}`, Solid's spread
-            if let ("...", AttrValue::Expr(e)) = (n.as_str(), v) {
-                return JSXAttributeItem::new_spread_attribute(self.close(start), self.expr(e), b);
-            }
-            let name = match n.split_once(':') {
-                Some((ns, local)) => JSXAttributeName::new_namespaced_name(SPAN, JSXIdentifier::new(SPAN, self.s(ns), b), JSXIdentifier::new(SPAN, self.s(local), b), b),
-                None => JSXAttributeName::new_identifier(SPAN, self.s(n), b),
+            // an attribute is where its value is written, when it is (an element's attributes may be on lines of their own)
+            let at = match v {
+                AttrValue::Expr(E::At(p, _)) => Some(*p),
+                _ => None,
             };
-            let value = match v {
-                AttrValue::Str(s) => JSXAttributeValue::new_string_literal(SPAN, self.s(s), None, b),
-                AttrValue::Expr(e) => JSXAttributeValue::new_expression_container(SPAN, JSXExpression::from(self.expr(e)), b),
-            };
-            JSXAttributeItem::new_attribute(self.close(start), name, Some(value), b)
+            self.on_place(at, || self.attr(n, v))
         }));
-        let opening = self.boxed(JSXOpeningElement::new(SPAN, self.jsx_name(name), None, attrs, b));
+        let opening = self.boxed(JSXOpeningElement::new(SPAN, tag, None, attrs, b));
         let closing = if *self_closing { None } else { Some(self.boxed(JSXClosingElement::new(SPAN, self.jsx_name(name), b))) };
         (opening, self.children(children), closing)
+    }
+    fn attr(&self, n: &str, v: &AttrValue) -> JSXAttributeItem<'a> {
+        let b = &self.b;
+        let start = self.open();
+        // 07 §4: `{...e}`, Solid's spread
+        if let ("...", AttrValue::Expr(e)) = (n, v) {
+            let x = self.expr(e);
+            return JSXAttributeItem::new_spread_attribute(self.close(start), x, b);
+        }
+        let name = match n.split_once(':') {
+            Some((ns, local)) => JSXAttributeName::new_namespaced_name(SPAN, JSXIdentifier::new(SPAN, self.s(ns), b), JSXIdentifier::new(SPAN, self.s(local), b), b),
+            None => JSXAttributeName::new_identifier(SPAN, self.s(n), b),
+        };
+        let value = match v {
+            AttrValue::Str(s) => JSXAttributeValue::new_string_literal(SPAN, self.s(s), None, b),
+            AttrValue::Expr(e) => {
+                let start = self.open();
+                let x = self.expr(e);
+                JSXAttributeValue::new_expression_container(self.close(start), JSXExpression::from(x), b)
+            }
+        };
+        JSXAttributeItem::new_attribute(self.close(start), name, Some(value), b)
     }
     fn jsx(&self, j: &Jsx) -> Expression<'a> {
         let b = &self.b;
         match j {
-            Jsx::Frag(cs, line) => self.on_line(*line, || {
+            Jsx::Frag(cs, at) => self.on_place(*at, || {
                 let start = self.open();
                 let cs = self.children(cs);
                 Expression::new_jsx_fragment(self.close(start), JSXOpeningFragment::new(SPAN, b), cs, JSXClosingFragment::new(SPAN, b), b)
             }),
-            Jsx::El { line, .. } => self.on_line(*line, || {
+            Jsx::El { at, .. } => self.on_place(*at, || {
                 let start = self.open();
                 let (o, cs, c) = self.element_parts(j);
                 Expression::new_jsx_element(self.close(start), o, cs, c, b)
@@ -432,7 +529,7 @@ impl<'a> Build<'a> {
     }
 }
 
-fn binary(op: &str) -> BinaryOperator {
+pub(crate) fn binary(op: &str) -> BinaryOperator {
     match op {
         "+" => BinaryOperator::Addition,
         "-" => BinaryOperator::Subtraction,
@@ -448,6 +545,12 @@ fn binary(op: &str) -> BinaryOperator {
         "!=" => BinaryOperator::Inequality,
         "===" => BinaryOperator::StrictEquality,
         "!==" => BinaryOperator::StrictInequality,
+        "&" => BinaryOperator::BitwiseAnd,
+        "|" => BinaryOperator::BitwiseOR,
+        "^" => BinaryOperator::BitwiseXOR,
+        "<<" => BinaryOperator::ShiftLeft,
+        ">>" => BinaryOperator::ShiftRight,
+        ">>>" => BinaryOperator::ShiftRightZeroFill,
         "in" => BinaryOperator::In,
         "instanceof" => BinaryOperator::Instanceof,
         op => panic!("binary operator {op}"),

@@ -1,0 +1,7 @@
+// test262 test/language/expressions/grouping/S11.1.6_A2_T1.js @ 4e4505c343d6 — outcome c: .rx removes delete (07 §3)
+export default component App() {
+  source object := 0
+  v = delete (object.prop)
+  w = str(v)
+  <p>{w}</p>
+}
