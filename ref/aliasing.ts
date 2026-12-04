@@ -12,25 +12,34 @@
 // runner (`model`): where the list is only ever written whole or by an updater, a kept value is a value — the frames
 // are computed here with every keep a deep copy, and the interpreter's must be those. A path write shares (ST-2), so its
 // frames stay the interpreter's. The keyed shapes that F1 was are generated: a row edited by `map`, a keyed record.
+// Re-check 17's F1 (round G, 2026-12-04) was one this file did not generate: a row kept by itself (\`sr := X[0]\`) or inside a
+// record (\`tr := { row: X[0] }\`), in a source whose first value is \`null\` — a signal, whose writes the runtimes did not
+// read for what they hold. Both keeps are generated now (175 programs, 90 held to the copy model); with the hold taken out
+// of the runtime (\`heldSet\` a pass-through) 8 fail in every compiled runner.
 //   node --experimental-strip-types --no-warnings ref/aliasing.ts
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseScenario, runScenario } from "./src/scenario.ts";
 
-type Shape = { name: string; type: string; init: string; other: string; show: (x: string) => string; key?: string; whole: string; upd: string; root: string; below?: string };
+type Shape = { name: string; type: string; init: string; other: string; show: (x: string) => string; key?: string; whole: string; upd: string; root: string; below?: string;
+  /** (round G, re-check 17's F1) a row of it, its type, and how a row shows */ row: string; rowType: string; showRow: (x: string) => string };
 const shapes: Shape[] = [
-  { name: "nums", type: "number[]", init: "[1, 2]", other: "[5]", show: x => `${x}.join(",")`, whole: "[...X, 9]", upd: "v => [...v, 8]", root: "X[0] := 7" },
-  { name: "rows", type: "R[]", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[...X, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
-  { name: "keyed", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[{ id: 1, n: 4 }, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
-  { name: "keyed-edit", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }, { id: 2, n: 2 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "X.map(r => r.id == 1 ? { ...r, n: r.n + 1 } : r)", upd: "v => v.map(r => r.id == 2 ? { ...r, n: r.n + 10 } : r)", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6" },
-  { name: "keyed-rec", type: "K", key: "id", init: "{ rows: [{ id: 1, n: 1 }] }", other: "{ rows: [{ id: 5, n: 5 }] }", show: x => `${x}.rows.map(r => str(r.n)).join(",")`, whole: "{ rows: X.rows.map(r => ({ ...r, n: r.n + 1 })) }", upd: "v => ({ rows: [...v.rows.map(r => ({ ...r, n: r.n + 10 })), { id: 8, n: 8 }] })", root: "X.rows := [{ id: 1, n: 7 }]", below: "X.rows[0].n := 6" },
-  { name: "rec", type: "O", init: "{ n: 1, m: { k: 1 } }", other: "{ n: 5, m: { k: 5 } }", show: x => `str(${x}.n) + "/" + str(${x}.m.k)`, whole: "{ n: 9, m: { k: 9 } }", upd: "v => ({ ...v, n: 8 })", root: "X.n := 7", below: "X.m.k := 6" },
+  { name: "nums", type: "number[]", init: "[1, 2]", other: "[5]", show: x => `${x}.join(",")`, whole: "[...X, 9]", upd: "v => [...v, 8]", root: "X[0] := 7", row: "X[0]", rowType: "number", showRow: x => `str(${x})` },
+  { name: "rows", type: "R[]", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[...X, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6", row: "X[0]", rowType: "R", showRow: x => `str(${x}.n)` },
+  { name: "keyed", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "[{ id: 1, n: 4 }, { id: 9, n: 9 }]", upd: "v => [...v, { id: 8, n: 8 }]", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6", row: "X[0]", rowType: "R", showRow: x => `str(${x}.n)` },
+  { name: "keyed-edit", type: "R[]", key: "id", init: "[{ id: 1, n: 1 }, { id: 2, n: 2 }]", other: "[{ id: 5, n: 5 }]", show: x => `${x}.map(r => str(r.n)).join(",")`, whole: "X.map(r => r.id == 1 ? { ...r, n: r.n + 1 } : r)", upd: "v => v.map(r => r.id == 2 ? { ...r, n: r.n + 10 } : r)", root: "X[0] := { id: 1, n: 7 }", below: "X[0].n := 6", row: "X[0]", rowType: "R", showRow: x => `str(${x}.n)` },
+  { name: "keyed-rec", type: "K", key: "id", init: "{ rows: [{ id: 1, n: 1 }] }", other: "{ rows: [{ id: 5, n: 5 }] }", show: x => `${x}.rows.map(r => str(r.n)).join(",")`, whole: "{ rows: X.rows.map(r => ({ ...r, n: r.n + 1 })) }", upd: "v => ({ rows: [...v.rows.map(r => ({ ...r, n: r.n + 10 })), { id: 8, n: 8 }] })", root: "X.rows := [{ id: 1, n: 7 }]", below: "X.rows[0].n := 6" , row: "X.rows[0]", rowType: "R", showRow: x => `str(${x}.n)` },
+  { name: "rec", type: "O", init: "{ n: 1, m: { k: 1 } }", other: "{ n: 5, m: { k: 5 } }", show: x => `str(${x}.n) + "/" + str(${x}.m.k)`, whole: "{ n: 9, m: { k: 9 } }", upd: "v => ({ ...v, n: 8 })", root: "X.n := 7", below: "X.m.k := 6" , row: "X.m", rowType: "{ k: number }", showRow: x => `str(${x}.k)` },
 ];
-const keeps: [string, (x: string) => string][] = [
+const keeps: [string, (x: string, s: Shape) => string][] = [
   ["item", x => `h := [...h, ${x}]`],
   ["updater", x => `h := v => [...v, ${x}]`],
   ["whole", x => `w := ${x}`],
+  // (round G, re-check 17's F1: a row written into a source by itself, and inside a record — a source whose first value is
+  // \`null\`, held in a signal, whose writes the runtimes did not read for what they hold)
+  ["row", (x, s) => `sr := ${s.row.replaceAll("X", x)}`],
+  ["in-record", (x, s) => `tr := { row: ${s.row.replaceAll("X", x)} }`],
 ];
 const out = fileURLToPath(new URL("./compile/.out/aliasing/", import.meta.url));
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
@@ -50,10 +59,12 @@ export default component App() {
   source x: ${s.type} ${s.key ? `key ${s.key} ` : ""}:= ${s.init}
   source h: ${s.type}[] := []
   source w: ${s.type} := ${s.other}
-  <p>{${s.show("x")}} ; {h.map(e => ${s.show("e")}).join(" / ")} ; {${s.show("w")}}</p>
+  source sr: ${s.rowType} | null := null
+  source tr: { row: ${s.rowType} } | null := null
+  <p>{${s.show("x")}} ; {h.map(e => ${s.show("e")}).join(" / ")} ; {${s.show("w")}} ; {sr == null ? "-" : ${s.showRow("sr")}} ; {tr == null ? "-" : ${s.showRow("tr.row")}}</p>
 }`;
     // the keep and the write in one handler, then each again, then a local kept across a write in one handler
-    const acts = [`${w(keep(X))}; ${w(write)}`, w(write), `${w(keep(X))}`, w(write), `let k = ${X}; ${w(write)}; h := [...h, k]`, w(write)];
+    const acts = [`${w(keep(X, s))}; ${w(write)}`, w(write), `${w(keep(X, s))}`, w(write), `let k = ${X}; ${w(write)}; h := [...h, k]`, w(write)];
     const name = `S-alias-gen-${++n}`;
     const md = (frames: string[]) => `# ${name} — ${s.name}, kept as ${kn}, written ${wn}\n\n## Program\n\n\`\`\`rx\n${program}\n\`\`\`\n\n## Frames\n\n| instant | action | frame | effect |\n| ------- | ------ | ----- | ------ |\n${["mount", ...acts.map(a => `handler \`${a}\``)].map((a, i) => `| ${i} | ${a} | \`${frames[i] ?? "?"}\` | — |`).join("\n")}\n`;
     // the interpreter's frames: run once with none, read what it got
@@ -66,10 +77,11 @@ export default component App() {
       const js = (t: string) => t.replaceAll("str(", "String(").replaceAll("==", "===");
       const ev = (t: string, x: unknown) => new Function("X", `return (${js(t)})`)(x);
       const show = new Function("x", `return ${js(s.show("x"))}`) as (x: unknown) => string;
-      let x = ev(s.init, null), h: unknown[] = [], wv = ev(s.other, null);
+      const showRow = new Function("x", `return ${js(s.showRow("x"))}`) as (x: unknown) => string, rowOf = new Function("X", `return ${js(s.row)}`) as (x: unknown) => unknown;
+      let x = ev(s.init, null), h: unknown[] = [], wv = ev(s.other, null), sv: unknown = null, tv: { row: unknown } | null = null;
       const wr = () => { x = wn === "whole" ? ev(s.whole, x) : wn === "updater" ? (ev(s.upd, null) as (v: unknown) => unknown)(structuredClone(x)) : x; };
-      const kp = (v: unknown) => { if (kn === "whole") wv = structuredClone(v); else h = [...h, structuredClone(v)]; };
-      const fr = () => `${show(x)} ; ${h.map(show).join(" / ")} ; ${show(wv)}`;
+      const kp = (v: unknown) => { if (kn === "whole") wv = structuredClone(v); else if (kn === "row") sv = structuredClone(rowOf(v)); else if (kn === "in-record") tv = { row: structuredClone(rowOf(v)) }; else h = [...h, structuredClone(v)]; };
+      const fr = () => `${show(x)} ; ${h.map(show).join(" / ")} ; ${show(wv)} ; ${sv == null ? "-" : showRow(sv)} ; ${tv == null ? "-" : showRow(tv.row)}`;
       const want = [fr()];
       { const k = x; wr(); kp(k); want.push(fr()); } wr(); want.push(fr()); kp(x); want.push(fr()); wr(); want.push(fr());
       { const k = structuredClone(x); wr(); h = [...h, k]; want.push(fr()); } wr(); want.push(fr());

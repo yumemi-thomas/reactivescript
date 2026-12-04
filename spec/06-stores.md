@@ -238,6 +238,28 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   (`ref/compile/leaves.ts`, `apart`). A keyed *equation*'s rows are
   derived, not kept: unchanged. S-alias-3, `ref/aliasing.ts`,
   `compiler/test/aliasing.mjs`.
+  *A row written into a source whose first value is no record and no list
+  (2026-12-04, round G, re-check 17's F1).* "Written into another source (by
+  itself, in a list or a record …)" was the interpreter's and not the
+  runtimes': a source whose first value is `null` (`source selected: T |
+  null := null`) is held in a signal, and its writes were not read for what
+  they hold, so `selected := todos[0]`, `snap := { row: todos[0] }` and
+  `lastRow := t` kept the row the next whole write changed — every holder
+  followed the edit, and a revert put back nothing (r17 k17, k22). Every
+  runtime's signal-held source now writes through one function
+  (`ref/compile/leaves.ts`, `heldSet`) that marks what it is written, as a
+  store's write does; and the compiler makes a plain signal (no marks) only
+  of a source whose type is a primitive's (`number | null`) or, with no type
+  written, whose first value is no `null` and no `undefined`. *What it
+  turns on:* a source that keeps a row by itself is a copy of the row as it
+  was (W-1a), so a selection, a detail panel or `selected == t` no longer
+  follows the row's next whole write. Where the source is to follow, it
+  keeps the key: `KEPT_ROW`, advice (99), prints `source selectedId:
+  T["id"] | null := null`, `selected = todos.find((r) => r.id ==
+  selectedId) ?? null` and each write's key, where that edit pastes whole;
+  not where the row is read where the list is written again (a last value
+  put back). `ref/aliasing.ts` generates both keeps (175 programs; 8 fail in
+  every compiled runner with the marks taken out).
   The key applies at any depth, as Solid's: on a record (`x key k = { a: …,
   b: … }`) every list inside it is reconciled by `k` (taken by default,
   2026-11-15).
@@ -822,6 +844,26 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   would be HELD_WRITE once the handler awaits. *Not taken: reading a
   handler that awaits and calls as an action* (it would widen AC-1b's
   inference; the user's ruling is restrictions with what to write).
+  *A writer reached through a record's field (2026-12-04, round G,
+  re-check 17's F2).* "A prop's or a context's function" was read as a name
+  only: `p.put(r)` of a context's value (`p = use panel`, `provide panel =
+  { put: put }`), `{ put } = use panel`, `props.api.put(r)`, the
+  component's own `api = { put: put }` then `api.put(r)`, and a context's
+  field handed to a `handler` parameter (`later(v, ms, p.put)`) were
+  accepted, and the older answer showed (r17 c02, c02c–f). A called value is
+  now read back to where it comes from, through the names that hold it: a
+  member of a prop or of a context's value (or of a field below one) is a
+  given function — but a method of plain data that only reads
+  (`props.items.join(",")`, the list `READ_ONLY_METHODS` in both checkers);
+  a member of a record the module writes out is that field's own callee (an
+  action, a closure that writes). The same reading serves AC-1m's
+  AWAIT_THEN_CALL, whose message now prints the closure's steps as an action
+  for every callee (it printed a template for a given function, as an action
+  per component is a family per component: AC-1l (c) orders their writes —
+  measured, two components' actions that await and call a context's
+  function end on the last click in both builds). *Known limit:* an action
+  provided through a prop or a context under a name that is also a reader
+  of plain data (`join`, `map`, `find`) is not read as a writer.
 - **AC-1m (One family writes after an `await`) — taken 2026-12-02 (round D1,
   a restriction, not an inference).** AC-1l orders the runs of one family: a
   declared action's, or every handler that is an action (F1). Judged with
@@ -835,16 +877,22 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
     after an `await`, an action, a function it was given (a parameter, a
     prop's, a context's) or a closure of the component that writes. An action's
     call prints the closure's own steps as an action (`action handle(e) { … }`,
-    `(e) => handle(e)`), whose runs are numbered; a given function's prints that
-    the waiting is the state's: the function is called before any `await` with
-    what is to be asked for, and where what it writes is declared it is the
-    action that awaits and writes (an action per component would be a family per
-    component).
+    `(e) => handle(e)`), whose runs are numbered; *(2026-12-04, round G)* so
+    does a given function's — it printed that the waiting is the state's (an
+    action per component would be a family per component), a template no
+    paste followed; AC-1l (c) orders the families' writes, measured.
   - `TWO_ASYNC_WRITERS`: a source written after an `await` by runs of two
     families, at overlapping places AC-1l orders — a plain write (not functional,
     not a guess) of the whole source or of a path of written-out keys; what a
     helper action called after the `await` writes is the caller's. One action,
-    called from each place with what tells them apart, is printed.
+    called from each place with what tells them apart, is printed. *(2026-12-04,
+    round G, re-check 17's c05)* Where it is not (the two differ in more than
+    literals: the guide's "write the error both ways" in two actions), each
+    plain write of the source after the `await` is printed functional
+    (`failure := _ => e.message` in place of `failure := e.message`, with its
+    line): a functional write is no place AC-1l orders, and the last to land
+    shows — the message says that is for what may show so (an error's message,
+    a log).
   "After an `await`" is in the order the statements are written: a call whose
   arguments await is after; a loop whose body awaits is after from its first
   statement; a `catch` and a `finally` are after where the `try` awaits; a

@@ -9,7 +9,7 @@
 // — is read once for such objects, and each is marked raw (Solid's `markRaw`: every store serves it as it is). A Date,
 // a Map and a Set are not wrapped by Solid in the first place. What was read is not read again (a list written back
 // with one row replaced costs one look at each row), and a store's own proxy is what it already holds.
-import { markRaw, untrack, createStore, snapshot } from "solid-js";
+import { markRaw, untrack, createStore, snapshot, reconcile, DEV } from "solid-js";
 import { $PROXY } from "@solidjs/signals";
 
 const seen = new WeakSet<object>();
@@ -56,15 +56,20 @@ export function leaves<T>(v: T, own?: ((x: object) => boolean) | false): T {
  *  store that is held elsewhere (an undo history, another source, a local that names the list) and that the write would
  *  change is not changed where it is: the store takes the written one in its place, and what held the old one keeps it
  *  as it was. Rows are paired as Solid's `reconcile(v, key)` pairs them: by the key, at any depth; with no key, by place. */
-export function apart(d: any, v: any, key: string): void {
-  if (!anyHeld || d === v || v === null || typeof v !== "object" || !isProxy(d) || Array.isArray(d) !== Array.isArray(v)) return;
+export function apart(d: any, v: any, key: string, split = false): boolean {
+  if (!anyHeld || d === v || v === null || typeof v !== "object" || !isProxy(d) || Array.isArray(d) !== Array.isArray(v)) return false;
+  let any = false;
   const pair = (o: any, e: any): boolean => {
     if (o === e || o === null || e === null || typeof o !== "object" || typeof e !== "object" || !isProxy(o) || Array.isArray(o) !== Array.isArray(e)) return false;
-    if (!held.has(o)) { apart(o, e, key); return false; }
+    if (!held.has(o)) { if (apart(o, e, key, split)) any = true; return false; }
     if (!differs(o, e)) return false;
-    holdAll(o, true); return true;
+    holdAll(o, true); any = true; return true;
   };
-  if (!Array.isArray(d)) { for (const k of Object.keys(v)) if (pair(d[k], v[k])) d[k] = v[k]; return; }
+  // (`split`: a development build's first batch empties the place, and the reconcile after it fills it — `keyedPut`)
+  // (\`split\`: a development build's first batch puts a stub in the place — its key alone, so reconcile pairs it as it
+  // pairs the row — and the reconcile after it fills it: \`keyedPut\`)
+  const stub = (e: any) => Array.isArray(e) ? [] : e[key] !== undefined ? { [key]: e[key] } : {};
+  if (!Array.isArray(d)) { for (const k of Object.keys(v)) if (pair(d[k], v[k])) d[k] = split ? stub(v[k]) : v[k]; return any; }
   let at: Map<unknown, number> | undefined;
   for (let j = 0; j < v.length; j++) {
     const e = v[j]; if (e === null || typeof e !== "object") continue;
@@ -73,9 +78,66 @@ export function apart(d: any, v: any, key: string): void {
       if (!at) { at = new Map(); for (let n = 0; n < d.length; n++) { const k = d[n]?.[key]; if (k !== undefined && !at.has(k)) at.set(k, n); } }
       i = at.get(e[key]); if (i !== undefined) at.delete(e[key]);
     } else if (!Array.isArray(e) && d[j]?.[key] !== undefined) i = undefined;
-    if (i !== undefined && pair(d[i], e)) d[i] = e;
+    if (i !== undefined && pair(d[i], e)) d[i] = split ? stub(e) : e;
   }
+  return any;
 }
+/** Round G (re-check 17): Solid's development build counts, after each batch of a store's setter, the containers it
+ *  replaced with a fresh one whose leaves are mostly the same, and warns (IMMUTABLE_UPDATE_IN_STORE) that the container
+ *  should be changed in place. The runtime replaces on purpose: a held row is left as it was (W-1a, ST-4a, \`apart\`), and
+ *  a path written whole is given a new value (W-6) — changing either in place is what W-1a forbids, so the advice is one an
+ *  author cannot follow. In a development build the place is emptied in a batch of its own and filled in the next — a
+ *  path with \`null\`, a held row with a stub of its key alone (the census counts no copy where a side is \`null\` or holds
+ *  fewer than two leaves, and reconcile pairs the stub as it pairs the row); both are made in the one write, and nothing reads between
+ *  them (readers run at the flush). A production build, which counts nothing, writes once. Every runtime writes a keyed
+ *  source and a path through these. */
+export const keyedPut = (setStore: (f: (d: any) => unknown) => void, key: string) => (v: unknown): void => {
+  if (DEV && anyHeld) { let split = false; setStore(d => { split = apart(d, v, key, true); }); if (split) { setStore(d => { (reconcile as any)(v, key)(d); }); return; } }
+  setStore(d => { apart(d, v, key); (reconcile as any)(v, key)(d); });
+};
+/** …what an updater answers, reconciled by the key as a written value is (ST-4a); \`check\`: ST-4d's keys, in development. */
+export const keyedUpdate = (setStore: (f: (d: any) => unknown) => void, key: string, check?: (r: unknown) => void) => (f: (d: unknown) => unknown): void => {
+  const whole = (r: unknown, d: unknown) => !(r === undefined || r === d || typeof r !== "object" || r === null);
+  if (DEV && anyHeld) {
+    let r: unknown, split = false;
+    setStore(d => { r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; split = apart(d, r, key, true); if (!split) (reconcile as any)(r, key)(d); });
+    if (split) setStore(d => { (reconcile as any)(r, key)(d); });
+    return;
+  }
+  setStore(d => { const r = f(d); check?.(r === undefined ? d : r); if (!whole(r, d)) return r; apart(d, r, key); (reconcile as any)(r, key)(d); });
+};
+/** …and a source with no key written whole (a history, \`future := f => [todos, ...f]\`): in a development build, each record
+ *  or list of its root the write puts a different one in place of is emptied first, in a batch of its own (r17's c01). */
+const emptied = (d: any, r: any): boolean => {
+  if (!isProxy(d) || r === null || typeof r !== "object" || Array.isArray(d) !== Array.isArray(r)) return false;
+  let any = false;
+  for (const k of Object.keys(r)) { const o = d[k], n = r[k]; if (o !== null && typeof o === "object" && n !== null && typeof n === "object" && o !== n) { d[k] = null; any = true; } }
+  return any;
+};
+export const plainPut = (setStore: (f: (d: any) => unknown) => void) => (v: unknown): void => {
+  if (DEV) { let split = false; setStore(d => { split = emptied(d, v); }); if (split) { setStore(() => v); return; } }
+  setStore(() => v);
+};
+export const plainUpdate = (setStore: (f: (d: any) => unknown) => void) => (f: (d: unknown) => unknown): void => {
+  if (DEV) {
+    let r: unknown, split = false;
+    setStore(d => { r = f(d); if (r === undefined || r === d || !emptied(d, r)) return r; split = true; return undefined; });
+    if (split) setStore(() => r);
+    return;
+  }
+  setStore(f);
+};
+/** A path written (W-1, W-6): the value, or what an updater answers given the one there. */
+export const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown): void => {
+  let nv: unknown, split = false; const last = keys[keys.length - 1];
+  const at = (d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; return o; };
+  setStore((d: any) => {
+    const o = at(d); plainAt(o, last); const ov = o[last];
+    nv = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(ov) : v);
+    if (DEV && ov !== null && typeof ov === "object" && nv !== null && typeof nv === "object" && ov !== nv) { split = true; o[last] = null; } else o[last] = nv;
+  });
+  if (split) setStore((d: any) => { at(d)[last] = nv; });
+};
 /** E-6: two values differ by their paths (a record and a list are their contents; anything else is itself). */
 function differs(a: any, b: any): boolean {
   if (a === b) return false;
@@ -87,6 +149,13 @@ function differs(a: any, b: any): boolean {
   for (const k of kb) if (!(k in a) || differs(a[k], b[k])) return true;
   return false;
 }
+/** W-1a, ST-4a (round G, re-check 17's F1): a source held in a signal — one whose first value is no record and no list
+ *  (`source selected: T | null := null`) — written a store's row by itself (`selected := todos[0]`) or inside a record
+ *  (`snap := { row: todos[0] }`): what it is written holds that row, as what a store is written does (`leaves`), so the
+ *  keyed source's next whole write leaves the row as it was (`apart`). Every runtime's signal-held source writes through
+ *  this one function, as the interpreter marks what every write keeps (ref/src/runtime.ts `keptElsewhere`). */
+export const heldSet = (set: (v: unknown) => void) => (v: unknown): void => set(typeof v === "function" ? (p: unknown) => keptIn((v as (p: unknown) => unknown)(p)) : keptIn(v));
+const keptIn = (v: unknown): unknown => v !== null && typeof v === "object" ? leaves(v) : v;
 /** A value kept where no store holds it (a local, an argument): the stores in it, as `leaves` marks them. */
 export function hold<T>(v: T): T {
   v = kept(v);

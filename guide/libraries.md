@@ -972,6 +972,13 @@ whole-program build, since JavaScript may render that one anywhere.
   an app of its own request (each request its own, whatever page the server rendered before), so a page reached by a
   link and a client-only app call it as a served page does (`compiler/test/server-fns.mjs`).
 
+  *What a server fn's failure tells the browser.* A failure of a class the program declares (`error RoleLocked(role:
+  string) => …`, `throw RoleLocked(r)` in the body) reaches the client as itself: its class, its message, its fields,
+  and a typed boundary or `catch (e: RoleLocked)` discharges it. Anything else — `throw new Error("the owner's role
+  cannot change")`, a panic, a rejection of a JS module with no declared class — reaches it as Solid's generic error, an
+  `Error` whose message is `Internal Server Error`: the server keeps what its own failures say (spec/10 SV-5b, SV-5c). A
+  message the user is meant to read is a declared class.
+
   *A client-only app's server fns*, in production: `vite` answers them from the dev server, but `vite build` of
   `solid({ serverFunctions: true })` makes the client's files and no server, and `vite preview` serves those files
   alone — every call answers 404 (the build says so when it lowers a server fn for the browser). Build Solid's client

@@ -9,7 +9,7 @@ import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "..
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
 export { madeComponent };
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
-import { inferredAction } from "../src/infer.ts";
+import { inferredAction, scalarType } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
 import { link, importLine, STAMP } from "./link.ts";
@@ -128,7 +128,10 @@ function deps(e: unknown, self: string, out = new Set<string>()): Set<string> {
 export const primitiveLiteral = (e: Expr): boolean => (e.k === "lit" && (e.v === null || typeof e.v !== "object")) || (e.k === "un" && e.op === "-" && e.e.k === "lit" && (typeof e.e.v === "number" || typeof e.e.v === "bigint"));
 /** What `source` makes of a first value written out, where nothing guesses it (the caller's): a signal of a primitive
  *  (with no key), a store of a list or a record; else undefined, and `source` decides as the program runs. */
-const sourceShape = (init: Expr, key: string | undefined): "signalSource" | "storeSource" | undefined => primitiveLiteral(init) && key === undefined ? "signalSource" : init.k === "arr" || init.k === "rec" ? "storeSource" : undefined;
+/** (Round G, re-check 17's F1: a signal of a primitive only where nothing else is written to it — its type, where one is
+ *  declared, is a primitive's (`number | null`); with none, the first value is no `null` and no `undefined`, which a record
+ *  is written over (`source selected: T | null := null` is `source`, whose writes hold the rows they are given: leaves.ts).) */
+const sourceShape = (init: Expr, key: string | undefined, type?: string): "signalSource" | "storeSource" | undefined => primitiveLiteral(init) && key === undefined && (type !== undefined ? scalarType(type) : !(init.k === "lit" && init.v == null)) ? "signalSource" : init.k === "arr" || init.k === "rec" ? "storeSource" : undefined;
 /** The kind of question source `question` makes of these flags (rt-web.ts `question0`), by the name the runtime exports it as. */
 const questionKind = (optimistic: boolean, structured: boolean, plain: boolean, derived: boolean): string =>
   optimistic && structured && plain && !derived ? "questionLayered" : optimistic && structured ? "questionGuessedStore" : optimistic && derived ? "questionDerived" : optimistic ? "questionGuessed" : structured ? "questionStore" : "questionSignal";
@@ -514,7 +517,7 @@ class Gen {
     const prev = b.prev ? `\n${pad}const ${b.prev} = __rt.pre(${b.js});` : "";
     if (d.k === "source") {
       // 11 CP-4b (step 2): a production build names the shape of the first value where it is written out (sourceShape)
-      const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key);
+      const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key, d.type);
       // (a primitive written out reads nothing: it is given as it is, `untrack` around it is not needed)
       if (!d.question && shape) return `${pad}const [${b.js}, ${b.w}] = __rt.${shape}(${J(d.name)}, ${shape === "signalSource" ? this.expr(d.init, env, { imp: false }) : `__rt.untrack(() => ${this.expr(d.init, env, { imp: false })})`}${shape === "storeSource" && d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       if (!d.question) return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;

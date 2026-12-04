@@ -9,6 +9,7 @@
 pub const BUILD: &str = concat!("rx-build-id=", env!("CARGO_PKG_VERSION"), "+", env!("RX_BUILD_HASH"), ";");
 
 pub mod app;
+pub mod arrows;
 pub mod ast;
 pub mod awaits;
 pub mod check;
@@ -39,5 +40,6 @@ pub mod serve;
 pub mod signature;
 pub mod spans;
 pub mod tsx;
+pub mod wrap;
 #[cfg(all(target_arch = "wasm32", not(feature = "node")))]   // the language server's module (wasm32-unknown-unknown, its host reads files); the WASI Node-API build has std::fs
 pub mod wasm;

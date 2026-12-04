@@ -124,18 +124,19 @@ for (const [what, src, script, n, restructured] of HANDLERS) {
   const dir = stage(src), r = both(path.join(dir, "main.rx"));
   const said = r.crate.diagnostics.filter(d => d.code === "AWAIT_THEN_CALL");
   if (!check(`refused (AWAIT_THEN_CALL), by both alike: ${what}`, r.agree && said.length === n && codes(r.ref).filter(c => c === "AWAIT_THEN_CALL").length === n && r.crate.diagnostics.length === n, show(r))) continue;
-  if (restructured) {   // a function given to it: the state's component does the waiting, as one action (the message's way)
-    if (!check("…its message says the waiting is the state's, one action where what it writes is declared", said.every(d => /The waiting is the state's/.test(d.message) && /`action load\(q: string\) \{ let r = await save\(q\); shown := r \}`/.test(d.message)), said.map(d => d.message))) continue;
+  if (restructured) {   // a function given to it: the state's component does the waiting, as one action (another way to write it)
     const d3 = stage(restructured), r3 = both(path.join(d3, "main.rx"));
-    if (!check("…written so: accepted by both", r3.agree && !r3.crate.diagnostics.length && !r3.ref.diagnostics.length, show(r3))) continue;
-    const seen = await ends(d3, script);
-    check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen);
-    continue;
+    if (check("…written with the waiting the state's: accepted by both", r3.agree && !r3.crate.diagnostics.length && !r3.ref.diagnostics.length, show(r3))) {
+      const seen = await ends(d3, script);
+      check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen);
+    }
   }
+  // (round G: a given function's message prints the closure's steps as an action too — an action per component is a
+  // family per component, and AC-1l (c) orders their writes: the last click shows, measured below)
   // the fix as printed: the action beside the closure (a declaration of the component it is in), the closure replaced by its call
   let fixed = src;
   for (const d of [...said].sort((a, b) => b.line - a.line)) {
-    const m = /`(action handle\([^`]*\) \{[^`]*\})` beside it, and `([^`]*)` where the closure is/.exec(d.message);
+    const m = /`(action handle\d*\([^`]*\) \{[^`]*\})` beside it, and `([^`]*)` where the closure is/.exec(d.message);
     if (!check(`…its message prints the closure's steps as an action and the call (${d.line})`, !!m, d.message)) break;
     const lines = fixed.split("\n"), at = d.line - 1, line = lines[at];
     const body = m[1].slice(m[1].indexOf(") ") + 2), start = line.indexOf(body); const open = line.lastIndexOf("(", line.lastIndexOf("=>", start));

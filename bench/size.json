@@ -6,8 +6,8 @@
       "files": 1
     },
     "rows": {
-      "raw": 66243,
-      "gzip": 25224,
+      "raw": 66520,
+      "gzip": 25331,
       "files": 1
     },
     "search": {
@@ -46,7 +46,7 @@
     },
     "page-solid": {
       "raw": 82334,
-      "gzip": 29622,
+      "gzip": 29624,
       "files": 2,
       "reference": true
     },
@@ -66,13 +66,13 @@
       "files": 1
     },
     "guess": {
-      "raw": 87694,
-      "gzip": 32530,
+      "raw": 88074,
+      "gzip": 32689,
       "files": 1
     },
     "lend": {
-      "raw": 63491,
-      "gzip": 23887,
+      "raw": 63768,
+      "gzip": 23998,
       "files": 1
     },
     "rows-signal-solid": {

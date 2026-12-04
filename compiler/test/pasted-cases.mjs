@@ -187,6 +187,7 @@ export const OPEN = new Map([
   ["SETTLED_CLEANUP_UNOWNED", "a mistake the checker refuses, whose fix is the program's intent (which name, which value, which region): the message says what to change in words, and no one spelling is the fix"],
   ["SHADOWED_IMPORT", "its guide program is two modules; the `import { x as … }` it prints needs the new name, the person's"],
   ["SNAPSHOT_IN_EFFECT", "advice, not a refusal: nothing is refused to paste over"],
+  ["KEPT_ROW", "advice, not a refusal: nothing is refused to paste over (compiler/test/aliasing.mjs pastes the declarations and writes it prints, holds it silent and accepted by rx-tsc, and runs it in both builds)"],
   ["ALIASED_STATE", "advice, not a refusal: nothing is refused to paste over (compiler/test/told.mjs pastes the copy it prints and holds it silent)"],
   ["UNSEEN_WRITE", "advice, not a refusal: nothing is refused to paste over (compiler/test/told.mjs pastes the `onFlush` spelling and holds it silent)"],
   ["SOURCE_CONTEXT", "the provision written as actions is the program's design: the message prints its shape"],

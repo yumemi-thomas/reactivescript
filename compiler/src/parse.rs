@@ -735,7 +735,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         return Some(("PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)".into()));
     }
     if msg.starts_with("expected ')'") && rest.starts_with("=>") && PATTERN_PARAM.is_match(before) {
-        return Some(("PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)".into()));
+        return Some(("PARSE", crate::arrows::pattern_param_msg(line)));
     }
     if msg.starts_with("loop variable") && rest.starts_with(['[', '{']) {
         return Some(("PARSE", "a loop's variable is a name: `for (const t of todos) { … t.tags … }` — a pattern there would name copies of the row's parts, and a write through one would not be the row's (07 §5, 02 W-1a)".into()));
@@ -1047,7 +1047,7 @@ fn js_form(src: &str, start: usize, line: &str, rest: &str, before: &str, msg: &
         return Some(("PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)".into()));
     }
     if JF_PATTERN_PARAM.is_match(line) {
-        return Some(("PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)".into()));
+        return Some(("PARSE", crate::arrows::pattern_param_msg(line)));
     }
     if JF_REST_PARAM.is_match(line) {
         return Some(("PARSE", "a closure's parameters are names, one for each argument, `(a, b) => …` — a rest parameter is JavaScript's (07 §3)".into()));

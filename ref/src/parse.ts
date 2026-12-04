@@ -29,6 +29,49 @@ function inFnBody(src: string, p: number): boolean {
   }
   return false;
 }
+/** 07 §3 (round G, re-check 17's c03): a closure's parameter is a name — and where the parameter written is a pattern of
+ *  names whose closure ends on its line (`({ pageParam }) => fetchPhotos(pageParam)`), the message prints that closure
+ *  with one name, as it pastes: `(ctx) => fetchPhotos(ctx.pageParam)`. A pattern with a default, a rest or a quoted key,
+ *  and a body where a name is a record's key, print the general form. The crate's `pattern_param_msg`. */
+export function patternParamMsg(line: string): string {
+  const fix = patternParamFix(line);
+  return fix ? `a closure's parameter is a name in .rx: take the value whole and read its parts — write ${fix} (07 §3)` : "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)";
+}
+function patternParamFix(line: string): string | undefined {
+  const m = /\(\s*([[{][^()]*?[\]}])\s*(?::\s*([^()=]*?))?\s*\)\s*=>\s*/.exec(line); if (!m) return undefined;
+  const pat = m[1], ty = m[2]?.trim(), obj = pat.startsWith("{");
+  // the pattern's names, each with its path below the one name
+  const paths: [string, string][] = []; let i = 0;
+  const ws = () => { while (i < pat.length && /\s/.test(pat[i])) i++; };
+  const ident = () => { const x = /^[A-Za-z_$][\w$]*/.exec(pat.slice(i)); if (!x) return undefined; i += x[0].length; return x[0]; };
+  const read = (at: string): boolean => {
+    ws();
+    if (pat[i] === "{") { i++; for (;;) { ws(); if (pat[i] === "}") { i++; return true; } const k = ident(); if (!k) return false; ws(); if (pat[i] === ":") { i++; if (!read(`${at}.${k}`)) return false; } else paths.push([k, `${at}.${k}`]); ws(); if (pat[i] === ",") { i++; continue; } ws(); if (pat[i] !== "}") return false; } }
+    if (pat[i] === "[") { i++; let n = 0; for (;;) { ws(); if (pat[i] === "]") { i++; return true; } if (pat[i] === ",") { i++; n++; continue; } if (!read(`${at}[${n}]`)) return false; ws(); if (pat[i] === ",") { i++; n++; continue; } ws(); if (pat[i] !== "]") return false; } }
+    const k = ident(); if (!k) return false; paths.push([k, at]); return true;
+  };
+  if (!read("\u0000") || (ws(), i !== pat.length) || !paths.length) return undefined;
+  // the body, to where the closure ends on this line
+  const b0 = m.index + m[0].length; let depth = 0, j = b0, q = "";
+  for (; j < line.length; j++) {
+    const ch = line[j];
+    if (q) { if (ch === "\\") j++; else if (ch === q) q = ""; continue; }
+    if (ch === "\"" || ch === "'" || ch === "`") q = ch;
+    else if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") { if (depth === 0) break; depth--; }
+    else if ((ch === "," || ch === ";") && depth === 0) break;
+  }
+  if (depth !== 0 || q) return undefined;
+  const body = line.slice(b0, j).trimEnd(); if (!body) return undefined;
+  const word = (n: string) => new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+  let v = obj ? "ctx" : "kv"; for (let k = 2; word(v).test(body) || paths.some(([n]) => n === v); k++) v = `${obj ? "ctx" : "kv"}${k}`;
+  let out = body;
+  for (const [n, p] of paths) {
+    if (new RegExp(`[{,]\\s*${n.replace(/\$/g, "\\$")}\\s*[:,}]`).test(body)) return undefined;   // a record's key, or its shorthand
+    out = out.replace(word(n), p.replace("\u0000", v));
+  }
+  return `\`(${v}${ty ? `: ${ty}` : ""}) => ${out}\` in place of \`${line.slice(m.index, b0 + body.length)}\``;
+}
 /** What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: `[code, text]`.
  *  `src/parse.rs` `hint` is the same function. */
 export function hint(src: string, i: number, msg: string): [string, string] | null {
@@ -59,7 +102,7 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (msg === "expression" && /[A-Za-z0-9_$)\]]!$/.test(before) && /^[.[(]/.test(rest))
     return ["PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)"];
   if (msg.startsWith("expected ')'") && rest.startsWith("=>") && /\(\s*[[{][^()]*[\]}]\s*\)\s*$/.test(before))
-    return ["PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)"];
+    return ["PARSE", patternParamMsg(line)];
   if (msg.startsWith("loop variable") && /^[[{]/.test(rest))
     return ["PARSE", "a loop's variable is a name: `for (const t of todos) { … t.tags … }` — a pattern there would name copies of the row's parts, and a write through one would not be the row's (07 §5, 02 W-1a)"];
   if (msg.startsWith("`of`"))   // 07 §5 (2026-11-29): a C-style loop, whose `i = 0` is no write
@@ -219,7 +262,7 @@ function jsForm(src: string, p: number, line: string, rest: string, before: stri
   if (/[A-Za-z0-9_$)\]]!$/.test(before.trimEnd()) && /^(\s|;|\)|,|\}|\]|$)/.test(rest))
     return ["PARSE", "TypeScript's non-null `x!` is not written in .rx: narrow it where it is read (`if (x) { … x.f … }`, `x?.f ?? …`), or say its type in imperative code, `(x as T).f` (07 §5)"];
   if (/\(\s*[[{][^()]*[\]}]\s*(?:,[^()]*)?\)\s*=>/.test(line))
-    return ["PARSE", "a closure's parameter is a name in .rx: take the value whole and read its parts, `(kv) => kv[0] + kv[1]`, or `([k, v])` as `(kv) => { let [k, v] = kv; … }` in imperative code (07 §3)"];
+    return ["PARSE", patternParamMsg(line)];
   if (/\(\s*(?:[A-Za-z_$][\w$]*\s*,\s*)*\.\.\.[A-Za-z_$][\w$]*\s*\)\s*=>/.test(line))
     return ["PARSE", "a closure's parameters are names, one for each argument, `(a, b) => …` — a rest parameter is JavaScript's (07 §3)"];
   if (/(?:\?\?|\|\||&&)=/.test(line))

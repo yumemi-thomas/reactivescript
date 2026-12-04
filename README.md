@@ -269,7 +269,8 @@ export default defineConfig({ plugins: [solid()] });
 
 ```json
 // tsconfig.json (what rx-tsc and the editor read)
-{ "compilerOptions": { "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "strict": true,
+{ "compilerOptions": { "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "module": "esnext",
+                       "moduleResolution": "bundler", "strict": true,
                        "jsx": "preserve", "jsxImportSource": "@solidjs/web", "skipLibCheck": true },
   "include": ["src"] }
 ```

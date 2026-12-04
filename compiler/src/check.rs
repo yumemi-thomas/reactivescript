@@ -27,9 +27,10 @@ use std::sync::LazyLock;
 #[path = "origins.rs"]
 mod origins;
 #[path = "late.rs"] mod late; // round F: the callbacks a run hands out (AC-1n)
+#[path = "keptrow.rs"] mod keptrow; // round G: a row kept by itself (KEPT_ROW, ST-4a)
 use late::LateGiven;
 #[path = "nests.rs"] mod nests; // round D2: the row a factory's tree of records needs (MO-11i)
-use origins::{BusyKey, Link, OvAdd, OvEntry};
+use origins::{BusyKey, Link, OvAdd, OvEntry, Root};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Diagnostic {
@@ -74,6 +75,20 @@ const DRAFT_METHODS: &[&str] = &[
     "trim", "trimStart", "trimEnd", "toUpperCase", "toLowerCase", "startsWith", "endsWith", "padStart", "padEnd", "split", "replace", "replaceAll", "charAt", "charCodeAt", "codePointAt", "substring", "repeat", "normalize", "localeCompare", "match", "search",
     "toFixed", "toPrecision", "toString", "toLocaleString", "valueOf", "hasOwnProperty",
 ];
+/// AC-1n (round G): the methods of plain data that only read what they are called on — a list's, a string's, a number's —
+/// so a call of one on a prop or a context's value is no write (`props.items.join(",")`). ref's `READ_ONLY_METHODS`.
+const READ_ONLY_METHODS: &[&str] = &[
+    "includes", "indexOf", "lastIndexOf", "at", "slice", "concat", "join", "flat", "keys", "values", "entries", "with", "toReversed", "toSpliced", "toSorted", "get", "has",
+    "forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight",
+    "trim", "trimStart", "trimEnd", "toUpperCase", "toLowerCase", "startsWith", "endsWith", "padStart", "padEnd", "split", "replace", "replaceAll", "charAt", "charCodeAt", "codePointAt", "substring", "repeat", "normalize", "localeCompare", "match", "search",
+    "toFixed", "toPrecision", "toString", "toLocaleString", "valueOf", "hasOwnProperty",
+];
+/// (Round G) where a called value comes from (`origin_of`).
+enum Origin<'e> {
+    Prop,
+    Ctx,
+    Rec(&'e [Field], EId),
+}
 const DRAFT_CALLBACKS: &[&str] = &["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"];
 /// W-1a: an Array's methods that change it in place.
 /// W-1a (2026-11-29, N5): an Array's methods that answer a row of it, and those that answer a new list of its rows.
@@ -442,6 +457,9 @@ struct Sym<'a> {
     claimed_pure: bool,
     /// re-check 14's F4: a `reads` row whose result is a promise — a loader (the reference's `readsLoader`)
     reads_loader: bool,
+    /// Round G (re-check 17's C3): `import reads` of what no row declares — what it answers is not known, and the word is the
+    /// author's: where an expression closure given to JavaScript answers its call, it is read as a loader's (`mark_handed`)
+    reads_open: bool,
     /// MO-8l: a JS fn declared by a generated draft (node_modules/.rx-types): its package's specifier
     generated: Option<String>,
     /// MO-8y (N7-1): a JS fn whose row a project's declaration of its package extends (`extend fn …`): the package's
@@ -599,6 +617,7 @@ impl<'a> Sym<'a> {
             reads_by: None,
             claimed_pure: false,
             reads_loader: false,
+            reads_open: false,
             generated: None,
             extended: None,
             extend_row: None,
@@ -3848,6 +3867,10 @@ pub struct Checker<'a> {
     /// the element whose application is being walked (the key of its content's place)
     cur_el: Option<NodeId>,
     cc_quiet: u32,
+    /// SV-7d (round G): the <tbody> edit of the <table> whose children are being checked (`tbody_fix`)
+    cc_tbody: Option<String>,
+    /// (round G) the module's declarations and view, for what a message prints around a place (`markup_wrap`)
+    tree: Option<(&'a [Decl], &'a [Markup])>,
     /// RG-4c: the contexts that hold a view and are given a value somewhere: text
     text_given: HashSet<String>,
     view_placed: HashSet<SId>,
@@ -4378,6 +4401,8 @@ impl<'a> Checker<'a> {
             cc_seen: HashSet::new(),
             cur_el: None,
             cc_quiet: 0,
+            cc_tbody: None,
+            tree: None,
             text_given: HashSet::new(),
             view_placed: HashSet::new(),
             occ: vec![],
@@ -4625,6 +4650,7 @@ impl<'a> Checker<'a> {
         provides_in(&p.decls, view, &mut self.provided, &mut self.action_names);
         self.block(&p.decls, view, root, Ctx::reactive());
         self.later.push(Later::Content { ms: view, env: root, anc: vec![] });
+        self.tree = Some((&p.decls, view));
         // R-io-3f: read again, now that every write of a source is known
         self.parts_memo.clear();
         self.closure_memo.clear();
@@ -4648,6 +4674,7 @@ impl<'a> Checker<'a> {
         self.named_lit_check();
         self.effect_cycles();
         self.aliased_state();
+        self.kept_row();
         self.pending_never(&p.decls);
         // 07 CSS-2a
         for (line, msg, at) in style_scope(&p.decls, &p.lines) {
@@ -5024,6 +5051,7 @@ impl<'a> Checker<'a> {
                         // MO-15f
                         s.reads = *reads;
                         s.reads_by = reads.then_some("import");
+                        s.reads_open = *reads;
                         s.rejects = Some(fails.clone().unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
                         s.side = *side;
                         s.import_as = Some((n.name.clone(), n.alias.clone(), from.clone()));
@@ -5524,6 +5552,7 @@ impl<'a> Checker<'a> {
             s.pure_fn = *pure;
             s.reads = *d_reads;
             s.reads_by = d_reads.then_some("import");
+            s.reads_open = *d_reads;
             s.rejects = Some(fails.clone().unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
             s.side = *side;
             s
@@ -9529,7 +9558,7 @@ impl<'a> Checker<'a> {
         }
         for c in calls {
             let ExprKind::Call { f: cf, .. } = &c.k else { continue };
-            if matches!(&cf.k, ExprKind::Id(cn) if self.lookup(env, cn).is_some_and(|cs| self.syms[cs].reads_loader)) { self.handed_loaders.insert(c.id()); }
+            if matches!(&cf.k, ExprKind::Id(cn) if self.lookup(env, cn).is_some_and(|cs| self.syms[cs].reads_loader || self.syms[cs].reads_open)) { self.handed_loaders.insert(c.id()); }
         }
     }
     /// Re-check 14's F3 (RG-6b, 2026-12-02): Solid's accessor form, `useQuery(() => ({ … }))`, given where the row's
@@ -11853,12 +11882,10 @@ impl<'a> Checker<'a> {
                 self.at = c.span;
             }
             let why = format!("after its `await` this closure calls {who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays");
-            if who.starts_with("the action ") {
-                let name = self.late_name("handle", env);
-                self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}. Make its steps an action, whose runs are numbered — `action {name}{ps} {body}` beside it, and `{ps} => {name}({})` where the closure is", params.join(", ")));
-            } else {
-                self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}; and what else calls it — another component, another action — is numbered apart. The waiting is the state's: call it before any `await`, with what is to be asked for, and where what it writes is declared, make it the action that awaits and writes (`action load(q: string) {{ let r = await save(q); shown := r }}`, given as the prop or the context's value)"));
-            }
+            // (round G: an action's form for every callee — a prop's or a context's function called from a declared action
+            // is ordered across the component's instances, round F measured; the template it printed did not paste)
+            let name = self.late_name("handle", env);
+            self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}. Make its steps an action, whose runs are numbered — `action {name}{ps} {body}` beside it, and `{ps} => {name}({})` where the closure is", params.join(", ")));
             self.at = was;
             return;
         }
@@ -11866,13 +11893,16 @@ impl<'a> Checker<'a> {
     /// AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
     /// prop's or a context's function, a closure of the component that writes. ref's `givenCallee`.
     fn given_callee(&self, f: &Expr, env: EId, fx: NodeId) -> Option<String> {
-        if let ExprKind::Member { o, p, .. } = &f.k {
-            if let ExprKind::Id(r) = &o.k {
-                if self.lookup(env, r).is_some_and(|s| self.syms[s].kind == SymKind::Props) {
-                    return Some(format!("{r}.{p}, a prop's function"));
-                }
-            }
+        self.given_callee_at(f, env, fx, 0)
+    }
+    fn given_callee_at(&self, f: &Expr, env: EId, fx: NodeId, depth: usize) -> Option<String> {
+        if depth > 6 {
             return None;
+        }
+        // (round G, re-check 17's F2) a member of what was given or of a record the module writes out — `p.put(r)` of a
+        // context's value, `props.api.put(r)`, the component's own `api.put(r)`: read back to where the value comes from
+        if let ExprKind::Member { o, p, .. } = &f.k {
+            return self.member_callee(o, p, &self.src_of(f), env, fx, depth);
         }
         let ExprKind::Id(name) = &f.k else { return None };
         let s = self.lookup(env, name)?;
@@ -11887,19 +11917,74 @@ impl<'a> Checker<'a> {
             if let Some((v, venv)) = y.eq_expr.or(y.val) {
                 match &v.k {
                     ExprKind::Use(_) => return Some(format!("{name}, a context's function")),
-                    ExprKind::Member { o, .. } => {
-                        if let ExprKind::Id(r) = &o.k {
-                            if self.lookup(venv, r).is_some_and(|t| self.syms[t].kind == SymKind::Props) {
-                                return Some(format!("{name}, a prop's function"));
-                            }
-                        }
-                    }
+                    // (`{ put } = use panel` is `put = $$1.put`)
+                    ExprKind::Member { o, p, .. } => return self.member_callee(o, p, name, venv, fx, depth),
                     ExprKind::Fn { stmts: Some(b), .. } if !await_order(b).1.is_empty() => return Some(format!("{name}, a closure that writes")),
                     _ => {}
                 }
             }
         }
         None
+    }
+    /// (Round G) `o.p` called, named `text`: a prop's or a context's function where `o` is a prop or a context's value, or a
+    /// field below one (but a method of plain data that only reads, `props.items.join(…)`); the field's own callee where `o`
+    /// is a record the module writes out. ref's `memberCallee`.
+    fn member_callee(&self, o: &Expr, p: &str, text: &str, env: EId, fx: NodeId, depth: usize) -> Option<String> {
+        match self.origin_of(o, env, depth + 1)? {
+            Origin::Prop => {
+                let direct = matches!(&o.k, ExprKind::Id(r) if self.lookup(env, r).is_some_and(|s| self.syms[s].kind == SymKind::Props));
+                if READ_ONLY_METHODS.contains(&p) && !direct { None } else { Some(format!("{text}, a prop's function")) }
+            }
+            Origin::Ctx => if READ_ONLY_METHODS.contains(&p) { None } else { Some(format!("{text}, a context's function")) },
+            Origin::Rec(fs, renv) => {
+                let v = fs.iter().rev().find_map(|x| match x {
+                    Field::Kv { key, v } if key == p => Some(v),
+                    _ => None,
+                })?;
+                if let ExprKind::Fn { stmts, .. } = &v.k {
+                    return stmts.as_ref().filter(|b| !await_order(b).1.is_empty()).map(|_| format!("{text}, a closure that writes"));
+                }
+                self.given_callee_at(v, renv, fx, depth + 1)
+            }
+        }
+    }
+    /// (Round G) where a value comes from, read back through the names that hold it: a prop (or a field of one), a
+    /// context's value (or a field of one), or a record the module writes out. ref's `originOf`.
+    fn origin_of<'e>(&self, e: &'e Expr, env: EId, depth: usize) -> Option<Origin<'e>>
+    where
+        'a: 'e,
+    {
+        if depth > 6 {
+            return None;
+        }
+        match &e.k {
+            ExprKind::Use(_) => Some(Origin::Ctx),
+            ExprKind::Rec(fs) => Some(Origin::Rec(fs, env)),
+            ExprKind::Id(n) => {
+                let s = self.lookup(env, n)?;
+                let y = &self.syms[s];
+                if y.kind == SymKind::Props {
+                    return Some(Origin::Prop);
+                }
+                if !matches!(y.kind, SymKind::Eq | SymKind::Value) {
+                    return None;
+                }
+                let (v, venv) = y.eq_expr.or(y.val)?;
+                self.origin_of(v, venv, depth + 1)
+            }
+            ExprKind::Member { o, p, .. } => match self.origin_of(o, env, depth + 1)? {
+                Origin::Prop => Some(Origin::Prop),
+                Origin::Ctx => Some(Origin::Ctx),
+                Origin::Rec(fs, renv) => {
+                    let v = fs.iter().rev().find_map(|x| match x {
+                        Field::Kv { key, v } if key == p => Some(v),
+                        _ => None,
+                    })?;
+                    self.origin_of(v, renv, depth + 1)
+                }
+            },
+            _ => None,
+        }
     }
     /// 06 AC-1m (2026-12-02, round D1): a source written after an `await` by runs of two families — two declared actions, an
     /// action and the handlers, an inline `action { … }` and either — at places that overlap, each a place AC-1l orders (a
@@ -12007,10 +12092,36 @@ impl<'a> Checker<'a> {
                 self.at = wat;
                 let n = &target.name;
                 let cap = format!("{}{}", n[..1].to_uppercase(), &n[1..]);
-                let one = self.one_action(n, (&recs[fi].0, recs[fi].1, recs[fi].2), (name, body, *env), (self.actions[fi].params.is_some_and(|p| p.is_empty()), self.actions[ri].params.is_some_and(|p| p.is_empty()))).unwrap_or_else(|| format!("`action load{cap}(which: string) {{ … }}`"));
+                let one = self.one_action(n, (&recs[fi].0, recs[fi].1, recs[fi].2), (name, body, *env), (self.actions[fi].params.is_some_and(|p| p.is_empty()), self.actions[ri].params.is_some_and(|p| p.is_empty()))).unwrap_or_else(|| {
+                    let fun = self.functional_both(n, &[recs[fi].1, body]).map(|f| format!(" — or, where whichever answer lands last may show (an error's message, a log), write it functionally in each, a write no run orders (W-6): {f}")).unwrap_or_default();
+                    format!("`action load{cap}(which: string) {{ … }}`{fun}")
+                });
                 self.err("TWO_ASYNC_WRITERS", "AC-1m", format!("{n} is written after an `await` by {first} and by {}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write {n} after an `await` in one action, which both call with what tells them apart: {one}", f.1));
             }
         }
+    }
+    /// Round G (re-check 17's c05): TWO_ASYNC_WRITERS's other paste, where no one action is printed — every plain write of
+    /// the source after an `await` in the two, written functionally (`failure := _ => e.message`; one that reads the source
+    /// reads the updater's parameter). None where one writes a path or its text is not at hand. ref's `functionalBoth`.
+    fn functional_both(&self, name: &str, bodies: &[&'a [Stmt]]) -> Option<String> {
+        let src = self.opts.src;
+        let mut out = vec![];
+        for b in bodies {
+            for (w, after) in await_order(b).1 {
+                let StmtKind::Write { target, e } = &w.k else { continue };
+                if !after || target.is_ctx() || target.name != name || matches!(e.k, ExprKind::Fn { .. }) {
+                    continue;
+                }
+                if !target.path.is_empty() || w.span.is_none() || e.span.is_none() || src.is_empty() {
+                    return None;
+                }
+                let was = w.span.text(src);
+                let v = e.span.text(src);
+                let now = functional_fix(name, e, src).unwrap_or_else(|| if matches!(e.k, ExprKind::Rec(_)) { format!("{name} := _ => ({v})") } else { format!("{name} := _ => {v}") });
+                out.push(format!("`{now}` in place of `{was}` (line {})", src[..w.span.start as usize].split('\n').count()));
+            }
+        }
+        (!out.is_empty()).then(|| out.join(", "))
     }
     /// Re-check 15 (C2, 2026-12-02): TWO_ASYNC_WRITERS's one action, ready to paste — where the two are declared actions with
     /// no parameter whose bodies differ only in literals, those become its parameters, and each call is printed with its
@@ -15289,7 +15400,10 @@ impl<'a> Checker<'a> {
                     self.report_content(anc, format!("<{}>", tag), why);
                     let mut a2 = anc.to_vec();
                     a2.push(tag.clone());
+                    let fix = if tag == "table" { self.tbody_fix(m, children) } else { None };
+                    let was = std::mem::replace(&mut self.cc_tbody, fix);
                     self.content_check(children, env, &a2);
+                    self.cc_tbody = was;
                 }
                 MarkupKind::Mif { t, f, .. } => {
                     self.content_check(t, env, anc);
@@ -15313,13 +15427,63 @@ impl<'a> Checker<'a> {
         }
         self.cc_at = cc0;
     }
+    /// SV-7d (round G, re-check 17's c06): the edit that puts a <table>'s rows in a <tbody>, as the browser's parser does —
+    /// printed where every child of the table is a row (through `if` and `for`) and its tags are as written. ref's
+    /// `tbodyFix`.
+    fn tbody_fix(&self, m: &Markup, children: &[Markup]) -> Option<String> {
+        fn rows(ms: &[Markup]) -> bool {
+            ms.iter().all(|x| match &x.kind {
+                MarkupKind::Text(s) => js_trim(s).is_empty(),
+                MarkupKind::El { tag, children, .. } => if tag.is_empty() { rows(children) } else { tag == "tr" },
+                MarkupKind::Mif { t, f, .. } => rows(t) && rows(f),
+                MarkupKind::Mfor { body, .. } => rows(body),
+                _ => false,
+            })
+        }
+        let src = self.opts.src;
+        if m.span.is_none() || src.is_empty() || !rows(children) {
+            return None;
+        }
+        let (s0, s1) = (m.span.start as usize, m.span.end as usize);
+        if !src[s0..s1].ends_with("</table>") {
+            return None;
+        }
+        let b = src.as_bytes();
+        let (mut depth, mut q, mut i) = (0i32, 0u8, s0);
+        while i < s1 {
+            let ch = b[i];
+            if q != 0 {
+                if ch == q {
+                    q = 0;
+                }
+            } else if ch == b'"' || ch == b'\'' {
+                q = ch;
+            } else if ch == b'{' {
+                depth += 1;
+            } else if ch == b'}' {
+                depth -= 1;
+            } else if ch == b'>' && depth == 0 {
+                break;
+            }
+            i += 1;
+        }
+        if i >= s1 || b[i - 1] == b'/' {
+            return None;
+        }
+        let open = &src[s0..=i];
+        Some(format!("write `{open}<tbody>` in place of `{open}`, and `</tbody></table>` in place of its `</table>`"))
+    }
     fn report_content(&mut self, anc: &[String], what: String, why: Option<String>) {
         if self.cc_quiet > 0 {
             return;
         }
         if let Some(why) = why {
             let at = self.cc_at;
-            self.err_on(at, "CONTENT_MODEL", "SV-7d", format!("{} inside <{}>: the browser's HTML parser {}, so the served page is not the tree the client builds", what, anc.last().map(|s| s.as_str()).unwrap_or("undefined"), why));
+            let fix = match (&self.cc_tbody, anc.last().map(|s| s.as_str()), what.as_str()) {
+                (Some(f), Some("table"), "<tr>") => format!(" — put the rows in a <tbody>: {f}"),
+                _ => String::new(),
+            };
+            self.err_on(at, "CONTENT_MODEL", "SV-7d", format!("{} inside <{}>: the browser's HTML parser {}, so the served page is not the tree the client builds{fix}", what, anc.last().map(|s| s.as_str()).unwrap_or("undefined"), why));
         }
     }
 
@@ -16870,7 +17034,10 @@ impl<'a> Checker<'a> {
             let suffix = if it.cls == "Error" { String::new() } else { format!(": {}", it.cls) };
             let shown = match hole_wrap(self.opts.src, it.at, &it.cls) {
                 Some((hole, wrapped)) => format!("write `{wrapped}` in place of `{hole}`"),
-                None => format!("`errored fallback(e{suffix}) {{ … }} {{ … }}` around the reader"),
+                None => match self.tree.and_then(|(ds, v)| crate::wrap::markup_wrap(self.opts.src, ds, v, it.at, &it.cls)) {
+                    Some(around) => around,
+                    None => format!("`errored fallback(e{suffix}) {{ … }} {{ … }}` around the reader"),
+                },
             };
             self.err(
                 "UNHANDLED_FAILURE",

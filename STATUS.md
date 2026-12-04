@@ -1,8 +1,11 @@
 # Status
 
-## Where it stands (2026-12-03, after round F)
+## Where it stands (2026-12-04, after round G)
 
-**The last re-checks did not pass.** Re-checks 12 to 16 each failed C1 (sound on ordinary code) and C2 (no correct
+**The last re-checks did not pass.** Re-check 17 (at df057d35) failed C1 (F1: a keyed row written into another source
+by itself was not held by the compiled runtimes; F2: a writer reached through a record's field escaped
+`LATE_CALLBACK_WRITE`) and C2 (B2 = 4 of 8: four messages printed a template); round G fixed each, with C3's false word
+(`reads` in a library option's closure) — no re-check has run since. Re-checks 12 to 16 each failed C1 (sound on ordinary code) and C2 (no correct
 code refused without a fix that pastes): every round found two or three new ordinary items. Each was fixed in the round
 after it (C1 and C2 of r13, the final round's F1–F7 for r14, round E's F-A/F-B/F-C and five messages for r15, round F's
 F1–F3, c01 and five messages for r16), and no re-check has run since round F. Re-check 16's F1 (undo on a keyed list)
@@ -20,11 +23,14 @@ current state.
   button, a reset action that does not await: AC-1l (c)). Shapes no run orders are refused with what to write
   (`TWO_ASYNC_WRITERS` printing the one action whole, `AWAIT_THEN_CALL`, and `LATE_CALLBACK_WRITE` for a `.then` or a
   library callback written from a handler — since round F also where the callback writes through a call: a closure, an
-  action, a prop's function — printing the awaited form where it is accepted); census 0 newly refused.
+  action, a prop's function, and since round G through a record's field: a context's value, a prop's record, the
+  component's own record — printing the awaited form where it is accepted); census 0 newly refused.
 - *Kept values* (02 W-1a, 06 ST-2a, ST-4a): a source's list kept in a history, a local or an action's argument is the
   list as it was; the runtime moves a source whose root is held before its next root write, and — since round F — a
   keyed list's row that is held elsewhere is not changed where it is: the list takes the written row (a new row: its
-  region is made again). A guessed source kept in a history is kept by its value. `ref/aliasing.ts`: 105 generated
+  region is made again). Since round G the same in a source whose first value is `null` (`selected := todos[0]`, every
+  runtime), with `KEPT_ROW` advising the key to keep where a selection should follow. A guessed source kept in a history
+  is kept by its value. `ref/aliasing.ts`: 105 generated
   shapes, every compiled runner the interpreter's frames, and 54 of them held to frames computed with every keep a
   copy. A path write still reaches every holder, as ST-2 says, and `ALIASED_STATE` advises it (through an action's
   argument too).
@@ -137,7 +143,8 @@ round*). Re-check 14 found seven holes; each is fixed as named, and what is left
 - **F2, F5:** the development re-ask audit sees an `import pure` of a plain object of methods, and takes an instance's
   own memo (Fuse's `search()`) for a cache, not a stale answer.
 - **F3:** Solid's `useQuery(() => ({ … }))` is `REF_GIVEN_ACCESSOR`, the record printed (it broke at run time).
-- **F4, F6:** a loader's true word, `reads`, is accepted in TanStack's `queryFn` closure and in a `server fn` that only
+- **F4, F6:** a loader's true word, `reads`, is accepted in TanStack's `queryFn` closure (since round G also for an
+  `import reads` of a module with no `.d.rx`, re-check 17's C3) and in a `server fn` that only
   reads; no message offers `pure` for a loader any more.
 - **F7:** a client-only app's server fns in production are served by Solid's client start mode; the build says so, and
   the guide shows it.

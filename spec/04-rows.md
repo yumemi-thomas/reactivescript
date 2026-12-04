@@ -167,7 +167,12 @@ and where they may not go.
     loader is `reads`, and the message for one refused elsewhere never
     offers `pure` (R-io-6: its answer is the world's). Not a closure given
     to a `.rx` fn, nor a `reads` call that answers no promise (one a library
-    may keep from a computation, as an equation would).
+    may keep from a computation, as an equation would). *(2026-12-04, round G,
+    re-check 17's C3)* An `import reads` of what no row declares (a module of
+    the app's own with no `.d.rx`) is read as a loader there: what it answers
+    is not known, the word is the author's, and the only other word the
+    message offered was `pure`, false of a fetch. A row that says what it
+    answers decides as above.
   A `server fn` whose body calls only `reads` rows, `pure` ones and server
   fns that only read is itself a loader that only reads (*2026-12-02,
   re-check 14's F6*; SF-1b: a server fn is io only where its body calls
@@ -562,6 +567,14 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   mount, CN-3c, there is no SSR case for it. An app typically has one
   `errored` at its root — `fallback(e: Panic)` when its panes are meant to
   keep their failures, R-f-10.)
+  *What the message prints (2026-12-04, round G, re-check 17's c04).* Where
+  the reader is a hole (`{book.title}`), the boundary around the hole, from
+  its text (round E). Where it is an `if`'s condition or an attribute, the
+  boundary around what holds it — the `{if …}` with its whole chain (an
+  `else if`'s condition is the chain's), or the element — from its text: on
+  one line the whole replacement, over several what to write before its
+  first line and after its last (with their lines). It printed `errored
+  fallback(e) { … } { … }` "around the reader", which no paste followed.
 - **R-f-6 (Actions catch).** An action's body may not let a failure out: a
   class it can fail with that no enclosing `catch` in the body discharges
   is `UNCAUGHT_ACTION_FAILURE` (bin S). The handler that launched the action

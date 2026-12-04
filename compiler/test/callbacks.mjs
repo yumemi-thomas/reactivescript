@@ -154,6 +154,13 @@ ${decls}  <div class="out">
   </div>
 }
 `;
+const CTX = `export default component App() {
+  source shown := "none"
+  action put(v: string) { shown := v }
+  provide panel = { put: put }
+  <div class="out"><Btn v="ann" ms={300} /><Btn v="bob" ms={20} /><p>{shown}</p></div>
+}
+`;
 // [name, what, source, the line a printed declaration goes above, the codes of each round, the text at the end]
 const THROUGH = [
   ["then-named", "`.then(done)`, a closure that writes given by its name (q48)", one("", `() => { let done = (r: string) => { shown := r }; load("ann", 300).then(done) }`, `() => { let done = (r: string) => { shown := r }; load("bob", 20).then(done) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
@@ -174,6 +181,49 @@ ${BOX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
   ["catch-only", "a `.catch` alone writes (q54)", one("", `() => { fail("ann", 300).catch(e => { shown := "ann" }) }`, `() => { fail("bob", 20).catch(e => { shown := "bob" }) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
   ["await-then-call", "M2: two handlers that await and call an action — a name each, then the one action (q61)", one(`  action put(v: string) { shown := v }\n`, `() => { try { let r = await load("ann", 300); put(r) } catch (e) { } }`, `() => { try { let r = await load("bob", 20); put(r) } catch (e) { } }`), `<div class="out">`, ["AWAIT_THEN_CALL,AWAIT_THEN_CALL", "TWO_ASYNC_WRITERS"]],
   ["action-and-handler", "M3: an action and a handler write after their `await` (q63)", one(`  action showA() { try { let r = await load("ann", 300); shown := r } catch (e) { } }\n`, `() => showA()`, `() => { try { let r = await load("bob", 20); shown := r } catch (e) { } }`), `<div class="out">`, ["TWO_ASYNC_WRITERS"]],
+  // Round G (re-check 17's F2): a writer reached through a record's field — a context's value, a prop that is a record,
+  // the component's own record, a context's field handed to a library — was accepted, and the older answer showed
+  ["then-context-field", "`p.put(r)`, a field of a context's value (r17 c02)", `import { load } from "./api.js"
+context panel: { put: (v: string) => void }
+component Btn(props: { v: string; ms: number }) {
+  p = use panel
+  <button onClick={() => { load(props.v, props.ms).then(r => p.put(r)) }}>{props.v}</button>
+}
+${CTX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["then-context-destructured", "`{ put } = use panel`, then `put(r)` (r17 c02e)", `import { load } from "./api.js"
+context panel: { put: (v: string) => void }
+component Btn(props: { v: string; ms: number }) {
+  { put } = use panel
+  <button onClick={() => { load(props.v, props.ms).then(r => put(r)) }}>{props.v}</button>
+}
+${CTX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["then-prop-record", "`props.api.put(r)`, a prop that is a record of functions (r17 c02d)", `import { load } from "./api.js"
+type Api = { put: (v: string) => void }
+component Btn(props: { v: string; ms: number; api: Api }) {
+  <button onClick={() => { load(props.v, props.ms).then(r => props.api.put(r)) }}>{props.v}</button>
+}
+export default component App() {
+  source shown := "none"
+  action put(v: string) { shown := v }
+  api = { put: put }
+  <div class="out"><Btn v="ann" ms={300} api={api} /><Btn v="bob" ms={20} api={api} /><p>{shown}</p></div>
+}
+`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["then-own-record", "`api.put(r)`, the component's own record of actions (r17 c02f): an action each (two families, ordered by AC-1l (c))", one(`  action put(v: string) { shown := v }\n  api = { put: put }\n`, `() => { load("ann", 300).then(r => api.put(r)) }`, `() => { load("bob", 20).then(r => api.put(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["handler-context-field", "a context's field handed to a library's `handler` parameter, `after(v, ms, p.put)` (r17 c02c)", `import { after } from "./api.js"
+context panel: { put: (v: string) => void }
+component Btn(props: { v: string; ms: number }) {
+  p = use panel
+  <button onClick={() => { after(props.v, props.ms, p.put) }}>{props.v}</button>
+}
+${CTX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
+  ["await-context-field", "a handler that awaits, then calls a context's field: AWAIT_THEN_CALL, its steps printed as an action", `import { load } from "./api.js"
+context panel: { put: (v: string) => void }
+component Btn(props: { v: string; ms: number }) {
+  p = use panel
+  <button onClick={() => { try { let r = await load(props.v, props.ms); p.put(r) } catch (e) { } }}>{props.v}</button>
+}
+${CTX}`, `<button onClick`, ["AWAIT_THEN_CALL"]],
 ];
 for (const [name, what, src0, anchor, rounds] of THROUGH) {
   if (process.argv[2] && !name.includes(process.argv[2])) continue;

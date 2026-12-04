@@ -541,6 +541,20 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   namespace) in place of "`new Set` is written with its arguments"; and
   `encodeURIComponent` and its three kin are named as the JavaScript
   globals they are.
+  *A closure's pattern, printed whole (2026-12-04, round G, re-check 17's
+  c03).* For TanStack's documented `queryFn: ({ pageParam }) =>
+  fetchPhotos(pageParam)` the message printed the array pattern's example,
+  not an edit of the line. Where the parameter is a pattern of names (nested
+  ones too; no default, rest or quoted key) and the closure ends on its line,
+  both parsers now print that closure with one name, `(ctx) =>
+  fetchPhotos(ctx.pageParam)` (`([k, v]) => k + v` as `(kv) => kv[0] +
+  kv[1]`; a name the body has is passed over, `ctx2`), with the text it
+  replaces. *Not taken: accepting the pattern,* as a `fn`'s parameter is
+  (`fn f({ x, y }: P)`, whose names are equations of the body): an
+  expression body has no statements to bind them in, so both parsers would
+  substitute each name's path into the body over every kind of node, and the
+  crate's tree has no rewriting walk to do it with — a large change for a
+  spelling the printed edit already pastes. `compiler/test/told.mjs`.
 - **`as`** (2026-11-29). `e as T` is written in imperative code — a
   handler, an action, an effect's apply block, a server function — where
   a DOM event's target is typed by it (`(e.target as

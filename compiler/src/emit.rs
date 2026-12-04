@@ -1682,10 +1682,10 @@ impl<'p> Gen<'p> {
             self.kept.extend(kept_parts(e, name).into_iter().map(|x| x.id()));
         }
         match d {
-            Decl::Source { name, init, question: false, key, .. } => {
+            Decl::Source { name, init, question: false, key, ty, .. } => {
                 let x = self.expr(init, env, &reactive())?;
                 // 11 CP-4b (step 2): a production build names the first value's shape where it is written out
-                let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some()) };
+                let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some(), ty.as_deref()) };
                 let mut args = vec![str(name.clone()), if shape == Some("signalSource") { x } else { rtc("untrack", vec![thunk(x)]) }];
                 // AC-3: a guess over a writable — an optimistic layer derived from it (`true`); `false` before a key
                 if shape.is_none() { args.extend(if self.u.optimistic.contains(name) { Some(E::Bool(true)) } else { key.as_ref().map(|_| E::Bool(false)) }); }

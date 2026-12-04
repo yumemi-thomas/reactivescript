@@ -6,7 +6,7 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt, held, hold, apart, treeOf, holdAll, views, mark } from "./leaves.ts";
+import { leaves, plainAt, held, hold, treeOf, holdAll, views, mark, heldSet, keyedPut, keyedUpdate, pathWrite, plainPut, plainUpdate } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
@@ -660,8 +660,8 @@ function storeOf(name: string, init: unknown, key: string | undefined): [Acc, Wr
   const w: Writer = {
     // (ST-4d in development: the rows an updater answers, or leaves in its draft, and the rows a write gives)
     set: rootSet(() => store, set as never,
-      v => { oneKeyEach(name, key, v); setStore(key !== undefined ? ((d: unknown) => { apart(d, v, key); (reconcile as any)(v, key)(d); }) as any : () => v as any); },
-      f => setStore((key !== undefined ? (d: unknown) => { const r = f(d); if (DEV) oneKeyEach(name, key, r === undefined ? d : r); if (r === undefined || r === d || typeof r !== "object" || r === null) return r; apart(d, r, key); (reconcile as any)(r, key)(d); } : f) as any), move, key !== undefined),   // ST-4a: what an updater answers is reconciled by the key, as a written value is
+      v => { oneKeyEach(name, key, v); if (key !== undefined) keyedPut(f => setStore(f as any), key)(v); else plainPut(g => setStore(g as any))(v); },
+      f => { if (key !== undefined) keyedUpdate(g => setStore(g as any), key, DEV ? r => oneKeyEach(name, key, r) : undefined)(f); else plainUpdate(g => setStore(g as any))(f); }, move, key !== undefined),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (leaves.ts)
     path: pathWrite(f => setStore(f as any)),
     guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
   };
@@ -689,10 +689,11 @@ function source0(name: string, init: unknown, guessed = false, key?: string): [A
     return [get, w];
   }
   const made = init !== null && typeof init === "object" && !plainData(init);   // K-1: an object JavaScript made, written by path (heldPath)
-  const [get, set] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
+  const [get, set0] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
+  const set = heldSet(set0);                                          // W-1a, ST-4a (re-check 17's F1): a row written here is held (leaves.ts)
   if (guessed) {                                                      // createOptimistic(() => truth()) over createSignal(v)
     const [view, setGuess] = createOptimistic(() => get());
-    return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: setGuess as any }];
+    return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: heldSet(setGuess as (v: unknown) => void) as any }];
   }
   return [get, { set: set as (v: unknown) => void, path: made ? heldPath(get, set) : () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
 }
@@ -1030,7 +1031,6 @@ const heldPath = (get: Acc, set: (v: unknown) => void) => (keys: (string | numbe
   const last = keys[keys.length - 1]; o[last] = typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v;
   set(held);                                                              // (the signal is made with `equals: false`: the same object, changed)
 };
-const pathWrite = (setStore: (f: (d: any) => unknown) => void) => (keys: (string | number)[], v: unknown) => setStore((d: any) => { let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });
 /** A guess through an optimistic store's setter: per key, or whole — a whole guess is the setter's return, which Solid
  *  diffs shallowly against the view as guesses. */
 const guessInto = (setStore: (f: (d: any) => unknown) => void) => (v: unknown, keys: (string | number)[] = []) => setStore((d: any) => { if (keys.length === 0) return leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(d) : v); let o = d; for (const k of keys.slice(0, -1)) o = o[k]; const last = keys[keys.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });

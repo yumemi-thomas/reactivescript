@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**A row kept by itself stays as it was; a writer reached through a record's field is refused; messages that print the
+edit** (round G, re-check 17)
+
+- **Fixed (wrong at run time, compiled only): a keyed row written into another source by itself or inside a record.**
+  `selected := todos[0]`, `snap := { row: todos[0] }` and `lastRow := t` in a source whose first value is `null` kept the
+  row the next whole write changed: every holder followed the edit, and a revert put back nothing, in both builds (the
+  interpreter was right). Such a source now holds what it is written, in every runtime (06 ST-4a).
+- **New advice, `KEPT_ROW`:** where a source keeps a row by itself and the keyed list is written whole, the selection
+  no longer follows the edit; the advice prints the edit that keeps the key (`source selectedId: T["id"] | null :=
+  null`, `selected = todos.find((r) => r.id == selectedId) ?? null`, `selectedId := t.id`).
+- **Refused now (it showed the older answer): a writer reached through a record's field** in a `.then` or a library's
+  `handler` callback — `p.put(r)` of a context's value, `{ put } = use panel`, `props.api.put(r)`, the component's own
+  `api.put(r)`, `later(v, ms, p.put)` (06 AC-1n). The awaited form is printed, as for a prop's function.
+- **Accepted now:** `import reads { f }` of a module with no `.d.rx`, called by a closure given to a library
+  (TanStack's `queryFn: (ctx) => fetchPhotos(ctx.pageParam)`): the only other word offered was `pure`, false of a fetch.
+- **Messages that print the edit:** a closure's pattern parameter (`({ pageParam }) => …` prints `(ctx) =>
+  fetchPhotos(ctx.pageParam)`); UNHANDLED_FAILURE read by an `if` or an attribute (the `{if …}` or the element
+  wrapped); TWO_ASYNC_WRITERS where no one action is printed (each write functional, `failure := _ => e.message`);
+  `<tr>` in `<table>` (the `<tbody>`); AWAIT_THEN_CALL for a prop's or a context's function (its steps as an action).
+- **Development console:** Solid's `IMMUTABLE_UPDATE_IN_STORE` no longer fires on the runtime's own deliberate writes
+  (a held row left as it was, a path written whole), whose advice W-1a forbids following.
+- **Docs:** the README's tsconfig targets ES2023 (the guide uses `toSorted`); libraries.md says a server fn's undeclared
+  failure reaches the browser as `Internal Server Error`; a per-keystroke history keeps its input's focus with a history
+  of copies.
+
 **A keyed list's history stays as it was; a callback's write through a call is refused** (round F, re-check 16)
 
 - **Fixed (wrong at run time): undo, redo and a saved copy of a keyed list.** `source todos: T[] key id` with

@@ -27,6 +27,7 @@
   },
   "sizes": {
     "app.rs": 324,
+    "arrows.rs": 190,
     "ast.rs": 986,
     "awaits.rs": 252,
     "check.rs": 18583,
@@ -39,6 +40,7 @@
     "infer.rs": 1229,
     "js.rs": 210,
     "json.rs": 830,
+    "keptrow.rs": 126,
     "keys.rs": 90,
     "late.rs": 465,
     "lex.rs": 147,
@@ -61,6 +63,7 @@
     "signature.rs": 945,
     "spans.rs": 520,
     "tsx.rs": 1619,
-    "wasm.rs": 54
+    "wasm.rs": 54,
+    "wrap.rs": 50
   }
 }

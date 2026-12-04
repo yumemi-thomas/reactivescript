@@ -599,7 +599,11 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   a block in an open `<p>`, nested `<a>`, `<form>`, `<button>`, a heading
   in a heading, an `<li>`/`<dd>`/`<dt>` in its own kind. A view's root is
   an unknown place. Executable: S-server-4; `repros/sv7d-table/` shows the
-  page it prevents — served rows in a `<tbody>`, a later row outside it.
+  page it prevents — served rows in a `<tbody>`, a later row outside it. *(2026-12-04, round G,
+  re-check 17's c06)* A `<tr>` in a `<table>` whose every child is a row
+  (through `if` and `for`) prints the edit: `<table …><tbody>` in place of
+  the opening tag as written, and `</tbody></table>` in place of its
+  `</table>` (`compiler/test/told.mjs`).
   *A value shown is its text (2026-11-26).* `{n}` in the table modes is
   text as written text is, wherever it is written: in place, as content,
   in a view with a parameter, through a context that holds a view, as a

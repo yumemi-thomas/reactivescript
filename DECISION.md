@@ -3392,3 +3392,101 @@ Tree: d91b8298 (the commit before this table), Solid `solid-js 2.0.4 (next @ cab
 Found on the way and fixed in this round: the first version marked a store's own rows held at every write that handed
 them back (`rows.map(…)`): the rows benchmark's `update` was about 1 ms slower (4.5 against Solid's 3.3), and a keyed
 list would have made every edited row a new row. A store now looks at its rows once and marks nothing.
+
+## Re-check 17's findings: a row kept by itself, a writer through a record's field, and messages that print the edit (round G, 2026-12-04)
+
+Re-check 17 (`rx-review-final.noindex/RECHECK-17.md`, at df057d35) failed C1 two ways (F1, F2) and C2 with B2 = 4 of 8
+(c03, c04, c05, c06); C3 found a word forced false (`reads` refused in a library option's callback). This round fixes
+each, by the user's brief (the bar: nothing wrong accepted on ordinary code, and no refusal without a printed fix that
+pastes and runs; restrictions with pasteable fixes over widened inference).
+
+### Decided, and why
+
+- **F1, a keyed row written into another source by itself or inside a record: held, in every runtime** (06 ST-4a). The
+  spec and the interpreter already said a row "written into another source (by itself, in a list or a record …)" is held;
+  the runtimes held it only where the source written to was a store (a list or a record as its first value). A source
+  whose first value is `null` is a signal, and its writer never read what it was given, so `selected := todos[0]`,
+  `snap := { row: todos[0] }` and `lastRow := t` kept the live row: every holder followed the next whole write, and a
+  revert put back nothing (r17 k17, k22). *Taken:* every runtime's signal-held source writes through one function in
+  `ref/compile/leaves.ts` (`heldSet`), which marks what it is written as a store's write does (`leaves`) — the browser
+  runtime and the string renderer share it, the server runtime writes no source after its render; and the compiler
+  makes a plain signal (no marks, `signalSource`) only of a source whose declared type is a primitive's, or, with no type
+  written, whose first value is not `null`/`undefined` (`sourceShape`, both emitters): `source selected: T | null :=
+  null` is `source` now, whose writes hold. *Why not mark in the emitter at each write:* a write's value is known as a
+  row only at run time (a `for` row, an action's argument), and the runtime already decides holds there. *What holds it
+  by construction:* `ref/aliasing.ts` generates the two keeps F1 was (a row by itself, a row in a record) for each value
+  shape, against the copy model: 175 programs, every compiled runner equal to the interpreter; with `heldSet` a
+  pass-through, 8 fail in all four compiled runners (the positive control).
+- **`selected := row` going stale: advice with the key to keep, `KEPT_ROW`** (99). With F1 fixed the documented limit is
+  real (r17 c02's "Now playing ♥", k03's detail panel). Following the row on its own would undo W-1a for every keep
+  (a revert's `lastRow := t` is the same shape and must keep the old row); refusing would refuse that revert. So an
+  advice, which prints the edit that keeps the key — `source selectedId: T["id"] | null := null` and `selected =
+  todos.find((r) => r.id == selectedId) ?? null` in place of the declaration, `selectedId := t.id` / `selectedId :=
+  null` in place of each write — and only where that edit pastes whole: a typed source whose first value is `null`
+  (or `undefined`), every write of it a name or a path that is a row of one keyed source (an equation's rows count as
+  its source's: `shown = tracks.filter(…)`) or that literal, and the keyed source written whole somewhere. Not advised
+  where the source is read in imperative code that also writes the keyed source (a put-back: `let r = lastRow; todos
+  := todos.map(…)`), measured on k17. Both checkers (`ref/src/check.ts` `keptRow`, `compiler/src/keptrow.rs`).
+- **F2, a writer reached through a record's field: read back to where it comes from** (06 AC-1n, both checkers). The
+  callee of a late callback was a name or `props.x`; a member of a context's value, a destructured context field (`{ put }
+  = use panel` is `put = $$1.put`), `props.api.put`, the component's own `api.put` and a field handed to a `handler`
+  parameter were not read. Now a called value's origin is followed through the names that hold it: a member of a prop
+  or a context's value (or of a field below one) is a given function, but a method of plain data that only reads
+  (`READ_ONLY_METHODS`: `join`, `map`, `includes`, …); a member of a record the module writes out is that field's own
+  callee. *Conservative on purpose:* a member call of a prop or a context is counted as a writer without knowing the
+  provided value — the cost is a B1 refusal of a late callback that only computes with one (its awaited form pastes).
+  The same reading serves AWAIT_THEN_CALL, whose message printed a template for a given function ("the waiting is the
+  state's") because an action per component is a family per component. Measured: two components, each a declared
+  action that awaits and calls a context's function, end on the last click in both builds (AC-1l (c) orders the
+  families), so the action form is printed for every callee (`compiler/test/async-writers.mjs`).
+- **C2 messages: each prints the edit.** c03 (PARSE on `({ pageParam }) => …`): the closure printed with one name,
+  `(ctx) => fetchPhotos(ctx.pageParam)`, where the pattern holds names and the closure ends on its line. *Not taken:
+  accepting the pattern* (the brief's preference): a `fn`'s pattern parameter binds equations in its body; an
+  expression closure has none, so both parsers would substitute each name's path into the body over every node kind,
+  and the crate's tree has no rewriting walk — a large change in two parsers for a spelling whose printed edit pastes.
+  c04 (UNHANDLED_FAILURE on an `if` condition or an attribute): the `{if …}` chain or the element wrapped, from its text
+  (one line: the replacement; several: what to write before its first line and after its last). c05
+  (TWO_ASYNC_WRITERS, async.md §3's "write the error both ways" in two actions): where no one action is printed, each
+  plain write after the `await` is printed functional (`failure := _ => e.message`), which no run orders — said to be
+  for what may show the last to land. c06 (CONTENT_MODEL, `<tr>` in `<table>`): `<table …><tbody>` and
+  `</tbody></table>`, where every child of the table is a row. Each pasted as printed, round after round, until both
+  checkers accept, then rx-tsc clean: `compiler/test/told.mjs` (the `g-` cases).
+- **C3, `reads` in a library option's callback.** Re-check 14's F4 accepts a loader's call (a `reads` row whose result
+  is a promise) answered by an expression closure given to JavaScript. An `import reads` of a module with no `.d.rx` has
+  no row, so no result type, and was refused there with only `pure` offered — false of a fetch. *Taken:* such an import
+  (`readsOpen`) is read as a loader there: what it answers is not known and the word is the author's. Elsewhere (a view,
+  an equation) it is refused as before. Nothing package-specific: any library's option closure.
+- **Development console: `IMMUTABLE_UPDATE_IN_STORE` on the runtime's own writes.** Solid's development build counts,
+  after each batch of a store setter, a container replaced by a fresh one with mostly equal leaves, and advises changing
+  it in place — what W-1a forbids: the runtime replaces a held row on purpose (`apart`) and gives a path written whole a
+  new value. *Taken:* in a development build only, such a place is emptied in a batch of its own and filled in the next
+  — a path with `null`, a held row with a stub of its key (`{ id: 1 }`: reconcile pairs it as it pairs the row, so a list
+  with a repeated key pairs as before — the generated family caught `null` there). The census skips a side that is `null`
+  or holds fewer than two leaves. Production writes once, as before. Keyed writes and path writes of every runtime go
+  through `leaves.ts` (`keyedPut`, `keyedUpdate`, `pathWrite`). *Not taken:* excluding rx's stores from Solid's
+  diagnostics (`OBSERVE.exclude`): it would silence every finding about the program's state.
+- **Docs.** README's tsconfig targets ES2023 with its `lib` (the guide's `toSorted`); libraries.md says a server fn's
+  undeclared failure reaches the browser as `Internal Server Error` and a declared class as itself (10 SV-5b/c); the
+  per-keystroke history's focus loss says what to write (a history of copies keeps the row and the focus, measured on
+  k10 in both builds, or push the history on `onChange`).
+
+### Measured
+
+Tree: this round's commit (df057d35 + round G), Solid `solid-js 2.0.4 (next @ caba92a)`, the review's installs cloned
+(`rx-round-g.noindex`), this tree's packed packages in them.
+
+| what | result |
+| --- | --- |
+| `ref/aliasing.ts` | 175 programs (90 held to the copy model), every compiled runner (ref and crate, production and development) the interpreter's frames. Positive control: with `heldSet` a pass-through (the df057d35 runtime's signal source), 8 fail in all four |
+| `compiler/test/aliasing.mjs` (Chromium, both builds) | 68 passed: k22's row by itself and in a record (`a!+ ; a ; a-`, the interpreter's), k17's revert, `KEPT_ROW` advised alike by both checkers, its edit pasted as printed accepted, rx-tsc clean, the selection following in both builds; not advised on the put-back |
+| `compiler/test/callbacks.mjs` | 141 passed: r17's c02, c02c–f refused alike by both checkers, every printed edit applied until accepted, rx-tsc clean, the last click in both builds; a handler that awaits and calls a context's field (AWAIT_THEN_CALL, its action pasted) |
+| `compiler/test/async-writers.mjs` | 39 passed: AWAIT_THEN_CALL for a prop's and a context's function prints the action, pasted as printed the last click shows in both builds (two components: two families, ordered by AC-1l (c)) |
+| `compiler/test/told.mjs` (`g-` cases) | 22 passed: c03, c04 (one line and several), c05, c06 pasted round after round until both checkers accept, rx-tsc clean; C3 accepted, the same call in a view still refused |
+| scenarios | interpreter (`ref/run.ts`) exit 0; compiled 303/303 in development, ref and crate; `ref/crate.ts` 1,905/1,905 programs agree |
+| `ref/census.ts`, df057d35 → this tree (1,905 programs) | newly refused 0, newly accepted 0, other changes 0; advice unchanged on every program (no `KEPT_ROW` among them) |
+| r17's 71 probes, both checkers, both builds | refused verdicts the same (a06, a08, c01, c03–c10); c02, c02c–f now LATE_CALLBACK_WRITE; k03, k06, k17, k18, k22 keep the row (the interpreter's frames); k04's stored run used older steps (now: row 1's draft stays "typed", as its comment says); the other 47 identical; dev = prod |
+| r12–r16 probes (35, 37, 40, 45, 68), both builds, against r17's stored runs | the same, but q25's random ids — after the workspace's drafts of `@tanstack/solid-query` and `@solidjs/router` were written by rx-tsc, as the review's were (without them six probes differ by "has no declaration": the workspace, not the tree) |
+| 49 r7–r11 apps + 28 r12/r13 apps | rx-tsc codes 77/77 the same as r17's; frames 47/49 the same in both builds (d08's pixel counts, e06's debounce timing — three runs of e06 alone gave three outputs, the settled frames the same); 26/28, the two others differing only in UNHANDLED_FAILURE's printed edit (the `<ul>` wrapped), which pastes and clears it. The review's library links pointed into its deleted worktree: the apps ran with r16's `extra` packages linked into the workspace, then unlinked |
+| r17's 8 apps (Vite, the review's final sources) | rx-tsc clean on all 8 (`KEPT_ROW` advised on c02); frames the review's in `vite`, `vite build` + preview and c08's start mode, but c02's "Now playing" (stale, as advised) — with `KEPT_ROW`'s edit pasted, rx-tsc clean and the review's frames in both builds; c01's and c06's development console without IMMUTABLE_UPDATE_IN_STORE (it was ×2 and ×4); c03 with `import reads { fetchPhotos }` accepted |
+| per-keystroke history (k10) | as written the input loses its focus; with a history of copies it keeps it, both builds |
+| `bench/size.mjs --check` | counter 970 over its twin (unchanged); rows +107 gzip, guess +159, lend +111: margins 16,128 and 3,328, recorded with the reason |

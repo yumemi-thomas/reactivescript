@@ -41,6 +41,8 @@ export class ModelBuilder {
   probe: "latest" | "pending" | undefined;
 
   region(id: number, kind: RegionKind, parent: { id: number } | null, name?: string) { this.regions.push({ id, kind, ...(parent ? { parent: parent.id } : {}), ...(name !== undefined ? { name } : {}) }); }
+  /** (round G) a symbol's id in the model, where it is one */
+  idOf(s: SymLike): number | undefined { return this.ids.get(s); }
   sym(s: SymLike) { if (s.kind === "value" || this.ids.has(s)) return; this.ids.set(s, this.syms.length); this.syms.push(s); }
   within(kind: CompKind, region: { id: number }, line: number, info: { name?: string; at?: string }, f: () => void) {
     const c: Computation = { id: this.computations.length, kind, region: region.id, line, ...(info.name !== undefined ? { name: info.name } : {}), ...(info.at !== undefined ? { at: info.at } : {}), ...(this.cur ? { in: this.cur.id } : {}), reads: [], writes: [], calls: [] };

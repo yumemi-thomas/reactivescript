@@ -243,6 +243,17 @@ before its `await` (a held write is pending: measured in both builds),
 where a write is placed by nothing the checker reads (a plain handler's, a
 closure's), or for an exported source. `compiler/test/callbacks.mjs`.)
 
+The tenth (2026-12-04, round G, re-check 17's F1): `KEPT_ROW` (02 W-1a, 06
+ST-4a) — a source written a row of a keyed source by itself (`selected :=
+t`), where the keyed source is written whole somewhere: the row it keeps is
+the row as it was, so a selection no longer follows an edit. With the edit
+that keeps the key (`source selectedId: T["id"] | null := null`, `selected =
+todos.find((r) => r.id == selectedId) ?? null`, `selectedId := t.id`),
+printed only where it pastes whole (a typed source whose first value is
+`null`, every write a row of that keyed source or `null`); not advised where
+the row is read where the list is written again (a last value put back).
+`compiler/test/aliasing.mjs`.
+
 *Where advice is said (2026-11-29).* Every surface that reports the
 checker says its advice: `rxc check` as `advice`, the language server as
 information, and `rx-tsc` as a `warning` on its line, after the errors —

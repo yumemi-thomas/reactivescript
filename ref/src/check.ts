@@ -32,6 +32,12 @@ const GIVEN_ITEMS = new Set(["concat", "with", "toSpliced", "splice", "fill"]);
 const ANSWERS_PLAIN = new Set(["push", "unshift", "includes", "indexOf", "lastIndexOf", "join", "keys", "has", "delete", "clear", "forEach", "findIndex", "findLastIndex", "some", "every",
   "trim", "trimStart", "trimEnd", "toUpperCase", "toLowerCase", "startsWith", "endsWith", "padStart", "padEnd", "split", "replace", "replaceAll", "charAt", "charCodeAt", "codePointAt", "substring", "repeat", "normalize", "localeCompare", "match", "search",
   "toFixed", "toPrecision", "toString", "toLocaleString", "hasOwnProperty"]);
+/** AC-1n (round G): the methods of plain data that only read what they are called on — a list's, a string's, a number's —
+ *  so a call of one on a prop or a context's value is no write (`props.items.join(",")`). */
+const READ_ONLY_METHODS = new Set(["includes", "indexOf", "lastIndexOf", "at", "slice", "concat", "join", "flat", "keys", "values", "entries", "with", "toReversed", "toSpliced", "toSorted", "get", "has",
+  "forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight",
+  "trim", "trimStart", "trimEnd", "toUpperCase", "toLowerCase", "startsWith", "endsWith", "padStart", "padEnd", "split", "replace", "replaceAll", "charAt", "charCodeAt", "codePointAt", "substring", "repeat", "normalize", "localeCompare", "match", "search",
+  "toFixed", "toPrecision", "toString", "toLocaleString", "valueOf", "hasOwnProperty"]);
 /** A method of plain data, by name (MO-10i's lists): what a value of a shape that is not known is called with. */
 const plainMethod = (m: string) => DRAFT_METHODS.has(m) || DRAFT_CALLBACKS.has(m);
 /** W-1a: what a mutating method's change is, written as an updater of the array (`v => …`). */
@@ -423,6 +429,9 @@ type Sym = {
   disposer?: string;                   // EF-5a (2026-11-22): a declared JS fn whose result undoes the call (a subscription's disposer): the declared type that says so, `() => void` or `{ unsubscribe: () => void }` (tyUndoes)
   updater?: number[];                  // MO-10i (2026-11-22): a closure bound to this name that is used only as the callback of a function that hands it a draft: the parameter positions that are drafts
   readsLoader?: boolean;               // re-check 14's F4: a `reads` row whose result is a promise — a loader
+  /** Round G (re-check 17's C3): \`import reads\` of what no row declares — what it answers is not known, and the import's
+   *  word is the author's: where an expression closure given to JavaScript answers its call, it is read as a loader's */
+  readsOpen?: boolean;
   retTy?: string;                      // MO-10k: a declared JS fn's result type as written (rows and `ref` taken out), and on a binding of its result or of a part of it, that part's: the closed set of what the value answers (`tyStep`)
   made?: { e: Expr; env: Env; ty?: string };   // W-1a: what a source or an equation is made from, and the type written on it
   eqExpr?: { e: Expr; env: Env };   // every equation's expression (E-10: whether it ever changes)
@@ -682,6 +691,28 @@ export function holeWrap(src: string, at: [number, number] | undefined, cls: str
   if (src[p] === "=") return undefined;   // (an attribute's value)
   const hole = src.slice(a, b + 1), expr = src.slice(at[0], at[1]);
   return [hole, `{errored fallback(e${cls === "Error" ? "" : `: ${cls}`}) { <span>{e.message}</span> } { {${expr}} }}`];
+}
+/** Round G (re-check 17's c04): where the reader that can fail is no hole — an \`if\`'s condition, an attribute — the
+ *  boundary printed around what holds it: the \`{if …}\` (its whole chain) or the element, from their own text. On one line,
+ *  the whole replacement; over several, what to write before its first line and after its last. The crate's
+ *  \`markup_wrap\`. */
+export function markupWrap(src: string, program: unknown, at: [number, number] | undefined, cls: string): string | undefined {
+  if (!at || !src || !program) return undefined;
+  let best: [number, number] | undefined;
+  const seen = new Set<object>();
+  const walk = (x: unknown): void => {
+    if (!x || typeof x !== "object" || seen.has(x)) return; seen.add(x);
+    const k = (x as { k?: string }).k;
+    if (k === "mif" || (k === "el" && (x as { tag: string }).tag !== "")) { const sp = spanOf(x); if (sp && src[sp[0]] === (k === "mif" ? "{" : "<") && sp[0] <= at[0] && at[1] <= sp[1] && (!best || sp[1] - sp[0] < best[1] - best[0])) best = sp; }
+    for (const v of Object.values(x)) walk(v);
+  };
+  walk(program);
+  if (!best) return undefined;
+  const text = src.slice(best[0], best[1]), open = `{errored fallback(e${cls === "Error" ? "" : `: ${cls}`}) { <span>{e.message}</span> } {`;
+  if (!text.includes("\n")) return `write \`${open} ${text} }}\` in place of \`${text}\``;
+  const lineOf = (i: number) => src.slice(0, i).split("\n").length;
+  const first = text.slice(0, text.indexOf("\n")).trimEnd(), last = text.slice(text.lastIndexOf("\n") + 1).trim();
+  return `write \`${open}\` before \`${first}\` (line ${lineOf(best[0])}), and \`}}\` after its last line, \`${last}\` (line ${lineOf(best[1])})`;
 }
 /** Re-check 15 (C2, 2026-12-02): an export has one \`extend\` row (MO-8y), so a word it lacks is printed merged into it —
  *  \`handler\` at a parameter or a field of its options record, \`reads\` or \`pure\` before \`fn\`, a word at its end. The
@@ -1730,6 +1761,7 @@ class Checker {
     this.litCheck();
     this.effectCycles();
     this.aliasedState();
+    this.keptRow();
     this.pendingNever(p.decls);
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
@@ -1752,6 +1784,49 @@ class Checker {
       said.add(q.t); this.line = q.line; this.at = q.at;
       const where = who.name.startsWith("inferred here") ? `the handler that writes it (line ${who.line})` : who.name === "(inline)" ? `the \`action { … }\` block that writes it (line ${who.line})` : `\`action ${who.name}\` (line ${who.line})`;
       this.advise("PENDING_NEVER", "AC-5", `\`pending? ${q.name}\` is never true here: ${q.name} is a source that asks nothing (\`:=\`), every write of it comes after an \`await\` (it lands when its action ends, and nothing is pending while the action runs), and no action says \`affects ${q.name}\`. Say that the action changes it — write \`affects ${q.name}\` as the first statement of ${where}: \`pending? ${q.name}\` is then true until the action ends`);
+    }
+  }
+  /** Round G (re-check 17's F1 and its known limit): \`KEPT_ROW\`, advice (99) — a source written a row of a keyed source by
+   *  itself (\`selected := t\`), where the keyed source is written whole somewhere (\`todos := todos.map(…)\`): the row it
+   *  keeps is the row as it was (W-1a, ST-4a), so a selection or a detail panel does not follow an edit. Advised only where
+   *  the edit that keeps the key instead is printed whole and pastes: the source is declared with a type and \`null\` (or
+   *  \`undefined\`), and every write of it is that row (a name or a path, not a call) or that literal. A copy on purpose (a
+   *  last value to put back) is the same shape, so it is advice. The crate's \`kept_row\`. */
+  private keptRow() {
+    const src = this.src; if (!src) return;
+    for (const t of this.allSources) {
+      const m = t.made; if (!m || t.imported || !m.ty || !(m.e.k === "lit" && m.e.v == null)) continue;
+      const ws = this.srcWrites.get(t); if (!ws?.length) continue;
+      const nonNull = m.ty.split("|").map(x => x.trim()).filter(x => x !== "null" && x !== "undefined"); if (nonNull.length !== 1) continue;
+      let k: Sym | undefined, ok = true; const rows: { e: Expr; line: number }[] = [], nulls: { e: Expr; line: number }[] = [];
+      for (const w of ws) {
+        if (w.path.length || w.e.k === "fn") { ok = false; break; }
+        if (w.e.k === "lit" && w.e.v == null) { nulls.push(w); continue; }
+        if (!(w.e.k === "id" || w.e.k === "member" || w.e.k === "index")) { ok = false; break; }
+        const os = this.origins(w.e, w.env, undefined, 0, true);
+        // (an equation's row is the row of what it is computed from: \`shown = tracks.filter(…)\`, whose origins follow)
+        const ss = os.filter(o => o.root.kind !== "eq");
+        const r = ss.length > 0 && os.every(o => !o.at.length && !o.js && !o.own && !o.any && o.path.length === 1) && ss.every(o => o.root.kind === "source" && o.root.rowKey !== undefined && o.root === ss[0].root) ? ss[0].root : undefined;
+        if (!r || (k && r !== k)) { ok = false; break; }
+        k = r; rows.push(w);
+      }
+      if (!ok || !k || !rows.length) continue;
+      const whole = this.srcWrites.get(k)?.find(w => !w.path.length); if (!whole) continue;
+      // (a row kept to be put back — read where the keyed source is written, \`todos := todos.map((x) => x.id == last.id ? last : x)\`
+      // or through a local — is a copy on purpose)
+      { const ti = this.model.idOf(t), ki = this.model.idOf(k); if (this.model.computations.some(c => c.reads.some(r => r.sym === ti && r.mode === "snapshot") && c.writes.some(w => w.sym === ki))) continue; }
+      // the text to put in place of each, as written
+      const written = (w: { e: Expr }): string | undefined => { const sp = spanOf(w.e); if (!sp) return undefined; const a = src.lastIndexOf(t.name, sp[0]); return a >= 0 && new RegExp(`^${t.name}\\s*:=\\s*$`).test(src.slice(a, sp[0])) ? src.slice(a, sp[1]) : undefined; };
+      const isp = spanOf(m.e); if (!isp) continue;
+      const ds = src.lastIndexOf("source ", isp[0]); if (ds < 0 || src.slice(ds, isp[0]).includes("\n")) continue;
+      const decl = src.slice(ds, isp[1]);
+      const fresh = (base: string) => { let n = base, i = 2; while (m.env.lookup(n) || new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(src)) n = `${base}${i++}`; return n; };
+      const id = fresh(`${t.name}Id`), x = fresh("r"), key = k.rowKey!;
+      const edits: string[] = []; let bad = false;
+      for (const w of [...rows, ...nulls].sort((a, b) => a.line - b.line)) { const was = written(w); if (!was) { bad = true; break; } edits.push(`\`${id} := ${w.e.k === "lit" ? this.srcOf(w.e) : `${this.srcOf(w.e)}.${key}`}\` in place of \`${was}\` (line ${w.line})`); }
+      if (bad) continue;
+      this.line = rows[0].line; this.at = spanOf(rows[0].e) ?? this.at;
+      this.advise("KEPT_ROW", "ST-4a", `\`${written(rows[0])}\` keeps the row of ${k.name} as it is when it is written (02 W-1a, 06 ST-4a): ${k.name} is written whole (line ${whole.line}), and a row that write changes is a new row — ${t.name} keeps the old one, so what shows ${t.name} does not follow the edit, and \`${t.name} == …\` is false of the changed row. Where ${t.name} is to follow the row, keep its key: write \`source ${id}: ${nonNull[0]}["${key}"] | null := null\` and \`${t.name} = ${k.name}.find((${x}) => ${x}.${key} == ${id}) ?? null\` in place of \`${decl}\` (line ${t.line}), and ${edits.join(", ")}. Where ${t.name} is a copy on purpose (a last value to put back), nothing is to change`);
     }
   }
   /** Re-check 12's N12-3 (2026-12-02): a source's list or record written into another source by itself, \`ALIASED_STATE\`,
@@ -2291,7 +2366,7 @@ class Checker {
         if (d.resolved) this.importRx(d, env);                                                                    // MO-1/MO-3: an .rx module's signature
         else if (d.declared) this.importDeclared(d, env);                                                         // MO-8: a JS module's declaration file
         else if (d.from === "") for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, standin: true });   // MO-6g: `from ""` names no module (the loader says MODULE_NOT_FOUND at the import): its names stand in
-        else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import" } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5; MO-15f
+        else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import", readsOpen: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5; MO-15f
         for (const { name, alias } of d.names) { const s = env.vars.get(alias); if (s) { this.importSyms.add(s); if (!d.resolved && d.from !== "") { this.jsImports.add(s); s.importAs = { name, alias, from: d.from }; if (d.declared) { s.declaredIn = d.declared; s.ctorRow = (this.opts.declarations?.get(d.declared) ?? []).some(y => y.kind === "fn" && y.name === name && !!y.ctor); } } }
           // R10-4 (2026-12-05, re-check 10): a method's row (`export fn default.createInstance(…)`, MO-8t) is bound as the
           // name it is written by (`i18next.createInstance`): it is the import's too, so a message prints its way through
@@ -2454,7 +2529,7 @@ class Checker {
       this.err("NOT_EXPORTED", "MO-12", `${file} takes context ${n} from "${c.from}", whose declaration declares none: ${/^[./]/.test(c.from) ? `it is declared there as \`export context ${n}\`, in the \`.d.rx\` an import of "${c.from}" finds` : `paste \`export context ${n}\` into rx-types/${c.from}.d.rx, a project's declaration of the package, read over its draft (MO-8y)`} (MO-12e)`);
       return `${d.declared}#${n}`;
     });
-    const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import" } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
+    const unsaid = (alias: string): Sym => ({ kind: "import", name: alias, region: env.region, line: d.line, undeclared: d.from, io: !d.pure, ...(d.pure ? { pureFn: true } : {}), ...(d.reads ? { reads: true, readsBy: "import", readsOpen: true } : {}), rejects: new Set(d.fails ?? ["Error"]), side: d.side });
     if (d.fails && d.names.some(n => !draftedRow(decls.find(y => y.name === n.name)))) this.errOn(this.nameIn(spanOf(d), "fails"), "IMPORT_ROW_MISMATCH", "MO-8", `${d.from}'s rows are declared in ${file}: \`fails\` on the import cannot restate them`);
     const undoes = (ret: string) => tyUndoes(ret, n => { const y = decls.find(y => y.kind === "type" && y.name === n); return y?.kind === "type" && y.text !== undefined ? aliasText(y.text) : undefined; });   // EF-5a
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
@@ -5232,13 +5307,16 @@ class Checker {
    *  closure given to JavaScript answers (its body, or an arm of \`?:\`, \`??\`, \`||\`, \`&&\` in it), as an argument or a
    *  record's field: TanStack's \`queryFn: () => fetchTodo(id)\`. The promise is the library's; it asks the closure again
    *  when it decides (a key that changes, \`invalidateQueries\`, a refetch), as \`refresh\` asks an awaited equation again:
-   *  \`reads\` is honest there, as at \`x = await f(…)\`. The crate's \`mark_handed\`. */
+   *  \`reads\` is honest there, as at \`x = await f(…)\`. Round G (re-check 17's C3): and an \`import reads\` that no row
+   *  declares (a module of the app's own with no \`.d.rx\`): what it answers is not known, and the word is the author's — a
+   *  loader's, where the author hands its call to a library; the only other word offered was \`pure\`, false of a fetch.
+   *  The crate's \`mark_handed\`. */
   private handed = new WeakSet<Expr>();
   private markHanded(e: Extract<Expr, { k: "call" }>, env: Env) {
     const s = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
     if (!s || !(s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) || s.standin) return;
     const tails = (x: Expr): void => {
-      if (x.k === "call") { if (x.f.k === "id" && env.lookup(x.f.name)?.readsLoader) this.handed.add(x); }
+      if (x.k === "call") { const t = x.f.k === "id" ? env.lookup(x.f.name) : undefined; if (t?.readsLoader || t?.readsOpen) this.handed.add(x); }
       else if (x.k === "if") { tails(x.t); tails(x.f); }
       else if (x.k === "bin" && (x.op === "??" || x.op === "||" || x.op === "&&")) { tails(x.l); tails(x.r); }
     };
@@ -5829,8 +5907,9 @@ class Checker {
       const body = arrow < 0 ? "{ … }" : text.slice(arrow + 2).trim();
       const was = this.at; this.at = spanOf(c.e) ?? this.at;
       const why = `after its \`await\` this closure calls ${who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays`;
-      if (who.startsWith("the action ")) { const name = this.lateName("handle", env); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
-      else this.err("AWAIT_THEN_CALL", "AC-1m", `${why}; and what else calls it — another component, another action — is numbered apart. The waiting is the state's: call it before any \`await\`, with what is to be asked for, and where what it writes is declared, make it the action that awaits and writes (\`action load(q: string) { let r = await save(q); shown := r }\`, given as the prop or the context's value)`);
+      // (round G: an action's form for every callee — a prop's or a context's function called from a declared action is
+      // ordered across the component's instances, round F measured; the template it printed did not paste)
+      { const name = this.lateName("handle", env); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
       this.at = was; return;
     }
   }
@@ -5857,7 +5936,7 @@ class Checker {
       ws.push({ fam: f[0], who: f[1], path, a });
       if (!first) return;
       said.add(src); this.line = line; this.at = at;
-      this.err("TWO_ASYNC_WRITERS", "AC-1m", `${name} is written after an \`await\` by ${first.who} and by ${f[1]}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write ${name} after an \`await\` in one action, which both call with what tells them apart: ${this.oneAction(name, first.a, a) ?? `\`action load${name[0].toUpperCase()}${name.slice(1)}(which: string) { … }\``}`);
+      this.err("TWO_ASYNC_WRITERS", "AC-1m", `${name} is written after an \`await\` by ${first.who} and by ${f[1]}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write ${name} after an \`await\` in one action, which both call with what tells them apart: ${this.oneAction(name, first.a, a) ?? ((fn) => `\`action load${name[0].toUpperCase()}${name.slice(1)}(which: string) { … }\`${fn ? ` — or, where whichever answer lands last may show (an error's message, a log), write it functionally in each, a write no run orders (W-6): ${fn}` : ""}`)(this.functionalBoth(name, [first.a, a]))}`);
     };
     for (const a of this.actions) {
       const f = fam(a), { calls, writes } = awaitOrder(a.body);
@@ -5871,6 +5950,22 @@ class Checker {
       };
       for (const c of calls) if (c.after && c.e.f.k === "id") helper(a.env.lookup(c.e.f.name), spanOf(c.e));
     }
+  }
+  /** Round G (re-check 17's c05): TWO_ASYNC_WRITERS's other paste, where no one action is printed — every plain write of the
+   *  source after an \`await\` in the two, written functionally (\`failure := _ => e.message\`; one that reads the source
+   *  reads the updater's parameter), as diagnostics.md's fix for async.md §3's "write the error both ways". Undefined
+   *  where one writes a path or its text is not at hand. The crate's \`functional_both\`. */
+  private functionalBoth(name: string, as: (typeof this.actions)[number][]): string | undefined {
+    const out: string[] = [];
+    for (const a of as) for (const w of awaitOrder(a.body).writes) {
+      if (!w.after || w.s.k !== "write" || w.s.target.ctx || w.s.target.name !== name || w.s.e.k === "fn") continue;
+      if (w.s.target.path.length) return undefined;
+      const sp = spanOf(w.s), ep = spanOf(w.s.e); if (!sp || !ep || !this.src) return undefined;
+      const was = this.src.slice(sp[0], sp[1]), v = this.src.slice(ep[0], ep[1]);
+      const now = functionalFix(name, w.s.e, this.src) ?? `${name} := _ => ${w.s.e.k === "rec" ? `(${v})` : v}`;
+      out.push(`\`${now}\` in place of \`${was}\` (line ${this.src.slice(0, sp[0]).split("\n").length})`);
+    }
+    return out.length ? out.join(", ") : undefined;
   }
   /** Re-check 15 (C2, 2026-12-02): TWO_ASYNC_WRITERS's one action, ready to paste — where the two are declared actions with
    *  no parameter whose bodies differ only in literals, those become its parameters, and each call is printed with its own.
@@ -5900,8 +5995,11 @@ class Checker {
   }
   /** AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
    *  prop's or a context's function, a closure of the component that writes. */
-  private givenCallee(f: Expr, env: Env, fn: Expr): string | undefined {
-    if (f.k === "member" && f.o.k === "id" && env.lookup(f.o.name)?.kind === "props") return `${f.o.name}.${f.p}, a prop's function`;
+  private givenCallee(f: Expr, env: Env, fn: Expr, depth = 0): string | undefined {
+    if (depth > 6) return undefined;
+    // (round G, re-check 17's F2) a member of what was given or of a record the module writes out — `p.put(r)` of a
+    // context's value, `props.api.put(r)`, the component's own `api.put(r)`: read back to where the value comes from
+    if (f.k === "member") return this.memberCallee(f.o, f.p, this.srcOf(f), env, fn, depth);
     if (f.k !== "id") return undefined;
     const s = env.lookup(f.name); if (!s) return undefined;
     if (s.kind === "action") return `the action ${f.name}`;
@@ -5909,8 +6007,41 @@ class Checker {
     if (s.kind === "eq" || s.kind === "value") {
       const v = s.eqExpr ?? s.val;
       if (v?.e.k === "use") return `${f.name}, a context's function`;
-      if (v?.e.k === "member" && v.e.o.k === "id" && v.env.lookup(v.e.o.name)?.kind === "props") return `${f.name}, a prop's function`;
+      if (v?.e.k === "member") return this.memberCallee(v.e.o, v.e.p, f.name, v.env, fn, depth);   // (`{ put } = use panel` is `put = $$1.put`)
       if (v?.e.k === "fn" && v.e.stmts && awaitOrder(v.e.stmts).writes.length) return `${f.name}, a closure that writes`;
+    }
+    return undefined;
+  }
+  /** (Round G) `o.p` called, named `text`: a prop's or a context's function where `o` is a prop or a context's value, or a
+   *  field below one (but a method of plain data that only reads, `props.items.join(…)`); the field's own callee where `o` is
+   *  a record the module writes out. */
+  private memberCallee(o: Expr, p: string, text: string, env: Env, fn: Expr, depth: number): string | undefined {
+    const from = this.originOf(o, env, depth + 1);
+    if (from === "prop") return READ_ONLY_METHODS.has(p) && !(o.k === "id" && env.lookup(o.name)?.kind === "props") ? undefined : `${text}, a prop's function`;
+    if (from === "ctx") return READ_ONLY_METHODS.has(p) ? undefined : `${text}, a context's function`;
+    if (from && typeof from === "object") {
+      const fld = [...from.fields].reverse().find((x): x is { key: string; v: Expr } => !("spread" in x) && x.key === p); if (!fld) return undefined;
+      if (fld.v.k === "fn") return fld.v.stmts && awaitOrder(fld.v.stmts).writes.length ? `${text}, a closure that writes` : undefined;
+      return this.givenCallee(fld.v, from.env, fn, depth + 1);
+    }
+    return undefined;
+  }
+  /** (Round G) where a value comes from, read back through the names that hold it: a prop (or a field of one), a context's
+   *  value (or a field of one), or a record the module writes out. */
+  private originOf(e: Expr, env: Env, depth: number): "prop" | "ctx" | { fields: Extract<Expr, { k: "rec" }>["fields"]; env: Env } | undefined {
+    if (depth > 6) return undefined;
+    if (e.k === "use") return "ctx";
+    if (e.k === "rec") return { fields: e.fields, env };
+    if (e.k === "id") {
+      const s = env.lookup(e.name); if (!s) return undefined;
+      if (s.kind === "props") return "prop";
+      const v = (s.kind === "eq" || s.kind === "value") ? s.eqExpr ?? s.val : undefined;
+      return v ? this.originOf(v.e, v.env, depth + 1) : undefined;
+    }
+    if (e.k === "member") {
+      const from = this.originOf(e.o, env, depth + 1);
+      if (from === "prop" || from === "ctx") return from;
+      if (from && typeof from === "object") { const fld = [...from.fields].reverse().find((x): x is { key: string; v: Expr } => !("spread" in x) && x.key === e.p); return fld ? this.originOf(fld.v, from.env, depth + 1) : undefined; }
     }
     return undefined;
   }
@@ -6654,6 +6785,19 @@ class Checker {
     return out;
   }
   private ccCarried: Carrier[] = []; private ccDepth = new Map<Markup[], number>(); private ccQuiet = 0;
+  /** SV-7d (round G, re-check 17's c06): the edit that puts a <table>'s rows in a <tbody>, as the browser's parser does —
+   *  printed where every child of the table is a row (through \`if\` and \`for\`) and its tags are as written. The crate's
+   *  \`tbody_fix\`. */
+  private ccTbody: string | undefined;
+  private tbodyFix(m: Extract<Markup, { k: "el" }>): string | undefined {
+    const rows = (ms: Markup[]): boolean => ms.every(x => x.k === "text" ? !x.s.trim() : x.k === "el" ? (x.tag === "" ? rows(x.children) : x.tag === "tr") : x.k === "mif" ? rows(x.t) && rows(x.f) : x.k === "mfor" ? rows(x.body) : false);
+    const sp = spanOf(m), src = this.src; if (!sp || !src || !rows(m.children) || !src.slice(sp[0], sp[1]).endsWith("</table>")) return undefined;
+    let depth = 0, q = "", i = sp[0];
+    for (; i < sp[1]; i++) { const ch = src[i]; if (q) { if (ch === q) q = ""; continue; } if (ch === "\"" || ch === "'") q = ch; else if (ch === "{") depth++; else if (ch === "}") depth--; else if (ch === ">" && depth === 0) break; }
+    if (i >= sp[1] || src[i - 1] === "/") return undefined;
+    const open = src.slice(sp[0], i + 1);
+    return `write \`${open}<tbody>\` in place of \`${open}\`, and \`</tbody></table>\` in place of its \`</table>\``;
+  }
   private ccIds = new Map<Markup, number>(); private ccSeen = new Set<string>();
   /** What a carrier holds, by a name: the markup (by its first node), text, or a view of the component given on. */
   private ccId(x: Carrier): string { return x.content ? `c${x.content.length ? this.ccIds.get(x.content[0]) ?? (this.ccIds.set(x.content[0], this.ccIds.size), this.ccIds.size - 1) : ""}` : x.text ? "t" : `o${x.own}`; }
@@ -6867,7 +7011,7 @@ class Checker {
   /** SV-7d: every element, text and component root of a view against the elements open above it (in this view; a view's
    *  root is an unknown place), and a component's caller's children where that component places them. */
   private contentCheck(ms: Markup[], env: Env, anc: string[]) {
-    const report = (what: string, why: string | null) => { if (why && !this.ccQuiet) this.errOn(this.ccAt, "CONTENT_MODEL", "SV-7d", `${what} inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds`); };
+    const report = (what: string, why: string | null) => { if (why && !this.ccQuiet) this.errOn(this.ccAt, "CONTENT_MODEL", "SV-7d", `${what} inside <${anc[anc.length - 1]}>: the browser's HTML parser ${why}, so the served page is not the tree the client builds${anc[anc.length - 1] === "table" && what === "<tr>" && this.ccTbody ? ` — put the rows in a <tbody>: ${this.ccTbody}` : ""}`); };
     const cc0 = this.ccAt;
     for (const m of ms) {
       if (m.line) { this.line = m.line; this.at = this.tagAt(m); }
@@ -6895,7 +7039,7 @@ class Checker {
           if (this.shows(m.tag, env)) break;
           { const u = usedIn(m.tag), k = u === undefined ? undefined : env.lookup(u)?.ctx; if (u !== undefined) { if (k?.view) this.shownCheck(k.key, anc); break; } }
           report(`<${m.tag}>`, misnested(anc, m.tag));
-          this.contentCheck(m.children, env, [...anc, m.tag]); break;
+          { const was = this.ccTbody; this.ccTbody = m.tag === "table" ? this.tbodyFix(m) : undefined; try { this.contentCheck(m.children, env, [...anc, m.tag]); } finally { this.ccTbody = was; } } break;
         }
         case "mif": this.contentCheck(m.t, env, anc); this.contentCheck(m.f, env, anc); break;
         case "portal": if (this.ccCarried.length) { this.ccQuiet++; try { this.contentCheck(m.body, env, ["body"]); } finally { this.ccQuiet--; } } break;   // RG-4c: its own check is made once, apart (RG-8); here, only what a context shows in it of what is given around this place
@@ -7134,7 +7278,7 @@ class Checker {
     if (this.nested.size) { const walk = (x: unknown): void => { if (!x || typeof x !== "object") return; if ((x as { k?: string }).k === "id" && !written.has(x)) written.set(x, written.size); for (const v of Object.values(x)) walk(v); }; walk([this.program?.decls, this.program?.view]); }
     const place = (n: { at: Expr[] }) => Math.min(...n.at.map(e => written.get(e) ?? Infinity));
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
-    for (const it of top.fails) { this.line = it.line; this.at = it.at; const wrap = holeWrap(this.src, it.at, it.cls); this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: ${wrap ? `write \`${wrap[1]}\` in place of \`${wrap[0]}\`` : `\`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader`} (or \`await … catch (e) => …\` at the await, to make the rejection an answer)${this.nestsHint(it.what)}`); }
+    for (const it of top.fails) { this.line = it.line; this.at = it.at; const wrap = holeWrap(this.src, it.at, it.cls), around = wrap ? undefined : markupWrap(this.src ?? "", this.program, it.at, it.cls); this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: ${wrap ? `write \`${wrap[1]}\` in place of \`${wrap[0]}\`` : around ?? `\`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader`} (or \`await … catch (e) => …\` at the await, to make the rejection an answer)${this.nestsHint(it.what)}`); }
     for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
     this.twoAsyncWriters();   // AC-1m
     // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's \`try\` to print)

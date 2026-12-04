@@ -437,5 +437,128 @@ for (const [name, what, files, ok] of CLI) {
   const ao = `${a.stdout}${a.stderr}`, bo = `${b.stdout}${b.stderr}`;
   check(`rxc check / ref/check.ts ${name}: ${what}`, ok(ao, bo), `rxc: ${ao}\nref: ${bo}`);
 }
+// Round G (2026-12-04, re-check 17's C2 and C3): messages that printed a template or no edit — each now prints the
+// edit, which is pasted here as printed, round after round, until both checkers accept; then rx-tsc is clean.
+//  - c03: a closure's parameter written as a pattern (TanStack's `({ pageParam }) => …`): PARSE prints that closure
+//    with one name.  - c04: UNHANDLED_FAILURE read by an `if`'s condition or an attribute: the `{if …}` or the element
+//    wrapped, from its text (on one line whole; over several, what goes before its first line and after its last).
+//  - c05: TWO_ASYNC_WRITERS of the guide's "write the error both ways" in two actions: each write, functional.
+//  - c06: CONTENT_MODEL, `<tr>` in `<table>`: the `<tbody>` around the rows.
+//  - C3: `import reads` of a module with no row, its call answered by a closure given to JavaScript (`queryFn`): accepted
+//    (the only word offered was `pure`, false of a fetch).
+const applyEdits = (src, msgs) => {
+  const done = new Set();
+  for (const m of msgs) {
+    for (const x of m.matchAll(/`([^`]*)` in place of (?:its )?`([^`]*)`/g)) { const k = x[1] + "\u0000" + x[2]; if (done.has(k)) continue; done.add(k); if (!src.includes(x[2])) return null; src = src.replace(x[2], x[1]); }
+    const ins = /write `([^`]*)` before `([^`]*)` \(line (\d+)\), and `([^`]*)` after its last line, `([^`]*)` \(line (\d+)\)/.exec(m);
+    if (ins) {
+      const k = ins[0]; if (done.has(k)) continue; done.add(k);
+      const lines = src.split("\n"), a = Number(ins[3]) - 1, b = Number(ins[6]) - 1;
+      if (!lines[a]?.includes(ins[2]) || !lines[b]?.trimEnd().endsWith(ins[5])) return null;
+      lines[a] = lines[a].replace(ins[2], `${ins[1]} ${ins[2]}`); lines[b] = `${lines[b].trimEnd()} ${ins[4]}`;
+      src = lines.join("\n");
+    }
+  }
+  return src;
+};
+const LOADS = { "api.js": `export const check = (d) => new Promise((r) => setTimeout(() => r({ ok: d != "", free: 3 }), 10))\nexport const save = (x) => new Promise((r, no) => setTimeout(() => x ? r(x) : no(new Error("no")), 10))\nexport const fetchPhotos = (p) => new Promise((r) => setTimeout(() => r({ items: [p] }), 10))\nexport const useQuery = (o) => ({ data: "" })\n`,
+  "api.d.rx": `export reads fn check(d: string): Promise<{ ok: boolean; free: number }>\nexport fn save(x: string): Promise<string>\nexport reads fn fetchPhotos(p: number): Promise<{ items: number[] }>\nexport fn useQuery(options: { queryKey: unknown[]; queryFn: (ctx: { pageParam: number }) => Promise<{ items: number[] }> }): { data: string } instantiates\n` };
+const PRINTED_G = [
+  ["g-c03-pattern", "a closure's parameter written as a pattern: PARSE prints the closure with one name (c03)", { ...LOADS, "main.rx": `import { useQuery, fetchPhotos } from "./api.js"
+export default component App() {
+  q = useQuery({ queryKey: ["photos"], queryFn: ({ pageParam }) => fetchPhotos(pageParam) })
+  <p>{q.data}</p>
+}
+` }, ["PARSE"], /write `\(ctx\) => fetchPhotos\(ctx\.pageParam\)` in place of `\(\{ pageParam \}\) => fetchPhotos\(pageParam\)`/],
+  ["g-c04-if-attr", "a failing question read by an `if`'s chain and by an attribute: each wrapped from its text (c04)", { ...LOADS, "main.rx": `import { check } from "./api.js"
+export default component App() {
+  source date := ""
+  availability = date == "" ? null : await check(date)
+  <form>
+    <input value={date} onInput={(e) => { date := (e.target as HTMLInputElement).value }} />
+    <p class="avail">
+      {loading fallback { <span>checking…</span> } {
+        {if availability == null { <span>pick a date</span> } else if availability.ok { <span>free</span> } else { <span>full</span> }}
+      }}
+    </p>
+    <button type="submit" disabled={availability == null || !availability.ok}>Book</button>
+  </form>
+}
+` }, ["UNHANDLED_FAILURE,UNHANDLED_FAILURE,UNHANDLED_FAILURE"], /write `\{errored fallback\(e\) \{ <span>\{e\.message\}<\/span> \} \{ <button type="submit"/],
+  ["g-c04-multiline", "…an `if` over several lines: what to write before its first line and after its last (c04)", { ...LOADS, "main.rx": `import { check } from "./api.js"
+export default component App() {
+  source date := "x"
+  availability = await check(date)
+  <div>
+    {loading fallback { <span>checking…</span> } {
+      {if availability.ok {
+        <span>free</span>
+      } else {
+        <span>full</span>
+      }}
+    }}
+  </div>
+}
+` }, ["UNHANDLED_FAILURE"], /before `\{if availability\.ok \{` \(line 7\), and `\}\}` after its last line, `\}\}` \(line 11\)/],
+  ["g-c05-two-catch", "the error written both ways in two actions: each write printed functional (c05)", { ...LOADS, "main.rx": `import { save } from "./api.js"
+export default component App() {
+  source failure := ""
+  source shown := ""
+  source count := 0
+  action one() {
+    onFlush(() => { failure := "" })
+    try { let r = await save("a"); shown := r } catch (e) { failure := e.message; onFlush(() => { failure := e.message }) }
+  }
+  action two(x: string) {
+    onFlush(() => { failure := "" })
+    try { let r = await save(x); count := r.length } catch (e) { failure := e.message; onFlush(() => { failure := e.message }) }
+  }
+  <div><button onClick={() => one()}>1</button><button onClick={() => two("")}>2</button><p>{shown} {count} {failure}</p></div>
+}
+` }, ["TWO_ASYNC_WRITERS"], /write it functionally in each, a write no run orders \(W-6\): `failure := _ => e\.message` in place of `failure := e\.message` \(line 8\), `failure := _ => e\.message` in place of `failure := e\.message` \(line 12\)/],
+  ["g-c06-tbody", "`<tr>` in `<table>`: the `<tbody>` printed around the rows (c06)", { "main.rx": `export default component App() {
+  source rows := ["a", "b"]
+  <table class="q">
+    <tr><th>name</th></tr>
+    {for r in rows {
+      <tr class="row"><td>{r}</td></tr>
+    }}
+  </table>
+}
+` }, ["CONTENT_MODEL,CONTENT_MODEL"], /write `<table class="q"><tbody>` in place of `<table class="q">`, and `<\/tbody><\/table>` in place of its `<\/table>`/],
+];
+for (const [name, what, files, rounds, msg] of PRINTED_G) {
+  if (filter && !name.includes(filter)) continue;
+  let src = files["main.rx"], ok = true, dir;
+  for (let i = 0; ok && i <= rounds.length; i++) {
+    dir = stage(`${name}-${i}`, { ...files, "main.rx": src });
+    const r = both(path.join(dir, "main.rx")), cm = r.crate.diagnostics.map(d => d.message), rm = r.ref.diagnostics.map(d => d.code === "PARSE" ? d.message.replace(/^.*?: line \d+: /, "") : d.message);   // (the reference's PARSE names its file and line)
+    const same = JSON.stringify(cm) === JSON.stringify(rm) && JSON.stringify(r.crate.diagnostics.map(d => d.code)) === JSON.stringify(r.ref.diagnostics.map(d => d.code));   // (a PARSE is on line 0 in the reference)
+    if (i === rounds.length) { ok = check(`${name}: ${what} — every printed edit pasted: accepted by both checkers`, same && !cm.length, `${said(r)} / ${saidRef(r)}\n${src}`); break; }
+    ok = check(`${name}, round ${i + 1}: ${rounds[i]}, both checkers, the same messages`, same && r.crate.diagnostics.map(d => d.code).join() === rounds[i] && (i > 0 || msg.test(cm.join(" | "))), `${said(r)} / ${saidRef(r)} — ${cm.join(" | ").slice(0, 1500)}`);
+    if (!ok) break;
+    const next = applyEdits(src, cm);
+    ok = check(`${name}, round ${i + 1}: each message prints an edit that applies`, next !== null && next !== src, cm.join(" | ").slice(0, 1200));
+    src = next;
+  }
+  if (!ok) continue;
+  const t = spawnSync(process.execPath, [path.join(TOOLS, "tooling/rx-language-server/bin/tsc.js"), "-p", "."], { cwd: dir, encoding: "utf8", timeout: 300000 }), out = `${t.stdout}${t.stderr}`;
+  check(`${name}, pasted: rx-tsc clean`, t.status === 0 && !/error/.test(out), out.slice(0, 900));
+}
+if (!filter || "g-c3-reads".includes(filter)) {
+  const files = { "photos.js": `export const fetchPhotos = (p) => fetch("/photos?page=" + p).then((r) => r.json())\n`, "q.js": `export const useQuery = (o) => ({ data: "" })\n`,
+    "q.d.rx": `export fn useQuery(options: { queryKey: unknown[]; queryFn: (ctx: { pageParam: number }) => Promise<unknown> }): { data: string } instantiates\n`,
+    "main.rx": `import { useQuery } from "./q.js"
+import reads { fetchPhotos } from "./photos.js"
+export default component App() {
+  q = useQuery({ queryKey: ["photos"], queryFn: (ctx) => fetchPhotos(ctx.pageParam) })
+  <p>{q.data}</p>
+}
+` };
+  const r = both(path.join(stage("g-c3-reads", files), "main.rx"));
+  check("g-c3-reads: `import reads` of a module with no row, answered by a closure given to JavaScript (C3) — accepted by both checkers", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, `${said(r)} / ${saidRef(r)} — ${message(r).slice(0, 700)}`);
+  const kept = both(path.join(stage("g-c3-reads-kept", { ...files, "main.rx": files["main.rx"].replace("<p>{q.data}</p>", "<p>{q.data}{str(fetchPhotos(1))}</p>") }), "main.rx"));
+  check("g-c3-reads: …the same call where its answer is kept, in a view — still IO_IN_REACTIVE, by both", kept.agree && kept.crate.diagnostics.map(d => d.code).join() === "IO_IN_REACTIVE", `${said(kept)} / ${saidRef(kept)}`);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

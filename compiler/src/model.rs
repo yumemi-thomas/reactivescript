@@ -88,6 +88,10 @@ impl ModelBuilder {
     pub fn region(&mut self, id: usize, kind: &'static str, parent: Option<usize>, name: Option<String>) {
         self.regions.push(ModelRegion { id, kind, parent, name });
     }
+    /// (Round G) a symbol's id in the model, where it is one (ref's `idOf`).
+    pub fn id_of(&self, index: usize) -> Option<usize> {
+        self.ids.get(&index).copied()
+    }
     /// A symbol bound (`kind` "value" is not one).
     pub fn sym(&mut self, index: usize, kind: &str) {
         if kind == "value" || self.ids.contains_key(&index) {
