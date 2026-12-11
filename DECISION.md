@@ -3602,3 +3602,78 @@ packed packages in them.
 | `bench/size.mjs --check` | counter 970 over its twin (unchanged); rows 25,654 gzip (+323 over 7b2a6068), guess 32,989 (+300: 16,217 over its twin), lend 24,312 (+314: 3,441 over): the CI's first run failed on these records, re-recorded (`--write`) with the guess and lend margins raised to 16,384 and 3,584 and the reason stated beside them (`pathWrite`, `heldWhole`, `detach`, the dry split) |
 | `scripts/ci`, uncached, in a fresh worktree of this branch (`RX_CORES=14`, the plugin fork), run 1 at 4d817e90 | 79 passed, 1 failed: `bench` (the four size records above, before they were re-recorded at 928d7497); `sequences`, `sequences-browser`, `told`, `loops`, `words-dev`, `t-vite-hot`, `srcmap`, `structure` passed (2,125 s) |
 | `scripts/ci`, uncached, a fresh worktree, run 2 at 928d7497 | 79 passed, 1 failed: `bench`, on `latest`'s frame 3 showing the older answer under the full run's load (the flake round F recorded; right in run 1); `scripts/ci --only bench` alone: 9 of 9 passed (2,478 s) |
+
+## Simplify S1
+
+### 1. Baseline
+
+The baseline is PR #1 at `bde3666d`. The archived census holds 1,905 programs,
+920 accepted. The local regression corpus holds 275 r14–r18 probes and 40 Vite
+apps, with verdicts and development and production frames. The probes include
+the async cases from r14 and both store and async cases from r15–r18.
+
+### 2. Shared stores
+
+A structured source keeps one Solid store. Whole writes use the same root,
+with keyed reconciliation when a key is declared. A row shared with a
+selection or another list follows edits through either name. The held/copy
+runtime, its emitter hooks, `KEPT_ROW` and DV-34 are gone. A whole-value keep
+that exposes a write is an `ALIASED_STATE` error with a copy built from the
+type. Action arguments already copied at the call retain that behavior.
+
+The store commit added 960 and removed 205 Rust source lines. It added 767 and
+removed 432 TypeScript lines across the interpreter, emitters and oracle. The
+active spec changed by +109/−165 and the guide by +22/−35. The implementation
+exceeded the estimated 770-line net reduction. The runtime's leaves module
+shed 153 lines, but both checkers now follow whole-value provenance and
+generate type-directed copies. The store change alone reduced the recorded
+gzip sizes of rows by 1,535 B, search by 162 B, guess by 839 B and lend by
+861 B.
+
+The store census introduced four intentional rejection examples. The existing
+`S-infer-6` rejection also reports the whole-value keep. No previously
+accepted census entry was refused. In the review corpus the rejected keeps
+were histories, whole-record saves, restores or locals read after writes.
+The printed copies were accepted by both checkers and rx-tsc. Of 41 store
+probes run in both builds after pasting where necessary, 39 reproduced the
+baseline frames. The edited row in r17 k10 keeps focus under reconciliation.
+In r17 k20 the reinserted snapshot row shares by design, so later edits
+reach it. A separate copy of the row at reinsertion preserves the snapshot.
+The four Vite app histories that needed copies accepted their printed edits
+in both checkers and rx-tsc. The selected row in r18 c02 follows the list.
+r18 c01 completes all its undo steps with the same frames and an empty
+console in Vite development and production.
+
+The CI-budget sequence run passed 240 cases and the long run passed 1,200,
+including parity and the pasted copies. Chromium passed 240 cases in each
+build. The pinned Solid build still has two documented proxy insertion
+differences, DV-33 and DV-35. The separately measured unadjusted oracle
+differed on 36 of the 1,200 long cases. The oracle with those two corrections
+agreed with the interpreter and both compilers on all 1,200.
+
+### 3. The newest run wins a place
+
+Removing `TWO_ASYNC_WRITERS` uses the ordering already present across action
+families. Await-only handlers now receive run numbers, retiring
+`AWAIT_THEN_CALL`. The broad inferred-action trial introduced
+`UNCAUGHT_ACTION_FAILURE` on the r15 p08 probe, despite zero new refusals in
+the scenario census. The adopted version gives these handlers ordinary
+async execution and failure handling, with numbering for writes through
+their calls. `LATE_CALLBACK_WRITE` remains a restriction with awaited fixes.
+One family can show an older answer until another family's newer answer
+lands. An unrelated later start leaves the older write eligible.
+
+A regression test in S-action-10 exercises a shared helper that awaits again.
+Previously, the older handler could reach that helper last, suppress the
+newer handler's write, and then write the older answer. The rule now orders
+helpers by their outer run across calls while preserving call order within
+the same outer run. The final frame is the newer answer in all four compiled
+runners and the interpreter. The Solid oracle records DV-32 where plain
+Solid shows the older answer instead.
+
+Before the scenario examples became frame tests, the broad-variant census
+showed both retired diagnostics removing their four intentional refusals. The
+final census compares 1,909 programs and has zero new refusals. The four
+former rejection examples in S-action-10 are covered by accepted frame tests
+and browser probes. The active spec removes the old async rules' dated
+rationale, which is preserved in [the archive](spec/archive/async-rules-2026-12-11.md).

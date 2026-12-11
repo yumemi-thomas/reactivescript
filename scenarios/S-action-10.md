@@ -1,92 +1,109 @@
-# S-action-10 — after an `await`, a source is written by one family of runs
+# S-action-10 — after an `await`, the click that started last writes, whatever family its run is of
 
-Rules exercised: AC-1m, AC-1l, AC-1b, W-6. The run that started last writes — among the runs AC-1l numbers together: those
-of one declared action, and those of every handler that is an action. Measured in both builds (round D1, 2026-12-02):
-two declared actions writing one source after their `await`, an action and a handler, two actions that call one helper
-after it, and a handler that awaits and writes nothing itself (so is no action, and its runs are numbered by nothing)
-calling an action, a prop's or a context's function after it — each ended on the older click's answer. Each is refused.
-A functional write (every run's lands) and a write at a path of keys the run chooses stay accepted, as AC-1l lets them
-land.
+Rules exercised: AC-1l, AC-1b, W-6. Since Simplify S1 (2026-12-11) a handler that awaits is a run whether it writes
+itself or not (AC-1b), and what it calls after its `await` — an action, a closure of the component, a prop's function —
+writes for that run. A run's write after its `await` is dropped once a writer that started after it has written an
+overlapping place (AC-1l). Round D1 (2026-12-02) refused the four shapes below (TWO_ASYNC_WRITERS, AWAIT_THEN_CALL):
+each ended on the older click's answer in both builds. They are accepted now, and each ends on the newer click's.
 
-## Modules
-
-```rx
--- module: ./api.d.rx
-export fn save(x: string): Promise<string>
-```
+What the one rule does not do: when the older answer comes first, it lands, and shows until the newer one lands (the
+rows "older first" below). The last frame is the newer click's.
 
 ## Program
 
 ```rx
-import { save } from "./api"
 export default component App() {
   source shown := "none"
-  source log: string[] := []
-  source done: { a: string; b: string } := { a: "", b: "" }
-  action load(which: string) { try { let r = await save(which); shown := r } catch (e) { } }
-  action noteA() { try { let r = await save("a"); log := v => [...v, r]; done.a := r } catch (e) { } }
-  action noteB() { try { let r = await save("b"); log := v => [...v, r]; done.b := r } catch (e) { } }
-  <button onClick={() => load("slow")}>s</button>
-  <button onClick={() => load("fast")}>f</button>
-  <p>{shown} {log.join(",")} {done.a}{done.b}</p>
-}
-```
-
-## Rejected variants
-
-Two declared actions:
-
-```rx
--- reject: TWO_ASYNC_WRITERS
-import { save } from "./api"
-export default component App() {
-  source shown := "none"
-  action loadA() { try { let r = await save("slow"); shown := r } catch (e) { } }
-  action loadB() { try { let r = await save("fast"); shown := r } catch (e) { } }
-  <button onClick={() => loadA()}>s</button>
-  <button onClick={() => loadB()}>f</button>
-  <p>{shown}</p>
-}
-```
-
-An action and a handler:
-
-```rx
--- reject: TWO_ASYNC_WRITERS
-import { save } from "./api"
-export default component App() {
-  source shown := "none"
-  action loadA() { try { let r = await save("slow"); shown := r } catch (e) { } }
-  <button onClick={() => loadA()}>s</button>
-  <button onClick={() => { try { let r = await save("fast"); shown := r } catch (e) { } }}>f</button>
-  <p>{shown}</p>
-}
-```
-
-A handler that writes nothing itself, calling an action after its `await`:
-
-```rx
--- reject: AWAIT_THEN_CALL
-import { save } from "./api"
-export default component App() {
-  source shown := "none"
+  action loadA() { let r = await fetch("slow") catch (e) => ""; shown := r }
+  action loadB() { let r = await fetch("fast") catch (e) => ""; shown := r }
   action put(v: string) { shown := v }
-  <input onInput={(e) => { try { let r = await save(e.target.value); put(r) } catch (err) { } }} />
+  action putLater(v: string) { let r = await fetch(v) catch (e) => ""; shown := r }
   <p>{shown}</p>
 }
 ```
 
-…and a prop's function:
+## Frames
 
-```rx
--- reject: AWAIT_THEN_CALL
-import { save } from "./api"
-component Box(props: { onResult: (v: string) => void }) {
-  <input onInput={(e) => { try { let r = await save(e.target.value); props.onResult(r) } catch (err) { } }} />
-}
-export default component App() {
-  source shown := "none"
-  <Box onResult={(v) => { shown := v }} />
-  <p>{shown}</p>
-}
-```
+Two declared actions, the newer answer first:
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `loadA()` | `none` |
+| 2 | handler `loadB()` | `none` |
+| 3 | resolve "fast" "fast" | `fast` |
+| 4 | resolve "slow" "slow" | `fast` |
+
+`loadA`'s run started before `loadB`'s, and `loadB`'s wrote `shown` at instant 3: `loadA`'s write is dropped.
+
+## Variant: two declared actions, the older answer first
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `loadA()` | `none` |
+| 2 | handler `loadB()` | `none` |
+| 3 | resolve "slow" "slow" | `slow` |
+| 4 | resolve "fast" "fast" | `fast` |
+
+## Variant: an action and a handler
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `loadA()` | `none` |
+| 2 | handler `let r = await fetch("fast") catch (e) => ""; shown := r` | `none` |
+| 3 | resolve "fast" "fast" | `fast` |
+| 4 | resolve "slow" "slow" | `fast` |
+
+## Variant: a handler that writes nothing itself, calling an action after its `await`
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `let go = () => { let r = await fetch("slow") catch (e) => ""; put(r) }; go()` | `none` |
+| 2 | handler `let go = () => { let r = await fetch("fast") catch (e) => ""; put(r) }; go()` | `none` |
+| 3 | resolve "fast" "fast" | `fast` |
+| 4 | resolve "slow" "slow" | `fast` |
+
+`go` awaits, so it is a run (AC-1b) — as a button's `onClick={() => { … }}` is; `put` runs under it and its write is
+the run's.
+
+## Variant: …and a closure it was given, which writes (as a prop's function is)
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `let take = (v: string) => { shown := v }; let go = (f: (v: string) => void) => { let r = await fetch("slow") catch (e) => ""; f(r) }; go(take)` | `none` |
+| 2 | handler `let take = (v: string) => { shown := v }; let go = (f: (v: string) => void) => { let r = await fetch("fast") catch (e) => ""; f(r) }; go(take)` | `none` |
+| 3 | resolve "fast" "fast" | `fast` |
+| 4 | resolve "slow" "slow" | `fast` |
+
+What `f` writes, called while `go`'s run steps, is that run's. The browser builds run the same with a child
+component's button and its `onResult` prop (re-check 17's c05, Simplify S1's async re-run).
+
+## Variant: both handlers call the same helper that also awaits
+
+| instant | action | frame |
+| ------- | ------ | ----- |
+| 0 | mount | `none` |
+| 1 | handler `let go = () => { let r = await fetch("slow") catch (e) => ""; putLater(r) }; go()` | `none` |
+| 2 | handler `let go = () => { let r = await fetch("fast") catch (e) => ""; putLater(r) }; go()` | `none` |
+| 3 | resolve "fast" "save-fast" | `none` |
+| 4 | resolve "slow" "save-slow" | `none` |
+| 5 | resolve "save-fast" "fast" | `fast` |
+| 6 | resolve "save-slow" "slow" | `fast` |
+
+The older handler reaches the helper second. The helper uses the handler's start to order the writes.
+
+## Divergences (DV-32)
+
+- solid "Frames" instant 4: `slow`
+- solid "Variant: an action and a handler" instant 4: `slow`
+- solid "Variant: a handler that writes nothing itself, calling an action after its `await`" instant 4: `slow`
+- solid "Variant: …and a closure it was given, which writes (as a prop's function is)" instant 4: `slow`
+
+- solid "Variant: both handlers call the same helper that also awaits" instant 6: `slow`
+
+Solid's `action` lands each run's writes as its awaits settle: the hand-written Solid program shows the older click's
+answer last (DV-32).

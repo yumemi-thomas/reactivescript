@@ -34,31 +34,21 @@ ends, together with `submitting := false` in its `finally`, so the screen never 
 Don't write sequence numbers, request ids, "latest token" checks, `if (stillCurrent)` guards, cancellation flags,
 or lists of pending requests. In .rx those are bugs waiting to happen, and they are never needed. The language
 already knows which question is current and which change a write belongs to. If you're reaching for a counter, you
-want one of the moves below. That holds of an action too: when two runs of one action are out at once (a search per
-keystroke, a handler that awaits), the run that started last writes. Once a later run has started, what an older run
-writes after its `await` is dropped, whatever it writes: its answer, a constant, a `catch` value, the answer through a
-fn, a helper action or a path such as `state.results` (spec/06 AC-1l). What still lands from every run: a functional
-write (`count := v => v + 1`, `log := v => [...v, entry]`), and a path the run's own values choose (`done[id] := …`,
-so two rows saved at once both land). Every handler that awaits is judged with every other one: a list whose rows
-each have a button, two buttons written apart, a row component's button: when a later click's run has written a place,
-what an older click writes there afterwards is dropped, so the panel shows the last click (re-check 14). A later run of
-the *same* handler drops the older one's writes to the places every run writes as soon as it starts, even if it writes
-nothing (the box cleared); another handler's run drops them once it has written them. A component's own source is its
-own: a click in one instance never drops another instance's write to its state. A later write that does not await
-counts too: a "clear" button, a reset action, an effect's apply — once it has written a place, an older run's later
-write there is dropped, so a slow load never overwrites the clear that came after it (re-check 15, AC-1l (c)). And a
-write made in a callback the handler hands out — `load(q).then(r => { shown := r })`, a library's `handler` callback —
-is refused (`LATE_CALLBACK_WRITE`, AC-1n): no run orders it, so the message prints the awaited form, `let r = await
-load(q); shown := r`, where the last click writes. Two declared actions are two actions:
-a run of `showTeam` does not drop a run of `showUser`, so two buttons that fill one panel call one action — and since
-2026-12-02 the checkers say so: a source written after an `await` by two actions, or by an action and a handler, is
-`TWO_ASYNC_WRITERS`, and a handler that awaits and writes nothing itself (so is no action, and is numbered by nothing)
-calling an action or a function it was given after its `await` is `AWAIT_THEN_CALL`, each with what to write (spec/06
-AC-1m). What they cannot see: a function given to two components, each calling it after an `await` in an action of its
-own — there too, the component that holds the state does the awaiting, in one action. So a count or a list that every run adds to is written functionally — the plain
-`likes := likes + 1` after an `await` is refused (`STALE_NEXT_READ`: runs out together each read the same value), and
-"the last upload to finish" is `lastDone := _ => name`. Still, a question the screen shows is best an equation
-(section 1).
+want one of the moves below. Every action and every handler that awaits gets a run number when it starts.
+After its first `await`, a write from an older run is dropped once a later writer has written the same place
+or an overlapping path. This includes writes made through an action, a prop's function or a closure the handler
+calls. A clear button, a reset or an effect's apply can also write first and keep a slow answer from overwriting it.
+When two different handlers or actions fill the same panel, the older answer can show until the newer one lands.
+
+A later run of the same handler or action also drops an older run's writes to a whole source or a path with literal
+keys as soon as it starts. Writes to different paths chosen by the run can both land, as when two rows are saved.
+A handler that only awaits and calls another function keeps ordinary async failure handling (spec/06 AC-1b, AC-1l).
+
+A write in a callback handed off for later is refused (`LATE_CALLBACK_WRITE`, AC-1n). For a promise chain such as
+`load(q).then(r => { shown := r })`, the message prints the awaited form, `let r = await load(q); shown := r`.
+Functional writes always land. Use `likes := v => v + 1` for a count every run adds to and `lastDone := _ => name`
+for the last upload to finish. The plain `likes := likes + 1` after an `await` is refused (`STALE_NEXT_READ`).
+A question the screen shows is best an equation (section 1).
 
 ## What lands together, and what waits
 

@@ -13,7 +13,7 @@ import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carri
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
 import { addWrite, chain, copyText, ident, keeps, meets, merge, pathText as keptPath, readAfterWrite, replaced, unambiguous, wholeSpan, shapeOfType, shapeOfValue, step, stepsOf, structured, written, type Keep, type Shape as AShape, type Step } from "./aliased.ts";
-import { actionJoins, actionWaits, awaitOrder, exprDeps, guessFacts, heldWord, inferredAction, ownNextWrites, runFindings, scalarType, stmtsAwait, triggerText, type RunOpts } from "./infer.ts";
+import { actionJoins, actionWaits, exprDeps, guessFacts, heldWord, inferredAction, ownNextWrites, runFindings, scalarType, triggerText, writesAfterAwait, type RunOpts } from "./infer.ts";
 
 /** MO-10i (closed 2026-11-22): what is called on a draft is a method of plain data, by name — an Array's, a Map's, a Set's,
  *  a string's or a number's. `DRAFT_CALLBACKS` are the ones that call a function they are given, now, with parts of the data. */
@@ -666,20 +666,6 @@ function callbackAnswerHint(name: string): string {
   return `. ${name}(…) calls it while it computes and keeps the closure it answers, which writes, to call later (an undo history's restore): no word of a row says that of what a callback answers — \`handler\` on the parameter would have it read its values once, untracked, and ${name}(…) would follow nothing (09 MO-10g). The closure it answers is JavaScript's to make: a helper, \`export const restoring = (get, set) => () => { const v = get(); return () => set(v) }\` in ./restoring.js, declared \`export pure fn restoring<T>(ref get: T, set: handler (v: T) => void): () => () => void\` in ./restoring.d.rx and \`export declare const restoring: <T>(get: () => T, set: (v: T) => void) => () => () => void\` in ./restoring.d.ts, imported \`import { restoring } from "./restoring.js"\`, bound in the component for each value the closure reads, \`undo = restoring(x, (v) => { x := v })\`, and \`undo\` written where the closure is`;
 }
 
-/** A body's tokens as TWO_ASYNC_WRITERS's one action reads them: string and number literals, names, and every other
- *  character, each with where it starts. The crate's \`lex_lits\`. */
-export function lexLits(t: string): { kind: "str" | "num" | "id" | "op"; t: string; at: number }[] {
-  const out: { kind: "str" | "num" | "id" | "op"; t: string; at: number }[] = [];
-  for (let i = 0; i < t.length;) {
-    const c = t[i];
-    if (/\s/.test(c)) { i++; continue; }
-    if (c === '"' || c === "'") { let j = i + 1; while (j < t.length && t[j] !== c) j += t[j] === "\\" ? 2 : 1; out.push({ kind: "str", t: t.slice(i, j + 1), at: i }); i = j + 1; continue; }
-    if (/[0-9]/.test(c)) { let j = i; while (j < t.length && /[0-9._]/.test(t[j])) j++; out.push({ kind: "num", t: t.slice(i, j), at: i }); i = j; continue; }
-    if (/[A-Za-z_$]/.test(c)) { let j = i; while (j < t.length && /[\w$]/.test(t[j])) j++; out.push({ kind: "id", t: t.slice(i, j), at: i }); i = j; continue; }
-    out.push({ kind: "op", t: c, at: i }); i++;
-  }
-  return out;
-}
 /** Re-check 15's c05 (2026-12-02): where the reader that can fail is a hole of the view (\`{book.title}\`), the boundary
  *  printed around it, from its own text — \`[hole, wrapped]\`; elsewhere (an attribute, a control) undefined. The crate's
  *  \`hole_wrap\`. */
@@ -1650,7 +1636,7 @@ class Checker {
   private loadOns: { region: Region; e: Expr; env: Env; line: number }[] = [];
   private effectIns: { region: Region; e: Expr; env: Env; line: number }[] = [];
   private apps: { comp: Region; site: Region; line: number; at?: [number, number]; tag: string; args: { field: string; e: Expr; env: Env }[]; passed: { field: string; e: Expr; env: Env }[] }[] = [];   // passed: every attribute, handlers too (O-3)
-  private actions: { name: string; body: Stmt[]; env: Env; line: number; at?: [number, number]; /** a handler that is an action: its parameters */ params?: string[] }[] = [];
+  private actions: { name: string; body: Stmt[]; env: Env; line: number; at?: [number, number]; }[] = [];
   private scalarAliases = new Set<string>();
   private handlers: { attrs: { name: string; e: Expr }[]; kids: Markup[]; h: Expr; env: Env; region: Region; line: number; what: string }[] = [];   // AC-3a: element handlers, by where they are
   private ownCtx: string[] = [];   // RG-7b: the contexts whose provision's expression is being read: a `use` of one there is what is above it
@@ -1779,7 +1765,7 @@ class Checker {
     for (const q of this.probedPlain) {
       if (said.has(q.t) || this.affectsSaid.has(q.t) || exported.get(q.t.name) === q.t.line) continue;
       const total = this.srcWrites.get(q.t)?.length ?? 0; let late = 0; let who: (typeof this.actions)[number] | undefined;
-      for (const a of this.actions) for (const w of awaitOrder(a.body).writes) if (!w.s.target.ctx && a.env.lookup(w.s.target.name) === q.t && (w.after || w.s.k === "optimistic")) { late++; if (w.after && w.s.k === "write") who ??= a; }
+      for (const a of this.actions) for (const w of writesAfterAwait(a.body)) if (!w.s.target.ctx && a.env.lookup(w.s.target.name) === q.t && (w.after || w.s.k === "optimistic")) { late++; if (w.after && w.s.k === "write") who ??= a; }
       if (!who || late !== total) continue;
       said.add(q.t); this.line = q.line; this.at = q.at;
       const where = who.name.startsWith("inferred here") ? `the handler that writes it (line ${who.line})` : who.name === "(inline)" ? `the \`action { … }\` block that writes it (line ${who.line})` : `\`action ${who.name}\` (line ${who.line})`;
@@ -5876,9 +5862,8 @@ class Checker {
           if (ctx.scope === "reactive" && !this.callbackFns.has(e)) { this.err("REACTIVE_WRITE_IN_OWNED_SCOPE", "W-2", this.jsProp?.e === e ? `a statement-bodied closure given ${this.jsProp.tail}` : this.givenTail.has(e) ? `a statement-bodied closure given ${this.givenTail.get(e)}` : `a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)${actionSpelling(e.params, e.ptypes, env)}`); return; }
           const why = ctx.server ? null : inferredAction(e.stmts);                          // AC-1b: an arrow that guesses, or writes and awaits, is an action
           this.stmts(e.stmts, inner, { scope: "imperative", server: ctx.server, inAction: !!why });
-          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at, params: e.params });
+          if (why) this.actions.push({ name: `inferred here (AC-1b: ${triggerText(why)})`, body: e.stmts, env: inner, line: this.line, at: this.at });
           if (!ctx.server) this.runChecks(e.stmts, inner, !!why, e.params, !!why, this.runScope(inner));
-          if (!why && !ctx.server && stmtsAwait(e.stmts)) this.awaitThenCall(e, inner);   // AC-1m
           if (!ctx.server) this.lateCallbacks(e.stmts, inner, n => inner.vars.get(n)?.ofFn === e);   // AC-1n
           return;
         }
@@ -5905,7 +5890,7 @@ class Checker {
   /** 06 AC-1n (2026-12-02, re-check 15's F-A): a closure a handler or an action gives to what calls it later — a promise's
    *  \`.then\`/\`.catch\`/\`.finally\`, a JS fn's parameter (or option field) declared \`handler\` — and that writes a source
    *  plainly is refused: its write lands when the call comes back, in the order the calls come back, and no run orders it
-   *  (the handler is no action, AC-1b; the callback is no run), so of two clicks the older answer can show (p03, p41). A
+   *  (the callback runs outside the run that handed it out), so of two clicks the older answer can show (p03, p41). A
    *  promise's callback is the run's own steps after an \`await\`: printed so, \`let r = await load(…); shown := r\`,
    *  where AC-1l orders it. A library's callback may be called many times (a listener), so no run's order fits it: the
    *  call is awaited as a promise whose \`res\` is the callback (\`await new Promise((res) => f(…, res))\`), and the
@@ -5954,8 +5939,7 @@ class Checker {
     // a callback's steps where the run awaits: a closure's own, or the call of what was given by its name
     const steps = (a: Expr | undefined, arg: string | undefined): { p?: string; text: string } => !a ? { text: "" } : a.k === "fn" ? { p: a.params[0], text: a.stmts ? inner(a) : this.srcOf(a.body) } : { p: arg, text: `${this.srcOf(a)}(${arg ?? ""})` };
     /** where the awaited form goes: in the handler where it then writes itself (an action, AC-1b) or calls only its own
-     *  closures; as a declared action where it calls what was given or an action (AC-1m: a closure that awaits and
-     *  writes nothing itself is numbered by nothing) */
+     *  closures; as a declared action where it calls what was given or an action */
     const place = (fix: string, chain: string, lates: { w?: unknown; local: boolean }[], line: number, ac = ""): string | undefined => {
       if (declared || lates.some(l => l.w) || lates.every(l => l.local)) return `in the handler, where the run that started last writes${ac}: write \`${bare ? `{ ${fix} }` : fix}\` in place of \`${chain}\``;
       if ([...bound].some(n => new RegExp(`(?<![\\w$.])${n.replace(/[$]/g, "\\$")}(?![\\w$])`).test(fix))) return undefined;
@@ -5990,7 +5974,7 @@ class Checker {
             const what = l0.w ? `\`${l0.w.target.name} := …\` is written` : `\`${this.srcOf(l0.call?.f ?? links.flatMap(l => l.args).find(a => lateOf(a) === undefined ? false : true)!)}(…)\` is called (${l0.who})`;
             const lm = m(links.find(l => l.args.some(a => !!lateOf(a)))!);
             const was = this.at; this.at = (l0.w ? spanOf(l0.w.e) : spanOf(l0.call)) ?? spanOf(e) ?? this.at;
-            this.err("LATE_CALLBACK_WRITE", "AC-1n", `${what} in a promise's \`.${lm}\` callback: ${l0.w ? "it" : "what it writes"} lands when the promise settles, in the order the promises settle, and nothing orders it — the handler that made it is no action (AC-1b) — so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it${where ? ` ${where}${stmtAt && stmtRoot === e && where.startsWith("in the handler") ? before(stmtAt.list, stmtAt.s) : ""}` : ` in an action, where the run that started last writes — \`let r = await …\` in place of \`.then(r => …)\`, in \`action name(…) { … }\` given what these steps read of the handler`} (statements after it then run after the answer: move above it what must not wait)`);
+            this.err("LATE_CALLBACK_WRITE", "AC-1n", `${what} in a promise's \`.${lm}\` callback: ${l0.w ? "it" : "what it writes"} lands when the promise settles, in the order the promises settle, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it${where ? ` ${where}${stmtAt && stmtRoot === e && where.startsWith("in the handler") ? before(stmtAt.list, stmtAt.s) : ""}` : ` in an action, where the run that started last writes — \`let r = await …\` in place of \`.then(r => …)\`, in \`action name(…) { … }\` given what these steps read of the handler`} (statements after it then run after the answer: move above it what must not wait)`);
             this.at = was;
           }
         }
@@ -6020,10 +6004,10 @@ class Checker {
               const was = this.at; this.at = (late.w ? spanOf(late.w.e) : spanOf(late.call)) ?? spanOf(cb) ?? this.at;
               if (late.w) {
                 const w = late.w, v0 = this.srcOf(w.e), self = !w.target.path.length && !w.target.ctx && new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`).test(v0), v = self ? v0.replace(new RegExp(`(?<![\\w$.])${w.target.name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), "cur") : v0, path = `${w.target.ctx ? "use " : ""}${w.target.name}${w.target.path.map(q => typeof q === "string" ? `.${q}` : `[${this.srcOf(q)}]`).join("")}`;
-                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${path} := …\` is written in the callback given to ${where}, which its declaration says runs later (\`handler\`): it lands when ${f.name} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), write it functionally instead` : `Write it functionally`}, \`${path} := ${self ? "cur" : "_"} => ${v}\` in place of \`${path} := ${v0}\` (W-6): every call's write lands, and the last to come back shows${placed ? "" : `; for the last click to show, call what answers a promise and await it in the handler (\`let r = await …; ${path} := r\`, AC-1l)`}`);
+                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${path} := …\` is written in the callback given to ${where}, which its declaration says runs later (\`handler\`): it lands when ${f.name} calls it, in the order the calls come back, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), write it functionally instead` : `Write it functionally`}, \`${path} := ${self ? "cur" : "_"} => ${v}\` in place of \`${path} := ${v0}\` (W-6): every call's write lands, and the last to come back shows${placed ? "" : `; for the last click to show, call what answers a promise and await it in the handler (\`let r = await …; ${path} := r\`, AC-1l)`}`);
               } else {
                 const callee = this.srcOf(late.call?.f ?? cb);
-                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${callee}(…)\` is called (${late.who}) ${cb.k === "fn" ? "in" : "as"} the callback given to ${where}, which its declaration says runs later (\`handler\`): what it writes lands when ${f.name} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), what ${callee} writes is written functionally instead (\`x := cur => …\`, W-6)` : `Call what answers a promise and await it in an action (\`let r = await …; ${callee}(r)\`, AC-1l), or, where ${f.name} calls it many times (a listener), write what ${callee} writes functionally (\`x := cur => …\`, W-6)`}`);
+                this.err("LATE_CALLBACK_WRITE", "AC-1n", `\`${callee}(…)\` is called (${late.who}) ${cb.k === "fn" ? "in" : "as"} the callback given to ${where}, which its declaration says runs later (\`handler\`): what it writes lands when ${f.name} calls it, in the order the calls come back, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show. ${placed ? `Await it ${placed}${imp} (statements after it then run after the answer: move above it what must not wait). Where ${f.name} calls it many times (a listener), what ${callee} writes is written functionally instead (\`x := cur => …\`, W-6)` : `Call what answers a promise and await it in an action (\`let r = await …; ${callee}(r)\`, AC-1l), or, where ${f.name} calls it many times (a listener), write what ${callee} writes functionally (\`x := cur => …\`, W-6)`}`);
               }
               this.at = was;
             }
@@ -6041,106 +6025,7 @@ class Checker {
     } };
     walk(body);
   }
-  /** 06 AC-1m (2026-12-02, round D1): a closure that awaits and writes nothing itself is no action (AC-1b), so its runs are
-   *  not numbered (AC-1l): what it calls after its \`await\` that writes — an action, or a function it was given (a prop's, a
-   *  context's, a parameter, a closure of the component that writes) — lands in the order the runs end, and an older
-   *  answer can stay. Refused, with the closure's own steps printed as an action. The crate's \`await_then_call\`. */
-  private awaitThenCall(fn: Extract<Expr, { k: "fn" }>, env: Env) {
-    for (const c of awaitOrder(fn.stmts!).calls) {
-      if (!c.after) continue;
-      const who = this.givenCallee(c.e.f, env, fn); if (!who) continue;
-      const text = this.srcOf(fn), arrow = text.indexOf("=>");
-      const ps = arrow < 0 ? "()" : text.slice(0, arrow).trim(), params = ps.startsWith("(") ? ps : `(${ps})`;
-      const body = arrow < 0 ? "{ … }" : text.slice(arrow + 2).trim();
-      const was = this.at; this.at = spanOf(c.e) ?? this.at;
-      const why = `after its \`await\` this closure calls ${who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays`;
-      // (round G: an action's form for every callee — a prop's or a context's function called from a declared action is
-      // ordered across the component's instances, round F measured; the template it printed did not paste)
-      { const name = this.lateName("handle", env); this.err("AWAIT_THEN_CALL", "AC-1m", `${why}. Make its steps an action, whose runs are numbered — \`action ${name}${params} ${body}\` beside it, and \`${params} => ${name}(${fn.params.join(", ")})\` where the closure is`); }
-      this.at = was; return;
-    }
-  }
-  /** 06 AC-1m (2026-12-02, round D1): a source written after an \`await\` by runs of two families — two declared actions, an
-   *  action and the handlers (which are numbered together, F1), an inline \`action { … }\` and either — is refused: the run
-   *  that started last writes only among the runs of one family (AC-1l), so the older answer of one can land after the
-   *  newer of the other. What a run's helper action writes, called after its \`await\`, is the run's. The crate's
-   *  \`two_async_writers\`. */
-  private twoAsyncWriters() {
-    const fam = (a: { name: string; line: number }) => a.name.startsWith("inferred here") ? ["handlers", "a handler"] : a.name === "(inline)" ? [`(inline)@${a.line}`, "an `action { … }` block"] : [`${a.name}@${a.line}`, `the action ${a.name}`];
-    const declared = new Map<Sym, (typeof this.actions)[number]>();
-    for (const a of this.actions) if (!a.name.startsWith("inferred here") && a.name !== "(inline)") { const sy = a.env.parent?.lookup(a.name); if (sy?.kind === "action") declared.set(sy, a); }
-    const writers = new Map<Sym, { fam: string; who: string; path: string[]; a: (typeof this.actions)[number] }[]>(); const said = new Set<Sym>();
-    // the places AC-1l orders: a plain write (not functional, not a guess) of a whole source or of a path of written-out keys
-    const fixed = (w: Extract<Stmt, { k: "write" | "optimistic" }>): string[] | undefined => {
-      if (w.k !== "write" || w.target.ctx || w.e.k === "fn") return undefined;
-      const out: string[] = []; for (const p of w.target.path) { if (typeof p === "string") out.push(p); else if (p.k === "lit" && (typeof p.v === "string" || typeof p.v === "number")) out.push(String(p.v)); else return undefined; }
-      return out;
-    };
-    const note = (w: Extract<Stmt, { k: "write" | "optimistic" }>, env: Env, f: string[], at: [number, number] | undefined, line: number, a: (typeof this.actions)[number]) => {
-      const path = fixed(w), src = env.lookup(w.target.name), name = w.target.name; if (!path || src?.kind !== "source" || said.has(src)) return;
-      const ws = writers.get(src) ?? []; if (!writers.has(src)) writers.set(src, ws);
-      const first = ws.find(x => x.fam !== f[0] && x.path.every((k, i) => i >= path.length || path[i] === k));
-      ws.push({ fam: f[0], who: f[1], path, a });
-      if (!first) return;
-      said.add(src); this.line = line; this.at = at;
-      this.err("TWO_ASYNC_WRITERS", "AC-1m", `${name} is written after an \`await\` by ${first.who} and by ${f[1]}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write ${name} after an \`await\` in one action, which both call with what tells them apart: ${this.oneAction(name, first.a, a) ?? ((fn) => `\`action load${name[0].toUpperCase()}${name.slice(1)}(which: string) { … }\`${fn ? ` — or, where whichever answer lands last may show (an error's message, a log), write it functionally in each, a write no run orders (W-6): ${fn}` : ""}`)(this.functionalBoth(name, [first.a, a]))}`);
-    };
-    for (const a of this.actions) {
-      const f = fam(a), { calls, writes } = awaitOrder(a.body);
-      for (const w of writes) if (w.after) note(w.s, a.env, f, spanOf(w.s), a.line, a);
-      const seen = new Set<Sym>();
-      const helper = (sy: Sym | undefined, at: [number, number] | undefined) => {
-        const h = sy && declared.get(sy); if (!h || seen.has(sy!)) return; seen.add(sy!);
-        const o = awaitOrder(h.body);
-        for (const w of o.writes) note(w.s, h.env, f, at, a.line, a);
-        for (const c of o.calls) if (c.e.f.k === "id") helper(h.env.lookup(c.e.f.name), at);
-      };
-      for (const c of calls) if (c.after && c.e.f.k === "id") helper(a.env.lookup(c.e.f.name), spanOf(c.e));
-    }
-  }
-  /** Round G (re-check 17's c05): TWO_ASYNC_WRITERS's other paste, where no one action is printed — every plain write of the
-   *  source after an \`await\` in the two, written functionally (\`failure := _ => e.message\`; one that reads the source
-   *  reads the updater's parameter), as diagnostics.md's fix for async.md §3's "write the error both ways". Undefined
-   *  where one writes a path or its text is not at hand. The crate's \`functional_both\`. */
-  private functionalBoth(name: string, as: (typeof this.actions)[number][]): string | undefined {
-    const out: string[] = [];
-    for (const a of as) for (const w of awaitOrder(a.body).writes) {
-      if (!w.after || w.s.k !== "write" || w.s.target.ctx || w.s.target.name !== name || w.s.e.k === "fn") continue;
-      if (w.s.target.path.length) return undefined;
-      const sp = spanOf(w.s), ep = spanOf(w.s.e); if (!sp || !ep || !this.src) return undefined;
-      const was = this.src.slice(sp[0], sp[1]), v = this.src.slice(ep[0], ep[1]);
-      const now = functionalFix(name, w.s.e, this.src) ?? `${name} := _ => ${w.s.e.k === "rec" ? `(${v})` : v}`;
-      out.push(`\`${now}\` in place of \`${was}\` (line ${this.src.slice(0, sp[0]).split("\n").length})`);
-    }
-    return out.length ? out.join(", ") : undefined;
-  }
-  /** Re-check 15 (C2, 2026-12-02): TWO_ASYNC_WRITERS's one action, ready to paste — where the two are declared actions with
-   *  no parameter whose bodies differ only in literals, those become its parameters, and each call is printed with its own.
-   *  The crate's \`one_action\`. */
-  private oneAction(name: string, a1: (typeof this.actions)[number], a2: (typeof this.actions)[number]): string | undefined {
-    const decl = (a: typeof a1) => a.name !== "(inline)" && !a.name.startsWith("inferred here") && a.env.parent?.lookup(a.name)?.arity === 0;
-    // (re-check 16's M3) …or one is a handler that takes nothing: its steps become the call
-    const handler = (a: typeof a1) => a.name.startsWith("inferred here") && a.params?.length === 0;
-    if (!(decl(a1) || handler(a1)) || !(decl(a2) || handler(a2)) || !a1.body.length || !a2.body.length) return undefined;
-    const text = (a: typeof a1) => { const x = spanOf(a.body[0] as object), y = spanOf(a.body[a.body.length - 1] as object); return x && y ? [x[0], this.src.slice(x[0], y[1])] as const : undefined; };
-    const t1 = text(a1), t2 = text(a2); if (!t1 || !t2) return undefined;
-    const k1 = lexLits(t1[1]), k2 = lexLits(t2[1]); if (k1.length !== k2.length) return undefined;
-    const params: [string, string, string][] = [], at: [number, number, number][] = [];
-    for (let i = 0; i < k1.length; i++) {
-      const [x, y] = [k1[i], k2[i]]; if (x.t === y.t) continue;
-      if (x.kind === "id" || x.kind !== y.kind) return undefined;
-      let j = params.findIndex(p => p[1] === x.t && p[2] === y.t); if (j < 0) { params.push([x.kind === "str" ? "string" : "number", x.t, y.t]); j = params.length - 1; }
-      at.push([x.at, x.at + x.t.length, j]);
-    }
-    if (!params.length) return undefined;
-    const ps = params.map((p, i) => `v${i + 1}`);
-    let body = t1[1]; for (const [s0, e0, j] of [...at].reverse()) body = body.slice(0, s0) + ps[j] + body.slice(e0);
-    const one = `load${name[0].toUpperCase()}${name.slice(1)}`;
-    const gone = [a1, a2].filter(decl).map(a => a.name);
-    const call = (a: typeof a1, t: string, k: 1 | 2) => decl(a) ? `\`${one}(${params.map(p => p[k]).join(", ")})\` where \`${a.name}()\` is called` : `\`${one}(${params.map(p => p[k]).join(", ")})\` in place of the handler's steps \`${t.trim()}\``;
-    return `\`action ${one}(${params.map((p, i) => `${ps[i]}: ${p[0]}`).join(", ")}) { ${body.trim()} }\` ${gone.length === 2 ? `in place of the actions ${gone[0]} and ${gone[1]}` : gone.length === 1 ? `in place of the action ${gone[0]}` : "beside the declarations"}, and ${call(a1, t1[1], 1)}, ${call(a2, t2[1], 2)}`;
-  }
-  /** AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
+  /** AC-1n: what a callback calls that can write — an action, a parameter, a
    *  prop's or a context's function, a closure of the component that writes. */
   private givenCallee(f: Expr, env: Env, fn: Expr, depth = 0): string | undefined {
     if (depth > 6) return undefined;
@@ -6155,7 +6040,7 @@ class Checker {
       const v = s.eqExpr ?? s.val;
       if (v?.e.k === "use") return `${f.name}, a context's function`;
       if (v?.e.k === "member") return this.memberCallee(v.e.o, v.e.p, f.name, v.env, fn, depth);   // (`{ put } = use panel` is `put = $$1.put`)
-      if (v?.e.k === "fn" && v.e.stmts && awaitOrder(v.e.stmts).writes.length) return `${f.name}, a closure that writes`;
+      if (v?.e.k === "fn" && v.e.stmts && writesAfterAwait(v.e.stmts).length) return `${f.name}, a closure that writes`;
     }
     return undefined;
   }
@@ -6168,7 +6053,7 @@ class Checker {
     if (from === "ctx") return READ_ONLY_METHODS.has(p) ? undefined : `${text}, a context's function`;
     if (from && typeof from === "object") {
       const fld = [...from.fields].reverse().find((x): x is { key: string; v: Expr } => !("spread" in x) && x.key === p); if (!fld) return undefined;
-      if (fld.v.k === "fn") return fld.v.stmts && awaitOrder(fld.v.stmts).writes.length ? `${text}, a closure that writes` : undefined;
+      if (fld.v.k === "fn") return fld.v.stmts && writesAfterAwait(fld.v.stmts).length ? `${text}, a closure that writes` : undefined;
       return this.givenCallee(fld.v, from.env, fn, depth + 1);
     }
     return undefined;
@@ -7417,7 +7302,6 @@ class Checker {
     for (const n of [...this.nested.values()].sort((a, b) => a.line - b.line || place(a) - place(b) || 0)) { const c = n.env.lookup(n.name)?.compRegion; if (!c || PF(c, "children").some(p => p.term === null)) continue; this.line = n.line; this.at = n.sp; this.err("NESTED_NOT_RENDERED", "MO-11i", `${n.name} is given the components under its record's \`${n.kids}\`, to render among its own children, and renders none: they would never show, and nothing above them is checked — render them where they go, \`{props.children}\` in ${n.name}'s view${(this.opts.file ?? "").endsWith(".host.rx") ? " (or, where the layout applies a component of the host's own that renders them — a router's outlet — import that component in the host's declaration, MO-14f)" : ""}`); }
     for (const it of top.fails) { this.line = it.line; this.at = it.at; const wrap = holeWrap(this.src, it.at, it.cls), around = wrap ? undefined : markupWrap(this.src ?? "", this.program, it.at, it.cls); this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: ${wrap ? `write \`${wrap[1]}\` in place of \`${wrap[0]}\`` : around ?? `\`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader`} (or \`await … catch (e) => …\` at the await, to make the rejection an answer)${this.nestsHint(it.what)}`); }
     for (const it of top.reqs) { this.line = it.line; this.at = it.at; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} reads what can have no value yet (a first load${/^a reader of (pending\?|latest) /.test(it.what) ? ": a probe of it waits for a first answer too" : ""}), and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } const gc = /\(in <([^>]+)>\)/.exec(it.what)?.[1], gi = gc !== undefined ? this.ioComps.get(gc) : undefined, g = gi ? [gc!, gi[0], gi[1]] as const : undefined; const lp = g ? undefined : this.libraryProvider(it.name, it.what); this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it${lp ? lp : g ? ` — <${g[0]}> is given to ${g[1]}(…) (line ${g[2]}), which is io here: a component a call is given is followed to where what it answers is rendered only through a call known to be pure — if ${g[1]} only builds what it is given (a table of routes), \`import pure { ${g[1]} }\`, the fix of its IO_IN_REACTIVE, lets the checker see what is above <${g[0]}>` : this.opts.hosted ? "" : UNHOSTED}`); }
-    this.twoAsyncWriters();   // AC-1m
     // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's \`try\` to print)
     for (const a of actF) if (a.f.cls.size && a.name.startsWith("inferred here")) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `this handler is an action (${a.name.slice(15, -1)}) and can fail with ${[...a.f.cls].join(", ")}, which it does not catch: nothing awaits a handler, so the failure would reach no one — put the steps that can fail in a \`try\` of its body, and show the failure in a source: \`try { … } catch (e) { error := e.message }\``); }
     else for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.at = a.at; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body. Where a caller is to show the failure (a sign-in that shows its error), an awaited action fails with nothing (R-f-6): the step that can fail goes in the caller's own \`try\`, and the action is given what it answered (\`try { let v = await load(…); ${a.name}(v) } catch (e) { error := e.message }\`) — or the action catches and writes the failure into a source the caller shows`); }

@@ -9,7 +9,7 @@ import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "..
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
 export { madeComponent };
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
-import { inferredAction } from "../src/infer.ts";
+import { inferredAction, stmtsAwait } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
 import { link, importLine, STAMP } from "./link.ts";
@@ -1035,7 +1035,10 @@ class Gen {
         // H-10: what a `ref` closure reads is a snapshot, a prop as a source is — it is called while the view is made, where Solid's development build reports a read nothing tracks
         const once = ctx.ref ? `(${ps}) => __rt.untrack(` : ""; if (once) ps = ""; const end = once && ")";
         { const ds = this.draftClosures.get(e); if (ds) { for (const j of ds) { const p = e.params[j]; if (p !== undefined) inner.vars.set(p, { kind: "val", js: mg(p), draft: true }); } this.raw.add(e.body); } }   // MO-10i: the parameters a library hands its draft; what the callback gives back is the library's
-        if (e.stmts && inferredAction(e.stmts)) return `${once}__rt.inferred((${ps}) => function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n})${end}`;   // AC-1b: an inferred action lowers to Solid's action(), as \`action { … }\` does; AC-1l: one key per closure made, its runs numbered
+        if (e.stmts) {
+          const action = inferredAction(e.stmts);
+          if (action || stmtsAwait(e.stmts)) return `${once}__rt.inferred((${ps}) => function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n}${action ? "" : ", true"})${end}`;
+        }   // AC-1b: an inferred action lowers to Solid's action(), as \`action { … }\` does; AC-1l: one key per closure made, its runs numbered
         if (e.stmts) { const async = this.hasAwait(e.stmts); return `${once}${async ? "async " : ""}(${ps}) => {\n${this.stmts(e.stmts, inner, { imp: true, async, dyn: ctx.dyn, effect: ctx.effect }, 0)}\n}${end}`; }
         return `${once}(${ps}) => ${this.expr(e.body, inner, { imp: ctx.imp, dyn: ctx.dyn, effect: ctx.effect })}${end}`;
       }

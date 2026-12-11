@@ -1,3 +1,4 @@
+import { awaitRun } from "./answers.ts";
 // The server runtime (10-server): the same `__rt` API the compiled modules call (ref/compile/rt.ts), over solid-js 2.0's
 // server build. What runs on the server is what the mount needs — equations, source initializers, awaits, the view —
 // and nothing an instant after it would (SV-2): effects, actions and handlers do not run. The view renders to HTML
@@ -582,7 +583,9 @@ function $effect(_app: ServerApp, _n: number, inputs: () => unknown[], _apply: (
   createEffect((() => { try { return inputs(); } catch (e) { if (e instanceof NotReadyError) throw e; return ERR; } }) as any, { effect() {}, error() {} } as any);
 }
 function $action(_app: ServerApp, _gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, _k?: unknown) { return onServer("an action"); }
-function $inferred(_app: ServerApp, _f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>) { return onServer("an action"); }   // AC-1b: a handler that is an action
+function $inferred(_app: ServerApp, f: (...a: unknown[]) => () => Generator<unknown, unknown, unknown>, numberOnly = false) {
+  return numberOnly ? (...a: unknown[]) => awaitRun(f(...a)()) : onServer("an action");
+}
 /** AC-1l: no action and no apply runs on the server: a plain write. */
 const $over = (w: { set: (v: unknown) => void }, v: unknown) => w.set(v);
 function $now(_app: ServerApp, _fn: (...a: unknown[]) => unknown) { return onServer("an action"); }

@@ -4,7 +4,7 @@ import { inPrelude, language, builtin } from "./names.ts";
 import { classMap } from "./style.ts";
 import { isRegexLit } from "./parse.ts";
 import { nonTailAwaits } from "./awaits.ts";
-import { inferredAction } from "./infer.ts";
+import { inferredAction, stmtsAwait } from "./infer.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "./ast.ts";
 import { instantiates, keptParts, ownUses, readsOwn } from "./ast.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
@@ -114,11 +114,12 @@ type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change:
   /** 06 AC-1l: the run of an action (declared, a handler that is one, an inline one) — its key, which run of it this is, the
    *  run that called it, whether it has passed an \`await\`; \`lent\`: a closure's run inside it, whose writes are its */
   own?: Own; lent?: boolean };
-/** 06 AC-1l: an action's key (one per declared action made, per closure a handler that is one is made in, per inline action
- *  run): its runs started, and by source the places its runs wrote, with the latest run that wrote each. */
-type ActKey = { latest: number; wrote: Map<Node, Map<string, { keys: string[]; n: number }>> };
-type Own = { k: ActKey; n: number; up: Own | null; after: boolean; fam?: { k: ActKey; n: number }; start: number };   // fam: a handler that is an action, numbered among all of them (rule (a) across handlers, re-check 14's F1)
-const newActKey = (): ActKey => ({ latest: 0, wrote: new Map() });   // settle: a server function's body — its end settles the call (12 SF-7b)
+// AC-1l: use the caller's start across runs, then the helper's start within a run.
+type Stamp = { root: number; start: number };
+const newer = (a: Stamp, b: Stamp) => a.root > b.root || (a.root === b.root && a.start > b.start);
+type ActKey = { latest?: Stamp; wrote: Map<Node, Map<string, { keys: string[]; stamp: Stamp }>> };
+type Own = { k: ActKey; stamp: Stamp; up: Own | null; after: boolean; fam?: ActKey };
+const newActKey = (): ActKey => ({ wrote: new Map() });
 export class Region {
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
   scope = new Map<string, Binding>();
@@ -1225,7 +1226,7 @@ export class Runtime {
       }
       case "fn": {
         const imperative = !this.demandMode;                           // SC-3
-        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), k = act ? newActKey() : null; return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return k ? this.startRun(e.stmts!, region, en, true, this.ownRun(k, true)) : this.runStmts(e.stmts!, region, en, [], false); }; }   // AC-1b: an inferred action; AC-1l: one key per closure made
+        if (e.stmts) { if (!imperative && !this.heldClosures.has(e)) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), k = act || stmtsAwait(e.stmts) ? newActKey() : null; return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return k ? this.startRun(e.stmts!, region, en, act, this.ownRun(k, true)) : this.runStmts(e.stmts!, region, en, [], false); }; }   // AC-1b: an inferred action; AC-1l: one key per closure made
         return (...args: unknown[]) => {
           const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i]));
           if (!imperative) return this.ev(e.body, region, en);
@@ -1366,38 +1367,38 @@ export class Runtime {
   /** 06 AC-1l: by region and declared action, its key. */
   private actKeys = new WeakMap<object, Map<object, ActKey>>();
   private actKey(home: object, a: object): ActKey { let by = this.actKeys.get(home); if (!by) this.actKeys.set(home, by = new Map()); let k = by.get(a); if (!k) by.set(a, k = newActKey()); return k; }
-  /** AC-1l: a new run of the action keyed \`k\`, under the run on the stack. */
-  private ownRun(k: ActKey, handler = false): Own { return { k, n: ++k.latest, up: this.currentRun?.own ?? null, after: false, ...(handler ? { fam: { k: this.handlersKey, n: ++this.handlersKey.latest } } : {}), start: ++this.clock }; }
-  /** AC-1l (c) (re-check 15's F-B): by source, by place, the latest start of a writer that wrote it, and its outermost run
-   *  (null: a write no run makes — a handler that does not await, an effect's apply); ref/compile/answers.ts \`lastBy\`. */
+  private ownRun(k: ActKey, handler = false): Own {
+    const up = this.currentRun?.own ?? null;
+    const start = ++this.clock, stamp = { root: up?.stamp.root ?? start, start };
+    if (!k.latest || newer(stamp, k.latest)) k.latest = stamp;
+    return { k, stamp, up, after: false, fam: handler ? this.handlersKey : undefined };
+  }
   private clock = 0;
   private lendOwn: Own | null = null;
-  private lastBy = new Map<Node, Map<string, { keys: string[]; start: number; root: Own | null }>>();
-  private rootOwn(o: Own): Own { while (o.up) o = o.up; return o; }
-  private noteWrite(b: Node, keys: string[], start: number, root: Own | null) {
+  /** AC-1l (c): by source and place, the latest writer's start. */
+  private lastBy = new Map<Node, Map<string, { keys: string[]; start: number }>>();
+  private noteWrite(b: Node, keys: string[], start: number) {
     let by = this.lastBy.get(b); if (!by) this.lastBy.set(b, by = new Map());
-    const at = keys.join("\u0000"), x = by.get(at); if (!x || x.start < start) by.set(at, { keys, start, root });
+    const at = keys.join("\u0000"), x = by.get(at); if (!x || x.start < start) by.set(at, { keys, start });
   }
-  /** AC-1l rule (a) across handlers: every handler that is an action is numbered here too (ref/compile/answers.ts \`fam\`). */
   private handlersKey = newActKey();
-  /** AC-1l (one rule since round C1): whether a write of \`b\` at \`keys\` by \`own\`'s run is dropped — after an \`await\`, a
-   *  later run of the same action wrote an overlapping place, or has started and the place is one every run writes
-   *  (\`fixed\`); a functional write lands. A write that lands is recorded for each run on the chain. (ref/compile/answers.ts) */
   private dropped(own: Own, b: Node, keys: string[], fixed: boolean, functional: boolean): boolean {
     const over = (a: string[], c: string[]) => { for (let i = 0; i < Math.min(a.length, c.length); i++) if (a[i] !== c[i]) return false; return true; };
-    const root = this.rootOwn(own);
+    const root = own.stamp.root;
     if (!functional) for (let r: Own | null = own; r; r = r.up) {
       if (!r.after) continue;
-      for (const x of this.lastBy.get(b)?.values() ?? []) if (x.start > r.start && x.root !== root && over(x.keys, keys)) return true;   // (c): a writer that started later wrote it
-      if (fixed && r.n < r.k.latest) return true;
-      for (const x of r.k.wrote.get(b)?.values() ?? []) if (x.n > r.n && over(x.keys, keys)) return true;
-      if (r.fam) for (const x of r.fam.k.wrote.get(b)?.values() ?? []) if (x.n > r.fam.n && over(x.keys, keys)) return true;
+      for (const x of this.lastBy.get(b)?.values() ?? []) if (x.start > root && over(x.keys, keys)) return true;
+      if (fixed && r.k.latest && newer(r.k.latest, r.stamp)) return true;
+      for (const k of [r.k, r.fam]) {
+        for (const x of k?.wrote.get(b)?.values() ?? []) if (newer(x.stamp, r.stamp) && over(x.keys, keys)) return true;
+      }
     }
-    this.noteWrite(b, keys, own.start, root);
+    this.noteWrite(b, keys, root);
     const at = keys.join("\u0000");
-    for (let r: Own | null = own; r; r = r.up) {
-      let by = r.k.wrote.get(b); if (!by) r.k.wrote.set(b, by = new Map()); const x = by.get(at); if (!x || x.n < r.n) by.set(at, { keys, n: r.n });
-      if (r.fam) { let fb = r.fam.k.wrote.get(b); if (!fb) r.fam.k.wrote.set(b, fb = new Map()); const y = fb.get(at); if (!y || y.n < r.fam.n) fb.set(at, { keys, n: r.fam.n }); }
+    for (let r: Own | null = own; r; r = r.up) for (const k of [r.k, r.fam]) {
+      if (!k) continue;
+      let by = k.wrote.get(b); if (!by) k.wrote.set(b, by = new Map());
+      const x = by.get(at); if (!x || newer(r.stamp, x.stamp)) by.set(at, { keys, stamp: r.stamp });
     }
     return false;
   }
@@ -1494,7 +1495,7 @@ export class Runtime {
       const value = this.ev(s.e, region, env);
       // AC-1l: the run that started last writes — after its \`await\`, an older run's write is dropped (\`dropped\`)
       const own = (run as Run).own;
-      if (own ? this.dropped(own, b, path, !s.target.path.length || (!(run as Run).lent && s.target.path.every(p => typeof p === "string")), typeof value === "function") : (this.noteWrite(b, path, this.lendOwn ? this.lendOwn.start : ++this.clock, this.lendOwn ? this.rootOwn(this.lendOwn) : null), false)) return;
+      if (own ? this.dropped(own, b, path, !s.target.path.length || (!(run as Run).lent && s.target.path.every(p => typeof p === "string")), typeof value === "function") : (this.noteWrite(b, path, this.lendOwn?.stamp.root ?? ++this.clock), false)) return;
       this.pendingWrites.push({ node: b, path, value });
     }
   }

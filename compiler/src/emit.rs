@@ -2924,14 +2924,14 @@ impl<'p> Gen<'p> {
                     }
                     self.raw.insert(body.id()); // what the callback gives back is the library's
                 }
-                let own: Vec<P> = params.iter().map(|p| P::Id(mg(p))).collect();
-                let ps = if ctx.is_ref { vec![] } else { own.clone() };
+                let ps = if ctx.is_ref { vec![] } else { params.iter().map(|p| P::Id(mg(p))).collect() };
+                let action = stmts.as_deref().and_then(crate::infer::inferred_action).is_some();
                 let f = match stmts {
-                    Some(ss) if crate::infer::inferred_action(ss).is_some() => {
-                        // AC-1b: an inferred action lowers to Solid's action(); AC-1l: one key per closure made (`__rt.inferred`)
+                    Some(ss) if action || crate::infer::stmts_await(ss) => {
                         let b = self.stmts(ss, inner, &Ctx { imp: true, gen: true, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, false)?;
                         let gen = E::Func(Box::new(Func { name: None, params: vec![], directives: vec![], body: b, is_async: false, generator: true }));
-                        rtc("inferred", vec![E::Arrow { params: ps, body: Body::Expr(Box::new(gen)), is_async: false }])
+                        let arrow = E::Arrow { params: ps, body: Body::Expr(Box::new(gen)), is_async: false };
+                        rtc("inferred", if action { vec![arrow] } else { vec![arrow, E::Bool(true)] })
                     }
                     Some(ss) => {
                         let is_async = ss.iter().any(|s| has_await(Node::S(s)));
@@ -2945,7 +2945,7 @@ impl<'p> Gen<'p> {
                 };
                 // H-10: what a `ref` closure reads is a snapshot, a prop as a source is — it is called while the view is
                 // made, where Solid's development build reports a read nothing tracks
-                if ctx.is_ref { E::Arrow { params: own, body: Body::Expr(Box::new(rtc("untrack", vec![f]))), is_async: false } } else { f }
+                if ctx.is_ref { E::Arrow { params: params.iter().map(|p| P::Id(mg(p))).collect(), body: Body::Expr(Box::new(rtc("untrack", vec![f]))), is_async: false } } else { f }
             }
             ExprKind::Use(n) => match self.above.iter().rev().find(|(c, _)| c == n) {
                 Some((_, Some(up))) => call(id(up.clone()), vec![]),

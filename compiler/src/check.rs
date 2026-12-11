@@ -10,7 +10,7 @@ use crate::hints::*;
 use crate::parse::JsTrim;
 use crate::ast::*;
 use crate::content::{carried_by, misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE, USE};
-use crate::infer::{action_joins, action_waits, await_order, held_word, inferred_action, run_findings, scalar_type, stmts_await, trigger_text, Code, RunOpts};
+use crate::infer::{action_joins, action_waits, held_word, inferred_action, run_findings, scalar_type, trigger_text, writes_after_await, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::{other_mention, shown, shown_in, takes_view, view_uses, ModuleSet, Shown};
 static JS_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.[cm]?[jt]sx?$").unwrap());
@@ -3291,8 +3291,6 @@ struct ActionRec<'a> {
     line: i64,
     /// its name (the closure an action is inferred from, an inline `action`)
     at: Span,
-    /// a handler that is an action: its parameters
-    params: Option<&'a [String]>,
 }
 struct Provision<'a> {
     key: String,
@@ -3819,7 +3817,7 @@ pub struct Checker<'a> {
     comp_handlers: Vec<HandlerRec<'a>>,
     apps: Vec<AppRec<'a>>,
     actions: Vec<ActionRec<'a>>,
-    /// AC-1m, AC-1n: the actions a message printed, by line (re-check 16's M2)
+    /// AC-1n: the action names a message printed (re-check 16's M2)
     pub(super) late_names: std::cell::RefCell<HashMap<String, usize>>,
     /// C-3b (2026-11-29): what each effect's compute half reads (sources, JS stores) and what its apply's run writes that it
     /// does not read itself (C-3 has refused those), in the order the effects are declared
@@ -6585,7 +6583,7 @@ impl<'a> Checker<'a> {
                     self.syms[q].given_at = me.map(|me| (me, i));
                 }
                 self.comp("action", env, Some(name.clone()), None, |c| c.stmts(body, inner, Ctx { in_action: true, ..Ctx::imperative() }));
-                self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64, at: self.at, params: None });
+                self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64, at: self.at });
                 self.late_callbacks(body, inner, LateGiven::Params(params), true); // AC-1n
                 if let Some(ret) = ret {
                     // AC-1i (B10): an action that answers at the call never waits — its writes land as a handler's
@@ -7741,7 +7739,7 @@ impl<'a> Checker<'a> {
             let total = self.src_writes.get(&t).map_or(0, |w| w.len());
             let (mut late, mut who): (usize, Option<(String, i64)>) = (0, None);
             for a in &self.actions {
-                for (w, after) in await_order(a.body).1 {
+                for (w, after) in writes_after_await(a.body) {
                     let (target, guess) = match &w.k { StmtKind::Write { target, .. } => (target, false), StmtKind::Optimistic { target, .. } => (target, true), _ => continue };
                     if target.is_ctx() || self.lookup(a.env, &target.name) != Some(t) || !(after || guess) {
                         continue;
@@ -11794,37 +11792,7 @@ impl<'a> Checker<'a> {
     /// 10 SV-7a (revised 2026-11-29): a built-in where nothing binds its name — `Math.round(x)`, `Number(s)`, `Date.now()`.
     /// A member not on the list is UNBOUND; an io one is called from imperative scope only (IO-2), and a namespace is read
     /// only through its members. True where `e` was one. `ref/src/check.ts` `builtinUse`.
-    /// 06 AC-1m (2026-12-02, round D1): a closure that awaits and writes nothing itself is no action (AC-1b), so its runs are
-    /// not numbered (AC-1l): what it calls after its `await` that writes — an action, or a function it was given — lands in
-    /// the order the runs end. Refused, with the closure's own steps printed as an action. ref's `awaitThenCall`.
-    fn await_then_call(&mut self, fx: &'a Expr, params: &[String], ss: &'a [Stmt], env: EId) {
-        let (calls, _) = await_order(ss);
-        for (c, after) in calls {
-            if !after {
-                continue;
-            }
-            let ExprKind::Call { f, .. } = &c.k else { continue };
-            let Some(who) = self.given_callee(f, env, fx.id()) else { continue };
-            let text = self.src_of(fx);
-            let (ps, body) = match text.find("=>") {
-                Some(i) => (text[..i].trim().to_string(), text[i + 2..].trim().to_string()),
-                None => ("()".to_string(), "{ … }".to_string()),
-            };
-            let ps = if ps.starts_with('(') { ps } else { format!("({ps})") };
-            let was = self.at;
-            if !c.span.is_none() {
-                self.at = c.span;
-            }
-            let why = format!("after its `await` this closure calls {who}, and it writes nothing itself: so it is no action (AC-1b), its runs are not numbered (AC-1l), and when two are out at once (a second click before the first answers) the older one's call can come last, and what it gives stays");
-            // (round G: an action's form for every callee — a prop's or a context's function called from a declared action
-            // is ordered across the component's instances, round F measured; the template it printed did not paste)
-            let name = self.late_name("handle", env);
-            self.err("AWAIT_THEN_CALL", "AC-1m", format!("{why}. Make its steps an action, whose runs are numbered — `action {name}{ps} {body}` beside it, and `{ps} => {name}({})` where the closure is", params.join(", ")));
-            self.at = was;
-            return;
-        }
-    }
-    /// AC-1m: what a call calls, where it is no step of the closure's own that writes nothing — an action, a parameter, a
+    /// AC-1n: what a callback calls that can write — an action, a parameter, a
     /// prop's or a context's function, a closure of the component that writes. ref's `givenCallee`.
     fn given_callee(&self, f: &Expr, env: EId, fx: NodeId) -> Option<String> {
         self.given_callee_at(f, env, fx, 0)
@@ -11853,7 +11821,7 @@ impl<'a> Checker<'a> {
                     ExprKind::Use(_) => return Some(format!("{name}, a context's function")),
                     // (`{ put } = use panel` is `put = $$1.put`)
                     ExprKind::Member { o, p, .. } => return self.member_callee(o, p, name, venv, fx, depth),
-                    ExprKind::Fn { stmts: Some(b), .. } if !await_order(b).1.is_empty() => return Some(format!("{name}, a closure that writes")),
+                    ExprKind::Fn { stmts: Some(b), .. } if !writes_after_await(b).is_empty() => return Some(format!("{name}, a closure that writes")),
                     _ => {}
                 }
             }
@@ -11876,7 +11844,7 @@ impl<'a> Checker<'a> {
                     _ => None,
                 })?;
                 if let ExprKind::Fn { stmts, .. } = &v.k {
-                    return stmts.as_ref().filter(|b| !await_order(b).1.is_empty()).map(|_| format!("{text}, a closure that writes"));
+                    return stmts.as_ref().filter(|b| !writes_after_await(b).is_empty()).map(|_| format!("{text}, a closure that writes"));
                 }
                 self.given_callee_at(v, renv, fx, depth + 1)
             }
@@ -11919,203 +11887,6 @@ impl<'a> Checker<'a> {
             },
             _ => None,
         }
-    }
-    /// 06 AC-1m (2026-12-02, round D1): a source written after an `await` by runs of two families — two declared actions, an
-    /// action and the handlers, an inline `action { … }` and either — at places that overlap, each a place AC-1l orders (a
-    /// plain write of a whole source or of a path of written-out keys) — is refused. What a run's helper action writes,
-    /// called after its `await`, is the run's. ref's `twoAsyncWriters`.
-    fn two_async_writers(&mut self) {
-        let fam = |a: &ActionRec| -> (String, String) {
-            if a.name.starts_with("inferred here") {
-                ("handlers".into(), "a handler".into())
-            } else if a.name == "(inline)" {
-                (format!("(inline)@{}", a.line), "an `action { … }` block".into())
-            } else {
-                (format!("{}@{}", a.name, a.line), format!("the action {}", a.name))
-            }
-        };
-        let fixed = |w: &Stmt| -> Option<Vec<String>> {
-            let StmtKind::Write { target, e } = &w.k else { return None };
-            if target.ctx == Some(true) || matches!(e.k, ExprKind::Fn { .. }) {
-                return None;
-            }
-            let mut out = vec![];
-            for p in &target.path {
-                match p {
-                    PathSeg::Name(n) => out.push(n.clone()),
-                    PathSeg::Expr(x) => match &x.k {
-                        ExprKind::Lit(Lit::Str(v)) => out.push(v.clone()),
-                        ExprKind::Lit(Lit::Num(n)) => out.push(if n.fract() == 0.0 && n.abs() < 1e21 { format!("{}", *n as i64) } else { format!("{n}") }),
-                        _ => return None,
-                    },
-                }
-            }
-            Some(out)
-        };
-        let recs: Vec<(String, &'a [Stmt], EId, i64, Span)> = self.actions.iter().map(|a| (a.name.clone(), a.body, a.env, a.line, a.at)).collect();
-        let mut declared: HashMap<SId, usize> = HashMap::new();
-        for (i, (name, _, env, _, _)) in recs.iter().enumerate() {
-            if !name.starts_with("inferred here") && name != "(inline)" {
-                if let Some(p) = self.envs[*env].parent {
-                    if let Some(s) = self.lookup(p, name) {
-                        if self.syms[s].kind == SymKind::Action {
-                            declared.insert(s, i);
-                        }
-                    }
-                }
-            }
-        }
-        let mut writers: HashMap<SId, Vec<(String, String, Vec<String>, usize)>> = HashMap::new();
-        let mut said: HashSet<SId> = HashSet::new();
-        for (ri, (name, body, env, line, at)) in recs.iter().enumerate() {
-            let f = fam(&ActionRec { name: name.clone(), body, env: *env, line: *line, at: *at, params: None });
-            let (calls, writes) = await_order(body);
-            let mut notes: Vec<(&Stmt, EId, Span)> = writes.iter().filter(|(_, after)| *after).map(|(w, _)| (*w, *env, w.span)).collect();
-            let mut seen: HashSet<SId> = HashSet::new();
-            let mut stack: Vec<(SId, Span)> = vec![];
-            for (c, after) in calls.iter() {
-                if !after {
-                    continue;
-                }
-                if let ExprKind::Call { f: callee, .. } = &c.k {
-                    if let ExprKind::Id(n) = &callee.k {
-                        if let Some(s) = self.lookup(*env, n) {
-                            stack.push((s, c.span));
-                        }
-                    }
-                }
-            }
-            // a helper's writes, depth first in the order its calls are written (ref's recursion)
-            stack.reverse();
-            while let Some((s, cat)) = stack.pop() {
-                let Some(&hi) = declared.get(&s) else { continue };
-                if !seen.insert(s) {
-                    continue;
-                }
-                let (_, hb, henv, _, _) = recs[hi];
-                let (hc, hw) = await_order(hb);
-                for (w, _) in hw {
-                    notes.push((w, henv, cat));
-                }
-                let mut more = vec![];
-                for (c, _) in hc {
-                    if let ExprKind::Call { f: callee, .. } = &c.k {
-                        if let ExprKind::Id(n) = &callee.k {
-                            if let Some(t) = self.lookup(henv, n) {
-                                more.push((t, cat));
-                            }
-                        }
-                    }
-                }
-                more.reverse();
-                stack.extend(more);
-            }
-            for (w, wenv, wat) in notes {
-                let Some(path) = fixed(w) else { continue };
-                let StmtKind::Write { target, .. } = &w.k else { continue };
-                let Some(src) = self.lookup(wenv, &target.name) else { continue };
-                if self.syms[src].kind != SymKind::Source || said.contains(&src) {
-                    continue;
-                }
-                let ws = writers.entry(src).or_default();
-                let first = ws.iter().find(|(fa, _, p, _)| *fa != f.0 && p.iter().enumerate().all(|(i, k)| i >= path.len() || path[i] == *k)).map(|(_, who, _, fi)| (who.clone(), *fi));
-                ws.push((f.0.clone(), f.1.clone(), path, ri));
-                let Some((first, fi)) = first else { continue };
-                said.insert(src);
-                self.set_line(*line);
-                self.at = wat;
-                let n = &target.name;
-                let cap = format!("{}{}", n[..1].to_uppercase(), &n[1..]);
-                let one = self.one_action(n, (&recs[fi].0, recs[fi].1, recs[fi].2), (name, body, *env), (self.actions[fi].params.is_some_and(|p| p.is_empty()), self.actions[ri].params.is_some_and(|p| p.is_empty()))).unwrap_or_else(|| {
-                    let fun = self.functional_both(n, &[recs[fi].1, body]).map(|f| format!(" — or, where whichever answer lands last may show (an error's message, a log), write it functionally in each, a write no run orders (W-6): {f}")).unwrap_or_default();
-                    format!("`action load{cap}(which: string) {{ … }}`{fun}")
-                });
-                self.err("TWO_ASYNC_WRITERS", "AC-1m", format!("{n} is written after an `await` by {first} and by {}: when a run of each is out at once (a click on one before the other answers), the one that started first can land last, and what it wrote stays — the run that started last writes among the runs of one action (AC-1l), and these are two. Write {n} after an `await` in one action, which both call with what tells them apart: {one}", f.1));
-            }
-        }
-    }
-    /// Round G (re-check 17's c05): TWO_ASYNC_WRITERS's other paste, where no one action is printed — every plain write of
-    /// the source after an `await` in the two, written functionally (`failure := _ => e.message`; one that reads the source
-    /// reads the updater's parameter). None where one writes a path or its text is not at hand. ref's `functionalBoth`.
-    fn functional_both(&self, name: &str, bodies: &[&'a [Stmt]]) -> Option<String> {
-        let src = self.opts.src;
-        let mut out = vec![];
-        for b in bodies {
-            for (w, after) in await_order(b).1 {
-                let StmtKind::Write { target, e } = &w.k else { continue };
-                if !after || target.is_ctx() || target.name != name || matches!(e.k, ExprKind::Fn { .. }) {
-                    continue;
-                }
-                if !target.path.is_empty() || w.span.is_none() || e.span.is_none() || src.is_empty() {
-                    return None;
-                }
-                let was = w.span.text(src);
-                let v = e.span.text(src);
-                let now = functional_fix(name, e, src).unwrap_or_else(|| if matches!(e.k, ExprKind::Rec(_)) { format!("{name} := _ => ({v})") } else { format!("{name} := _ => {v}") });
-                out.push(format!("`{now}` in place of `{was}` (line {})", src[..w.span.start as usize].split('\n').count()));
-            }
-        }
-        (!out.is_empty()).then(|| out.join(", "))
-    }
-    /// Re-check 15 (C2, 2026-12-02): TWO_ASYNC_WRITERS's one action, ready to paste — where the two are declared actions with
-    /// no parameter whose bodies differ only in literals, those become its parameters, and each call is printed with its
-    /// own. ref's `oneAction`.
-    fn one_action(&self, name: &str, a1: (&String, &[Stmt], EId), a2: (&String, &[Stmt], EId), bare: (bool, bool)) -> Option<String> {
-        let decl = |a: &(&String, &[Stmt], EId)| -> bool {
-            a.0 != "(inline)" && !a.0.starts_with("inferred here") && !a.1.is_empty() && self.envs[a.2].parent.and_then(|p| self.lookup(p, a.0)).is_some_and(|s| self.syms[s].arity == Some(0))
-        };
-        // (re-check 16's M3) …or one is a handler that takes nothing: its steps become the call
-        let handler = |a: &(&String, &[Stmt], EId), bare: bool| -> bool { a.0.starts_with("inferred here") && bare && !a.1.is_empty() };
-        let (d1, d2) = (decl(&a1), decl(&a2));
-        if !(d1 || handler(&a1, bare.0)) || !(d2 || handler(&a2, bare.1)) || self.opts.src.is_empty() {
-            return None;
-        }
-        let text = |b: &[Stmt]| -> Option<String> {
-            let (x, y) = (b.first()?.span, b.last()?.span);
-            if x.is_none() || y.is_none() {
-                return None;
-            }
-            self.opts.src.get(x.start as usize..y.end as usize).map(str::to_string)
-        };
-        let (t1, t2) = (text(a1.1)?, text(a2.1)?);
-        let (k1, k2) = (lex_lits(&t1), lex_lits(&t2));
-        if k1.len() != k2.len() {
-            return None;
-        }
-        let mut params: Vec<(&str, String, String)> = vec![];
-        let mut at: Vec<(usize, usize, usize)> = vec![];
-        for (x, y) in k1.iter().zip(k2.iter()) {
-            if x.1 == y.1 {
-                continue;
-            }
-            if x.0 == "id" || x.0 != y.0 {
-                return None;
-            }
-            let j = match params.iter().position(|p| p.1 == x.1 && p.2 == y.1) {
-                Some(j) => j,
-                None => {
-                    params.push((if x.0 == "str" { "string" } else { "number" }, x.1.clone(), y.1.clone()));
-                    params.len() - 1
-                }
-            };
-            at.push((x.2, x.2 + x.1.len(), j));
-        }
-        if params.is_empty() {
-            return None;
-        }
-        let ps: Vec<String> = (1..=params.len()).map(|i| format!("v{i}")).collect();
-        let mut body = t1.clone();
-        for (s0, e0, j) in at.iter().rev() {
-            body = format!("{}{}{}", &body[..*s0], ps[*j], &body[*e0..]);
-        }
-        let one = format!("load{}{}", name[..1].to_uppercase(), &name[1..]);
-        let decl_ps = params.iter().enumerate().map(|(i, p)| format!("{}: {}", ps[i], p.0)).collect::<Vec<_>>().join(", ");
-        let c1 = params.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(", ");
-        let c2 = params.iter().map(|p| p.2.clone()).collect::<Vec<_>>().join(", ");
-        let gone: Vec<&String> = [(d1, a1.0), (d2, a2.0)].into_iter().filter(|x| x.0).map(|x| x.1).collect();
-        let call = |d: bool, n: &String, t: &str, c: &str| if d { format!("`{one}({c})` where `{n}()` is called") } else { format!("`{one}({c})` in place of the handler's steps `{}`", t.trim()) };
-        let place = match gone.len() { 2 => format!("in place of the actions {} and {}", gone[0], gone[1]), 1 => format!("in place of the action {}", gone[0]), _ => "beside the declarations".to_string() };
-        Some(format!("`action {one}({decl_ps}) {{ {} }}` {place}, and {}, {}", body.trim(), call(d1, a1.0, &t1, &c1), call(d2, a2.0, &t2, &c2)))
     }
     /// 12 SF-5d (2026-12-02): a value only the browser has (`export client const window: Window`, `@reactivescript/std/platform`)
     /// is read where the browser is and the run is one moment: a handler, an action, an effect's apply block. Anywhere else its
@@ -12844,14 +12615,10 @@ impl<'a> Checker<'a> {
                     let why = if ctx.server { None } else { inferred_action(ss) };
                     self.stmts(ss, inner, Ctx { server: ctx.server, in_action: why.is_some(), ..Ctx::imperative() });
                     if let Some(w) = why {
-                        self.actions.push(ActionRec { name: format!("inferred here (AC-1b: {})", trigger_text(w)), body: ss, env: inner, line: self.line, at: self.at, params: Some(params) });
+                        self.actions.push(ActionRec { name: format!("inferred here (AC-1b: {})", trigger_text(w)), body: ss, env: inner, line: self.line, at: self.at });
                     }
                     if !ctx.server {
                         self.run_checks_with(ss, inner, why.is_some(), params, why.is_some(), vec![], false, Some(inner));
-                    }
-                    // AC-1m
-                    if why.is_none() && !ctx.server && stmts_await(ss) {
-                        self.await_then_call(e, params, ss, inner);
                     }
                     // AC-1n
                     if !ctx.server {
@@ -13375,7 +13142,7 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     self.comp("action", env, Some("(inline)".into()), None, |c| c.stmts(body, env, Ctx { in_action: true, ..Ctx::imperative() }));
-                    self.actions.push(ActionRec { name: "(inline)".into(), body, env, line: self.line, at: self.at, params: None });
+                    self.actions.push(ActionRec { name: "(inline)".into(), body, env, line: self.line, at: self.at });
                     self.run_checks(body, env, true, &[], false);
                     self.late_callbacks(body, env, LateGiven::None, false); // AC-1n
                 }
@@ -17026,7 +16793,6 @@ impl<'a> Checker<'a> {
             } };
             self.err("CONTEXT_NOT_FOUND", "RG-7b", format!("{}: no provision of {} (declared in {}) above this region on any path that renders it{tail}", it.what, key_name(&it.name), file));
         }
-        self.two_async_writers(); // AC-1m
         for (name, line, f, at) in act_f {
             // (2026-12-02, rx-remaining: a handler's own message — no caller awaits a handler, so there is no caller's `try` to print)
             if !f.cls.is_empty() && name.starts_with("inferred here") {

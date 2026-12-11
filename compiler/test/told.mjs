@@ -465,7 +465,8 @@ for (const [name, what, files, ok] of CLI) {
 //  - c03: a closure's parameter written as a pattern (TanStack's `({ pageParam }) => …`): PARSE prints that closure
 //    with one name.  - c04: UNHANDLED_FAILURE read by an `if`'s condition or an attribute: the `{if …}` or the element
 //    wrapped, from its text (on one line whole; over several, what goes before its first line and after its last).
-//  - c05: TWO_ASYNC_WRITERS of the guide's "write the error both ways" in two actions: each write, functional.
+//  - c05: the guide's "write the error both ways" in two actions: TWO_ASYNC_WRITERS printed each write functional; since
+//    Simplify S1 it is accepted as written (AC-1l (c) orders the two actions' writes).
 //  - c06: CONTENT_MODEL, `<tr>` in `<table>`: the `<tbody>` around the rows.
 //  - C3: `import reads` of a module with no row, its call answered by a closure given to JavaScript (`queryFn`): accepted
 //    (the only word offered was `pure`, false of a fetch).
@@ -566,7 +567,7 @@ export default component App() {
   </div>
 }
 ` }, ["UNHANDLED_FAILURE"], /before `\{if availability\.ok \{` \(line 7\), and `\}\}` after its last line, `\}\}` \(line 11\)/],
-  ["g-c05-two-catch", "the error written both ways in two actions: each write printed functional (c05)", { ...LOADS, "main.rx": `import { save } from "./api.js"
+  ["g-c05-two-catch", "the error written both ways in two actions: accepted as written since Simplify S1 (c05; AC-1l (c) orders the two actions' writes)", { ...LOADS, "main.rx": `import { save } from "./api.js"
 export default component App() {
   source failure := ""
   source shown := ""
@@ -581,7 +582,7 @@ export default component App() {
   }
   <div><button onClick={() => one()}>1</button><button onClick={() => two("")}>2</button><p>{shown} {count} {failure}</p></div>
 }
-` }, ["TWO_ASYNC_WRITERS"], /write it functionally in each, a write no run orders \(W-6\): `failure := _ => e\.message` in place of `failure := e\.message` \(line 8\), `failure := _ => e\.message` in place of `failure := e\.message` \(line 12\)/],
+` }, [], null],
   ["g-c06-tbody", "`<tr>` in `<table>`: the `<tbody>` printed around the rows (c06)", { "main.rx": `export default component App() {
   source rows := ["a", "b"]
   <table class="q">

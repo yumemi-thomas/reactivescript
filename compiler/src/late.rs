@@ -237,7 +237,7 @@ impl<'a> Checker<'a> {
         }
     }
     /// Where the awaited form goes: in the handler where it then writes itself (an action, AC-1b) or calls only its own
-    /// closures; as a declared action where it calls what was given or an action (AC-1m).
+    /// closures; as a declared action where it calls what was given or an action.
     fn late_place(&self, fix: &str, chain: &str, lates: &[&Late<'a>], env: EId, ac: &str, cx: &LateCx<'a>) -> Option<String> {
         if cx.declared || lates.iter().any(|l| l.w.is_some()) || lates.iter().all(|l| l.local) {
             let f = if cx.bare { format!("{{ {fix} }}") } else { fix.to_string() };
@@ -380,7 +380,7 @@ impl<'a> Checker<'a> {
                         Some(w) => format!(" {w}{}", if is_root && w.starts_with("in the handler") { stmt.map(|(l, s)| self.late_before(l, s, env, cx)).unwrap_or_default() } else { String::new() }),
                         None => " in an action, where the run that started last writes — `let r = await …` in place of `.then(r => …)`, in `action name(…) { … }` given what these steps read of the handler".to_string(),
                     };
-                    out.push((at_of(l0, e), format!("{what} in a promise's `.{lm}` callback: {} lands when the promise settles, in the order the promises settle, and nothing orders it — the handler that made it is no action (AC-1b) — so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it{tail} (statements after it then run after the answer: move above it what must not wait)", if l0.w.is_some() { "it" } else { "what it writes" })));
+                    out.push((at_of(l0, e), format!("{what} in a promise's `.{lm}` callback: {} lands when the promise settles, in the order the promises settle, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show (AC-1l: the run that started last writes). Await it{tail} (statements after it then run after the answer: move above it what must not wait)", if l0.w.is_some() { "it" } else { "what it writes" })));
                 }
             }
             if let ExprKind::Id(fname) = &f.k {
@@ -437,14 +437,14 @@ impl<'a> Checker<'a> {
                                         PathSeg::Expr(x) => path.push_str(&format!("[{}]", self.src_of(x))),
                                     }
                                 }
-                                let head = format!("`{path} := …` is written in the callback given to {wh}, which its declaration says runs later (`handler`): it lands when {fname} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ");
+                                let head = format!("`{path} := …` is written in the callback given to {wh}, which its declaration says runs later (`handler`): it lands when {fname} calls it, in the order the calls come back, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show. ");
                                 match &placed {
                                     Some(p) => format!("{head}Await it {p}{imp} (statements after it then run after the answer: move above it what must not wait). Where {fname} calls it many times (a listener), write it functionally instead, `{path} := {arg} => {v}` in place of `{path} := {v0}` (W-6): every call's write lands, and the last to come back shows"),
                                     None => format!("{head}Write it functionally, `{path} := {arg} => {v}` in place of `{path} := {v0}` (W-6): every call's write lands, and the last to come back shows; for the last click to show, call what answers a promise and await it in the handler (`let r = await …; {path} := r`, AC-1l)"),
                                 }
                             } else {
                                 let callee = match late.call { Some(c) => match &c.k { ExprKind::Call { f: g, .. } => self.src_of(g), _ => String::new() }, None => self.src_of(cb) };
-                                let head = format!("`{callee}(…)` is called ({}) {} the callback given to {wh}, which its declaration says runs later (`handler`): what it writes lands when {fname} calls it, in the order the calls come back, and nothing orders it — the handler that gave it is no action (AC-1b) — so of two clicks the older answer can show. ", late.who.clone().unwrap_or_default(), if is_fn { "in" } else { "as" });
+                                let head = format!("`{callee}(…)` is called ({}) {} the callback given to {wh}, which its declaration says runs later (`handler`): what it writes lands when {fname} calls it, in the order the calls come back, and nothing orders it, since the callback is outside the run that handed it out, so of two clicks the older answer can show. ", late.who.clone().unwrap_or_default(), if is_fn { "in" } else { "as" });
                                 match &placed {
                                     Some(p) => format!("{head}Await it {p}{imp} (statements after it then run after the answer: move above it what must not wait). Where {fname} calls it many times (a listener), what {callee} writes is written functionally instead (`x := cur => …`, W-6)"),
                                     None => format!("{head}Call what answers a promise and await it in an action (`let r = await …; {callee}(r)`, AC-1l), or, where {fname} calls it many times (a listener), write what {callee} writes functionally (`x := cur => …`, W-6)"),

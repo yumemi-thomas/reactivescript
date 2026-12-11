@@ -1,5 +1,5 @@
 //! Round E (re-check 15, 2026-12-02): what the checker's messages print from a program's own text — an `extend` row
-//! merged with the word it lacks (MO-8y), a reader wrapped in its boundary (R-f-5), one action from two (AC-1m), the
+//! merged with the word it lacks (MO-8y), a reader wrapped in its boundary (R-f-5), the
 //! awaited form of a callback's write (AC-1n). ref/src/check.ts has each beside its message.
 use crate::ast::{children, Expr, ExprKind, Node, Span};
 
@@ -212,52 +212,6 @@ pub fn hole_wrap(src: &str, at: Span, cls: &str) -> Option<(String, String)> {
     let expr = &src[s0..e0];
     let suffix = if cls == "Error" { String::new() } else { format!(": {cls}") };
     Some((hole.to_string(), format!("{{errored fallback(e{suffix}) {{ <span>{{e.message}}</span> }} {{ {{{expr}}} }}}}")))
-}
-
-/// A body's tokens as TWO_ASYNC_WRITERS's one action reads them: `(kind, text, start)` — string and number literals, names,
-/// and every other character. ref's `lexLits`.
-pub fn lex_lits(t: &str) -> Vec<(&'static str, String, usize)> {
-    let b: Vec<(usize, char)> = t.char_indices().collect();
-    let end = |j: usize| if j < b.len() { b[j].0 } else { t.len() };
-    let mut out = vec![];
-    let mut i = 0;
-    while i < b.len() {
-        let (at, c) = b[i];
-        if c.is_whitespace() {
-            i += 1;
-            continue;
-        }
-        if c == '"' || c == '\'' {
-            let mut j = i + 1;
-            while j < b.len() && b[j].1 != c {
-                j += if b[j].1 == '\\' { 2 } else { 1 };
-            }
-            out.push(("str", t[at..end((j + 1).min(b.len()))].to_string(), at));
-            i = j + 1;
-            continue;
-        }
-        if c.is_ascii_digit() {
-            let mut j = i;
-            while j < b.len() && (b[j].1.is_ascii_digit() || b[j].1 == '.' || b[j].1 == '_') {
-                j += 1;
-            }
-            out.push(("num", t[at..end(j)].to_string(), at));
-            i = j;
-            continue;
-        }
-        if c.is_ascii_alphabetic() || c == '_' || c == '$' {
-            let mut j = i;
-            while j < b.len() && (b[j].1.is_ascii_alphanumeric() || b[j].1 == '_' || b[j].1 == '$') {
-                j += 1;
-            }
-            out.push(("id", t[at..end(j)].to_string(), at));
-            i = j;
-            continue;
-        }
-        out.push(("op", c.to_string(), at));
-        i += 1;
-    }
-    out
 }
 
 /// AC-1n: whether `name` stands in `t` as a name of its own (not part of another, not a field: `.name`).

@@ -616,7 +616,7 @@ nothing; what it calls after its `await` that writes — an action, a prop's or 
 the runs end, and when two are out at once (a second keystroke before the first answers) the older answer can stay.
 Calling an action: make the closure's steps an action (the message prints them), whose runs are numbered. Calling a
 function it was given: the waiting is the state's — call the function before any `await` with what is to be asked for,
-and where what it writes is declared, make it the action that awaits and writes (AC-1m).
+and where what it writes is declared, make it the action that awaits and writes (AC-1l).
 
 ```rx before
 -- module: ./api.d.rx
@@ -641,45 +641,6 @@ export default component App() {
   action put(v: string) { shown := v }
   action handle(e) { try { let r = await search(e.target.value); put(r) } catch (err) { } }
   <input onInput={(e) => handle(e)} />
-  <p>{shown}</p>
-}
-```
-
-### TWO_ASYNC_WRITERS
-
-AC-1l numbers the runs of one action together, and every handler that is an action together; two declared actions (or
-an action and a handler) are two families, and nothing orders one's runs against the other's. So when each writes the
-same source after an `await` — a plain write of the whole source or of a path of written-out keys — a click on one
-before the other answers can leave the older answer. Write it from one action, called from each place with what tells
-them apart (AC-1m); where the two are actions whose bodies differ only in literals, the message prints that action
-whole, and each call. A functional write (`log := v => [...v, r]`: every run's lands) and a path the run's own values
-choose (`rows[i].t := r`) are not ordered by AC-1l, and stay accepted.
-
-```rx before
--- module: ./api.d.rx
-export fn load(which: string): Promise<string>
--- main
-import { load } from "./api"
-export default component App() {
-  source shown := ""
-  action loadA() { try { let r = await load("a"); shown := r } catch (e) { } }
-  action loadB() { try { let r = await load("b"); shown := r } catch (e) { } }
-  <button onClick={() => loadA()}>a</button>
-  <button onClick={() => loadB()}>b</button>
-  <p>{shown}</p>
-}
-```
-
-```rx after
--- module: ./api.d.rx
-export fn load(which: string): Promise<string>
--- main
-import { load } from "./api"
-export default component App() {
-  source shown := ""
-  action loadShown(which: string) { try { let r = await load(which); shown := r } catch (e) { } }
-  <button onClick={() => loadShown("a")}>a</button>
-  <button onClick={() => loadShown("b")}>b</button>
   <p>{shown}</p>
 }
 ```

@@ -81,8 +81,8 @@ for (const [name, what, a, b] of REFUSED) {
     check(`${name}, pasted (${production ? "production" : "development"}): the last click shows`, got.seen === "bob" && !got.problems.length, got);
   }
 }
-// re-check 15 (C2): TWO_ASYNC_WRITERS printed a pattern (\`action loadShown(which: string) { … }\`); where the two actions
-// differ only in literals the one action is printed whole, with each call — pasted as printed, the last click shows
+// re-check 15 (C2): two actions that differ only in literals write one source after their `await` — refused until Simplify
+// S1 (TWO_ASYNC_WRITERS, which printed the one action whole); accepted as written now, and the last click shows (AC-1l (c))
 {
   const src = `import { load } from "./api.js"
 export default component App() {
@@ -96,19 +96,10 @@ export default component App() {
   </div>
 }
 `;
-  const [, r] = stage("two-actions", src), m = r.crate.diagnostics[0]?.message ?? "";
-  if (check("two-actions: TWO_ASYNC_WRITERS, both checkers, one message", r.agree && codes(r.crate).join() === "TWO_ASYNC_WRITERS" && m === r.ref.diagnostics[0]?.message, show(r))) {
-    const x = /`(action [^`]*)` in place of the actions (\w+) and (\w+), and `([^`]*)` where `\w+\(\)` is called, `([^`]*)` where/.exec(m);
-    if (check("two-actions: the one action printed whole, with each call", !!x, m)) {
-      const lines = src.split("\n").filter(l => !l.includes(`action ${x[2]}()`) && !l.includes(`action ${x[3]}()`));
-      lines.splice(3, 0, `  ${x[1]}`);
-      const pasted = lines.join("\n").replace(`${x[2]}()`, x[4]).replace(`${x[3]}()`, x[5]);
-      const [dir, r2] = stage("two-actions-pasted", pasted);
-      if (check("two-actions, pasted: accepted by both checkers", r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length, show(r2) + "\n" + pasted)) {
-        { const t = tsc(dir); check("two-actions, pasted: rx-tsc clean", t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
-        for (const production of [false, true]) { const got = await run(dir, production); check(`two-actions, pasted (${production ? "production" : "development"}): the last click shows`, got.seen === "bob" && !got.problems.length, got); }
-      }
-    }
+  const [dir, r] = stage("two-actions", src);
+  if (check("two-actions: accepted by both checkers, as written", r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, show(r))) {
+    { const t = tsc(dir); check("two-actions: rx-tsc clean", t.status === 0 && !/error/.test(t.out), t.out.slice(0, 600)); }
+    for (const production of [false, true]) { const got = await run(dir, production); check(`two-actions (${production ? "production" : "development"}): the last click shows`, got.seen === "bob" && !got.problems.length, got); }
   }
 }
 // Re-check 16 (F2, M1–M3): the same write through a call — a `.then` given a closure by its name, a callback that calls a
@@ -116,20 +107,16 @@ export default component App() {
 // showed (q48, q51–q53, q55); a handler with no braces was not read at all. Each is refused now, and what each message
 // prints is applied here as it is printed, message after message until both checkers accept: then rx-tsc is clean and
 // the last click shows in both builds. The same for a `.finally` (M1: its steps are the `finally`, and a write before the
-// `await` is `onFlush`'s), a `.catch` alone, AWAIT_THEN_CALL's actions (M2: a name each) and an action beside a handler
-// (M3: TWO_ASYNC_WRITERS prints the one action whole).
+// `await` is `onFlush`'s) and a `.catch` alone. Re-check 16's M2 and M3 (two handlers that await and call an action, an
+// action beside a handler) were refused until Simplify S1 (AWAIT_THEN_CALL, TWO_ASYNC_WRITERS); they are accepted as
+// written now, and the last click shows.
 const applyPrinted = (src, msgs, anchor) => {
   const put = line => { src = src.replace(anchor, `${line}\n  ${anchor}`); };
   for (const m of msgs) {
     let x;
     if ((x = /write `(action \w+\(\) \{[^`]*\})` beside the declarations of the block this is in \(the component's, or a `for`'s\), and `([^`]*)` in place of `([^`]*)`/.exec(m))) { src = src.replace(x[3], x[2]); put(x[1]); }
     else if ((x = /write `([^`]*)` in place of `([^`]*)`/.exec(m))) src = src.replace(x[2], x[1]);
-    else if ((x = /`(action \w+(\([^`)]*\)) (\{[^`]*\}))` beside it, and `([^`]*)` where the closure is/.exec(m))) { src = src.replace(`${x[2]} => ${x[3]}`, x[4]); put(x[1]); }
-    else if ((x = /in one action, which both call with what tells them apart: `(action [^`]*)` (?:in place of the actions? ([\w ]+?)|beside the declarations), and (.*)$/.exec(m))) {
-      for (const n of (x[2] ?? "").split(" and ").filter(Boolean)) src = src.split("\n").filter(l => !l.includes(`action ${n}()`)).join("\n");
-      for (const c of x[3].matchAll(/`([^`]*)` (?:where `(\w+\(\))` is called|in place of the handler's steps `([^`]*)`)/g)) src = src.replaceAll(c[2] ?? c[3], c[1]);
-      put(x[1]);
-    } else return null;
+    else return null;
     for (const y of m.matchAll(/, and `(onFlush\([^`]*\))` in place of `([^`]*)`/g)) src = src.replace(y[2], y[1]);
     const imp = /\(with `(import [^`]*)`\)/.exec(m)?.[1]; if (imp && !src.includes(imp)) src = `${imp}\n${src}`;
   }
@@ -165,8 +152,8 @@ const CTX = `export default component App() {
 const THROUGH = [
   ["then-named", "`.then(done)`, a closure that writes given by its name (q48)", one("", `() => { let done = (r: string) => { shown := r }; load("ann", 300).then(done) }`, `() => { let done = (r: string) => { shown := r }; load("bob", 20).then(done) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
   ["then-local-call", "a `.then` callback calls a closure of the handler that writes (q53)", one("", `() => { let put = (r: string) => { shown := r }; load("ann", 300).then(r => put(r)) }`, `() => { let put = (r: string) => { shown := r }; load("bob", 20).then(r => put(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
-  ["then-action", "a `.then` callback calls an action that writes (q52): an action each, then the one action", one(`  action set(r: string) { shown := r }\n`, `() => { load("ann", 300).then(r => set(r)) }`, `() => { load("bob", 20).then(r => set(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE", "TWO_ASYNC_WRITERS"]],
-  ["then-action-name", "`.then(set)`, an action given by its name, in a handler with no braces", one(`  action set(r: string) { shown := r }\n`, `() => load("ann", 300).then(set)`, `() => load("bob", 20).then(set)`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE", "TWO_ASYNC_WRITERS"]],
+  ["then-action", "a `.then` callback calls an action that writes (q52): an action each, accepted as printed", one(`  action set(r: string) { shown := r }\n`, `() => { load("ann", 300).then(r => set(r)) }`, `() => { load("bob", 20).then(r => set(r)) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
+  ["then-action-name", "`.then(set)`, an action given by its name, in a handler with no braces", one(`  action set(r: string) { shown := r }\n`, `() => load("ann", 300).then(set)`, `() => load("bob", 20).then(set)`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
   ["bare-then", "a handler with no braces whose `.then` writes", one("", `() => load("ann", 300).then(r => { shown := r })`, `() => load("bob", 20).then(r => { shown := r })`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
   ["then-prop", "a child's `.then` callback calls a prop's function (q51)", `import { load } from "./api.js"
 component Btn(props: { v: string; ms: number; onDone: (r: string) => void }) {
@@ -179,8 +166,8 @@ component Btn(props: { v: string; ms: number; onDone: (r: string) => void }) {
 }
 ${BOX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
   ["catch-only", "a `.catch` alone writes (q54)", one("", `() => { fail("ann", 300).catch(e => { shown := "ann" }) }`, `() => { fail("bob", 20).catch(e => { shown := "bob" }) }`), `<div class="out">`, ["LATE_CALLBACK_WRITE,LATE_CALLBACK_WRITE"]],
-  ["await-then-call", "M2: two handlers that await and call an action — a name each, then the one action (q61)", one(`  action put(v: string) { shown := v }\n`, `() => { try { let r = await load("ann", 300); put(r) } catch (e) { } }`, `() => { try { let r = await load("bob", 20); put(r) } catch (e) { } }`), `<div class="out">`, ["AWAIT_THEN_CALL,AWAIT_THEN_CALL", "TWO_ASYNC_WRITERS"]],
-  ["action-and-handler", "M3: an action and a handler write after their `await` (q63)", one(`  action showA() { try { let r = await load("ann", 300); shown := r } catch (e) { } }\n`, `() => showA()`, `() => { try { let r = await load("bob", 20); shown := r } catch (e) { } }`), `<div class="out">`, ["TWO_ASYNC_WRITERS"]],
+  ["await-then-call", "two handlers that await and call an action (q61): accepted as written (Simplify S1: each is a run)", one(`  action put(v: string) { shown := v }\n`, `() => { try { let r = await load("ann", 300); put(r) } catch (e) { } }`, `() => { try { let r = await load("bob", 20); put(r) } catch (e) { } }`), `<div class="out">`, []],
+  ["action-and-handler", "an action and a handler write after their `await` (q63): accepted as written (AC-1l (c))", one(`  action showA() { try { let r = await load("ann", 300); shown := r } catch (e) { } }\n`, `() => showA()`, `() => { try { let r = await load("bob", 20); shown := r } catch (e) { } }`), `<div class="out">`, []],
   // Round G (re-check 17's F2): a writer reached through a record's field — a context's value, a prop that is a record,
   // the component's own record, a context's field handed to a library — was accepted, and the older answer showed
   ["then-context-field", "`p.put(r)`, a field of a context's value (r17 c02)", `import { load } from "./api.js"
@@ -217,13 +204,13 @@ component Btn(props: { v: string; ms: number }) {
   <button onClick={() => { after(props.v, props.ms, p.put) }}>{props.v}</button>
 }
 ${CTX}`, `<button onClick`, ["LATE_CALLBACK_WRITE"]],
-  ["await-context-field", "a handler that awaits, then calls a context's field: AWAIT_THEN_CALL, its steps printed as an action", `import { load } from "./api.js"
+  ["await-context-field", "a handler that awaits, then calls a context's field: accepted as written (Simplify S1: the handler is a run)", `import { load } from "./api.js"
 context panel: { put: (v: string) => void }
 component Btn(props: { v: string; ms: number }) {
   p = use panel
   <button onClick={() => { try { let r = await load(props.v, props.ms); p.put(r) } catch (e) { } }}>{props.v}</button>
 }
-${CTX}`, `<button onClick`, ["AWAIT_THEN_CALL"]],
+${CTX}`, `<button onClick`, []],
 ];
 for (const [name, what, src0, anchor, rounds] of THROUGH) {
   if (process.argv[2] && !name.includes(process.argv[2])) continue;

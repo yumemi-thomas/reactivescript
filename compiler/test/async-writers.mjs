@@ -1,12 +1,13 @@
-// 06 AC-1m (2026-12-02, round D1): the run that started last writes — among the runs of one family. AC-1l numbers the runs
-// of one declared action, and of every handler that is an action (F1); a write it cannot order landed in the order the
-// runs ended. Measured on this tree before the rule, in Solid's development and production builds (click the slow one, then
-// the fast one 10 ms later): nine ordinary shapes ended on the older click's answer, with nothing said — two declared
-// actions writing one source after their `await`; an action and a handler; two actions that call one helper; and a handler
-// that awaits and writes nothing itself, calling after its `await` an action, a prop's function (from one component or
-// two) or a context's (such a handler is no action, AC-1b, so its runs were never numbered). Each is refused now, by both
-// checkers alike; a handler's message prints its own steps as an action, which pasted as printed ends on the last click;
-// the shapes that were right stay accepted and right.   node compiler/test/async-writers.mjs   (needs what bench/run.mjs needs)
+// 06 AC-1l (Simplify S1, 2026-12-11): the newest run wins a place. Round D1 (2026-12-02) measured, in Solid's development
+// and production builds (click the slow one, then the fast one 10 ms later), nine ordinary shapes that ended on the older
+// click's answer with nothing said — two declared actions writing one source after their `await`; an action and a
+// handler; two actions that call one helper; and a handler that awaits and writes nothing itself, calling after its
+// `await` an action, a prop's function (from one component or two) or a context's — and refused them (AC-1m:
+// TWO_ASYNC_WRITERS, AWAIT_THEN_CALL). Since Simplify S1 a handler that awaits is a run whether it writes or not (AC-1b),
+// what it calls after its `await` writes for that run, and a run's write after its `await` is dropped once a writer that
+// started after it has written the place (AC-1l (c)): each shape is accepted by both checkers alike as written and ends
+// on the last click, in both builds. The shapes that were right stay accepted and right.
+//   node compiler/test/async-writers.mjs   (needs what bench/run.mjs needs)
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ws, workspace, both, Runner } from "../../bench/harness.mjs";
@@ -43,7 +44,7 @@ export default component App() {
   action put(v: string) { shown := v }
   <div class="out"><input class="q" onInput={(e) => { try { let r = await save(e.target.value); put(r) } catch (err) { } }} />{shown}</div>
 }
-`, TYPE, 1, null],
+`, TYPE],
   ["a prop's function called after the `await` (one component, typed twice)", `import { save } from "./search.js"
 component Box(props: { onResult: (v: string) => void }) {
   <input class="q" onInput={(e) => { try { let r = await save(e.target.value); props.onResult(r) } catch (err) { } }} />
@@ -52,16 +53,7 @@ export default component App() {
   source shown := "none"
   <div class="out"><Box onResult={(v) => { shown := v }} />{shown}</div>
 }
-`, TYPE, 1, `import { save } from "./search.js"
-component Box(props: { onAsk: (q: string) => void }) {
-  <input class="q" onInput={(e) => { props.onAsk(e.target.value) }} />
-}
-export default component App() {
-  source shown := "none"
-  action load(q: string) { try { let r = await save(q); shown := r } catch (err) { } }
-  <div class="out"><Box onAsk={load} />{shown}</div>
-}
-`],
+`, TYPE],
   ["a prop's function, from two components", `import { save } from "./search.js"
 component A(props: { onDone: (v: string) => void }) {
   <button class="s" onClick={() => { try { let r = await save("slow"); props.onDone(r) } catch (e) { } }}>s</button>
@@ -73,19 +65,7 @@ export default component App() {
   source shown := "none"
   <div class="out"><A onDone={(v) => { shown := v }} /><B onDone={(v) => { shown := v }} />{shown}</div>
 }
-`, CLICK, 2, `import { save } from "./search.js"
-component A(props: { onAsk: (q: string) => void }) {
-  <button class="s" onClick={() => { props.onAsk("slow") }}>s</button>
-}
-component B(props: { onAsk: (q: string) => void }) {
-  <button class="f" onClick={() => { props.onAsk("fast") }}>f</button>
-}
-export default component App() {
-  source shown := "none"
-  action load(q: string) { try { let r = await save(q); shown := r } catch (e) { } }
-  <div class="out"><A onAsk={load} /><B onAsk={load} />{shown}</div>
-}
-`],
+`, CLICK],
   ["a context's function", `import { save } from "./search.js"
 context setter: (v: string) => void
 component A() {
@@ -102,54 +82,8 @@ export default component App() {
   provide setter = put
   <div class="out"><A /><B />{shown}</div>
 }
-`, CLICK, 2, `import { save } from "./search.js"
-context asker: (q: string) => void
-component A() {
-  ask = use asker
-  <button class="s" onClick={() => { ask("slow") }}>s</button>
-}
-component B() {
-  ask = use asker
-  <button class="f" onClick={() => { ask("fast") }}>f</button>
-}
-export default component App() {
-  source shown := "none"
-  action load(q: string) { try { let r = await save(q); shown := r } catch (e) { } }
-  provide asker = load
-  <div class="out"><A /><B />{shown}</div>
-}
-`],
+`, CLICK],
 ];
-for (const [what, src, script, n, restructured] of HANDLERS) {
-  const dir = stage(src), r = both(path.join(dir, "main.rx"));
-  const said = r.crate.diagnostics.filter(d => d.code === "AWAIT_THEN_CALL");
-  if (!check(`refused (AWAIT_THEN_CALL), by both alike: ${what}`, r.agree && said.length === n && codes(r.ref).filter(c => c === "AWAIT_THEN_CALL").length === n && r.crate.diagnostics.length === n, show(r))) continue;
-  if (restructured) {   // a function given to it: the state's component does the waiting, as one action (another way to write it)
-    const d3 = stage(restructured), r3 = both(path.join(d3, "main.rx"));
-    if (check("…written with the waiting the state's: accepted by both", r3.agree && !r3.crate.diagnostics.length && !r3.ref.diagnostics.length, show(r3))) {
-      const seen = await ends(d3, script);
-      check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen);
-    }
-  }
-  // (round G: a given function's message prints the closure's steps as an action too — an action per component is a
-  // family per component, and AC-1l (c) orders their writes: the last click shows, measured below)
-  // the fix as printed: the action beside the closure (a declaration of the component it is in), the closure replaced by its call
-  let fixed = src;
-  for (const d of [...said].sort((a, b) => b.line - a.line)) {
-    const m = /`(action handle\d*\([^`]*\) \{[^`]*\})` beside it, and `([^`]*)` where the closure is/.exec(d.message);
-    if (!check(`…its message prints the closure's steps as an action and the call (${d.line})`, !!m, d.message)) break;
-    const lines = fixed.split("\n"), at = d.line - 1, line = lines[at];
-    const body = m[1].slice(m[1].indexOf(") ") + 2), start = line.indexOf(body); const open = line.lastIndexOf("(", line.lastIndexOf("=>", start));
-    lines[at] = line.slice(0, open) + m[2] + line.slice(start + body.length);
-    lines.splice(at, 0, "  " + m[1]);
-    fixed = lines.join("\n");
-  }
-  const d2 = stage(fixed), r2 = both(path.join(d2, "main.rx"));
-  if (!check(`…pasted as printed: accepted by both`, r2.agree && !r2.crate.diagnostics.length && !r2.ref.diagnostics.length, show(r2) + "\n" + fixed)) continue;
-  const seen = await ends(d2, script);
-  check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen);
-}
-
 // ---------------------------------------------------------------- one source written after an `await` by two families
 const TWO = [
   ["two declared actions", `import { save } from "./search.js"
@@ -177,20 +111,18 @@ export default component App() {
 }
 `],
 ];
-for (const [what, src] of TWO) {
-  const r = both(path.join(stage(src), "main.rx"));
-  check(`refused (TWO_ASYNC_WRITERS), by both alike: ${what}`, r.agree && JSON.stringify(codes(r.crate)) === '["TWO_ASYNC_WRITERS"]' && JSON.stringify(codes(r.ref)) === '["TWO_ASYNC_WRITERS"]' && /`action loadShown\((?:which: string|v1: string)\) \{ [^`]* \}`/.test(r.crate.diagnostics[0].message) && r.crate.diagnostics[0].message === r.ref.diagnostics[0].message, show(r));
-}
-{ // the message's way: one action, called from each place with what tells them apart
-  const dir = stage(`import { save } from "./search.js"
+const ONE = `import { save } from "./search.js"
 export default component App() {
   source shown := "none"
   action loadShown(which: string) { try { let r = await save(which); shown := r } catch (e) { } }
   <div class="out"><button class="s" onClick={() => loadShown("slow")}>s</button><button class="f" onClick={() => loadShown("fast")}>f</button>{shown}</div>
 }
-`);
-  const r = both(path.join(dir, "main.rx"));
-  if (check("…one action, as the message says: accepted by both", r.agree && !r.crate.diagnostics.length, show(r))) { const seen = await ends(dir, CLICK); check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen); }
+`;
+for (const [what, src, script] of [...HANDLERS, ...TWO.map(([w, s]) => [w, s, CLICK]), ["one action, called from each place with what tells them apart", ONE, CLICK]]) {
+  const dir = stage(src), r = both(path.join(dir, "main.rx"));
+  if (!check(`accepted by both, as written: ${what}`, r.agree && !r.crate.diagnostics.length && !r.ref.diagnostics.length, show(r))) continue;
+  const seen = await ends(dir, script);
+  check(`…and the last click shows, in both builds: ${seen.join("  ")}`, lastShows(seen), seen);
 }
 
 // ---------------------------------------------------------------- what stays accepted, and right

@@ -6,7 +6,8 @@ import { standing } from "../compile/standing.ts";
 import { leaves, plainAt, unproxied } from "../compile/leaves.ts";
 import { inPrelude, language, builtin } from "../src/names.ts";
 import { classMap } from "../src/style.ts";
-import { inferredAction } from "../src/infer.ts";
+import { awaitRun } from "../compile/answers.ts";
+import { inferredAction, stmtsAwait } from "../src/infer.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
 import { instantiates, keptParts, ownUses, usesNow } from "../src/ast.ts";
 import { isRegexLit } from "../src/parse.ts";
@@ -701,7 +702,17 @@ export class Oracle {
       }
       case "arr": { const out: unknown[] = []; for (const i of e.items) { if (i.k === "spread") out.push(...(this.ev(i.e, scope, env) as unknown[])); else out.push(this.ev(i, scope, env)); } return out; }
       case "rec": { const o: Record<string, unknown> = {}; for (const f of e.fields) { if ("spread" in f) Object.assign(o, this.ev(f.spread, scope, env)); else o[f.key] = this.ev(f.v, scope, env); } return o; }
-      case "fn": if (e.stmts && inferredAction(e.stmts)) return this.lowerAction(e.params, e.stmts, scope, env);   // AC-1b
+      case "fn": if (e.stmts) {
+          if (inferredAction(e.stmts)) return this.lowerAction(e.params, e.stmts, scope, env);   // AC-1b
+          if (stmtsAwait(e.stmts)) {
+            const body = e.stmts;
+            return async (...args: unknown[]) => {
+              const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i]));
+              const result = await awaitRun(this.block(body, scope, en));
+              return result?.value;
+            };
+          }
+        }
         return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return e.stmts ? this.runStmts(e.stmts, scope, en) : this.ev(e.body, scope, en); };
       case "stylemap": return classMap(e.css);                      // 07 CSS-5
       case "call": {

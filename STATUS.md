@@ -18,27 +18,13 @@ current state.
 
 - *The core* — sources, equations, `:=`, regions, keyed lists — has had no finding since re-check 8, and every app of
   every round ran correctly once it was accepted.
-- *Async writes* (06 AC-1l, AC-1m, AC-1n): the run that started last writes, among the runs of one family (one declared
-  action, or every handler that is an action) — and, since round E, against any writer that started later (a clear
-  button, a reset action that does not await: AC-1l (c)). Shapes no run orders are refused with what to write
-  (`TWO_ASYNC_WRITERS` printing the one action whole, `AWAIT_THEN_CALL`, and `LATE_CALLBACK_WRITE` for a `.then` or a
-  library callback written from a handler — since round F also where the callback writes through a call: a closure, an
-  action, a prop's function, and since round G through a record's field: a context's value, a prop's record, the
-  component's own record — printing the awaited form where it is accepted); census 0 newly refused.
-- *Kept values* (02 W-1a, 06 ST-2a, ST-4a): a source's list kept in a history, a local or an action's argument is the
-  list as it was; the runtime moves a source whose root is held before its next root write, and — since round F — a
-  keyed list's row that is held elsewhere is not changed where it is: the list takes the written row (a new row: its
-  region is made again). Since round G the same in a source whose first value is `null` (`selected := todos[0]`, every
-  runtime), with `KEPT_ROW` advising the key to keep where a selection should follow. A guessed source kept in a history
-  is kept by its value. `ref/aliasing.ts`: 105 generated
-  shapes, every compiled runner the interpreter's frames, and 54 of them held to frames computed with every keep a
-  copy. Since round H (re-check 18) a path write does not reach another holder either — one rule for every write, a
-  record or a list held elsewhere is never changed in place (the first held container on the path is copied) — so a
-  kept value is a value whatever writes the source next; `ALIASED_STATE`, which advised a copy, is retired.
-  `ref/sequences.ts` draws sequences of 3–8 keeps, writes and restores (keyed, plain, nested keyed lists) against a
-  model where every write into a source is a deep copy: the interpreter and the four compiled runners 1,200 of 1,200
-  (seed 7), and Chromium in both builds (`compiler/test/sequences.mjs`); on 7b2a6068 the compiled runners failed 292
-  of those 1,200 (55 against the interpreter).
+- *Async writes* (06 AC-1l, AC-1n): writes after an await carry their run's start number, including writes made
+  by functions the handler calls. A later writer wins at overlapping paths. A callback handed off to a promise
+  or library is still subject to `LATE_CALLBACK_WRITE`, with the awaited form printed.
+- *Shared stores* (06 ST-2, ST-2a, ST-2d): a source keeps its Solid store identity, and a row held elsewhere
+  follows edits as in Solid. `ALIASED_STATE` refuses whole-value keeps where a write would show through them
+  and prints the copy. `ref/sequences.ts` and `compiler/test/sequences.mjs` exercise the sharing rule across the
+  interpreter, both compilers and both Chromium builds.
 - *The platform* (10 SV-7f, 12 SF-5d): `@reactivescript/std/platform` gives `window`, `document`, `fetch`, `URL`,
   `Map`, … by their own names; UNBOUND prints the import. rx-remaining's 30 everyday handler lines: 19 UNBOUND → 0, all
   30 accepted with the printed import. The browser's own objects are `client` values, read in handlers, actions and
