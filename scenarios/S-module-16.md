@@ -45,7 +45,7 @@ on: an operand of an operator that makes a primitive (arithmetic, a
 comparison, `!`), a template, a condition, `len(…)` and `str(…)`; and a
 closure gives what it returns, not what it captures. Such a value is read
 and rendered in the binding's own region, and may not leave it: passed to
-a component's prop, provided, exported, written to a source, thrown, or
+a component's prop without a borrowing proof (S-module-33), provided, exported, written to a source, thrown, or
 passed to a call that may keep it (an action of another module, an `io` JS
 fn, a method of another value, a function the checker cannot name) is
 `RENDERS_ESCAPES`. A

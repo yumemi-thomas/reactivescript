@@ -11,6 +11,9 @@ export default {
     { name: "a column's options are the library's", edit: ['{ accessorKey: "age", header: "Age", cell: AgeCell }', '{ accessorKey: "age", header: 5, cell: AgeCell }'], expect: /TS2322|TS2769|TS2345/ },
   ],
   bad: [
+    { name: "the pager reads the row model as a whole", edit: ["{props.table.getPageCount()} pages", "{str(props.table.getRowModel())} pages"], expect: "RENDERS_ESCAPES" },
+    { name: "the pager turns the page while rendering", edit: ["{props.table.getPageCount()} pages", "{str(props.table.nextPage())} pages"], expect: "RENDERS_ESCAPES" },
+    { name: "the pager calls a dynamically selected method", edit: ["props.table.getPageCount()", 'props.table[props.table.getCanPreviousPage() ? "getPageCount" : "nextPage"]()'], expect: "RENDERS_ESCAPES" },
     { name: "a row of the table handed up through a prop's callback", edit: ["<tr class=\"row\" onClick={() => { props.onPick(row.id) }}>{for cell in row.getVisibleCells() {", "<tr class=\"row\" onClick={() => { props.onPick(row) }}>{for cell in row.getVisibleCells() {"], expect: "RENDERS_ESCAPES" },
     { name: "the table kept in app state", edit: ["onClick={() => { people := ps => [...ps, { name: \"Di\", age: 52 }, { name: \"Ed\", age: 19 }] }}", "onClick={() => { people := [table] }}"], expect: "RENDERS_ESCAPES" },
     { name: "a cell component's context provided nowhere above the table", edit: ['  provide accent = "dark"\n', ""], expect: "CONTEXT_NOT_FOUND" },

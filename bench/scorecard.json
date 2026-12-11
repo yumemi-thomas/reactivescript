@@ -758,30 +758,23 @@
   },
   "table-pagination": {
     "good": {
-      "pass": 1,
+      "pass": 3,
       "total": 3,
-      "fails": [
-        "main.rx: accepted by the crate",
-        "main.rx: accepted by ref/"
-      ]
+      "fails": []
     },
     "types": {
-      "pass": 7,
+      "pass": 8,
       "total": 8,
-      "fails": [
-        "rx-tsc: clean with the library's types"
-      ]
+      "fails": []
     },
     "runtime": {
-      "pass": 0,
-      "total": 1,
-      "fails": [
-        "the good program runs"
-      ]
+      "pass": 10,
+      "total": 10,
+      "fails": []
     },
     "bad": {
-      "pass": 5,
-      "total": 5,
+      "pass": 8,
+      "total": 8,
       "fails": []
     },
     "unrep": {

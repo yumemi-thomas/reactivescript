@@ -1400,6 +1400,13 @@ name, `export component Dialog.Trigger(props: { … })` (MO-11q), and a member i
 
 ### RENDERS_ESCAPES
 
+A child can borrow a table for operations such as `props.table.getPageCount()` and a handler's
+`props.table.nextPage()`. Check the operation named in the diagnostic against the library declaration.
+A page count should return a number. A command returning `void` belongs inside a handler body.
+If the child stores the table, reads a field by a dynamic key or passes the table to an unknown consumer,
+give it the page count and a handler instead. This also works with an older package whose signature
+does not describe the child's operations.
+
 A JS fn declared `renders` (a headless table) has the components it is given checked where its result is bound, so
 that is where the result must be rendered (MO-11l). The result, and anything that may hold a part of it — an alias, a
 record or an array holding it, a field read out of it (`table.rows`), a row of a `for` over it, what a call given it

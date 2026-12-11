@@ -23,11 +23,11 @@ ssr-divergence        3/3 ✓          3/3 ✓          3/3 ✓          2/3 ✗
 start-route           3/3 ✓          5/5 ✓          8/8 ✓          2/2 ✓          1/1 ✓            20                        0             
 store-helper          3/3 ✓          3/4 ✗          1/4 ✗          4/4 ✓          —                12                        3             
 store-updater         3/3 ✓          5/5 ✓          5/5 ✓          5/5 ✓          —                12                        0             
-table-pagination      1/3 ✗          7/8 ✗          0/1 ✗          5/5 ✓          —                79                        12            
+table-pagination      3/3 ✓          8/8 ✓          10/10 ✓        8/8 ✓          —                79                        12
 -------------------------------------------------------------------------------------------------------------------------------------------
-total                 70/72          104/107        103/112        87/106         8/8              437                       195
+total                 72/72          105/107        113/121        90/109         8/8              437                       195
 
-Not green (33):
+Not green (29):
   ✗ duplicate-keys · bad caught · rows added with a key the list already has (known only when it runs) (dev: duplicate key|DUPLICATE_KEY) — ran silently
     known: 06 ST-4d, 08 CN-2: a key computed at run time is the data's (bin R). The checker refuses rows written out with one key; it cannot see a key that a click computes, a static check does not become a run-time one, and Solid's development build reports no duplicate either. The variant stays as the measure of that limit.
   ✗ effect-derived · bad caught · the total kept in a source, written by a mount effect that reads the others: computed once, stale after (EFFECT_RELAY_TEAR) — crate: accepted / ref: accepted
@@ -42,7 +42,7 @@ Not green (33):
   ✗ keyed-edits · bad caught · the list reset from a handler with two rows of one key (DUPLICATE_KEY) — crate: accepted / ref: accepted
   ✗ keyed-edits · bad caught · rows added in a handler's functional write, two written with one key (DUPLICATE_KEY) — crate: accepted / ref: accepted
   ✗ kobalte-select · runtime ok · no console errors or warnings — ["[STRICT_READ_UNTRACKED] Reactive value read directly in an effect callback will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).\n[STRICT_READ_UNTRACKED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/strict-read-untra"]
-    known: 06 ST-1, ST-2, guide/libraries.md ("A store has one identity"): an `.rx` source of records is a Solid store, so the option the select is given as its `value` is a store's row. Kobalte 2.0.0-alpha reads the value's key inside an effect's callback (`SelectionManager.getKey`, from `SelectBase`'s effect), and Solid's development build warns of any reactive read there (`STRICT_READ_UNTRACKED`). The select works — every other check of this run is green — and the warning is the library's read, in the library: the same happens in a Solid app that keeps its options in `createStore`. `.rx` has no source of records that is not a store (the accepted limit: a structured source has one identity, and its rows are the store's).
+    known: When the list grows, Kobalte 2.0.0-alpha runs SelectBase’s effect to keep the selected keys. SelectionManager.setSelectedKeys calls getKey, which reads the reactive collection inside the effect callback. Solid warns (STRICT_READ_UNTRACKED) even with plain copies of the options and value. Selection and list updates still work.
   ✗ optimistic-todo · bad caught · an optimistic write outside an action: a guess in a handler that awaits nothing (GUESS_OUTSIDE_ACTION) — crate: accepted / ref: accepted
   ✗ optimistic-todo · bad caught · an await before the optimistic write: the row shows only once the server has answered (advice: GUESS_AFTER_AWAIT) — crate: accepted, advice none / ref: accepted, advice none
   ✗ primitives-virtual · bad caught · a listener's disposer dropped (its type is the library's alias for `() => void`) (DISPOSER_DROPPED) — crate: accepted / ref: accepted
@@ -60,10 +60,6 @@ Not green (33):
   ✗ store-helper · runtime ok · the helper moved the draft's own list: the store follows — todo,doing,done / 1 moves
   ✗ store-helper · runtime ok · a helper that sorts in place — todo,doing,done
   ✗ store-helper · runtime ok · and again, composed — todo,doing,done / 2 moves
-  ✗ table-pagination · good accepted · main.rx: accepted by the crate — RENDERS_ESCAPES@47: table holds components `renders` checked where table is bound, and here it is passed to <DataTablePagination> as table: render it in the view where table is bou
-  ✗ table-pagination · good accepted · main.rx: accepted by ref/ — RENDERS_ESCAPES@47: table holds components `renders` checked where table is bound, and here it is passed to <DataTablePagination> as table: render it in the view where table is bou
-  ✗ table-pagination · types kept · rx-tsc: clean with the library's types — main.rx:47:3 - error RENDERS_ESCAPES: table holds components `renders` checked where table is bound, and here it is passed to <DataTablePagination> as table: render it in the view where table is bound — what leaves that view is a primitive made of it (`str(…)`, a template, arithmetic, a comparison, `len(…)`) — or declare the library `renders(later)` with a prop that `renders` it (MO-11o), or `renders(root, …)` if it 
-  ✗ table-pagination · runtime ok · the good program runs — not compiled: the checker refused it
 
 Declarations (words written by hand over rx-declare's draft; `any`s held):
   effect-derived/page.d.rx: 0 words by hand, 0 `any`

@@ -91,7 +91,9 @@ export function printSignature(sig: ModSig): string {
   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).`];
   for (const [n, x] of sig.exports) {
     const v = "value" in x ? x.value : undefined;
-    out.push(line(sig.file, n, x) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : ""));
+    const ops = x.kind === "comp" ? x.sig.borrows : x.kind === "fn" ? x.borrows : undefined;
+    const borrow = ops?.length ? ` borrows(${JSON.stringify(ops)})` : "";
+    out.push(line(sig.file, n, x) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow);
   }
   return out.join("\n") + "\n";
 }
@@ -152,6 +154,14 @@ export function parseSignature(src: string, file: string): ModSig {
     let m: RegExpExecArray | null;
     if (!t.startsWith("export ")) fail("a signature declares exports");
     let s = t.slice(7).trim();
+    const borrow = (s.startsWith("component ") || s.startsWith("pure fn ")) && / borrows\((\[.*\])\)$/.exec(s);
+    if (borrow) s = s.slice(0, borrow.index);
+    let borrows: string[][] | undefined;
+    if (borrow) {
+      const ops = parsePaths(borrow[1], fail);
+      if (ops.some(([prop, first, ...rest]) => !prop || !first?.startsWith(".") || rest.some((k, i) => !k.startsWith(".") && k !== "()" && !(k === "!" && i === rest.length - 1)))) fail("borrow operations");
+      borrows = ops;
+    }
     const suffix = / value\((\{.*\})\)$/.exec(s);
     let value: V.Value = {};
     if (suffix) {
@@ -166,7 +176,7 @@ export function parseSignature(src: string, file: string): ModSig {
     if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$/.exec(s))) {
       const params = split(m[2], ",").map(p0 => { const ref = /^ref\s/.test(p0); const p = ref ? p0.slice(4).trim() : p0; const c = p.indexOf(":"); return { name: (c < 0 ? p : p.slice(0, c)).trim(), ref, ...(c < 0 ? {} : { type: p.slice(c + 1).trim() }) }; });
       const r = rowWords(m[3] ?? ""); if (r.rest) fail("a fn's rows");
-      exports.set(m[1], { kind: "fn", params, instantiating: !!m[5], rows: r.rows, fails: r.fails, rejects: classesOf(m[4] ?? ""), value }); return;
+      exports.set(m[1], { kind: "fn", borrows: borrows ?? [], params, instantiating: !!m[5], rows: r.rows, fails: r.fails, rejects: classesOf(m[4] ?? ""), value }); return;
     }
     if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$/.exec(s))) {
       let body = (m[2] ?? "").trim(); const source = /^source\b/.test(body); if (source) body = body.slice(6).trim();
@@ -212,6 +222,7 @@ export function parseSignature(src: string, file: string): ModSig {
         if (provided.length) sig.providedActions = provided;
         if (io?.length) sig.providedIo = io;
       }
+      if (borrows) sig.borrows = borrows;
       exports.set(m[1], { kind: "comp", sig }); return;
     }
     if ((m = /^([A-Za-z_$][\w$]*)\s*(?::\s*(.*))?$/.exec(s))) { const [r, actions] = readActions(m[2] ?? "", fail); exports.set(m[1], { kind: "eq", rows: r.rows.filter(x => x !== "io"), fails: r.fails, io: r.rows.includes("io"), value: actions.length ? V.legacy(actions) : value }); return; }

@@ -7,7 +7,7 @@ export default {
   title: "Kobalte: a Select whose options are objects",
   declare: { "@kobalte/core/select": ["--run", "--dom"] },
   known: {
-    "no console errors or warnings": "06 ST-1, ST-2, guide/libraries.md (\"A store has one identity\"): an `.rx` source of records is a Solid store, so the option the select is given as its `value` is a store's row. Kobalte 2.0.0-alpha reads the value's key inside an effect's callback (`SelectionManager.getKey`, from `SelectBase`'s effect), and Solid's development build warns of any reactive read there (`STRICT_READ_UNTRACKED`). The select works — every other check of this run is green — and the warning is the library's read, in the library: the same happens in a Solid app that keeps its options in `createStore`. `.rx` has no source of records that is not a store (the accepted limit: a structured source has one identity, and its rows are the store's).",
+    "no console errors or warnings": "When the list grows, Kobalte 2.0.0-alpha runs SelectBase’s effect to keep the selected keys. SelectionManager.setSelectedKeys calls getKey, which reads the reactive collection inside the effect callback. Solid warns (STRICT_READ_UNTRACKED) even with plain copies of the options and value. Selection and list updates still work.",
   },
   types: [
     { name: "the root's props are Kobalte's own", edit: ['optionValue="id"', "optionValue={5}"], expect: /TS2322|TS2769/ },

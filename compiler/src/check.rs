@@ -234,8 +234,19 @@ enum Taint {
     /// E-10, E-5a: the instance a declared primitive made
     Instance,
 }
-/// MO-11l: a place a value may leave its binding's region through, looked at once every call's arguments are known
+/// MO-11l: operations performed by a child, or forwarded to another component.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Consumer {
+    Component(RId),
+    Helper(SId),
+}
+enum PropUse {
+    Steps(Vec<String>),
+    Forward(Consumer, String),
+}
+
 struct Sink<'a> {
+    target: Option<(RId, &'a str)>,
     /// the value leaving: an expression, or (an exported fn or action) the names its result mentions
     e: Option<&'a Expr>,
     names: Vec<String>,
@@ -280,6 +291,7 @@ struct Sym<'a> {
     side: Option<Side>,
     io_via: Option<String>,
     server_rejects: Option<ServerRejects<'a>>,
+    borrows: Option<Vec<Vec<String>>>,
     fn_decl: Option<&'a Decl>,
     decl_env: Option<EId>,
     /// MO-10: a declared JS primitive (a fn) or an instance of one, or a part of it (an equation): what its result is
@@ -412,6 +424,7 @@ impl<'a> Sym<'a> {
             side: None,
             io_via: None,
             server_rejects: None,
+            borrows: None,
             fn_decl: None,
             decl_env: None,
             foreign: None,
@@ -1703,6 +1716,9 @@ pub struct Checker<'a> {
     taint_busy: HashSet<(Taint, SId)>,
     taint_cut: usize,
     /// MO-11l: the places a `renders` value may leave through, decided after the walk
+    operations: HashMap<Consumer, IndexMap<String, Vec<PropUse>>>,
+    prefixes: HashSet<*const Expr>,
+    commands: HashSet<*const Expr>,
     sinks: Vec<Sink<'a>>,
     /// MO-10f, MO-10i: expressions written where a result with held fields, or one with draft parts, may stand whole:
     /// the object of a field read, an alias's value, an operand of a comparison, a condition
@@ -1904,6 +1920,9 @@ impl<'a> Checker<'a> {
             taint_memo: HashMap::new(),
             taint_busy: HashSet::new(),
             taint_cut: 0,
+            operations: HashMap::new(),
+            prefixes: HashSet::new(),
+            commands: HashSet::new(),
             sinks: vec![],
             whole_ok: HashSet::new(),
             callee_ids: HashSet::new(),
@@ -2290,7 +2309,7 @@ impl<'a> Checker<'a> {
                             let r = self.region(None, "imported", true, Some(sym.name.clone()));
                             let mut props = IndexMap::new();
                             props.insert("*".to_string(), PropSig { f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
-                            self.regions[r].sig = Some(CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
+                            self.regions[r].sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
                             sym.factory = Some((args.as_slice(), env));
@@ -2467,9 +2486,10 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { params, instantiating, rows, fails, rejects, value } => {
+                ExportSig::Fn { params, instantiating, rows, fails, rejects, value, borrows } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
                     s.value = Some(value.clone());
+                    s.borrows = Some(borrows.clone());
                     s.call_read = Some(Box::new(Value { pending: rows.iter().any(|r| r == "pending"), fails: fails.clone(), ..Value::default() }));
                     s.params = Some(params.clone());
                     s.instantiating = *instantiating;
@@ -2587,7 +2607,7 @@ impl<'a> Checker<'a> {
                 }
                 let own = xfails.iter().map(|c| Own { cls: c.clone(), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
-                c.regions[r].sig = Some(CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
+                c.regions[r].sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
                 let renders: HashMap<_, _> = xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), p.optional)).collect();
                 if !renders.is_empty() {
                     c.render_props.insert(r, renders);
@@ -2974,7 +2994,7 @@ impl<'a> Checker<'a> {
                         None => self.syms[s].rejects.clone().unwrap_or_default(),
                     };
                     let value = self.syms[s].fn_tail.map(|(v, scope)| self.value(v, scope)).unwrap_or_default();
-                    ExportSig::Fn { value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
+                    ExportSig::Fn { borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
                 }
                 SymKind::Action => ExportSig::Action,
                 SymKind::Server => {
@@ -3185,7 +3205,7 @@ impl<'a> Checker<'a> {
             Decl::Source { name, init, question, ty, .. } => {
                 self.sink(init, env, format!("written to {name}"));
                 if d.exported() {
-                    self.sinks.push(Sink { e: None, names: vec![name.clone()], env, line: self.line, why: "exported, for importers to render elsewhere".into() });
+                    self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "exported, for importers to render elsewhere".into() });
                 }
                 if *question {
                     self.comp("question", env, Some(name.clone()), None, |c| c.expr(init, env, reactive, None));
@@ -3205,6 +3225,13 @@ impl<'a> Checker<'a> {
                 });
             }
             Decl::Eq { name, e, deferred, key, ty, .. } => {
+                // A direct equation alias is checked at each use of the name.
+                if let ExprKind::Member { o, .. } = &e.k {
+                    if !d.exported() && self.prop_field(e, env).is_some() {
+                        self.prefixes.insert(e as *const Expr);
+                        self.prefixes.insert(&**o as *const Expr);
+                    }
+                }
                 if let Some(&made) = self.envs[env].vars.get(name.as_str()) {
                     // MO-11o: its component values are values, applied where a prop renders them
                     if let Some((args, cenv)) = self.syms[made].carried {
@@ -3248,7 +3275,7 @@ impl<'a> Checker<'a> {
                 }
                 // MO-11l: an export is a way out — its importers would render it under their own boundaries
                 if d.exported() {
-                    self.sinks.push(Sink { e: None, names: vec![name.clone()], env, line: self.line, why: "exported, for importers to render elsewhere".into() });
+                    self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "exported, for importers to render elsewhere".into() });
                     // MO-10f: a signature carries an equation's rows, not its fields': an importer's `x.data` would be unseen
                     if let Some(h) = self.envs[env].vars.get(name.as_str()).and_then(|&t| self.syms[t].held.first().cloned()) {
                         self.err("RESULT_AS_VALUE", "MO-10f", format!("{name} is a JS result whose fields hold or fail where each is read ({name}.{}), and a module's signature says nothing of a value's fields: export the field, `export {} = {name}.{}`, which carries its rows", h.0, h.0.rsplit('.').next().unwrap_or(""), h.0));
@@ -3373,7 +3400,7 @@ impl<'a> Checker<'a> {
                     self.syms[ps].param_of = me; // MO-10k
                 }
                 if d.exported() {
-                    self.sinks.push(Sink { e: None, names: vec![name.clone()], env, line: self.line, why: "what an exported action returns, for importers to render elsewhere".into() });
+                    self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "what an exported action returns, for importers to render elsewhere".into() });
                 }
                 self.comp("action", env, Some(name.clone()), None, |c| c.stmts(body, inner, Ctx { in_action: true, ..Ctx::imperative() }));
                 self.actions.push(ActionRec { name: name.clone(), body, env: inner, line: *line as i64 });
@@ -3410,7 +3437,7 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if d.exported() {
-                    self.sinks.push(Sink { e: None, names: vec![name.clone()], env, line: self.line, why: "what an exported fn gives, for importers to render elsewhere".into() });
+                    self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "what an exported fn gives, for importers to render elsewhere".into() });
                 }
                 self.comp("fn", env, Some(name.clone()), None, |c| {
                     c.block(decls, &[], inner, Ctx { in_fn: true, ..Ctx::reactive() });
@@ -4468,6 +4495,7 @@ impl<'a> Checker<'a> {
 
     /// `field`: the member read of an identifier (`props.title`), for the model (CP-6).
     fn expr(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
+        self.record_operation(e, env);
         // MO-10i: the closures being walked, innermost last — a library's draft is its callback's alone
         if let ExprKind::Fn { .. } = &e.k {
             // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
@@ -4612,12 +4640,122 @@ impl<'a> Checker<'a> {
         }
         None
     }
+    // MO-11l. Record maximal paths, keeping calls distinct from reading a method.
+    // A bare prop or a computed key prevents a proof for that input.
+    fn record_operation(&mut self, e: &'a Expr, env: EId) {
+        if self.prefixes.contains(&(e as *const Expr)) { return; }
+        let mut steps = vec![];
+        let mut x = e;
+        loop {
+            match &x.k {
+                ExprKind::Call { f, .. } => {
+                    let command = std::ptr::eq(x, e) && self.commands.contains(&(e as *const Expr));
+                    steps.push(if command { "!" } else { "()" }.to_string());
+                    x = f;
+                }
+                ExprKind::Member { o, p, .. } => { steps.push(format!(".{p}")); x = o; }
+                ExprKind::Index { o, i, .. } => {
+                    steps.push(lit_key(i).map_or_else(|| "*".into(), |k| format!(".{k}")));
+                    x = o;
+                }
+                _ => break,
+            }
+            self.prefixes.insert(x as *const Expr);
+        }
+        let name = match &x.k {
+            ExprKind::Id(n) | ExprKind::Pre { name: n, .. } => n,
+            _ => return,
+        };
+        let Some(s) = self.lookup(env, name).map(|id| &self.syms[id]) else { return };
+        let (consumer, prop) = match s.kind {
+            _ if s.param && s.param_of.is_some() => {
+                if !self.fn_stack.is_empty() { steps.clear(); }
+                (Consumer::Helper(s.param_of.unwrap()), name.clone())
+            }
+            SymKind::Props => (Consumer::Component(s.region), steps.pop().as_deref().and_then(|k| k.strip_prefix('.')).unwrap_or("*").to_string()),
+            SymKind::Eq => match s.val.and_then(|(v, scope)| self.prop_field(v, scope)) {
+                Some((r, key)) => (Consumer::Component(r), key),
+                None => return,
+            },
+            _ => return,
+        };
+        if steps.iter().any(|k| k == "*") || matches!(x.k, ExprKind::Pre { .. }) { steps.clear(); }
+        steps.reverse();
+        self.operations.entry(consumer).or_default().entry(prop).or_default().push(PropUse::Steps(steps));
+    }
+
+    // Resolve forwarding once per component/prop pair, including recursive applications.
+    fn borrows(&self, comp: Consumer) -> Vec<Vec<String>> {
+        let imported = |c| match c {
+            Consumer::Component(r) => self.regions[r].sig.as_ref().map(|sig| &sig.borrows),
+            Consumer::Helper(s) => self.syms[s].borrows.as_ref(),
+        };
+        if let Some(paths) = imported(comp) { return paths.clone(); }
+        let mut out = vec![];
+        let Some(fields) = self.operations.get(&comp) else { return out };
+        'field: for field in fields.keys() {
+            let mut queue = IndexSet::from([(comp, field.clone())]);
+            let mut paths = IndexSet::new();
+            let mut i = 0;
+            while let Some((r, key)) = queue.get_index(i).cloned() {
+                i += 1;
+                if let Some(ops) = imported(r) {
+                    let mut used = false;
+                    for p in ops.iter().filter(|p| p[0] == key) {
+                        used = true;
+                        paths.insert(p[1..].to_vec());
+                    }
+                    if !used { continue 'field; }
+                    continue;
+                }
+                let Some(inputs) = self.operations.get(&r) else { continue 'field };
+                if inputs.contains_key("*") { continue 'field; }
+                let Some(uses) = inputs.get(&key) else { continue 'field };
+                for op in uses {
+                    match op {
+                        PropUse::Forward(child, name) => { queue.insert((*child, name.clone())); }
+                        PropUse::Steps(p) if p.first().is_some_and(|k| k.starts_with('.')) => { paths.insert(p.clone()); }
+                        _ => continue 'field,
+                    }
+                }
+            }
+            for mut p in paths {
+                p.insert(0, field.clone());
+                out.push(p);
+            }
+        }
+        out
+    }
+
+    // Replay the child's operations against the producer's declaration at this application.
+    fn borrow_failure(&self, e: &Expr, env: EId, comp: RId, field: &str) -> Option<String> {
+        let opaque = || "the child may keep or render part of the value".to_string();
+        let Some(ty) = self.decl_ty(e, env, 0) else { return Some(opaque()) };
+        let mut used = false;
+        for path in self.borrows(Consumer::Component(comp)).iter().filter(|p| p[0] == field) {
+            used = true;
+            let mut t = ty.clone();
+            let name = || field.to_string() + &path[1..].iter().map(|k| if k == "!" { "()" } else { k.as_str() }).collect::<String>();
+            for k in &path[1..] {
+                let step = if let Some(key) = k.strip_prefix('.') { TStep::Field(key.into()) } else { TStep::Call };
+                let Some(next) = ty_step(&t, &step) else {
+                    return Some(format!("the library declaration does not describe {}", name()));
+                };
+                t = next;
+            }
+            if !ty_scalar(&t) { return Some(format!("{} may carry components", name())); }
+            if ty_members(&t, false).iter().any(|m| m == "void") && !path.last().is_some_and(|k| k == "!") {
+                return Some(format!("call {} as a statement inside a handler or action", name()));
+            }
+        }
+        (!used).then(opaque)
+    }
     /// MO-11l (ruled 2026-11-22): bare `renders` checks the components a call is given where its result is bound, so
     /// that result, and anything that may hold a part of it, stays in the region it is bound in. It leaves through a
     /// component's prop, a provision, an export, a source, a thrown value, or an argument of a call that may keep it:
     /// each is recorded here and decided once the module is walked (`renders_sinks`).
     fn sink(&mut self, e: &'a Expr, env: EId, why: String) {
-        self.sinks.push(Sink { e: Some(e), names: vec![], env, line: self.line, why });
+        self.sinks.push(Sink { target: None, e: Some(e), names: vec![], env, line: self.line, why });
     }
     fn renders_sinks(&mut self) {
         for sk in std::mem::take(&mut self.sinks) {
@@ -4626,6 +4764,13 @@ impl<'a> Checker<'a> {
                 None => sk.names.iter().find_map(|n| self.lookup(sk.env, n).and_then(|t| self.tainted(t, Taint::Renders)).map(|r| (n.clone(), r))),
             };
             if let Some((n, root)) = hit {
+                if let (Some(e), Some((comp, field))) = (sk.e, sk.target) {
+                    let Some(reason) = self.borrow_failure(e, sk.env, comp, field) else { continue };
+                    self.line = sk.line;
+                    let name = &self.syms[root].name;
+                    self.err("RENDERS_ESCAPES", "MO-11l", format!("{name} is {}, but {reason}. Pass a declared scalar or a handler instead, or render the components where {name} is bound", sk.why));
+                    continue;
+                }
                 self.line = sk.line;
                 let root = self.syms[root].name.clone();
                 self.renders_escape_msg(&n, &root, &sk.why);
@@ -4851,7 +4996,35 @@ impl<'a> Checker<'a> {
                 self.fn_srcs.insert(f as *const Expr, args.iter().map(|x| (x, env)).collect());
             }
         }
-        // MO-11l: a call may keep what it is given, or hand it to what renders it elsewhere
+        // Follow direct inputs through named .rx helpers, including a helper
+        // declared below its caller. A closure capturing a parameter is opaque.
+        if let ExprKind::Id(name) = &f.k {
+            if let Some(helper) = self.lookup(env, name).filter(|&id| {
+                let s = &self.syms[id];
+                s.kind == SymKind::Fn && !s.instantiating && s.foreign.is_none()
+            }) {
+                for (a, param) in args.iter().zip(self.syms[helper].params.iter().flatten()) {
+                    let source = match &a.k {
+                        ExprKind::Id(n) => self.lookup(env, n).and_then(|id| {
+                            let s = &self.syms[id];
+                            if s.param && self.fn_stack.is_empty() {
+                                return s.param_of.map(|f| (Consumer::Helper(f), n.clone()));
+                            }
+                            if s.kind != SymKind::Eq { return None; }
+                            s.val.and_then(|(v, scope)| self.prop_field(v, scope)).map(|(r, key)| (Consumer::Component(r), key))
+                        }),
+                        _ => self.prop_field(a, env).map(|(r, key)| (Consumer::Component(r), key)),
+                    };
+                    if let Some((consumer, key)) = source {
+                        self.operations.entry(consumer).or_default().entry(key).or_default()
+                            .push(PropUse::Forward(Consumer::Helper(helper), param.name.clone()));
+                        self.prefixes.insert(a as *const Expr);
+                        if let ExprKind::Member { o, .. } = &a.k { self.prefixes.insert(&**o as *const Expr); }
+                    }
+                }
+            }
+        }
+        // MO-11l: a call may keep what it is given, or hand it to whatever renders it elsewhere
         if self.call_keeps(f, args, env) {
             for a in args {
                 self.sink(a, env, format!("passed to {}(…)", show(f)));
@@ -5736,7 +5909,10 @@ impl<'a> Checker<'a> {
                     }
                     self.envs[env].vars.insert(name.clone(), id);
                 }
-                StmtKind::Expr(e) => self.expr(e, env, ctx, None),
+                StmtKind::Expr(e) => {
+                    if ctx.imperative { self.commands.insert(e as *const Expr); }
+                    self.expr(e, env, ctx, None);
+                }
                 StmtKind::Throw(e) => {
                     self.sink(e, env, "thrown, to whichever boundary catches it".into());
                     self.expr(e, env, ctx, None)
@@ -6270,7 +6446,20 @@ impl<'a> Checker<'a> {
                             }
                         }
                         for a in attrs.iter() {
-                            self.sink(&a.e, env, format!("passed to <{tag}> as {}", a.name));
+                            let target = s.and_then(|id| self.syms[id].comp_region).map(|r| (r, a.name.as_str()));
+                            let source = match &a.e.k {
+                                ExprKind::Id(n) => self.lookup(env, n).filter(|&id| self.syms[id].kind == SymKind::Eq)
+                                    .and_then(|id| self.syms[id].val).and_then(|(v, scope)| self.prop_field(v, scope)),
+                                _ => self.prop_field(&a.e, env),
+                            };
+                            if let (Some((child, attr)), Some((r, field))) = (target, source) {
+                                if attr != "..." {
+                                    self.operations.entry(Consumer::Component(r)).or_default().entry(field).or_default().push(PropUse::Forward(Consumer::Component(child), attr.to_string()));
+                                    self.prefixes.insert(&a.e as *const Expr);
+                                    if let ExprKind::Member { o, .. } = &a.e.k { self.prefixes.insert(&**o as *const Expr); }
+                                }
+                            }
+                            self.sinks.push(Sink { target, e: Some(&a.e), names: vec![], env, line: self.line, why: format!("passed to <{tag}> as {}", a.name) });
                         }
                         // MO-11o (revised 2026-11-21): a value another .rx module made carries what that module's own
                         // render checked; its signature says nothing of it, so rendering it here would be unchecked. A prop
@@ -8589,7 +8778,7 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        CompSig { provided_actions, provided_io, calls: self.calls.get(&g).cloned().unwrap_or_default(), made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
+        CompSig { borrows: self.borrows(Consumer::Component(g)), provided_actions, provided_io, calls: self.calls.get(&g).cloned().unwrap_or_default(), made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
     }
 }
 

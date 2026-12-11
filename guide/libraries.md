@@ -149,8 +149,20 @@ What the compiler catches:
   app reads of it: `createTable(…): { getPageCount: () => number; nextPage: () => void; getRowModel: () => { rows:
   { id: string }[] } } renders`. A part declared a primitive (`table.getPageCount()`, a row's `id`) can be passed to
   a child or a callback as it is; a method declared to answer nothing (`nextPage`) is called from a handler; the
-  rest stays in the view the value is bound in (`RENDERS_ESCAPES`). `rx-tsc` checks the declared type against the
-  library's own.
+  table can also go to an `.rx` child that only reads declared primitives and runs commands in handlers.
+  For example, the checker accepts `<Pager table={table} />` with this child in another module.
+
+  ```rx
+  export component Pager(props: { table: Table<Person> }) {
+    <span>{props.table.getPageCount()} pages</span>
+    <button onClick={() => { props.table.nextPage() }}>next</button>
+  }
+  ```
+
+  The child can forward the table to another checked pager or use an imported helper such as
+  `export fn pages(table: Table<Person>) { table.getPageCount() }`. Keeping it in state, passing it to an opaque
+  callback, or taking the row model to render cells elsewhere gives `RENDERS_ESCAPES`. The checker records
+  the operations in component and function signatures. `rx-tsc` checks the declaration against the library's own.
 - **A store has one identity.** An `.rx` source of records is a Solid store: a write changes what it holds, not which
   object it is. A library that sees a change by identity (TanStack Table's `data`) is given a fresh list,
   `data: [...rows]`.

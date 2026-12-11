@@ -92,6 +92,9 @@ A component's summary is what the static application tree needs from it
   `children`, the same holds for provisions. A prop an action reads also
   records what the action catches: an argument with another class is
   refused at the application (R-f-6);
+- **how a prop is used (MO-11l):** when all uses can be named, the
+  field reads and calls a child makes through that prop. Each application
+  checks those operations against the declaration of the value it passes.
 - **what a prop renders (MO-11o):** a prop the component gives on, as it
   is, to a prop that renders what its value carries (a router handed to
   the library's provider) is one the component renders in turn: the
@@ -391,6 +394,14 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     callable, with zero-based indices and paths of field names. Lexical
     region identities stay local. Readers also accept older
     `actions([["nested","run"]])` paths on equations and context defaults.
+  - A component's `borrows([["table",".count","()"],["table",".first","!"]])`
+    lists the operations that can justify passing a confined value
+    (MO-11l). The first word names the prop. A dot prefixes each field,
+    `()` calls the preceding value, and a final `!` calls it as a statement
+    in imperative scope. A missing prop supplies no permission. The
+    compiler infers this list, including uses through other components.
+    A function signature uses the same notation with parameter names
+    in place of prop names, after any `value(…)` suffix.
   - A component's `calls([[["","run"]],[]])`
     gives two lists of paths, those it calls reactively and those it provides
     as actions. An optional third list gives provided io functions.
@@ -1211,7 +1222,7 @@ export default component App() {
 
   | way out | refused where |
   | --- | --- |
-  | a component's prop — an `.rx` component's or a JS one's, a spread, a closure that returns it | the attribute |
+  | a component's prop, including a spread or a closure that returns the value, unless the child only borrows it as described below | the attribute |
   | a provision | the `provide` |
   | an export — the name, a fn or an action that gives it, a source seeded with it | the declaration |
   | a source: its seed, a write, a guess | the write |
@@ -1248,17 +1259,37 @@ export default component App() {
   child or a callback as they are, with their types (`<Pager
   pages={table.getPageCount()} />`, `props.onPick(row.id)`). A part
   whose type the text does not say is a primitive's — `any`, a record,
-  an array, a field the declaration leaves out — is the value's. *Guarantee:* in a program the
-  checker accepts, no `.rx` code outside the region a bare `renders`
-  result is bound in holds that result or a value read out of it, so
-  whatever renders its components is beneath that region, under the
-  boundaries and provisions they were checked under. It rests on the
-  declaration (`renders` is the library's claim that it renders through
-  what the app calls there) and on `pure` at the JS boundary. It is
-  stricter than the earlier revisions on purpose: they let a path read
-  through (`<Rows rows={table.rows} />`, `held := table.rows`, a row of
-  `for t in [table]`), which carries the components as well as the table
-  does. S-module-16.
+  an array, a field the declaration leaves out — is the value's.
+
+  **A child borrowing the value.** A named prop of an `.rx` child may
+  receive a confined value when the checker can account for every use.
+  For example, `<Pager table={table} />` is legal if `Pager` only reads
+  `props.table.getPageCount()` and calls `props.table.nextPage()` in a
+  button handler, given declarations `() => number` and `() => void`.
+
+  1. Record each complete path of field reads and calls on the prop.
+     A literal key is a field. Follow an immutable equation naming the prop
+     and direct forwarding to a named prop of another checked component
+     or a parameter of a named, non-instantiating `.rx` function. A helper
+     that captures its parameter in a closure supplies no proof for it.
+     For recursive forwarding, visit each consumer and input pair once.
+  2. At each application, follow every path through the supplied value's
+     declared result type (MO-10k). An intermediate record stays within
+     the path, as in `table.state().page`. The final type must be a
+     primitive. A command returning `void` must be called as a statement
+     in imperative scope. Computing `onClick={table.nextPage()}` does
+     not meet that condition.
+  3. Without a complete set of paths, refuse the transfer. This includes
+     storing or returning the whole value, using a computed key, passing
+     the value to an opaque consumer, or spreading it. A single unsafe
+     use defeats the proof. A component signature without operations
+     provides no proof either.
+
+  The guarantee rests on the library's declaration and on `pure` at the
+  JS boundary. A child can control pagination without gaining permission
+  to render cells. The components are still checked at the binding, under
+  the boundaries and provisions where they render. See S-module-16 and
+  S-module-33.
 - **MO-11n (Components a library renders under its own root) — proposed
   2026-11-19.** `renders(root)` is `renders` (MO-11l) for a library that
   mounts the components it is given with a root of its own (`render()`,

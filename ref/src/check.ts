@@ -55,7 +55,7 @@ const escF = (chain: Step[], cls: string) => !chain.some(s => s.f && caught(s.f,
 const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "all" || s.p.has(name)));
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
-export type CompSig = { calls?: string[][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { borrows?: string[][]; calls?: string[][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -94,6 +94,7 @@ type Sym = {
   value?: V.Value;
   callRead?: V.Value;
   io?: boolean;                        // calling it is io (R-io)
+  borrows?: string[][];
   param?: boolean;                     // a fn's parameter: never a write target (O-4)
   instantiating?: boolean;             // fn with ref params or declarations (E-9)
   params?: { name: string; ref: boolean }[];
@@ -165,6 +166,8 @@ class Env {
   constructor(parent: Env | null, region: Region) { this.parent = parent; this.region = region; }
   lookup(n: string): Sym | undefined { return this.vars.get(n) ?? this.parent?.lookup(n); }
 }
+type Consumer = Region | Sym;
+type PropUse = { steps: string[]; target?: never } | { target: [Consumer, string]; steps?: never };
 type Ctx = { scope: "reactive" | "imperative"; inFn?: boolean; inAction?: boolean; server?: boolean };   // server: inside a server function's body (12)
 
 // ---------------------------------------------------------------- free names
@@ -506,7 +509,7 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 export type ExportSig =
   | { kind: "source"; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean }
-  | { kind: "fn"; value?: V.Value; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
+  | { kind: "fn"; borrows?: string[][]; value?: V.Value; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
   | { kind: "action" }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
@@ -902,7 +905,7 @@ class Checker {
       switch (x.kind) {
         case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
-        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
+        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", name: alias, region: env.region, line: d.line }; break;
@@ -1089,7 +1092,7 @@ class Checker {
           exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, value });
           break;
         }
-        case "fn": exports.set(d.name, { kind: "fn", params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv) : {} }); break;
+        case "fn": exports.set(d.name, { kind: "fn", borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv) : {} }); break;
         case "action": exports.set(d.name, { kind: "action" }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
@@ -1174,6 +1177,11 @@ class Checker {
       case "eq": {
         const kind = d.deferred ? "deferred" : d.key ? "keyed" : "memo";
         const made = env.vars.get(d.name);
+        // A direct equation alias is checked at each use of the name.
+        if (!d.exported && d.e.k === "member" && this.propField(d.e, env)) {
+          this.prefixes.add(d.e);
+          this.prefixes.add(d.e.o);
+        }
         if (made?.carried) this.carriedValues(made.carried.args, made.carried.env, true, [], d.e.k === "call" && d.e.f.k === "id" ? d.e.f.name : "");   // MO-11o: its component values are values, applied where a prop renders them
         if (made?.factory) { this.factoryValues(made); this.readers.push({ region: env.region, e: d.e, env, line: this.line });   /* the call runs once, here: its failures and holds are a reader's */ if (made.factory.here) this.markup(this.factoryTree(made, d.line), made.factory.root ? new Env(env, this.rootOf(made.factory.carries ?? [])) : env);   /* MO-11n: under a root of its own, nothing above the binding reaches them */ else if (d.exported) this.exportMade(made, d.name, d.line); }   // MO-11l: applied where it is bound
         if (d.exported) {                                                                  // MO-11l: an export is a way out — its importers would render it under their own boundaries
@@ -1762,17 +1770,127 @@ class Checker {
     if (s.retFlows) for (const n of s.retFlows.names) { const t = s.retFlows.env.lookup(n); if (!t) continue; const r = this.tainted(t, k); if (r) return r; }
     return undefined;
   }
+  // MO-11l. Record a maximal operation once. A bare prop, a computed key or
+  // a use of the entire props object prevents a proof for that input.
+  private operations = new Map<Consumer, Map<string, PropUse[]>>();
+  private operation(r: Consumer, field: string, use: PropUse) {
+    const fields = this.operations.get(r) ?? new Map();
+    const uses = fields.get(field) ?? [];
+    uses.push(use);
+    fields.set(field, uses);
+    this.operations.set(r, fields);
+  }
+  private prefixes = new WeakSet<Expr>();
+  private commands = new WeakSet<Expr>();
+  private recordOperation(e: Expr, env: Env) {
+    if (this.prefixes.has(e)) return;
+    const steps: string[] = [];
+    let x = e;
+    while (x.k === "member" || x.k === "index" || x.k === "call") {
+      if (x.k === "call") {
+        steps.push(x === e && this.commands.has(x) ? "!" : "()");
+        x = x.f;
+      } else {
+        const key = x.k === "member" ? x.p : litKey(x.i);
+        steps.push(key === undefined ? "*" : "." + key);
+        x = x.o;
+      }
+      this.prefixes.add(x);
+    }
+    if (x.k !== "id" && x.k !== "pre") return;
+    const s = env.lookup(x.name);
+    if (s?.param && s.paramOf) {
+      this.operation(s.paramOf, s.name, { steps: this.fnStack.length || steps.includes("*") || x.k === "pre" ? [] : steps.reverse() });
+      return;
+    }
+    if (s?.kind === "eq" && s.val) {
+      const source = this.propField(s.val.e, s.val.env);
+      if (source) this.operation(source.comp, source.field, { steps: steps.includes("*") || x.k === "pre" ? [] : steps.reverse() });
+      return;
+    }
+    if (s?.kind !== "props") return;
+    const first = steps.pop();
+    const prop = first?.startsWith(".") ? first.slice(1) : "*";
+    this.operation(s.region, prop, { steps: steps.includes("*") || x.k === "pre" ? [] : steps.reverse() });
+  }
+  // Forwarding changes the prop name, never the operations. Visit each
+  // component/prop pair once, even for mutually recursive components.
+  private borrows(comp: Consumer): string[][] {
+    const imported = (r: Consumer) => "kind" in r ? r.borrows : r.sig && (r.sig.borrows ?? []);
+    const summary = imported(comp);
+    if (summary) return summary;
+    const out: string[][] = [];
+    for (const field of this.operations.get(comp)?.keys() ?? []) {
+      const queue: [Consumer, string][] = [[comp, field]];
+      const seen = new Map<Consumer, Set<string>>();
+      const paths = new Map<string, string[]>();
+      let blocked = false;
+      for (const [r, key] of queue) {
+        const visited = seen.get(r) ?? new Set<string>();
+        if (visited.has(key)) continue;
+        visited.add(key);
+        seen.set(r, visited);
+        const fields = this.operations.get(r);
+        const uses = imported(r)?.filter(p => p[0] === key).map(p => ({ steps: p.slice(1), target: undefined })) ?? fields?.get(key);
+        if (!uses?.length || fields?.has("*")) { blocked = true; break; }
+        for (const { steps, target } of uses) {
+          if (target) queue.push(target);
+          else if (steps?.[0]?.startsWith(".")) paths.set(JSON.stringify(steps), [field, ...steps]);
+          else blocked = true;
+        }
+        if (blocked) break;
+      }
+      if (!blocked) out.push(...paths.values());
+    }
+    return out;
+  }
+  // Replay the child's operations against the producer's declaration at
+  // this particular application. An opaque consumer supplies no proof.
+  private borrowFailure(e: Expr, env: Env, comp: Region, field: string): string | undefined {
+    const ty = this.declTy(e, env);
+    const uses = this.borrows(comp).filter(p => p[0] === field);
+    if (!ty || !uses.length) return "the child may keep or render part of the value";
+    for (const [, ...steps] of uses) {
+      let t: string | undefined = ty;
+      const path = field + steps.map(k => k === "!" ? "()" : k).join("");
+      for (const step of steps) {
+        t = tyStep(t, step === "()" || step === "!" ? "call" : { field: step.slice(1) });
+        if (!t) return `the library declaration does not describe ${path}`;
+      }
+      if (!tyScalar(t)) return `${path} may carry components`;
+      if (tyMembers(t, false).includes("void") && steps.at(-1) !== "!")
+        return `call ${path} as a statement inside a handler or action`;
+    }
+  }
   /** MO-11l (ruled 2026-11-22): bare `renders` checks the components a call is given where its result is bound, so that
    *  result, and anything that may hold a part of it, stays in the region it is bound in. It leaves through a component's
    *  prop, a provision, an export, a source, a thrown value, or an argument of a call that may keep it: each is recorded
    *  here and decided once the module is walked (`rendersSinks`). */
-  private sinks: { e?: Expr; names: string[]; env: Env; line: number; why: string }[] = [];
-  private sink(e: Expr, env: Env, why: string) { this.sinks.push({ e, names: [], env, line: this.line, why }); }
+  private sinks: { target?: [Region, string]; e?: Expr; names: string[]; env: Env; line: number; why: string }[] = [];
+  private sink(e: Expr, env: Env, why: string, target?: [Region, string]) {
+    if (target && target[1] !== "...") {
+      const s = e.k === "id" ? env.lookup(e.name) : undefined;
+      const source = s?.kind === "eq" && s.val ? this.propField(s.val.e, s.val.env) : this.propField(e, env);
+      if (source) {
+        this.operation(source.comp, source.field, { target });
+        this.prefixes.add(e);
+        if (e.k === "member") this.prefixes.add(e.o);
+      }
+    }
+    this.sinks.push({ target, e, names: [], env, line: this.line, why });
+  }
   private rendersSinks() {
     for (const sk of this.sinks.splice(0)) {
       let hit: { n: string; root: Sym } | undefined;
       if (sk.e) hit = this.gives(sk.e, sk.env, "renders");
       else for (const n of sk.names) { const t = sk.env.lookup(n); const root = t && this.tainted(t, "renders"); if (root) { hit = { n, root }; break; } }
+      if (hit && sk.e && sk.target) {
+        const reason = this.borrowFailure(sk.e, sk.env, ...sk.target);
+        if (!reason) continue;
+        this.line = sk.line;
+        this.err("RENDERS_ESCAPES", "MO-11l", `${hit.root.name} is ${sk.why}, but ${reason}. Pass a declared scalar or a handler instead, or render the components where ${hit.root.name} is bound`);
+        continue;
+      }
       if (hit) { this.line = sk.line; this.rendersEscapeMsg(hit.n, hit.root.name, sk.why); }
     }
   }
@@ -1843,6 +1961,20 @@ class Checker {
     const recv = f.k === "member" || f.k === "index" ? [f.o] : [];
     args.forEach((a, i) => { if (a.k === "fn") this.fnSrcs.set(a, [...recv, ...args.filter((_, j) => j !== i)].map(x => ({ e: x, env }))); });
     if (f.k === "fn") this.fnSrcs.set(f, args.map(x => ({ e: x, env })));
+    // Forward a direct prop or parameter to a named .rx helper. Its
+    // operations may only be known after the rest of the module is checked.
+    const helper = f.k === "id" ? env.lookup(f.name) : undefined;
+    if (helper?.kind === "fn" && !helper.instantiating && helper.foreign === undefined) args.forEach((a, i) => {
+      const param = helper.params?.[i];
+      if (!param) return;
+      const s = a.k === "id" ? env.lookup(a.name) : undefined;
+      const source = s?.param && s.paramOf && !this.fnStack.length ? { comp: s.paramOf, field: s.name }
+        : s?.kind === "eq" && s.val ? this.propField(s.val.e, s.val.env) : this.propField(a, env);
+      if (!source) return;
+      this.operation(source.comp, source.field, { target: [helper, param.name] });
+      this.prefixes.add(a);
+      if (a.k === "member") this.prefixes.add(a.o);
+    });
     // MO-11l: a call may keep what it is given, or hand it to what renders it elsewhere
     if (this.callKeeps(f, args, env)) for (const a of args) this.sink(a, env, `passed to ${show(f)}(…)`);
   }
@@ -2172,6 +2304,7 @@ class Checker {
   }
   /** `field`: the member read of an identifier (`props.title`), for the model (CP-6). */
   private expr(e: Expr, env: Env, ctx: Ctx, field?: string): void {
+    this.recordOperation(e, env);
     if (e.k === "fn") {
       if (this.updaters.has(e)) { this.exprK(e, env, ctx, field); return; }                // a draft path's updater is applied where it is written: part of the callback, not a closure of its own
       const id = ++this.fnSeq; this.fnStack.push(id); const draftCb = this.draftFns.has(e); if (draftCb) this.draftCbs.push(id);
@@ -2356,7 +2489,7 @@ class Checker {
           env.vars.set(s.name, sym);
           break;
         }
-        case "expr": this.expr(s.e, env, ctx); break;
+        case "expr": if (ctx.scope === "imperative") this.commands.add(s.e); this.expr(s.e, env, ctx); break;
         case "throw": this.sink(s.e, env, "thrown, to whichever boundary catches it"); this.expr(s.e, env, ctx); break;
         case "return": if (s.e) this.expr(s.e, env, ctx); break;
         case "for": {                                                                        // 07 §5: a loop over what `e` holds now; its variable is a constant of each turn
@@ -2554,7 +2687,7 @@ class Checker {
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
             if (!s || s.kind !== "comp") { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
-            for (const a of m.attrs) this.sink(a.e, env, `passed to <${m.tag}> as ${a.name}`);
+            for (const a of m.attrs) this.sink(a.e, env, `passed to <${m.tag}> as ${a.name}`, s?.compRegion && [s.compRegion, a.name]);
             // MO-11o (revised 2026-11-21): a value another .rx module made carries what that module checked; its signature
             // does not say. A prop of this component, given on to a prop that renders what it carries, is one this
             // component renders in turn (2026-11-22): its components are named and checked where this component is applied
@@ -3166,7 +3299,8 @@ class Checker {
       const values = this.provisions.filter(p => !p.dflt && p.env.region === G).map(p => ({ key: p.key, v: this.value(p.e, p.env) }));
       const provided = (effect: "io" | "action") => values.flatMap(p => V.paths(p.v, effect).map(path => [p.key, ...path]));
       const providedActions = provided("action"), providedIo = provided("io");
-      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(st ? { stored } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}) };
+      const borrows = this.borrows(G);
+      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(st ? { stored } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}) };
     };
   }
   compSig: ((G: Region) => CompSig) | null = null;

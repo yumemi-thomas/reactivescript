@@ -66,6 +66,7 @@ pub struct Own {
 /// MO-3: an exported component as an importer sees it.
 #[derive(Debug, Clone)]
 pub struct CompSig {
+    pub borrows: Vec<Vec<String>>,
     /// First segment is the context identity or the empty string for props.
     pub calls: Vec<Vec<String>>,
     pub provided_actions: Vec<Vec<String>>,
@@ -89,7 +90,7 @@ pub struct SigParam {
 pub enum ExportSig {
     Source { question: bool, rows: Vec<String>, fails: Vec<String> },
     Eq { rows: Vec<String>, fails: Vec<String>, io: bool, value: Box<Value> },
-    Fn { value: Box<Value>, params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String> },
+    Fn { borrows: Vec<Vec<String>>, value: Box<Value>, params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String> },
     Action,
     Server { io: bool, params: Vec<String>, rejects: Vec<String> },
     ErrClass { params: Vec<String> },
@@ -308,6 +309,14 @@ pub fn print_signature(sig: &ModSig) -> String {
                 text.push_str(&format!(" value({})", serde_json::to_string(value).unwrap()));
             }
         }
+        let ops = match x {
+            ExportSig::Comp { sig } => Some(&sig.borrows),
+            ExportSig::Fn { borrows, .. } => Some(borrows),
+            _ => None,
+        };
+        if let Some(paths) = ops.filter(|p| !p.is_empty()) {
+            text.push_str(&format!(" borrows({})", serde_json::json!(paths)));
+        }
         out.push(text);
     }
     out.join("\n") + "\n"
@@ -436,6 +445,16 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             return Err(fail("a signature declares exports"));
         }
         let mut s = crate::parse::js_trim(&t[7..]).to_string();
+        let mut borrows: Vec<Vec<String>> = vec![];
+        if let Some(pos) = s.find(" borrows([").filter(|_| (s.starts_with("component ") || s.starts_with("pure fn ")) && s.ends_with("])")) {
+            borrows = serde_json::from_str(&s[pos + 9..s.len()-1]).map_err(|_| fail("borrow operations"))?;
+            for p in &borrows {
+                if p.len() < 2 || p[0].is_empty() || !p[1].starts_with('.') || p.iter().enumerate().skip(2).any(|(i, k)| !k.starts_with('.') && k != "()" && !(k == "!" && i == p.len() - 1)) {
+                    return Err(fail("borrow operations"));
+                }
+            }
+            s.truncate(pos);
+        }
         let mut value = Box::<Value>::default();
         if let Some(pos) = s.find(" value({").filter(|_| s.ends_with("})")) {
             value = serde_json::from_str(&s[pos + 7..s.len()-1]).map_err(|_| fail("value signature"))?;
@@ -483,7 +502,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             if !r.rest.is_empty() {
                 return Err(fail("a fn's rows"));
             }
-            exports.insert(m[1].to_string(), ExportSig::Fn { value, params, instantiating: m.get(5).is_some(), rows: r.rows, fails: r.fails, rejects: classes_of(m.get(4).map(|x| x.as_str()).unwrap_or("")) });
+            exports.insert(m[1].to_string(), ExportSig::Fn { borrows, value, params, instantiating: m.get(5).is_some(), rows: r.rows, fails: r.fails, rejects: classes_of(m.get(4).map(|x| x.as_str()).unwrap_or("")) });
             continue;
         }
         if let Some(m) = T_CONTEXT.captures(&s) {
@@ -500,7 +519,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             continue;
         }
         if let Some(m) = T_COMP.captures(&s) {
-            let mut sig = CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props: IndexMap::new(), shape: None, stored: IndexMap::new() };
+            let mut sig = CompSig { borrows, provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props: IndexMap::new(), shape: None, stored: IndexMap::new() };
             let inner = &m[2][1..m[2].len() - 1];
             for f in split(inner, ';') {
                 let (fname0, spec) = match f.find(':') {
@@ -604,4 +623,26 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
         return Err(fail("not an export"));
     }
     Ok(ModSig { file: file.into(), exports })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn borrow_operations_round_trip_with_other_semantics() {
+        let src = r#"export pure fn pages(input) value({"fields":[["data",{"fails":["Error"]}]]}) borrows([["input",".count","()"]])
+export component Pager(props: { table }) borrows([["table",".state","()",".page"],["table",".first","!"]])"#;
+        let printed = print_signature(&parse_signature(src, "pager.rx").unwrap());
+        assert!(printed.contains(src), "{printed}");
+        assert_eq!(print_signature(&parse_signature(&printed, "pager.rx").unwrap()), printed);
+    }
+
+    #[test]
+    fn a_borrow_needs_a_field_and_a_command_must_end_the_path() {
+        for path in [r#"["t"]"#, r#"["t","*"]"#, r#"["t",".run","!",".page"]"#] {
+            let src = format!("export pure fn pages(t) borrows([{path}])");
+            assert!(parse_signature(&src, "pager.rx").is_err());
+        }
+    }
 }
