@@ -54,7 +54,7 @@ const escF = (chain: Step[], cls: string) => !chain.some(s => s.f && caught(s.f,
 const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "all" || s.p.has(name)));
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
-export type CompSig = { made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { calls?: string[][]; providedActions?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -90,6 +90,7 @@ type Sym = {
   kind: SymKind; name: string; region: Region; line: number;
   question?: boolean;                  // source x = e
   eqDecl?: Extract<Decl, { k: "eq" }>;  // a declared equation: a guess may sit over it (AC-3, ST-5c)
+  actions?: string[][];
   io?: boolean;                        // calling it is io (R-io)
   param?: boolean;                     // a fn's parameter: never a write target (O-4)
   instantiating?: boolean;             // fn with ref params or declarations (E-9)
@@ -269,6 +270,11 @@ function pathRoot(e: Expr): string | undefined {
   if (e.k === "member" || e.k === "index") return pathRoot(e.o);
   if (e.k === "call") return pathRoot(e.f);
   return undefined;
+}
+function matchesActionPath(path: string[], pick: string[]) {
+  const deep = pick.at(-1) === "**";
+  const n = pick.length - Number(deep);
+  return (deep ? path.length >= n : path.length === n) && pick.slice(0, n).every((k, i) => k === "*" || path[i] === "*" || k === path[i]);
 }
 type RecFields = Extract<Expr, { k: "rec" }>["fields"];
 function recField(fields: RecFields, key: string): Expr | undefined {
@@ -497,13 +503,13 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 /** MO-3: what an importer sees of each export — rows, parameters, and for a component its summary. Never its body. */
 export type ExportSig =
   | { kind: "source"; question: boolean; rows: string[]; fails: string[] }
-  | { kind: "eq"; rows: string[]; fails: string[]; io: boolean }
+  | { kind: "eq"; actions?: string[][]; rows: string[]; fails: string[]; io: boolean }
   | { kind: "fn"; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
   | { kind: "action" }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
-  | { kind: "context"; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
+  | { kind: "context"; actions?: string[][]; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
   | { kind: "type" };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
 export type ModSig = { file: string; exports: Map<string, ExportSig> };
 type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean };   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
@@ -557,7 +563,7 @@ class Checker {
   private actions: { name: string; body: Stmt[]; env: Env; line: number }[] = [];
   private scalarAliases = new Set<string>();
   private handlers: { attrs: { name: string; e: Expr }[]; kids: Markup[]; h: Expr; env: Env; region: Region; line: number; what: string }[] = [];   // AC-3a: element handlers, by where they are
-  private provisions: { key: string; e: Expr; env: Env }[] = [];
+  private provisions: { key: string; e: Expr; env: Env; dflt?: boolean }[] = [];
   private importSyms = new Set<Sym>();                                                     // MO-1d: what imports bound; a nested block may not shadow it
   private later: (() => void)[] = [];
   private compSyms = new Map<Region, Sym>();
@@ -589,6 +595,7 @@ class Checker {
     for (const c of this.carriedPending) if (!this.carriedRendered.has(c.e)) { this.line = c.line; this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${c.name} is carried by ${c.by}(…), but nothing renders it: pass what carries it to a JS component's prop declared \`renders\` (MO-11o)`); }
     this.later.push(() => this.contentCheck(p.view, root, []));
     for (const f of this.later) f();
+    this.resolveCalls();
     this.retained();
     this.resolveTree();
     this.loadingOnOutside();
@@ -813,7 +820,7 @@ class Checker {
         const contract = (d.type && ROW_WORDS.test(d.type)) || d.exported ? this.contractOf(d.type) : null;   // RG-7e: written rows, or exported (its type is then the contract: no row words, no rows)
         if (d.source) this.err("SOURCE_CONTEXT", "O-4", `context ${d.name}: source … is withdrawn (RG-7c, 2026-10-31): what is provided is read beneath it — provide the writes you allow, as actions (\`context ${d.name}: { current: T; set: (v: T) => void }\`)`);
         this.bind(env, d.name, { kind: "context", name: d.name, region: env.region, line: d.line, ctx: { key: `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${this.seq++}` : ""}`, source: d.source, dflt: !!d.dflt, contract } });
-        if (d.dflt) this.provisions.push({ key: env.vars.get(d.name)!.ctx!.key, e: d.dflt, env });
+        if (d.dflt) this.provisions.push({ key: env.vars.get(d.name)!.ctx!.key, e: d.dflt, env, dflt: true });
         continue;
       }
       if (env.vars.has(d.name) && env.vars.get(d.name)!.kind !== "import") this.err("DUPLICATE_DECLARATION", "E-7", `${d.name} is declared twice in one block`);
@@ -886,13 +893,13 @@ class Checker {
       let sym: Sym;
       switch (x.kind) {
         case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
-        case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
+        case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, actions: x.actions, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", name: alias, region: env.region, line: d.line }; break;
         case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = `${d.resolved}#${name}`; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r }; { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
-        case "context": sym = { kind: "context", name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) } } }; break;
+        case "context": sym = { kind: "context", actions: x.actions, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) } } }; break;
       }
       if (sym.kind === "source" || sym.kind === "eq" || sym.kind === "fn") sym.exportKey = `${d.resolved}#${name}`;   // E-5a
       if (d.pure && sym.io) this.err("IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
@@ -925,7 +932,7 @@ class Checker {
     const bindComp = (x: Extract<JsDecl, { kind: "comp" }>, alias: string) => {   // MO-11a: a Solid component — its declaration is its summary
         const gives = jsKeys(x.provides);   // MO-12c: provided to everything it renders
         const sig: CompSig = { own: x.fails.map(cls => ({ cls, what: `${alias}'s root`, at: file })), requires: jsKeys(x.uses), props: { "*": { f: new Set(), p: new Set(gives), rendered: true } }, shape: x.content };   // MO-11b: an undeclared prop is read too; MO-12b: what it uses itself
-        for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.render ? { render: true } : {}), ...(p.callback ? { callback: true } : {}), ...(p.pure ? { pure: true } : {}) };
+        for (const p of x.props) sig.props[p.name] = { f: p.catches === "*" ? "all" : new Set(p.catches ?? []), p: new Set(gives), rendered: true, ...(p.component ? { component: true } : {}), ...(p.render ? { render: true, optional: p.optional } : {}), ...(p.callback ? { callback: true } : {}), ...(p.pure ? { pure: true } : {}) };
         const r = this.region(null, "imported", { component: true, name: alias }); r.sig = sig; r.js = true;
         const cp = x.props.filter(p => p.carried).map(p => p.name); if (cp.length) this.carriedProps.set(r, new Set(cp));   // MO-11o
         this.bind(env, alias, { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r, ...(x.outlet ? { outlet: true } : {}) });
@@ -1065,13 +1072,17 @@ class Checker {
       const s = env.vars.get(d.name); if (!s) continue;
       switch (s.kind) {
         case "source": exports.set(d.name, { kind: "source", question: !!s.question, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls) }); break;
-        case "eq": exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io }); break;
+        case "eq": {
+          const actions = s.val ? this.actionPaths(s.val.e, s.val.env) : [];
+          exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io || actions.some(p => !p.length), actions });
+          break;
+        }
         case "fn": exports.set(d.name, { kind: "fn", params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects) }); break;
         case "action": exports.set(d.name, { kind: "action" }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": exports.set(d.name, { kind: "comp", sig: s.factory?.exported ? { ...this.compSig!(s.factory.exported.compRegion!), made: true } : this.compSig!(s.compRegion!) }); break;   // MO-11j: a made component's summary is its wrapper's, and it is a JS component
-        case "context": { const c = s.ctx!; exports.set(d.name, { kind: "context", key: c.key, source: c.source, dflt: c.dflt, rows: arr(c.contract?.rows), fails: arr(c.contract?.fails), type: d.k === "context" ? d.type?.replace(ROW_WORDS, "") : undefined }); break; }
+        case "context": { const c = s.ctx!; exports.set(d.name, { kind: "context", key: c.key, source: c.source, dflt: c.dflt, rows: arr(c.contract?.rows), fails: arr(c.contract?.fails), type: d.k === "context" ? d.type?.replace(ROW_WORDS, "") : undefined, actions: d.k === "context" && d.dflt ? this.actionPaths(d.dflt, env) : [] }); break; }
       }
     }
     return { file: this.opts.file ?? "", exports };
@@ -1942,6 +1953,117 @@ class Checker {
     if (sy.kind === "value") return v.e.k === "id" || v.e.k === "member" || v.e.k === "index" || v.e.k === "use" ? this.reactivePlace(v.e, v.env, depth + 1) : undefined;   // a local that names a path of reactive state is that state
     return `the equation ${e.name}`;
   }
+  // A reactive call through a component input requires a pure value at every application.
+  // Resolve after the walk so declaration order and forwarding through wrappers do not matter.
+  private calls = new Map<Region, string[][]>();
+  private needed: { site: Region; path: string[]; line: number }[] = [];
+  private actionCall(f: Expr, env: Env, pick: string[] = []) {
+    return this.actionPaths(f, env, pick, new Set(), true).some(p => !p.length);
+  }
+  private resolveCalls() {
+    for (const a of this.apps) for (const path of a.comp.sig?.calls ?? []) this.needed.push({ site: a.comp, path, line: a.line });
+    const visited = new Set<string>();
+    for (const { site, path: raw, line } of this.needed) {
+      // Recursive components can forward ever deeper subtrees. Widen to any action
+      // below this input rather than growing an infinite list of requirements.
+      const wide = raw.length > 32 || (this.calls.get(site)?.length ?? 0) >= 128;
+      const path = wide ? [...raw.slice(0, raw[0] ? 1 : 2), "**"] : raw;
+      const id = JSON.stringify([site.id, path]);
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const [key, ...pick] = path;
+      const check = (v: Expr, env: Env, p: string[], at: number, what: string) => {
+        this.line = at;
+        if (this.actionCall(v, env, p)) this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${what} is called in reactive scope but was given an action — call it inside a handler instead`);
+      };
+      if (key) {
+        let provider: Region | undefined;
+        for (let r: Region | null = site; r; r = r.parent) {
+          if (r.provides.has(key)) { provider = r; break; }
+          const child = r.kids?.comp;
+          const gives = child?.sig?.props.children?.p;
+          if (child && (child.provides.has(key) || (gives instanceof Set && gives.has(key)))) { provider = child; break; }
+          if (r.isComponentRoot) break;
+        }
+        if (provider) {
+          const what = [key.split("#").pop(), ...pick].join(".");
+          if (provider.sig?.providedActions?.some(p => matchesActionPath(p, path))) {
+            this.line = line;
+            this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${what} is called in reactive scope but was given an action — call it inside a handler instead`);
+          }
+          for (const p of this.provisions) if (p.key === key && p.env.region === provider) check(p.e, p.env, pick, line, what);
+          continue;
+        }
+      }
+      const comp = site.component;
+      if (key && (!comp || !this.apps.some(a => a.comp === comp))) {
+        const what = [key.split("#").pop(), ...pick].join(".");
+        for (const p of this.provisions) if (p.dflt && p.key === key) check(p.e, p.env, pick, line, what);
+        for (const s of this.rootEnv!.vars.values()) if (s.ctx?.key === key && s.actions?.some(p => matchesActionPath(p, pick))) {
+          this.line = line;
+          this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${what} is called in reactive scope but its default is an action — call it inside a handler instead`);
+        }
+      }
+      if (!comp) continue;
+      const paths = this.calls.get(comp) ?? [];
+      if (paths.some(p => p.length === path.length && p.every((k, i) => k === path[i]))) continue;
+      this.calls.set(comp, paths);
+      paths.push(path);
+      for (const a of this.apps) if (a.comp === comp) {
+        if (key) this.needed.push({ site: a.site, path, line: a.line });
+        else for (const arg of a.passed) if (arg.field === "*" || pick[0] === "*" || arg.field === pick[0]) {
+          check(arg.e, arg.env, arg.field === "*" ? pick : pick.slice(1), a.line, `<${a.tag}> props.${pick.join(".")}`);
+        }
+      }
+    }
+  }
+  /** R-io-2: paths to actions inside a value, relative to the selected part.
+   *  The empty path denotes the callable itself. Only follow immutable bindings. */
+  private actionPaths(e: Expr, env: Env, pick: string[] = [], busy = new Set<Sym>(), calling = false): string[][] {
+    const go = (v: Expr, path = pick) => this.actionPaths(v, env, path, busy, calling);
+    const deep = pick[0] === "**";
+    const field = (key: string, v: Expr) => deep ? go(v) : !pick.length ? go(v).map(p => [key, ...p])
+      : pick[0] === key || pick[0] === "*" || key === "*" ? go(v, pick.slice(1)) : [];
+    switch (e.k) {
+      case "id": {
+        const s = env.lookup(e.name);
+        if (!s || busy.has(s)) return [];
+        if (calling && s.kind === "props" && pick.length) this.needed.push({ site: s.region, path: ["", ...pick], line: this.line });
+        if (s.kind === "action") return pick.length && !deep ? [] : [[]];
+        if (calling && s.actions) return s.actions.some(p => matchesActionPath(p, pick)) ? [[]] : [];
+        if (s.actions) return s.actions.filter(p => pick.every((k, i) => i < p.length && (k === "*" || p[i] === "*" || p[i] === k))).map(p => p.slice(pick.length));
+        if (!s.val || (s.kind !== "eq" && s.kind !== "value")) return [];
+        busy.add(s);
+        const paths = this.actionPaths(s.val.e, s.val.env, pick, busy, calling);
+        busy.delete(s);
+        return paths;
+      }
+      case "use": {
+        const key = env.lookup(e.name)?.ctx?.key;
+        if (calling && key) this.needed.push({ site: env.region, path: [key, ...pick], line: this.line });
+        return [];
+      }
+      case "fn": return e.stmts && (!pick.length || deep) ? [[]] : [];
+      case "member": return go(e.o, [e.p, ...pick]);
+      case "index": return go(e.o, [litKey(e.i) ?? "*", ...pick]);
+      case "rec": return calling && !pick.length ? [] : e.fields.flatMap(f => "spread" in f ? go(f.spread) : field(f.key, f.v));
+      case "arr": {
+        if (calling && !pick.length) return [];
+        let spread = false;
+        return e.items.flatMap((v, i) => {
+          if (v.k !== "spread") return field(spread ? "*" : String(i), v);
+          spread = true;
+          if (deep) return go(v.e);
+          return pick.length ? go(v.e, ["*", ...pick.slice(1)]) : go(v.e).map(p => ["*", ...p.slice(1)]);
+        });
+      }
+      case "if": return [...go(e.t), ...go(e.f)];
+      case "bin": return ["&&", "||", "??"].includes(e.op) ? [...go(e.l), ...go(e.r)] : [];
+      case "peek": case "latest": return go(e.e);
+      case "omit": return pick.length && e.keys.includes(pick[0]) ? [] : go(e.e).filter(p => pick.length || !e.keys.includes(p[0]));
+      default: return [];
+    }
+  }
   /** MO-10b: a method of a declared JS result whose declared type answers nothing, `() => void`. */
   private voidMethod(f: Expr, env: Env): boolean {
     if (f.k !== "member" && f.k !== "index") return false;
@@ -1955,7 +2077,8 @@ class Checker {
   private handlerCalled(e: Expr, env: Env, attr: string) {
     if (e.k === "call") {
       let code: string | undefined;
-      if (e.f.k === "id") { const s = env.lookup(e.f.name); code = s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : s?.io ? "IO_IN_REACTIVE" : !s && e.f.name === "log" ? "IO_IN_REACTIVE" : undefined; }
+      if (this.actionCall(e.f, env)) code = "ACTION_CALLED_IN_OWNED_SCOPE";
+      else if (e.f.k === "id") { const s = env.lookup(e.f.name); code = s?.io ? "IO_IN_REACTIVE" : !s && e.f.name === "log" ? "IO_IN_REACTIVE" : undefined; }
       else if (this.voidMethod(e.f, env)) code = "IO_IN_REACTIVE";
       if (code) this.err(code, "SC-4", `${attr}={${show(e)}} calls ${show(e.f)}(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — \`${attr}={() => { ${show(e)} }}\``);
     } else if (e.k === "if") { this.handlerCalled(e.t, env, attr); this.handlerCalled(e.f, env, attr); }
@@ -2051,7 +2174,11 @@ class Checker {
         }
         // MO-10b (2026-11-22): a function part of a declared result that answers nothing (`nextPage: () => void`) is called
         // for what it does: it is io, called from imperative scope
-        if (ctx.scope !== "imperative" && this.voidMethod(e.f, env)) {
+        const actionCall = ctx.scope === "reactive" && this.actionCall(e.f, env);
+        if (actionCall) {
+          if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io; a fn is pure by definition`);
+          else this.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3)`);
+        } else if (ctx.scope !== "imperative" && this.voidMethod(e.f, env)) {
           if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${show(e.f)}(…) is io (its declaration says it answers nothing: it is called for what it does); a fn is pure by definition`);
           else this.err("IO_IN_REACTIVE", "IO-2", `${show(e.f)}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (\`() => void\`), so it is called for what it does — from a handler or an action`);
         }
@@ -2073,9 +2200,9 @@ class Checker {
         }
         if (e.f.k === "id") {
           const s = env.lookup(e.f.name);
-          if (ctx.scope === "reactive" && (s?.io || (!s && e.f.name === "log"))) {
+          if (!actionCall && ctx.scope === "reactive" && (s?.io || (!s && e.f.name === "log"))) {
             if (ctx.inFn) this.err("IO_IN_FN", "R-io-2", `${e.f.name}(…) is io; a fn is pure by definition`);
-            else this.err(s?.kind === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${s?.generated ? ` — its declaration is a draft generated from ${s.generated}'s types, which never guesses \`pure\`: if calling it writes nothing, declare it \`pure fn\` in rx-types/${s.generated}.d.rx (MO-8l)` : ""}`);
+            else this.err("IO_IN_REACTIVE", "IO-2", `${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${s?.generated ? ` — its declaration is a draft generated from ${s.generated}'s types, which never guesses \`pure\`: if calling it writes nothing, declare it \`pure fn\` in rx-types/${s.generated}.d.rx (MO-8l)` : ""}`);
           }
           if (s?.side === "client" && ctx.scope === "reactive" && !ctx.server && !this.awaitedCalls.has(e)) this.err("CLIENT_NOT_AWAITED", "SF-5b", `${e.f.name}(…) is \`client\` JS: in reactive scope it is awaited — a client question, asked once the browser has the page (SV-7b) — never called for its value now`);
           if (s?.kind === "fn" && s.instantiating) this.err("INSTANTIATION_NOT_BOUND", "E-9", `${e.f.name}(…) declares state: bind it, \`x = ${e.f.name}(…)\` (RG-6)`);
@@ -2381,7 +2508,8 @@ class Checker {
               }
               if (sigProps?.children?.render) {                                               // MO-11k: children are one view lambda
                 const real = m.children.filter(x => !(x.k === "text" && !x.s.trim()) && !(x.k === "mview" && x.prop));
-                if (real.length !== 1 || real[0].k !== "mview") this.err("VIEW_FN_EXPECTED", "MO-11k", `<${m.tag}>'s children are a function of what it renders: write them as \`{view (item) { … }}\``);
+                const valid = real.length ? real.length === 1 && real[0].k === "mview" : sigProps.children.optional;
+                if (!valid || args.some(a => a.name === "children")) this.err("VIEW_FN_EXPECTED", "MO-11k", `<${m.tag}>'s children are a function of what it renders: write them as \`{view (item) { … }}\``);
                 for (const x of real) if (x.k === "mview") this.viewFns.add(x);
               }
               this.markup([...m.children, ...values.values()], new Env(env, kids));
@@ -2951,7 +3079,8 @@ class Checker {
       const cs = this.compSyms.get(G);
       const st = this.retains.get(G); const stored: Record<string, string[]> = {};
       if (st) for (const [f, ts] of st) stored[f] = [...new Set([...ts].map(t => t.startsWith("d:") ? "module" : t.slice(2)))].sort();   // an exported component's outside is its module
-      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(st ? { stored } : {}) };
+      const providedActions = this.provisions.filter(p => !p.dflt && p.env.region === G).flatMap(p => this.actionPaths(p.e, p.env).map(path => [p.key, ...path]));
+      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(st ? { stored } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(providedActions.length ? { providedActions } : {}) };
     };
   }
   compSig: ((G: Region) => CompSig) | null = null;

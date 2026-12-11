@@ -24,10 +24,20 @@ and where they may not go.
   written in imperative scope are `io` scopes; an equation, a `fn` body,
   a draft block and an arrow written in reactive scope are not.
 - **R-io-3 (Call site).** An `io` value may be called only in an `io` scope
-  (SC-2). Calling one anywhere else is a compile error (`IO_IN_REACTIVE`,
-  bin S — Solid's runtime `ACTION_CALLED_IN_OWNED_SCOPE` has no runtime
-  form here). Carrying an `io` value (storing it, passing it) is not a
-  call; its type carries the row: `io (n: number) => Promise<void>`.
+  (SC-2). Calling an action in reactive scope is
+  `ACTION_CALLED_IN_OWNED_SCOPE`. Other io calls there are
+  `IO_IN_REACTIVE`. Inside a pure fn the error is `IO_IN_FN`.
+  Passing a callable as a value does not call it.
+- **R-io-3a (Action references).** A reference to an action remains an
+  action through immutable aliases, selected record fields and array items,
+  conditional choices and imports. A dynamic index considers every possible
+  item. Selecting a known pure sibling remains legal. Calling a prop or
+  context field in reactive scope requires a pure callable at that path.
+  The checker follows forwarded props to the application and context reads
+  to the enclosing provision or default. A statement-bodied event callback
+  also requires imperative scope. Passing a handler and calling it when the
+  event happens are both legal. Calling it while computing the attribute
+  itself is an immediate call (SC-4). See S-module-29 and S-module-30.
 - **R-io-4 (The boundary).** Every JS import is `io`. `import pure { f }
   from …` is the one assertion that lowers taint, and it is unchecked for
   JS (checked when the imported module is `.rx`, where it must agree with

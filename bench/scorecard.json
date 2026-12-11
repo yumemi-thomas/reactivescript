@@ -16,12 +16,9 @@
       "fails": []
     },
     "bad": {
-      "pass": 5,
+      "pass": 7,
       "total": 7,
-      "fails": [
-        "the provided action called while the view computes (ACTION_CALLED_IN_OWNED_SCOPE)",
-        "the same through a prop: a row's handler called, not passed on (ACTION_CALLED_IN_OWNED_SCOPE)"
-      ]
+      "fails": []
     },
     "unrep": {
       "pass": 0,
@@ -269,33 +266,26 @@
   },
   "kobalte-select": {
     "good": {
-      "pass": 1,
+      "pass": 3,
       "total": 3,
-      "fails": [
-        "main.rx: accepted by the crate",
-        "main.rx: accepted by ref/"
-      ]
+      "fails": []
     },
     "types": {
-      "pass": 4,
+      "pass": 5,
       "total": 5,
-      "fails": [
-        "rx-tsc: clean with the library's types"
-      ]
+      "fails": []
     },
     "runtime": {
-      "pass": 0,
-      "total": 1,
+      "pass": 6,
+      "total": 7,
       "fails": [
-        "the good program runs"
+        "no console errors or warnings"
       ]
     },
     "bad": {
-      "pass": 2,
+      "pass": 3,
       "total": 3,
-      "fails": [
-        "an item rendered outside the select (its context is the listbox's, which only running it shows) (dev: context|Context|within|undefined|null)"
-      ]
+      "fails": []
     },
     "unrep": {
       "pass": 1,

@@ -8,6 +8,7 @@ Rules: MO-11k, MO-11a, RG-4c, R-f-5, RG-7b, SV-7d.
 -- module: ./virtual.d.rx
 // a list that renders only the rows in view, calling its children for each one
 export component VirtualList(props: { items: any[]; height?: number; children: (item: any, index: number) => View; header?: (count: number) => View })
+export component OptionalList(props: { children?: (item: any) => View })
 export component Panel(props: { title: string; children?: View })
 ```
 
@@ -31,12 +32,13 @@ types `row` and `i` from the component's own types.
 
 ```rx
 import pure { fetch } from "./prelude"
-import { VirtualList } from "./virtual.js"
+import { VirtualList, OptionalList } from "./virtual.js"
 import { theme } from "./theme.rx"
 
 export default component App() {
   source picked := -1
   provide theme = "dark"
+  <OptionalList />
   errored fallback(e) { <p>failed</p> } {
     loading fallback { <p>loading…</p> } {
       <VirtualList items={["a", "b", "c"]} height={300}>
@@ -142,3 +144,23 @@ export default component App() {
 A named view lambda names a render prop the declaration has: `footer` is
 not one.
 
+
+```rx
+-- reject: VIEW_FN_EXPECTED
+import { OptionalList } from "./virtual.js"
+export default component App() {
+  <OptionalList><p>wrong shape</p></OptionalList>
+}
+```
+
+Optional render children may be omitted. When present they still require a view lambda.
+
+```rx
+-- reject: VIEW_FN_EXPECTED
+import { VirtualList } from "./virtual.js"
+export default component App() {
+  <VirtualList items={["a"]} />
+}
+```
+
+A required render callback must still be supplied.

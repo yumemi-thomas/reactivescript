@@ -58,13 +58,13 @@ function shapeText(s: Shape | undefined): string {
 function line(file: string, name: string, x: ExportSig): string {
   switch (x.kind) {
     case "source": { const r = rows(x.rows, x.fails); return `export source ${name}${r ? `: ${r}` : ""} ${x.question ? "=" : ":="} …`; }
-    case "eq": { const r = rows(x.io ? ["io", ...x.rows] : x.rows, x.fails); return `export ${name}${r ? `: ${r}` : ""}`; }
+    case "eq": { const r = [rows(x.io ? ["io", ...x.rows] : x.rows, x.fails), x.actions?.length ? `actions(${JSON.stringify(x.actions)})` : ""].filter(Boolean).join(" "); return `export ${name}${r ? `: ${r}` : ""}`; }
     case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}(${x.params.map(p => (p.ref ? "ref " : "") + p.name + ((p as { type?: string }).type ? `: ${(p as { type?: string }).type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}`; }
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
     case "action": return `export action ${name}`;
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
     case "type": return `export type ${name}`;
-    case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}`; }
+    case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}${x.actions?.length ? ` actions(${JSON.stringify(x.actions)})` : ""}`; }
     case "comp": {
       const s = x.sig;
       const props = Object.entries(s.props).map(([f, v]) => {
@@ -80,7 +80,8 @@ function line(file: string, name: string, x: ExportSig): string {
         return `${f === "*" ? "...props" : f}${parts.length ? `: ${parts.join(" ")}` : ""}`;
       });
       const own = [...new Set(s.own.map(o => o.cls))];
-      return `export component ${name}(props: ${props.length ? `{ ${props.join("; ")} }` : "{}"})${s.made ? " made" : ""}${own.length ? ` fails(${own.sort().join(" | ")})` : ""}${s.requires.length ? ` uses(${s.requires.map(k => relKey(file, k)).join(", ")})` : ""}${retainsText(file, s.stored)}${shapeText(s.shape)}`;
+      const paths = (ps?: string[][]) => ps?.map(([k, ...p]) => [k ? relKey(file, k) : "", ...p]) ?? [];
+      return `export component ${name}(props: ${props.length ? `{ ${props.join("; ")} }` : "{}"})${s.made ? " made" : ""}${own.length ? ` fails(${own.sort().join(" | ")})` : ""}${s.requires.length ? ` uses(${s.requires.map(k => relKey(file, k)).join(", ")})` : ""}${retainsText(file, s.stored)}${shapeText(s.shape)}${s.calls?.length || s.providedActions?.length ? ` calls(${JSON.stringify([paths(s.calls), paths(s.providedActions)])})` : ""}`;
     }
   }
 }
@@ -101,6 +102,23 @@ function split(s: string, sep: string): string[] {
   const out: string[] = []; let depth = 0, cur = "";
   for (const ch of s) { if ("({[<".includes(ch)) depth++; if (")}]>".includes(ch)) depth--; if (ch === sep && depth === 0) { out.push(cur); cur = ""; } else cur += ch; }
   if (cur.trim()) out.push(cur); return out.map(x => x.trim()).filter(Boolean);
+}
+function readActions(text: string, fail: (s: string) => never): [ReturnType<typeof rowWords>, string[][]] {
+  const m = /(?:^| )actions\((.*)\)$/.exec(text);
+  const r = rowWords(m ? text.slice(0, m.index) : text);
+  if (r.rest) fail("an equation's rows");
+  if (!m) return [r, []];
+  return [r, parsePaths(m[1], fail)];
+}
+function parsePaths(text: string, fail: (s: string) => never): string[][] {
+  return checkedPaths(parseJSON(text, fail), fail);
+}
+function parseJSON(text: string, fail: (s: string) => never): unknown {
+  try { return JSON.parse(text); } catch { fail("action paths"); }
+}
+function checkedPaths(paths: unknown, fail: (s: string) => never): string[][] {
+  if (!Array.isArray(paths) || !paths.every(p => Array.isArray(p) && p.every(k => typeof k === "string"))) fail("action paths");
+  return paths;
 }
 /** Leading row words; the rest of the text (a context's type). */
 function rowWords(s: string): { rows: string[]; fails: string[]; rest: string } {
@@ -140,10 +158,10 @@ export function parseSignature(src: string, file: string): ModSig {
       const r = rowWords(m[3] ?? ""); if (r.rest) fail("a fn's rows");
       exports.set(m[1], { kind: "fn", params, instantiating: !!m[5], rows: r.rows, fails: r.fails, rejects: classesOf(m[4] ?? "") }); return;
     }
-    if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?$/.exec(s))) {
+    if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$/.exec(s))) {
       let body = (m[2] ?? "").trim(); const source = /^source\b/.test(body); if (source) body = body.slice(6).trim();
       const r = rowWords(body);
-      exports.set(m[1], { kind: "context", key: `${file}#${m[1]}`, source, dflt: !!m[3], rows: r.rows, fails: r.fails, ...(r.rest ? { type: r.rest } : {}) }); return;
+      exports.set(m[1], { kind: "context", key: `${file}#${m[1]}`, source, dflt: !!m[3], rows: r.rows, fails: r.fails, ...(r.rest ? { type: r.rest } : {}), actions: m[4] ? parsePaths(m[4], fail) : [] }); return;
     }
     if ((m = /^component\s+([A-Za-z_$][\w$]*)\s*\(props:\s*(\{.*?\}|\{\})\)(.*)$/.exec(s))) {
       const sig: CompSig = { own: [], requires: [], props: {}, shape: undefined };
@@ -164,15 +182,28 @@ export function parseSignature(src: string, file: string): ModSig {
         const p = /\bprovides\(([^)]*)\)/.exec(rest); if (p) v.p = p[1].trim() === "*" ? "all" : new Set(p[1].split(",").map(k => absKey(file, k.trim())).filter(Boolean));
         sig.props[fname] = v;
       }
-      const tail = m[3];
+      const index = m[3].indexOf(" calls(");
+      const tail = index < 0 ? m[3] : m[3].slice(0, index);
       if (/^\s*made\b/.test(tail)) sig.made = true;   // MO-11j: a JS factory's component, applied as JSX's <X />
       const fl = /\bfails\(([^)]*)\)/.exec(tail); if (fl) sig.own = classesOf(fl[1]).map(c => ({ cls: c, what: `${m![1]}'s root`, at: file.split("/").pop() }));
       const us = /\buses\(([^)]*)\)/.exec(tail); if (us) sig.requires = us[1].split(",").map(k => absKey(file, k.trim()));
       const so = /\bretains\(([^)]*)\)/.exec(tail); if (so) { sig.stored = {}; for (const x of split(so[1], ",")) { const i = x.indexOf(":"); const f0 = x.slice(0, i).trim(); const f = f0 === "...props" ? "*" : f0; const t = x.slice(i + 1).trim(); (sig.stored[f] ??= []).push(t === "module" ? t : absKey(file, t)); } }   // O-3
       sig.shape = contentShapeOf(/\bshape\(([^)]*)\)/.exec(tail)?.[1]);
+      if (index >= 0) {
+        const raw = m[3].slice(index + 7);
+        if (!raw.endsWith(")")) fail("call paths");
+        const lists = parseJSON(raw.slice(0, -1), fail);
+        if (!Array.isArray(lists) || lists.length !== 2) fail("call paths");
+        const [calls, provided] = (lists as unknown[]).map(xs => checkedPaths(xs, fail).map(([k, ...p]) => {
+          if (k === undefined) fail("call paths");
+          return [k ? absKey(file, k) : "", ...p];
+        }));
+        if (calls.length) sig.calls = calls;
+        if (provided.length) sig.providedActions = provided;
+      }
       exports.set(m[1], { kind: "comp", sig }); return;
     }
-    if ((m = /^([A-Za-z_$][\w$]*)\s*(?::\s*(.*))?$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("an equation's rows"); exports.set(m[1], { kind: "eq", rows: r.rows.filter(x => x !== "io"), fails: r.fails, io: r.rows.includes("io") }); return; }
+    if ((m = /^([A-Za-z_$][\w$]*)\s*(?::\s*(.*))?$/.exec(s))) { const [r, actions] = readActions(m[2] ?? "", fail); exports.set(m[1], { kind: "eq", rows: r.rows.filter(x => x !== "io"), fails: r.fails, io: r.rows.includes("io"), actions }); return; }
     fail("not an export");
   });
   return { file, exports };

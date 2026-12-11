@@ -1,6 +1,6 @@
 task                  good accepted  types kept     runtime ok     bad caught     unrepresentable  hand-written .d.rx words  `any` in .d.rx
 -------------------------------------------------------------------------------------------------------------------------------------------
-context-provider      3/3 ✓          5/5 ✓          4/4 ✓          5/7 ✗          —                —                         —             
+context-provider      3/3 ✓          5/5 ✓          4/4 ✓          7/7 ✓          —                —                         —
 duplicate-keys        3/3 ✓          3/3 ✓          3/3 ✓          1/2 ✗          —                —                         —             
 effect-derived        3/3 ✓          3/3 ✓          4/4 ✓          1/5 ✗          —                0                         0             
 formisch-field-array  3/3 ✓          6/6 ✓          7/7 ✓          4/5 ✗          —                35                        26            
@@ -8,7 +8,7 @@ formisch-field-path   3/3 ✓          6/6 ✓          4/4 ✓          2/2 ✓
 frozen-read           3/3 ✓          3/3 ✓          3/3 ✓          4/4 ✓          —                2                         0             
 keyed-edits           3/3 ✓          4/4 ✓          3/7 ✗          4/6 ✗          —                —                         —             
 kobalte-dialog        3/3 ✓          4/4 ✓          5/5 ✓          3/3 ✓          2/2 ✓            18                        28            
-kobalte-select        1/3 ✗          4/5 ✗          0/1 ✗          2/3 ✗          1/1 ✓            11                        60            
+kobalte-select        3/3 ✓          5/5 ✓          6/7 ✗          3/3 ✓          1/1 ✓            11                        60
 listener-cleanup      3/3 ✓          3/3 ✓          4/4 ✓          4/4 ✓          —                3                         0             
 optimistic-todo       3/3 ✓          4/4 ✓          6/6 ✓          4/6 ✗          —                —                         —             
 primitives-virtual    3/3 ✓          5/5 ✓          6/6 ✓          3/5 ✗          1/1 ✓            24                        17            
@@ -25,11 +25,9 @@ store-helper          3/3 ✓          3/4 ✗          1/4 ✗          4/4 ✓
 store-updater         3/3 ✓          5/5 ✓          5/5 ✓          5/5 ✓          —                12                        0             
 table-pagination      1/3 ✗          7/8 ✗          0/1 ✗          5/5 ✓          —                79                        12            
 -------------------------------------------------------------------------------------------------------------------------------------------
-total                 68/72          103/107        97/106         84/106         8/8              437                       195           
+total                 70/72          104/107        103/112        87/106         8/8              437                       195
 
-Not green (39):
-  ✗ context-provider · bad caught · the provided action called while the view computes (ACTION_CALLED_IN_OWNED_SCOPE) — crate: accepted / ref: accepted
-  ✗ context-provider · bad caught · the same through a prop: a row's handler called, not passed on (ACTION_CALLED_IN_OWNED_SCOPE) — crate: accepted / ref: accepted
+Not green (33):
   ✗ duplicate-keys · bad caught · rows added with a key the list already has (known only when it runs) (dev: duplicate key|DUPLICATE_KEY) — ran silently
     known: 06 ST-4d, 08 CN-2: a key computed at run time is the data's (bin R). The checker refuses rows written out with one key; it cannot see a key that a click computes, a static check does not become a run-time one, and Solid's development build reports no duplicate either. The variant stays as the measure of that limit.
   ✗ effect-derived · bad caught · the total kept in a source, written by a mount effect that reads the others: computed once, stale after (EFFECT_RELAY_TEAR) — crate: accepted / ref: accepted
@@ -43,11 +41,8 @@ Not green (39):
   ✗ keyed-edits · runtime ok · no console errors or warnings — ["[UNRECOGNIZED_INSERT_VALUE] Unrecognized value. Skipped inserting (function).\n[UNRECOGNIZED_INSERT_VALUE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/unrecognized-insert-value\n[UNRECOGNIZED_INSERT_VALUE] agent repair guide: node_modules/solid-js/skills/re"]
   ✗ keyed-edits · bad caught · the list reset from a handler with two rows of one key (DUPLICATE_KEY) — crate: accepted / ref: accepted
   ✗ keyed-edits · bad caught · rows added in a handler's functional write, two written with one key (DUPLICATE_KEY) — crate: accepted / ref: accepted
-  ✗ kobalte-select · good accepted · main.rx: accepted by the crate — VIEW_FN_EXPECTED@22: <Select.Listbox>'s children are a function of what it renders: write them as `{view (item) { … }}`
-  ✗ kobalte-select · good accepted · main.rx: accepted by ref/ — VIEW_FN_EXPECTED@22: <Select.Listbox>'s children are a function of what it renders: write them as `{view (item) { … }}`
-  ✗ kobalte-select · types kept · rx-tsc: clean with the library's types — main.rx:22:7 - error VIEW_FN_EXPECTED: <Select.Listbox>'s children are a function of what it renders: write them as `{view (item) { … }}` (MO-11k) Found 1 ReactiveScript error. VIEW_FN_EXPECTED: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#view_fn_expected 
-  ✗ kobalte-select · runtime ok · the good program runs — not compiled: the checker refused it
-  ✗ kobalte-select · bad caught · an item rendered outside the select (its context is the listbox's, which only running it shows) (dev: context|Context|within|undefined|null) — not compiled: VIEW_FN_EXPECTED@22: <Select.Listbox>'s children are a function of what it renders: write them as `{view (item) { … }}`
+  ✗ kobalte-select · runtime ok · no console errors or warnings — ["[STRICT_READ_UNTRACKED] Reactive value read directly in an effect callback will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).\n[STRICT_READ_UNTRACKED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/strict-read-untra"]
+    known: 06 ST-1, ST-2, guide/libraries.md ("A store has one identity"): an `.rx` source of records is a Solid store, so the option the select is given as its `value` is a store's row. Kobalte 2.0.0-alpha reads the value's key inside an effect's callback (`SelectionManager.getKey`, from `SelectBase`'s effect), and Solid's development build warns of any reactive read there (`STRICT_READ_UNTRACKED`). The select works — every other check of this run is green — and the warning is the library's read, in the library: the same happens in a Solid app that keeps its options in `createStore`. `.rx` has no source of records that is not a store (the accepted limit: a structured source has one identity, and its rows are the store's).
   ✗ optimistic-todo · bad caught · an optimistic write outside an action: a guess in a handler that awaits nothing (GUESS_OUTSIDE_ACTION) — crate: accepted / ref: accepted
   ✗ optimistic-todo · bad caught · an await before the optimistic write: the row shows only once the server has answered (advice: GUESS_AFTER_AWAIT) — crate: accepted, advice none / ref: accepted, advice none
   ✗ primitives-virtual · bad caught · a listener's disposer dropped (its type is the library's alias for `() => void`) (DISPOSER_DROPPED) — crate: accepted / ref: accepted

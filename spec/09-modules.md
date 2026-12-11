@@ -58,7 +58,7 @@ A module is checked against its imports' **signatures**, never their bodies
 | export | what an importer sees |
 | --- | --- |
 | `source x` | a read-only reactive name; its rows (`pending`, `lane`, `fails(…)`); whether it is a question |
-| `x = e` | its rows, including `io` when it is bound to an io value |
+| `x = e` | its rows, including `io` when it is bound to an io value, and paths to actions in its value (R-io-3a) |
 | `fn f(ref a, b)` | its parameters (value or `ref`, E-9), whether it instantiates (RG-6), its rows, and what a promise it returns rejects with (R-f-8) |
 | `action f` | `io` (R-io-2); it never fails (R-f-6) |
 | `error C(…)` | an error class (R-f-1) |
@@ -85,6 +85,10 @@ A component's summary is what the static application tree needs from it
 - **what a prop takes (MO-10f):** the fields of a prop that its type says
   hold or fail where they are read, so that a JS result with such fields
   may be given whole. `.d.rx`: `query: takes(data pending fails(Error))`;
+- **what it calls (R-io-3a):** prop and context paths called in reactive
+  scope, including through another component, plus the paths to actions
+  provided to children. An importer checks those calls against the values
+  supplied at the application (S-module-30).
 - **what it stores (O-3):** each prop it stores where the stored value
   outlives the component (in a source of its module, or through a
   provision above it), passed on to a component that does included. A
@@ -360,6 +364,15 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   scenario program with modules, each module against its imports' printed
   text (S-module-3 is S-module-1 with only the text). Beyond decision 5's
   words, a line carries:
+  - `actions([["nested","run"]])` on an equation or context default records
+    paths to actions as JSON arrays of field names or indices. An empty
+    path means the value itself. A component's `calls([[["","run"]],[]])`
+    gives two lists of paths, those it calls reactively and those it provides
+    as actions. The first segment names the context relative to the module,
+    or is empty for props. A single `*` matches any field. Recursive
+    forwarding can keep extending paths. The checkers conservatively
+    consider any action under the input (`**`) for paths over 32 segments
+    or after 128 distinct requirements on a component.
   - a source's kind: `export source x … = …` asks a question (ST-5),
     `:= …` does not (`refresh x` and `guess x := …` depend on it);
   - a fn's parameters (`ref`, with their written types), `rejects(…)` (absent:
@@ -1119,7 +1132,9 @@ export default component App() {
 - **MO-11k (Render props) — proposed 2026-11-18.** A declared JS
   component whose `children` field is typed as a function giving a `View`
   (`children: (item: T, index: number) => View`) takes a render prop: the
-  library calls it for each thing it renders (a virtual list's rows). In
+  library calls it for each thing it renders (a virtual list's rows).
+  A declaration with `children?` allows omission. When supplied, the same
+  view lambda rule applies (S-module-14). In
   `.rx` it is written as the application's only child, a view lambda:
   `<VirtualList items={rows}>{view (row, i) { … }}</VirtualList>`. Its
   parameters are values, what the library passes on each call (as a `for`

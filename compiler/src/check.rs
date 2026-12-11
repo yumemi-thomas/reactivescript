@@ -249,6 +249,7 @@ struct Sym<'a> {
     region: RId,
     line: i64,
     question: bool,
+    actions: Vec<Vec<String>>,
     io: bool,
     /// a fn's parameter: never a write target (O-4)
     param: bool,
@@ -384,6 +385,7 @@ impl<'a> Sym<'a> {
             region,
             line,
             question: false,
+            actions: vec![],
             io: false,
             param: false,
             instantiating: false,
@@ -1478,6 +1480,7 @@ struct ActionRec<'a> {
     line: i64,
 }
 struct Provision<'a> {
+    dflt: bool,
     key: String,
     e: &'a Expr,
     env: EId,
@@ -1653,6 +1656,19 @@ pub struct Opts<'a> {
     pub whole: bool,
 }
 
+fn matches_action_path(path: &[String], pick: &[String]) -> bool {
+    let deep = pick.last().is_some_and(|k| k == "**");
+    let n = pick.len() - usize::from(deep);
+    (if deep { path.len() >= n } else { path.len() == n }) && path.iter().zip(&pick[..n]).all(|(a, b)| a == b || a == "*" || b == "*")
+}
+
+#[derive(Default)]
+struct ActionScan {
+    seen: HashSet<SId>,
+    line: Option<i64>,
+    needed: Vec<(RId, Vec<String>, i64)>,
+}
+
 pub struct Checker<'a> {
     /// MO-11f: the components in a factory call's arguments (values there, not reads), and each factory's, by its symbol
     value_ids: HashSet<*const Expr>,
@@ -1699,7 +1715,7 @@ pub struct Checker<'a> {
     /// MO-10k: the name a closure literal is bound to
     fn_owner: HashMap<*const Expr, SId>,
     /// MO-11k: declared JS components' render props (fields typed as a function giving a View), by region
-    render_props: HashMap<RId, HashSet<String>>,
+    render_props: HashMap<RId, HashMap<String, bool>>, // render prop -> optional
     /// MO-11o: the JS components' props that render what their value carries
     carried_props: HashMap<RId, HashSet<String>>,
     /// MO-11o: the component values carrying calls were given (the value, its name, the line, the call), and those a
@@ -1740,6 +1756,8 @@ pub struct Checker<'a> {
     load_ons: Vec<ReaderRec<'a>>,
     effect_ins: Vec<ReaderRec<'a>>,
     handlers: Vec<HandlerRec<'a>>,
+    calls: HashMap<RId, Vec<Vec<String>>>,
+    needed: Vec<(RId, Vec<String>, i64)>,
     apps: Vec<AppRec<'a>>,
     actions: Vec<ActionRec<'a>>,
     provisions: Vec<Provision<'a>>,
@@ -1913,6 +1931,8 @@ impl<'a> Checker<'a> {
             load_ons: vec![],
             effect_ins: vec![],
             handlers: vec![],
+            calls: HashMap::new(),
+            needed: vec![],
             apps: vec![],
             actions: vec![],
             scalar_aliases: HashSet::new(),
@@ -2056,6 +2076,7 @@ impl<'a> Checker<'a> {
             self.run_later(job);
             i += 1;
         }
+        self.resolve_calls();
         self.retained();
         self.resolve_tree();
         self.loading_on_outside();
@@ -2169,7 +2190,7 @@ impl<'a> Checker<'a> {
                     s.ctx = Some(CtxInfo { key: key.clone(), source: *source, dflt: dflt.is_some(), contract });
                     self.bind(env, name, s);
                     if let Some(e) = dflt {
-                        self.provisions.push(Provision { key, e, env });
+                        self.provisions.push(Provision { dflt: true, key, e, env });
                     }
                     continue;
                 }
@@ -2259,7 +2280,7 @@ impl<'a> Checker<'a> {
                             let r = self.region(None, "imported", true, Some(sym.name.clone()));
                             let mut props = IndexMap::new();
                             props.insert("*".to_string(), PropSig { f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
-                            self.regions[r].sig = Some(CompSig { made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
+                            self.regions[r].sig = Some(CompSig { provided_actions: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
                             sym.factory = Some((args.as_slice(), env));
@@ -2427,9 +2448,10 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Eq { rows, fails, io } => {
+                ExportSig::Eq { rows, fails, io, actions } => {
                     let mut s = Sym::new(SymKind::Eq, alias, region, line);
                     s.io = *io;
+                    s.actions = actions.clone();
                     s.from_module = Some(from.clone());
                     s.rows = Some(RowsT::Fixed(set(rows)));
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
@@ -2476,8 +2498,9 @@ impl<'a> Checker<'a> {
                     s.comp_region = Some(r);
                     s
                 }
-                ExportSig::Context { key, source, dflt, rows, fails, .. } => {
+                ExportSig::Context { key, source, dflt, rows, fails, actions, .. } => {
                     let mut s = Sym::new(SymKind::Context, alias, region, line);
+                    s.actions = actions.clone();
                     s.ctx = Some(CtxInfo { key: key.clone(), source: *source, dflt: *dflt, contract: Some((set(rows), set(fails))) });
                     s
                 }
@@ -2552,8 +2575,8 @@ impl<'a> Checker<'a> {
                 }
                 let own = xfails.iter().map(|c| Own { cls: c.clone(), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
-                c.regions[r].sig = Some(CompSig { made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
-                let renders: HashSet<String> = xprops.iter().filter(|p| p.render).map(|p| p.name.clone()).collect();
+                c.regions[r].sig = Some(CompSig { provided_actions: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
+                let renders: HashMap<_, _> = xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), p.optional)).collect();
                 if !renders.is_empty() {
                     c.render_props.insert(r, renders);
                 }
@@ -2921,7 +2944,8 @@ impl<'a> Checker<'a> {
                 SymKind::Eq => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
                     let fails = if self.syms[s].fails_t.is_some() { self.sym_fails(s).cls } else { IndexSet::new() };
-                    ExportSig::Eq { rows: arr(rows), fails: arr(fails), io: self.syms[s].io }
+                    let actions = self.syms[s].val.map(|(v, scope)| self.action_paths(v, scope, &[], &mut ActionScan::default())).unwrap_or_default();
+                    ExportSig::Eq { rows: arr(rows), fails: arr(fails), io: self.syms[s].io || actions.iter().any(Vec::is_empty), actions }
                 }
                 SymKind::Fn => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
@@ -2949,7 +2973,11 @@ impl<'a> Checker<'a> {
                     let c = self.syms[s].ctx.clone().unwrap();
                     let (rows, fails) = c.contract.clone().unwrap_or_default();
                     let ty = if let Decl::Context { ty, .. } = d { ty.as_ref().map(|t| ROW_WORDS.replace(t, "").to_string()) } else { None };
-                    ExportSig::Context { key: c.key, source: c.source, dflt: c.dflt, rows: arr(rows), fails: arr(fails), ty }
+                    let actions = match d {
+                        Decl::Context { dflt: Some(v), .. } => self.action_paths(v, env, &[], &mut ActionScan::default()),
+                        _ => vec![],
+                    };
+                    ExportSig::Context { actions, key: c.key, source: c.source, dflt: c.dflt, rows: arr(rows), fails: arr(fails), ty }
                 }
                 _ => continue,
             };
@@ -3275,7 +3303,7 @@ impl<'a> Checker<'a> {
                 let info = self.syms[c].ctx.clone().unwrap();
                 let region = self.reg(env);
                 self.regions[region].provides.insert(info.key.clone());
-                self.provisions.push(Provision { key: info.key.clone(), e, env });
+                self.provisions.push(Provision { dflt: false, key: info.key.clone(), e, env });
                 if let Some(contract) = info.contract {
                     let line = self.line;
                     self.later.push(Later::Provide { name: name.clone(), e, env, line, contract });
@@ -4917,6 +4945,175 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+    // Resolve reactive calls through props and contexts after all applications are known.
+    fn action_call(&mut self, f: &'a Expr, env: EId, pick: &[String]) -> bool {
+        let mut scan = ActionScan { line: Some(self.line), ..Default::default() };
+        let paths = self.action_paths(f, env, pick, &mut scan);
+        self.needed.extend(scan.needed);
+        paths.iter().any(Vec::is_empty)
+    }
+
+    fn resolve_calls(&mut self) {
+        for a in &self.apps {
+            if let Some(sig) = &self.regions[a.comp].sig {
+                self.needed.extend(sig.calls.iter().map(|path| (a.comp, path.clone(), a.line)));
+            }
+        }
+        let mut visited = HashSet::new();
+        let mut i = 0;
+        while i < self.needed.len() {
+            let (site, mut path, line) = self.needed[i].clone();
+            i += 1;
+            // Recursive forwarding can select ever deeper subtrees. Widen to any action below this input.
+            if path.len() > 32 || self.calls.get(&site).is_some_and(|ps| ps.len() >= 128) {
+                path.truncate(if path.first().is_some_and(String::is_empty) { 2 } else { 1 });
+                path.push("**".into());
+            }
+            if !visited.insert((site, path.clone())) { continue; }
+            let Some((key, pick)) = path.split_first() else { continue };
+            if !key.is_empty() {
+                let mut r = Some(site);
+                let mut provider = None;
+                while let Some(id) = r {
+                    let region = &self.regions[id];
+                    if region.provides.contains(key) { provider = Some(id); break; }
+                    if let Some((c, _)) = region.kids {
+                        let child = &self.regions[c];
+                        let gives = child.sig.as_ref().and_then(|s| s.props.get("children"));
+                        if child.provides.contains(key) || gives.is_some_and(|p| matches!(&p.p, Catch::Set(keys) if keys.contains(key))) {
+                            provider = Some(c);
+                            break;
+                        }
+                    }
+                    if region.is_component_root { break; }
+                    r = region.parent;
+                }
+                if let Some(c) = provider {
+                    let values: Vec<_> = self.provisions.iter().filter(|p| p.key == *key && self.envs[p.env].region == c).map(|p| (p.e, p.env)).collect();
+                    let what = std::iter::once(key.split('#').last().unwrap()).chain(pick.iter().map(String::as_str)).collect::<Vec<_>>().join(".");
+                    if self.regions[c].sig.as_ref().is_some_and(|s| s.provided_actions.iter().any(|p| matches_action_path(p, &path))) {
+                        self.line = line;
+                        self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but was given an action — call it inside a handler instead"));
+                    }
+                    for (v, env) in values {
+                        self.check_input(v, env, pick, line, what.clone());
+                    }
+                    continue;
+                }
+            }
+            let comp = self.regions[site].component;
+            if !key.is_empty() && !self.apps.iter().any(|a| Some(a.comp) == comp) {
+                let what = std::iter::once(key.split('#').last().unwrap()).chain(pick.iter().map(String::as_str)).collect::<Vec<_>>().join(".");
+                let defaults: Vec<_> = self.provisions.iter().filter(|p| p.dflt && p.key == *key).map(|p| (p.e, p.env)).collect();
+                for (v, env) in defaults { self.check_input(v, env, pick, line, what.clone()); }
+                if self.envs[self.root_env.unwrap()].vars.values().any(|&s| {
+                    let sym = &self.syms[s];
+                    sym.ctx.as_ref().is_some_and(|c| c.key == *key) && sym.actions.iter().any(|p| matches_action_path(p, pick))
+                }) {
+                    self.line = line;
+                    self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but its default is an action — call it inside a handler instead"));
+                }
+            }
+            let Some(comp) = comp else { continue };
+            let paths = self.calls.entry(comp).or_default();
+            if paths.contains(&path) { continue; }
+            paths.push(path.clone());
+            for j in 0..self.apps.len() {
+                let a = &self.apps[j];
+                if a.comp != comp { continue; }
+                if !key.is_empty() {
+                    self.needed.push((a.site, path.clone(), a.line));
+                } else {
+                    let at = a.line;
+                    let what = format!("<{}> props.{}", a.tag, pick.join("."));
+                    for (field, v, env) in a.passed.clone() {
+                        if field == "*" || pick.first().is_some_and(|k| k == "*" || *k == field) {
+                            self.check_input(v, env, if field == "*" { pick } else { &pick[1..] }, at, what.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_input(&mut self, v: &'a Expr, env: EId, pick: &[String], line: i64, what: String) {
+        self.line = line;
+        if self.action_call(v, env, pick) {
+            self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but was given an action — call it inside a handler instead"));
+        }
+    }
+    /// R-io-2: paths to actions inside the selected part of a value. An empty path is the action itself.
+    fn action_paths(&self, e: &'a Expr, env: EId, pick: &[String], busy: &mut ActionScan) -> Vec<Vec<String>> {
+        let go = |v, path: &[String], busy: &mut ActionScan| self.action_paths(v, env, path, busy);
+        let deep = pick.first().is_some_and(|k| k == "**");
+        let field = |key: &str, v, busy: &mut ActionScan| match pick.split_first() {
+            _ if deep => go(v, pick, busy),
+            None => go(v, pick, busy).into_iter().map(|mut p| { p.insert(0, key.to_string()); p }).collect(),
+            Some((k, rest)) if k == key || k == "*" || key == "*" => go(v, rest, busy),
+            _ => vec![],
+        };
+        match &e.k {
+            ExprKind::Id(n) => {
+                let Some(s) = self.lookup(env, n) else { return vec![] };
+                let sym = &self.syms[s];
+                if let Some(line) = busy.line {
+                    if sym.kind == SymKind::Props && !pick.is_empty() {
+                        busy.needed.push((sym.region, [vec![String::new()], pick.to_vec()].concat(), line));
+                    }
+                }
+                if sym.kind == SymKind::Action && (pick.is_empty() || deep) { return vec![vec![]]; }
+                if !sym.actions.is_empty() {
+                    if busy.line.is_some() {
+                        return if sym.actions.iter().any(|p| matches_action_path(p, pick)) { vec![vec![]] } else { vec![] };
+                    }
+                    return sym.actions.iter().filter(|p| p.len() >= pick.len() && pick.iter().zip(*p).all(|(k, q)| k == "*" || q == "*" || k == q))
+                        .map(|p| p[pick.len()..].to_vec()).collect();
+                }
+                let Some((v, scope)) = sym.val else { return vec![] };
+                if !matches!(sym.kind, SymKind::Eq | SymKind::Value) || !busy.seen.insert(s) { return vec![]; }
+                let paths = self.action_paths(v, scope, pick, busy);
+                busy.seen.remove(&s);
+                paths
+            }
+            ExprKind::Use(n) => {
+                if let (Some(line), Some(ctx)) = (busy.line, self.lookup(env, n).and_then(|s| self.syms[s].ctx.as_ref())) {
+                    busy.needed.push((self.envs[env].region, [vec![ctx.key.clone()], pick.to_vec()].concat(), line));
+                }
+                vec![]
+            }
+            ExprKind::Fn { stmts: Some(_), .. } if pick.is_empty() || deep => vec![vec![]],
+            ExprKind::Rec(_) | ExprKind::Arr(_) if busy.line.is_some() && pick.is_empty() => vec![],
+            ExprKind::Member { o, p, .. } => go(o, &[&[p.clone()][..], pick].concat(), busy),
+            ExprKind::Index { o, i, .. } => go(o, &[&[lit_key(i).unwrap_or_else(|| "*".into())][..], pick].concat(), busy),
+            ExprKind::Rec(fields) => fields.iter().flat_map(|f| match f {
+                Field::Spread(v) => go(v, pick, busy),
+                Field::Kv { key, v } => field(key, v, busy),
+            }).collect(),
+            ExprKind::Arr(items) => {
+                let mut spread = false;
+                items.iter().enumerate().flat_map(|(i, v)| {
+                    if let ExprKind::Spread(x) = &v.k {
+                        spread = true;
+                        if deep { return go(x, pick, busy); }
+                        if pick.is_empty() {
+                            return go(x, pick, busy).into_iter().map(|mut p| { if !p.is_empty() { p[0] = "*".into(); } p }).collect();
+                        }
+                        return go(x, &[&["*".to_string()][..], &pick[1..]].concat(), busy);
+                    }
+                    field(&if spread { "*".to_string() } else { i.to_string() }, v, busy)
+                }).collect()
+            }
+            ExprKind::If { t, f, .. } => [go(t, pick, busy), go(f, pick, busy)].concat(),
+            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => [go(l, pick, busy), go(r, pick, busy)].concat(),
+            ExprKind::Peek(v) | ExprKind::Latest(v) => go(v, pick, busy),
+            ExprKind::Omit { e, keys } => match pick.first() {
+                Some(k) if keys.contains(k) => vec![],
+                Some(_) => go(e, pick, busy),
+                None => go(e, pick, busy).into_iter().filter(|p| !p.first().is_some_and(|k| keys.contains(k))).collect(),
+            },
+            _ => vec![],
+        }
+    }
     /// MO-10b: a method of a declared JS result whose declared type answers nothing, `() => void`.
     fn void_method(&self, f: &Expr, env: EId) -> bool {
         matches!(f.k, ExprKind::Member { .. } | ExprKind::Index { .. }) && self.decl_ty(f, env, 0).and_then(|t| ty_step(&t, &TStep::Call)).is_some_and(|r| ty_clean(&r) == "void")
@@ -4929,8 +5126,8 @@ impl<'a> Checker<'a> {
         match &e.k {
             ExprKind::Call { f, .. } => {
                 let code = match &f.k {
+                    _ if self.action_call(f, env, &[]) => Some("ACTION_CALLED_IN_OWNED_SCOPE"),
                     ExprKind::Id(n) => match self.lookup(env, n) {
-                        Some(s) if self.syms[s].kind == SymKind::Action => Some("ACTION_CALLED_IN_OWNED_SCOPE"),
                         Some(s) if self.syms[s].io => Some("IO_IN_REACTIVE"),
                         None if n == "log" => Some("IO_IN_REACTIVE"),
                         _ => None,
@@ -5198,7 +5395,14 @@ impl<'a> Checker<'a> {
                 }
                 // MO-10b (2026-11-22): a function part of a declared result that answers nothing (`nextPage: () => void`)
                 // is called for what it does: it is io, called from imperative scope
-                if !ctx.imperative && self.void_method(f, env) {
+                let action_call = !ctx.imperative && self.action_call(f, env, &[]);
+                if action_call {
+                    if ctx.in_fn {
+                        self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", show(f)));
+                    } else {
+                        self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3)", show(f)));
+                    }
+                } else if !ctx.imperative && self.void_method(f, env) {
                     if ctx.in_fn {
                         self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (its declaration says it answers nothing: it is called for what it does); a fn is pure by definition", show(f)));
                     } else {
@@ -5248,13 +5452,12 @@ impl<'a> Checker<'a> {
                         Some(s) => (self.syms[s].io, Some(self.syms[s].kind), self.syms[s].side, self.syms[s].io_via.clone(), self.syms[s].instantiating, self.syms[s].arity),
                         None => (false, None, None, None, false, None),
                     };
-                    if !ctx.imperative && (io || (s.is_none() && fname == "log")) {
+                    if !action_call && !ctx.imperative && (io || (s.is_none() && fname == "log")) {
                         if ctx.in_fn {
                             self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", fname));
                         } else {
-                            let code = if kind == Some(SymKind::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" };
                             let gen = s.and_then(|s| self.syms[s].generated.clone()).map(|g| format!(" — its declaration is a draft generated from {g}'s types, which never guesses `pure`: if calling it writes nothing, declare it `pure fn` in rx-types/{g}.d.rx (MO-8l)")).unwrap_or_default();
-                            self.err(code, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
+                            self.err("IO_IN_REACTIVE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}{}", fname, io_via.map(|v| format!(" — its server body calls {}", v)).unwrap_or_default(), gen));
                         }
                     }
                     if side == Some(Side::Client) && !ctx.imperative && !ctx.server && !self.awaited_calls.contains(&(e as *const Expr)) {
@@ -6046,17 +6249,18 @@ impl<'a> Checker<'a> {
                             for x in children.iter() {
                                 // MO-11k: a named render prop
                                 if let MarkupKind::Mview { prop: Some(p), .. } = &x.kind {
-                                    if !renders.contains(p) {
+                                    if !renders.contains_key(p) {
                                         self.err("VIEW_FN_MISPLACED", "MO-11k", format!("<{}> declares no render prop {} (a prop typed as a function giving a View)", tag, p));
                                     }
                                     // reported once; its body is still checked
                                     self.view_fns.insert(x as *const Markup);
                                 }
                             }
-                            if renders.contains("children") {
+                            if let Some(&optional) = renders.get("children") {
                                 // MO-11k: children are one view lambda
                                 let real: Vec<&Markup> = children.iter().filter(|x| !matches!(&x.kind, MarkupKind::Text(t) if js_trim(t).is_empty()) && !matches!(&x.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
-                                if real.len() != 1 || !matches!(real[0].kind, MarkupKind::Mview { .. }) {
+                                let valid = if real.is_empty() { optional } else { real.len() == 1 && matches!(real[0].kind, MarkupKind::Mview { .. }) };
+                                if !valid || args.iter().any(|a| a.name == "children") {
                                     self.err("VIEW_FN_EXPECTED", "MO-11k", format!("<{}>'s children are a function of what it renders: write them as `{{view (item) {{ … }}}}`", tag));
                                 }
                                 for x in real {
@@ -8273,7 +8477,14 @@ impl<'a> Checker<'a> {
                 stored.insert(f.clone(), v);
             }
         }
-        CompSig { made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
+        let mut provided_actions = vec![];
+        for p in self.provisions.iter().filter(|p| !p.dflt && self.envs[p.env].region == g) {
+            for mut path in self.action_paths(p.e, p.env, &[], &mut ActionScan::default()) {
+                path.insert(0, p.key.clone());
+                provided_actions.push(path);
+            }
+        }
+        CompSig { provided_actions, calls: self.calls.get(&g).cloned().unwrap_or_default(), made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
     }
 }
 
