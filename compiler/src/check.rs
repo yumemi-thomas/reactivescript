@@ -7,6 +7,7 @@
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
 
 use crate::ast::*;
+use crate::value::{Effect, Value};
 use crate::content::{misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE};
 use crate::infer::{inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
@@ -249,7 +250,8 @@ struct Sym<'a> {
     region: RId,
     line: i64,
     question: bool,
-    actions: Vec<Vec<String>>,
+    value: Option<Box<Value>>,
+    call_read: Option<Box<Value>>,
     io: bool,
     /// a fn's parameter: never a write target (O-4)
     param: bool,
@@ -385,7 +387,8 @@ impl<'a> Sym<'a> {
             region,
             line,
             question: false,
-            actions: vec![],
+            value: None,
+            call_read: None,
             io: false,
             param: false,
             instantiating: false,
@@ -1486,6 +1489,8 @@ struct Provision<'a> {
     env: EId,
 }
 enum Later<'a> {
+    Handler { e: &'a Expr, env: EId, attr: &'a str, line: i64 },
+    Callee { f: &'a Expr, env: EId, ctx: Ctx, line: i64 },
     Content { ms: &'a [Markup], env: EId, anc: Vec<String> },
     Provide { name: String, e: &'a Expr, env: EId, line: i64, contract: (IndexSet<String>, IndexSet<String>) },
     RowFails { name: String, env: EId, fw: Option<String>, written: String, line: i64 },
@@ -1662,13 +1667,6 @@ fn matches_action_path(path: &[String], pick: &[String]) -> bool {
     (if deep { path.len() >= n } else { path.len() == n }) && path.iter().zip(&pick[..n]).all(|(a, b)| a == b || a == "*" || b == "*")
 }
 
-#[derive(Default)]
-struct ActionScan {
-    seen: HashSet<SId>,
-    line: Option<i64>,
-    needed: Vec<(RId, Vec<String>, i64)>,
-}
-
 pub struct Checker<'a> {
     /// MO-11f: the components in a factory call's arguments (values there, not reads), and each factory's, by its symbol
     value_ids: HashSet<*const Expr>,
@@ -1690,6 +1688,7 @@ pub struct Checker<'a> {
     callback_fns: HashSet<*const Expr>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
     draft_fns: HashMap<*const Expr, Vec<usize>>,
+    arrow_envs: HashMap<*const Expr, EId>,
     /// MO-10i: the closures being walked (ids, innermost last), and the last id given
     fn_stack: Vec<usize>,
     fn_seq: usize,
@@ -1897,6 +1896,7 @@ impl<'a> Checker<'a> {
             uses: vec![],
             callback_fns: HashSet::new(),
             draft_fns: HashMap::new(),
+            arrow_envs: HashMap::new(),
             fn_stack: vec![],
             updaters: HashSet::new(),
             draft_cbs: vec![],
@@ -2076,6 +2076,14 @@ impl<'a> Checker<'a> {
             self.run_later(job);
             i += 1;
         }
+        // After binding the bodies, record the rows of calls through function values.
+        for id in 0..self.syms.len() {
+            if self.syms[id].fn_tail.is_some() {
+                let pending = self.sym_rows(id).contains("pending");
+                let fails = self.sym_fails(id).cls.into_iter().collect();
+                self.syms[id].call_read = Some(Box::new(Value { pending, fails, ..Value::default() }));
+            }
+        }
         self.resolve_calls();
         self.retained();
         self.resolve_tree();
@@ -2086,6 +2094,8 @@ impl<'a> Checker<'a> {
     }
     fn run_later(&mut self, job: Later<'a>) {
         match job {
+            Later::Handler { e, env, attr, line } => { self.line = line; self.handler_called(e, env, attr); }
+            Later::Callee { f, env, ctx, line } => { self.line = line; self.check_callee(f, env, ctx); }
             Later::Content { ms, env, anc } => self.content_check(ms, env, &anc),
             Later::Escape { target, e, tsym, env, line } => {
                 self.line = line;
@@ -2280,7 +2290,7 @@ impl<'a> Checker<'a> {
                             let r = self.region(None, "imported", true, Some(sym.name.clone()));
                             let mut props = IndexMap::new();
                             props.insert("*".to_string(), PropSig { f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
-                            self.regions[r].sig = Some(CompSig { provided_actions: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
+                            self.regions[r].sig = Some(CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
                             sym.factory = Some((args.as_slice(), env));
@@ -2448,17 +2458,19 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Eq { rows, fails, io, actions } => {
+                ExportSig::Eq { rows, fails, io, value } => {
                     let mut s = Sym::new(SymKind::Eq, alias, region, line);
                     s.io = *io;
-                    s.actions = actions.clone();
+                    s.value = Some(value.clone());
                     s.from_module = Some(from.clone());
                     s.rows = Some(RowsT::Fixed(set(rows)));
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { params, instantiating, rows, fails, rejects } => {
+                ExportSig::Fn { params, instantiating, rows, fails, rejects, value } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
+                    s.value = Some(value.clone());
+                    s.call_read = Some(Box::new(Value { pending: rows.iter().any(|r| r == "pending"), fails: fails.clone(), ..Value::default() }));
                     s.params = Some(params.clone());
                     s.instantiating = *instantiating;
                     s.rows = Some(RowsT::Fixed(set(rows)));
@@ -2498,9 +2510,9 @@ impl<'a> Checker<'a> {
                     s.comp_region = Some(r);
                     s
                 }
-                ExportSig::Context { key, source, dflt, rows, fails, actions, .. } => {
+                ExportSig::Context { key, source, dflt, rows, fails, value, .. } => {
                     let mut s = Sym::new(SymKind::Context, alias, region, line);
-                    s.actions = actions.clone();
+                    s.value = Some(value.clone());
                     s.ctx = Some(CtxInfo { key: key.clone(), source: *source, dflt: *dflt, contract: Some((set(rows), set(fails))) });
                     s
                 }
@@ -2575,7 +2587,7 @@ impl<'a> Checker<'a> {
                 }
                 let own = xfails.iter().map(|c| Own { cls: c.clone(), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
-                c.regions[r].sig = Some(CompSig { provided_actions: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
+                c.regions[r].sig = Some(CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
                 let renders: HashMap<_, _> = xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), p.optional)).collect();
                 if !renders.is_empty() {
                     c.render_props.insert(r, renders);
@@ -2901,10 +2913,18 @@ impl<'a> Checker<'a> {
     /// MO-10f: the declared rows of a field read, `x.data` where `x` was bound from a JS fn's result.
     /// `q["data"]` is `q.data`; `q[k]` may be any field at that depth, so it carries every one's rows (MO-10f).
     fn held_field(&self, e: &Expr, env: EId) -> Option<(String, bool, Vec<String>)> {
-        // `q.result.data`: the path from the bound name
-        let (on, path) = field_path(e)?;
-        let t = self.lookup(env, on)?;
-        held_match(&self.syms[t].held, &path)
+        if !matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. }) { return None; }
+        let path = field_path(e);
+        if let Some((on, keys)) = &path {
+            if let Some(t) = self.lookup(env, on) {
+                if let Some(h) = held_match(&self.syms[t].held, keys) { return Some(h); }
+            }
+        }
+        let v = self.value(e, env);
+        (v.pending || !v.fails.is_empty()).then(|| {
+            let name = path.map(|(_, keys)| keys.into_iter().flatten().collect::<Vec<_>>().join(".")).unwrap_or_else(|| show(e));
+            (name, v.pending, v.fails)
+        })
     }
     fn lookup_foreign(&self, o: &Expr, env: EId) -> Option<FShape> {
         let ExprKind::Id(on) = &o.k else { return None };
@@ -2912,8 +2932,7 @@ impl<'a> Checker<'a> {
     }
     /// MO-10f: a field that fails, at any depth, read by `.` or `[…]`
     fn held_fails(&self, e: &Expr, env: EId, bound: &HashMap<String, IndexSet<String>>, out: &mut Fails) {
-        let Some((rn, _)) = field_path(e) else { return };
-        if bound.contains_key(rn) {
+        if field_path(e).is_some_and(|(rn, _)| bound.contains_key(rn)) {
             return;
         }
         if let Some(h) = self.held_field(e, env) {
@@ -2944,8 +2963,8 @@ impl<'a> Checker<'a> {
                 SymKind::Eq => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
                     let fails = if self.syms[s].fails_t.is_some() { self.sym_fails(s).cls } else { IndexSet::new() };
-                    let actions = self.syms[s].val.map(|(v, scope)| self.action_paths(v, scope, &[], &mut ActionScan::default())).unwrap_or_default();
-                    ExportSig::Eq { rows: arr(rows), fails: arr(fails), io: self.syms[s].io || actions.iter().any(Vec::is_empty), actions }
+                    let value = self.syms[s].val.map(|(v, scope)| self.value(v, scope)).unwrap_or_default();
+                    ExportSig::Eq { rows: arr(rows), fails: arr(fails), io: self.syms[s].io || value.effect.is_some(), value: Box::new(value.public()) }
                 }
                 SymKind::Fn => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
@@ -2954,7 +2973,8 @@ impl<'a> Checker<'a> {
                         Some((t, te)) => self.rejects(t, te, &mut HashSet::new()),
                         None => self.syms[s].rejects.clone().unwrap_or_default(),
                     };
-                    ExportSig::Fn { params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
+                    let value = self.syms[s].fn_tail.map(|(v, scope)| self.value(v, scope)).unwrap_or_default();
+                    ExportSig::Fn { value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
                 }
                 SymKind::Action => ExportSig::Action,
                 SymKind::Server => {
@@ -2973,11 +2993,11 @@ impl<'a> Checker<'a> {
                     let c = self.syms[s].ctx.clone().unwrap();
                     let (rows, fails) = c.contract.clone().unwrap_or_default();
                     let ty = if let Decl::Context { ty, .. } = d { ty.as_ref().map(|t| ROW_WORDS.replace(t, "").to_string()) } else { None };
-                    let actions = match d {
-                        Decl::Context { dflt: Some(v), .. } => self.action_paths(v, env, &[], &mut ActionScan::default()),
-                        _ => vec![],
+                    let value = match d {
+                        Decl::Context { dflt: Some(v), .. } => self.value(v, env),
+                        _ => Value::default(),
                     };
-                    ExportSig::Context { actions, key: c.key, source: c.source, dflt: c.dflt, rows: arr(rows), fails: arr(fails), ty }
+                    ExportSig::Context { value: Box::new(value.public()), key: c.key, source: c.source, dflt: c.dflt, rows: arr(rows), fails: arr(fails), ty }
                 }
                 _ => continue,
             };
@@ -3079,6 +3099,9 @@ impl<'a> Checker<'a> {
                 }
                 ExprKind::Latest(_) | ExprKind::Pending(_) => {
                     rows.insert("lane".into());
+                }
+                ExprKind::Call { f, .. } if self.value(f, env).result.is_some_and(|v| v.pending) => {
+                    rows.insert("pending".into());
                 }
                 ExprKind::Member { .. } | ExprKind::Index { .. } if self.held_field(e, env).is_some_and(|h| h.1) => {
                     rows.insert("pending".into()); // MO-10f: a field that holds
@@ -4553,7 +4576,7 @@ impl<'a> Checker<'a> {
     fn taint_root(&self, s: SId, k: Taint) -> bool {
         let sy = &self.syms[s];
         match k {
-            Taint::Renders => sy.local_renders,
+            Taint::Renders => sy.local_renders || (sy.kind == SymKind::Eq && sy.value.as_ref().is_some_and(|v| v.has_renders())),
             Taint::Instance => sy.kind == SymKind::Eq && !sy.via_field && matches!(sy.foreign, Some(FShape::Part(Part::Value)) | Some(FShape::Fields(_))),
         }
     }
@@ -4946,11 +4969,35 @@ impl<'a> Checker<'a> {
         }
     }
     // Resolve reactive calls through props and contexts after all applications are known.
-    fn action_call(&mut self, f: &'a Expr, env: EId, pick: &[String]) -> bool {
-        let mut scan = ActionScan { line: Some(self.line), ..Default::default() };
-        let paths = self.action_paths(f, env, pick, &mut scan);
-        self.needed.extend(scan.needed);
-        paths.iter().any(Vec::is_empty)
+    fn check_callee(&mut self, f: &'a Expr, env: EId, ctx: Ctx) {
+        if !matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Fn)) && self.value(f, env).instantiates {
+            self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) declares state: bind the original function directly (RG-6)", show(f)));
+        }
+        let effect = if ctx.imperative { None } else { self.call_effect(f, env, &[]) };
+        let indirect = effect.is_some() && !(effect == Some(Effect::Io) && matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|s| self.syms[s].io && self.syms[s].kind != SymKind::Eq)));
+        if indirect {
+            if ctx.in_fn {
+                self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", show(f)));
+            } else {
+                self.err(if effect == Some(Effect::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" }, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3)", show(f)));
+            }
+        } else if !ctx.imperative && self.void_method(f, env) {
+            if ctx.in_fn {
+                self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (its declaration says it answers nothing: it is called for what it does); a fn is pure by definition", show(f)));
+            } else {
+                self.err("IO_IN_REACTIVE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (`() => void`), so it is called for what it does — from a handler or an action", show(f)));
+            }
+        }
+    }
+
+    fn call_effect(&mut self, f: &'a Expr, env: EId, pick: &[String]) -> Option<Effect> {
+        let v = self.value(f, env).project(pick);
+        for (site, path) in v.inputs {
+            if path.len() > 1 || path.first().is_some_and(|k| !k.is_empty()) {
+                self.needed.push((site, path, self.line));
+            }
+        }
+        v.effect
     }
 
     fn resolve_calls(&mut self) {
@@ -4995,6 +5042,10 @@ impl<'a> Checker<'a> {
                         self.line = line;
                         self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but was given an action — call it inside a handler instead"));
                     }
+                    if self.regions[c].sig.as_ref().is_some_and(|s| s.provided_io.iter().any(|p| matches_action_path(p, &path))) {
+                        self.line = line;
+                        self.err("IO_IN_REACTIVE", "IO-2", format!("{what} is called in reactive scope but was given an io function — call it inside a handler instead"));
+                    }
                     for (v, env) in values {
                         self.check_input(v, env, pick, line, what.clone());
                     }
@@ -5006,12 +5057,15 @@ impl<'a> Checker<'a> {
                 let what = std::iter::once(key.split('#').last().unwrap()).chain(pick.iter().map(String::as_str)).collect::<Vec<_>>().join(".");
                 let defaults: Vec<_> = self.provisions.iter().filter(|p| p.dflt && p.key == *key).map(|p| (p.e, p.env)).collect();
                 for (v, env) in defaults { self.check_input(v, env, pick, line, what.clone()); }
-                if self.envs[self.root_env.unwrap()].vars.values().any(|&s| {
+                let effect = self.envs[self.root_env.unwrap()].vars.values().find_map(|&s| {
                     let sym = &self.syms[s];
-                    sym.ctx.as_ref().is_some_and(|c| c.key == *key) && sym.actions.iter().any(|p| matches_action_path(p, pick))
-                }) {
+                    if sym.ctx.as_ref()?.key != *key { return None; }
+                    sym.value.as_ref()?.project(pick).effect
+                });
+                if let Some(effect) = effect {
                     self.line = line;
-                    self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but its default is an action — call it inside a handler instead"));
+                    let (code, kind) = if effect == Effect::Action { ("ACTION_CALLED_IN_OWNED_SCOPE", "an action") } else { ("IO_IN_REACTIVE", "an io function") };
+                    self.err(code, "IO-2", format!("{what} is called in reactive scope but its default is {kind} — call it inside a handler instead"));
                 }
             }
             let Some(comp) = comp else { continue };
@@ -5038,81 +5092,116 @@ impl<'a> Checker<'a> {
 
     fn check_input(&mut self, v: &'a Expr, env: EId, pick: &[String], line: i64, what: String) {
         self.line = line;
-        if self.action_call(v, env, pick) {
-            self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{what} is called in reactive scope but was given an action — call it inside a handler instead"));
+        if let Some(effect) = self.call_effect(v, env, pick) {
+            let (code, kind) = if effect == Effect::Action { ("ACTION_CALLED_IN_OWNED_SCOPE", "an action") } else { ("IO_IN_REACTIVE", "an io function") };
+            self.err(code, "IO-2", format!("{what} is called in reactive scope but was given {kind} — call it inside a handler instead"));
         }
     }
-    /// R-io-2: paths to actions inside the selected part of a value. An empty path is the action itself.
-    fn action_paths(&self, e: &'a Expr, env: EId, pick: &[String], busy: &mut ActionScan) -> Vec<Vec<String>> {
-        let go = |v, path: &[String], busy: &mut ActionScan| self.action_paths(v, env, path, busy);
-        let deep = pick.first().is_some_and(|k| k == "**");
-        let field = |key: &str, v, busy: &mut ActionScan| match pick.split_first() {
-            _ if deep => go(v, pick, busy),
-            None => go(v, pick, busy).into_iter().map(|mut p| { p.insert(0, key.to_string()); p }).collect(),
-            Some((k, rest)) if k == key || k == "*" || key == "*" => go(v, rest, busy),
-            _ => vec![],
-        };
+    fn value(&self, e: &Expr, env: EId) -> Value {
+        self.infer_value(e, env, &mut HashSet::new(), &[])
+    }
+
+    fn infer_value(&self, e: &Expr, env: EId, busy: &mut HashSet<SId>, arrows: &[&Expr]) -> Value {
+        let mut go = |v| self.infer_value(v, env, busy, arrows);
+        let mut out = Value::default();
         match &e.k {
             ExprKind::Id(n) => {
-                let Some(s) = self.lookup(env, n) else { return vec![] };
-                let sym = &self.syms[s];
-                if let Some(line) = busy.line {
-                    if sym.kind == SymKind::Props && !pick.is_empty() {
-                        busy.needed.push((sym.region, [vec![String::new()], pick.to_vec()].concat(), line));
+                let Some(id) = self.lookup(env, n) else { return out };
+                let s = &self.syms[id];
+                if s.kind == SymKind::Action { return Value { owned: self.regions[s.region].depth > 0, ..Value::action() }; }
+                if s.kind == SymKind::Props {
+                    out.inputs.push((s.region, vec![String::new()]));
+                    return out;
+                }
+                if let Some(f) = s.of_fn {
+                    if let Some(d) = arrows.iter().position(|a| std::ptr::eq(*a, f)) {
+                        if let ExprKind::Fn { params, .. } = &arrows[d].k {
+                            if let Some(i) = params.iter().position(|p| p == n) {
+                                out.args.push((d, i, vec![]));
+                                return out;
+                            }
+                        }
                     }
                 }
-                if sym.kind == SymKind::Action && (pick.is_empty() || deep) { return vec![vec![]]; }
-                if !sym.actions.is_empty() {
-                    if busy.line.is_some() {
-                        return if sym.actions.iter().any(|p| matches_action_path(p, pick)) { vec![vec![]] } else { vec![] };
-                    }
-                    return sym.actions.iter().filter(|p| p.len() >= pick.len() && pick.iter().zip(*p).all(|(k, q)| k == "*" || q == "*" || k == q))
-                        .map(|p| p[pick.len()..].to_vec()).collect();
+                if let Some(i) = s.param_of.and_then(|f| self.syms[f].params.as_ref()).and_then(|ps| ps.iter().position(|p| p.name == *n)) {
+                    out.args.push((arrows.len(), i, vec![]));
+                    return out;
                 }
-                let Some((v, scope)) = sym.val else { return vec![] };
-                if !matches!(sym.kind, SymKind::Eq | SymKind::Value) || !busy.seen.insert(s) { return vec![]; }
-                let paths = self.action_paths(v, scope, pick, busy);
-                busy.seen.remove(&s);
-                paths
+                if !busy.insert(id) { return out; }
+                if let Some(v) = &s.value { out = *v.clone(); }
+                if matches!(s.kind, SymKind::Eq | SymKind::Value) {
+                    if let Some((v, scope)) = s.val { out = self.infer_value(v, scope, busy, arrows); }
+                }
+                if matches!(s.kind, SymKind::Fn | SymKind::Import | SymKind::Server) {
+                    let mut result = match s.fn_tail {
+                        Some((v, scope)) => self.infer_value(v, scope, busy, &[]),
+                        None => out,
+                    };
+                    for (path, pending, fails) in &s.held {
+                        let read = Value { pending: *pending, fails: fails.clone(), ..Value::default() };
+                        result.join(read.at(&path.split('.').map(String::from).collect::<Vec<_>>()));
+                    }
+                    if let Some(read) = &s.call_read { result.join(*read.clone()); }
+                    result.renders |= s.carrier || s.renders;
+                    out = Value {
+                        instantiates: s.instantiating,
+                        rejects: s.rejects.iter().flatten().cloned().collect(),
+                        result: (!result.empty()).then(|| Box::new(result)),
+                        ..Value::default()
+                    };
+                }
+                if s.io && out.effect.is_none() { out.effect = Some(Effect::Io); }
+                busy.remove(&id);
             }
             ExprKind::Use(n) => {
-                if let (Some(line), Some(ctx)) = (busy.line, self.lookup(env, n).and_then(|s| self.syms[s].ctx.as_ref())) {
-                    busy.needed.push((self.envs[env].region, [vec![ctx.key.clone()], pick.to_vec()].concat(), line));
+                if let Some(ctx) = self.lookup(env, n).and_then(|s| self.syms[s].ctx.as_ref()) {
+                    out.inputs.push((self.reg(env), vec![ctx.key.clone()]));
                 }
-                vec![]
             }
-            ExprKind::Fn { stmts: Some(_), .. } if pick.is_empty() || deep => vec![vec![]],
-            ExprKind::Rec(_) | ExprKind::Arr(_) if busy.line.is_some() && pick.is_empty() => vec![],
-            ExprKind::Member { o, p, .. } => go(o, &[&[p.clone()][..], pick].concat(), busy),
-            ExprKind::Index { o, i, .. } => go(o, &[&[lit_key(i).unwrap_or_else(|| "*".into())][..], pick].concat(), busy),
-            ExprKind::Rec(fields) => fields.iter().flat_map(|f| match f {
-                Field::Spread(v) => go(v, pick, busy),
-                Field::Kv { key, v } => field(key, v, busy),
-            }).collect(),
+            ExprKind::Fn { stmts, body, .. } => {
+                if stmts.is_some() { out.effect = Some(Effect::Action); }
+                else if let Some(&inner) = self.arrow_envs.get(&(e as *const Expr)) {
+                    let result = self.infer_value(body, inner, busy, &[&[e][..], arrows].concat());
+                    if !result.empty() { out.result = Some(Box::new(result)); }
+                }
+                out.owned = names_of(e).iter().any(|n| self.lookup(env, strip_pre(n)).is_some_and(|id| {
+                    let s = &self.syms[id];
+                    s.kind.reactive() && (self.regions[s.region].depth > 0 || s.param)
+                }));
+            }
+            ExprKind::Member { o, p, .. } => return go(o).select(p),
+            ExprKind::Index { o, i, .. } => return go(o).select(&lit_key(i).unwrap_or_else(|| "*".into())),
+            ExprKind::Call { f, args, .. } => {
+                if let Some(result) = go(f).result {
+                    return result.apply(&args.iter().map(go).collect::<Vec<_>>(), 0);
+                }
+            }
+            ExprKind::Rec(fields) => for f in fields {
+                match f {
+                    Field::Kv { key, v } => out.add(key.clone(), go(v)),
+                    Field::Spread(v) => out.join(go(v)),
+                }
+            },
             ExprKind::Arr(items) => {
                 let mut spread = false;
-                items.iter().enumerate().flat_map(|(i, v)| {
-                    if let ExprKind::Spread(x) = &v.k {
+                for (i, v) in items.iter().enumerate() {
+                    let child = if let ExprKind::Spread(x) = &v.k {
                         spread = true;
-                        if deep { return go(x, pick, busy); }
-                        if pick.is_empty() {
-                            return go(x, pick, busy).into_iter().map(|mut p| { if !p.is_empty() { p[0] = "*".into(); } p }).collect();
-                        }
-                        return go(x, &[&["*".to_string()][..], &pick[1..]].concat(), busy);
-                    }
-                    field(&if spread { "*".to_string() } else { i.to_string() }, v, busy)
-                }).collect()
+                        go(x).select("*")
+                    } else { go(v) };
+                    out.add(if spread { "*".into() } else { i.to_string() }, child);
+                }
             }
-            ExprKind::If { t, f, .. } => [go(t, pick, busy), go(f, pick, busy)].concat(),
-            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => [go(l, pick, busy), go(r, pick, busy)].concat(),
-            ExprKind::Peek(v) | ExprKind::Latest(v) => go(v, pick, busy),
-            ExprKind::Omit { e, keys } => match pick.first() {
-                Some(k) if keys.contains(k) => vec![],
-                Some(_) => go(e, pick, busy),
-                None => go(e, pick, busy).into_iter().filter(|p| !p.first().is_some_and(|k| keys.contains(k))).collect(),
-            },
-            _ => vec![],
+            ExprKind::If { t, f, .. } => { out = go(t); out.join(go(f)); }
+            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => { out = go(l); out.join(go(r)); }
+            ExprKind::Peek(v) | ExprKind::Latest(v) => return go(v),
+            ExprKind::Omit { e, keys } => {
+                out = go(e);
+                out.fields.retain(|(k, _)| !keys.contains(k));
+            }
+            _ => {}
         }
+        out
     }
     /// MO-10b: a method of a declared JS result whose declared type answers nothing, `() => void`.
     fn void_method(&self, f: &Expr, env: EId) -> bool {
@@ -5125,8 +5214,10 @@ impl<'a> Checker<'a> {
     fn handler_called(&mut self, e: &'a Expr, env: EId, attr: &str) {
         match &e.k {
             ExprKind::Call { f, .. } => {
+                let effect = self.call_effect(f, env, &[]);
                 let code = match &f.k {
-                    _ if self.action_call(f, env, &[]) => Some("ACTION_CALLED_IN_OWNED_SCOPE"),
+                    _ if effect == Some(Effect::Action) => Some("ACTION_CALLED_IN_OWNED_SCOPE"),
+                    _ if effect == Some(Effect::Io) => Some("IO_IN_REACTIVE"),
                     ExprKind::Id(n) => match self.lookup(env, n) {
                         Some(s) if self.syms[s].io => Some("IO_IN_REACTIVE"),
                         None if n == "log" => Some("IO_IN_REACTIVE"),
@@ -5395,20 +5486,7 @@ impl<'a> Checker<'a> {
                 }
                 // MO-10b (2026-11-22): a function part of a declared result that answers nothing (`nextPage: () => void`)
                 // is called for what it does: it is io, called from imperative scope
-                let action_call = !ctx.imperative && self.action_call(f, env, &[]);
-                if action_call {
-                    if ctx.in_fn {
-                        self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", show(f)));
-                    } else {
-                        self.err("ACTION_CALLED_IN_OWNED_SCOPE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3)", show(f)));
-                    }
-                } else if !ctx.imperative && self.void_method(f, env) {
-                    if ctx.in_fn {
-                        self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io (its declaration says it answers nothing: it is called for what it does); a fn is pure by definition", show(f)));
-                    } else {
-                        self.err("IO_IN_REACTIVE", "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (`() => void`), so it is called for what it does — from a handler or an action", show(f)));
-                    }
-                }
+                self.later.push(Later::Callee { f, env, ctx, line: self.line });
                 if let ExprKind::Id(fname) = &f.k {
                     if fname == "until" && self.lookup(env, "until").is_none() {
                         if !ctx.imperative {
@@ -5452,7 +5530,7 @@ impl<'a> Checker<'a> {
                         Some(s) => (self.syms[s].io, Some(self.syms[s].kind), self.syms[s].side, self.syms[s].io_via.clone(), self.syms[s].instantiating, self.syms[s].arity),
                         None => (false, None, None, None, false, None),
                     };
-                    if !action_call && !ctx.imperative && (io || (s.is_none() && fname == "log")) {
+                    if !ctx.imperative && ((io && !matches!(kind, Some(SymKind::Action | SymKind::Eq))) || (s.is_none() && fname == "log")) {
                         if ctx.in_fn {
                             self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", fname));
                         } else {
@@ -5499,6 +5577,7 @@ impl<'a> Checker<'a> {
             ExprKind::Fn { params, body, stmts, .. } => {
                 let region = self.reg(env);
                 let inner = self.env(Some(env), region);
+                self.arrow_envs.insert(e as *const Expr, inner);
                 let drafts = self.draft_fns.get(&(e as *const Expr)).cloned().unwrap_or_default();
                 let srcs = self.fn_srcs.get(&(e as *const Expr)).cloned().unwrap_or_default();
                 for (j, p) in params.iter().enumerate() {
@@ -5891,6 +5970,21 @@ impl<'a> Checker<'a> {
     /// `res`: the value is called, and only what the call returns is stored — a closure stores nothing then unless its body
     /// makes one.
     fn stored_walk(&mut self, x: Node<'a>, env: EId, seen: &mut HashSet<SId>, res: bool, out: &mut Vec<SId>) {
+        // O-3: a selected field of an imported instance carries only that field's lifetime.
+        if let Node::E(e) = x {
+            if !res && matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. }) {
+                if let Some(root) = field_path(e).and_then(|(n, _)| self.lookup(env, n)) {
+                    if let Some((Expr { k: ExprKind::Call { f, .. }, .. }, scope)) = self.syms[root].val {
+                        if let ExprKind::Id(n) = &f.k {
+                            if self.lookup(scope, n).is_some_and(|i| self.syms[i].instantiating && self.syms[i].value.as_ref().is_some_and(|v| v.has_owned())) {
+                                if self.value(e, env).has_owned() { out.push(root); }
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         match x {
             Node::E(f @ Expr { k: ExprKind::Fn { .. }, .. }) => {
                 if res && !contains_fn(f) {
@@ -5946,6 +6040,9 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if let Some(fs) = fs {
+                    if !res && self.syms[fs].instantiating && self.syms[fs].value.as_ref().is_some_and(|v| v.has_owned()) {
+                        out.push(self.new_sym(Sym::new(SymKind::Eq, &format!("an instance of {}", self.syms[fs].name), self.reg(env), self.line)));
+                    }
                     if self.syms[fs].kind == SymKind::Fn && !seen.contains(&fs) {
                         if let Some((tail, fenv)) = self.syms[fs].fn_tail {
                             seen.insert(fs);
@@ -6231,7 +6328,7 @@ impl<'a> Checker<'a> {
                         for a in &args {
                             let h = handles(&a.name);
                             if h {
-                                self.handler_called(&a.e, env, &a.name);
+                                self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line });
                             }
                             let c2 = if h { Ctx::imperative() } else { Ctx::reactive() };
                             self.comp(if h { "handler" } else { "prop" }, env, None, Some(format!("{} {}", tag, a.name)), |c| c.expr(&a.e, env, c2, None));
@@ -6321,7 +6418,7 @@ impl<'a> Checker<'a> {
                     for a in attrs {
                         let h = is_handler(&a.name);
                         if h && a.name != "ref" {
-                            self.handler_called(&a.e, env, &a.name);
+                            self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line });
                         }
                         let c2 = if h { Ctx::imperative() } else { Ctx::reactive() };
                         self.comp(if h { "handler" } else { "reader" }, env, None, Some(format!("{} {}", tag, a.name)), |c| c.expr(&a.e, env, c2, None));
@@ -7440,6 +7537,7 @@ impl<'a> Checker<'a> {
                     ExprKind::Peek(_) if !first => continue,
                     ExprKind::Await { init: None, .. } => return true,
                     ExprKind::Await { init: Some(_), .. } => continue,
+                    ExprKind::Call { f, .. } if self.value(f, env).result.is_some_and(|v| v.pending) => return true,
                     ExprKind::Member { .. } | ExprKind::Index { .. } if self.held_field(x, env).is_some_and(|h| h.1) => return true, // MO-10f: a field that holds
                     ExprKind::If { c, .. } if first => {
                         stack.push(Node::E(c));
@@ -7878,6 +7976,7 @@ impl<'a> Checker<'a> {
                         out.add(x);
                     }
                 }
+                if let Some(v) = self.value(f, env).result { out.cls.extend(v.fails); }
                 for a in args {
                     let x = self.fails_of(a, env, imp, bound);
                     out.add(x);
@@ -7922,6 +8021,8 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Call { f, args, .. } => {
                 let r = root(f);
+                let declared = self.value(f, env).rejects;
+                if !declared.is_empty() { return declared.into_iter().collect(); }
                 if let ExprKind::Id(fname) = &f.k {
                     if fname == "until" && self.lookup(env, "until").is_none() {
                         return match args.first() {
@@ -8478,13 +8579,17 @@ impl<'a> Checker<'a> {
             }
         }
         let mut provided_actions = vec![];
+        let mut provided_io = vec![];
         for p in self.provisions.iter().filter(|p| !p.dflt && self.envs[p.env].region == g) {
-            for mut path in self.action_paths(p.e, p.env, &[], &mut ActionScan::default()) {
-                path.insert(0, p.key.clone());
-                provided_actions.push(path);
+            let value = self.value(p.e, p.env);
+            for (effect, paths) in [(Effect::Action, &mut provided_actions), (Effect::Io, &mut provided_io)] {
+                for mut path in value.paths(effect) {
+                    path.insert(0, p.key.clone());
+                    paths.push(path);
+                }
             }
         }
-        CompSig { provided_actions, calls: self.calls.get(&g).cloned().unwrap_or_default(), made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
+        CompSig { provided_actions, provided_io, calls: self.calls.get(&g).cloned().unwrap_or_default(), made: false, own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored }
     }
 }
 

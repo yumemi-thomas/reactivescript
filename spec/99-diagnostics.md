@@ -98,7 +98,7 @@ named.
 | `SNAPSHOT_INITIALIZER`            | S   | E-4 / DV-6 | S-surface-1 |
 | `SNAPSHOT_KEPT`                   | S   | E-5a  | S-surface-6, S-surface-8 |
 | `IO_IN_REACTIVE`                  | S   | IO-2 / R-io-3 | S-surface-1 |
-| `ACTION_CALLED_IN_OWNED_SCOPE`    | S   | IO-2 / R-io-3, R-io-3a | S-check-1, S-module-29, S-module-30 |
+| `ACTION_CALLED_IN_OWNED_SCOPE`    | S   | IO-2 / R-io-3, R-io-3a | S-check-1, S-module-29, S-module-30, S-module-31 |
 | `IO_IN_FN`                        | S   | R-io-2 | S-check-1 |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE`   | U/S | W-2 (a statement position) / SC-3 (a statement-bodied closure in reactive scope) | S-core-1, S-check-1 |
 | `WRITE_TO_NON_SOURCE`             | S   | W-1   | S-core-1, S-check-1 |

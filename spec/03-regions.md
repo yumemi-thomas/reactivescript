@@ -41,6 +41,8 @@ when the region ends. Regions nest; the program is the root region.
     the call returns is stored, which holds a closure only if the called
     one makes one (`c.get()` stores a number). The same holds for a
     closure handed to a prelude function (`map`, `filter`, `every`).
+    An imported instantiation records which returned parts capture its
+    instance (MO-3a). The call site supplies their lifetime (S-module-31).
   - **O-3b (Through props).** A prop's value belongs to the caller, so
     what a closure passed as a prop captures is the caller's. A component
     that stores a prop where the stored value outlives the component

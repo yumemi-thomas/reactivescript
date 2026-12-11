@@ -12,6 +12,7 @@
 //!   export component Panel(props: { title; children: catches(Error) provides(./theme.rx#theme) }) fails(Error) uses(…) shape(…)
 
 use crate::content::Shape;
+use crate::value::Value;
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -68,6 +69,7 @@ pub struct CompSig {
     /// First segment is the context identity or the empty string for props.
     pub calls: Vec<Vec<String>>,
     pub provided_actions: Vec<Vec<String>>,
+    pub provided_io: Vec<Vec<String>>,
     /// MO-11j: a JS factory's component, exported from the module that made it (applied as JSX's `<X />`)
     pub made: bool,
     pub own: Vec<Own>,
@@ -86,13 +88,13 @@ pub struct SigParam {
 #[derive(Debug, Clone)]
 pub enum ExportSig {
     Source { question: bool, rows: Vec<String>, fails: Vec<String> },
-    Eq { rows: Vec<String>, fails: Vec<String>, io: bool, actions: Vec<Vec<String>> },
-    Fn { params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String> },
+    Eq { rows: Vec<String>, fails: Vec<String>, io: bool, value: Box<Value> },
+    Fn { value: Box<Value>, params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String> },
     Action,
     Server { io: bool, params: Vec<String>, rejects: Vec<String> },
     ErrClass { params: Vec<String> },
     Comp { sig: CompSig },
-    Context { actions: Vec<Vec<String>>, key: String, source: bool, dflt: bool, rows: Vec<String>, fails: Vec<String>, ty: Option<String> },
+    Context { value: Box<Value>, key: String, source: bool, dflt: bool, rows: Vec<String>, fails: Vec<String>, ty: Option<String> },
     Type,
 }
 #[derive(Debug, Clone)]
@@ -209,19 +211,14 @@ fn with_rows(head: String, r: String) -> String {
 fn line(file: &str, name: &str, x: &ExportSig) -> String {
     match x {
         ExportSig::Source { question, rows: r, fails } => format!("{} {} …", with_rows(format!("export source {}", name), rows(r, fails)), if *question { "=" } else { ":=" }),
-        ExportSig::Eq { rows: r, fails, io, actions } => {
+        ExportSig::Eq { rows: r, fails, io, .. } => {
             let mut rr = r.clone();
             if *io {
                 rr.insert(0, "io".into());
             }
-            let mut r = rows(&rr, fails);
-            if !actions.is_empty() {
-                if !r.is_empty() { r.push(' '); }
-                r.push_str(&format!("actions({})", serde_json::json!(actions)));
-            }
-            with_rows(format!("export {}", name), r)
+            with_rows(format!("export {}", name), rows(&rr, fails))
         }
-        ExportSig::Fn { params, instantiating, rows: r, fails, rejects } => {
+        ExportSig::Fn { params, instantiating, rows: r, fails, rejects, .. } => {
             let ps: Vec<String> = params.iter().map(|p| format!("{}{}{}", if p.r#ref { "ref " } else { "" }, p.name, p.ty.as_ref().map(|t| format!(": {}", t)).unwrap_or_default())).collect();
             format!(
                 "{}{}{}",
@@ -240,10 +237,10 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
         ExportSig::Action => format!("export action {}", name),
         ExportSig::ErrClass { params } => format!("export error {}({})", name, params.join(", ")),
         ExportSig::Type => format!("export type {}", name),
-        ExportSig::Context { source, dflt, rows: r, fails, ty, actions, .. } => {
+        ExportSig::Context { source, dflt, rows: r, fails, ty, .. } => {
             let t: Vec<String> = [if *source { "source".to_string() } else { String::new() }, rows(r, fails), ty.clone().unwrap_or_default()].into_iter().filter(|x| !x.is_empty()).collect();
             let t = t.join(" ");
-            format!("export context {}{}{}{}", name, if t.is_empty() { String::new() } else { format!(": {}", t) }, if *dflt { " = …" } else { "" }, if actions.is_empty() { String::new() } else { format!(" actions({})", serde_json::json!(actions)) })
+            format!("export context {}{}{}", name, if t.is_empty() { String::new() } else { format!(": {}", t) }, if *dflt { " = …" } else { "" })
         }
         ExportSig::Comp { sig: s } => {
             let props: Vec<String> = s
@@ -291,8 +288,9 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
                 if s.requires.is_empty() { String::new() } else { format!(" uses({})", s.requires.iter().map(|k| rel_key(file, k)).collect::<Vec<_>>().join(", ")) },
                 retains_text(file, &s.stored),
                 shape_text(&s.shape),
-                if s.calls.is_empty() && s.provided_actions.is_empty() { String::new() } else {
-                    let mut calls = [s.calls.clone(), s.provided_actions.clone()];
+                if s.calls.is_empty() && s.provided_actions.is_empty() && s.provided_io.is_empty() { String::new() } else {
+                    let mut calls = vec![s.calls.clone(), s.provided_actions.clone()];
+                    if !s.provided_io.is_empty() { calls.push(s.provided_io.clone()); }
                     for p in calls.iter_mut().flatten() { if !p[0].is_empty() { p[0] = rel_key(file, &p[0]); } }
                     format!(" calls({})", serde_json::json!(calls))
                 }
@@ -304,7 +302,13 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
 pub fn print_signature(sig: &ModSig) -> String {
     let mut out = vec![format!("// {} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).", sig.file.split('/').last().unwrap_or(""))];
     for (n, x) in &sig.exports {
-        out.push(line(&sig.file, n, x));
+        let mut text = line(&sig.file, n, x);
+        if let ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } = x {
+            if !value.empty() {
+                text.push_str(&format!(" value({})", serde_json::to_string(value).unwrap()));
+            }
+        }
+        out.push(text);
     }
     out.join("\n") + "\n"
 }
@@ -431,7 +435,12 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
         if !t.starts_with("export ") {
             return Err(fail("a signature declares exports"));
         }
-        let s = crate::parse::js_trim(&t[7..]).to_string();
+        let mut s = crate::parse::js_trim(&t[7..]).to_string();
+        let mut value = Box::<Value>::default();
+        if let Some(pos) = s.find(" value({").filter(|_| s.ends_with("})")) {
+            value = serde_json::from_str(&s[pos + 7..s.len()-1]).map_err(|_| fail("value signature"))?;
+            s.truncate(pos);
+        }
         if let Some(m) = T_TYPE.captures(&s) {
             exports.insert(m[1].to_string(), ExportSig::Type);
             continue;
@@ -474,7 +483,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             if !r.rest.is_empty() {
                 return Err(fail("a fn's rows"));
             }
-            exports.insert(m[1].to_string(), ExportSig::Fn { params, instantiating: m.get(5).is_some(), rows: r.rows, fails: r.fails, rejects: classes_of(m.get(4).map(|x| x.as_str()).unwrap_or("")) });
+            exports.insert(m[1].to_string(), ExportSig::Fn { value, params, instantiating: m.get(5).is_some(), rows: r.rows, fails: r.fails, rejects: classes_of(m.get(4).map(|x| x.as_str()).unwrap_or("")) });
             continue;
         }
         if let Some(m) = T_CONTEXT.captures(&s) {
@@ -486,12 +495,12 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             let r = row_words(&body);
             exports.insert(
                 m[1].to_string(),
-                ExportSig::Context { actions: m.get(4).map(|x| serde_json::from_str(x.as_str())).transpose().map_err(|_| fail("action paths"))?.unwrap_or_default(), key: format!("{}#{}", file, &m[1]), source, dflt: m.get(3).is_some(), rows: r.rows, fails: r.fails, ty: if r.rest.is_empty() { None } else { Some(r.rest) } },
+                ExportSig::Context { value: if let Some(x) = m.get(4) { Box::new(Value::legacy(serde_json::from_str(x.as_str()).map_err(|_| fail("action paths"))?)) } else { value }, key: format!("{}#{}", file, &m[1]), source, dflt: m.get(3).is_some(), rows: r.rows, fails: r.fails, ty: if r.rest.is_empty() { None } else { Some(r.rest) } },
             );
             continue;
         }
         if let Some(m) = T_COMP.captures(&s) {
-            let mut sig = CompSig { provided_actions: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props: IndexMap::new(), shape: None, stored: IndexMap::new() };
+            let mut sig = CompSig { provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props: IndexMap::new(), shape: None, stored: IndexMap::new() };
             let inner = &m[2][1..m[2].len() - 1];
             for f in split(inner, ';') {
                 let (fname0, spec) = match f.find(':') {
@@ -547,8 +556,10 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             let mut tail = &m[3];
             if let Some((body, raw)) = tail.split_once(" calls(") {
                 tail = body;
-                [sig.calls, sig.provided_actions] = serde_json::from_str(raw.strip_suffix(')').ok_or_else(|| fail("call paths"))?).map_err(|_| fail("call paths"))?;
-                for p in sig.calls.iter_mut().chain(&mut sig.provided_actions) {
+                let mut lists: Vec<Vec<Vec<String>>> = serde_json::from_str(raw.strip_suffix(')').ok_or_else(|| fail("call paths"))?).map_err(|_| fail("call paths"))?;
+                if lists.len() == 3 { sig.provided_io = lists.pop().unwrap(); }
+                [sig.calls, sig.provided_actions] = lists.try_into().map_err(|_| fail("call paths"))?;
+                for p in sig.calls.iter_mut().chain(&mut sig.provided_actions).chain(&mut sig.provided_io) {
                     let key = p.first_mut().ok_or_else(|| fail("call paths"))?;
                     if !key.is_empty() { *key = abs_key(file, key); }
                 }
@@ -587,7 +598,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
                 return Err(fail("an equation's rows"));
             }
             let io = r.rows.iter().any(|x| x == "io");
-            exports.insert(m[1].to_string(), ExportSig::Eq { actions, rows: r.rows.into_iter().filter(|x| x != "io").collect(), fails: r.fails, io });
+            exports.insert(m[1].to_string(), ExportSig::Eq { value: if actions.is_empty() { value } else { Box::new(Value::legacy(actions)) }, rows: r.rows.into_iter().filter(|x| x != "io").collect(), fails: r.fails, io });
             continue;
         }
         return Err(fail("not an export"));

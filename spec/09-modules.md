@@ -58,11 +58,27 @@ A module is checked against its imports' **signatures**, never their bodies
 | export | what an importer sees |
 | --- | --- |
 | `source x` | a read-only reactive name; its rows (`pending`, `lane`, `fails(…)`); whether it is a question |
-| `x = e` | its rows, including `io` when it is bound to an io value, and paths to actions in its value (R-io-3a) |
-| `fn f(ref a, b)` | its parameters (value or `ref`, E-9), whether it instantiates (RG-6), its rows, and what a promise it returns rejects with (R-f-8) |
+| `x = e` | its rows, including `io` when it is bound to an io value, and the signature of its value (MO-3a) |
+| `fn f(ref a, b)` | its parameters (value or `ref`, E-9), whether it instantiates (RG-6), its rows, and what a promise it returns rejects with (R-f-8), plus the signature of its result (MO-3a) |
 | `action f` | `io` (R-io-2); it never fails (R-f-6) |
 | `error C(…)` | an error class (R-f-1) |
 | `component C` | its **summary**, below |
+
+**MO-3a (Value signatures).** An equation, a function result and a context
+default can carry a record, tuple or callable. Each field, tuple position
+and call result has its own value signature. Reading a field can hold or
+fail. Calling a function can perform io, instantiate state, return a promise
+that rejects, or yield another such value. Storing a closure that captures
+an instance is subject to O-3. A value carrying components checked at its
+binding is subject to MO-11l.
+
+A known selection takes only that part. An unknown selection combines all
+possible parts. A conditional combines both alternatives at each path.
+A function that returns part of a parameter preserves the corresponding
+part of the actual argument, even inside another record or returned closure.
+For example, given `fn box(x) { { item: x } }`, calling `box(save).item()`
+has the same restriction as calling `save()`. This applies across imports
+and through printed declarations (S-module-31, S-module-32).
 
 A component's summary is what the static application tree needs from it
 (R-f-5, RG-7b), reduced to the component's own boundary:
@@ -364,11 +380,21 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   scenario program with modules, each module against its imports' printed
   text (S-module-3 is S-module-1 with only the text). Beyond decision 5's
   words, a line carries:
-  - `actions([["nested","run"]])` on an equation or context default records
-    paths to actions as JSON arrays of field names or indices. An empty
-    path means the value itself. A component's `calls([[["","run"]],[]])`
+  - `value({"fields":[["run",{"effect":"action"}]]})` records MO-3a as
+    a sparse JSON object. A missing entry adds no restriction. `fields` is
+    a list of name and signature pairs, with decimal tuple indices and
+    `*` for an unknown key. `effect` is `action` or `io`. `instantiates`,
+    `owned`, `renders` and `pending` are flags. `fails` and `rejects` list
+    classes. `result` contains the value signature after a call. On a named
+    fn line the suffix already describes its result. `args` lists parameter
+    projections as `[depth,index,path]`, counting outward from the nearest
+    callable, with zero-based indices and paths of field names. Lexical
+    region identities stay local. Readers also accept older
+    `actions([["nested","run"]])` paths on equations and context defaults.
+  - A component's `calls([[["","run"]],[]])`
     gives two lists of paths, those it calls reactively and those it provides
-    as actions. The first segment names the context relative to the module,
+    as actions. An optional third list gives provided io functions.
+    The first segment names the context relative to the module,
     or is empty for props. A single `*` matches any field. Recursive
     forwarding can keep extending paths. The checkers conservatively
     consider any action under the input (`**`) for paths over 32 segments

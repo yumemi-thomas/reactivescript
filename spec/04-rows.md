@@ -30,14 +30,15 @@ and where they may not go.
   Passing a callable as a value does not call it.
 - **R-io-3a (Action references).** A reference to an action remains an
   action through immutable aliases, selected record fields and array items,
-  conditional choices and imports. A dynamic index considers every possible
+  conditional choices, function results and imports (MO-3a). The same
+  propagation applies to io imports. A dynamic index considers every possible
   item. Selecting a known pure sibling remains legal. Calling a prop or
   context field in reactive scope requires a pure callable at that path.
   The checker follows forwarded props to the application and context reads
   to the enclosing provision or default. A statement-bodied event callback
   also requires imperative scope. Passing a handler and calling it when the
   event happens are both legal. Calling it while computing the attribute
-  itself is an immediate call (SC-4). See S-module-29 and S-module-30.
+  itself is an immediate call (SC-4). See S-module-29 through S-module-31.
 - **R-io-4 (The boundary).** Every JS import is `io`. `import pure { f }
   from …` is the one assertion that lowers taint, and it is unchecked for
   JS (checked when the imported module is `.rx`, where it must agree with
