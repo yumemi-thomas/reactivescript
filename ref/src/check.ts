@@ -12,6 +12,7 @@ import { closes, splitTop, members, fieldName, EVERY_FIELD, fieldMarked, memberK
 import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, USE, carriedBy, type Shape } from "./content.ts";
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { scopeFacts, scoped } from "./scope.ts";
+import { addWrite, chain, copyText, ident, keeps, meets, merge, pathText as keptPath, readAfterWrite, replaced, unambiguous, wholeSpan, shapeOfType, shapeOfValue, step, stepsOf, structured, written, type Keep, type Shape as AShape, type Step } from "./aliased.ts";
 import { actionJoins, actionWaits, awaitOrder, exprDeps, guessFacts, heldWord, inferredAction, ownNextWrites, runFindings, scalarType, stmtsAwait, triggerText, type RunOpts } from "./infer.ts";
 
 /** MO-10i (closed 2026-11-22): what is called on a draft is a method of plain data, by name — an Array's, a Map's, a Set's,
@@ -1760,7 +1761,7 @@ class Checker {
     this.keptPeekCheck();
     this.litCheck();
     this.effectCycles();
-    this.keptRow();
+    this.aliasedState();
     this.pendingNever(p.decls);
     for (const [line, msg, at] of styleScope(p.decls)) { this.line = line; this.at = at; this.err("STYLE_SCOPE", "CSS-2a", msg); }   // 07 CSS-2a
   }
@@ -1785,12 +1786,6 @@ class Checker {
       this.advise("PENDING_NEVER", "AC-5", `\`pending? ${q.name}\` is never true here: ${q.name} is a source that asks nothing (\`:=\`), every write of it comes after an \`await\` (it lands when its action ends, and nothing is pending while the action runs), and no action says \`affects ${q.name}\`. Say that the action changes it — write \`affects ${q.name}\` as the first statement of ${where}: \`pending? ${q.name}\` is then true until the action ends`);
     }
   }
-  /** Round G (re-check 17's F1 and its known limit): \`KEPT_ROW\`, advice (99) — a source written a row of a keyed source by
-   *  itself (\`selected := t\`), where the keyed source is written whole somewhere (\`todos := todos.map(…)\`): the row it
-   *  keeps is the row as it was (W-1a, ST-4a), so a selection or a detail panel does not follow an edit. Advised only where
-   *  the edit that keeps the key instead is printed whole and pastes: the source is declared with a type and \`null\` (or
-   *  \`undefined\`), and every write of it is that row (a name or a path, not a call) or that literal. A copy on purpose (a
-   *  last value to put back) is the same shape, so it is advice. The crate's \`kept_row\`. */
   /** Round H (re-check 18's C2 c03): a context a package declares, used below a component the same declaration declares
    *  whose row says nothing of what it provides — \`<QueryClientProvider client={client}>\` above \`useQuery(…)\`: the message
    *  prints the row that says it, \`extend component QueryClientProvider provides(queryClient)\`, and the project's declaration
@@ -1809,50 +1804,6 @@ class Checker {
     walk([this.program?.decls, this.program?.view]);
     if (!found) return undefined;
     return ` — <${found.alias}> is above it, a component of the same declaration whose row says nothing of what it provides: where it provides ${ctx}, say so in the project's declaration of ${found.from}, read over its draft (09 MO-8y) — \`extend component ${found.name} provides(${ctx})\` in rx-types/${found.from}.d.rx`;
-  }
-  private keptRow() {
-    const src = this.src; if (!src) return;
-    for (const t of this.allSources) {
-      const m = t.made; if (!m || t.imported || !m.ty || !(m.e.k === "lit" && m.e.v == null)) continue;
-      const ws = this.srcWrites.get(t); if (!ws?.length) continue;
-      const nonNull = m.ty.split("|").map(x => x.trim()).filter(x => x !== "null" && x !== "undefined"); if (nonNull.length !== 1) continue;
-      let k: Sym | undefined, ok = true; const rows: { e: Expr; line: number }[] = [], nulls: { e: Expr; line: number }[] = [];
-      for (const w of ws) {
-        if (w.path.length || w.e.k === "fn") { ok = false; break; }
-        if (w.e.k === "lit" && w.e.v == null) { nulls.push(w); continue; }
-        if (!(w.e.k === "id" || w.e.k === "member" || w.e.k === "index")) { ok = false; break; }
-        const os = this.origins(w.e, w.env, undefined, 0, true);
-        // (an equation's row is the row of what it is computed from: \`shown = tracks.filter(…)\`, whose origins follow)
-        const ss = os.filter(o => o.root.kind !== "eq");
-        const r = ss.length > 0 && os.every(o => !o.at.length && !o.js && !o.own && !o.any && o.path.length === 1) && ss.every(o => o.root.kind === "source" && o.root.rowKey !== undefined && o.root === ss[0].root) ? ss[0].root : undefined;
-        if (!r || (k && r !== k)) { ok = false; break; }
-        k = r; rows.push(w);
-      }
-      if (!ok || !k || !rows.length) continue;
-      // (round H: a path write of the keyed source leaves a kept row as it was too — \`todos[i].text := …\` makes the row a new
-      // one where something else holds it — so the first write of either kind is the one named)
-      const whole = [...(this.srcWrites.get(k) ?? [])].sort((a, b) => a.line - b.line)[0]; if (!whole) continue;
-      // (a row kept to be put back — what a whole write of the keyed source is given holds it, \`todos := todos.map((x) => x.id ==
-      // last.id ? last : x)\` or through a local — is a copy on purpose. Round H, re-check 18's F3: a write that reads only its
-      // key, \`let id = selected.id; todos := todos.map(…)\`, puts nothing back — it was taken for one, and c02's detail panel
-      // went stale with no advice)
-      if (this.srcWrites.get(k)!.some(w => !w.path.length && this.origins(w.e, w.env, undefined, 0, true).some(o => o.root === t))) continue;
-      // the text to put in place of each, as written
-      const written = (w: { e: Expr }): string | undefined => { const sp = spanOf(w.e); if (!sp) return undefined; const a = src.lastIndexOf(t.name, sp[0]); return a >= 0 && new RegExp(`^${t.name}\\s*:=\\s*$`).test(src.slice(a, sp[0])) ? src.slice(a, sp[1]) : undefined; };
-      const isp = spanOf(m.e); if (!isp) continue;
-      const ds = src.lastIndexOf("source ", isp[0]); if (ds < 0 || src.slice(ds, isp[0]).includes("\n")) continue;
-      const decl = src.slice(ds, isp[1]);
-      const fresh = (base: string) => { let n = base, i = 2; while (m.env.lookup(n) || new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(src)) n = `${base}${i++}`; return n; };
-      const id = fresh(`${t.name}Id`), x = fresh("r"), key = k.rowKey!;
-      const edits: string[] = []; let bad = false;
-      for (const w of [...rows, ...nulls].sort((a, b) => a.line - b.line)) { const was = written(w); if (!was) { bad = true; break; } edits.push(`\`${id} := ${w.e.k === "lit" ? this.srcOf(w.e) : `${this.srcOf(w.e)}.${key}`}\` in place of \`${was}\` (line ${w.line})`); }
-      if (bad) continue;
-      // (round H, re-check 18's F4: the source's own empty value — \`undefined\` where it begins so — and the empties its type
-      // names: \`?? null\` in a \`T | undefined\` source's place made its reader's \`cur == undefined\` false, and TS18047)
-      const empty = this.srcOf(m.e), empties = m.ty.split("|").map(x => x.trim()).filter(x => x === "null" || x === "undefined").join(" | ") || empty;
-      this.line = rows[0].line; this.at = spanOf(rows[0].e) ?? this.at;
-      this.advise("KEPT_ROW", "ST-4a", `\`${written(rows[0])}\` keeps the row of ${k.name} as it is when it is written (02 W-1a, 06 ST-4a): ${k.name} is written ${whole.path.length ? "along a path" : "whole"} (line ${whole.line}), and a row that write changes is a new row — ${t.name} keeps the old one, so what shows ${t.name} does not follow the edit, and \`${t.name} == …\` is false of the changed row. Where ${t.name} is to follow the row, keep its key: write \`source ${id}: ${nonNull[0]}["${key}"] | ${empties} := ${empty}\` and \`${t.name} = ${k.name}.find((${x}) => ${x}.${key} == ${id}) ?? ${empty}\` in place of \`${decl}\` (line ${t.line}), and ${edits.join(", ")}. Where ${t.name} is a copy on purpose (a last value to put back), nothing is to change`);
-    }
   }
   // ---- R-11 (99): a computation that reads ahead beside a plain read of a value that can be held ----
   /** `PROBE_BESIDE_HELD_READ`, advice (DV-21 closed 2026-11-27: Solid's posture, followed). Solid makes a pass that reads
@@ -5000,6 +4951,195 @@ class Checker {
   /** R-io-3f (2026-11-27): a source holds what it is given — its initializer, and every value written to it (W-5: only
    *  its own block writes it, so the module shows them all). A write of a function is applied (W-6): what it answers. */
   private actionArgs = new Map<Sym, { e: Expr; env: Env }[][]>();
+  /** 06 ST-2d (Simplify S1): each call of an action of this module, and each `let` with the statements after it — what
+   *  `aliasedState` reads */
+  private letSites: { sym: Sym; rest: Stmt[] }[] = [];
+  /** Where a kept value comes from: a source, the steps below it, and the `let` that named it first, where one did. (An
+   *  action's parameter comes from none: the call gives it a copy, 06 AC-1j.) */
+  private keptOrigin(x: Expr, env: Env, params: string[], depth: number): { src: Sym; xs: Step[]; via?: Sym } | undefined {
+    const c = chain(x); if (!c) return undefined;
+    const [n, steps] = c; if (params.includes(n) || depth > 4) return undefined;
+    const s = env.lookup(n); if (!s) return undefined;
+    if (s.kind === "source") return !s.imported && !s.jsDraft ? { src: s, xs: steps } : undefined;
+    if (s.kind !== "value") return undefined;
+    if (s.givenAt) return undefined;
+    const row = s.rowOf ?? s.turnOf;   // (a `for`'s row: an item of the list it runs over)
+    if (row) { const o = this.keptOrigin(row.e, row.env, [], depth + 1); return o && { src: o.src, xs: [...o.xs, { idx: true }, ...steps] }; }
+    if (!s.val || !s.letOf) return undefined;
+    const o = this.keptOrigin(s.val.e, s.val.env, [], depth + 1); if (!o) return undefined;
+    return { src: o.src, xs: [...o.xs, ...steps], via: o.via ?? s };
+  }
+  /** Whether what a source born of no list or record holds is always a store's row: each value written into it is a row
+   *  read from a source (`sel := xs[0]`, a `for`'s row) or no object. Its record is then a row wherever it is put (ST-2);
+   *  one it was given otherwise (a copy, a literal, an argument) is its own object, which a list it is put in would change
+   *  in place behind the source's back. The crate's `holds_rows`. */
+  private holdsRows(k: Sym): boolean {
+    const rowRead = (e: Expr, env: Env, params: string[]): boolean => {
+      if (e.k === "lit" && (e.v === null || e.v === undefined) || e.k === "id" && e.name === "undefined") return true;
+      if (e.k === "if") return rowRead(e.t, env, params) && rowRead(e.f, env, params);
+      if (e.k === "bin" && (e.op === "??" || e.op === "||")) return rowRead(e.l, env, params) && rowRead(e.r, env, params);
+      const o = this.keptOrigin(e, env, params, 0); return !!o && o.xs.some(x => "idx" in x);
+    };
+    return (this.srcWrites.get(k) ?? []).every(w => { if (w.path.length) return false; const [body, params] = written(w.e); return rowRead(body, w.env, params); });
+  }
+  /** Whether no value written into a source keeps another source's object (every write is fresh: a literal, a copy, an
+   *  action's argument, no object). A keyed source written whole with what it holds reconciles the rows into its own (ST-4a):
+   *  a row no store held is merged by its key, never taken (Solid's `merge`, the interpreter's `reconcile`), so nothing the
+   *  keyed source writes later reaches it. The crate's `fresh_only`. */
+  private freshOnly(k: Sym): boolean {
+    return (this.srcWrites.get(k) ?? []).every(w => { const [body, params] = written(w.e), ks: Keep[] = []; keeps(body, true, false, ks);
+      return ks.every(kp => {
+        const o = this.keptOrigin(kp.src, w.env, params, 0); if (!o) return true;
+        // (what is kept is no object: a leaf, or a record's fields that are leaves, `{ ...r }`)
+        const obj = (x: AShape): boolean => x.k === "leaf" ? false : x.k === "opt" ? obj(x.inner) : true;
+        const sh = step(this.srcShape(o.src), [...o.xs, ...kp.more]);
+        return kp.kind.k === "fields" && sh.k === "rec" ? !sh.fields.some(([f, fsh]) => !(kp.kind as { set: string[] }).set.includes(f) && obj(fsh)) : !obj(sh);
+      });
+    });
+  }
+  /** A source's shape: its declared type (or its first value), and what its writes say. */
+  private srcShape(k: Sym): AShape {
+    let s: AShape = k.made ? (k.made.ty !== undefined ? shapeOfType(k.made.ty, this.types, 0, tyClean, tyScalar) : shapeOfValue(k.made.e)) : { k: "unknown" };
+    for (const w of this.srcWrites.get(k) ?? []) s = addWrite(s, stepsOf(w.path), shapeOfValue(written(w.e)[0]));
+    return s;
+  }
+  /** Whether what `xs` names of the source is kept whole: a list or a record, and not a row (a record reached through an
+   *  index, ST-2's shared row; `row`: or one a source born of no list or record holds, put where an index leads). */
+  private static keptWhole(s: AShape, xs: Step[], row: boolean): boolean { const bare = s.k === "opt" ? s.inner : s; return row || xs.some(x => "idx" in x) ? bare.k === "list" : structured(s); }
+  /** A write that would show the keep through the other name: one of the source's below what is kept, or one of the
+   *  target's below where it is put. `root`: the keep is the target's whole value (its root takes a copy of the list or
+   *  record, and shares what it holds); otherwise the object itself is put there. Its text and line. */
+  private keptShows(k: Sym, xs: Step[], t: Sym, pos: Step[], root: boolean, self: Expr): [string, number, boolean] | undefined {
+    const keyed = (s: Sym) => s.rowKey !== undefined;
+    // (a source born of no list or record holds what it is given as it is: its writes replace that, and change nothing it held)
+    const kw: [Step[], string, number][] = [...(this.heldWhole(k) ? [] : this.srcWrites.get(k) ?? []).map(w => [stepsOf(w.path), keptPath(k.name, stepsOf(w.path)), w.line] as [Step[], string, number]), ...this.heldRows(k, [t])];
+    const tw: [Step[], string, number][] = [...(this.srcWrites.get(t) ?? []).filter(w => w.e !== self).map(w => [stepsOf(w.path), keptPath(t.name, stepsOf(w.path)), w.line] as [Step[], string, number]), ...this.heldRows(t, [k])];
+    // A write below what is kept, or below where it is put, reaches it; a keyed source's whole write is reconciled into it,
+    // at every depth, in place, and reaches it only where a row of the same key comes with other values: the message
+    // names one of the first kind wherever there is one.
+    const kBelow = (ws: Step[]) => root ? meets(ws, xs) && ws.length >= xs.length + 2 : meets(ws, xs) && (ws.length > xs.length || !xs.length);
+    const tBelow = (ws: Step[]) => root ? ws.length >= 2 : meets(ws, pos) && ws.length > pos.length;
+    for (const [ws, wt, l] of kw) if (kBelow(ws)) return [wt, l, true];
+    for (const [ws, wt, l] of tw) if (tBelow(ws)) return [wt, l, false];
+    for (const [ws, wt, l] of kw) if (keyed(k) && !ws.length) return [wt, l, true];
+    for (const [ws, wt, l] of tw) if (keyed(t) && !ws.length) return [wt, l, false];
+    return undefined;
+  }
+  /** The writes another source makes into a row of `of` it holds (a row kept is shared, ST-2): each as a path of `of` (the
+   *  row's own path, then the steps the write goes below where it was put), with its text and line. Where the row was put
+   *  inside the written value, one step is taken for the place (`[…, r]`, `{ sel: r }`). The crate's `held_rows`. */
+  private heldRows(of: Sym, except: Sym[]): [Step[], string, number][] {
+    const out: [Step[], string, number][] = [];
+    for (const [u, ws] of this.srcWrites) {
+      if (u === of || except.includes(u) || u.imported || this.heldWhole(u)) continue;
+      for (const w of ws) {
+        const [body, params] = written(w.e), ks: Keep[] = []; keeps(body, true, false, ks);
+        for (const kp of ks) {
+          const o = this.keptOrigin(kp.src, w.env, params, 0); if (!o || o.src !== of) continue;
+          const xsU = [...o.xs, ...kp.more]; if (!xsU.some(x => "idx" in x)) continue;
+          const upos = stepsOf(w.path), extra = kp.top ? 0 : 1;
+          for (const uw of ws) {
+            const uws = stepsOf(uw.path);
+            if (uws.length > upos.length + extra && JSON.stringify(uws.slice(0, upos.length)) === JSON.stringify(upos)) out.push([[...xsU, ...uws.slice(upos.length + extra)], keptPath(u.name, uws), uw.line]);
+          }
+        }
+      }
+    }
+    return out;
+  }
+  /** The wholes a keep keeps of `k` (each a path from k's root: the keep's own, or one per field a spread record takes
+   *  that is a whole), and the copy its text is replaced by. `tshape`: the target's shape where a keep is its whole value.
+   *  `heldRow`: k is a source born of no list or record (06 ST-1: it holds what it is given as it is, and its own writes
+   *  only replace that) and the keep is put where an index leads in the target — a record it holds is a row there.
+   *  The crate's `kept_wholes`. */
+  private keptWholes(kp: Keep, k: Sym, xs0: Step[], tshape: AShape | undefined, heldRow: boolean): [Step[][], string | undefined] {
+    const xs = [...xs0, ...kp.more], text = this.srcOf(kp.x); let sh = step(this.srcShape(k), xs);
+    if (kp.kind.k === "value") { if (tshape) sh = merge(sh, tshape); return Checker.keptWhole(sh, xs, heldRow) ? [[xs], copyText(text, sh, kp.paren, kp.depth)] : [[], undefined]; }
+    // (a list's items, rows too, kept as a list: what a spread, `filter` or `slice` keeps is the list's rows, as the list
+    // itself kept at a root is — `snap := [...todos]` is `snap := todos`)
+    if (kp.kind.k === "items") return structured(sh) ? [[xs], copyText(text, { k: "list", item: sh }, kp.paren, kp.depth)] : [[], undefined];
+    if (sh.k !== "rec") return [[], undefined];
+    const paths: Step[][] = [], parts = [text];
+    for (const [f, fsh] of sh.fields) {
+      const p = [...xs, { field: f } as Step]; if (kp.kind.set.includes(f) || !Checker.keptWhole(fsh, p, heldRow)) continue;
+      const c = copyText(ident(f) ? `${text}.${f}` : `${text}["${f}"]`, fsh, false, kp.depth); if (c !== undefined) parts.push(`${ident(f) ? f : `"${f}"`}: ${c}`);
+      paths.push(p);
+    }
+    return [paths, parts.length > 1 ? parts.join(", ") : undefined];
+  }
+  /** What a message says is kept: the keep's text, a field of the record it spreads (`r.subs`), or the items of a list it
+   *  spreads or filters. The crate's `kept_text`. */
+  private keptText(kp: Keep, xs0: Step[], xs: Step[]): string {
+    const text = this.srcOf(kp.x), last = xs[xs.length - 1];
+    if (kp.kind.k === "items") return `the items of ${text} themselves, not copies`;
+    return `${kp.kind.k === "fields" && last && "field" in last && xs.length === xs0.length + kp.more.length + 1 ? (ident(last.field) ? `${text}.${last.field}` : `${text}["${last.field}"]`) : text} itself, not a copy`;
+  }
+  /** The copy a fix writes: at the `let` that named the source first, or in place of `x` inside `whole` (its text). */
+  private fixAt(via: Sym | undefined, k: Sym, whole: Expr, x: Expr, c: string | undefined, line: number): [string, string, number] | undefined {
+    if (via) {
+      const e2 = via.val?.e, c2 = e2 && chain(e2); if (!e2 || !c2) return undefined;
+      const c = copyText(this.srcOf(e2), step(this.srcShape(k), c2[1]), false); if (c === undefined) return undefined;
+      const sp = spanOf(e2); if (!sp || !this.src) return [c, this.srcOf(e2), via.line];
+      const [nw, old] = unambiguous(this.src, via.line, sp[0], sp[1], c); return [nw, old, via.line];
+    }
+    if (c === undefined) return undefined;
+    const ws0 = spanOf(whole), xsp = spanOf(x); if (!ws0 || !xsp) return undefined;
+    if (!this.src) { const old = this.srcOf(whole), nw = replaced(old, ws0[0], xsp, c); return nw === undefined ? undefined : [nw, old, line]; }
+    const ws = wholeSpan(this.src, ws0[0], ws0[1]), nw = replaced(this.src.slice(ws[0], ws[1]), ws[0], xsp, c); if (nw === undefined) return undefined;
+    const [nw2, old] = unambiguous(this.src, line, ws[0], ws[1], nw); return [nw2, old, line];
+  }
+  /** 06 ST-2d (Simplify S1): `ALIASED_STATE`, an error — a keep of another source's whole list or record that a write would
+   *  show through the other name, with the same write printed with a copy. The crate's `aliased_state`. */
+  private aliasedState() {
+    if (!this.src) return;
+    const out: { line: number; at: [number, number] | undefined; msg: string }[] = [];
+    for (const [t, ws] of this.srcWrites) for (const w of ws) {
+      if (t.imported) continue;
+      const [body, params] = written(w.e), ks: Keep[] = []; keeps(body, true, false, ks);
+      const tsteps = stepsOf(w.path), line = w.line;
+      const root = !w.path.length && !this.heldWhole(t), tn = keptPath(t.name, tsteps);
+      for (const kp of ks) {
+        const pos = kp.top ? tsteps : [...tsteps, { idx: true } as Step], tshape = kp.top ? step(this.srcShape(t), tsteps) : undefined;
+        const o = this.keptOrigin(kp.src, w.env, params, 0); if (!o) continue;
+        const { src: k, xs: xs0, via } = o;
+        // (a keyed source written whole with what a source born of no list or record holds, there or as a row, and that one
+        // only ever given fresh values: its rows are merged into the keyed source's own by key, at every depth, and nothing
+        // is shared)
+        if (k === t || root && t.rowKey !== undefined && this.heldWhole(k) && this.freshOnly(k)) continue;
+        const heldRow = !!this.heldWhole(k) && this.holdsRows(k) && (kp.row || tsteps.some(x => "idx" in x));
+        const [wholes, c] = this.keptWholes(kp, k, xs0, tshape, heldRow);
+        let shown: [string, number, boolean] | undefined, xs: Step[] = [];
+        for (const p of wholes) { shown = this.keptShows(k, p, t, pos, kp.top && root, w.e); if (shown) { xs = p; break; } }
+        if (!shown) continue;
+        const fix = this.fixAt(via, k, w.e, kp.x, c, line); if (!fix) continue;
+        const [wt, wl, ofK] = shown, [nw, old, fl] = fix, what = ofK ? `what ${t.name} holds` : k.name;
+        out.push({ line, at: spanOf(w.e), msg: `\`${tn} := …\` keeps ${this.keptText(kp, xs0, xs)}: a source's list or record is one object wherever it is kept (06 ST-2d), and \`${wt} := …\` (line ${wl}) changes ${what} too. Keep a copy: write \`${nw}\` in place of \`${old}\` (line ${fl})` });
+      }
+    }
+    // a `let` read after a write of what it names, in the same body
+    for (const { sym, rest } of this.letSites) {
+      const v = sym.val; if (!v) continue;
+      const ks: Keep[] = []; keeps(v.e, true, false, ks);
+      for (const kp of ks) {
+        const o = this.keptOrigin(kp.src, v.env, [], 0); if (!o) continue;
+        if (this.heldWhole(o.src)) continue;   // (what it named stays what it was: k's writes replace it)
+        const { src: k, xs: xs0, via } = o, [wholes, c] = this.keptWholes(kp, k, xs0, undefined, false), keyed = k.rowKey !== undefined;
+        let hit: ReturnType<typeof readAfterWrite>, xs: Step[] = [];
+        for (const p of wholes) { hit = readAfterWrite(rest, sym.name, k.name, q => { const w = stepsOf(q); return meets(w, p) && (w.length > p.length || !p.length) || (keyed && !w.length); }); if (hit) { xs = p; break; } }
+        if (!hit) continue;
+        const fix = this.fixAt(via, k, v.e, kp.x, c, sym.line); if (!fix) continue;
+        const [nw, old, fl] = fix, wt = keptPath(hit[0].name, stepsOf(hit[0].path)), wl = hit[1].line ?? -1;
+        out.push({ line: sym.line, at: spanOf(v.e), msg: `\`let ${sym.name} = …\` names ${this.keptText(kp, xs0, xs)}, and is read after \`${wt} := …\` (line ${wl}) changed it: a source's list or record is one object wherever it is kept (06 ST-2d). Keep a copy: write \`${nw}\` in place of \`${old}\` (line ${fl})` });
+      }
+    }
+    out.sort((a, b) => a.line - b.line || (a.at?.[0] ?? 0) - (b.at?.[0] ?? 0));
+    const said = new Set<string>(), line0 = this.line, at0 = this.at;
+    for (const o of out) {
+      const fix = o.msg.slice(o.msg.lastIndexOf("Keep a copy: ")); if (said.has(fix)) continue; said.add(fix);
+      this.line = o.line; this.at = o.at; this.err("ALIASED_STATE", "ST-2d", o.msg);
+    }
+    this.line = line0; this.at = at0;
+  }
   private argsGiven(a: Sym, i: number) { let ls = this.actionArgs.get(a); if (!ls) this.actionArgs.set(a, (ls = [])); return (ls[i] ??= []); }
   private srcWrites = new Map<Sym, { path: (string | Expr)[]; e: Expr; env: Env; line: number }[]>();
   /** C-3 (2026-11-30): every source of the module, and every call of a JS store's setter (its root, the callbacks that
@@ -5716,7 +5856,7 @@ class Checker {
           if (s?.side === "client" && ctx.scope === "reactive" && !ctx.server && !this.awaitedCalls.has(e)) this.err("CLIENT_NOT_AWAITED", "SF-5b", `${e.f.name}(…) is \`client\` JS: in reactive scope it is awaited — a client question, asked once the browser has the page (SV-7b) — never called for its value now`);
           if (s?.generated && ctx.scope === "imperative" ? s.makes && !this.refCalls.has(e) : s?.kind === "fn" && s.instantiating) this.err("INSTANTIATION_NOT_BOUND", "E-9", `${e.f.name}(…) ${s?.kind === "fn" && s.fnDecl ? instantiatesWhy(s.fnDecl) : "declares state or reads a context"}: bind it, \`x = ${e.make ? "new " : ""}${e.f.name}(…)\` (RG-6)`);
           if (s?.kind === "comp") this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.f.name} called as a function: apply it in a view`);
-          if (s?.kind === "action") e.args.forEach((a, i) => this.argsGiven(s, i).push({ e: a, env }));   // R-io-3f
+          if (s?.kind === "action") { e.args.forEach((a, i) => this.argsGiven(s, i).push({ e: a, env })); }   // R-io-3f
           this.markCallbacks(e.args, s?.cbs);
           if (ctx.scope === "reactive") this.jsGiven(e, s, env);   // B3
           this.spreadArgs(e, s, env);   // AC-1f, R10-3
@@ -6148,6 +6288,7 @@ class Checker {
           const sym: Sym = { kind: "value", name: s.name, region: env.region, line: this.line, captures: this.stored(s.e, env), retCaptures: this.stored(s.e, env, new Set(), true), val: { e: s.e, env }, ...(updater ? { updater } : {}), letOf: { fn: this.fnStack[this.fnStack.length - 1] ?? 0, scalar: s.type !== undefined ? tyScalar(s.type) : scalarInit(s.e, env) } };   // MO-10k; W-1c
           if (s.e.k !== "lit" && s.e.k !== "fn" && s.e.k !== "tpl") { const adds = new Map<string, OvAdd[]>(); this.collectAdds(ss.slice(at + 1), env, undefined, adds); const a = adds.get(s.name); if (a) sym.adds = a; }   // W-1a: what the rest of the block puts into it
           env.vars.set(s.name, sym);
+          this.letSites.push({ sym, rest: ss.slice(at + 1) });   // 06 ST-2d
           break;
         }
         case "expr": this.expr(s.e, env, ctx); break;
@@ -7347,7 +7488,7 @@ export type TStep = { field: string } | "call" | "elem";
 /** The type text without what does not change what it answers: outer parentheses, `readonly`, the function words. */
 /** MO-10b: a function type its row marks `io`. */
 function tyIo(t: string): boolean { return /^io\s+\(/.test(t.trim()); }
-function tyClean(t: string): string {
+export function tyClean(t: string): string {
   t = t.trim();
   for (;;) {
     const before = t;

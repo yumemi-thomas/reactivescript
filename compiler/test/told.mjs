@@ -5,9 +5,9 @@
 //    purpose); its `onFlush` spelling and a transition say nothing.
 //  - AC-1d: STALE_OWN_READ told keys apart — a parameter plus a number, or plus a parameter whose type has no 0 — and
 //    says so where it could not (re-check 12's C2-2, a07's `board.columns[col + by]`).
-//  - W-1a: a source's list or record (or a path of one) written into another source by itself and written along a path
-//    below it (an undo stack, N12-3) was ALIASED_STATE, advice with a copy to paste; since round H (re-check 18's F1) the
-//    path write leaves what the other source holds as it was, and nothing is advised.
+//  - ST-2d: a source's list or record (or a path of one) written into another source by itself, where a write shows it
+//    (an undo stack, N12-3): ALIASED_STATE, an error with the same write printed with a copy (Simplify S1; it was advice
+//    until round H, then retired while the runtime copied held values).
 //  - C-3a: EFFECT_RELAY_TEAR through a same-module action the apply calls (N12-6).
 //  - R-io-5: the clock and chance, read once (a source's first value, a top-level constant), accepted as a `reads` call
 //    is; in a view, refused (cold start's U3).
@@ -90,22 +90,22 @@ const CASES = [
   ["own-read-offset", "a key told apart by a number added to a parameter", board("i: number, k: number", "board.columns[i].name := \"x\"", "board.columns[i + 1].name := board.columns[i + 1].name + \"!\""), "accepted"],
   ["own-read-maybe-zero", "a key that may be the one written (`by: number`), refused, saying what tells keys apart", board("col: number, by: number", "board.columns[col].cards := []", "board.columns[col + by].cards := [...board.columns[col + by].cards, 1]"), "E STALE_OWN_READ@6", /a computed key is told apart from one this change wrote only where it is a parameter plus a number, `i \+ 1`, or plus a parameter whose type has no 0, `by: -1 \| 1`/],
   ["own-read-local", "a key computed from a local tells nothing apart (a local may be written again)", board("i: number, k: number", "let j = i; board.columns[j].name := \"x\"", "board.columns[j + 1].name := board.columns[j + 1].name + \"!\""), "E STALE_OWN_READ@6"],
-  // (round H, re-check 18's F1: a path write leaves what another source holds as it was — ALIASED_STATE, which advised a
-  // copy there, is retired: nothing to advise)
-  ["aliased-root", "a source's list kept in another source by itself, then written along a path (re-check 12's p53b): nothing advised", undo("items"), "accepted"],
+  // (Simplify S1, 06 ST-2d: a source's list is one object written in place, so a history that keeps it shows every later
+  // write of it — refused, with the copy to keep)
+  ["aliased-root", "a source's list kept in another source by itself, then written along a path (re-check 12's p53b)", undo("items"), "E ALIASED_STATE@5", /`history := …` keeps items itself, not a copy: .*Keep a copy: write `\[\.\.\.history, \[\.\.\.items\]\]` in place of `\[\.\.\.history, items\]` \(line 5\)/],
   ["aliased-root-pasted", "its fix, a copy", undo("[...items]"), "accepted"],
-  ["aliased-path", "a path of a source kept, a path below it written (re-check 12's p53, a07's `board.columns`): nothing advised", { "main.rx": `export default component App() {
+  ["aliased-path", "a path of a source kept, a path below it written (re-check 12's p53, a07's `board.columns`)", { "main.rx": `export default component App() {
   source board := { columns: [{ cards: [1] }] }
   source history: { cards: number[] }[][] := []
   <button onClick={() => { history := [...history, board.columns]; board.columns[0].cards := [] }}>{history.length}</button>
 }
-` }, "accepted"],
-  ["aliased-whole-writes", "a source kept by itself and only ever written whole: no advice", { "main.rx": `export default component App() {
+` }, "E ALIASED_STATE@4", /write `\[\.\.\.history, board\.columns\.map\(\(r\) => \(\{ \.\.\.r, cards: \[\.\.\.r\.cards\] \}\)\)\]`/],
+  ["aliased-whole-writes", "a source kept by itself and only ever written whole: the whole write is in place too (ST-2)", { "main.rx": `export default component App() {
   source items := ["a"]
   source history: string[][] := []
   <button onClick={() => { history := [...history, items]; items := ["b"] }}>{history.length}</button>
 }
-` }, "accepted"],
+` }, "E ALIASED_STATE@4", /write `\[\.\.\.history, \[\.\.\.items\]\]`/],
   ["relay-through-action", "an effect derives a source through an action of its block (re-check 12's p14)", { "main.rx": `export default component App() {
   source qty := 1
   source total := 10

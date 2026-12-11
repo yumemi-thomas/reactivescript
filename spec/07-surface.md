@@ -597,7 +597,7 @@ action { refresh user; affects user }   // inline, one run (AC-1)
 
   ```rx
   action placeOrder() {
-    let items = cart              // a snapshot of what is being ordered
+    let items = cart.map((r) => ({ ...r }))   // a copy of what is being ordered (06 ST-2d)
     guess cart := []         // the guess shows now (AC-3)
     affects cart                  // `pending? cart` is true until the body ends (AC-5) — the guess alone is verdict-inert
     try {

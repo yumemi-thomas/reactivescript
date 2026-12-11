@@ -6,7 +6,7 @@
 // to the client as it is; anything else that reaches a boundary — a panic, or a JS rejection of plain `Error` — goes as
 // Solid's generic error (SV-5).
 import { primsSolid } from "./prims-solid.ts";
-import { leaves, hold as holdStores } from "./leaves.ts";
+import { leaves } from "./leaves.ts";
 import { loopLimit, type EffectPlace } from "./loop.ts";
 import { compiledAs } from "./format.ts";
 import { Portal as WebPortal } from "@solidjs/web";
@@ -571,7 +571,7 @@ const $word = <T>(_app: ServerApp, f: T): T => f;
 const $deferred = (name: string, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, o as any) as Acc;
 // a failure of the list is thrown where the list is read, as a memo's is: the projection is made at once, and a failure
 // it read there escaped where the list is declared — a module's top level, beside no boundary (ref/mutants F12)
-const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(fn(), false)) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; };
+const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => leaves(fn())) as any); let failed: { e: unknown } | undefined; const p = createProjection(() => { try { const v = (src as Acc)(); failed = undefined; return v as any; } catch (e) { if (e instanceof NotReadyError) throw e; failed = { e }; return (record ? {} : []) as any; } }, (record ? {} : []) as any, { key } as any); return () => { if (failed) throw failed.e; return p; }; };
 const $draft = (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); return () => p; };
 const $pre = (get: Acc): Acc => { const m = createMemo((st: any) => ({ cur: get(), prev: st ? st.cur : undefined })); return () => (m() as { prev: unknown }).prev; };
 const $kept = (v: unknown): unknown => v;   // nothing is written here (SV-2): a kept value stays what it was
@@ -742,7 +742,7 @@ export {
   $clientQuestion as clientQuestion, $serverRef as serverRef, $serverWrap as serverWrap, $serverCall as serverCall, $hoisted as hoisted, $until as until,
   $onSettled as onSettled, $onFlush as onFlush, $refresh as refresh, $affects as affects, $preOr as preOr, $result as result, $parts as parts, $module as module,
   $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
-  $snapshot as snapshot, holdStores as hold, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, $site as site, $row as row, $throw as throw,
+  $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, $site as site, $row as row, $throw as throw,
   $eq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
   $questionLayered as questionLayered, $questionGuessedStore as questionGuessedStore, $questionDerived as questionDerived, $questionGuessed as questionGuessed, $questionStore as questionStore, $questionSignal as questionSignal,
   $signalSource as signalSource, $storeSource as storeSource,

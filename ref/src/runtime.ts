@@ -1,6 +1,5 @@
 // Reference runtime: spec/02-core §4 (instants), 03 (regions), 04 (rows), 05 (holds: two versions of state).
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
-import { readAfterChange } from "./holds.ts";
 import { inPrelude, language, builtin } from "./names.ts";
 import { classMap } from "./style.ts";
 import { isRegexLit } from "./parse.ts";
@@ -101,6 +100,7 @@ export class Node {
   affectedBy: number | null = null;                    // AC-5: declared pending until that change lands
   heldKeys = new Map<string, number>();                // ST-2c: held path writes, per key ("" = the root)
   keyBy: string | null = null;                         // ST-4: a keyed collection is reconciled by this key
+  storeRoot: object | null = null;                     // ST-1, ST-2: a source's store — its first value, when that was a list or a record
   kind: Kind; name: string; region: Region; compute?: (rt: Runtime) => unknown;
   constructor(kind: Kind, name: string, region: Region, compute?: (rt: Runtime) => unknown) { this.kind = kind; this.name = name; this.region = region; this.compute = compute; }
 }
@@ -166,6 +166,30 @@ class Local { read: () => unknown; constructor(read: () => unknown) { this.read 
 /** W-1c (2026-11-29): a `let` of imperative scope, held in a cell: a loop's turn and an inline action see the block's map
  *  copied, and a write of the local reaches the one binding through it. */
 class Cell extends Local { v: unknown; constructor(v: unknown) { super(() => this.v); this.v = v; } }
+/** ref/sequences.ts's check of ALIASED_STATE (06 ST-2d): with it on, every list or record that is a source's whole value
+ *  (its root, a record reached by fields, a list anywhere in it) is deep-copied where it is kept — a source's write, a
+ *  `let`, an action's argument — as an author who did not know the stores are shared would expect. A program the checker
+ *  accepts must show the same frames with it on as off; rows (a record reached through a list) stay shared either way. */
+let COPY_WHOLE = false;
+export const copyWholeKeeps = (on: boolean): void => { COPY_WHOLE = on; };
+/** COPY_WHOLE: a list a spread, `filter`, `slice`, `toReversed` or `toSorted` made, and the list each item it took came
+ *  from (06 ST-2d: the items of a source's list kept as a list are kept whole, rows too). */
+const ITEMS_OF = new WeakMap<object, Map<unknown, unknown>>();
+const tookFrom = (to: Map<unknown, unknown>, list: unknown[]) => { const via = ITEMS_OF.get(list); for (const x of list) to.set(x, via?.get(x) ?? list); return to; };
+const ITEM_METHODS = new Set(["filter", "slice", "toReversed", "toSorted"]);
+const ROWS = new WeakSet<object>();   // COPY_WHOLE: every record seen as an item of a source's list
+/** Every object a store has held (Solid's wrapped raws: a store's proxy was made for it). A keyed reconcile merges a new
+ *  row into the row of its key only when the new one is no store's already: one that is keeps its own identity (Solid
+ *  store/thin.ts `merge`, #4001: "a raw already wrapped … is its own row: identity travels with the raw"). */
+const WRAPPED = new WeakSet<object>();
+const wrapAll = (v: unknown): void => { if (!plainBox(v)) return; WRAPPED.add(v); for (const c of Object.values(v)) if (plainBox(c) && !WRAPPED.has(c)) wrapAll(c); };
+/** ref/aliasing.ts's measure of ALIASED_STATE's refusals: a refused program run as it is, shared and copied, to tell a
+ *  refusal whose sharing shows in the run from one whose does not. Never on otherwise (08: the checker runs first). */
+let UNCHECKED = false;
+export const runUnchecked = (on: boolean): void => { UNCHECKED = on; };
+/** What a keyed write takes of a value no store has held: a copy (`reconcile`). */
+const ownCopy = (x: unknown): unknown => WRAPPED.has(x as object) ? x : deepCopy(x);
+const deepCopy = (x: unknown): unknown => !plainBox(x) ? x : Array.isArray(x) ? x.map(deepCopy) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, deepCopy(v)]));
 export class Runtime {
   root: Region;
   effects: EffectRec[] = [];
@@ -189,38 +213,6 @@ export class Runtime {
   private demandMode = true;
   /** B3 (2026-11-26): statement closures written as items of a list or fields of a record: io values, made in reactive scope */
   private heldClosures = new WeakSet<Expr>();
-  /** W-1a, ST-4a (re-check 16's F1): the records and lists that are, or were, part of a source's value (`inState`), and of
-   *  those the ones kept somewhere else too (`keptElsewhere`) — written into another source, held by a local that names a
-   *  whole source, or below a root so held when the source is next written. A keyed write does not change such an object
-   *  where it is: what kept it keeps it as it was, and the list takes the written row. */
-  private inState = new WeakSet<object>();
-  private keptElsewhere = new WeakSet<object>();
-  /** What a write gives a source: each record or list in it that a source already holds is kept in two places now —
-   *  but for what a keyed source is given back of its own (`todos := todos.filter(…)`), which stays its own. */
-  private keepWritten(v: unknown, own: Node | null) {
-    let mine: Set<unknown> | undefined;
-    const tree = (x: unknown, out: Set<unknown>) => { if (!isObj(x) || !isPlain(x) || out.has(x)) return out; out.add(x); for (const y of Object.values(x)) tree(y, out); return out; };
-    const walk = (x: unknown) => {
-      if (!isObj(x) || !isPlain(x)) return;
-      if (this.inState.has(x)) { if (!this.keptElsewhere.has(x) && !(own && (mine ??= tree(own.value, new Set())).has(x))) this.keepAll(x, false); return; }
-      this.inState.add(x); for (const y of Object.values(x)) walk(y);
-    };
-    walk(v);
-  }
-  /** `x` and what it holds are kept elsewhere: all of it (`again`: what was put below a kept record since is read too). */
-  private keepAll(x: unknown, again: boolean) {
-    if (!isObj(x) || !isPlain(x) || (!again && this.keptElsewhere.has(x))) return;
-    this.keptElsewhere.add(x); for (const y of Object.values(x)) this.keepAll(y, again);
-  }
-  /** A local that may hold a source's whole value (the emitters' `holdsRoot`, `__rt.hold`): the source itself, or an item
-   *  or a field of a list or a record written out. */
-  private keepLocal(e: Expr, v: unknown, region: Region, env: Map<string, unknown>, after = false) {
-    const root = (x: Expr): boolean => x.k === "id" ? !env.has(x.name) && region.lookup(x.name) instanceof Node : x.k === "peek" || x.k === "latest" ? root(x.e) : x.k === "if" ? root(x.t) || root(x.f) : x.k === "bin" ? (x.op === "??" || x.op === "||" || x.op === "&&") && (root(x.l) || root(x.r)) : x.k === "arr" ? x.items.some(i => i.k !== "spread" && root(i)) : x.k === "rec" ? x.fields.some(fl => "v" in fl && root(fl.v)) : false;
-    // (round H, re-check 18's F1: `after`, a local read after its body may have changed the state — `readAfterChange`,
-    // the emitters' `__rt.hold` of it — holds what it names of the state, a row as a whole source)
-    if (!isObj(v) || !isPlain(v) || (!after && !root(e))) return;
-    if (this.inState.has(v)) this.keptElsewhere.add(v); else for (const y of Object.values(v)) if (isObj(y) && this.inState.has(y)) this.keptElsewhere.add(y);
-  }
   private probing = 0;                                  // inside `latest`: reads σ′, never served
   private committedView = false;                        // D-25: evaluate a lane reader against the committed world
   private probeReads: Set<Node> | null = null;          // `pending?` over a composite: nodes read inside
@@ -261,7 +253,7 @@ export class Runtime {
     const program = set.programs.get(set.entry)!;
     this.program = program; this.shown = shownAll(set); this.held = heldReads(set); this.viewCtxs = viewCtxAll(set); this.views = viewsAll(set);
     this.root = new Region(null, this, null);
-    const { diags } = checkModules(set); if (diags.length) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
+    const { diags } = checkModules(set); if (diags.length && !UNCHECKED) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
     for (const path of set.order) { if (path === set.entry) continue; const r = new Region(this.root, this, null); this.modules.set(path, r); this.declare(set.programs.get(path)!.decls, r); }
     this.declare(program.decls, this.root);
     this.view = this.instantiate(program.view, this.root);
@@ -295,8 +287,7 @@ export class Runtime {
       else if (d.k === "source" && !d.question) {
         const n = region.scope.get(d.name) as Node;
         if (isReactive(d.init, region)) throw new RuleError("SNAPSHOT_INITIALIZER", `source ${d.name} := … reads a reactive value: write the snapshot as peek(…) (E-4, DV-6)`);
-        n.value = this.demandMode && !this.currentRun ? this.unsubscribed(() => this.evalExpr(d.init, region)) : this.snapshot(d.init, region); n.hasValue = true; n.state = "clean"; n.changed = true; n.changedSinceCommit = true;   // E-4
-        this.keepWritten(n.value, null);
+        n.value = this.demandMode && !this.currentRun ? this.unsubscribed(() => this.evalExpr(d.init, region)) : this.snapshot(d.init, region); if (plainBox(n.value)) { n.storeRoot = n.value; wrapAll(n.value); } n.hasValue = true; n.state = "clean"; n.changed = true; n.changedSinceCommit = true;   // E-4
       } else if (d.k === "effect") {
         const computes = d.inputs.map((e, i) => this.mkNode("eq", `effect#${i}`, region, rt => rt.whole(rt.evalExpr(e, region))));
         const rec: EffectRec = { computes, body: d.body, region, ran: false, alive: true, last: [] };
@@ -413,37 +404,36 @@ export class Runtime {
         let cur: unknown = w.node.value; for (const k of w.path) cur = isObj(cur) ? cur[String(k)] : undefined;
         w = { ...w, value: (w.value as (v: unknown) => unknown)(cur) };
       }
+      if (COPY_WHOLE) w = { ...w, value: this.copyKept(w.value, w.node) };
       if (w.node.question) w.node.overridden = true;                                                      // ST-5: written over
       if (w.path.length === 0) {
-        this.keepWritten(w.value, w.node.keyBy ? w.node : null);
-        if (w.node.keyBy && isObj(w.node.value) && this.keptElsewhere.has(w.node.value)) this.keepAll(w.node.value, true);   // (what holds the list holds its rows)
-        if (w.node.keyBy && Array.isArray(w.value) && Array.isArray(w.node.value)) w = { ...w, value: this.reconcile(w.node.value, w.value, w.node.keyBy, true) };   // ST-4a on a source: a root write reconciles by key
-        else if (plainBox(w.node.value) && plainBox(w.value) && Array.isArray(w.node.value) === Array.isArray(w.value)) w = { ...w, value: Array.isArray(w.value) ? [...w.value] : { ...(w.value as object) } };   // W-1a, ST-2a (re-check 15's F-C): a list or a record source's root is its own — written another's list (\`saved := form\`, \`items := past[0]\`), it holds that list's items, not the list itself, so a path write of either leaves the other as it is (Solid's store: a root write is written into the store's own root); the items are the same objects (ST-2)
+        // 06 ST-2 (shared, as Solid; Simplify S1): a structured source is one store for its life, and a root write is written
+        // into its own root in place — with a key, Solid's reconcile (ST-4a); else a shallow diff (a key's new value is the
+        // value written there): what else holds the root, or a row of it, sees the write, as it does in Solid
+        // (a source whose first value was a list or a record is that store for its life — written `null` and then a record,
+        // the record is written into the store's own root again; one whose first value was not (`R | null := null`) holds
+        // what is written to it as it is, as a signal does: the runtime's `source0`)
+        let into: object | null = null;
+        const root = w.node.kind === "source" ? w.node.storeRoot : plainBox(w.node.value) ? w.node.value : null;
+        if (root && w.node.keyBy && Array.isArray(w.value) && Array.isArray(root)) { into = root; w = { ...w, value: this.reconcile(root, w.value, w.node.keyBy) }; }   // ST-4a on a source: a root write reconciles by key
+        else if (root && w.node.keyBy && plainBox(w.value) && !Array.isArray(w.value) && !Array.isArray(root)) { this.applyDiff(root as Record<string, unknown>, w.value as Record<string, unknown>, w.node.keyBy); into = root; w = { ...w, value: root }; }   // (a keyed record: Solid's reconcile, into it at every depth, its lists by the key)
+        else if (root && plainBox(w.value) && Array.isArray(root) === Array.isArray(w.value)) into = root;
         const d = new Set<Path>(); diffPaths(w.node.value, w.value, "", d);
-        if (d.size === 0) continue;
+        // (a write that changes no value seen still puts what was written, as Solid does: its diff sets a key whose object is
+        // another, and its signal takes another object — and what reads it reads that one from then on)
+        const moved = w.node.kind === "source" && (into ? into !== w.value && Object.keys({ ...into, ...(w.value as object) }).some(k => !Object.is((into as Record<string, unknown>)[k], (w.value as Record<string, unknown>)[k])) : w.node.value !== w.value);
+        if (d.size === 0 && !moved) continue;
         w.node.prev = w.node.value; w.node.hasPrev = true;
-        if (isObj(w.value)) this.inState.add(w.value);
+        if (into && into !== w.value) { this.shallowInto(into as Record<string, unknown>, w.value as Record<string, unknown>); w = { ...w, value: into }; }
+        if (w.node.storeRoot) wrapAll(w.value);   // (what a store now holds is its)
         w.node.value = w.value; w.node.changed = true; w.node.changedSinceCommit = true; w.node.evaluated = true; w.node.heldBy = this.instant; w.node.heldKeys.set("", this.instant); this.notify(w.node, "");
       } else {
-        // W-1a (round H, re-check 18's F1): a path write changes no record or list that is kept elsewhere, as a keyed write
-        // does not (\`keptApart\`): the first one on the path so kept — the root itself, where a local or another source
-        // holds it — is copied in its place, and so is each below it on the path; the write is made in the copy, and what
-        // kept the old one keeps it as it was. The runtimes' \`pathWrite\` (ref/compile/leaves.ts).
-        // (a copy holds what the old one holds: both reach it now, so it is kept too)
-        const fresh = (x: object): Record<string, unknown> => { this.keepAll(x, true); const c = (Array.isArray(x) ? [...x] : { ...x }) as Record<string, unknown>; this.inState.add(c); return c; };
-        let copying = isObj(w.node.value) && isPlain(w.node.value) && this.keptElsewhere.has(w.node.value);
-        if (copying) { w.node.value = fresh(w.node.value as object); this.notify(w.node, ""); }
         let o = w.node.value as Record<string, unknown>;
         const keys = w.path.map(String); const last = keys.pop()!;
-        for (const k of keys) {
-          if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); }
-          else if (isPlain(o[k]) && (copying || this.keptElsewhere.has(o[k] as object))) { copying = true; o[k] = fresh(o[k] as object); this.notify(o, k); }
-          o = o[k] as Record<string, unknown>;
-        }
+        for (const k of keys) { if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); } o = o[k] as Record<string, unknown>; }
         const d = new Set<Path>(); diffPaths(o[last], w.value, "", d);
-        if (d.size === 0) continue;
-        this.keepWritten(w.value, null);
-        o[last] = w.value; w.node.changedSinceCommit = true; w.node.heldBy = this.instant; w.node.heldKeys.set(keys.concat(last).join("."), this.instant); this.notify(o, last);
+        if (d.size === 0 && Object.is(o[last], w.value)) continue;
+        o[last] = w.value; if (w.node.storeRoot) wrapAll(w.value); w.node.changedSinceCommit = true; w.node.heldBy = this.instant; w.node.heldKeys.set(keys.concat(last).join("."), this.instant); this.notify(o, last);
         if (Array.isArray(o)) this.notify(o, "length");
       }
     }
@@ -876,9 +866,15 @@ export class Runtime {
         if (n.overridden && n.hasAnswer) { const d = new Set<Path>(); diffPaths(n.lastAnswer, v, "", d); if (d.size === 0) v = n.value; else { n.lastAnswer = plainCopy(v); n.overridden = false; } }
         else { n.lastAnswer = plainCopy(v); n.hasAnswer = true; }
       }
+      // (a source with no key is one store whose rows a write replaces by position, in place: a keyed equation over it
+      // reconciles a copy of it into its own rows, as the runtimes' projection does — rt.ts `unkeyed`)
+      if (n.keyBy && Array.isArray(v) && [...this.allNodes()].some(m => m !== n && m.value === v && (m.kind === "source" || m.question) && !m.keyBy)) v = this.whole(v);
       if (n.keyBy && Array.isArray(v) && Array.isArray(n.value)) v = this.reconcile(n.value, v, n.keyBy);   // ST-4a: rows with the same key keep their identity and receive per-key updates
       const ch = new Set<Path>();
       if (!n.hasValue) ch.add(""); else diffPaths(n.value, v, "", ch);
+      // (an answer equal to the last, whose items are other objects, is another answer: Solid's memo compares by identity,
+      // and what reads it reads those objects from then on — a row put back by a write, the same values in another object)
+      if (ch.size === 0 && n.hasValue && plainBox(n.value) && plainBox(v) && n.value !== v && Object.keys({ ...n.value, ...v }).some(k => !Object.is((n.value as Record<string, unknown>)[k], (v as Record<string, unknown>)[k]))) ch.add("");
       if (ch.size > 0) { if (!n.changed) { if (n.hasValue && !isAbsent(n.value)) { n.own = n.value; n.hasOwn = true; } else if (!n.hasValue) n.hasOwn = false; if (n.hasValue) { n.prev = n.value; n.hasPrev = true; } } n.value = v; n.changed = true; n.changedSinceCommit = true; }   // C-2: `pre` is the value before this change
       n.hasValue = true;
       if (n.hasGuess && !n.questionMoved && !isAbsent(v) && (ch.size > 0 || landed)) { const dg = new Set<Path>(); diffPaths(v, n.guess, "", dg); if (guessedAt(n, dg)) { for (const e of n.guessEntries) if (guessedAt({ guessPaths: [e.path] }, dg)) e.spent = true; if (n.guessEntries.some(e => !e.spent)) this.rebuildGuess(n, v); else n.guess = v; n.corrected = true; n.answerCorrected = true; } }   // D-34: a new answer different from the guess at a guessed key corrects the graph now (derivations; `latest x` of a shown guess keeps it, D-22); equal there confirms silently (the screen keeps the guess's world until the commit)
@@ -901,8 +897,11 @@ export class Runtime {
   }
   /** ST-4a: reconcile a new collection by key — same key: the old object, updated in place per key; new key: the new object.
    *  The key holds at any depth, as Solid's (`reconcile(v, key)`): a list inside a row is reconciled by it too, and a row
-   *  with no key is paired by its position (Solid: "unkeyed items fall back to position"). */
-  private reconcile(old: unknown[], nu: unknown[], key: string, src = false): unknown[] {
+   *  with no key is paired by its position (Solid: "unkeyed items fall back to position"). A new object no store has held
+   *  (`ownCopy`) is taken as a copy: Solid's store takes it, but writes it on a copy of its own, so what else holds it (a
+   *  source born of no list or record, given a copy to restore) never sees the keyed source's later writes (Simplify S1,
+   *  the sequences fuzzer). */
+  private reconcile(old: unknown[], nu: unknown[], key: string): unknown[] {
     const byKey = new Map<unknown, Record<string, unknown>>();
     for (const o of old) if (isObj(o) && !Array.isArray(o) && o[key] !== undefined && !byKey.has(o[key])) byKey.set(o[key], o);
     return nu.map((e, i) => {
@@ -910,28 +909,61 @@ export class Runtime {
       let o: Record<string, unknown> | undefined;
       if (e[key] !== undefined) { o = byKey.get(e[key]); if (o) byKey.delete(e[key]); }   // one row for one key (ST-4d)
       else { const p = old[i]; if (isObj(p) && !Array.isArray(p) && p[key] === undefined) o = p; }
-      if (!o) return e;
-      if (o !== e && src && this.keptApart(o, e)) return e;   // W-1a (re-check 16's F1): a row kept elsewhere is not changed where it is
-      if (o !== e) this.applyDiff(o, e, key, src); return o;
+      if (!o) return ownCopy(e); if (o !== e) { if (WRAPPED.has(e)) return e; this.applyDiff(o, e, key); } return o;
     });
   }
-  /** W-1a: `o` is kept somewhere else, and the write would change it. */
-  private keptApart(o: unknown, e: unknown): boolean { if (!isObj(o) || !this.keptElsewhere.has(o)) return false; const d = new Set<Path>(); diffPaths(o, e, "", d); if (d.size > 0) this.keepAll(o, true); return d.size > 0; }
-  private applyDiff(o: Record<string, unknown>, e: Record<string, unknown>, key?: string, src = false) {
-    if (key !== undefined && Array.isArray(o) && Array.isArray(e)) {   // a list inside a row: by the key, as the root is
-      const r = this.reconcile(o, e, key, src);
-      for (let i = 0; i < r.length; i++) if (!Object.is(o[i], r[i]) || !(i in o)) { o[i] = r[i]; this.notify(o, String(i)); }
-      if (o.length !== r.length) { o.length = r.length; this.notify(o, "length"); }
-      return;
+  /** COPY_WHOLE: `v` with every source's whole value in it (not the target's own) deep-copied; fresh containers walked.
+   *  A record that is, or once was, an item of a source's list is a row wherever it is held (ST-2: a row kept is shared). */
+  private copyKept(v: unknown, target?: Node): unknown {
+    if (!COPY_WHOLE || !isObj(v)) return v;
+    const whole = new Set<object>(), owned = new Set<object>(), seen = new Set<object>();
+    const sources = this.allNodes().filter(n => n.kind === "source");
+    const rows = (o: unknown, viaIdx: boolean) => { if (!plainBox(o) || seen.has(o)) return; seen.add(o); if (viaIdx && !Array.isArray(o)) ROWS.add(o); for (const c of Object.values(o)) rows(c, viaIdx || Array.isArray(o)); };
+    for (const n of sources) rows(n.value, false);
+    for (const n of sources) {
+      if (n === target) continue;
+      const walk = (o: unknown) => { if (!plainBox(o) || owned.has(o)) return; owned.add(o); if (Array.isArray(o) || !ROWS.has(o)) whole.add(o); for (const c of Object.values(o)) walk(c); };
+      walk(n.value);
     }
+    const mine = new Set<object>(), own = (o: unknown) => { if (!plainBox(o) || mine.has(o)) return; mine.add(o); for (const c of Object.values(o)) own(c); };
+    if (target) own(target.value);   // (what the target holds already is its own: a row it shares with another is no keep of this write)
+    const at = (x: unknown): unknown => {
+      if (!plainBox(x) || mine.has(x)) return x;
+      if (whole.has(x)) return deepCopy(x);
+      if (owned.has(x)) return x;
+      const took = ITEMS_OF.get(x);   // (the items of another source's list, kept as a list: copied, rows too)
+      for (const k of Object.keys(x)) { const c = (x as Record<string, unknown>)[k], from = took?.get(c); (x as Record<string, unknown>)[k] = plainBox(c) && plainBox(from) && owned.has(from) && !mine.has(from) && !mine.has(c) ? deepCopy(c) : at(c); }
+      return x;
+    };
+    return at(v);
+  }
+  /** A root written in place: each key of `e` set where it differs (its value as it is: Solid's shallow diff), what `e`
+   *  lacks deleted, a list's length followed. */
+  private shallowInto(o: Record<string, unknown>, e: Record<string, unknown>) {
+    const len = Array.isArray(o) ? o.length : -1;
     for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) {
-      const a = o[k], b = e[k];
-      if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) { if (a !== b && src && this.keptApart(a, b)) { o[k] = b; this.notify(o, k); } else this.applyDiff(a, b, key, src); continue; }
-      if (Object.is(a, b) && (k in o) === (k in e)) continue;
-      if (!(k in e)) delete o[k]; else o[k] = b;
+      if (Object.is(o[k], e[k]) && (k in o) === (k in e)) continue;
+      if (!(k in e)) delete o[k]; else o[k] = e[k];
       this.notify(o, k);
     }
-    if (Array.isArray(o) && Array.isArray(e) && o.length !== e.length) { o.length = e.length; this.notify(o, "length"); }
+    if (Array.isArray(o) && Array.isArray(e) && len !== e.length) { o.length = e.length; this.notify(o, "length"); }
+  }
+  private applyDiff(o: Record<string, unknown>, e: Record<string, unknown>, key?: string) {
+    if (key !== undefined && Array.isArray(o) && Array.isArray(e)) {   // a list inside a row: by the key, as the root is
+      const r = this.reconcile(o, e, key), len = o.length;   // (the length as it was: a write past the end grows it)
+      for (let i = 0; i < r.length; i++) if (!Object.is(o[i], r[i]) || !(i in o)) { o[i] = r[i]; this.notify(o, String(i)); }
+      if (len !== r.length) { o.length = r.length; this.notify(o, "length"); }
+      return;
+    }
+    const len = Array.isArray(o) ? o.length : -1;
+    for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) {
+      const a = o[k], b = e[k];
+      if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) { this.applyDiff(a, b, key); continue; }
+      if (Object.is(a, b) && (k in o) === (k in e)) continue;
+      if (!(k in e)) delete o[k]; else o[k] = ownCopy(b);
+      this.notify(o, k);
+    }
+    if (Array.isArray(o) && Array.isArray(e) && len !== e.length) { o.length = e.length; this.notify(o, "length"); }
   }
   private transient(n: Node): unknown {                                // imperative reads see σ (H-10)
     if (n.hasCommitted) return n.committed;
@@ -1069,7 +1101,7 @@ export class Runtime {
           return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, args[i])); return f.named ? this.withLocals(f, home, en) : this.evalExpr(f.tail, home, en); };   // lexical: the declaration's names, not the caller's locals
         }
         if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
-        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, args[i])); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true, this.ownRun(this.actKey(home, a))); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
+        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); a.params.forEach((p, i) => en.set(p, this.copyKept(args[i]))); if (a.ret !== undefined) return this.startRun(a.body, home, en, false); this.startRun(a.body, home, en, true, this.ownRun(this.actKey(home, a))); }, { io: true, byValue: a.ret === undefined }); }   // AC-1i: an action that answers at once runs as a handler's body, and its answer is the call's   // AC-1: an action is io; its body is lexical (its declaration's names)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
       case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (v == null) { if (e.opt) return undefined; throw new TypeError(`Cannot read properties of ${v} (reading '${e.p}')`); } return (v as any)[e.p]; } this.track(v, e.p); return v[e.p]; }
@@ -1168,7 +1200,7 @@ export class Runtime {
         if (isAbsent(l)) return l; if (isAbsent(r)) return r;
         return BIN[e.op](l, r);
       }
-      case "arr": { const items: unknown[] = []; let bad: unknown; for (const i of e.items) { if (i.k === "fn" && i.stmts) this.heldClosures.add(i); if (i.k === "spread") { const v = this.ev(i.e, region, env); if (isAbsent(v)) bad ??= v; else items.push(...(v as unknown[])); } else { const v = this.ev(i, region, env); if (isAbsent(v)) bad ??= v; items.push(v); } } return bad ?? items; }
+      case "arr": { const items: unknown[] = []; let bad: unknown, took: Map<unknown, unknown> | undefined; for (const i of e.items) { if (i.k === "fn" && i.stmts) this.heldClosures.add(i); if (i.k === "spread") { const v = this.ev(i.e, region, env); if (isAbsent(v)) bad ??= v; else { items.push(...(v as unknown[])); if (COPY_WHOLE && Array.isArray(v)) took = tookFrom(took ?? new Map(), v); } } else { const v = this.ev(i, region, env); if (isAbsent(v)) bad ??= v; items.push(v); } } if (took) ITEMS_OF.set(items, took); return bad ?? items; }
       case "spread": throw new RuleError("SYNTAX", "spread outside an array literal");
       case "omit": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; const o: Record<string, unknown> = {}; if (isObj(v)) for (const k of Object.keys(v)) if (!e.keys.includes(k)) { this.track(v, k); o[k] = v[k]; } return o; }   // RG-4b: an object rest
       case "rec": { const o: Record<string, unknown> = {}; let bad: unknown; for (const f of e.fields) { if (!("spread" in f) && f.v.k === "fn" && f.v.stmts) this.heldClosures.add(f.v); if ("spread" in f) { const v = this.ev(f.spread, region, env); if (isAbsent(v)) bad ??= v; else if (isObj(v)) { for (const k of Object.keys(v)) { this.track(v, k); o[k] = v[k]; } } continue; } const v = this.ev(f.v, region, env); if (isAbsent(v)) bad ??= v; o[f.key] = v; } return bad ?? o; }
@@ -1218,7 +1250,9 @@ export class Runtime {
         if ((f as { io?: boolean }).io && this.demandMode) throw new RuleError("IO-2", "io function called in reactive scope");
         if (f === BUILTINS.fetch) return this.flight(String(args[0]));
         if (e.make) return Reflect.construct(f as new (...a: unknown[]) => unknown, args);   // 10 SV-7a: `new Date(…)`
-        return (f as (...a: unknown[]) => unknown).apply(self, args);
+        const out = (f as (...a: unknown[]) => unknown).apply(self, args);
+        if (COPY_WHOLE && e.f.k === "member" && Array.isArray(self) && ITEM_METHODS.has(e.f.p) && Array.isArray(out)) ITEMS_OF.set(out, tookFrom(new Map(), self));
+        return out;
       }
     }
   }
@@ -1421,7 +1455,7 @@ export class Runtime {
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") { const v = this.ev(s.e, region, env); this.keepLocal(s.e, v, region, env, readAfterChange(f.stmts.slice(f.i), s.name)); env.set(s.name, new Cell(v)); }
+            if (s.k === "let") env.set(s.name, new Cell(this.copyKept(this.ev(s.e, region, env))));
             else if (s.k === "write" && !s.target.ctx && !s.target.path.length && env.get(s.target.name) instanceof Cell) { (env.get(s.target.name) as Cell).v = this.ev(s.e, region, env); }   // W-1c: a local written again
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
             else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }

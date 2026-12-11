@@ -6,7 +6,7 @@ import { word as wordCheck, applying, pureOf, equation, reasking, PRE_ASKED, typ
 import { primsSolid } from "./prims-solid.ts";
 import { ownAttrs } from "./own.ts";
 import { standing } from "./standing.ts";
-import { leaves, plainAt, held, hold, treeOf, holdAll, views, mark, heldSet, keyedPut, keyedUpdate, pathWrite, plainPut, plainUpdate } from "./leaves.ts";
+import { leaves, plainAt, keyedPut, keyedUpdate, pathWrite, plainPut, plainUpdate } from "./leaves.ts";
 import { breaker, loopLimit, type EffectPlace } from "./loop.ts";
 import { over, applyRuns, runs, gate, newKey, ownedBy, type Key } from "./answers.ts";
 import { keep } from "./kept.ts";
@@ -37,11 +37,21 @@ export { hot } from "./rt-dev.ts";
 // value (a store, a keyed projection) reads its keys — Solid's "whole-store questions are asked through reads"
 const readWhole = (v: unknown) => { if (v !== null && typeof v === "object") Reflect.ownKeys(v); return v; };
 /** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
- *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
- *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
+ *  its guesses), copied: the snapshot of a store nothing overrides is its raw object, which a later write changes in place
+ *  (ST-2), and a copy is what no later write reaches (Simplify S1: the sequences fuzzer's put-back of an argument kept in a
+ *  source). A list or a plain record that holds a store is rebuilt around its copy; anything else is itself, so a value
+ *  keeps its identity (a row removed by identity, S-region-7), and a copy is the row it was made of to `==` (`storeEq`). */
+const COPIED = new WeakMap<object, unknown>();
+const argCopy = (v: unknown): unknown => {
+  if (v === null || typeof v !== "object") return v;
+  const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
+  const out = Array.isArray(v) ? v.map(argCopy) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, argCopy(x)]));
+  COPIED.set(out, v); return out;
+};
+const rawOf = (v: unknown): unknown => (v !== null && typeof v === "object" && COPIED.get(v)) || v;
 const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v === null || typeof v !== "object" || seen.has(v)) return v;
-  if (isStore(v)) { if (roots.has(v)) mark(v); return untrack(() => snapshot(v)); }   // (W-1a: a source's store moves before its next root write, F-C; a row given is held where it is written — leaves.ts)
+  if (isStore(v)) return argCopy(untrack(() => snapshot(v)));
   const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
   seen.add(v); let changed = false;
   const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
@@ -122,17 +132,16 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
 const rootOf = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { ...v });
-const rootSet = (store: () => unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void, move: () => void, keyed = false) => {
-  const own = () => treeOf(store as () => object);   // (a store given back its own rows keeps them its own: leaves.ts)
+const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
   // (DV-33: Solid's root write handed another store's proxy takes that store's object as it was made, not what was written to it since: its root read through it — the rows are the same, a proxy below the root is read right)
-  const put = (v: unknown) => { v = leaves(v, own()); if (v === store()) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { move(); replace(v); set(store); } else set(() => v); };
+  const put = (v: unknown) => { v = leaves(v); if (v === store) return; if (isStore(v)) v = rootOf(v); if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
-    if (at !== store()) return put(v(at));
+    if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    move(); edit(d => { let r = leaves(v(d), own()); if (isStore(r) && r !== d) r = rootOf(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
-    set(() => other ? other.v : store());
+    edit(d => { let r = leaves(v(d)); if (isStore(r) && r !== d) r = rootOf(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    set(() => other ? other.v : store);
   };
 };
 
@@ -141,7 +150,7 @@ export const ERR = { toString: () => "#error" }; export const PENDING_MARK = { t
 export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_MARK ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : typeof v === "bigint" ? String(v) : JSON.stringify(v);
 /** `==` through a store (ST-2): a store's proxy is its record's one identity, so two proxies compare as they are; a proxy
  *  and a plain object compare by the store's own value, which is that object while nothing below it was written. */
-const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === b : a === snapshot(b)));
+const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === rawOf(b) : rawOf(a) === snapshot(b)));
 /** A view: a DOM node, a function (a hole, a control-flow accessor), or an array of views — which compiled JSX mixes with
  *  its static strings. An array of strings alone is a value. */
 const isNode = (v: unknown): boolean => typeof v === "function" || (typeof v === "object" && v !== null && "nodeType" in (v as object));
@@ -653,18 +662,13 @@ function $dset(app: App, name: string, keys: (string | number)[], v: unknown, gu
 function $source(name: string, init: unknown, guessed = false, key?: string): [Acc, Writer] { const [g, w] = source0(name, init, guessed, key); return [g, gate(w)]; }   // AC-1l: every write judged by the run that makes it
 /** ST-1, ST-2a: a source that holds a record or a list: a store behind a signal slot, so the root can be replaced. */
 function storeOf(name: string, init: unknown, key: string | undefined): [Acc, Writer] {
-  let [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
-  // W-1a (re-check 15's F-C): a root held elsewhere is left as it is; the source moves to a store whose root is a copy
-  // (ST-4a, re-check 16's F1: what holds a keyed list holds its rows — `apart` then leaves each as it was)
-  const move = () => { if (!held.has(store as object)) return; if (key !== undefined) untrack(() => holdAll(store as object, true)); [store, setStore] = createStore(untrack(() => (Array.isArray(store) ? [...store] : { ...store })) as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); };
+  const [store, setStore] = createStore(init as any); rooted(store as object); if (key === undefined) byPosition.add(store as object); const [get, set] = createSignal<unknown>(store);
   const w: Writer = {
     // (ST-4d in development: the rows an updater answers, or leaves in its draft, and the rows a write gives)
-    set: rootSet(() => store, set as never,
+    set: rootSet(store, set as never,
       v => { oneKeyEach(name, key, v); if (key !== undefined) keyedPut(f => setStore(f as any), key)(v); else plainPut(g => setStore(g as any))(v); },
-      f => { if (key !== undefined) keyedUpdate(g => setStore(g as any), key, DEV ? r => oneKeyEach(name, key, r) : undefined)(f); else plainUpdate(g => setStore(g as any))(f); }, move, key !== undefined),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (leaves.ts)
-    // W-1a (round H, re-check 18's F1): a path write moves a held root as a root write does, and copies along the path what
-    // the holder still holds (leaves.ts `pathWrite`)
-    path: (keys, v) => { const was = held.has(store as object); if (was) move(); pathWrite(f => setStore(f as any), was)(keys, v); if (was) (set as (v: unknown) => void)(store); },
+      f => { if (key !== undefined) keyedUpdate(g => setStore(g as any), key, DEV ? r => oneKeyEach(name, key, r) : undefined)(f); else plainUpdate(g => setStore(g as any))(f); }, ),   // ST-4a: what an updater answers is reconciled by the key, as a written value is (leaves.ts)
+    path: pathWrite(f => setStore(f as any)),
     guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); },
   };
   return [get, w];
@@ -684,18 +688,17 @@ function source0(name: string, init: unknown, guessed = false, key?: string): [A
   if (plainData(leaves(init))) {
     const [get, w] = storeOf(name, init, key);
     if (guessed) {                                                    // createOptimisticStore(() => truth) over createStore(v)
-      const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); views.add(view); if (key === undefined) byPosition.add(view);
+      const [view, setView] = (createOptimisticStore as any)(() => get(), Array.isArray(init) ? [] : {}); rooted(view); if (key === undefined) byPosition.add(view);
       const acc = () => view; storeAccs.add(acc);
       return [acc, { ...w, guess: guessInto(setView) }];
     }
     return [get, w];
   }
   const made = init !== null && typeof init === "object" && !plainData(init);   // K-1: an object JavaScript made, written by path (heldPath)
-  const [get, set0] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
-  const set = heldSet(set0);                                          // W-1a, ST-4a (re-check 17's F1): a row written here is held (leaves.ts)
+  const [get, set] = made ? createSignal<unknown>(init, { equals: false }) as unknown as [Acc, (v: unknown) => void] : signalOf(init);
   if (guessed) {                                                      // createOptimistic(() => truth()) over createSignal(v)
     const [view, setGuess] = createOptimistic(() => get());
-    return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: heldSet(setGuess as (v: unknown) => void) as any }];
+    return [view as Acc, { set: set as (v: unknown) => void, path: () => { throw new Error("a path write to an atomic source"); }, guess: setGuess as any }];
   }
   return [get, { set: set as (v: unknown) => void, path: made ? heldPath(get, set) : () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("a guess on a := source that the compiler did not mark as guessed"); } }];
 }
@@ -782,7 +785,7 @@ const $copy = (v: unknown): unknown => copyOf(v, new Map());
 const $word = <T>(_app: App, f: T, name: string, row: string, words: string): T => DEV ? wordCheck(WORD_HOST, f, name, row, words) : f;   // MO-15a: checked in a development build only
 const $deferred = (name: string, fn: (prev: unknown) => unknown, opts?: { loadingValue?: unknown }): Acc => createDeferred(named(name, fn) as any, opts as any) as Acc;
 /** `x key k = e` (ST-4): a keyed projection. */
-const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => { const rows = leaves(unkeyed(fn()), false); oneKeyEach(name, key, rows); return rows; }) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; };   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key
+const $keyed = (name: string, key: string, fn: () => unknown, record = false): Acc => { const src = createMemo(named(name, () => { const rows = leaves(unkeyed(fn())); oneKeyEach(name, key, rows); return rows; }) as any); const p = createProjection(() => (src as Acc)() as any, (record ? {} : []) as any, { key } as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); truthOf.set(acc, src as Acc); return acc; };   // AC-4: `refresh rows` re-asks the memo under the projection   // the answer is a memo (sync, or the tail await's); the projection reconciles it by key
 /** `x = draft(pre x -> seed) { … }` (ST-3). */
 const $draft = (seed: unknown, body: (d: any) => void): Acc => { const p = createProjection(body as any, seed as any); rooted(p as object); const acc = () => p; storeAccs.add(acc); return acc; };   // `affects` takes the projection (as a store's accessor)
 /** `pre y` of another node (C-2): a companion memo carrying (current, previous), owned where `y` is declared. */
@@ -996,7 +999,7 @@ export {
   $clientQuestion as clientQuestion, $serverRef as serverRef, $serverWrap as serverWrap, $serverCall as serverCall, $hoisted as hoisted, $until as until,
   $onSettled as onSettled, $onFlush as onFlush, $refresh as refresh, $affects as affects, $preOr as preOr, $result as result, $parts as parts, $module as module,
   $owner as owner, $context as context, $provide as provide, $use as use, $above as above, $useGet as useGet, runWithOwner, $names as names, $inst as inst,
-  $snapshot as snapshot, hold, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, site, row, $throw as throw,
+  $snapshot as snapshot, $errorClass as errorClass, isA, PANIC, tryCatch, catchRead, $catchMemo as catchMemo, $key as key, site, row, $throw as throw,
   storeEq as eq, untrack, omit, $latest as latest, $isPending as isPending, $show as show, $view as view, $ask as ask, $opt as opt, $kids as kids,
   $questionLayered as questionLayered, $questionGuessedStore as questionGuessedStore, $questionDerived as questionDerived, $questionGuessed as questionGuessed, $questionStore as questionStore, $questionSignal as questionSignal,
   $TypedErrored as TypedErrored,

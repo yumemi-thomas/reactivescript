@@ -3,7 +3,7 @@
 // This is the compiler's back half, run as an interpreter: every form maps to the primitive
 // its rule names (ST-1, ST-4c, ST-6c, AC-3 …). Unsupported shapes throw `Unsupported`.
 import { standing } from "../compile/standing.ts";
-import { leaves, plainAt } from "../compile/leaves.ts";
+import { leaves, plainAt, unproxied } from "../compile/leaves.ts";
 import { inPrelude, language, builtin } from "../src/names.ts";
 import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
@@ -58,11 +58,21 @@ function assignDraft(draft: any, v: unknown) {
 
 const isPlain = (v: object) => { const p = Object.getPrototypeOf(v); return p === Object.prototype || p === Array.prototype || p === null; };
 /** 06 AC-1j: an action's argument as it is at the call — a store's value as Solid's `snapshot` gives it (untracked, with
- *  its guesses; no later write reaches it), and a list or a plain record that holds a store rebuilt around its snapshot;
- *  anything else is itself, so a value keeps its identity (a row removed by identity, S-region-7). */
+ *  its guesses), copied: the snapshot of a store nothing overrides is its raw object, which a later write changes in place
+ *  (ST-2), and a copy is what no later write reaches (Simplify S1: the sequences fuzzer's put-back of an argument kept in a
+ *  source). A list or a plain record that holds a store is rebuilt around its copy; anything else is itself, so a value
+ *  keeps its identity (a row removed by identity, S-region-7), and a copy is the row it was made of to `==` (`storeEq`). */
+const COPIED = new WeakMap<object, unknown>();
+const argCopy = (v: unknown): unknown => {
+  if (v === null || typeof v !== "object") return v;
+  const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
+  const out = Array.isArray(v) ? v.map(argCopy) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, argCopy(x)]));
+  COPIED.set(out, v); return out;
+};
+const rawOf = (v: unknown): unknown => (v !== null && typeof v === "object" && COPIED.get(v)) || v;
 const calledWith = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v === null || typeof v !== "object" || seen.has(v)) return v;
-  if ((v as any)[$PROXY] === v) return untrack(() => snapshot(v));
+  if ((v as any)[$PROXY] === v) return argCopy(untrack(() => snapshot(v)));
   const p = Object.getPrototypeOf(v); if (!Array.isArray(v) && p !== Object.prototype && p !== null) return v;
   seen.add(v); let changed = false;
   const at = (x: unknown) => { const y = calledWith(x, seen); if (y !== x) changed = true; return y; };
@@ -166,14 +176,20 @@ const plainData = (v: unknown): v is object => { if (v === null || typeof v !== 
 /** W-6 for a source whose first value was an array or a record (ST-1: a store behind a signal slot): an updater is given the
  *  slot as it stands, which is not the store once something else was written (`null`), and what it answers is stored,
  *  whatever it is. `replace` puts an object in the store; `edit` runs an updater on it. */
+// DV-33 (a Solid bug, open: ref/oracle/repros/dv33-root-write-another-store.mjs): a root write handed a store's proxy takes
+// that store's object as it was made. The oracle is plain Solid and shows it (scenarios record it where they meet it);
+// RX_ORACLE_DV33=1 lowers such a write as the runtime does (rt.ts `rootSet`: the root read through the proxy, a store
+// written itself unchanged) — ref/sequences.ts, whose generated programs cannot record it, runs the oracle both ways.
+const DV33 = process.env.RX_ORACLE_DV33 === "1";
+const dv33Root = (v: any): unknown => untrack(() => Array.isArray(v) ? [...v] : { ...v });
 const rootSet = (store: unknown, set: (v: (at: unknown) => unknown) => void, replace: (v: object) => void, edit: (f: (d: unknown) => unknown) => void) => {
-  const put = (v: unknown) => { leaves(v); if (plainData(v)) { replace(v); set(() => store); } else set(() => v); };
+  const put = (v: unknown) => { leaves(v); if (DV33 && v === store) return; if (DV33 && isStore(v)) v = dv33Root(v); if (plainData(v)) { replace(v as object); set(() => store); } else set(() => v); };
   return (v: unknown) => {
     if (typeof v !== "function") return put(v);
     let at: unknown; set(p => (at = p));
     if (at !== store) return put(v(at));
     let other: { v: unknown } | undefined;
-    edit(d => { const r = leaves(v(d)); if (r === undefined || plainData(r)) return r; other = { v: r }; });
+    edit(d => { let r = leaves(v(d)); if (DV33 && isStore(r) && r !== d) r = dv33Root(r); if (r === undefined || plainData(r)) return r; other = { v: r }; });
     set(() => other ? other.v : store);
   };
 };
@@ -746,7 +762,7 @@ export class Oracle {
             return;
           }
           if (path.length === 0) b.set(v);
-          else b.setPath((d: any) => { let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; plainAt(o, last); o[last] = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); });   // W-6: a functional write to a path applies its function to the path's value (it stored the function)
+          else b.setPath((d: any) => { let o = d; for (const k of path.slice(0, -1)) o = o[k]; const last = path[path.length - 1]; plainAt(o, last); const nv = leaves(typeof v === "function" ? (v as (x: unknown) => unknown)(o[last]) : v); o[last] = nv; if (DV33) unproxied(o, last, nv); });   // RX_ORACLE_DV33: DV-35's guard too (leaves.ts `unproxied`); W-6: a functional write to a path applies its function to the path's value (it stored the function)
           return;
         }
         throw new Error(`W-1: write to non-source ${s.target.name}`);
@@ -926,7 +942,7 @@ export class Oracle {
 
 /** `==` through a store (ST-2): a store's proxy is its record's one identity, so two proxies compare as they are; a proxy
  *  and a plain object compare by the store's own value, which is that object while nothing below it was written. */
-const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === b : a === snapshot(b)));
+const storeEq = (a: unknown, b: unknown): boolean => a === b || (isStore(a) !== isStore(b) && (isStore(a) ? snapshot(a) === rawOf(b) : rawOf(a) === snapshot(b)));
 const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,
   "==": (a, b) => storeEq(a, b), "!=": (a, b) => !storeEq(a, b),   // identity through a store is the raw object's (ST-2 keeps identity; Solid wraps)

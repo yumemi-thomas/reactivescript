@@ -27,10 +27,10 @@ use std::sync::LazyLock;
 #[path = "origins.rs"]
 mod origins;
 #[path = "late.rs"] mod late; // round F: the callbacks a run hands out (AC-1n)
-#[path = "keptrow.rs"] mod keptrow; // round G: a row kept by itself (KEPT_ROW, ST-4a)
+#[path = "aliased.rs"] mod aliased; // Simplify S1: a keep of another source's whole list or record (ALIASED_STATE, ST-2d)
 use late::LateGiven;
 #[path = "nests.rs"] mod nests; // round D2: the row a factory's tree of records needs (MO-11i)
-use origins::{BusyKey, Link, OvAdd, OvEntry, Root};
+use origins::{BusyKey, Link, OvAdd, OvEntry};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Diagnostic {
@@ -3683,6 +3683,8 @@ pub struct Checker<'a> {
     /// component's prop — as against a name that is only read (`input = getInput(form)`, read as `input.email`)
     handed: HashSet<String>,
     action_args: HashMap<(SId, usize), Vec<(&'a Expr, EId)>>,
+    /// 06 ST-2d (Simplify S1): each `let` with the statements after it — what `aliased_state` reads
+    let_sites: Vec<(SId, &'a [Stmt])>,
     opaque_seen: std::cell::RefCell<Vec<SId>>,
     called_memo: HashMap<(SId, usize), IndexSet<String>>,
     results: HashMap<SId, Option<std::rc::Rc<Plan>>>,
@@ -4290,6 +4292,7 @@ impl<'a> Checker<'a> {
             handed: HashSet::new(),
             field_closures: HashMap::new(),
             action_args: HashMap::new(),
+            let_sites: vec![],
             probed_plain: vec![],
             prog: None,
             affects_said: HashSet::new(),
@@ -4666,7 +4669,7 @@ impl<'a> Checker<'a> {
         self.kept_peek_check();
         self.named_lit_check();
         self.effect_cycles();
-        self.kept_row();
+        self.aliased_state();
         self.pending_never(&p.decls);
         // 07 CSS-2a
         for (line, msg, at) in style_scope(&p.decls, &p.lines) {
@@ -13121,6 +13124,7 @@ impl<'a> Checker<'a> {
                     }
                     let id = self.new_sym(sym);
                     self.envs[env].vars.insert(name.clone(), id);
+                    self.let_sites.push((id, &ss[at + 1..])); // 06 ST-2d
                 }
                 StmtKind::Expr(e) => self.expr(e, env, ctx, None),
                 StmtKind::Throw(e) => {
@@ -18351,7 +18355,7 @@ fn ty_item(t: &str, k: f64) -> Option<String> {
 }
 static TUPLE_LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_$][\w$]*\??\s*:\s*").unwrap());
 /// The type text without what does not change what it answers: outer parentheses, `readonly`, the function words.
-fn ty_clean(t: &str) -> &str {
+pub(crate) fn ty_clean(t: &str) -> &str {
     let mut t = js_trim(t);
     loop {
         let before = t;

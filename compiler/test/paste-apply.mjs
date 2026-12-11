@@ -180,6 +180,16 @@ export function appliers({ repo, ws }) {
       const name = /^([\w$]+)[.[]/.exec(m.msg)?.[1]; if (!name) throw new Error("no write named");
       replaceWrite(m, d, tick(m.msg, new RegExp(`^${name.replace(/\$/g, "\\$")} := `), "whole write"));
     },
+    /** 06 ST-2d (Simplify S1): "write `new` in place of `old` (line n)" — the first `old` from line n on, as a whole
+     *  expression (not inside a longer name), replaced by `new` */
+    copy(m, d) {
+      const x = /write `([^`]+)` in place of `([^`]+)` \(line (\d+)\)/.exec(m.msg); if (!x) throw new Error("no `… in place of …` printed");
+      const [, by, was, ln] = x, src = read(d, m.file), from = src.split("\n").slice(0, Number(ln) - 1).join("\n").length + (Number(ln) > 1 ? 1 : 0);
+      const word = c => c !== undefined && /[\w$.]/.test(c);
+      let at = src.indexOf(was, from); while (at >= 0 && (word(src[at - 1]) || word(src[at + was.length]) && /[\w$]$/.test(was))) at = src.indexOf(was, at + 1);
+      if (at < 0) throw new Error(`no \`${was}\` from line ${ln}`);
+      write(d, m.file, src.slice(0, at) + by + src.slice(at + was.length));
+    },
     /** INSTANTIATION_NOT_BOUND (re-check 10's B): `x = f(…)` — the call, bound to the name the spelling gives where the
      *  component is made (before the statement it is in), and read by that name where it was */
     bind(m, d) {

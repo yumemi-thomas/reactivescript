@@ -5,12 +5,11 @@
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
 import { inPrelude, language, scalar, builtin } from "../src/names.ts";
 import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
-import { readAfterChange } from "../src/holds.ts";
 import { astJson, instantiates, keptParts, localsOf, ownUses, usesNow } from "../src/ast.ts";
 import { singleModule, isRx, madeComponent, ViewProps, typeOnly, given, defaulted, bindGiven, viewsOf, viewCtx, shownIn, usedIn, shown, typesOf, takesView, type Given, type ModuleSet } from "../src/modules.ts";
 export { madeComponent };
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
-import { inferredAction, scalarType } from "../src/infer.ts";
+import { inferredAction } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
 import { jsxTag } from "./jsx.ts";
 import { link, importLine, STAMP } from "./link.ts";
@@ -129,10 +128,7 @@ function deps(e: unknown, self: string, out = new Set<string>()): Set<string> {
 export const primitiveLiteral = (e: Expr): boolean => (e.k === "lit" && (e.v === null || typeof e.v !== "object")) || (e.k === "un" && e.op === "-" && e.e.k === "lit" && (typeof e.e.v === "number" || typeof e.e.v === "bigint"));
 /** What `source` makes of a first value written out, where nothing guesses it (the caller's): a signal of a primitive
  *  (with no key), a store of a list or a record; else undefined, and `source` decides as the program runs. */
-/** (Round G, re-check 17's F1: a signal of a primitive only where nothing else is written to it — its type, where one is
- *  declared, is a primitive's (`number | null`); with none, the first value is no `null` and no `undefined`, which a record
- *  is written over (`source selected: T | null := null` is `source`, whose writes hold the rows they are given: leaves.ts).) */
-const sourceShape = (init: Expr, key: string | undefined, type?: string): "signalSource" | "storeSource" | undefined => primitiveLiteral(init) && key === undefined && (type !== undefined ? scalarType(type) : !(init.k === "lit" && init.v == null)) ? "signalSource" : init.k === "arr" || init.k === "rec" ? "storeSource" : undefined;
+const sourceShape = (init: Expr, key: string | undefined): "signalSource" | "storeSource" | undefined => primitiveLiteral(init) && key === undefined ? "signalSource" : init.k === "arr" || init.k === "rec" ? "storeSource" : undefined;
 /** The kind of question source `question` makes of these flags (rt-web.ts `question0`), by the name the runtime exports it as. */
 const questionKind = (optimistic: boolean, structured: boolean, plain: boolean, derived: boolean): string =>
   optimistic && structured && plain && !derived ? "questionLayered" : optimistic && structured ? "questionGuessedStore" : optimistic && derived ? "questionDerived" : optimistic ? "questionGuessed" : structured ? "questionStore" : "questionSignal";
@@ -518,7 +514,7 @@ class Gen {
     const prev = b.prev ? `\n${pad}const ${b.prev} = __rt.pre(${b.js});` : "";
     if (d.k === "source") {
       // 11 CP-4b (step 2): a production build names the shape of the first value where it is written out (sourceShape)
-      const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key, d.type);
+      const shape = this.dev || this.u.optimistic.has(d.name) ? undefined : sourceShape(d.init, d.key);
       // (a primitive written out reads nothing: it is given as it is, `untrack` around it is not needed)
       if (!d.question && shape) return `${pad}const [${b.js}, ${b.w}] = __rt.${shape}(${J(d.name)}, ${shape === "signalSource" ? this.expr(d.init, env, { imp: false }) : `__rt.untrack(() => ${this.expr(d.init, env, { imp: false })})`}${shape === "storeSource" && d.key !== undefined ? `, ${J(d.key)}` : ""});${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
       if (!d.question) return `${pad}const [${b.js}, ${b.w}] = ${this.devKey(d, `__rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""})`)};${this.reg(d.name, `{ get: ${b.js}, w: ${b.w} }`, pad)}${prev}`;
@@ -912,20 +908,6 @@ class Gen {
   /** Honest words, part A: a value made where it is written to be the handler's own — a list or a record written out
    *  (`[...xs]`, `{ ...st }`), or what a list's copying method answers of a value of the language's (`xs.slice()`,
    *  `xs.toSorted()`, …): a container no one else holds. The crate's `own_container`. */
-  /** W-1a (re-check 15's F-C): a local that may hold a source's whole value — the source itself, by `peek` or `latest`,
-   *  an arm of `?:`/`??`/`||`/`&&`, an item or a field of a list or a record written out — holds its store (`__rt.hold`),
-   *  so that the source's next root write leaves what the local holds as it was. */
-  private holdsRoot(e: Expr, env: Env, dyn: boolean): boolean {
-    switch (e.k) {
-      case "id": { const b = env.lookup(e.name); return b ? !b.sub && (b.kind === "acc" || b.kind === "src") : dyn; }   // (a scenario's row: what the program binds, `dget`)
-      case "peek": case "latest": return this.holdsRoot(e.e, env, dyn);
-      case "if": return this.holdsRoot(e.t, env, dyn) || this.holdsRoot(e.f, env, dyn);
-      case "bin": return (e.op === "??" || e.op === "||" || e.op === "&&") && (this.holdsRoot(e.l, env, dyn) || this.holdsRoot(e.r, env, dyn));
-      case "arr": return e.items.some(x => x.k !== "spread" && this.holdsRoot(x, env, dyn));
-      case "rec": return e.fields.some(f => "v" in f && this.holdsRoot(f.v, env, dyn));
-      default: return false;
-    }
-  }
   private ownContainer(e: Expr, env: Env): boolean {
     // (not a pattern's rest, `let { id, ...rest } = row`, which the parser writes `{ ...omit(row, "id") }`)
     if (e.k === "rec") return !(e.fields.length === 1 && "spread" in e.fields[0] && e.fields[0].spread.k === "omit");
@@ -1109,7 +1091,7 @@ class Gen {
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${this.holdsRoot(s.e, env, !!ctx.dyn) || (this.mayHold(s.e, env, 0) && readAfterChange(ss.slice(i + 1), s.name)) ? `__rt.hold(${e(s.e)})` : e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
+        case "let": this.updaterClosure(s.name, s.line ?? -1, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name), letLocal: true, ...(this.answerOf(s.e, env) ? { answer: true } : {}), ...(this.jsOrigin(s.e, env) ? { jsInit: true } : {}), ...(this.ownContainer(s.e, env) && !writtenAgain(ss.slice(i + 1), s.name) ? { ownInit: true } : {}) }); break;
         case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;

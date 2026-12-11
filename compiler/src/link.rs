@@ -181,19 +181,8 @@ pub fn primitive_literal(e: &Expr) -> bool {
 }
 /// What `source` makes of a first value written out where nothing guesses it: a signal of a primitive with no key, a store
 /// of a list or a record; else `source` decides as the program runs (`sourceShape`)
-/// (Round G, re-check 17's F1: a signal of a primitive only where nothing else is written to it — its type, where one is
-/// declared, is a primitive's (`number | null`); with none, the first value is no `null` and no `undefined`, which a record
-/// is written over (`source selected: T | null := null` is `source`, whose writes hold the rows they are given). ref's
-/// `sourceShape`.)
-pub fn source_shape(init: &Expr, keyed: bool, ty: Option<&str>) -> Option<&'static str> {
-    let nullish = matches!(&init.k, ExprKind::Lit(Lit::Null) | ExprKind::Lit(Lit::Undefined));
-    if primitive_literal(init) && !keyed && ty.map_or(!nullish, crate::keys::scalar_type) {
-        Some("signalSource")
-    } else if matches!(init.k, ExprKind::Arr(_) | ExprKind::Rec(_)) {
-        Some("storeSource")
-    } else {
-        None
-    }
+pub fn source_shape(init: &Expr, keyed: bool) -> Option<&'static str> {
+    if primitive_literal(init) && !keyed { Some("signalSource") } else if matches!(init.k, ExprKind::Arr(_) | ExprKind::Rec(_)) { Some("storeSource") } else { None }
 }
 /// The kind of question source `question` makes of these flags, by the name the runtime exports it as (`questionKind`)
 pub fn question_kind(optimistic: bool, structured: bool, plain: bool, derived: bool) -> &'static str {

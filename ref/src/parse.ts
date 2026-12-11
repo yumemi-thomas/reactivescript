@@ -747,7 +747,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     // MO-15f (2026-12-01): \`export reads fn f(…)\` — a call that writes nothing and reads what may change (the clock, a
     // stored value, configuration): accepted where a call is made once, refused where an answer is kept (R-io-5). A word
     // only before \`fn\` or \`class\`, so \`reads\` stays a name
-    const reads = !pure && /^reads\s+(?:fn|class)\b/.test(c.src.slice(c.i)) && c.keyword("reads"); if (reads) c.ws();
+    const reads = !pure && /^reads[^\S\ufeff]+(?:fn|class)\b/.test(c.src.slice(c.i)) && c.keyword("reads"); if (reads) c.ws();
     // SV-7a (2026-12-03): \`export class C(…)\` — a class's constructor, with a fn's words: \`new C(…)\` reads it as a call reads a fn's
     const isFn = c.keyword("fn"), ctor = !isFn && c.keyword("class");
     if (!isFn && !ctor) c.fail("fn");
@@ -1332,7 +1332,7 @@ function parseDeclAt(c: Cursor): Decl {
     const pure = c.keyword("pure"); c.ws();
     // MO-15f (2026-12-01): \`import reads { f } from "m"\` — what the import calls writes nothing (R-io-5); a word only before
     // the braces or a default import's name, so \`import reads from "m"\` is a default import named reads
-    const reads = !pure && /^reads\s+(?:\{|[A-Za-z_$][\w$]*\s*(?:,|from\b))/.test(c.src.slice(c.i)) && c.keyword("reads"); if (reads) c.ws();
+    const reads = !pure && /^reads[^\S\ufeff]+(?:\{|[A-Za-z_$][\w$]*\s*(?:,|from\b))/.test(c.src.slice(c.i)) && c.keyword("reads"); if (reads) c.ws();   // (no byte-order mark after the word: the crate's `reads_word` trims as Rust does)
     const names: { name: string; alias: string }[] = [];
     let ns: string | undefined;
     if (c.eat("*")) {   // MO-6d: `import * as Select from "m"`: a namespace, named only as the first part of a tag or of a type, `<Select.Item>`

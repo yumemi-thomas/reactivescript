@@ -115,71 +115,35 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. An object reached through two names of
   one source's value — the source and an equation or a `for` row over it —
-  notifies readers through either. Two sources never share one: what a
-  source is written is its own value (ST-2a, *A path write*; S-region-3
-  instant 6 showed a path write of `a` in `items := [a, a]` until 2026-12-04).
+  notifies readers through either. Two sources may share one, as two names
+  of one Solid store's object do: a list or a record of one source written
+  into another is that object in both (ST-2d). (Until Simplify S1,
+  2026-12-11, rounds F–H kept them apart by copying: "two sources never
+  share one".)
 - **ST-2a (Writes).** `x := v` replaces the root; E-6 per-path equality
   applies (an equal-by-paths value is a no-op and keeps the old identity).
-  *What held the old root keeps it (2026-12-02, re-check 15's F-C).* A
-  source is one Solid store for its life and a root write is written into
-  that store's root in place, so a history that kept the list (`past := p
-  => [...p, items]`, a local `let before = items`, an action's argument) saw
-  every later root write, and the guide's undo put back nothing, in both
-  builds, since the first compiled form (bisected: c85e3c6f, 2026-10-27,
-  the oldest that parses the program). Now a store whose root is held
-  elsewhere (`ref/compile/leaves.ts`, `held`: marked where a written value, a
-  local the compiler sees may hold it, `__rt.hold`, or an action's argument
-  holds it) moves to a fresh store before its next root write — a shallow
-  copy of the root, whose rows are the same rows (Solid keeps a row's proxy
-  across stores); a path write below leaves every other holder as it was
-  (*A path write*, below; until round H it reached them, ST-2, S-region-3). *A keyed write does not reach them (2026-12-03, re-check 16's
-  F1; this sentence said it did, "as the interpreter's reconcile"):* what
-  holds a keyed list holds its rows as they were — ST-4a, *A row kept
-  elsewhere*. A source written another source's list whole
-  (`saved := form`) holds its items, not the list (the interpreter copies the
-  root there now, as the store does: S-alias-2). S-alias-1, `ref/aliasing.ts`
-  (105 generated programs, the interpreter's frames, every compiled runner;
-  where the list is only written whole, the frames are also computed with
-  every keep a deep copy, and the interpreter's must be those), `compiler/test/aliasing.mjs`.
-  `x.a.b := v` mutates in place and notifies `(x.a, b)`; readers of `x`
-  alone are not notified. Several path writes in one imperative run are one
-  change (W-3).
-  *A path write changes nothing another place holds (2026-12-04, round H,
-  re-check 18's F1).* A record or a list held in two places — a row a
-  history, a backup (`T[] | null`), a selection or another keyed list was
-  written, or that a list restored from one took (`todos := snap`); the
-  root a local or another source holds; a row a `let` local names where the
-  local is read after its body writes or awaits (`let old = xs[0]; xs[0].n
-  := 9; past := [old]`) — is not written in place by a path write either:
-  the first such container on the path is copied in its place, and each
-  below it, the write made in the copy (`ref/compile/leaves.ts`
-  `pathWrite`; the interpreter's path write the same, by its
-  `keptElsewhere` marks). So W-1a holds for every write of every kind, by
-  one rule — a write never changes in place what is held elsewhere — and a
-  kept value is a value: what a source was written does not follow a later
-  write of the source it came from, whole, by an updater, along a path, or
-  restored and then written. Before, a path write reached every holder (this
-  section said so): a restore from a kept copy followed by a path write
-  changed the copy (`todos := snap; todos[0].text := "Q"`, r18 h18), and a
-  cancel form's second Cancel put back nothing in a development build (h16c).
-  *Held apart from any runner:* `ref/sequences.ts` draws sequences of three
-  to eight keeps, writes and restores on keyed, plain and nested keyed lists
-  and holds the interpreter and every compiled runner, in both builds, to a
-  model in which every write into a source is a deep copy; on 7b2a6068 the
-  compiled runners failed 55 of 1,200 against the interpreter and 292 of
-  1,200 against the model (`compiler/test/sequences.mjs`: the same in
-  Chromium). *What it costs:* a held row written along a path is a new row
-  (its region is made again, as a held row a whole write changes is); a row
-  nothing else holds is written where it is. *Not taken:* a copy at every
-  keep — `selected == t` would be false the moment a row is selected, and
-  a list would be copied at every `let`; ALIASED_STATE, the advice that
-  printed a copy to keep, is retired: there is nothing left to advise.
-  And a keyed write given another store's rows (a restore, `ings :=
-  past[past.length - 1]`) reconciles them as plain data into the list's own
-  rows, a field at a time (`leaves.ts` `detach`): Solid's `reconcile` put
-  the history's rows in place of the list's own, and a development build
-  said IMMUTABLE_UPDATE_IN_STORE and UNSTABLE_LIST_IDENTITY of the guide's
-  undo with copies (r18's F5), every row's region made again.
+  *A source is one store for its life, written in place (Simplify S1,
+  2026-12-11, as Solid's `setStore`).* A root write is written into the
+  store's own root: by its key (ST-4a: `reconcile`, at every depth) or, with
+  none, a shallow diff (each key set to the value written there). A source
+  whose first value is no record and no list (`T | null := null`) is a
+  signal: it holds what it is written as it is. `x.a.b := v` writes in
+  place and notifies `(x.a, b)`; readers of `x` alone are not notified.
+  Several path writes in one imperative run are one change (W-3). So what
+  another place holds of a source — a row, a list, the root — is the same
+  object, and a later write shows there: a row kept elsewhere is shared, by
+  design (a selection follows its row); a whole value kept elsewhere is
+  refused where a write would show it (ST-2d). *Retired:* rounds F–H's
+  holds — a store moved to a fresh one before a root write when its root was
+  held elsewhere (re-check 15's F-C), a kept keyed row left out of a
+  reconcile (r16's F1), a path write copying the first held container on its
+  path (round H), and `KEPT_ROW`. They made a kept value a value whatever
+  the program did, and every one of them was a place the runners could
+  disagree with Solid and with each other: r18's F1b (development ≠
+  production) and F5 (IMMUTABLE_UPDATE_IN_STORE on a restore) were the
+  holds'. `ref/sequences.ts` and `ref/aliasing.ts` hold every runner to
+  plain Solid (the oracle) on generated keeps and writes;
+  `compiler/test/sequences.mjs` the same in Chromium, in both builds.
 
   *One identity across writes — kept (revisited 2026-11-29).* A structured
   source is one object for its life: a path write changes what it holds,
@@ -195,6 +159,43 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
   when Kobalte's Select was given a store row) was Kobalte's own
   untracked read, fixed by kobalte#786: `bench/tasks/kobalte-select` runs
   green on `@kobalte/core` 2.0.0 (spec/archive/known-limits-2026-11-29.md).
+- **ST-2d (A whole value kept where a write shows it — Simplify S1,
+  2026-12-11).** A write that keeps another source's *whole* value — its
+  root, a record reached by fields, or a list wherever it is (`past := p =>
+  [...p, todos]`, `todos := snap`, `todos := past[i]`, `let before = todos`
+  read after a write of `todos`) — puts one object under two names. Where a write of either would show through the
+  other (06 ST-2a: a deeper write of the source; a keyed whole write, at any
+  depth; a write of the target below where it was put; for a root keep, a
+  shallow copy of the root, a write two steps below), the keep is refused,
+  `ALIASED_STATE` (99), and the same write is printed with a copy built
+  from the type (`todos.map((r) => ({ ...r }))`, as deep as the shape
+  goes), which pastes as printed and is accepted. What it reads as kept: the
+  value itself, an item of a list literal, a field of a record literal,
+  either arm of `?:` (not the arm a null test leaves to null), an operand of
+  `??` and `||`; the items a spread or `filter`, `slice`, `toReversed`,
+  `toSorted` keep (a list among them); the fields `{ ...r }` takes; what a
+  `map` callback answers; a `for`'s row is an item of its list. A row (a
+  record reached through a list) is not a whole value: it is shared, by
+  design. A source born of no list or record (`T | null := null`) holds
+  what it is given as it is: its own writes replace that and change nothing
+  it held, and where it is only ever given rows (`sel := xs[i]`, a `for`'s
+  row, no object) its record is a row wherever it is put. A third source
+  that holds a row of the kept value and writes into it counts as a write
+  of that value (`ui.sel := xs[0]` then `ui.sel.n := 5`). The message names
+  a write below the kept value or below where it is put before a keyed
+  whole write, which reaches it only where a row of the same key comes with
+  other values.
+  *Not refused — no object is shared:* an action's argument (AC-1j: a copy
+  at the call); and a keyed source written whole (`items := backup`, or a
+  row of it put back, `todos := todos.map(x => x.id == l.id ? l : x)`) with
+  what a source born of no list or record holds when that one is only ever
+  given fresh values (a copy, a literal, an argument, no object): the
+  keyed write merges those rows into its own by key, at every depth, and a
+  row of a new key is taken as a copy — Solid's store writes on a copy of
+  its own a row it was given from outside, and the interpreter copies it
+  (`ownCopy`, Simplify S1's sequences fuzzer). *Not read:* a value a
+  function or a statement-bodied callback answers, an expression's alias
+  the checker cannot follow (known limits).
 - **ST-2b (Equation results).** A structured equation result is compared per
   path with its previous value (E-6): equal → cut, keep old identity;
   otherwise the root changed. With a key (ST-4) the result is reconciled
@@ -242,75 +243,17 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   is reconciled as a written value is (S-store-kept-row, 2026-11-26: Solid's
   `reconcile` alone remakes a row nothing has read; the runtime keeps it). `pending?`
   and `latest` on an element follow the key.
-  *A row kept elsewhere is not changed where it is (2026-12-03, re-check
-  16's F1).* "Rows with the same key keep their object identity and receive
-  per-key path updates" made a keyed whole write a set of path writes, and a
-  path write reaches every holder (ST-2): the guide's undo on a keyed list
-  (`past := p => [...p, todos]; todos := todos.map(…)`) kept the rows
-  themselves, the write changed them in place, and undo, redo and a saved
-  copy all showed the list as it is now — in both builds and in the
-  interpreter, so every runner agreed (r16 q01, q09, q14, q15, app c01). W-1a
-  is the rule that decides: a write is the only change of a value, and a
-  history is not written. So a record or a list of a keyed source that is
-  *held elsewhere* — it was written into another source (by itself, in a
-  list or a record, or whole: `saved := todos` holds its rows), a local
-  names the whole source (`let before = todos`), or it is below a root so
-  held when the source is next written — and that the write would change (it
-  differs by its paths, E-6) is left as it is: the list takes the written
-  row in its place, a new row whose region is made again, as a list with no
-  key makes it; what held the old row keeps it. A row nothing else holds is
-  changed where it is, as before, and what a keyed source is given back of
-  its own (`todos := todos.filter(…)`, `todos.map(t => t.id == id ? { ...t,
-  done: true } : t)`) stays its own — a row given to an action
-  (`toggle(t)`) too. "Held" is kept once said: a row a history held and has
-  since dropped is still left as it was by the next write that changes it
-  (once: the row the list takes then is held by nothing). *Taken over the
-  alternatives:* a copy made at the keep would undo ST-2's sharing for
-  every path write and copy a list at every keep; a refusal would have
-  refused the guide's own undo. *What it costs:* a row that is both kept
-  and then changed by a whole write loses its region's state (an input's
-  focus, a row's own source) — what every row of a list with no key
-  loses; a path write leaves the holder's row as it was too (since round H,
-  *A path write*, ST-2a), and a history of copies
-  (`todos.map((t) => ({ ...t }))`) holds nothing. The interpreter holds the same marks (`ref/src/runtime.ts`,
-  `keptElsewhere`), the runtimes read them before Solid's `reconcile`
-  (`ref/compile/leaves.ts`, `apart`). A keyed *equation*'s rows are
-  derived, not kept: unchanged. S-alias-3, `ref/aliasing.ts`,
+  *A row kept elsewhere is changed where it is (Simplify S1, 2026-12-11):* a
+  keyed whole write reconciles into the row objects, as Solid's
+  `reconcile` does, so whatever else holds a row follows it — a selection, a
+  detail panel; a list kept whole is refused where that would show (ST-2d).
+  A row of a new key that no store has held (a copy a signal holds) is taken
+  as a copy: Solid's store writes it on a copy of its own, so the holder
+  never sees the keyed source's later writes (ST-2d, *Not refused*).
+  Rounds F–H left such a row out of the reconcile (r16's F1, round G's
+  signal-held source, round H's path write; `KEPT_ROW`, advice): retired
+  with the holds (ST-2a). S-alias-3, `ref/aliasing.ts`, `ref/sequences.ts`,
   `compiler/test/aliasing.mjs`.
-  *A row written into a source whose first value is no record and no list
-  (2026-12-04, round G, re-check 17's F1).* "Written into another source (by
-  itself, in a list or a record …)" was the interpreter's and not the
-  runtimes': a source whose first value is `null` (`source selected: T |
-  null := null`) is held in a signal, and its writes were not read for what
-  they hold, so `selected := todos[0]`, `snap := { row: todos[0] }` and
-  `lastRow := t` kept the row the next whole write changed — every holder
-  followed the edit, and a revert put back nothing (r17 k17, k22). Every
-  runtime's signal-held source now writes through one function
-  (`ref/compile/leaves.ts`, `heldSet`) that marks what it is written, as a
-  store's write does; and the compiler makes a plain signal (no marks) only
-  of a source whose type is a primitive's (`number | null`) or, with no type
-  written, whose first value is no `null` and no `undefined`. *What it
-  turns on:* a source that keeps a row by itself is a copy of the row as it
-  was (W-1a), so a selection, a detail panel or `selected == t` no longer
-  follows the row's next whole write. Where the source is to follow, it
-  keeps the key: `KEPT_ROW`, advice (99), prints `source selectedId:
-  T["id"] | null := null`, `selected = todos.find((r) => r.id ==
-  selectedId) ?? null` and each write's key, where that edit pastes whole;
-  not where the row is read where the list is written again (a last value
-  put back). `ref/aliasing.ts` generates both keeps (175 programs; 8 fail in
-  every compiled runner with the marks taken out).
-  *Round H (2026-12-04, re-check 18's F3, F4).* A path write of the list
-  leaves a kept row as it was too (ST-2a, *A path write*), so `KEPT_ROW`
-  counts a path write of the keyed source as it counts a whole one; a row
-  picked through an equation over it (`for t in shown`, `shown =
-  todos.filter(…)`) is its row, and a write that reads only the kept row's
-  key (`let id = selected.id; todos := todos.map(…)`) puts nothing back — it
-  was taken for a put-back, and r18's c02 detail panel went stale with no
-  advice: a put-back is a whole write of the keyed source whose value comes,
-  in part, from the source that keeps the row. The printed edit keeps the
-  source's own empty value: `| undefined := undefined` and `?? undefined`
-  for a `T | undefined` source (it printed `null`, and the reader's `cur ==
-  undefined` was then false: TS18047, a crash at mount).
   The key applies at any depth, as Solid's: on a record (`x key k = { a: …,
   b: … }`) every list inside it is reconciled by `k` (taken by default,
   2026-11-15).
@@ -741,9 +684,12 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   disagreed, and neither was right: the interpreter kept a replaced list
   but saw a path write inside a record, the compiled code read the store
   itself after the `await` (solidjs/reactivescript#98 found it, d3033417).
-  *Lowering:* the call takes Solid's `snapshot` of each argument that is
-  a store (its value as it is, with its guesses, untracked; later writes
-  do not reach it), and rebuilds a list or a plain record written at the
+  *Lowering:* the call takes a copy of Solid's `snapshot` of each argument
+  that is a store (its value as it is, with its guesses, untracked; the
+  snapshot of a store nothing overrides is its raw object, which a later
+  write changes in place, ST-2a, so it is copied — Simplify S1, the
+  sequences fuzzer: an argument kept in a source and put back went stale;
+  a copy is the row it was made of to `==`, `storeEq`'s `rawOf`), and rebuilds a list or a plain record written at the
   call around the snapshots of the stores in it; anything else is passed
   as it is and keeps its identity — S-region-7 removes a row by identity
   (`calledWith` in rt-web.ts, rt.ts and the oracle; the first runtime is

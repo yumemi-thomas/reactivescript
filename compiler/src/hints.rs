@@ -1,7 +1,7 @@
 //! Round E (re-check 15, 2026-12-02): what the checker's messages print from a program's own text — an `extend` row
 //! merged with the word it lacks (MO-8y), a reader wrapped in its boundary (R-f-5), one action from two (AC-1m), the
 //! awaited form of a callback's write (AC-1n). ref/src/check.ts has each beside its message.
-use crate::ast::{children, Expr, ExprKind, Field, Node, Span};
+use crate::ast::{children, Expr, ExprKind, Node, Span};
 
 /// `{ }` where a block's text is only space (ref's `.replace(/\{\s+\}/g, "{ }")`).
 pub fn collapse_empty_braces(t: &str) -> String {
@@ -284,20 +284,4 @@ pub fn replace_word_all(t: &str, name: &str, with: &str) -> String {
         i += c.len_utf8();
     }
     out
-}
-
-/// W-1a (re-check 15's F-C): whether a local's first value may hold a source's whole value — the source itself (`is_src`:
-/// what a name is bound to; unbound in a scenario's row, `dynamic`), by `peek` or `latest`, an arm of `?:`/`??`/`||`/`&&`,
-/// an item or a field written out. ref/compile/emit.ts `holdsRoot`.
-pub fn holds_root(e: &Expr, is_src: &dyn Fn(&str) -> Option<bool>, dynamic: bool) -> bool {
-    let h = |x: &Expr| holds_root(x, is_src, dynamic);
-    match &e.k {
-        ExprKind::Id(n) => is_src(n).unwrap_or(dynamic),
-        ExprKind::Peek(x) | ExprKind::Latest(x) => h(x),
-        ExprKind::If { t, f, .. } => h(t) || h(f),
-        ExprKind::Bin { op, l, r } => matches!(op.as_str(), "??" | "||" | "&&") && (h(l) || h(r)),
-        ExprKind::Arr(xs) => xs.iter().any(|x| !matches!(x.k, ExprKind::Spread(_)) && h(x)),
-        ExprKind::Rec(fs) => fs.iter().any(|f| matches!(f, Field::Kv { v, .. } if h(v))),
-        _ => false,
-    }
 }

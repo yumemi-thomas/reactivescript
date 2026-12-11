@@ -264,7 +264,7 @@ if (!process.env.PASTED_ONLY) {
   const { inventory, CASES, GUIDE, OPEN, TSCONFIG_TEXT, TSCONFIG_GUIDE } = await import("./pasted-cases.mjs");
   const { APPLY } = appliers({ repo, ws });
   // (the codes a step pastes the spelling of: the case's own, and those its paste leads to, which are the declaration's)
-  const FAMILY = new Set(["IO_IN_REACTIVE", "IO_IN_FN", "EFFECT_WRITES_OWN_SOURCE", "REACTIVE_WRITE_IN_OWNED_SCOPE", "UNBOUND", "IMPORT_ROW_MISMATCH", "ACTION_CALLED_IN_OWNED_SCOPE"]);
+  const FAMILY = new Set(["IO_IN_REACTIVE", "IO_IN_FN", "EFFECT_WRITES_OWN_SOURCE", "REACTIVE_WRITE_IN_OWNED_SCOPE", "UNBOUND", "IMPORT_ROW_MISMATCH", "ACTION_CALLED_IN_OWNED_SCOPE", "ALIASED_STATE"]);
   const covered = new Set();
   for (const c of CASES.filter(c => !process.env.PASTED_ONLY || c.name.includes(process.env.PASTED_ONLY))) {
     const d = path.join(root, "gen", c.name.replace(/\//g, "--")); mkdirSync(d, { recursive: true });

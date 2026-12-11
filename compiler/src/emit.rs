@@ -1682,10 +1682,10 @@ impl<'p> Gen<'p> {
             self.kept.extend(kept_parts(e, name).into_iter().map(|x| x.id()));
         }
         match d {
-            Decl::Source { name, init, question: false, key, ty, .. } => {
+            Decl::Source { name, init, question: false, key, .. } => {
                 let x = self.expr(init, env, &reactive())?;
                 // 11 CP-4b (step 2): a production build names the first value's shape where it is written out
-                let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some(), ty.as_deref()) };
+                let shape = if self.dev.is_some() || self.u.optimistic.contains(name) { None } else { crate::link::source_shape(init, key.is_some()) };
                 let mut args = vec![str(name.clone()), if shape == Some("signalSource") { x } else { rtc("untrack", vec![thunk(x)]) }];
                 // AC-3: a guess over a writable — an optimistic layer derived from it (`true`); `false` before a key
                 if shape.is_none() { args.extend(if self.u.optimistic.contains(name) { Some(E::Bool(true)) } else { key.as_ref().map(|_| E::Bool(false)) }); }
@@ -3106,7 +3106,7 @@ impl<'p> Gen<'p> {
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
                     self.updater_closure(name, s.span.start, e, env);
-                    let x = if crate::hints::holds_root(e, &|n| self.lookup(env, n).map(|b| b.sub.is_none() && matches!(b.kind, Kind::Acc | Kind::Src)), ctx.dynamic) || (self.may_hold(e, env, 0) && crate::holds::read_after_change(&ss[i + 1..], name)) { rtc("hold", vec![self.expr(e, env, &sub)?]) } else { self.expr(e, env, &sub)? }; // W-1a: a local that may hold a source's store holds it (re-check 15's F-C)
+                    let x = self.expr(e, env, &sub)?;
                     out.push(S::Let(mg(name), Some(x)));
                     let mut b = let_val(mg(name));
                     b.answer = self.answer_of(e, env);

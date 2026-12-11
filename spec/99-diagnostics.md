@@ -98,6 +98,7 @@ named.
 | `REF_GIVEN_ACCESSOR` (new, 2026-12-02) | S | 03 RG-6b: Solid's accessor `() => ({ … })` given where a JS row's parameter is `ref` and its type no function's (re-check 14's F3) | S-module-55 |
 | `REF_PART_CALLED` (new, 2026-11-28) | S | 09 MO-10b: a call of a `ref` part of a result read by its parts, or of a name bound to one, which `.rx` reads as the value its accessor answers | S-module-52 |
 | `SNAPSHOT_ARGUMENT`               | S   | E-10  | S-region-6 |
+| `ALIASED_STATE` (new, 2026-12-11) | S   | 06 ST-2d (Simplify S1): a write that keeps another source's whole list or record — its root, a record reached by fields, a list anywhere — where a write of either would show through the other; on the write (the `let`, read after a write), naming a write below the kept value before a keyed whole write, with the same write printed with a copy built from the type, as deep as the shape goes. A row kept is shared, not refused; nor an action's argument (AC-1j, a copy), nor a keyed whole write from a source born of no list or record only ever given fresh values (merged by key) | S-alias-1, S-alias-3 |
 | `SNAPSHOT_INITIALIZER`            | S   | E-4 / DV-6 | S-surface-1 |
 | `SNAPSHOT_KEPT`                   | S   | E-5a  | S-surface-6, S-surface-8 |
 | `IO_IN_REACTIVE`                  | S   | IO-2 / R-io-3; 09 MO-8t (2026-11-25): a method whose row says `fn`, a method with no row whose declared type answers nothing or a promise (a declared value's too), a method of an io import; 02 SC-4b (2026-11-26): a handler the component is given, called in reactive scope; 04 R-io-5 (2026-12-01, 09 MO-15f): a `reads` call where its answer is kept — an equation that may compute again, a view, an effect's inputs (`IO_IN_FN` in a fn) — with why it is not `pure` | S-surface-1, S-module-42, S-view-10, S-module-54 |
@@ -221,8 +222,8 @@ count` with `count` computed from `cart`: read only where `cart` is not
 held). Once per computation, on its line. S-posture-1,
 `guide/diagnostics.md`. The seventh and the eighth (2026-12-02, re-check
 12 and the cold start): `ALIASED_STATE` (02 W-1a; retired 2026-12-04, round
-H: a path write no longer reaches what another source holds, 06 ST-2a, so
-there is nothing to advise — it advised:) — a source's list or
+H, and back 2026-12-11 as an error, 06 ST-2d, in the table above — as advice
+it said:) — a source's list or
 record, or a path of one, written by itself into a list or a record
 another source is written (`history := [...history, items]`, or answered by an updater, `history := h => [...h,
 items]`, re-check 15; written whole, `saved := items`, its items are kept and only a write below one of them is
@@ -245,21 +246,11 @@ before its `await` (a held write is pending: measured in both builds),
 where a write is placed by nothing the checker reads (a plain handler's, a
 closure's), or for an exported source. `compiler/test/callbacks.mjs`.)
 
-The tenth (2026-12-04, round G, re-check 17's F1): `KEPT_ROW` (02 W-1a, 06
-ST-4a) — a source written a row of a keyed source by itself (`selected :=
-t`), where the keyed source is written whole somewhere: the row it keeps is
-the row as it was, so a selection no longer follows an edit. With the edit
-that keeps the key (`source selectedId: T["id"] | null := null`, `selected =
-todos.find((r) => r.id == selectedId) ?? null`, `selectedId := t.id`),
-printed only where it pastes whole (a typed source whose first value is
-`null`, every write a row of that keyed source or `null`); not advised where
-the row is read where the list is written again (a last value put back).
-`compiler/test/aliasing.mjs`. Round H (re-check 18): a path write of the
-keyed source counts as a whole one does (the row it keeps is left as it
-was by either); a row picked through an equation over it counts; a write
-that reads only the kept row's key is no put-back (a put-back is a whole
-write whose value comes in part from the keeping source); and the edit
-keeps the source's own empty value (`?? undefined` for `T | undefined`).
+The tenth (2026-12-04, round G, re-check 17's F1): `KEPT_ROW` (06 ST-4a) —
+retired 2026-12-11 (Simplify S1): a row kept elsewhere is shared, as in
+Solid, so a selection follows its row and there is nothing to advise. It
+advised a source written a row of a keyed source by itself (`selected :=
+t`) to keep the key instead, where the runtimes left a kept row as it was.
 
 Round H's messages (re-check 18's C2, each pasted round after round in
 `compiler/test/told.mjs`, the `h-` cases): `CONTEXT_NOT_FOUND` of a context

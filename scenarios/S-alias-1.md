@@ -1,15 +1,13 @@
-# S-alias-1 — a source's list or record kept in another source is its value, not the list
+# S-alias-1 — a source's list or record kept in another source is kept by a copy
 
-Rules exercised: W-1a, ST-2a. A write is the only change of a value (W-1a): a list kept in a history is the list as it
-was when it was kept, and a later write of the list — whole, functional or at a path — leaves the history as it was.
-Re-check 15 (F-C) found the compiled code kept Solid's store of the list itself in the history, so the next write of
-the list changed every entry, and an undo put back nothing (the guide's undo, in both builds). Present since the first
-compiled form (bisected to c85e3c6f, 2026-10-27). A source is one store for its life, and a root write changes that
-store in place; now a store whose root is held elsewhere — in what another source is written, in a local (instant 3,
-the rollback of instant 9), in an action's argument — moves to a fresh store before its next root write, so what held
-the old root keeps it. A path write changes no object another place holds either (revised 2026-12-04, round H,
-re-check 18's F1: it did, and the history that keeps `pos` saw `pos.x := …` at instant 7, `1` and then `1,1`, with
-ALIASED_STATE advising a copy): `pos` takes a new record in its place, and the history keeps the one it was given. Instant 10 is DV-33: Solid's root write handed another store took that store's object as it was made.
+Rules exercised: W-1a, ST-2, ST-2d. A source's list or record is one object for its life, and every write changes it
+in place (ST-2, as a Solid store): a list kept in another source as it is would be the same object under two names, and
+the next write of either would change both. Re-check 15 (F-C) found the guide's undo doing that (a history that kept
+`items` itself showed every entry as the list is now). The language refuses such a keep where a write would show it
+(ALIASED_STATE, ST-2d, the rejected variants below) and prints the same write with a copy; the frames below are the
+program written with the copies it prints. A list restored from a history (instant 6: `items := past[0]`) is a root
+write, which copies the root (ST-2) — the history's list keeps its items. Instant 10 reads DV-33's case: a root write
+handed another source's list takes what that list holds now.
 
 ## Program
 
@@ -29,30 +27,64 @@ export default component App() {
 | instant | action | frame | effect |
 | ------- | ------ | ----- | ------ |
 | 0 | mount | `1 ; ; 0 ;` | — |
-| 1 | handler `past := p => [...p, items]; items := [...items, 2]` | `1,2 ; 1 ; 0 ;` | — |
-| 2 | handler `past := [...past, items]; items := [...items, 3]` | `1,2,3 ; 1 / 1,2 ; 0 ;` | — |
-| 3 | handler `let prev = items; items := [...items, 4]; past := [...past, prev]` | `1,2,3,4 ; 1 / 1,2 / 1,2,3 ; 0 ;` | — |
+| 1 | handler `past := p => [...p, [...items]]; items := [...items, 2]` | `1,2 ; 1 ; 0 ;` | — |
+| 2 | handler `past := [...past, [...items]]; items := [...items, 3]` | `1,2,3 ; 1 / 1,2 ; 0 ;` | — |
+| 3 | handler `let prev = [...items]; items := [...items, 4]; past := [...past, prev]` | `1,2,3,4 ; 1 / 1,2 / 1,2,3 ; 0 ;` | — |
 | 4 | handler `let prev = past[past.length - 1]; past := p => p.slice(0, -1); items := prev` | `1,2,3 ; 1 / 1,2 ; 0 ;` | — |
 | 5 | handler `items[0] := 9` | `9,2,3 ; 1 / 1,2 ; 0 ;` | — |
 | 6 | handler `items := past[0]; items[0] := 7` | `7 ; 1 / 1,2 ; 0 ;` | — |
-| 7 | handler `trail := t => [...t, pos]; pos.x := pos.x + 1` | `7 ; 1 / 1,2 ; 1 ; 0` | — |
-| 8 | handler `trail := t => [...t, pos]; pos := { x: 5 }` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
-| 9 | handler `let before = items; items := [...items, 8]; items := before` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
+| 7 | handler `trail := t => [...t, { ...pos }]; pos.x := pos.x + 1` | `7 ; 1 / 1,2 ; 1 ; 0` | — |
+| 8 | handler `trail := t => [...t, { ...pos }]; pos := { x: 5 }` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
+| 9 | handler `let before = [...items]; items := [...items, 8]; items := before` | `7 ; 1 / 1,2 ; 5 ; 0,1` | — |
 | 10 | handler `items := past[1]` | `1,2 ; 1 / 1,2 ; 5 ; 0,1` | — |
 
-## Divergences (DV-34)
+## Rejected variants
 
-- solid "Frames" instant 1: `1,2 ; 1,2 ; 0 ;`
-- solid "Frames" instant 2: `1,2,3 ; 1,2,3 / 1,2,3 ; 0 ;`
-- solid "Frames" instant 3: `1,2,3,4 ; 1,2,3,4 / 1,2,3,4 / 1,2,3,4 ; 0 ;`
-- solid "Frames" instant 4: `1,2,3,4 ; 1,2,3,4 / 1,2,3,4 ; 0 ;`
-- solid "Frames" instant 5: `9,2,3,4 ; 9,2,3,4 / 9,2,3,4 ; 0 ;`
-- solid "Frames" instant 6: `7,2,3,4 ; 7,2,3,4 / 7,2,3,4 ; 0 ;`
-- solid "Frames" instant 7: `7,2,3,4 ; 7,2,3,4 / 7,2,3,4 ; 1 ; 1`
-- solid "Frames" instant 8: `7,2,3,4 ; 7,2,3,4 / 7,2,3,4 ; 5 ; 5,5`
-- solid "Frames" instant 9: `7,2,3,4,8 ; 7,2,3,4,8 / 7,2,3,4,8 ; 5 ; 5,5`
-- solid "Frames" instant 10: `7,2,3,4,8 ; 7,2,3,4,8 / 7,2,3,4,8 ; 5 ; 5,5`
+```rx
+-- reject: ALIASED_STATE
+export default component App() {
+  source items: number[] := [1]
+  source past: number[][] := []
+  action save() {
+    past := p => [...p, items]
+    items := [...items, 2]
+  }
+  <button onClick={save}>save</button>
+  <p>{items.join(",")} ; {past.length}</p>
+}
+```
 
-The hand-written Solid program keeps one store per source for its life and writes a root write into it: what a
-history kept is that store, and changes with it (DV-34). Not a Solid bug: a store is one object by design. The language's
-runtime moves a source whose root is held before its next root write (ref/compile/leaves.ts, `held`).
+`past := p => [...p, items]` keeps `items` itself, and `items := [...items, 2]` changes that list in place: the history
+would show the list as it is now. The message prints `p => [...p, [...items]]`.
+
+```rx
+-- reject: ALIASED_STATE
+type P = { x: number }
+export default component App() {
+  source pos: P := { x: 0 }
+  source trail: P[] := []
+  action step() {
+    trail := t => [...t, pos]
+    pos.x := pos.x + 1
+  }
+  <button onClick={step}>step</button>
+  <p>{trail.length}</p>
+}
+```
+
+```rx
+-- reject: ALIASED_STATE
+export default component App() {
+  source items: number[] := [1]
+  action tryOut() {
+    let before = items
+    items := [...items, 8]
+    items := before
+  }
+  <button onClick={tryOut}>try</button>
+  <p>{items.join(",")}</p>
+}
+```
+
+`before` names `items` itself, so after `items := [...items, 8]` it is the new list: the message prints
+`let before = [...items]`.

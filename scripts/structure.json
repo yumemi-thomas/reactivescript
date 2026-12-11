@@ -26,6 +26,7 @@
     }
   },
   "sizes": {
+    "aliased.rs": 946,
     "app.rs": 324,
     "arrows.rs": 190,
     "ast.rs": 986,
@@ -36,12 +37,10 @@
     "dts.rs": 389,
     "emit.rs": 3713,
     "extends.rs": 93,
-    "hints.rs": 303,
-    "holds.rs": 33,
+    "hints.rs": 287,
     "infer.rs": 1229,
     "js.rs": 210,
     "json.rs": 830,
-    "keptrow.rs": 126,
     "keys.rs": 90,
     "late.rs": 465,
     "lex.rs": 147,

@@ -3437,47 +3437,34 @@ A host declaration (`host.d.rx`, MO-14) is asked for too, though no module impor
 it imports from JavaScript are rows `rx-verify --record host.d.rx` records, against the scene its probe gives.
 
 
-### KEPT_ROW
+### ALIASED_STATE
 
-Advice, not an error. A source is written a row of a keyed source by itself (`selected := t`), and the keyed source is
-written somewhere — whole (`todos := todos.map(…)`) or along a path (`todos[i].text := …`): the row it keeps is the row
-as it was when it was written (spec/02 W-1a, 06 ST-2a, ST-4a) — a row that write changes is a new row — so a selection,
-a detail panel or `selected == t` no longer follows the edit. A row picked from an equation over the list (`for t in
-shown`, `shown = todos.filter(…)`) is the list's row. Where the source is to follow the row, keep its key and find the row: the advice prints the
-two declarations in place of the source's, and each write's key in place of the write (`selectedId := t.id`,
-`selectedId := null`; for a `T | undefined` source, `undefined`). Advised only where that edit pastes whole: the source
-is declared with a type and `null` (or `undefined`), and every write of it is a row of that one keyed source or that
-literal. Where the row is kept on purpose
-— a last value to put back, read where the list is written again — nothing is advised.
+A source's list or record is one object for its life, written in place, as a Solid store (spec/06 ST-2). A write that
+keeps another source's whole list or record — an undo history (`past := p => [...p, todos]`), a snapshot (`saved :=
+todos`), a restore (`todos := past[i]`), a `let` read after the list is written — puts that object under two names,
+and a later write of either changes both: the history shows the list as it is now. Where a write would show it, the
+keep is refused, and the message names that write and prints the same keep with a copy built from the type
+(`todos.map((r) => ({ ...r }))`) to paste. A row kept by itself (`selected := todos[i]`) is the list's row, shared on
+purpose: it follows an edit. A row kept to put back later is copied by hand (`{ ...t }`). Not refused, because nothing
+is shared: an action's argument (a copy at the call, spec/06 AC-1j), and a keyed list written from a copy a
+`T[] | null := null` source holds (`items := backup` after `backup := items.map((r) => ({ ...r }))`: the keyed write
+merges the copy's rows into its own).
 
-```rx advice
-type T = { id: number; text: string; done: boolean }
+```rx before
+type T = { id: number; done: boolean }
 export default component App() {
-  source todos: T[] key id := [{ id: 1, text: "a", done: false }]
-  source selected: T | null := null
-  <div>
-    {for t in todos {
-      <button onClick={() => { selected := t }}>{t.text}</button>
-      <button onClick={() => { todos := todos.map(x => x.id == t.id ? { ...x, done: !x.done } : x) }}>toggle</button>
-    }}
-    <p>{selected == null ? "none" : selected.text + (selected.done ? " done" : "")}</p>
-  </div>
+  source todos: T[] := [{ id: 1, done: false }]
+  source past: T[][] := []
+  <button onClick={() => { past := p => [...p, todos]; todos[0].done := true }}>{past.length}</button>
 }
 ```
 
 ```rx after
-type T = { id: number; text: string; done: boolean }
+type T = { id: number; done: boolean }
 export default component App() {
-  source todos: T[] key id := [{ id: 1, text: "a", done: false }]
-  source selectedId: T["id"] | null := null
-  selected = todos.find((r) => r.id == selectedId) ?? null
-  <div>
-    {for t in todos {
-      <button onClick={() => { selectedId := t.id }}>{t.text}</button>
-      <button onClick={() => { todos := todos.map(x => x.id == t.id ? { ...x, done: !x.done } : x) }}>toggle</button>
-    }}
-    <p>{selected == null ? "none" : selected.text + (selected.done ? " done" : "")}</p>
-  </div>
+  source todos: T[] := [{ id: 1, done: false }]
+  source past: T[][] := []
+  <button onClick={() => { past := p => [...p, todos.map((r) => ({ ...r }))]; todos[0].done := true }}>{past.length}</button>
 }
 ```
 
