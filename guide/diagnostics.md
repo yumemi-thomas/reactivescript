@@ -608,49 +608,12 @@ export default component App() {
 ```
 
 
-### AWAIT_THEN_CALL
-
-The run that started last writes — among the runs that are numbered (AC-1l): an action's, and a handler's that is one
-because it writes and awaits. A closure that awaits and writes nothing itself is no action, so its runs are numbered by
-nothing; what it calls after its `await` that writes — an action, a prop's or a context's function — lands in the order
-the runs end, and when two are out at once (a second keystroke before the first answers) the older answer can stay.
-Calling an action: make the closure's steps an action (the message prints them), whose runs are numbered. Calling a
-function it was given: the waiting is the state's — call the function before any `await` with what is to be asked for,
-and where what it writes is declared, make it the action that awaits and writes (AC-1l).
-
-```rx before
--- module: ./api.d.rx
-export fn search(q: string): Promise<string>
--- main
-import { search } from "./api"
-export default component App() {
-  source shown := ""
-  action put(v: string) { shown := v }
-  <input onInput={(e) => { try { let r = await search(e.target.value); put(r) } catch (err) { } }} />
-  <p>{shown}</p>
-}
-```
-
-```rx after
--- module: ./api.d.rx
-export fn search(q: string): Promise<string>
--- main
-import { search } from "./api"
-export default component App() {
-  source shown := ""
-  action put(v: string) { shown := v }
-  action handle(e) { try { let r = await search(e.target.value); put(r) } catch (err) { } }
-  <input onInput={(e) => handle(e)} />
-  <p>{shown}</p>
-}
-```
-
 ### LATE_CALLBACK_WRITE
 
 A closure a handler or an action gives to what calls it later — a promise's `.then`, `.catch` or `.finally`, a JS
 function's parameter (or option field) declared `handler` — writes a source when the call comes back, in the order the
-calls come back. The handler that made it awaits nothing, so it is no action (AC-1b), and no run orders the write: of
-two clicks, the older answer can show (AC-1n). Await it in the handler instead, where the run that started last writes
+calls come back. The callback runs outside the handler's run, so of two clicks the older answer can show (AC-1n).
+Await it in the handler, where the run that started last writes
 (AC-1l) — the message prints the statement to write, from the program's own text. A library callback is awaited as a
 promise whose `res` is the callback (`new Promise((res) => after(…, res))`, with `Promise` from
 `@reactivescript/std/platform`); where the library calls it many times (a listener), write it functionally, `x := _ =>

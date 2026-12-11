@@ -3677,3 +3677,25 @@ final census compares 1,909 programs and has zero new refusals. The four
 former rejection examples in S-action-10 are covered by accepted frame tests
 and browser probes. The active spec removes the old async rules' dated
 rationale, which is preserved in [the archive](spec/archive/async-rules-2026-12-11.md).
+
+Across the 275 review probes, 35 previously accepted programs now need a
+copy, and one already rejected probe also reports an alias. Eleven
+`KEPT_ROW` advisories disappeared. Seven async probes became accepted and
+end on the same newer answer in both Chromium builds. Two earlier attempted
+pastes lose the retired error and still report duplicate declarations.
+Four recorded r14 query verdicts differed in declaration lookup during
+baseline capture. Rechecking those four on `bde3666d` gives the same
+diagnostics as S1.
+
+The final tree's long sequence run checked 1,200 cases and pasted 1,416
+copies. In that draw, raw pinned Solid exhibited DV-33 or DV-35 in 61
+cases. The corrected oracle, interpreter and both compiled runners in both
+builds agreed on every case.
+
+The full CI run also tests the latest npm Solid release in the runtime's
+published peer range. Solid 2.0.5 produces the same six hydration and hot
+reload failures on the baseline and on S1. The pinned Solid runtime and SSR
+runs pass. The source-map corpus grew by 30 module/target/build cases in the
+maps lane. The new counts include the extra identifiers in both carts and
+the added scenario frames, with the same count of missing and wrong line
+mappings as the baseline in both lanes.
