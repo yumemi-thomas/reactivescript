@@ -34,20 +34,25 @@ the nearest boundary even inside a JS `try`, so a plain `try` would not
 catch it. A catch over an equation's `await` reads an inner memo (the
 flight) through such a boundary.
 
-A compiled module (S-core-1's `App`; `__rt.reg` lines, the harness's, left out — spec/11 CP-4c). The view is
+A compiled module (S-core-1's `App`; `reg` lines, the harness's, left out — spec/11 CP-4c). The view is
 JSX, which Solid's compiler then lowers:
 
 ```js
-const [v$count, w$count] = __rt.source("count", __rt.untrack(() => 0));
-const [v$show, w$show] = __rt.source("show", __rt.untrack(() => true));
-const v$double = __rt.memo("double", (__prev) => (v$count() * 2), undefined);
-const p$double = __rt.pre(v$double);
-const v$label = __rt.memo("label", (__prev) => ("prev " + __rt.preOr(p$double(), () => 0)), undefined);
-__rt.effect(1, () => [v$double()], ($p) => __rt.untrack(() => {
-  return __B.log(__rt.snapshot(v$double));
+import { effect as rt$effect, memo as rt$memo, pre as rt$pre, preOr as rt$preOr, show as rt$show, snapshot as rt$snapshot, source as rt$source, untrack as rt$untrack } from "@reactivescript/runtime";
+// …inside `export default function main(__app)`:
+const [v$count, w$count] = rt$source("count", rt$untrack(() => 0));
+const [v$show, w$show] = rt$source("show", rt$untrack(() => true));
+const v$double = rt$memo("double", (__prev) => (v$count() * 2), undefined);
+const p$double = rt$pre(v$double);
+const v$label = rt$memo("label", (__prev) => ("prev " + rt$preOr(p$double(), () => 0)), undefined);
+rt$effect(__app, 1, () => [v$double()], ($p) => rt$untrack(() => {
+  return __B.log(rt$snapshot(v$double));
 }));   // SC-2: the apply reads σ, untracked
-return <><p>{__rt.show((v$show() ? v$double() : "-"))}{" "}{__rt.show(v$label())}</p></>;
+return <><p>{rt$show((v$show() ? v$double() : "-"))}{" "}{rt$show(v$label())}</p></>;
 ```
+
+(11 CP-4b, 2026-12-02: each helper is imported by name, and the app is handed to `main` and to a dependency's factory;
+`link.ts` prints both from the generator's `__rt.name(…)`, the crate through `rt()`/`rtc()`.)
 
 Every `await` of reactive scope is lowered (07 §3): an equation's result is
 its memo's flight; any other — inside an operand, in a reader, an attribute,

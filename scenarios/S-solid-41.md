@@ -9,7 +9,7 @@ export default component App() {
   deferred slow = await fetch("s:" + period)
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    <div><h1>Period {period}</h1> <p>fast {fast} {pending? fast}</p> <p>slow {slow} {pending? slow}</p></div>
+    <div><h1>Period {period}</h1> <p>fast {fast} {str(pending? fast)}</p> <p>slow {slow} {str(pending? slow)}</p></div>
   }
 }
 ```
@@ -37,7 +37,7 @@ export default component App() {
   slow = await fetch("s:" + period)
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    <div><h1>Period {period}</h1> <p>fast {fast} {pending? fast}</p> <p>slow {slow} {pending? slow}</p></div>
+    <div><h1>Period {period}</h1> <p>fast {fast} {str(pending? fast)}</p> <p>slow {slow} {str(pending? slow)}</p></div>
   }
 }
 ```

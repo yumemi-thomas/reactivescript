@@ -46,7 +46,7 @@ fn read(path: &str) -> Option<String> {
 pub unsafe extern "C" fn rx_call(ptr: *mut u8, len: usize) -> *mut u8 {
     let req: Value = serde_json::from_slice(std::slice::from_raw_parts(ptr, len)).unwrap_or(Value::Null);
     rx_free(ptr, len);
-    let out = crate::serve::request(req["method"].as_str().unwrap_or_default(), &req["params"], &read).to_string();
+    let out = crate::serve::request(req["method"].as_str().unwrap_or_default(), &req["params"], &read);
     let p = rx_alloc(out.len() + 4);
     std::ptr::copy_nonoverlapping((out.len() as u32).to_le_bytes().as_ptr(), p, 4);
     std::ptr::copy_nonoverlapping(out.as_ptr(), p.add(4), out.len());

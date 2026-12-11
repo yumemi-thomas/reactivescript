@@ -1,0 +1,6 @@
+//@ for @solid-primitives/mouse ^4.0.0
+// @solid-primitives/mouse: the one word its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the position is a primitive made once, where the component is made (`instantiates`: the task's mistake,
+// one made in a click handler, is refused by it — bench/needed.txt).
+extend fn createMousePosition instantiates

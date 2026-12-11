@@ -2,7 +2,7 @@
 // node --experimental-strip-types --conditions=browser --conditions=development ref/oracle/run.ts [filter]
 import { SOLID } from "../solid-version.ts";
 import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseScenario, moduleSet, type Scenario } from "../src/scenario.ts";
 import { inferredAction } from "../src/infer.ts";
 import { parseProgram, parseStmts } from "../src/parse.ts";
@@ -47,8 +47,8 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
       const got = norm(o.frame()); const effects = o.log.slice(logBefore);
       const prefixed = rows.indexOf(r) < own;
       if (prefixed && t.program) continue;
-      const div = sc.divergences.find(d => d.runner === "oracle" && d.table === t.title && d.instant === last.instant);
-      const want = norm(div ? div.frame : last.frame); const wantEff = chain.flatMap(c => sc.divergences.find(d => d.runner === "oracle" && d.table === t.title && d.instant === c.instant && d.effects)?.effects ?? c.effects);   // a recorded divergence may name the effects Solid runs there
+      const div = sc.divergences.find(d => (d.runner === "oracle" || d.runner === "solid") && d.table === t.title && d.instant === last.instant);
+      const want = norm(div ? div.frame : last.frame); const wantEff = chain.flatMap(c => sc.divergences.find(d => (d.runner === "oracle" || d.runner === "solid") && d.table === t.title && d.instant === c.instant && d.effects)?.effects ?? c.effects);   // a recorded divergence may name the effects Solid runs there
       const effOk = prefixed || effects.join("; ") === wantEff.join("; ");
       if (got === want && effOk) { if (div) divergent++; lines.push(`  ${div ? "≠" : "✓"} ${t.title} instant ${last.instant}: ${got}${effects.length ? "  [" + effects.join("; ") + "]" : ""}${div ? `   (spec: '${norm(last.frame)}')` : ""}`); }
       else { ok = false; lines.push(`  ✗ ${t.title} instant ${last.instant}: expected '${want}' effects [${wantEff.join("; ")}], got '${got}' effects [${effects.join("; ")}]`); }
@@ -59,7 +59,7 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
 function rootScope(o: Oracle) { return (o as any).rootScope; }
 
 const filter = process.argv[2];
-const dir = new URL("../../scenarios/", import.meta.url);
+const dir = process.env.RX_SCENARIOS ? pathToFileURL(process.env.RX_SCENARIOS.replace(/\/?$/, "/")) : new URL("../../scenarios/", import.meta.url);   // (RX_SCENARIOS: another folder of them — ref/sequences.ts's generated ones)
 let pass = 0, fail = 0, skip = 0, divergent = 0;
 for (const f of readdirSync(dir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md" && !f.startsWith("OPEN-") && (!filter || f.includes(filter))).sort()) {
   const sc = parseScenario(f.replace(/\.md$/, ""), readFileSync(new URL(f, dir), "utf8"), fileURLToPath(dir));

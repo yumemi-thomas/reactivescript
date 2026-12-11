@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    build_id();
     if env::var_os("CARGO_FEATURE_NODE").is_none() {
+        // nothing more to set up. (Cargo runs this, and compiles the crate, again only after one of the files `build_id`
+        // names is written: not after any file of this folder — the binding's index.js, a test's .out)
         return;
     }
     let target = env::var("TARGET").unwrap_or_default();
@@ -18,6 +21,52 @@ fn main() {
         setup_wasi_emnapi_v1(&target);
     } else {
         napi_build::setup();
+    }
+}
+
+/// What this build of the crate was made from, for whoever holds two builds of it and must know they are one (the
+/// language server answers through the Node-API build in process only where it is its WebAssembly build's twin:
+/// tooling/rx-language-server/src/rxc.js): `RX_BUILD_HASH`, 128 bits over every file under `src/` (its path and its
+/// bytes, in the paths' order), `Cargo.toml` and `Cargo.lock` — the sources and the versions of what they are compiled
+/// with. Not the target, the profile or the features: those change how an answer is computed, not the answer. FNV-1a,
+/// written out: the same number from any toolchain.
+fn build_id() {
+    let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    walk(&root.join("src"), &mut files);
+    files.sort();
+    files.push(root.join("Cargo.toml"));
+    files.push(root.join("Cargo.lock"));
+    let (mut a, mut b) = (0xcbf2_9ce4_8422_2325u64, 0x6c62_272e_07bb_0142u64);
+    let mut feed = |bytes: &[u8]| {
+        for &x in bytes {
+            a = (a ^ x as u64).wrapping_mul(0x0000_0100_0000_01b3);
+            b = (b ^ x as u64).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(5);
+        }
+    };
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap_or(f).to_string_lossy().replace('\\', "/");
+        let bytes = std::fs::read(f).unwrap_or_default();
+        feed(name.as_bytes());
+        feed(&[0]);
+        feed(&(bytes.len() as u64).to_le_bytes());
+        feed(&bytes);
+    }
+    println!("cargo:rustc-env=RX_BUILD_HASH={a:016x}{b:016x}");
+    for f in ["build.rs", "src", "Cargo.toml", "Cargo.lock"] {
+        println!("cargo:rerun-if-changed={f}");
+    }
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
     }
 }
 

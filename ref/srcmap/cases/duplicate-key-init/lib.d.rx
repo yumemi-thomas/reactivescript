@@ -1,0 +1,6 @@
+export pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]
+export fn reverseIt(list: any[]): void
+export component Run(props: { go: handler () => void })
+export pure fn boom(why: string): string
+export pure fn dupRows(): { id: number; text: string }[]
+export component Later(props: { go: handler () => void })

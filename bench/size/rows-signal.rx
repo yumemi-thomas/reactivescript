@@ -1,0 +1,18 @@
+type Row = { id: number; label: string }
+fn rowAt(start: number, k: number, bangs: number): Row => ({ id: start + k, label: "row " + (start + k) + (k % 10 == 0 ? " !".repeat(bangs) : "") })
+fn rowsOf(start: number, n: number, bangs: number, swapped: boolean): Row[] => Array.from({ length: n }, (_, k) => rowAt(start, swapped && n > 998 ? (k == 1 ? 998 : k == 998 ? 1 : k) : k, bangs))
+export default component App() {
+  source start := 1
+  source next := 1
+  source n := 0
+  source bangs := 0
+  source swapped := false
+  rows = rowsOf(start, n, bangs, swapped)
+  <div>
+    <button id="create" onClick={() => { start := next; next := next + 1000; n := 1000; bangs := 0; swapped := false }}>create</button>
+    <button id="update" onClick={() => { bangs := bangs + 1 }}>update</button>
+    <button id="swap" onClick={() => { swapped := !swapped }}>swap</button>
+    <button id="clear" onClick={() => { n := 0 }}>clear</button>
+    <table><tbody>{for r in rows { <tr><td>{r.id}</td><td>{r.label}</td></tr> }}</tbody></table>
+  </div>
+}

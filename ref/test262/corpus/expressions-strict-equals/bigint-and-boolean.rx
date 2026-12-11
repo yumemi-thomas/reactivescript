@@ -1,0 +1,6 @@
+// test262 test/language/expressions/strict-equals/bigint-and-boolean.js @ 4e4505c343d6 — outcome b: `==`/`!=` compare as `===`/`!==` and `===`/`!==` are accepted as them (07 §3, E-6): Node's value of the text with `===`/`!==`
+export default component App() {
+  v = false === -1n
+  w = str(v)
+  <p>{w}</p>
+}

@@ -1,0 +1,1 @@
+{ "about": "the importer imports a module that imports a module that does not parse", "roots": [{ "file": "lib.rx", "line": 3, "code": "PARSE" }], "importers": { "main.rx": [1], "mid.rx": [1, 2] } }

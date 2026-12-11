@@ -1,0 +1,6 @@
+// test262 test/language/expressions/conditional/S11.12_A2.1_T1.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = true ? false : true
+  w = str(v)
+  <p>{w}</p>
+}

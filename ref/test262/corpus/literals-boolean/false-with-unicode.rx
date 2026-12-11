@@ -1,0 +1,6 @@
+// test262 test/language/literals/boolean/false-with-unicode.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = f\u{61}lse
+  w = str(v)
+  <p>{w}</p>
+}

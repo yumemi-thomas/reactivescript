@@ -1,0 +1,12 @@
+//@ for @ui-sdk/solid ^0.1.0-beta.13
+// UI SDK's Toggle, read over the declaration drafted from its types (09 MO-8y): every other export is as the draft
+// has it.
+// Its row is kept whole, as `rx-declare @ui-sdk/solid/toggle` drafts it with two changes by hand, because one of them
+// is a type: `children` is the function of the toggle's state the app gives it (the library takes an element or such
+// a function: a row says one of the two, and the record may narrow a prop, MO-8o), and an `extend` row adds words to
+// the draft's row — it writes no type. The other is a word: `onPressedChange` is called later (`handler`). The three
+// types are the ones the row names.
+export component Toggle(props: ToggleOptions & Omit<import("@ui-sdk/solid").PartProps<"button", ToggleState>, "value" | "defaultValue" | "type" | "onChange" | "onSelect"> & { onPressedChange?: handler (pressed: boolean, details: import("@ui-sdk/core").ChangeDetails<TogglePressedChangeReason>) => void; children?: (state: ToggleState) => View; render?: (props: Record<string, any>, state: { pressed: boolean; disabled: boolean; }) => View })
+export type ToggleOptions = import("@ui-sdk/solid/toggle").ToggleOptions
+export type TogglePressedChangeReason = import("@ui-sdk/solid/toggle").TogglePressedChangeReason
+export type ToggleState = import("@ui-sdk/solid/toggle").ToggleState

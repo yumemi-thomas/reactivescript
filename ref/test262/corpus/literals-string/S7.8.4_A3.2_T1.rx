@@ -1,0 +1,6 @@
+// test262 test/language/literals/string/S7.8.4_A3.2_T1.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = "\\\"
+  w = str(v)
+  <p>{w}</p>
+}

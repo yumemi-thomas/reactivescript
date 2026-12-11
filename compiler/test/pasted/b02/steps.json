@@ -1,0 +1,1 @@
+[{"drag":".card-c1","to":".col-done"},{"drag":".card-c3","to":".card-c2"},{"drag":".card-c2","to":".card-c4"},{"drag":".card-c4","to":".card-c1"},{"drag":".card-c3","to":".col-doing"}]

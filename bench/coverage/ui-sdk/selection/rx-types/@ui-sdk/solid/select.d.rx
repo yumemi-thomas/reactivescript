@@ -1,0 +1,4 @@
+//@ for @ui-sdk/solid ^0.1.0-beta.13
+// @ui-sdk/solid/select: the words its types cannot show, over the declaration drafted from them (09 MO-8y). Every type is the package's own,
+// and every export this file does not name is as the draft has it.
+extend component Select(props: { onValueChange: handler })

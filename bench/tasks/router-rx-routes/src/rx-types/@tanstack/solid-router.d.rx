@@ -1,0 +1,11 @@
+//@ for @tanstack/solid-router ^2.0.0-rc.10
+// @tanstack/solid-router 2.0 (rc): the words its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: its link, its hooks and its outlet read the router's context (the app's router.tsx provides it) — what a
+// route file's own options give its page (the route's `loader`, its `validateSearch`) among them.
+export context router
+extend component Link uses(router)
+extend fn useParams uses(router)
+extend component Outlet uses(router)
+extend fn useLoaderData uses(router)
+extend fn useSearch uses(router)

@@ -1,0 +1,6 @@
+// test262 test/language/expressions/property-accessors/S11.2.1_A4_T1.js @ 4e4505c343d6 — outcome c: .rx removes ThisExpression (07 §3)
+export default component App() {
+  v = typeof (this.NaN)
+  w = str(v)
+  <p>{w}</p>
+}

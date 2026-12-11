@@ -2,9 +2,9 @@
 // Checks and compiles a .rx app for the browser into ref/compile/.out/web/<name>/ (index.html and one bundled app.js):
 // views through Solid's compiler, rt-web.ts, and Solid's DOM build. Serve that directory and open it.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+import { runtimeAt } from "./runtime-at.mjs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
 import { loadModules } from "../src/modules.ts";
 import { checkModules } from "../src/check.ts";
 import { compileModules } from "./emit.ts";
@@ -20,7 +20,7 @@ if (diags.length) { for (const d of diags) console.error(`${d.file ?? file}:${d.
 const out = fileURLToPath(new URL(`./.out/web/${name}/`, import.meta.url)); mkdirSync(out, { recursive: true });
 const compiled = compileModules(set);
 const src = out + "src/"; mkdirSync(src, { recursive: true });
-for (const [n, js] of lowerViews(compiled.files, "dom")) writeFileSync(src + n, js);   // Solid's compiler lowers the views (compile/jsx.ts)
+for (const [n, js] of lowerViews(compiled.files, "dom")) writeFileSync(src + n, runtimeAt(js, "dom"));   // Solid's compiler lowers the views (compile/jsx.ts)
 copyFileSync(api, src + "api.mjs");
 writeFileSync(src + "entry.mjs", `import { createApp } from ${JSON.stringify(fileURLToPath(new URL("./rt-web.ts", import.meta.url)))};
 import main from "./${compiled.entry}";
@@ -30,7 +30,8 @@ app.mount(main(app));
 window.__app = app;
 `);
 // one bundle: the program, rt-web.ts and Solid's DOM build (from the next branch, ../SOLID_NEXT)
-buildSync({ entryPoints: [src + "entry.mjs"], bundle: true, outfile: out + "app.js", format: "esm", platform: "browser", conditions: ["browser", "development"], tsconfigRaw: "{}", logLevel: "warning" });
+const { bundle } = await import(new URL("../../scripts/lib/bundle.mjs", import.meta.url).href);
+await bundle(fileURLToPath(new URL("..", import.meta.url)), { entry: src + "entry.mjs", dir: src, file: out + "app.js", conditions: ["browser", "development"] });
 writeFileSync(out + "index.html", `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>${name}.rx</title>
 <style>body{font:15px system-ui,sans-serif;margin:24px;max-width:640px} .done{text-decoration:line-through;color:#888} .dim{opacity:.5} .selected{font-weight:bold} button{margin:2px}</style>

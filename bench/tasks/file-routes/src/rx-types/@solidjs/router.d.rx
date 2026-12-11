@@ -1,0 +1,8 @@
+//@ for @solidjs/router ^2.0.1
+// @solidjs/router 2.0: the word its draft does not show, over the draft (09 MO-8y) — the route file's hook reads the
+// router's context where it is called (the draft declares it, `export context router`, the package's `RouterContext`,
+// with no default; src/router.d.rx takes it from there for the router's component, which provides it). A hook above the
+// router is then refused (CONTEXT_NOT_FOUND), and the host's declaration is derived with what the pages use (09 MO-14).
+// (Until 2026-12-02 the word was a shared declaration's, @rx-types/solidjs__router; round D2 removed the library shared
+// declarations, and the app says it here.)
+extend fn useParams uses(router)

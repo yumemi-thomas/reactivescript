@@ -32,7 +32,7 @@ source orderError: string := ""
 
 action placeOrder() {
   if (count === 0) return
-  let items = cart                                               // SC-2: a snapshot of the lines being ordered
+  let items = cart.map((r) => ({ ...r }))                        // SC-2, ST-2d: a copy of the lines being ordered
   guess cart := []                                          // AC-3: the cart empties now, display-ahead
   affects cart                                                   // AC-5: `pending? cart` while the order is in flight
   orderError := ""

@@ -1,0 +1,7 @@
+// test262 test/language/expressions/template-literal/evaluation-order.js @ 4e4505c343d6 — outcome c: .rx removes UpdateExpression (07 §3)
+export default component App() {
+  source i := 0
+  v = `a${ i++ }b${ i++ }c${ i++ }d`
+  w = str(v)
+  <p>{w}</p>
+}

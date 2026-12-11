@@ -1,0 +1,13 @@
+import { bump } from "./slow.js"
+export default component App() {
+  source likes := 0
+  action like() {
+    let next = likes + 1
+    guess likes := next
+    try {
+      let n = await bump(next)
+      likes := n
+    } catch (e) { likes := -1 }
+  }
+  <div><button id="like" onClick={() => { like() }}>like</button><p>{likes}</p></div>
+}

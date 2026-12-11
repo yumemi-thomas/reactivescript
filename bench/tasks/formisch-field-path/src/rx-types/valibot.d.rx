@@ -1,0 +1,10 @@
+// valibot's schema builders: `pure` — each makes a value from what it is given — over the declaration drafted from
+// its types (09 MO-8y): every type is the package's own, and every export this file does not name is as the draft has
+// it.
+// The word is the app's own claim: rx-declare's reading of the code does not prove it (bench/audit.txt says what
+// stands in the way of each), and valibot.probe.mjs is what rx-verify calls each with.
+extend pure fn object
+extend pure fn string
+extend pure fn pipe
+extend pure fn email
+extend pure fn minLength

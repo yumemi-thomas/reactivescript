@@ -1,0 +1,20 @@
+// The app's data layer, as an app keeps it: each read wrapped in the router's cache where it is declared (12 SF-1d),
+// exported, and imported by the pages; a write is a plain server fn. What `query` answers is itself in every importer:
+// `getPeople.key` and `getPerson.keyFor(id)` are what `revalidate` is given.
+import pure { query } from "@solidjs/router"
+import { dbPeople, dbPerson, dbPromote } from "./db.js"
+
+export getPeople = query(server fn () {
+  let r = await dbPeople()
+  return r
+}, "people")
+
+export getPerson = query(server fn (id: string) {
+  let p = await dbPerson(id)
+  return p
+}, "person")
+
+export server fn promote(id: string) {
+  let rank = await dbPromote(id)
+  return rank
+}

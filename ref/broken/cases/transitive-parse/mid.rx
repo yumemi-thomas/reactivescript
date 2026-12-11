@@ -1,0 +1,5 @@
+export { label, bump, fmt } from "./lib.rx"
+import { Thing as Inner } from "./lib.rx"
+export component Thing(p: { n: number }) {
+  <Inner n={p.n} />
+}

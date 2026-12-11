@@ -1,0 +1,6 @@
+import { total } from "./slow.js"
+export default component App() {
+  source xs := [1, 2, 3]
+  sum = total(xs)
+  <div><button id="add" onClick={() => { xs := [...xs, xs.length + 1] }}>add</button><p>{sum}</p></div>
+}

@@ -1,0 +1,12 @@
+type Row = { id: number; label: string }
+export default component App() {
+  source rows: Row[] := []
+  source next := 1
+  <div>
+    <button id="create" onClick={() => { rows := Array.from({ length: 1000 }, (_, k) => ({ id: next + k, label: "row " + (next + k) })); next := next + 1000 }}>create</button>
+    <button id="update" onClick={() => { rows := rs => rs.map((r, k) => k % 10 == 0 ? { id: r.id, label: r.label + " !" } : r) }}>update</button>
+    <button id="swap" onClick={() => { rows := rs => rs.length > 998 ? rs.map((r, k) => k == 1 ? rs[998] : k == 998 ? rs[1] : r) : rs }}>swap</button>
+    <button id="clear" onClick={() => { rows := [] }}>clear</button>
+    <table><tbody>{for r in rows { <tr><td>{r.id}</td><td>{r.label}</td></tr> }}</tbody></table>
+  </div>
+}

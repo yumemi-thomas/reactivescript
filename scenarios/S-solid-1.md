@@ -9,7 +9,7 @@ export default component App() {
   comments = await fetch("c:" + id)
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    <div><h1>{product.name}</h1> {loading fallback { <p>spinner</p> } { <ul>{comments}</ul> }} <i>{pending? id}</i></div>
+    <div><h1>{product.name}</h1> {loading fallback { <p>spinner</p> } { <ul>{comments}</ul> }} <i>{str(pending? id)}</i></div>
   }
 }
 ```

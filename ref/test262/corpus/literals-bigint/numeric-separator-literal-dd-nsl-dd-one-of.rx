@@ -1,0 +1,6 @@
+// test262 test/language/literals/bigint/numeric-separators/numeric-separator-literal-dd-nsl-dd-one-of.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = 1_1n
+  w = str(v)
+  <p>{w}</p>
+}
