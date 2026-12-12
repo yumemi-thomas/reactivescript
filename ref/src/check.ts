@@ -166,6 +166,10 @@ type Sym = {
   noProps?: string;                    // RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
   fnDecl?: Extract<Decl, { k: "fn" }>; declEnv?: Env;   // a fn's declaration and the scope it names from (SF-3: what it reaches)   // a context (RG-7): its identity, whether it carries a source, and its declared rows (null: inferred from its provisions)
 };
+function parameter(params: Param[] | undefined, i: number) {
+  const last = params?.at(-1);
+  return params?.[i] ?? (last?.rest ? last : undefined);
+}
 const reactiveKinds = new Set<SymKind>(["source", "eq", "props"]);
 
 class Env {
@@ -1269,7 +1273,7 @@ class Checker {
         if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e;
           const line = this.line;
           if (f.foreign === undefined) this.later.push(() => { this.line = line; this.checkCallee(call, env, false, !!ctx.inFn); });
-          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); for (const k of f.needs ?? []) this.uses.push({ region: env.region, name: k, line: this.line, display: `${d.e.f.name}()` });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); for (const k of f.needs ?? []) this.uses.push({ region: env.region, name: k, line: this.line, display: `${d.e.f.name}()` });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const param = parameter(f.params, i); const value = param && !param.ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); return;
       }
       case "provide": {
@@ -1594,8 +1598,8 @@ class Checker {
     return kids(e, env, tp);
   }
   private snapshotArgs(call: Extract<Expr, { k: "call" }>, f: Sym, env: Env) {
-    f.params!.forEach((p, i) => {
-      const a = call.args[i]; if (!a || p.ref) return;
+    call.args.forEach((a, i) => {
+      const p = parameter(f.params, i); if (!p || p.ref) return;
       const reads = new Set<string>(); readsOutsidePeek(a, reads);
       const rooted = new Set<string>(); rootedReads(a, rooted);   // RFC 14: the instance passed whole is exempt; a field read through it is not
       // a method called on it keeps it stable only when the primitive's declaration names it, `methods(addChildren)`: what
@@ -2041,7 +2045,7 @@ class Checker {
     // operations may only be known after the rest of the module is checked.
     const helper = f.k === "id" ? env.lookup(f.name) : undefined;
     if (helper?.kind === "fn" && !helper.instantiating && helper.foreign === undefined) args.forEach((a, i) => {
-      const param = helper.params?.[i];
+      const param = parameter(helper.params, i);
       if (!param) return;
       const s = a.k === "id" ? env.lookup(a.name) : undefined;
       const source = s?.param && s.paramOf && !this.fnStack.length ? { comp: s.paramOf, field: s.name }
@@ -2357,7 +2361,7 @@ class Checker {
         }
         if (s.paramOf) {
           const i = s.paramOf.params?.findIndex(p => p.name === e.name) ?? -1;
-          if (i >= 0) return { args: [[arrows.length, i, []]] };
+          if (i >= 0) return { args: [[arrows.length, s.paramOf.params![i].rest ? { rest: i } : i, []]] };
         }
         busy.add(s);
         let v: V.Value = s.value ?? {};
@@ -2776,7 +2780,7 @@ class Checker {
         const method = x.f.k === "member" ? x.f.p : x.f.k === "index" ? litKey(x.f.i) : undefined;
         walk(x.f, true);
         x.args.forEach((a, i) => {
-          const uses = ops.filter(p => p[0] === f?.params?.[i]?.name);
+          const uses = ops.filter(p => p[0] === parameter(f?.params, i)?.name);
           const array = (x.f.k === "member" || x.f.k === "index") && x.f.o.k === "arr";
           const immediate = (array && i === 0 && !!method && DRAFT_CALLBACKS.has(method)) || (uses.length > 0 && uses.every(p => p[1] === "()"));
           walk(a, immediate);

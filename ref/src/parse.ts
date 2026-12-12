@@ -620,12 +620,14 @@ function parseDecl(c: Cursor): Decl {
     const params: Param[] = [];
     while (!c.startsWith(")")) {
       const ref = c.keyword("ref"); c.ws();
+      const rest = c.eat("..."); c.ws();
       const pname = c.ident() ?? c.fail("param"); c.ws(false);
       const optional = c.eat("?");
-      if (!optional && params.at(-1)?.optional) c.fail("an optional parameter after an optional parameter");
+      if (rest && (ref || optional)) c.fail("a non-optional value rest parameter");
+      if (!rest && !optional && params.at(-1)?.optional) c.fail("an optional parameter after an optional parameter");
       const type = optType(c);
-      params.push({ name: pname, ref, ...(optional && { optional }), type });
-      c.ws(); if (!c.eat(",")) break; c.ws();
+      params.push({ name: pname, ref, ...(rest && { rest }), ...(optional && { optional }), type });
+      c.ws(); if (rest || !c.eat(",")) break; c.ws();
     }
     c.expect(")"); const ret = optType(c, true); c.ws();
     if (c.eat("=>")) { c.ws(); return { k: "fn", name, tparams, params, decls: [], tail: parseExpr(c), line, ret }; }

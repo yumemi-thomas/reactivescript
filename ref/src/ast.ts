@@ -45,7 +45,7 @@ export type Stmt = (
   | { k: "throw"; e: Expr }
 ) & { line?: number };                                             // the line the statement starts on, for diagnostics
 
-export type Param = { name: string; ref: boolean; optional?: boolean; type?: string };   // E-9; types are TS's, kept as text (07 §2)
+export type Param = { name: string; ref: boolean; rest?: boolean; optional?: boolean; type?: string };   // E-9; types are TS's, kept as text (07 §2)
 export type Decl =
   | { k: "source"; name: string; init: Expr; line: number; question?: boolean; type?: string; exported?: boolean; key?: string }   // question: `source x = e` (ST-5)
   | { k: "eq"; name: string; e: Expr; line: number; deferred?: boolean; key?: string; type?: string; exported?: boolean }   // deferred: declared lag (V-16, D-40); key: ST-4

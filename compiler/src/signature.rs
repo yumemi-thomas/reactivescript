@@ -235,7 +235,7 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
             with_rows(format!("export {}", name), rows(&rr, fails))
         }
         ExportSig::Fn { tparams, params, instantiating, rows: r, fails, rejects, .. } => {
-            let ps: Vec<String> = params.iter().map(|p| format!("{}{}{}{}", if p.r#ref { "ref " } else { "" }, p.name, if p.optional { "?" } else { "" }, p.ty.as_ref().map(|t| format!(": {}", t)).unwrap_or_default())).collect();
+            let ps: Vec<String> = params.iter().map(|p| format!("{}{}{}{}", if p.r#ref { "ref " } else if p.rest { "..." } else { "" }, p.name, if p.optional { "?" } else { "" }, p.ty.as_ref().map(|t| format!(": {}", t)).unwrap_or_default())).collect();
             format!(
                 "{}{}{}",
                 with_rows(format!("export pure fn {}{}({})", name, tparams.as_deref().unwrap_or(""), ps.join(", ")), rows(r, fails)),
@@ -642,7 +642,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
             continue;
         }
         if let Some(m) = T_FN.captures(&s) {
-            let params = split(&m[3], ',')
+            let params: Vec<_> = split(&m[3], ',')
                 .into_iter()
                 .map(|p0| {
                     let r = REF_PARAM.is_match(&p0);
@@ -652,9 +652,14 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
                         Some((n, t)) => (n, Some(crate::parse::js_trim(t).to_string())),
                     };
                     let name = crate::parse::js_trim(name);
-                    SigParam { name: name.strip_suffix('?').unwrap_or(name).to_string(), optional: name.ends_with('?'), r#ref: r, ty }
+                    let rest = name.starts_with("...");
+                    let name = crate::parse::js_trim(name.strip_prefix("...").unwrap_or(name));
+                    SigParam { name: name.strip_suffix('?').unwrap_or(name).to_string(), rest, optional: name.ends_with('?'), r#ref: r, ty }
                 })
                 .collect();
+            if params.iter().enumerate().any(|(i, p)| p.rest && (p.r#ref || p.optional || i + 1 != params.len())) {
+                return Err(fail("a final value rest parameter"));
+            }
             let r = row_words(m.get(4).map(|x| x.as_str()).unwrap_or(""));
             if !r.rest.is_empty() {
                 return Err(fail("a fn's rows"));

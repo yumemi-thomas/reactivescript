@@ -49,7 +49,8 @@ enum Kind {
 }
 #[derive(Clone)]
 struct FnRef {
-    params: Vec<(String, bool)>,
+    refs: Vec<bool>,
+    rest: bool,
     decl: Option<*const Decl>,
     /// MO-10h: the parameters that take a Solid signal of the value passed
     sigs: Vec<bool>,
@@ -537,7 +538,7 @@ impl<'p> Gen<'p> {
                 // a value fn (SF-3: it reads nothing reactive)
                 Decl::Fn { name, params, decls: ds, .. } if !params.iter().any(|p| p.r#ref) && ds.is_empty() => {
                     let mut b = bind(Kind::Fn, mg(name));
-                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(x as *const Decl), sigs: vec![] });
+                    b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(x as *const Decl), sigs: vec![] });
                     self.set(env, name, b);
                 }
                 _ => {}
@@ -731,7 +732,7 @@ impl<'p> Gen<'p> {
                         let x = declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).and_then(|ds| ds.iter().find(|y| y.name() == n.name));
                         if let Some(JsDecl::Fn { params, refs, shape, instantiates: true, sigs, drafts, part_drafts, .. }) = x {
                             let mut b = bind(Kind::Jfn, mg(&n.alias));
-                            b.f = Some(FnRef { params: params.iter().enumerate().map(|(i, p)| (p.clone(), refs.get(i).copied().unwrap_or(false))).collect(), decl: None, sigs: sigs.clone() });
+                            b.f = Some(FnRef { refs: (0..params.len()).map(|i| refs.get(i).copied().unwrap_or(false)).collect(), rest: false, decl: None, sigs: sigs.clone() });
                             b.shape = Some(shape.clone());
                             b.drafts = drafts.clone();
                             b.part_drafts = part_drafts.clone();
@@ -760,7 +761,7 @@ impl<'p> Gen<'p> {
                 }
                 Decl::Fn { name, params, decls: ds, .. } => {
                     let mut b = bind(if params.iter().any(|p| p.r#ref) || !ds.is_empty() { Kind::Ifn } else { Kind::Fn }, mg(name));
-                    b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d as *const Decl), sigs: vec![] });
+                    b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(d as *const Decl), sigs: vec![] });
                     self.set(env, name, b);
                 }
                 Decl::Component { name, .. } => self.set(env, name, bind(Kind::Comp, cm(name))),
@@ -1039,7 +1040,7 @@ impl<'p> Gen<'p> {
                 return match sig {
                     ExportSig::Fn { params, instantiating, .. } => {
                         let mut b = bind(if *instantiating || params.iter().any(|p| p.r#ref) { Kind::Ifn } else { Kind::Fn }, js);
-                        b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: None, sigs: vec![] });
+                        b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: None, sigs: vec![] });
                         b
                     }
                     ExportSig::Comp { sig } => {
@@ -1060,7 +1061,7 @@ impl<'p> Gen<'p> {
         match d {
             Decl::Fn { params, decls, .. } => {
                 let mut b = bind(if params.iter().any(|p| p.r#ref) || !decls.is_empty() { Kind::Ifn } else { Kind::Fn }, js);
-                b.f = Some(FnRef { params: params.iter().map(|p| (p.name.clone(), p.r#ref)).collect(), decl: Some(d as *const Decl), sigs: vec![] });
+                b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(d as *const Decl), sigs: vec![] });
                 b
             }
             Decl::Component { .. } => bind(Kind::Comp, cm(alias)),
@@ -1404,7 +1405,7 @@ impl<'p> Gen<'p> {
         for p in params {
             self.set(inner, &p.name, bind(if p.r#ref { Kind::Acc } else { Kind::Val }, mg(&p.name)));
         }
-        let ps: Vec<P> = params.iter().map(|p| P::Id(mg(&p.name))).collect();
+        let ps: Vec<P> = params.iter().map(|p| if p.rest { P::Rest(mg(&p.name)) } else { P::Id(mg(&p.name)) }).collect();
         if !params.iter().any(|p| p.r#ref) && decls.is_empty() {
             let x = self.expr(tail, inner, &Ctx { tail: true, ..reactive() })?;
             return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body: vec![S::Return(Some(x))], is_async: false, generator: false }));
@@ -1452,7 +1453,7 @@ impl<'p> Gen<'p> {
             ExprKind::Call { f, args, .. } => {
                 let ExprKind::Id(fname) = &f.k else { return Ok(None) };
                 let Some(fb) = self.lookup(env, fname).filter(|x| x.kind == Kind::Jfn) else { return Ok(None) };
-                let refs: Vec<bool> = fb.f.as_ref().unwrap().params.iter().map(|p| p.1).collect();
+                let refs: Vec<bool> = fb.f.as_ref().unwrap().refs.clone();
                 let sigs: Vec<bool> = fb.f.as_ref().unwrap().sigs.clone();
                 let mut out = vec![];
                 for (i, a) in args.iter().enumerate() {
@@ -1527,7 +1528,9 @@ impl<'p> Gen<'p> {
         let ExprKind::Id(fname) = &f.k else { unreachable!() };
         let b = self.lookup(env, fname).unwrap();
         let mut out = vec![];
-        for (i, (_, r#ref)) in b.f.as_ref().unwrap().params.iter().enumerate() {
+        let fun = b.f.as_ref().unwrap();
+        let fixed = fun.refs.len() - usize::from(fun.rest);
+        for (i, r#ref) in fun.refs[..fixed].iter().enumerate() {
             let Some(a) = args.get(i) else {
                 // E-9: even an omitted ref is an equation in the callee.
                 out.push(if *r#ref { thunk(undef()) } else { undef() });
@@ -1542,6 +1545,11 @@ impl<'p> Gen<'p> {
                 }
                 out.push(rtc("memo", vec![E::Null, thunk(self.expr(a, env, &reactive())?)]));
             } else {
+                out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
+            }
+        }
+        if fun.rest {
+            for a in args.iter().skip(fixed) {
                 out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
             }
         }

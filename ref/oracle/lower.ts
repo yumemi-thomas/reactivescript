@@ -464,7 +464,8 @@ export class Oracle {
     const s2 = new Scope(this.fnHome(call, scope));                   // names from the declaration; arguments from the call
     f.params.forEach((p, i) => {
       const arg = call.args[i];
-      if (p.ref) { const b = arg?.k === "id" ? scope.lookup(arg.name) : undefined; if (b && (b.k === "sig" || b.k === "memo" || b.k === "store")) s2.vars.set(p.name, b); else s2.vars.set(p.name, { k: "memo", get: createMemo(() => arg ? this.ev(arg, scope) : undefined) }); }
+      if (p.rest) s2.vars.set(p.name, { k: "const", value: untrack(() => call.args.slice(i).map(a => this.ev(a, scope))) });
+      else if (p.ref) { const b = arg?.k === "id" ? scope.lookup(arg.name) : undefined; if (b && (b.k === "sig" || b.k === "memo" || b.k === "store")) s2.vars.set(p.name, b); else s2.vars.set(p.name, { k: "memo", get: createMemo(() => arg ? this.ev(arg, scope) : undefined) }); }
       else s2.vars.set(p.name, { k: "const", value: arg ? untrack(() => this.ev(arg, scope)) : undefined });
     });
     this.declare(f.decls, s2);
@@ -497,7 +498,7 @@ export class Oracle {
             if (!this.imperative) return b.get();
             try { return b.get(); } catch (e) { if (e instanceof NotReadyError) return PENDING_MARK; throw e; }   // H-10: an apply block or handler reads σ; R-f-7: a snapshot of an error throws it
           }
-          case "fn": { const f = b.decl, home = b.home; return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, args[i])); return this.ev(f.tail, home, en); }; }
+          case "fn": { const f = b.decl, home = b.home; return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, p.rest ? args.slice(i) : args[i])); return this.ev(f.tail, home, en); }; }
           case "action": return b.run;
           case "comp": throw new Error("component applied outside a view");
         }

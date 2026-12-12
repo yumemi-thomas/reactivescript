@@ -202,7 +202,7 @@ class Proj {
     }
     for (const d of ds) {
       if (d.k === "fn") {
-        const ps = d.params.map(p => `${p.name}${p.optional ? "?" : ""}${ann(p.type)}`).join(", ");
+        const ps = d.params.map(p => `${p.rest ? "..." : ""}${p.name}${p.optional ? "?" : ""}${ann(p.type)}`).join(", ");
         const result = () => {
           const tail = this.expr(d.tail, false);
           return (d.decls.length || d.params.some(p => p.ref)) && factoryFields(d.tail) ? `__.instance(${tail})` : tail;

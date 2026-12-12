@@ -60,7 +60,7 @@ function line(file: string, name: string, x: ExportSig): string {
   switch (x.kind) {
     case "source": { const r = rows(x.rows, x.fails); return `export source ${name}${r ? `: ${r}` : ""} ${x.question ? "=" : ":="} …`; }
     case "eq": { const r = rows(x.io ? ["io", ...x.rows] : x.rows, x.fails); return `export ${name}${r ? `: ${r}` : ""}`; }
-    case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}${x.tparams ?? ""}(${x.params.map(p => (p.ref ? "ref " : "") + p.name + (p.optional ? "?" : "") + (p.type ? `: ${p.type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}`; }
+    case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}${x.tparams ?? ""}(${x.params.map(p => (p.ref ? "ref " : p.rest ? "..." : "") + p.name + (p.optional ? "?" : "") + (p.type ? `: ${p.type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}`; }
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
     case "action": return `export action ${name}` + (x.params ? `(${x.params.join(", ")})` : "");
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
@@ -233,7 +233,15 @@ export function parseSignature(src: string, file: string, links = new Map<string
     if ((m = /^source\s+([A-Za-z_$][\w$]*)\s*(?::(?!=)\s*(.*?))?\s*(:?=)\s*…$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("a source's rows"); exports.set(m[1], { kind: "source", value, question: m[3] === "=", rows: r.rows, fails: r.fails }); return; }
     if ((m = /^server\s+(pure\s+)?fn\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$/.exec(s))) { exports.set(m[2], { kind: "server", io: !m[1], params: m[3].split(",").map(x => x.trim()).filter(Boolean), rejects: classesOf(m[4] ?? "") }); return; }
     if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$/s.exec(s))) {
-      const params = split(m[3], ",").map(p0 => { const ref = /^ref\s/.test(p0); const p = ref ? p0.slice(4).trim() : p0; const c = p.indexOf(":"); const name = (c < 0 ? p : p.slice(0, c)).trim(); return { name: name.replace(/\?$/, ""), ref, ...(name.endsWith("?") && { optional: true }), ...(c < 0 ? {} : { type: p.slice(c + 1).trim() }) }; });
+      const params = split(m[3], ",").map((p0, i, all) => {
+        const ref = /^ref\s/.test(p0);
+        const p = ref ? p0.slice(4).trim() : p0;
+        const rest = p.startsWith("...");
+        const c = p.indexOf(":");
+        const name = (c < 0 ? p : p.slice(0, c)).slice(rest ? 3 : 0).trim();
+        if (rest && (ref || name.endsWith("?") || i + 1 !== all.length)) fail("a final value rest parameter");
+        return { name: name.replace(/\?$/, ""), ref, ...(rest && { rest: true }), ...(name.endsWith("?") && { optional: true }), ...(c < 0 ? {} : { type: p.slice(c + 1).trim() }) };
+      });
       const r = rowWords(m[4] ?? ""); if (r.rest) fail("a fn's rows");
       exports.set(m[1], { kind: "fn", tparams: m[2], borrows: borrows ?? [], params, instantiating: !!m[6], rows: r.rows, fails: r.fails, rejects: classesOf(m[5] ?? ""), value }); return;
     }

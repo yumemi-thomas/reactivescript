@@ -9,6 +9,15 @@ pub enum Effect {
     Io,
 }
 
+/// A rest parameter denotes the tail of the actual argument list. Its
+/// elements keep independent effects when selected by index in a helper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Argument {
+    One(usize),
+    Tail { rest: usize },
+}
+
 /// How the enclosing body consumes a callback's answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -37,7 +46,7 @@ pub struct Value {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub instantiates: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub args: Vec<(usize, usize, Vec<String>)>, // enclosing call depth, argument index, path
+    pub args: Vec<(usize, Argument, Vec<String>)>, // enclosing call depth, argument index, path
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub promise: Vec<String>, // rejection classes when this value is a promise
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -228,11 +237,21 @@ impl Value {
                 self.args.push((if d > depth { d - 1 } else { d }, i, path));
                 continue;
             }
-            if let Some(arg) = args.get(i) {
-                let mut v = arg.project(&path);
-                v.shift(depth, 0);
-                self.join(v);
-            }
+            let mut v = match i {
+                Argument::One(index) => {
+                    let Some(arg) = args.get(index) else { continue };
+                    arg.project(&path)
+                }
+                Argument::Tail { rest } => {
+                    let mut list = Self::default();
+                    for (k, arg) in args.iter().skip(rest).enumerate() {
+                        if !arg.empty() { list.fields.push((k.to_string(), arg.clone())); }
+                    }
+                    list.project(&path)
+                }
+            };
+            v.shift(depth, 0);
+            self.join(v);
         }
         self
     }

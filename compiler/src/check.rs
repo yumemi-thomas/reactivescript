@@ -7,7 +7,7 @@
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
 
 use crate::ast::*;
-use crate::value::{Effect, Mode, Value};
+use crate::value::{Argument, Effect, Mode, Value};
 use crate::content::{misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE};
 use crate::infer::{inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
@@ -402,6 +402,10 @@ struct Sym<'a> {
     /// RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
     no_props: Option<String>,
 }
+fn parameter(params: &[SigParam], i: usize) -> Option<&SigParam> {
+    params.get(i).or_else(|| params.last().filter(|p| p.rest))
+}
+
 impl<'a> Sym<'a> {
     fn new(kind: SymKind, name: &str, region: RId, line: i64) -> Self {
         Sym {
@@ -2314,7 +2318,7 @@ impl<'a> Checker<'a> {
             }
             let mut server_expr = None;
             match d {
-                Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect()),
+                Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), rest: false, optional: false, r#ref: false, ty: None }).collect()),
                 Decl::Source { question, key, .. } => {
                     sym.question = *question;
                     sym.row_key = key.clone(); // ST-4d: what its rows are keyed by
@@ -2404,7 +2408,7 @@ impl<'a> Checker<'a> {
                     if let Some(sf) = unwrap_server(e) {
                         sym.kind = SymKind::Server;
                         if let ExprKind::ServerFn { params, .. } = &sf.k {
-                            sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect());
+                            sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), rest: false, optional: false, r#ref: false, ty: None }).collect());
                         }
                         server_expr = Some(sf as *const Expr);
                     }
@@ -2602,7 +2606,7 @@ impl<'a> Checker<'a> {
                 ExportSig::Server { io, params, rejects } => {
                     let mut s = Sym::new(SymKind::Server, alias, region, line);
                     s.io = *io;
-                    s.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect());
+                    s.params = Some(params.iter().map(|n| SigParam { name: n.clone(), rest: false, optional: false, r#ref: false, ty: None }).collect());
                     s.rejects = Some(set(rejects));
                     s.server_rejects = Some(ServerRejects::Fixed(set(rejects)));
                     s
@@ -2786,7 +2790,7 @@ impl<'a> Checker<'a> {
                             self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
-                        s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), optional: false, r#ref: refs.get(i).copied().unwrap_or(false), ty: None }).collect());
+                        s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), rest: false, optional: false, r#ref: refs.get(i).copied().unwrap_or(false), ty: None }).collect());
                         s.instantiating = true;
                         s.foreign = Some(shape.clone());
                         s.rows = Some(RowsT::Fixed(IndexSet::new()));
@@ -3476,7 +3480,7 @@ impl<'a> Checker<'a> {
                                 self.comp(kind, env, Some(name.clone()), None, |c| {
                                     c.model.call(Some(fs), "fn");
                                     for (i, a) in args.iter().enumerate() {
-                                        let value = params.get(i).is_some_and(|p| !p.r#ref);
+                                        let value = parameter(&params, i).is_some_and(|p| !p.r#ref);
                                         if value {
                                             c.model.snap += 1;
                                         }
@@ -4172,8 +4176,8 @@ impl<'a> Checker<'a> {
         let ExprKind::Call { args, .. } = &call.k else { return };
         let params = self.syms[f].params.clone().unwrap_or_default();
         let fname = self.syms[f].name.clone();
-        for (i, p) in params.iter().enumerate() {
-            let Some(a) = args.get(i) else { continue };
+        for (i, a) in args.iter().enumerate() {
+            let Some(p) = parameter(&params, i) else { continue };
             if p.r#ref {
                 continue;
             }
@@ -5165,7 +5169,8 @@ impl<'a> Checker<'a> {
                 let s = &self.syms[id];
                 s.kind == SymKind::Fn && !s.instantiating && s.foreign.is_none()
             }) {
-                for (a, param) in args.iter().zip(self.syms[helper].params.iter().flatten()) {
+                for (i, a) in args.iter().enumerate() {
+                    let Some(param) = self.syms[helper].params.as_ref().and_then(|ps| parameter(ps, i)) else { continue };
                     let source = match &a.k {
                         ExprKind::Id(n) => self.lookup(env, n).and_then(|id| {
                             let s = &self.syms[id];
@@ -5550,14 +5555,15 @@ impl<'a> Checker<'a> {
                     if let Some(d) = arrows.iter().position(|a| std::ptr::eq(*a, f)) {
                         if let ExprKind::Fn { params, .. } = &arrows[d].k {
                             if let Some(i) = params.iter().position(|p| p == n) {
-                                out.args.push((d, i, vec![]));
+                                out.args.push((d, Argument::One(i), vec![]));
                                 return out;
                             }
                         }
                     }
                 }
-                if let Some(i) = s.param_of.and_then(|f| self.syms[f].params.as_ref()).and_then(|ps| ps.iter().position(|p| p.name == *n)) {
-                    out.args.push((arrows.len(), i, vec![]));
+                if let Some((i, p)) = s.param_of.and_then(|f| self.syms[f].params.as_ref()).and_then(|ps| ps.iter().enumerate().find(|(_, p)| p.name == *n)) {
+                    let arg = if p.rest { Argument::Tail { rest: i } } else { Argument::One(i) };
+                    out.args.push((arrows.len(), arg, vec![]));
                     return out;
                 }
                 if !busy.busy.insert(id) { return out; }
@@ -6525,7 +6531,7 @@ impl<'a> Checker<'a> {
                 let collection = method_callee(f).is_some_and(|(o, k)| matches!(o.k, ExprKind::Arr(_)) && DRAFT_CALLBACKS.contains(&k.as_str()));
                 self.stored_walk(Node::E(f), env, seen, true, out);
                 for (i, a) in args.iter().enumerate() {
-                    let immediate = (collection && i == 0) || helper.and_then(|id| self.syms[id].params.as_ref()?.get(i)).is_some_and(|param| {
+                    let immediate = (collection && i == 0) || helper.and_then(|id| parameter(self.syms[id].params.as_ref()?, i)).is_some_and(|param| {
                         let mut uses = ops.iter().filter(|p| p[0] == param.name).peekable();
                         uses.peek().is_some() && uses.all(|p| p[1] == "()")
                     });

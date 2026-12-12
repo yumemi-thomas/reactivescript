@@ -14,7 +14,7 @@ export type Value = {
   owned?: true;
   renders?: true;
   instantiates?: true;
-  args?: [number, number, string[]][];  // enclosing call depth, argument index, selected path
+  args?: [number, number | { rest: number }, string[]][];  // depth, argument position or tail, selected path
   promise?: string[]; // rejection classes when this value is a promise
   runs?: Run[];
   answers?: Answer[];
@@ -109,8 +109,18 @@ function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { l
     if (!empty(nested)) out = join(out, { result: nested });
   }
   for (const [d, i, path] of refs ?? []) {
-    if (d === depth) out = join(out, shift(project(args[i] ?? {}, path), depth));
-    else out = join(out, { args: [[d > depth ? d - 1 : d, i, path]] });
+    if (d !== depth) {
+      out = join(out, { args: [[d > depth ? d - 1 : d, i, path]] });
+      continue;
+    }
+    // Keep each rest element distinct, including across returned closures.
+    let arg: Value;
+    if (typeof i === "number") arg = args[i] ?? {};
+    else {
+      const fields = args.slice(i.rest).map((v, k): [string, Value] => [String(k), v]).filter(([, v]) => !empty(v));
+      arg = fields.length ? { fields } : {};
+    }
+    out = join(out, shift(project(arg, path), depth));
   }
   return out;
 }
@@ -186,12 +196,14 @@ export function legacy(actions: string[][]): Value {
 
 export function decode(raw: unknown, fail: (s: string) => never, depth = 0): Value {
   if (depth > 64 || !raw || typeof raw !== "object" || Array.isArray(raw)) return fail("value signature");
+  const index = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  const argument = (x: unknown) => index(x) || (!!x && typeof x === "object" && "rest" in x && Object.keys(x).length === 1 && index(x.rest));
   const strings = (x: unknown) => Array.isArray(x) && x.every(k => typeof k === "string");
   for (const [key, x] of Object.entries(raw)) {
     if (key === "effect" && (x === "action" || x === "io")) continue;
     if (["owned", "renders", "pending", "instantiates"].includes(key) && x === true) continue;
     if (["fails", "rejects", "promise"].includes(key) && strings(x)) continue;
-    if (key === "args" && Array.isArray(x) && x.every(a => Array.isArray(a) && a.length === 3 && a.slice(0, 2).every(n => Number.isSafeInteger(n) && n >= 0) && strings(a[2]))) continue;
+    if (key === "args" && Array.isArray(x) && x.every(a => Array.isArray(a) && a.length === 3 && index(a[0]) && argument(a[1]) && strings(a[2]))) continue;
     if ((key === "runs" || key === "answers") && Array.isArray(x)) {
       for (const call of x) {
         if (!Array.isArray(call) || !Array.isArray(call[1])) fail("callback signature");

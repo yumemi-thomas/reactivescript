@@ -2747,16 +2747,19 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         while !c.starts_with(")") {
             let r = c.keyword("ref");
             c.ws(true);
+            let rest = c.eat("...");
+            c.ws(true);
             let pname = c.ident_or("param")?;
             c.ws(false);
             let optional = c.eat("?");
-            if !optional && params.last().is_some_and(|p: &Param| p.optional) {
+            if rest && (r || optional) { return c.fail("a non-optional value rest parameter"); }
+            if !rest && !optional && params.last().is_some_and(|p: &Param| p.optional) {
                 return c.fail("an optional parameter after an optional parameter");
             }
             let ty = opt_type(c, false)?;
-            params.push(Param { name: pname, r#ref: r, optional, ty });
+            params.push(Param { name: pname, r#ref: r, rest, optional, ty });
             c.ws(true);
-            if !c.eat(",") {
+            if rest || !c.eat(",") {
                 break;
             }
             c.ws(true);

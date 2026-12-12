@@ -425,7 +425,8 @@ class Gen {
     const pad = " ".repeat(ind * 2);
     const inner = new Env(env);
     for (const p of d.params) inner.vars.set(p.name, { kind: p.ref ? "acc" : "val", js: mg(p.name) });
-    if (!d.params.some(p => p.ref) && !d.decls.length) return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) { return ${this.expr(d.tail, inner, { imp: false, tail: true })}; }`;
+    const parameters = d.params.map(p => (p.rest ? "..." : "") + mg(p.name)).join(", ");
+    if (!d.params.some(p => p.ref) && !d.decls.length) return `${pad}function ${mg(d.name)}(${parameters}) { return ${this.expr(d.tail, inner, { imp: false, tail: true })}; }`;
     // an instantiating fn (RG-6): called once, returns the accessor of its tail
     const body = this.block0(d.decls, [], inner, ind + 1).split("\n").filter(l => !/^\s*return null;$/.test(l)).join("\n");
     const fields = factoryFields(d.tail);
@@ -436,11 +437,11 @@ class Gen {
         const get = b && (b.kind === "acc" || b.kind === "src") ? b.js : `__rt.memo(null, () => ${this.expr(expr, inner, { imp: false })})`;
         return `${J(key)}: ${get}`;
       });
-      return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) {\n${body}\n${pad}  return __rt.lazy({ ${getters.join(", ")} }, ${keys}, ${keys});\n${pad}}`;
+      return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  return __rt.lazy({ ${getters.join(", ")} }, ${keys}, ${keys});\n${pad}}`;
     }
     const tb = d.tail.k === "id" ? inner.lookup(d.tail.name) : undefined;
     const tail = tb && (tb.kind === "acc" || tb.kind === "src") ? tb.js : `__rt.memo(null, () => ${this.expr(d.tail, inner, { imp: false })})`;
-    return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) {\n${body}\n${pad}  return ${tail};\n${pad}}`;
+    return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  return ${tail};\n${pad}}`;
   }
   /** MO-10: `x = f(…)` over a declared primitive — called once (RG-6), a ref argument as an accessor, a value one untracked;
    *  and `y = x[i]` / `x.k` over its result. A `ref` part is bound to the accessor itself, any other part to its value. */
@@ -474,11 +475,13 @@ class Gen {
   }
   private instantiate(call: Extract<Expr, { k: "call" }>, env: Env): string {
     const b = env.lookup((call.f as { name: string }).name)!; const f = b.fn!;
-    const args = f.params.map((p, i) => {
+    const fixed = f.params.at(-1)?.rest ? f.params.slice(0, -1) : f.params;
+    const args = fixed.map((p, i) => {
       const a = call.args[i]; if (!a) return p.ref ? "() => undefined" : "undefined";
       if (p.ref) { if (a.k === "id") { const b = env.lookup(a.name); if (b && (b.kind === "acc" || b.kind === "src")) return b.js; } return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`; }
       return `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`;
     });
+    if (fixed !== f.params) for (const a of call.args.slice(fixed.length)) args.push(`__rt.untrack(() => ${this.expr(a, env, { imp: false })})`);
     return `${b.js}(${args.join(", ")})`;
   }
   private component(d: Extract<Decl, { k: "component" }>, env: Env, ind: number): string {

@@ -68,11 +68,12 @@ try {
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export action changeBy(value: number, extra?: number) { count := value + (extra ?? 0) }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
+    "export fn pickSecond<T>(...choices: T[]): T => choices[1]",
     "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, pickSecond, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
   // The same core is reachable as a public subpath and through a longer
   // barrel graph. Its imports must have the same names in both builds.
   writeFileSync(path.join(ws, "forms/src/first.rx"), "export base = 2\n");
@@ -255,10 +256,12 @@ try {
   reject(controlsApp.replace("instance.read()", "instance.start()"), "IO_IN_REACTIVE");
   console.log("✓ installed native factories preserve effects from JS control methods");
   const callbackApp = [
-    'import { apply, later } from "@acme/forms"',
+    'import { apply, later, pickSecond } from "@acme/forms"',
     'source n := 1',
     'action save(x: number) { n := x }',
     'saveLater = later(save)',
+    'ok = pickSecond(save, (x: number) => x + 1)',
+    'first = ok(1)',
     'value = apply((x: number) => x + 1, n)',
     'action submit() { apply(save, value) saveLater(value) }',
     'export default component App() { <p>{value}</p> }',
@@ -268,7 +271,8 @@ try {
   assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
   reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = apply(save, n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
   reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = saveLater(n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
-  console.log("✓ installed helpers preserve immediate and returned callback effects");
+  reject(callbackApp.replace("pickSecond(save, (x: number) => x + 1)", "pickSecond((x: number) => x + 1, save)"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  console.log("✓ installed helpers preserve immediate and returned callback effects, including rest arguments");
   reject(source.replace("increment()", "count := 2"), "WRITE_TO_NON_SOURCE");
   reject(source.replace("query.result", "increment()"), "ACTION_CALLED_IN_OWNED_SCOPE");
   reject(source.replace("@acme/forms/core", "@acme/forms/private"), "MODULE_NOT_FOUND");

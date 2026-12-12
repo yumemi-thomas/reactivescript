@@ -184,6 +184,7 @@ impl StmtKind {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Param {
+    pub rest: bool,
     pub optional: bool,
     pub name: String,
     pub r#ref: bool,
@@ -622,7 +623,7 @@ impl Decl {
                 ("k", s("fn")),
                 ("name", s(name)),
                 ("tparams", os(tparams)),
-                ("params", Some(Value::Array(params.iter().map(|p| obj(vec![("name", s(&p.name)), ("ref", Some(Value::Bool(p.r#ref))), ("optional", p.optional.then_some(Value::Bool(true))), ("type", os(&p.ty))])).collect()))),
+                ("params", Some(Value::Array(params.iter().map(|p| obj(vec![("name", s(&p.name)), ("ref", Some(Value::Bool(p.r#ref))), ("rest", p.rest.then_some(Value::Bool(true))), ("optional", p.optional.then_some(Value::Bool(true))), ("type", os(&p.ty))])).collect()))),
                 ("decls", Some(decls_json(decls))),
                 ("tail", Some(tail.to_json())),
                 ("line", num(*line)),

@@ -31,7 +31,7 @@ Decl      ::= source x := Expr                -- V-1; ':=' assigns now — a sna
             | fn f (Param*) { Decl* ; Expr }  -- function with a body: decls then a value
             | component C (props) RBlock      -- RG-4: a function from props to a region with a view
             | error C (x*) [=> Expr]          -- R-f-1: an error class; the expression is its message
-Param     ::= x | ref x | x? | ref x?                       -- E-9: value or ref parameter
+Param     ::= x | ref x | x? | ref x? | ...x                -- E-9: value, ref or final rest parameter
 
 Expr      ::= lit | x | op(Expr*) | f(Expr*)  -- pure
             | pre x | pre x -> Expr            -- x's value before its last change; with initial (C-2, C-2a)
@@ -216,9 +216,13 @@ Function application `f(e…)` covers both language functions and FFI imports;
   effect, or region, is an **instantiation** (03 RG-6): it happens once at the
   call site. In an instantiation, value arguments are snapshots (E-4) and ref
   arguments are passed as equations. A trailing `?` on a parameter name
-  permits omission. Subsequent parameters must also be optional. An omitted
+  permits omission. Subsequent fixed parameters must also be optional. An omitted
   value is `undefined`. An omitted `ref` denotes the constant equation
-  `undefined`. The signature and TypeScript projection preserve the marker.
+  `undefined`. A final value parameter `...xs: T[]` gathers the remaining
+  arguments into an array, empty if omitted. Each argument follows the same
+  snapshot rule as an individual value parameter. Selecting an element
+  preserves the effect of that argument. A rest parameter cannot be marked
+  `ref` or `?`. These markers survive signatures and TypeScript projection.
 - **E-11 (Lazy conditional).** In `c ? a : b` as an expression, only
   the selected arm is demanded; the equation's inputs are `c`'s plus the
   selected arm's, and change as `c` changes. The unselected arm is neither
