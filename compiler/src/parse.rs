@@ -424,6 +424,7 @@ fn skip_line(c: &mut Cursor) {
 /// of those (only the result and its parts are declared).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
+    Setup,
     Ref,
     Fn,
     Value,
@@ -1841,7 +1842,15 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
             if STRAY_ROW_WORD.is_match(&masked_strings(&head)) {
                 return c.fail("`pending` and `fails(…)` are written on a field of a result that is a record, `{ data: pending fails(Error) T }` (MO-10f): the read of that field is what holds or fails. A tuple's part that holds is an accessor, `ref T`; a result that may be absent, or one inside another type, has no field the checker could follow");
             }
-            if !head.is_empty() {
+            let head = if let Some(t) = head.strip_prefix("setup").filter(|t| t.starts_with(char::is_whitespace)) {
+                let t = js_trim(t);
+                if !pure || part_of(t) != Part::Fn {
+                    return c.fail("setup requires a pure declaration returning a function");
+                }
+                shape = Some(Shape::Part(Part::Setup));
+                t.to_string()
+            } else { head };
+            if shape.is_none() && !head.is_empty() {
                 shape = Some(shape_of(&head)); // MO-10b: `ref T` is an accessor, read as T
             }
             let stripped = REF_WORD.replace_all(&head, "").to_string();
@@ -1991,7 +2000,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         }
         // MO-10i (2026-11-22): a result with a function part that hands out drafts is state the call made: a primitive
         let makes_drafts = !draft_parts(ret.as_deref()).is_empty();
-        let instantiates = written || refs.iter().any(|x| *x) || sigs.iter().any(|x| *x) || carrier || shape.as_ref().is_some_and(|s| s.has_ref() || *s == Shape::Comp) || !uses.is_empty() || !held.is_empty() || renders || makes_drafts; // MO-10a; MO-11f: a component handed back; MO-12b: a context read needs the caller's owner
+        let instantiates = written || shape == Some(Shape::Part(Part::Setup)) || refs.iter().any(|x| *x) || sigs.iter().any(|x| *x) || carrier || shape.as_ref().is_some_and(|s| s.has_ref() || *s == Shape::Comp) || !uses.is_empty() || !held.is_empty() || renders || makes_drafts; // MO-10a; MO-11f: a component handed back; MO-12b: a context read needs the caller's owner
         if nests.is_some() && shape != Some(Shape::Comp) {
             return c.fail(&format!("nests(…) on fn {}: only a fn that hands back a Component renders what it is given (MO-11i)", name));
         }

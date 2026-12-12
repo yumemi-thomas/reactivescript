@@ -136,6 +136,7 @@ function erroredShowing(b: BoundaryItem | null): BoundaryItem | null { for (let 
 
 // ---------------------------------------------------------------- runtime
 export class Runtime {
+  private setups = new Map<Expr, "native" | "host">();
   root: Region;
   effects: EffectRec[] = [];
   view!: ViewInst;
@@ -177,7 +178,7 @@ export class Runtime {
     const program = set.programs.get(set.entry)!;
     this.program = program;
     this.root = new Region(null, this, null);
-    const { diags } = checkModules(set); if (diags.length) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
+    const { diags, setups } = checkModules(set); this.setups = setups; if (diags.length) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
     for (const path of runtimeOrder(set)) { if (path === set.entry) continue; const r = new Region(this.root, this, null); this.modules.set(path, r); this.declare(set.programs.get(path)!.decls, r); }
     this.declare(program.decls, this.root);
     this.view = this.instantiate(program.view, this.root);
@@ -200,13 +201,16 @@ export class Runtime {
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) this.serverNames.set(sf, d.name); }   // SF-1d: its flights are named by the equation
       if (d.k === "fn") region.scope.set(d.name, { fn: d, home: region }); if (d.k === "component") region.scope.set(d.name, { comp: d, home: region }); if (d.k === "action") region.scope.set(d.name, { action: d, home: region }); }
     for (const d of decls) {                                           // E-7: equations are a system
-      if (d.k === "eq" && !this.instantiates(d.e, region)) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.e, region)); n.view = viewValue(d.e, region); n.deferred = !!d.deferred; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
+      if (d.k === "eq" && !this.setups.has(d.e) && !this.instantiates(d.e, region)) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.e, region)); n.view = viewValue(d.e, region); n.deferred = !!d.deferred; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
       if (d.k === "provide") { const b = d.e.k === "id" ? region.lookup(d.e.name) : undefined; region.provided.set(this.ctxNamed(d.name, region), b instanceof Node ? b : this.mkNode("eq", `provide ${d.name}`, region, rt => rt.evalExpr(d.e, region))); }   // a provided source is the source (O-4)
       if (d.k === "source" && d.question) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.init, region)); n.question = true; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }   // ST-5: a source with a standing question
       else if (d.k === "source") { const n = this.mkNode("source", d.name, region); n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
     }
     for (const d of decls) {
-      if (d.k === "eq" && this.instantiates(d.e, region)) region.scope.set(d.name, this.instantiateFn(d.e as Extract<Expr, { k: "call" }>, region));
+      if (d.k === "eq" && d.e.k === "call" && this.setups.get(d.e) === "native") {
+        const make = this.snapshot(d.e.f, region) as (owner: Region, ...args: unknown[]) => Node;
+        region.scope.set(d.name, make == null ? { constant: undefined } : make(region, ...d.e.args.map(a => this.snapshot(a, region))));
+      } else if (d.k === "eq" && this.instantiates(d.e, region)) region.scope.set(d.name, this.instantiateFn(d.e as Extract<Expr, { k: "call" }>, region));
       else if (d.k === "source" && !d.question) {
         const n = region.scope.get(d.name) as Node;
         if (isReactive(d.init, region)) throw new RuleError("SNAPSHOT_INITIALIZER", `source ${d.name} := … reads a reactive value: write the snapshot as peek(…) (E-4, DV-6)`);
@@ -925,6 +929,15 @@ export class Runtime {
         return d;
       }
       case "fn": {
+        const body = e.body;
+        if (!e.stmts && body.k === "call" && this.instantiates(body, region)) {
+          return (owner: Region, ...args: unknown[]) => {
+            const scope = new Region(owner, this, owner.boundary, region);
+            for (const [name, constant] of env ?? []) scope.scope.set(name, { constant });
+            e.params.forEach((name, i) => scope.scope.set(name, { constant: args[i] }));
+            return this.instantiateFn(body, scope);
+          };
+        }
         const imperative = !this.demandMode;                           // SC-3
         if (e.stmts) { if (!imperative) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts); return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return this.runStmts(e.stmts!, region, en, [], act); }; }   // AC-1b: an inferred action
         return (...args: unknown[]) => {

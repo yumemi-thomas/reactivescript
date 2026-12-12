@@ -34,7 +34,7 @@
 
 use reactivescript::app::{self, read_disk};
 use reactivescript::check::{check_modules, check_modules_hosts};
-use reactivescript::emit::{compile_modules, lower_view, Target};
+use reactivescript::emit::{compile_checked, lower_view, Target};
 use reactivescript::parse::parse_stmts;
 use reactivescript::project::{project_modules, unverified, PRELUDE};
 use reactivescript::modules::load_modules;
@@ -123,12 +123,13 @@ fn lower_one(r: &Value) -> Value {
         Ok(s) => s,
         Err(e) => return json!({ "error": e.0 }),
     };
-    if !check_modules(&set, false).diags.is_empty() {
+    let checked = check_modules(&set, false);
+    if !checked.diags.is_empty() {
         return json!({ "refused": true });
     }
     // a handler row that does not parse runs nothing (ref/compile/run.ts)
     let extra: Vec<_> = r["extra"].as_array().map(|xs| xs.iter().map(|x| parse_stmts(x.as_str().unwrap()).unwrap_or_default()).collect()).unwrap_or_default();
-    let out = match compile_modules(&set, &extra) {
+    let out = match compile_checked(&set, &extra, false, false, &checked) {
         Ok(o) => o,
         Err(e) => return json!({ "compileError": e.0 }),
     };
@@ -310,7 +311,7 @@ fn main() {
             if !checked.diags.is_empty() {
                 std::process::exit(1);
             }
-            let out = compile_modules(&set, &[]).unwrap_or_else(|e| {
+            let out = compile_checked(&set, &[], false, false, &checked).unwrap_or_else(|e| {
                 eprintln!("{}: not compiled: {}", file, e.0);
                 std::process::exit(1);
             });

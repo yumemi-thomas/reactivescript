@@ -95,6 +95,9 @@ function mapErrors(x: ExportSig, map: (key: string) => string) {
   // A single callback target can occur in both runs and answers.
   const mapped = new WeakSet<object>();
   const contexts = (v: V.Value) => {
+    if (mapped.has(v)) return;
+    mapped.add(v);
+    if (v.needs) v.needs = v.needs.map(key);
     for (const [, arg] of v.args ?? []) if (typeof arg === "object" && "context" in arg && !mapped.has(arg)) {
       mapped.add(arg);
       arg.context = key(arg.context);

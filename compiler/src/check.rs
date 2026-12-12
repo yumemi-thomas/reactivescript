@@ -7,7 +7,7 @@
 //! messages and their order are the reference's (`ref/crate.ts` diffs them on every scenario program).
 
 use crate::ast::*;
-use crate::value::{Argument, Effect, Mode, Value};
+use crate::value::{Argument, Effect, Mode, Setup, Value};
 use crate::content::{misnested, misnested_inside, Shape, P_CLOSERS, P_SCOPE};
 use crate::infer::{inferred_action, run_findings, scalar_type, trigger_text, Code, RunOpts};
 use crate::model::{ModelBuilder, ModelSymbol};
@@ -1486,6 +1486,11 @@ struct VTree {
     tag: String,
     kids: Vec<VTree>,
 }
+#[derive(Clone, Copy)]
+enum ContextTarget<'a> {
+    Named(SId),
+    Factory(&'a Expr, EId),
+}
 struct UseRec {
     region: RId,
     name: String,
@@ -1730,7 +1735,11 @@ pub struct Checker<'a> {
     seq: usize,
     uses: Vec<UseRec>,
     fn_regions: HashMap<RId, SId>,
-    fn_sites: Vec<(RId, SId, i64)>,
+    fn_sites: Vec<(RId, ContextTarget<'a>, i64)>,
+    bindings: HashSet<*const Expr>,
+    returned_calls: HashSet<*const Expr>,
+    native_bodies: HashMap<*const Expr, SId>,
+    setups: HashMap<*const Expr, Setup>,
     /// MO-10g: closures passed where a declared JS fn takes a callback
     callback_fns: HashSet<*const Expr>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
@@ -1847,6 +1856,7 @@ pub struct Checker<'a> {
 }
 
 pub struct CheckResult {
+    pub(crate) setups: HashMap<*const Expr, Setup>,
     pub diags: Vec<Diagnostic>,
     /// 99, the advisory rows: advice about a correct program, never an error
     pub advice: Vec<Diagnostic>,
@@ -1862,10 +1872,11 @@ pub fn check_with_signature(p: &Program, opts: Opts) -> CheckResult {
     let sig = c.signature(p);
     let model = c.build_model(&file);
     let peeks = c.peek_facts(p);
-    CheckResult { diags: c.diags, advice: c.advice, sig, model, peeks }
+    CheckResult { setups: c.setups, diags: c.diags, advice: c.advice, sig, model, peeks }
 }
 
 pub struct Checked {
+    pub(crate) setups: HashMap<*const Expr, Setup>,
     pub diags: Vec<Diagnostic>,
     /// 99, the advisory rows: advice about a correct program — it never fails a build
     pub advice: Vec<Diagnostic>,
@@ -1883,6 +1894,7 @@ pub fn check_modules_with(set: &ModuleSet, spa: bool, whole: bool) -> Checked {
 }
 /// E-5a, whole program: as `check_modules_with`, with `hosts` the modules a JS host imports with `?rx-lib` (CP-4d).
 pub fn check_modules_hosts(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String]) -> Checked {
+    let mut setups = HashMap::new();
     let mut sigs = type_signatures(set);
     let mut diags = set.diags.clone();
     let mut models = IndexMap::new();
@@ -1890,6 +1902,7 @@ pub fn check_modules_hosts(set: &ModuleSet, spa: bool, whole: bool, hosts: &[Str
     let mut advice = vec![];
     for path in &set.order {
         let r = check_with_signature(&set.programs[path], Opts { sigs: &sigs, file: Some(path.clone()), declarations: &set.declarations, spa, whole });
+        setups.extend(r.setups);
         diags.extend(r.diags);
         advice.extend(r.advice);
         sigs.insert(path.clone(), r.sig);
@@ -1900,7 +1913,7 @@ pub fn check_modules_hosts(set: &ModuleSet, spa: bool, whole: bool, hosts: &[Str
         diags.extend(resolve_peeks(&facts, set, hosts));
         diags.extend(host_exports(&sigs, hosts, spa));
     }
-    Checked { diags, advice, sigs, models }
+    Checked { diags, advice, sigs, models, setups }
 }
 
 /// 11 CP-4d: a component a JS host renders (`pages.rx?rx-lib`) is applied where the checker cannot see, so nothing
@@ -1948,6 +1961,10 @@ impl<'a> Checker<'a> {
             uses: vec![],
             fn_regions: HashMap::new(),
             fn_sites: vec![],
+            bindings: HashSet::new(),
+            returned_calls: HashSet::new(),
+            native_bodies: HashMap::new(),
+            setups: HashMap::new(),
             callback_fns: HashSet::new(),
             draft_fns: HashMap::new(),
             arrow_envs: HashMap::new(),
@@ -2829,6 +2846,9 @@ impl<'a> Checker<'a> {
                         s.methods = xmethods.clone();
                         s.ret_ty = xret.clone();
                         s.value = xret.as_deref().and_then(js_result_effects);
+                        if *shape == FShape::Part(Part::Setup) {
+                            s.value.get_or_insert_with(Default::default).setup = Some(Setup::Host);
+                        }
                         self.bind(env, alias, s);
                         continue;
                     }
@@ -3462,6 +3482,9 @@ impl<'a> Checker<'a> {
                         self.err("DRAFT_ESCAPES", "MO-10i", format!("{name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter"));
                     }
                 }
+                if !*deferred && key.is_none() && matches!(e.k, ExprKind::Call { .. }) {
+                    self.bindings.insert(e as *const Expr);
+                }
                 let kind = if *deferred {
                     "deferred"
                 } else if key.is_some() {
@@ -3485,7 +3508,7 @@ impl<'a> Checker<'a> {
                                 self.snapshot_args(e, fs, env);
                                 // MO-12b: a hook reads its context where it is called
                                 let region = self.reg(env);
-                                self.fn_sites.push((region, fs, self.line));
+                                self.fn_sites.push((region, ContextTarget::Named(fs), self.line));
                                 let params = self.syms[fs].params.clone().unwrap_or_default();
                                 for (i, a) in args.iter().enumerate() {
                                     if params.get(i).is_some_and(|p| p.r#ref) {
@@ -3612,6 +3635,7 @@ impl<'a> Checker<'a> {
                 if d.exported() {
                     self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "what an exported fn gives, for importers to render elsewhere".into() });
                 }
+                self.returned_arrows(tail);
                 self.comp("fn", env, Some(name.clone()), None, |c| {
                     c.block(decls, &[], inner, Ctx { in_fn: true, ..Ctx::reactive() });
                     c.expr(tail, inner, Ctx { in_fn: true, ..Ctx::reactive() }, None);
@@ -4191,9 +4215,11 @@ impl<'a> Checker<'a> {
         children(n, false).into_iter().find_map(|c| self.inst_read(c, env, peeks, tp, seen))
     }
     fn snapshot_args(&mut self, call: &'a Expr, f: SId, env: EId) {
-        let ExprKind::Call { args, .. } = &call.k else { return };
         let params = self.syms[f].params.clone().unwrap_or_default();
-        let fname = self.syms[f].name.clone();
+        self.check_snapshots(call, env, self.syms[f].name.clone(), params);
+    }
+    fn check_snapshots(&mut self, call: &'a Expr, env: EId, fname: String, params: Vec<SigParam>) {
+        let ExprKind::Call { args, .. } = &call.k else { return };
         for (i, a) in args.iter().enumerate() {
             let Some(p) = parameter(&params, i) else { continue };
             if p.r#ref {
@@ -5326,13 +5352,48 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+    // A returned arrow may instantiate a native helper as its entire
+    // result. Ordinary callbacks, including those given to map, keep E-9.
+    fn returned_arrows(&mut self, e: &Expr) {
+        match &e.k {
+            ExprKind::Fn { body, stmts: None, .. } if matches!(body.k, ExprKind::Call { opt: false, .. }) => {
+                self.returned_calls.insert(&**body as *const Expr);
+            }
+            ExprKind::Rec(fields) => for field in fields {
+                if let Field::Kv { v, .. } = field { self.returned_arrows(v); }
+            },
+            ExprKind::If { t, f, .. } => { self.returned_arrows(t); self.returned_arrows(f); }
+            _ => {}
+        }
+    }
+
     // Resolve reactive calls through props and contexts after all applications are known.
     fn check_callee(&mut self, e: &'a Expr, env: EId, ctx: Ctx) {
         let ExprKind::Call { f, .. } = &e.k else { unreachable!() };
         let callee = self.value(f, env);
         let mode = if self.awaited_calls.contains(&(e as *const Expr)) { Mode::Await } else { Mode::Sync };
-        let (_, effects) = self.invocation(e, env, mode);
-        if effects.instantiates && !callee.instantiates {
+        let (answer, effects) = self.invocation(e, env, mode);
+        if answer.setup.is_some() {
+            if let ExprKind::Id(n) = &f.k {
+                if let Some(id) = self.lookup(env, n).filter(|&id| self.syms[id].kind == SymKind::Fn && !self.syms[id].instantiating) {
+                    self.snapshot_args(e, id, env);
+                }
+            }
+        }
+        if let Some(setup) = callee.setup {
+            if setup == Setup::Mixed {
+                self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) selects incompatible factory results. Bind each factory in its own branch", show(f)));
+            } else if ctx.imperative || !self.bindings.contains(&(e as *const Expr)) || callee.instantiates {
+                self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) is a setup factory: bind its call directly in an equation (RG-6)", show(f)));
+            } else {
+                self.setups.insert(e as *const Expr, setup);
+                if setup == Setup::Native {
+                    self.fn_sites.push((self.reg(env), ContextTarget::Factory(f, env), self.line));
+                }
+                self.check_snapshots(e, env, show(f), vec![SigParam { name: "args".into(), rest: true, r#ref: false, optional: false, ty: None }]);
+            }
+        }
+        if effects.instantiates && !callee.instantiates && callee.setup.is_none() {
             self.err("INSTANTIATION_NOT_BOUND", "E-9", "a callback declares state: bind the original function directly (RG-6)".to_string());
         }
         if !effects.promise.is_empty() && !callee.result.as_ref().is_some_and(|v| !v.promise.is_empty() && v.runs.is_empty()) {
@@ -5363,7 +5424,11 @@ impl<'a> Checker<'a> {
     }
 
     fn call_effect(&mut self, f: &'a Expr, env: EId, pick: &[String]) -> Option<Effect> {
-        let (_, v) = self.value(f, env).project(pick).invoke(vec![], Mode::Sync);
+        let target = self.value(f, env).project(pick);
+        if target.setup.is_some() {
+            self.err("INSTANTIATION_NOT_BOUND", "E-9", "a component calls this input reactively. Bind the setup factory before passing the result".into());
+        }
+        let (_, v) = target.invoke(vec![], Mode::Sync);
         self.record_effect(v)
     }
 
@@ -5393,6 +5458,13 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn target_needs(&self, target: ContextTarget) -> Vec<String> {
+        match target {
+            ContextTarget::Named(f) => self.syms[f].needs.clone(),
+            ContextTarget::Factory(e, env) => self.value(e, env).needs,
+        }
+    }
+
     // A setup helper is owned where it is bound. Propagate requirements
     // through local call edges before checking the component application tree.
     fn resolve_fn_contexts(&mut self) {
@@ -5408,7 +5480,7 @@ impl<'a> Checker<'a> {
         loop {
             let mut changed = false;
             for &(r, f, _) in &sites {
-                for key in self.syms[f].needs.clone() {
+                for key in self.target_needs(f) {
                     if let Some(caller) = self.context_caller(r, &key) {
                         let needs = &mut self.syms[caller].needs;
                         if !needs.contains(&key) { needs.push(key); changed = true; }
@@ -5418,9 +5490,13 @@ impl<'a> Checker<'a> {
             if !changed { break; }
         }
         for (region, f, line) in sites {
-            for name in &self.syms[f].needs {
-                if self.context_caller(region, name).is_none() {
-                    self.uses.push(UseRec { region, name: name.clone(), line, display: format!("{}()", self.syms[f].name) });
+            for name in self.target_needs(f) {
+                if self.context_caller(region, &name).is_none() {
+                    let label = match f {
+                        ContextTarget::Named(id) => self.syms[id].name.clone(),
+                        ContextTarget::Factory(e, _) => show(e),
+                    };
+                    self.uses.push(UseRec { region, name, line, display: format!("{label}()") });
                 }
             }
         }
@@ -5587,7 +5663,11 @@ impl<'a> Checker<'a> {
         } else if let ExprKind::Id(name) = &f.k {
             prelude.then(|| Value::collection(name, actual.first().cloned().unwrap_or_default(), actual.get(1).cloned().unwrap_or_default(), None))
         } else { None };
-        let (mut answer, mut effects) = callee.invoke_at(actual, mode, &|key| self.context_input(self.reg(env), key, arrows.len()));
+        let (mut answer, mut effects) = callee.invoke_at(actual, mode, &|key| {
+            if self.native_bodies.contains_key(&(e as *const Expr)) {
+                Value { args: vec![(0, Argument::Context { context: key.into() }, vec![])], ..Value::default() }
+            } else { self.context_input(self.reg(env), key, arrows.len()) }
+        });
         if let Some((v, r)) = collection {
             answer.join(v);
             effects.join(r);
@@ -5670,6 +5750,10 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Fn { stmts, body, .. } => {
+                if let Some(&target) = self.native_bodies.get(&(&**body as *const Expr)) {
+                    out.setup = Some(Setup::Native);
+                    out.needs = self.syms[target].needs.clone();
+                }
                 if stmts.is_some() { out.effect = Some(Effect::Action); }
                 else if let Some(&inner) = self.arrow_envs.get(&(e as *const Expr)) {
                     let result = self.summary(body, inner, busy, &[&[e][..], arrows].concat(), None);
@@ -5684,7 +5768,6 @@ impl<'a> Checker<'a> {
             ExprKind::Index { o, i, .. } => return go(o).select(&lit_key(i).unwrap_or_else(|| "*".into())),
             ExprKind::Call { .. } => return self.infer_call(e, env, Mode::Return, busy, arrows).0,
             ExprKind::Await { e, .. } => return go(e).awaited(),
-            ExprKind::Catch { e, alt, .. } => { out = go(e); out.join(go(alt)); }
             ExprKind::Rec(fields) => for f in fields {
                 match f {
                     Field::Kv { key, v } => out.add(key.clone(), go(v)),
@@ -5701,8 +5784,17 @@ impl<'a> Checker<'a> {
                     out.add(if spread { "*".into() } else { i.to_string() }, child);
                 }
             }
-            ExprKind::If { t, f, .. } => { out = go(t); out.join(go(f)); }
-            ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => { out = go(l); out.join(go(r)); }
+            ExprKind::If { t, f, .. } | ExprKind::Catch { e: t, alt: f, .. }
+            | ExprKind::Bin { l: t, r: f, .. } => {
+                if let ExprKind::Bin { op, .. } = &e.k {
+                    if !matches!(op.as_str(), "&&" | "||" | "??") { return out; }
+                }
+                out = go(t);
+                let other = go(f);
+                let nullish = |x: &Expr| matches!(x.k, ExprKind::Lit(Lit::Null | Lit::Undefined));
+                if out.setup != other.setup && !nullish(t) && !nullish(f) { out.setup = Some(Setup::Mixed); }
+                out.join(other);
+            }
             ExprKind::Peek(v) | ExprKind::Latest(v) => return go(v),
             ExprKind::Omit { e, keys } => {
                 out = go(e);
@@ -5721,6 +5813,10 @@ impl<'a> Checker<'a> {
     /// that call while the view computes, and hand the handler its result: `onClick={save()}` for `onClick={() => {
     /// save() }}`. The arms of a condition are read the same way.
     fn handler_called(&mut self, e: &'a Expr, env: EId, attr: &str) {
+        if self.value(e, env).setup.is_some() {
+            self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{attr} takes a handler. Bind the setup factory in an equation and pass a handler from its result"));
+            return;
+        }
         match &e.k {
             ExprKind::Call { f, .. } => {
                 let effect = self.call_effect(f, env, &[]);
@@ -6057,7 +6153,11 @@ impl<'a> Checker<'a> {
                             format!("{}(…) is `client` JS: in reactive scope it is awaited — a client question, asked once the browser has the page (SV-7b) — never called for its value now", fname),
                         );
                     }
-                    if kind == Some(SymKind::Fn) && instantiating {
+                    if kind == Some(SymKind::Fn) && instantiating && s.is_some_and(|id| self.syms[id].foreign.is_none()) && self.returned_calls.contains(&(e as *const Expr)) {
+                        let id = s.unwrap();
+                        self.native_bodies.insert(e as *const Expr, id);
+                        self.snapshot_args(e, id, env);
+                    } else if kind == Some(SymKind::Fn) && instantiating {
                         self.err("INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) declares state: bind it, `x = {}(…)` (RG-6)", fname, fname));
                     }
                     if kind == Some(SymKind::Comp) {

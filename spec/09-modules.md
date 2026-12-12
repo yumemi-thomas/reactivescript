@@ -566,7 +566,13 @@ export component Search(props: { start: boolean, q: string }) {
     its own. Passed to a `ref` parameter, the accessor is passed as it is, not
     wrapped again. In imperative scope a read is its value, as any
     equation's.
-  - A function type is `io` (R-io-3): callable only in imperative scope.
+  - A trusted JS declaration can mark its entire function result as a
+    setup factory, e.g. `export pure fn pool(): setup (id: string) => Row instantiates`.
+    The declaration must be pure. Both `get = pool()` and `row = get("a")`
+    run once at their respective bindings (E-9a). JS returns the row
+    directly. Any commands on it retain their imperative restrictions.
+    The `setup` marker is erased from the TypeScript type.
+  - An unmarked function type is `io` (R-io-3): callable only in imperative scope.
     A primitive's functions write, so `pure` on a part is not offered.
     That is a part bound by a name (`[isOn, setOn] = …`). A function
     field read off a result where it is called is told apart by what its
@@ -1696,6 +1702,11 @@ export component RouterProvider(props: { children?: View }) provides(router)
   instantiates (MO-10a, inferred): Solid finds a context through the owner
   a hook runs under, so it is called once, where it is bound. On a declared
   JS component, `uses(c)` is what the component itself needs from above.
+  Native helpers propagate context requirements through calls and
+  re-exports. A returned setup factory checks its requirements where
+  the instance is bound, so two calls can read different providers.
+  Action fields read from the provider keep their call restrictions
+  across these boundaries (S-module-51, S-module-53).
 - **MO-12c (Provides).** `provides(c)` on a declared JS component provides
   `c` to everything it renders: its children and every prop. On a fn that
   hands back a `Component` (MO-11f), it is the made component that provides

@@ -14,6 +14,8 @@ export type Value = {
   owned?: true;
   renders?: true;
   instantiates?: true;
+  setup?: "native" | "host" | "mixed";
+  needs?: string[];  // provider keys needed when a returned factory is bound
   args?: [number, number | { rest: number } | { context: string }, string[]][];  // depth, argument position or tail, selected path
   promise?: string[]; // rejection classes when this value is a promise
   runs?: Run[];
@@ -40,6 +42,8 @@ export function join(a: Value, b: Value): Value {
     ...(a.owned || b.owned ? { owned: true } : {}),
     ...(a.renders || b.renders ? { renders: true } : {}),
     ...(a.instantiates || b.instantiates ? { instantiates: true } : {}),
+    ...(a.setup || b.setup ? { setup: a.setup && b.setup && a.setup !== b.setup ? "mixed" : a.setup ?? b.setup } : {}),
+    ...(a.needs || b.needs ? { needs: union(a.needs, b.needs) } : {}),
     ...(a.args || b.args ? { args: [...(a.args ?? []), ...(b.args ?? [])] } : {}),
     ...(a.promise || b.promise ? { promise: union(a.promise, b.promise) } : {}),
     ...(a.runs || b.runs ? { runs: [...(a.runs ?? []), ...(b.runs ?? [])] } : {}),
@@ -143,7 +147,7 @@ export function invoke(f: Value, args: Value[], mode: Mode, context: Context = (
   let answer: Value = result;
   let effects: Value = {};
   if (f.effect) effects.effect = f.effect;
-  if (f.instantiates) effects.instantiates = true;
+  if (f.instantiates || f.setup) effects.instantiates = true;
   if (f.inputs) effects.inputs = f.inputs;
   if (result.pending) effects.pending = true;
   if (result.fails) effects.fails = result.fails;
@@ -203,9 +207,10 @@ export function decode(raw: unknown, fail: (s: string) => never, depth = 0): Val
     (("rest" in x && index(x.rest)) || ("context" in x && typeof x.context === "string" && x.context.includes("#"))));
   const strings = (x: unknown) => Array.isArray(x) && x.every(k => typeof k === "string");
   for (const [key, x] of Object.entries(raw)) {
+    if (key === "setup" && (x === "native" || x === "host" || x === "mixed")) continue;
     if (key === "effect" && (x === "action" || x === "io")) continue;
     if (["owned", "renders", "pending", "instantiates"].includes(key) && x === true) continue;
-    if (["fails", "rejects", "promise"].includes(key) && strings(x)) continue;
+    if (["fails", "rejects", "promise", "needs"].includes(key) && strings(x)) continue;
     if (key === "args" && Array.isArray(x) && x.every(a => Array.isArray(a) && a.length === 3 && index(a[0]) && argument(a[1]) && strings(a[2]))) continue;
     if ((key === "runs" || key === "answers") && Array.isArray(x)) {
       for (const call of x) {

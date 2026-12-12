@@ -6,7 +6,8 @@
 
 use crate::ast::{Decl, Expr, ExprKind, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
-use crate::check::{children, instantiates, unwrap_server, Node};
+use crate::check::{children, instantiates, unwrap_server, Checked, Node};
+use crate::value::Setup;
 use crate::js::*;
 use crate::modules::ModuleSet;
 use crate::parse::{JsDecl, Part, Shape as FShape};
@@ -222,9 +223,15 @@ pub fn compile_linked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool) -> 
 /// CP-4d: `library`, the entry is compiled as a dependency is (`module(__rt)`, its exports), for a JS host that imports
 /// an `.rx` module for its components (`./pages.rx?rx-lib`) rather than mounting a program from it.
 pub fn compile_linked_as(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool) -> R<Compiled> {
+    let checked = crate::check::check_modules(set, false);
+    compile_checked(set, extra, by_source, library, &checked)
+}
+
+/// Lower the same syntax tree whose binding modes the checker resolved.
+pub fn compile_checked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool, checked: &Checked) -> R<Compiled> {
     let live = set.runtime_order();
     let programs: Vec<&Program> = live.iter().map(|p| &set.programs[p]).collect();
-    let mut g = Gen::new(if library { Usage::default() } else { usage(&programs, extra) }, set);
+    let mut g = Gen::new(if library { Usage::default() } else { usage(&programs, extra) }, set, checked);
     g.by_source = by_source;
     let mut files = IndexMap::new();
     let mut paths = IndexMap::new();
@@ -304,6 +311,7 @@ struct Gen<'p> {
     /// (callee's name, argument index) — how a closure bound to a name is known to be a draft's callback
     arg_calls: HashMap<String, Vec<(String, usize)>>,
     u: Usage,
+    setups: &'p HashMap<*const Expr, Setup>,
     set: &'p ModuleSet,
     file: String,
     /// Modules imported by source path, for a bundler (`compile_linked`), not as sibling `.mjs` files.
@@ -347,9 +355,10 @@ impl<'p> Gen<'p> {
             None => from.to_string(),
         }
     }
-    fn new(u: Usage, set: &'p ModuleSet) -> Self {
+    fn new(u: Usage, set: &'p ModuleSet, checked: &'p Checked) -> Self {
         Gen {
             u,
+            setups: &checked.setups,
             set,
             file: "main.rx".into(),
             by_source: false,
@@ -1266,7 +1275,16 @@ impl<'p> Gen<'p> {
                     let db = self.draft_body(body, inner)?;
                     return fin(vec![konst(b.js.clone(), rtc("draft", vec![rtc("untrack", vec![thunk(s)]), arrow_block(vec![P::Id("v$d".into())], db, false)]))], self);
                 }
-                // RG-6
+                // RG-6: bind a returned factory once, preserving a native
+                // accessor or exposing a constant accessor for a host result.
+                if let Some(setup) = self.setups.get(&(e as *const Expr)).copied() {
+                    let value = rtc("untrack", vec![thunk(self.expr(e, env, &reactive())?)]);
+                    if setup == Setup::Native {
+                        return fin(vec![konst(b.js.clone(), bin("??", value, thunk(undef())))], self);
+                    }
+                    let raw = format!("__setup${}", b.js);
+                    return fin(vec![konst(raw.clone(), value), konst(b.js.clone(), thunk(id(raw)))], self);
+                }
                 if let ExprKind::Call { f, .. } = &e.k {
                     if let ExprKind::Id(fname) = &f.k {
                         if self.lookup(env, fname).is_some_and(|x| x.kind == Kind::Ifn) {
@@ -1861,7 +1879,10 @@ impl<'p> Gen<'p> {
                         arrow_block(ps, b, is_async)
                     }
                     None => {
-                        let b = self.expr(body, inner, &Ctx { imp: ctx.imp, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() })?;
+                        let setup = matches!(&body.k, ExprKind::Call { f, .. } if matches!(&f.k, ExprKind::Id(n) if self.lookup(inner, n).is_some_and(|b| b.kind == Kind::Ifn)));
+                        let b = if setup { self.instantiate(body, inner)? } else {
+                            self.expr(body, inner, &Ctx { imp: ctx.imp, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() })?
+                        };
                         E::Arrow { params: ps, body: Body::Expr(Box::new(b)), is_async: false }
                     }
                 }

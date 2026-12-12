@@ -17,7 +17,7 @@ const noFlight = (v: unknown) => { if (v instanceof Flight || v instanceof Promi
 import { makeErrorClass, isA, PANIC, wireCopy, wireFailure } from "../src/failure.ts";
 import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
 import { nonTailAwaits, viewReaders } from "../src/awaits.ts";
-import { unwrapServer } from "../src/check.ts";
+import { checkModules, unwrapServer } from "../src/check.ts";
 import { primsSolid, isPrims } from "../src/prims.ts";
 import type { Shape } from "../src/parse.ts";
 /** 12 SF-1d: Solid's server-function wrappers (\`GET\`, \`live\`, …) where there is no network: the function as it is (SF-7b). */
@@ -167,9 +167,11 @@ export class Oracle {
   /** 09 MO-1: each imported module's scope, declared once, dependencies first. */
   moduleScopes = new Map<string, Scope>();
   declarations?: ModuleSet["declarations"];
+  private setups: Map<Expr, "native" | "host">;
   private instances = new WeakMap<Binding, { r: any; shape: Shape }>();   // MO-10: a primitive's raw result, under the binding of its instance
   constructor(input: Program | ModuleSet, handlers?: Stmt[][]) {
     const set = "programs" in input ? input : singleModule(input);
+    this.setups = checkModules(set).setups;
     this.declarations = set.declarations;
     const program = set.programs.get(set.entry)!;
     this.program = program; this.scanHandlers = handlers;
@@ -342,6 +344,11 @@ export class Oracle {
             const src = createMemo(() => compute(undefined) as any, this.loadingValue(d.e, scope) as any);   // the answer (sync, or the tail await's) is a memo; the projection reconciles it by key (found by S-ai2-search)
             const proj = createProjection(() => src() as any, [] as any, { key: d.key } as any);
             scope.vars.set(d.name, { k: "memo", get: () => proj, truth: src } as any);   // AC-4: `refresh` re-asks the memo under the projection (S-keyed-refresh)
+            break;
+          }
+          if (this.setups.get(d.e) === "native") {
+            const get = (untrack(() => this.ev(d.e, scope)) ?? (() => undefined)) as () => unknown;
+            scope.vars.set(d.name, { k: "memo", get });
             break;
           }
           const fnDecl = this.fnOf(d.e, scope);
@@ -551,7 +558,17 @@ export class Oracle {
       }
       case "arr": { const out: unknown[] = []; for (const i of e.items) { if (i.k === "spread") out.push(...(this.ev(i.e, scope, env) as unknown[])); else out.push(this.ev(i, scope, env)); } return out; }
       case "rec": { const o: Record<string, unknown> = {}; for (const f of e.fields) { if ("spread" in f) Object.assign(o, this.ev(f.spread, scope, env)); else o[f.key] = this.ev(f.v, scope, env); } return o; }
-      case "fn": if (e.stmts && inferredAction(e.stmts)) return this.lowerAction(e.params, e.stmts, scope, env);   // AC-1b
+      case "fn":
+        if (!e.stmts && e.body.k === "call") {
+          const body = e.body, fn = this.fnOf(body, scope);
+          if (fn && instantiates(fn)) return (...args: unknown[]) => {
+            const inner = new Scope(scope);
+            for (const [name, value] of env ?? []) inner.vars.set(name, { k: "const", value });
+            e.params.forEach((name, i) => inner.vars.set(name, { k: "const", value: args[i] }));
+            return this.instantiateFn(body, fn, inner);
+          };
+        }
+        if (e.stmts && inferredAction(e.stmts)) return this.lowerAction(e.params, e.stmts, scope, env);   // AC-1b
         return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return e.stmts ? this.runStmts(e.stmts, scope, en) : this.ev(e.body, scope, en); };
       case "stylemap": return classMap(e.css);                      // 07 CSS-5
       case "call": {

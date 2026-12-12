@@ -2,7 +2,7 @@
 //! compiler for `target`, each importing its dependencies by `.rx` path, with the program's stylesheet. What `rxc app`
 //! prints and the Node-API build (`src/node.rs`) returns to `@reactivescript/compiler/vite`.
 use crate::check::check_modules;
-use crate::emit::{compile_linked_as, lower_view, Target};
+use crate::emit::{compile_checked, lower_view, Target};
 use crate::modules::load_target;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -63,7 +63,7 @@ pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, libr
         if !checked.diags.is_empty() {
             return Err(json!({ "diagnostics": checked.diags.iter().map(|d| { let mut j = d.to_json(); if j["file"].is_null() { j["file"] = json!(set.entry); } j }).collect::<Vec<_>>() }));
         }
-        let out = compile_linked_as(&set, &[], true, library).map_err(|e| json!({ "error": format!("{entry}: not compiled: {}", e.0) }))?;
+        let out = compile_checked(&set, &[], true, library, &checked).map_err(|e| json!({ "error": format!("{entry}: not compiled: {}", e.0) }))?;
         let mut modules = Map::new();
         for (name, module) in &out.files {
             let path = &out.paths[name];

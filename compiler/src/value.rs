@@ -9,6 +9,16 @@ pub enum Effect {
     Io,
 }
 
+/// Native setup closures return accessors. A declared host factory returns
+/// the raw result. A join of the two conventions cannot be bound safely.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Setup {
+    Native,
+    Host,
+    Mixed,
+}
+
 /// A rest parameter denotes the tail of the actual argument list. Its
 /// elements keep independent effects when selected by index in a helper.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +57,11 @@ pub struct Value {
     pub renders: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub instantiates: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setup: Option<Setup>,
+    /// Provider keys required at a returned factory's binding.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<(usize, Argument, Vec<String>)>, // enclosing call depth, argument index, path
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -101,6 +116,13 @@ impl Value {
         self.owned |= other.owned;
         self.renders |= other.renders;
         self.instantiates |= other.instantiates;
+        self.setup = match (self.setup, other.setup) {
+            (Some(a), Some(b)) if a != b => Some(Setup::Mixed),
+            (a, b) => a.or(b),
+        };
+        for k in other.needs {
+            if !self.needs.contains(&k) { self.needs.push(k); }
+        }
         for k in other.fails {
             if !self.fails.contains(&k) {
                 self.fails.push(k);
@@ -192,6 +214,7 @@ impl Value {
     }
 
     pub fn map_contexts(&mut self, map: &dyn Fn(&mut String)) {
+        self.needs.iter_mut().for_each(map);
         for (_, arg, _) in &mut self.args {
             if let Argument::Context { context } = arg { map(context); }
         }
@@ -300,7 +323,7 @@ impl Value {
         let runs = std::mem::take(&mut answer.runs);
         let mut effects = Self {
             effect: self.effect,
-            instantiates: self.instantiates,
+            instantiates: self.instantiates || self.setup.is_some(),
             inputs: self.inputs,
             pending: answer.pending,
             fails: answer.fails.clone(),

@@ -533,18 +533,20 @@ export type ExportSig =
   | { kind: "context"; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
   | { kind: "type"; views: TypeViews };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
 export type ModSig = { file: string; origins?: Map<string, [string, number]>; exports: Map<string, ExportSig> };
-type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean };   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
+export type SetupCalls = Map<Expr, "native" | "host">;
+type Opts = { setups?: SetupCalls; sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean };   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
 
 export function check(p: Program, opts: Opts = {}): Diagnostic[] { const c = new Checker(opts); c.run(p); return c.diags; }
 export function checkWithSignature(p: Program, opts: Opts = {}): { diags: Diagnostic[]; advice: Diagnostic[]; sig: ModSig; model: Model; peeks: PeekFacts } { const c = new Checker(opts); c.run(p); return { diags: c.diags, advice: c.advice, sig: c.signature(p), model: c.model.build(opts.file ?? "main.rx"), peeks: c.peekFacts(p) }; }
 /** CN-4b / MO-3: check every module of a program, dependencies first, each against its imports' signatures only. */
-export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: string[] = []): { diags: Diagnostic[]; advice: Diagnostic[]; sigs: Map<string, ModSig>; models: Map<string, Model> } {   // whole: E-5a, the modules are the whole program
+export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: string[] = []): { diags: Diagnostic[]; advice: Diagnostic[]; sigs: Map<string, ModSig>; models: Map<string, Model>; setups: SetupCalls } {   // whole: E-5a, the modules are the whole program
+  const setups: SetupCalls = new Map();
   const sigs = typeSignatures(set); const diags: Diagnostic[] = [...set.diags];   // MO-9: a module known by its .d.rx
   const models = new Map<string, Model>();                              // CP-6: each module's resolved model
   const facts: [string, PeekFacts][] = []; const advice: Diagnostic[] = [];   // advice: 99, the advisory rows — about a correct program, never an error
-  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, spa, whole }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
+  for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { setups, sigs, file: path, declarations: set.declarations, spa, whole }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
   if (whole) { diags.push(...resolvePeeks(facts, set, hosts)); diags.push(...hostExports(sigs, hosts, spa)); }
-  return { diags, advice, sigs, models };
+  return { diags, advice, sigs, models, setups };
 }
 
 /** 11 CP-4d: a component a JS host renders (`pages.rx?rx-lib`) is applied where the checker cannot see, so nothing above
@@ -575,7 +577,7 @@ class Checker {
   private line = 1;
   private seq = 0;
   private fnRegions = new Map<Region, Sym>();
-  private fnSites: { region: Region; fn: Sym; line: number }[] = [];
+  private fnSites: { region: Region; needs: () => string[] | undefined; display: string; line: number }[] = [];
   private uses: { region: Region; name: string; line: number; display: string }[] = [];   // name: the context's key
   // R-f: recorded during the walk, resolved after it (every symbol's thunks exist by then)
   private readers: { region: Region; e: Expr; env: Env; line: number }[] = [];
@@ -1020,7 +1022,8 @@ class Checker {
       if (x.kind === "comp") { bindComp(x, alias); continue; }   // MO-11a
       if (d.pure && !x.pure) this.err("IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (d.side && x.side !== d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
-      const value = x.ret && jsResultEffects(x.ret);
+      const result = x.ret ? jsResultEffects(x.ret) : undefined;
+      const value = x.shape === "setup" ? { setup: "host" as const, ...result } : result;
       if (x.instantiates) { this.bind(env, alias, { kind: "fn", ...(value && { value }), name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.renders ? { renders: true } : {}), ...(x.rendersRoot ? { rendersRoot: true } : {}), ...(x.carries ? { carries: jsKeys(x.carries) } : {}), ...(x.carrier ? { carrier: true } : {}), ...(x.under ? { under: x.under } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.forwards ? { forwards: true } : {}), ...(x.methods ? { methods: x.methods } : {}), ...(x.ret ? { retTy: x.ret } : {}) }); continue; }   // MO-10a: a primitive is an instantiation (RG-6)
       this.bind(env, alias, { kind: "import", ...(value && { value }), name: alias, region: env.region, line: d.line, io: !x.pure, returnsPromise: x.kind === "fn" && (!!x.rejects || x.ret?.trim().startsWith("Promise<")), ...(x.kind === "fn" && x.ret !== undefined && tyDisposer(x.ret) ? { disposer: true } : {}), rejects: new Set(x.rejects ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(generated ? { generated } : {}) });
     }
@@ -1255,6 +1258,7 @@ class Checker {
         return;
       }
       case "eq": {
+        if (!d.deferred && !d.key && d.e.k === "call") this.bindings.add(d.e);
         const kind = d.deferred ? "deferred" : d.key ? "keyed" : "memo";
         const made = env.vars.get(d.name);
         // A direct equation alias is checked at each use of the name.
@@ -1276,7 +1280,7 @@ class Checker {
         if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e;
           const line = this.line;
           if (f.foreign === undefined) this.later.push(() => { this.line = line; this.checkCallee(call, env, false, !!ctx.inFn); });
-          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); this.fnSites.push({ region: env.region, fn: f, line: this.line });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const param = parameter(f.params, i); const value = param && !param.ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); this.fnSites.push({ region: env.region, needs: () => f.needs, display: f.name, line: this.line });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const param = parameter(f.params, i); const value = param && !param.ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); return;
       }
       case "provide": {
@@ -1332,6 +1336,7 @@ class Checker {
         if (me && r !== env.region) this.fnRegions.set(r, me);
         for (const p of d.params) this.bind(inner, p.name, { kind: p.ref ? "eq" : "value", name: p.name, region: r, line: d.line, param: true, paramOf: me });   // MO-10k
         if (d.exported) this.sinks.push({ names: [d.name], env, line: this.line, why: "what an exported fn gives, for importers to render elsewhere" });
+        this.returnedArrows(d.tail);
         this.comp("fn", env, { name: d.name }, () => { this.block(d.decls, [], inner, { scope: "reactive", inFn: true }); this.expr(d.tail, inner, { scope: "reactive", inFn: true }); });
         { const sym = env.lookup(d.name)!; this.valueFns.push(sym); sym.fnTail = d.tail; sym.fnEnv = inner; sym.failsT = this.failsThunk(d.tail, inner); sym.rows = this.rowsThunk(d.tail, inner); }
         return;
@@ -1601,7 +1606,7 @@ class Checker {
     }
     return kids(e, env, tp);
   }
-  private snapshotArgs(call: Extract<Expr, { k: "call" }>, f: Sym, env: Env) {
+  private snapshotArgs(call: Extract<Expr, { k: "call" }>, f: Pick<Sym, "params" | "name">, env: Env) {
     call.args.forEach((a, i) => {
       const p = parameter(f.params, i); if (!p || p.ref) return;
       const reads = new Set<string>(); readsOutsidePeek(a, reads);
@@ -2195,6 +2200,16 @@ class Checker {
   }
   // A reactive call through a component input requires a pure value at every application.
   // Resolve after the walk so declaration order and forwarding through wrappers do not matter.
+  private bindings = new Set<Expr>();
+  private returnedCalls = new Set<Expr>();
+  private nativeBodies = new Map<Expr, Sym>();
+  // Only the entire result of a returned arrow can instantiate a native
+  // helper. Ordinary callbacks retain E-9, including callbacks to map.
+  private returnedArrows(e: Expr) {
+    if (e.k === "fn" && !e.stmts && e.body.k === "call" && !e.body.opt) this.returnedCalls.add(e.body);
+    if (e.k === "rec") for (const f of e.fields) if ("v" in f) this.returnedArrows(f.v);
+    if (e.k === "if") { this.returnedArrows(e.t); this.returnedArrows(e.f); }
+  }
   private arrowEnvs = new WeakMap<Expr, Env>();
   private seeds: [Sym, Expr, Env][] = [];
   private valueFns: Sym[] = [];
@@ -2203,8 +2218,23 @@ class Checker {
   private checkCallee(e: Extract<Expr, { k: "call" }>, env: Env, imperative: boolean, inFn: boolean) {
     const f = e.f;
     const callee = this.value(f, env);
-    const { effects } = this.invocation(e, env, this.awaitedCalls.has(e) ? "await" : "sync");
-    if (effects.instantiates && !callee.instantiates)
+    const { effects, answer } = this.invocation(e, env, this.awaitedCalls.has(e) ? "await" : "sync");
+    const maker = f.k === "id" && env.lookup(f.name);
+    if (answer.setup && maker && maker.kind === "fn" && !maker.instantiating) this.snapshotArgs(e, maker, env);
+    if (callee.setup) {
+      if (callee.setup === "mixed") {
+        this.err("INSTANTIATION_NOT_BOUND", "E-9", `${show(f)}(…) selects incompatible factory results. Bind each factory in its own branch`);
+      } else if (imperative || !this.bindings.has(e) || callee.instantiates) {
+        this.err("INSTANTIATION_NOT_BOUND", "E-9", `${show(f)}(…) is a setup factory: bind its call directly in an equation (RG-6)`);
+      } else {
+        this.opts.setups?.set(e, callee.setup);
+        if (callee.setup === "native") this.fnSites.push({
+          region: env.region, needs: () => this.value(f, env).needs, display: show(f), line: this.line,
+        });
+        this.snapshotArgs(e, { name: show(f), params: [{ name: "args", rest: true, ref: false }] }, env);
+      }
+    }
+    if (effects.instantiates && !callee.instantiates && !callee.setup)
       this.err("INSTANTIATION_NOT_BOUND", "E-9", "a callback declares state: bind the original function directly (RG-6)");
     if (effects.promise && (!callee.result?.promise || callee.result.runs))
       this.err("ASYNC_CALLBACK", "R-io-5", "this callback returns a promise: await the call that returns it, or pass a synchronous callback");
@@ -2225,7 +2255,9 @@ class Checker {
     }
   }
   private callEffect(f: Expr, env: Env, pick: string[] = []) {
-    return this.recordEffect(V.invoke(V.project(this.value(f, env), pick), [], "sync").effects);
+    const target = V.project(this.value(f, env), pick);
+    if (target.setup) this.err("INSTANTIATION_NOT_BOUND", "E-9", "a component calls this input reactively. Bind the setup factory before passing the result");
+    return this.recordEffect(V.invoke(target, [], "sync").effects);
   }
   private recordEffect(v: V.Value) {
     for (const [site, path] of v.inputs ?? []) if (path[0] || path.length > 1) this.needed.push({ site, path, line: this.line });
@@ -2260,13 +2292,13 @@ class Checker {
     let changed = true;
     while (changed) {
       changed = false;
-      for (const { region, fn } of this.fnSites) for (const key of fn.needs ?? []) {
+      for (const { region, needs } of this.fnSites) for (const key of needs() ?? []) {
         const caller = this.contextCaller(region, key);
         if (caller && requireAt(caller, key)) changed = true;
       }
     }
-    for (const { region, fn, line } of this.fnSites) for (const name of fn.needs ?? []) {
-      if (!this.contextCaller(region, name)) this.uses.push({ region, name, line, display: `${fn.name}()` });
+    for (const { region, needs, display, line } of this.fnSites) for (const name of needs() ?? []) {
+      if (!this.contextCaller(region, name)) this.uses.push({ region, name, line, display: `${display}()` });
     }
   }
   private resolveCalls() {
@@ -2373,7 +2405,9 @@ class Checker {
     const prelude = f.k === "id" && !env.lookup(f.name) && ["map", "filter", "every"].includes(f.name);
     const collection = method && !callee.result && !callee.effect && DRAFT_CALLBACKS.has(method);
     const args = prelude || collection || callee.args || callee.answers || callee.result ? e.args.map(go) : [];
-    const call = V.invoke(callee, args, mode, key => this.contextInput(env.region, key, depth));
+    const call = V.invoke(callee, args, mode, key => this.nativeBodies.has(e)
+      ? { args: [[0, { context: key }, []]] }
+      : this.contextInput(env.region, key, depth));
     if (prelude || (collection && (f.k === "member" || f.k === "index"))) {
       const c = f.k === "id" ? V.collection(f.name, args[0] ?? {}, args[1] ?? {}) : V.collection(method!, go(f.o), args[0] ?? {}, args[1]);
       call.answer = V.join(call.answer, c.answer);
@@ -2439,13 +2473,13 @@ class Checker {
         });
         const inner = this.arrowEnvs.get(e);
         const result = !e.stmts && inner ? this.summary(e.body, inner, busy, [e, ...arrows]) : {};
-        return { ...(e.stmts && { effect: "action" }), ...(owned && { owned: true }), ...(!V.empty(result) && { result }) };
+        const target = this.nativeBodies.get(e.body);
+        return { ...(target && { setup: "native" as const, ...(target.needs?.length && { needs: target.needs }) }), ...(e.stmts && { effect: "action" }), ...(owned && { owned: true }), ...(!V.empty(result) && { result }) };
       }
       case "member": return V.select(go(e.o), e.p);
       case "index": return V.select(go(e.o), litKey(e.i) ?? "*");
       case "call": return this.invocation(e, env, "return", go, arrows.length).answer;
       case "await": return V.awaited(go(e.e));
-      case "catch": return V.join(go(e.e), go(e.alt));
       case "rec": return e.fields.reduce<V.Value>((v, f) => V.join(v, "spread" in f ? go(f.spread) : V.field(f.key, go(f.v))), {});
       case "arr": {
         let spread = false;
@@ -2455,8 +2489,14 @@ class Checker {
           return V.join(v, V.field(spread ? "*" : String(i), child));
         }, {});
       }
-      case "if": return V.join(go(e.t), go(e.f));
-      case "bin": return ["&&", "||", "??"].includes(e.op) ? V.join(go(e.l), go(e.r)) : {};
+      case "catch": case "if": case "bin": {
+        if (e.k === "bin" && !["&&", "||", "??"].includes(e.op)) return {};
+        const [a, b] = e.k === "if" ? [e.t, e.f] : e.k === "catch" ? [e.e, e.alt] : [e.l, e.r];
+        const t = go(a), f = go(b);
+        if (t.setup !== f.setup && !(a.k === "lit" && a.v == null) && !(b.k === "lit" && b.v == null))
+          return { ...V.join(t, f), setup: "mixed" };
+        return V.join(t, f);
+      }
       case "peek": case "latest": return go(e.e);
       case "omit": {
         const { fields, ...v } = go(e.e);
@@ -2481,6 +2521,10 @@ class Checker {
    *  call while the view computes, and hand the handler its result: `onClick={save()}` for `onClick={() => { save() }}`.
    *  The arms of a condition are read the same way. */
   private handlerCalled(e: Expr, env: Env, attr: string) {
+    if (this.value(e, env).setup) {
+      this.err("INSTANTIATION_NOT_BOUND", "E-9", `${attr} takes a handler. Bind the setup factory in an equation and pass a handler from its result`);
+      return;
+    }
     if (e.k === "call") {
       let code: string | undefined;
       const effect = this.callEffect(e.f, env);
@@ -2607,7 +2651,10 @@ class Checker {
             else this.err("IO_IN_REACTIVE", "IO-2", `${e.f.name}(…) is io and is called in reactive scope (R-io-3)${s?.ioVia ? ` — its server body calls ${s.ioVia}` : ""}${s?.generated ? ` — its declaration is a draft generated from ${s.generated}'s types, which never guesses \`pure\`: if calling it writes nothing, declare it \`pure fn\` in rx-types/${s.generated}.d.rx (MO-8l)` : ""}`);
           }
           if (s?.side === "client" && ctx.scope === "reactive" && !ctx.server && !this.awaitedCalls.has(e)) this.err("CLIENT_NOT_AWAITED", "SF-5b", `${e.f.name}(…) is \`client\` JS: in reactive scope it is awaited — a client question, asked once the browser has the page (SV-7b) — never called for its value now`);
-          if (s?.kind === "fn" && s.instantiating) this.err("INSTANTIATION_NOT_BOUND", "E-9", `${e.f.name}(…) declares state: bind it, \`x = ${e.f.name}(…)\` (RG-6)`);
+          if (s?.kind === "fn" && s.instantiating && s.foreign === undefined && this.returnedCalls.has(e)) {
+            this.nativeBodies.set(e, s);
+            this.snapshotArgs(e, s, env);
+          } else if (s?.kind === "fn" && s.instantiating) this.err("INSTANTIATION_NOT_BOUND", "E-9", `${e.f.name}(…) declares state: bind it, \`x = ${e.f.name}(…)\` (RG-6)`);
           if (s?.kind === "comp") this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.f.name} called as a function: apply it in a view`);
           this.markCallbacks(e.args, s?.cbs);
           if (s?.kind === "action" && s.arity) {

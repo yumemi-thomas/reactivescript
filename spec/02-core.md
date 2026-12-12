@@ -223,6 +223,18 @@ Function application `f(e…)` covers both language functions and FFI imports;
   snapshot rule as an individual value parameter. Selecting an element
   preserves the effect of that argument. A rest parameter cannot be marked
   `ref` or `?`. These markers survive signatures and TypeScript projection.
+- **E-9a (Returned setup factories).** A function can return an arrow
+  whose expression body directly calls a named native instantiating
+  function, as in `fn make(offset: number) => (n: number) => counter(n + offset)`.
+  Given `start = make(10)`, each binding such as `one = start(1)` creates
+  its own instance under the binding's owner. The factory can also be
+  returned in a record and exported through another module. Its call must
+  occupy the whole right side of an equation (RG-6). Calling it in a view,
+  using it as a handler or passing it to `map` is invalid. The snapshot
+  check (E-10) applies to value arguments captured when making the factory
+  and to arguments supplied when binding the instance. A conditional can
+  select an absent factory for an optional call. A choice between a setup
+  factory and an ordinary function needs separate bindings (S-module-52).
 - **E-11 (Lazy conditional).** In `c ? a : b` as an expression, only
   the selected arm is demanded; the equation's inputs are `c`'s plus the
   selected arm's, and change as `c` changes. The unselected arm is neither

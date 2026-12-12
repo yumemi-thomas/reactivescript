@@ -70,13 +70,14 @@ try {
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export action changeBy(value: number, extra?: number) { count := value + (extra ?? 0) }",
+    "export fn forms() => (initial: string) => createForm<string>(initial)",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
     "export fn pickSecond<T>(...choices: T[]): T => choices[1]",
     "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { useLayout, useCommands, apply, later, pickSecond, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { forms, useLayout, useCommands, apply, later, pickSecond, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
   // The same core is reachable as a public subpath and through a longer
   // barrel graph. Its imports must have the same names in both builds.
   writeFileSync(path.join(ws, "forms/src/first.rx"), "export base = 2\n");
@@ -106,6 +107,16 @@ try {
     ["js", "export const wrap = value => ({ value });"],
     ["d.rx", "export pure fn wrap<T>(x: T): Wrapped<Widen<T>> instantiates"],
     ["d.ts", 'import type { Wrapped, Widen } from "../index.js"; export function wrap<T>(x: T): Wrapped<Widen<T>>;'],
+  ]) {
+    const file = path.join(helpers, "text." + ext);
+    writeFileSync(file, read(file) + "\n" + declaration);
+  }
+  writeFileSync(query, 'import { allocator } from "./host/text.js"\n' + read(query) +
+    '\nexport fn createPool() {\n  acquire = allocator()\n  acquire\n}\n');
+  for (const [ext, declaration] of [
+    ["js", "export function allocator() { let n = 0; return value => ({ value, index: ++n, close() {} }); }"],
+    ["d.rx", "export pure fn allocator(): setup (value: string) => { value: string; index: number; close: () => void } instantiates"],
+    ["d.ts", "export function allocator(): (value: string) => { value: string; index: number; close: () => void };"],
   ]) {
     const file = path.join(helpers, "text." + ext);
     writeFileSync(file, read(file) + "\n" + declaration);
@@ -155,6 +166,16 @@ try {
   const workspace = path.join(ws, "main.rx");
   writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, Slot, Forwarded, label")
     .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("</button>", "</button><Forwarded />").replace("{count}/", "<Slot value={shown}>{view (n) { <b>{n}</b> }}</Slot>/"));
+  writeFileSync(workspace, 'import { forms } from "@acme/forms"\nimport { createPool } from "@acme/query"\n' +
+    read(workspace).replace("  shown = ", [
+      '  make = forms()',
+      '  item = make("blue")',
+      '  acquire = createPool()',
+      '  first = acquire("A")',
+      '  second = acquire("B")',
+      '  shown = ',
+    ].join("\n")).replace('increment() }', 'increment() item.change("red") }')
+      .replace("<Forwarded />", "<Forwarded /><output>{first.value}{first.index}/{second.value}{second.index}/{item.value}</output>"));
   const invalid = path.join(ws, "invalid");
   cpSync(path.join(ws, "forms"), invalid, { recursive: true });
   const invalidBuild = (text, expected) => {
@@ -205,6 +226,7 @@ try {
   });
   const html = await render();
   assert.match(html, /TEA/);
+  assert.match(html, /blue/);
   assert.equal(await render(), html);
   const client = buildSync({ stdin: { contents: `
     import main from "./dom.js";
@@ -226,9 +248,12 @@ try {
     assert.deepEqual(await page.locator("main > i").evaluateAll(ns => ns.map(n => n.getAttribute("data-received"))), ["I", "I", "I", null, "I", "I", "I", null]);
     const buttons = page.locator("button");
     assert.deepEqual(await buttons.allTextContents(), ["TEA 0/0", "TEA 0/0"]);
+    const outputs = page.locator("main > output");
+    assert.deepEqual(await outputs.allTextContents(), ["A1/B2/blue", "A1/B2/blue"]);
     await buttons.first().click();
     await page.waitForFunction(() => document.querySelector("button").textContent === "JUICE 1/1");
     assert.deepEqual(await buttons.allTextContents(), ["JUICE 1/1", "TEA 0/0"]);
+    assert.deepEqual(await outputs.allTextContents(), ["A1/B2/red", "A1/B2/blue"]);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
   console.log("✓ installed packages render, hydrate and share state only within one app");
@@ -245,6 +270,11 @@ try {
   reject(optional.replace("changeBy(1)", "changeBy()"), "ARGUMENT_COUNT");
   reject(optional.replace("changeBy(1)", "changeBy(1, 2, 3)"), "ARGUMENT_COUNT");
   assert.match(read(path.join(ws, "forms/dist/core.d.ts")), /extra\?: number/);
+  reject(source.replace("{first.value}", '{acquire("wrong").value}'), "INSTANTIATION_NOT_BOUND");
+  reject(source.replace('acquire("B")', 'acquire(form.value)'), "SNAPSHOT_ARGUMENT");
+  reject(source.replace("{first.value}", "{first.close()}"), "IO_IN_REACTIVE");
+  reject(source.replace("{first.value}", "{item.change('orange')}"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  console.log("✓ installed host and native factories preserve ownership and command restrictions");
   const contextApp = [
     'import { useLayout, useCommands } from "@acme/forms"',
     'import { layout, commands } from "@acme/forms/core"',

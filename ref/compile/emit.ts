@@ -8,7 +8,7 @@ import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
 import { inferredAction } from "../src/infer.ts";
 import { transform } from "@solidjs/compiler";
-import { unwrapServer, litKey, argCalls } from "../src/check.ts";
+import { checkModules, unwrapServer, litKey, argCalls } from "../src/check.ts";
 import { isPrims } from "../src/prims.ts";
 import type { Shape, JsDecl } from "../src/parse.ts";
 
@@ -75,6 +75,7 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
   const out = (path: string) => path === set.entry ? "main.mjs" : set.order.includes(path) ? `m${set.order.indexOf(path)}.mjs` : `${path.split("/").pop()!.replace(/\.rx$/, "")}.mjs`;
   const live = runtimeOrder(set);
   const g = new Gen(usage(live.map(path => set.programs.get(path)!), opts.extraStmts), { set, out });
+  g.setups = checkModules(set).setups;
   const files = new Map<string, string>();
   for (const path of live) {
     const p = set.programs.get(path)!; g.beginModule(path, p.decls);
@@ -103,6 +104,7 @@ export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage(
 export function compileDynamicExpr(e: Expr): string { const g = new Gen(usage({ decls: [], view: [] })); return g.expr(e, new Env(null), { imp: true, dyn: true }); }
 
 class Gen {
+  setups = new Map<Expr, "native" | "host">();
   u: Usage;
   file = "main.rx"; css: string[] = [];
   top: string[] = [];                                   // module-level code: hoisted server functions and the module's error classes
@@ -384,6 +386,12 @@ class Gen {
       const inner = new Env(env); inner.vars.set("d", { kind: "val", js: "v$d" });
       return `${pad}const ${b.js} = __rt.draft(__rt.untrack(() => ${this.expr(seed.init, env, { imp: false })}), (v$d) => {\n${this.draftBody(d.e.body, inner, ind + 1)}\n${pad}});${reg}`;
     }
+    const setup = this.setups.get(d.e);
+    if (setup) {
+      const value = `__rt.untrack(() => ${this.expr(d.e, env, { imp: false })})`;
+      if (setup === "native") return `${pad}const ${b.js} = ${value} ?? (() => undefined);${reg}`;
+      return `${pad}const __setup$${b.js} = ${value};\n${pad}const ${b.js} = () => __setup$${b.js};${reg}`;
+    }
     if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.kind === "ifn") return `${pad}const ${b.js} = ${this.instantiate(d.e, env)};${reg}`;   // RG-6
     const fx = this.foreign(d, env, b, pad); if (fx !== null) return b.kind === "comp" ? `${fx}\n${pad}__rt.reg(${J(d.name)}, { value: ${b.js} });` : `${fx}${reg}`;
     if (d.key) return `${pad}const ${b.js} = __rt.keyed(${J(d.name)}, ${J(d.key)}, () => ${this.expr(d.e, env, { imp: false, tail: true })}, ${d.e.k === "rec"});${reg}`;
@@ -621,6 +629,8 @@ class Gen {
       case "fn": {
         const inner = this.params(env, e.params); const ps = e.params.map(mg).join(", ");
         { const ds = this.draftClosures.get(e); if (ds) { for (const j of ds) { const p = e.params[j]; if (p !== undefined) inner.vars.set(p, { kind: "val", js: mg(p), draft: true }); } this.raw.add(e.body); } }   // MO-10i: the parameters a library hands its draft; what the callback gives back is the library's
+        if (!e.stmts && e.body.k === "call" && e.body.f.k === "id" && inner.lookup(e.body.f.name)?.kind === "ifn")
+          return `(${ps}) => ${this.instantiate(e.body, inner)}`;
         if (e.stmts && inferredAction(e.stmts)) return `(${ps}) => __rt.action(function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n})()`;   // AC-1b: an inferred action lowers as `action { … }` does, to Solid's action()
         if (e.stmts) { const async = this.hasAwait(e.stmts); return `${async ? "async " : ""}(${ps}) => {\n${this.stmts(e.stmts, inner, { imp: true, async, dyn: ctx.dyn, effect: ctx.effect }, 0)}\n}`; }
         return `(${ps}) => ${this.expr(e.body, inner, { imp: ctx.imp, dyn: ctx.dyn, effect: ctx.effect })}`;
