@@ -222,13 +222,16 @@ pub fn compile_linked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool) -> 
 pub fn compile_linked_as(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool) -> R<Compiled> {
     let live = set.runtime_order();
     let programs: Vec<&Program> = live.iter().map(|p| &set.programs[p]).collect();
-    let mut g = Gen::new(usage(&programs, extra), set);
+    let mut g = Gen::new(if library { Usage::default() } else { usage(&programs, extra) }, set);
     g.by_source = by_source;
     let mut files = IndexMap::new();
     let mut paths = IndexMap::new();
     let mut module_css = IndexMap::new();
     for path in live {
         let p = &set.programs[path];
+        // MO-9: a library file is emitted once, irrespective of which
+        // public entry reached it and which names its siblings happen to use.
+        if library { g.u = usage(&[p], &[]); }
         let css0 = g.css.len();
         g.begin_module(path, &p.decls);
         let mut deps: Vec<&str> = vec![];
@@ -403,8 +406,11 @@ impl<'p> Gen<'p> {
             format!("{}.mjs", base.strip_suffix(".rx").unwrap_or(base))
         }
     }
-    fn mod_index(&self, path: &str) -> i64 {
-        self.set.order.iter().chain(self.set.signatures.keys()).position(|p| p == path).map(|i| i as i64).unwrap_or(-1)
+    fn mod_index(&self, path: &str) -> usize {
+        // Number bindings by their first local import, never by the order
+        // in which the application happened to discover this dependency.
+        self.mod_decls.iter().position(|d| matches!(d, Decl::Import { type_only: false, resolved: Some(r), .. } if r == path))
+            .expect("module binding has a local import")
     }
     fn dep_var(&self, path: &str) -> String {
         format!("__m{}", self.mod_index(path))
@@ -415,6 +421,9 @@ impl<'p> Gen<'p> {
         self.top = vec![];
         self.top_fns = HashSet::new();
         self.mod_decls = decls;
+        self.sf_seq = 0;
+        self.hoist_seq = 0;
+        self.style_ids = 0;
         self.arg_calls = HashMap::new();
         crate::check::arg_calls(&crate::ast::decls_json(decls), &mut self.arg_calls);
         self.server_names = IndexMap::new();
@@ -2146,6 +2155,12 @@ impl<'p> Gen<'p> {
     }
     fn attr(&mut self, name: &str, e: &Expr, env: Env) -> R<(String, AttrValue)> {
         let x = self.expr(e, env, &Ctx { imp: is_handler(name), ..Ctx::default() })?;
+        // RX refs are callbacks. A bare optional member is dropped by
+        // Solid's component-ref transform. Pass a value it can call, never
+        // a potential assignment target on the caller's object.
+        let x = if name == "ref" && !matches!(e.k, ExprKind::Fn { .. }) {
+            rtc("untrack", vec![thunk(x)])
+        } else { x };
         Ok((name.to_string(), AttrValue::Expr(x)))
     }
     fn view_value(&self, e: &Expr, env: Env) -> bool {

@@ -49,6 +49,16 @@ try {
     "  id: string",
     "}) => options.name + options.id",
     "export component Pick<T extends string>(p: { value: T; onChange: (v: T) => void }) { <button onClick={() => { p.onChange(p.value) }}>{p.value}</button> }",
+    "fn refState() {",
+    "  action attach(el: Element) { el.setAttribute(`data-received`, el.tagName) }",
+    "  { attach }",
+    "}",
+    "component Apply(p: { ref?: (el: Element) => void }) { <i ref={p.ref} /> }",
+    "export component Forwarded() {",
+    "  state = refState()",
+    "  action delegate(el: Element) { state.attach(el) }",
+    "  <Apply ref={state.attach} /><Apply ref={delegate} /><Apply />",
+    "}",
     "export component Slot<T>(p: { value: T; children: (value: T) => View }) { <span>{p.children(p.value)}</span> }",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
@@ -57,7 +67,13 @@ try {
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded } from "./core"\n');
+  // The same core is reachable as a public subpath and through a longer
+  // barrel graph. Its imports must have the same names in both builds.
+  writeFileSync(path.join(ws, "forms/src/first.rx"), "export base = 2\n");
+  writeFileSync(path.join(ws, "forms/src/second.rx"), "export unit = 1\n");
+  writeFileSync(barrel, 'import { base } from "./first"\n' + read(barrel) + '\nexport size = base\n');
+  writeFileSync(core, 'import { unit } from "./second"\n' + read(core).replace("count + 1", "count + unit"));
   // A native package can bind host facilities through small JS adapters.
   // Exercise both the executable graph and the public type-only graph.
   const query = path.join(ws, "query/src/index.rx");
@@ -102,8 +118,8 @@ try {
     assert.match(read(path.join(ws, "forms/dist/core.d." + ext)), /by\?: number/);
   }
   const workspace = path.join(ws, "main.rx");
-  writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, Slot, label")
-    .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("{count}/", "<Slot value={shown}>{view (n) { <b>{n}</b> }}</Slot>/"));
+  writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, Slot, Forwarded, label")
+    .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("</button>", "</button><Forwarded />").replace("{count}/", "<Slot value={shown}>{view (n) { <b>{n}</b> }}</Slot>/"));
   const invalid = path.join(ws, "invalid");
   cpSync(path.join(ws, "forms"), invalid, { recursive: true });
   const invalidBuild = (text, expected) => {
@@ -171,6 +187,7 @@ try {
     await page.setContent(generateHydrationScript() + "<main>" + html + "</main><main></main>");
     await page.addScriptTag({ content: client });
     assert.deepEqual(errors, []);
+    assert.deepEqual(await page.locator("main > i").evaluateAll(ns => ns.map(n => n.getAttribute("data-received"))), ["I", "I", null, "I", "I", null]);
     const buttons = page.locator("button");
     assert.deepEqual(await buttons.allTextContents(), ["TEA 0/0", "TEA 0/0"]);
     await buttons.first().click();

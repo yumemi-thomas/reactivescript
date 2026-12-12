@@ -112,6 +112,7 @@ class Gen {
   /** Begin a module: what a hoisted server function may name at module level (SF-3: imports, error classes, server fns). */
   beginModule(path: string, decls: Decl[]) {
     this.file = path; this.top = []; this.modDecls = decls; this.serverNames = new Map();
+    this.sfSeq = this.hoistSeq = 0;
     this.argCalls = new Map(); argCalls(decls, this.argCalls);
     for (const d of decls) if (d.k === "server" || (d.k === "eq" && unwrapServer(d.e))) this.serverNames.set(d.name, `sf$${d.name}`);
     // a package's JS (\`@solidjs/web/server-functions\`): a real import at module level, where a hoisted server fn's wrappers are
@@ -165,7 +166,7 @@ class Gen {
   private styleHash: string | null = null;   // CSS-2: the scope class of the view being emitted
   mods?: { set: ModuleSet; out: (path: string) => string };
   constructor(u: Usage, mods?: { set: ModuleSet; out: (path: string) => string }) { this.u = u; this.mods = mods; }
-  modIndex(path: string) { const { order, signatures } = this.mods!.set; return [...order, ...(signatures?.keys() ?? [])].indexOf(path); }
+  modIndex(path: string) { return this.modDecls.findIndex(d => d.k === "import" && !d.typeOnly && d.resolved === path); }
   depVar(path: string) { return `__m${this.modIndex(path)}`; }
   /** An imported name's binding, from the exporting module's declaration (MO-3: a source is read-only here, so an accessor). */
   private importBind(path: string, name: string, alias: string): Bind {
@@ -711,7 +712,13 @@ class Gen {
     return `(${param}) => {\n${pre}${this.block(decls, view, inner, ind + 1)}\n${pad}}`;
   }
   private region(decls: Decl[], view: Markup[], env: Env, ind: number): string { return `{(${this.regionFn(decls, view, env, ind)})()}`; }
-  private attr(name: string, e: Expr, env: Env): string { return name === "..." ? `{...${this.expr(e, env, { imp: false })}}` : `${name}={${this.expr(e, env, { imp: isHandler(name) })}}`; }   // 07 §4: a spread is Solid's
+  private attr(name: string, e: Expr, env: Env): string {
+    if (name === "...") return `{...${this.expr(e, env, { imp: false })}}`;
+    let value = this.expr(e, env, { imp: isHandler(name) });
+    // Component refs must be values, even for optional member accesses.
+    if (name === "ref" && e.k !== "fn") value = `__rt.untrack(() => ${value})`;
+    return `${name}={${value}}`;
+  }
   private child(m: Markup, env: Env, ind: number): string {
     const re: Ctx = { imp: false };
     const pad = " ".repeat((ind + 1) * 2);
