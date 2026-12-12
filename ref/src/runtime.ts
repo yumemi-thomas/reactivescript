@@ -53,6 +53,7 @@ export class Node {
   value: unknown = undefined; hasValue = false;        // in-flight (σ′)
   committed: unknown = undefined; hasCommitted = false; // committed (σ)
   changedSinceCommit = false;
+  views?: Region[];   // RG-4c: render-prop invocations owned by this computation
   prev: unknown = undefined; hasPrev = false;           // C-2 (ruled 2026-10-23, DV-5): the value before the most recent change
   state: "clean" | "check" | "dirty" = "dirty";
   changed = false; demanded = false; evaluated = false; // this instant
@@ -688,6 +689,7 @@ export class Runtime {
       n.screenFor = null;
       for (;;) {
         n.lane = false; n.lanes = new Set(); n.inLanes = new Set(); n.flight = null; n.taint = new Set(); n.plainTaint = new Set(); n.taintFrom = new Set(); n.served = new Set(); n.probed = new Set(); n.plainAhead = new Set();
+        if (n.views) { for (const view of n.views) view.dispose(); n.views = undefined; }
         try { v = n.compute!(this); } catch (e) { if (e instanceof RuleError) throw e; v = new ErrVal(e); }
         // R-11 (Solid D-25, decision 1 of #4695): posture is per read. A plain read of a node this same pass also read ahead is
         // the screen's (`[x, pending? x]` in an equation is `[committed, true]` now, either order: Solid S-27's memo case). The pass
@@ -1215,7 +1217,20 @@ export class Runtime {
           if (!b || !("comp" in b)) throw new RuleError("SCOPE", `unknown component ${m.tag}`);
           const comp = b.comp; const r = new Region(region, this, region.boundary, b.home);   // owned at the application, names from the declaration (RG-7a, MO-6)
           const parts = m.attrs.map(a => ({ name: a.name, node: this.mkNode("eq", `${m.tag}.${a.name}`, region, rt => rt.evalExpr(a.e, region)) }));
-          const ownChildren = m.children.length > 0;
+          const kids = m.children.filter(c => c.k !== "mview");
+          const ownChildren = kids.length > 0;
+          for (const view of m.children) if (view.k === "mview") {
+            const name = view.prop ?? "children";
+            parts.push({ name, node: this.mkNode("eq", `${m.tag}.${name}`, region, () => (...args: unknown[]) => {
+              // Names come from the caller, provisions and lifetime from the invocation.
+              const owner = this.tracking?.region ?? r;
+              const scope = new Region(owner, this, owner.boundary, region);
+              if (this.tracking) (this.tracking.views ??= []).push(scope);
+              view.params.forEach((p, i) => scope.scope.set(p, { constant: args[i] }));
+              this.declare(view.decls, scope);
+              return new ViewValue(scope, view.body.map(c => this.inst1(c, scope)));
+            }) });
+          }
           let props: Record<string, unknown> = {};
           if (!parts.some(p => p.name === "...")) {
             for (const p of parts) if (!ownChildren || p.name !== "children") Object.defineProperty(props, p.name, { enumerable: true, get: () => this.readNode(p.node) });
@@ -1233,7 +1248,7 @@ export class Runtime {
             });
           }
           let children: ViewValue | null = null;                   // RG-4c: instantiated where first read — owned by the reader's region, named by the caller's
-          if (ownChildren) Object.defineProperty(props, "children", { enumerable: true, get: () => { if (!children) { const owner = this.tracking?.region ?? region; const cr = new Region(owner, this, owner.boundary, region); children = new ViewValue(cr, m.children.map(c => this.inst1(c, cr))); } return children; } });
+          if (ownChildren) Object.defineProperty(props, "children", { enumerable: true, get: () => { if (!children) { const owner = this.tracking?.region ?? region; const cr = new Region(owner, this, owner.boundary, region); children = new ViewValue(cr, kids.map(c => this.inst1(c, cr))); } return children; } });
           r.scope.set(comp.props, { constant: props, props: true });
           this.declare(comp.decls, r);
           return { k: "comp", inst: { region: r, items: comp.view.map(c => this.inst1(c, r)) } };

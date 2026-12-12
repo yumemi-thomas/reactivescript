@@ -70,6 +70,7 @@ function line(file: string, name: string, x: ExportSig): string {
       const s = x.sig;
       const props = Object.entries(s.props).map(([f, v]) => {
         const parts: string[] = [];
+        if (v.render) parts.push("view" + (v.optional ? "?" : "") + (v.plain ? "|static" : ""));
         if (v.renders) parts.push("renders");                                                // MO-11o: it renders what the prop's value carries
         if (v.takes?.length) parts.push(`takes(${v.takes.map(([p, holds, fails]) => `${p}${holds ? " pending" : ""}${fails.length ? ` fails(${fails.join(" | ")})` : ""}`).join(", ")})`);   // MO-10f: the fields it reads as ones that hold or fail
         if (!v.rendered) parts.push("unrendered");
@@ -233,6 +234,8 @@ export function parseSignature(src: string, file: string, links = new Map<string
         const [fname0, spec = ""] = f.includes(":") ? [f.slice(0, f.indexOf(":")).trim(), f.slice(f.indexOf(":") + 1).trim()] : [f.trim(), ""];
         const fname = fname0 === "...props" ? "*" : fname0;
         const v: CompSig["props"][string] = { f: new Set(), p: new Set(), rendered: true };
+        const view = /^view(\?)?(\|static)?(?=\s|$)/.exec(spec);
+        if (view) { v.render = true; v.optional = !!view[1]; v.plain = !!view[2]; }
         const a = /\baction\s+([A-Za-z_$][\w$]*)\s+catches\(([^)]*)\)/.exec(spec); if (a) v.action = { f: catchOf(a[2]), name: a[1] };
         let rest = a ? spec.replace(a[0], "") : spec;
         const tk = /(^|[^A-Za-z0-9_])takes\(((?:[^()]|\([^()]*\))*)\)/.exec(rest);          // `takes(data pending fails(Error), result.more pending)`

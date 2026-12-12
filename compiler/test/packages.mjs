@@ -49,6 +49,7 @@ try {
     "  id: string",
     "}) => options.name + options.id",
     "export component Pick<T extends string>(p: { value: T; onChange: (v: T) => void }) { <button onClick={() => { p.onChange(p.value) }}>{p.value}</button> }",
+    "export component Slot<T>(p: { value: T; children: (value: T) => View }) { <span>{p.children(p.value)}</span> }",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
@@ -56,7 +57,7 @@ try {
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot } from "./core"\n');
   // A native package can bind host facilities through small JS adapters.
   // Exercise both the executable graph and the public type-only graph.
   const query = path.join(ws, "query/src/index.rx");
@@ -101,8 +102,8 @@ try {
     assert.match(read(path.join(ws, "forms/dist/core.d." + ext)), /by\?: number/);
   }
   const workspace = path.join(ws, "main.rx");
-  writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, label")
-    .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("{count}/", "{shown}/"));
+  writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, Slot, label")
+    .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("{count}/", "<Slot value={shown}>{view (n) { <b>{n}</b> }}</Slot>/"));
   const invalid = path.join(ws, "invalid");
   cpSync(path.join(ws, "forms"), invalid, { recursive: true });
   const invalidBuild = (text, expected) => {
@@ -184,6 +185,7 @@ try {
     const ref = checkModules(loadModules(file, readDisk)).diags;
     for (const ds of [rust, ref]) assert(ds.some(d => d.code === code), code + " " + JSON.stringify(ds));
   }
+  reject('import { Slot } from "@acme/forms"\nexport default component App() { <Slot value={1}>static</Slot> }', "VIEW_FN_EXPECTED");
   const refApp = [
     'import { PassRef, EagerRef } from "@acme/forms"',
     'import { layout, summary } from "@acme/forms/core"',

@@ -1243,8 +1243,8 @@ export default component App() {
   exported as the component it is, not an accessor (CP-4b); `made` in the
   signature says it is a JS component, so an importer that has only the
   signature (MO-9) applies it as JSX's `<X />`, with no `children` prop.
-- **MO-11k (Render props) — proposed 2026-11-18.** A declared JS
-  component whose `children` field is typed as a function giving a `View`
+- **MO-11k (Render props) — proposed 2026-11-18.** An RX component
+  or a declared JS component whose `children` field is typed as a function giving a `View`
   (`children: (item: T, index: number) => View`) takes a render prop: the
   library calls it for each thing it renders (a virtual list's rows).
   A declaration with `children?` allows omission. When supplied, the same
@@ -1266,7 +1266,13 @@ export default component App() {
   a named view lambda among the children, `{view header (n) { … }}`: it is
   that prop (`header={(n) => …}`), checked as the children are; a name the
   declaration does not type as a function giving a `View` is
-  `VIEW_FN_MISPLACED`. Executable: S-module-14.
+  `VIEW_FN_MISPLACED`. Each named view gets a distinct prop name. The
+  unnamed view always supplies `children`. An RX component can admit both
+  ordinary children and a view lambda with `View | ((item: T) => View)`.
+  The signature records `view`, `view?` for an optional prop, and `|static`
+  when ordinary children are accepted. Each view is checked where that
+  particular prop is read, including through a package barrel. Executable
+  examples include S-module-14 and S-module-44.
 - **MO-11l (Fns that render what they are given) — proposed 2026-11-18.**
   `renders` on a declared fn that hands back no component (`createTable(ref
   options: { columns: { cell: Component }[] }): any renders`) says it

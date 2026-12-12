@@ -37,6 +37,7 @@ export type Region = {
   provides: Set<string>;
   catches?: Catch;                     // an `errored` body: what its boundary discharges (R-f-4)
   kids?: { comp: Region; site: Region; field?: string };   // children passed to a component: read where it reads props.children (R-f-5); `field`: what a prop carries, rendered where the component renders that prop (MO-11o)
+  slots?: Record<string, RenderProp>;
   js?: boolean;                        // a declared JS component's root (MO-11a)
   sig?: CompSig;                       // an imported component's root: its signature stands in for its body (MO-3)
   key?: string;                        // E-5a: a component root's identity across modules (`file#name`), for what its props are given
@@ -56,7 +57,8 @@ const escF = (chain: Step[], cls: string) => !chain.some(s => s.f && caught(s.f,
 const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "all" || s.p.has(name)));
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
-export type CompSig = { borrows?: string[][]; calls?: string[][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+type RenderProp = { render: true; optional: boolean; plain: boolean };
+export type CompSig = { borrows?: string[][]; calls?: string[][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -883,7 +885,7 @@ class Checker {
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
       if (d.k === "action") { sym.io = true; sym.arity = d.params.length; }                 // R-io-2: an action is io; AC-1f: its parameters
       if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
-      if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
+      if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = nativeRenderProps(d.propsType, decls); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
       if (d.k === "eq") sym.eqDecl = d;
       if (d.k === "eq") { sym.mapsRecords = !d.key && mapsIntoRecords(d.e); if (d.e.k === "id") { const t = env.lookup(d.e.name); if (t?.io) sym.io = true; } this.foreignPart(sym, d.e, env); if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.carrier) { const by = env.lookup(d.e.f.name)!; sym.carried = { args: d.e.args, env, ...(by.under ? { under: by.under } : {}) }; } sym.carriedExpr = { e: d.e, env }; sym.val = { e: d.e, env }; }   // MO-11o; MO-10k
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) { sym.kind = "server"; sym.params = sf.params.map(name => ({ name, ref: false })); this.serverExprs.set(sf, sym); } }   // SF-1d: a wrapped server fn is one, its rows the function's
@@ -2883,18 +2885,32 @@ class Checker {
               this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
               const kids = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag });              // RG-4c: children are named by the caller, owned where the component reads them
               kids.kids = { comp: s.compRegion!, site: env.region };
-              const sigProps = s.compRegion!.sig?.props;
+              const sigProps = s.compRegion!.sig?.props ?? s.compRegion!.slots;
+              const supplied = new Set(m.attrs.map(a => a.name));
               for (const x of m.children) if (x.k === "mview" && x.prop) {                     // MO-11k: a named render prop
-                if (!sigProps?.[x.prop]?.render) this.err("VIEW_FN_MISPLACED", "MO-11k", `<${m.tag}> declares no render prop ${x.prop} (a prop typed as a function giving a View)`);
+                if (x.prop === "children" || supplied.has(x.prop)) this.err("VIEW_FN_MISPLACED", "MO-11k", `<${m.tag}> requires a distinct name for each named view. Use the unnamed view for children`);
+                else if (!sigProps?.[x.prop]?.render) this.err("VIEW_FN_MISPLACED", "MO-11k", `<${m.tag}> declares no render prop ${x.prop} (a prop typed as a function giving a View)`);
+                supplied.add(x.prop);
                 this.viewFns.add(x);                                                           // reported once; its body is still checked
               }
               if (sigProps?.children?.render) {                                               // MO-11k: children are one view lambda
                 const real = m.children.filter(x => !(x.k === "text" && !x.s.trim()) && !(x.k === "mview" && x.prop));
-                const valid = real.length ? real.length === 1 && real[0].k === "mview" : sigProps.children.optional;
-                if (!valid || args.some(a => a.name === "children")) this.err("VIEW_FN_EXPECTED", "MO-11k", `<${m.tag}>'s children are a function of what it renders: write them as \`{view (item) { … }}\``);
+                const viaProps = args.some(a => a.name === "children");
+                const valid = !real.length
+                  ? sigProps.children.optional || (native && (viaProps || args.some(a => a.name === "...")))
+                  : (sigProps.children.plain && !real.some(x => x.k === "mview")) || (real.length === 1 && real[0].k === "mview");
+                if (!valid || (viaProps && (!native || real.length))) this.err("VIEW_FN_EXPECTED", "MO-11k", `<${m.tag}>'s children are a function of what it renders: write them as \`{view (item) { … }}\``);
                 for (const x of real) if (x.k === "mview") this.viewFns.add(x);
               }
-              this.markup([...m.children, ...values.values()], new Env(env, kids));
+              const kenv = new Env(env, kids);
+              for (const child of m.children) {
+                if (child.k === "mview" && child.prop) {
+                  const slot = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag });
+                  slot.kids = { comp: s.compRegion!, site: env.region, field: child.prop };
+                  this.markup([child], new Env(env, slot));
+                } else this.markup([child], kenv);
+              }
+              for (const value of values.values()) this.markup([value], kenv);
               // MO-11o: where what a prop carries is rendered — for a JS component, among its children; for an .rx one,
               // where it renders that prop itself
               const carriedAt = (field: string) => { if (s.compRegion!.js) return kids; const r = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag }); r.kids = { comp: s.compRegion!, site: env.region, field }; return r; };
@@ -2920,7 +2936,7 @@ class Checker {
           break;
         }
         case "mview": {                                                                     // MO-11k: a render prop's body, owned where the component calls it
-          if (!this.viewFns.has(m)) { this.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is a JS component's render prop: it is the only child of a component whose declaration types `children` as a function giving a View"); break; }
+          if (!this.viewFns.has(m)) { this.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is a render prop: it is the only child of a component whose declaration types `children` as a function giving a View"); break; }
           const r = this.region(env.region, "for"); const inner = new Env(env, r);
           for (const p of m.params) inner.vars.set(p, { kind: "value", name: p, region: r, line: this.line });   // what the component passes: a value per call
           this.block(m.decls, m.body, inner, { scope: "reactive" });
@@ -3463,11 +3479,12 @@ class Checker {
     const along = (chain: Step[], which: "f" | "p"): Catch => { const out = new Set<string>(); for (const st of chain) { const c = st[which]; if (c === "all") return "all"; if (c) for (const x of c) out.add(x); } return out; };
     this.compSig = (G: Region): CompSig => {
       const fields = new Set(occ.filter(o => o.comp === G).map(o => o.field));
+      for (const key of Object.keys(G.slots ?? {})) fields.add(key);
       const props: CompSig["props"] = {};
       for (const f of fields) {
         const es = PF(G, f); let df: Catch = "all", dp: Catch = "all", da: Catch | null = null; let an = ""; let rendered = false;
         for (const e of es) { if (e.term) { da = da === null ? along(e.chain, "f") : meet(da, along(e.chain, "f")); an = e.term.name; } else { rendered = true; df = meet(df, along(e.chain, "f")); dp = meet(dp, along(e.chain, "p")); } }
-        props[f] = { f: df, p: dp, rendered, ...(da !== null ? { action: { f: da, name: an } } : {}), ...(this.carriedProps.get(G)?.has(f) ? { renders: true } : {}), ...((() => { const ts = (this.propHeld.get(G) ?? []).flatMap(([p, h, c]) => p.startsWith(`${f}.`) ? [[p.slice(f.length + 1), h, c] as [string, boolean, string[]]] : []); return ts.length ? { takes: ts } : {}; })()) };
+        props[f] = { f: df, p: dp, rendered, ...G.slots?.[f], ...(da !== null ? { action: { f: da, name: an } } : {}), ...(this.carriedProps.get(G)?.has(f) ? { renders: true } : {}), ...((() => { const ts = (this.propHeld.get(G) ?? []).flatMap(([p, h, c]) => p.startsWith(`${f}.`) ? [[p.slice(f.length + 1), h, c] as [string, boolean, string[]]] : []); return ts.length ? { takes: ts } : {}; })()) };
       }
       const e = esc(G);
       const file = (this.opts.file ?? "main.rx").split("/").pop();
@@ -3519,6 +3536,48 @@ export function tyStep(t: string, s: TStep): string | undefined {
   if (s === "elem") { if (t.endsWith("[]")) return t.slice(0, -2).trim(); for (const w of ["Array<", "ReadonlyArray<"]) if (t.startsWith(w)) return t.endsWith(">") ? t.slice(w.length, -1).trim() : undefined; return undefined; }
   return tyFields(t)?.find(f => f[0] === s.field)?.[1];
 }
+/** MO-11k: identify explicit View-returning slots, including local aliases. */
+function nativeRenderProps(ty: string, decls: Decl[]): Record<string, RenderProp> {
+  const slots: Record<string, RenderProp> = Object.create(null);
+  const seen = new Set<string>();
+  const alias = (t: string) => {
+    const head = t.split("<", 1)[0].trim();
+    const d = decls.find(d => d.k === "typedecl" && d.name === head);
+    if (d?.k !== "typedecl" || !d.text) return;
+    let rest = d.text.replace(/^(type|interface)\s+/, "").slice(head.length).trimStart();
+    if (rest.startsWith("<")) {
+      const end = closesAt(rest, 0); if (end === undefined) return;
+      rest = rest.slice(end + 1).trimStart();
+    }
+    return rest.replace(/^=/, "").trim();
+  };
+  function fields(text: string) {
+    for (const p of splitTop(tyClean(text), "&")) {
+      const t = tyClean(p);
+      if (seen.has(t)) continue;
+      seen.add(t);
+      const body = alias(t);
+      if (body !== undefined) { fields(body); continue; }
+      if (!t.startsWith("{") || !t.endsWith("}")) continue;
+      for (const field of splitTop(t.slice(1, -1), ",;\n")) {
+        const i = field.indexOf(":"); if (i < 0) continue;
+        const key = field.slice(0, i).trim().replace(/^readonly\s+/, "");
+        const name = key.replace(/\?$/, "").replace(/^["']|["']$/g, "");
+        const value = field.slice(i + 1).trim();
+        let render = false, plain = false;
+        for (const part of tyMembers(alias(value) ?? value, true)) {
+          const v = alias(part) ?? part;
+          plain ||= v === "View" || v === "JSX.Element";
+          render ||= v === "Component" || v.startsWith("Component<") || ["View", "JSX.Element"].includes(tyClean(tyStep(v, "call") ?? ""));
+        }
+        if (render) slots[name] = { render: true, optional: key.endsWith("?"), plain };
+      }
+    }
+  }
+  fields(ty);
+  return slots;
+}
+
 /** MO-10b: preserve void-returning methods when JS results pass through
  *  native factories, fields, tuples or higher-order functions. */
 function jsResultEffects(ty: string): V.Value | undefined {

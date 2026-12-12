@@ -708,8 +708,16 @@ export class Oracle {
             if (!run) { run = {}; parts.push(run); }
             Object.defineProperty(run, a.name, { enumerable: true, get: () => this.ev(a.e, scope) });
           }
-          if (m.children.length) {
-            const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(m.children, scope) }); parts.push(kids);
+          for (const view of m.children) if (view.k === "mview") {
+            parts.push({ [view.prop ?? "children"]: (...args: unknown[]) => {
+              const inner = new Scope(scope);
+              view.params.forEach((p, i) => inner.vars.set(p, { k: "const", value: args[i] }));
+              return this.region(view.decls, view.body, inner);
+            } });
+          }
+          const children = m.children.filter(c => c.k !== "mview");
+          if (children.length) {
+            const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(children, scope) }); parts.push(kids);
           }
           const props = !parts.length ? {} : parts.length === 1 && typeof parts[0] !== "function" ? parts[0] : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
           return R.createComponent((p: any) => { const s2 = new Scope(home); s2.vars.set(comp.props, { k: "const", value: p, props: true }); return this.region(comp.decls, comp.view, s2); }, props);

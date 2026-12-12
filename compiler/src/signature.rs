@@ -43,8 +43,16 @@ impl Catch {
     }
 }
 
+/// MO-11k: an explicitly typed slot. `plain` also admits static JSX.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RenderProp {
+    pub optional: bool,
+    pub plain: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PropSig {
+    pub view: Option<RenderProp>,
     pub f: Catch,
     pub p: Catch,
     pub rendered: bool,
@@ -247,6 +255,9 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                 .iter()
                 .map(|(f, v)| {
                     let mut parts = vec![];
+                    if let Some(view) = v.view {
+                        parts.push(format!("view{}{}", if view.optional { "?" } else { "" }, if view.plain { "|static" } else { "" }));
+                    }
                     if v.renders {
                         parts.push("renders".to_string()); // MO-11o: it renders what the prop's value carries
                     }
@@ -644,7 +655,11 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
                     None => (crate::parse::js_trim(&f).to_string(), String::new()),
                 };
                 let fname = if fname0 == "...props" { "*".to_string() } else { fname0 };
-                let mut v = PropSig { f: Catch::Set(IndexSet::new()), p: Catch::Set(IndexSet::new()), rendered: true, action: None, component: false, renders: false, takes: vec![] };
+                let view = match spec.split_whitespace().next() {
+                    Some(word @ ("view" | "view?" | "view|static" | "view?|static")) => Some(RenderProp { optional: word.contains('?'), plain: word.ends_with("|static") }),
+                    _ => None,
+                };
+                let mut v = PropSig { view, f: Catch::Set(IndexSet::new()), p: Catch::Set(IndexSet::new()), rendered: true, action: None, component: false, renders: false, takes: vec![] };
                 let a = P_ACTION.captures(&spec);
                 let rest = match &a {
                     Some(a) => {

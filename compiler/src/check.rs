@@ -13,7 +13,7 @@ use crate::infer::{inferred_action, run_findings, scalar_type, trigger_text, Cod
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::ModuleSet;
 use crate::parse::{field_rows, js_trim, split_top, JsDecl, Part, Shape as FShape};
-use crate::signature::{Catch, CompSig, ExportSig, ModSig, Own, PropSig, SigParam, HOLD};
+use crate::signature::{Catch, CompSig, ExportSig, ModSig, Own, PropSig, RenderProp, SigParam, HOLD};
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
 use std::cell::Cell;
@@ -1748,7 +1748,7 @@ pub struct Checker<'a> {
     /// MO-10k: the name a closure literal is bound to
     fn_owner: HashMap<*const Expr, SId>,
     /// MO-11k: declared JS components' render props (fields typed as a function giving a View), by region
-    render_props: HashMap<RId, HashMap<String, bool>>, // render prop -> optional
+    render_props: HashMap<RId, IndexMap<String, RenderProp>>,
     /// MO-11o: the JS components' props that render what their value carries
     carried_props: HashMap<RId, HashSet<String>>,
     /// MO-11o: the component values carrying calls were given (the value, its name, the line, the call), and those a
@@ -2332,10 +2332,14 @@ impl<'a> Checker<'a> {
                     sym.fn_decl = Some(d);
                     sym.decl_env = Some(env);
                 }
-                Decl::Component { name, .. } => {
+                Decl::Component { name, props_type, .. } => {
                     sym.comp = Some(d);
                     let r = self.region(Some(region), "component", true, Some(name.clone()));
                     sym.comp_region = Some(r);
+                    if let Some(ty) = props_type {
+                        let slots = native_render_props(ty, decls);
+                        if !slots.is_empty() { self.render_props.insert(r, slots); }
+                    }
                     // E-5a
                     let file = self.opts.file.clone().unwrap_or_else(|| "main.rx".into());
                     let nested = if self.regions[region].parent.is_some() { format!("@{}", self.regions[r].id) } else { String::new() };
@@ -2377,7 +2381,7 @@ impl<'a> Checker<'a> {
                             };
                             let r = self.region(None, "imported", true, Some(sym.name.clone()));
                             let mut props = IndexMap::new();
-                            props.insert("*".to_string(), PropSig { f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
+                            props.insert("*".to_string(), PropSig { view: None, f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
                             self.regions[r].sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own: vec![], requires: vec![], props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new() });
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
@@ -2606,6 +2610,8 @@ impl<'a> Checker<'a> {
                 ExportSig::Comp { sig } => {
                     let r = self.region(None, "imported", true, Some(alias.clone()));
                     self.regions[r].sig = Some(sig.clone());
+                    let slots: IndexMap<_, _> = sig.props.iter().filter_map(|(name, p)| p.view.map(|slot| (name.clone(), slot))).collect();
+                    if !slots.is_empty() { self.render_props.insert(r, slots); }
                     self.regions[r].key = Some(key.clone()); // E-5a
                     // MO-11o: the props it renders what they carry
                     let cp: HashSet<String> = sig.props.iter().filter(|(_, v)| v.renders).map(|(k, _)| k.clone()).collect();
@@ -2696,18 +2702,18 @@ impl<'a> Checker<'a> {
                 let empty = || Catch::Set(IndexSet::new());
                 let given = || Catch::Set(gives.iter().cloned().collect());
                 let mut props = IndexMap::new();
-                props.insert("*".to_string(), PropSig { f: empty(), p: given(), rendered: true, action: None, component: false, renders: false, takes: vec![] });
+                props.insert("*".to_string(), PropSig { view: None, f: empty(), p: given(), rendered: true, action: None, component: false, renders: false, takes: vec![] });
                 for p in xprops {
                     let f = match &p.catches {
                         Some(c) => Catch::of(c),
                         None => empty(),
                     };
-                    props.insert(p.name.clone(), PropSig { f, p: given(), rendered: true, action: None, component: p.component, renders: false, takes: vec![] });
+                    props.insert(p.name.clone(), PropSig { view: None, f, p: given(), rendered: true, action: None, component: p.component, renders: false, takes: vec![] });
                 }
                 let own = xfails.iter().map(|c| Own { cls: c.clone(), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
                 c.regions[r].sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], calls: vec![], made: false, own, requires, props, shape: content.clone(), stored: IndexMap::new() });
-                let renders: HashMap<_, _> = xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), p.optional)).collect();
+                let renders: IndexMap<_, _> = xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), RenderProp { optional: p.optional, plain: false })).collect();
                 if !renders.is_empty() {
                     c.render_props.insert(r, renders);
                 }
@@ -6799,21 +6805,31 @@ impl<'a> Checker<'a> {
                             self.regions[kids].kids = Some((cr, region));
                             let kenv = self.env(Some(env), kids);
                             let renders = self.render_props.get(&cr).cloned().unwrap_or_default();
+                            let mut supplied: HashSet<&str> = attrs.iter().map(|a| a.name.as_str()).collect();
                             for x in children.iter() {
                                 // MO-11k: a named render prop
                                 if let MarkupKind::Mview { prop: Some(p), .. } = &x.kind {
-                                    if !renders.contains_key(p) {
+                                    if p == "children" || !supplied.insert(p) {
+                                        self.err("VIEW_FN_MISPLACED", "MO-11k", format!("<{tag}> requires a distinct name for each named view. Use the unnamed view for children"));
+                                    } else if !renders.contains_key(p) {
                                         self.err("VIEW_FN_MISPLACED", "MO-11k", format!("<{}> declares no render prop {} (a prop typed as a function giving a View)", tag, p));
                                     }
                                     // reported once; its body is still checked
                                     self.view_fns.insert(x as *const Markup);
                                 }
                             }
-                            if let Some(&optional) = renders.get("children") {
+                            if let Some(slot) = renders.get("children") {
                                 // MO-11k: children are one view lambda
                                 let real: Vec<&Markup> = children.iter().filter(|x| !matches!(&x.kind, MarkupKind::Text(t) if js_trim(t).is_empty()) && !matches!(&x.kind, MarkupKind::Mview { prop: Some(_), .. })).collect();
-                                let valid = if real.is_empty() { optional } else { real.len() == 1 && matches!(real[0].kind, MarkupKind::Mview { .. }) };
-                                if !valid || args.iter().any(|a| a.name == "children") {
+                                let via_props = args.iter().any(|a| a.name == "children");
+                                let valid = if real.is_empty() {
+                                    slot.optional || (native && (via_props || args.iter().any(|a| a.name == "...")))
+                                } else if slot.plain && !real.iter().any(|x| matches!(x.kind, MarkupKind::Mview { .. })) {
+                                    true
+                                } else {
+                                    real.len() == 1 && matches!(real[0].kind, MarkupKind::Mview { .. })
+                                };
+                                if !valid || (via_props && (!native || !real.is_empty())) {
                                     self.err("VIEW_FN_EXPECTED", "MO-11k", format!("<{}>'s children are a function of what it renders: write them as `{{view (item) {{ … }}}}`", tag));
                                 }
                                 for x in real {
@@ -6822,7 +6838,19 @@ impl<'a> Checker<'a> {
                                     }
                                 }
                             }
-                            self.markup(children, kenv, false);
+                            for child in children {
+                                if let MarkupKind::Mview { prop: Some(field), .. } = &child.kind {
+                                    // A named slot runs where that prop is read, which may be
+                                    // under a different provider/boundary than children.
+                                    let slot = self.region(Some(region), "children", false, Some(tag.clone()));
+                                    self.regions[slot].kids = Some((cr, region));
+                                    self.regions[slot].kids_field = Some(field.clone());
+                                    let inner = self.env(Some(env), slot);
+                                    self.markup(std::slice::from_ref(child), inner, false);
+                                } else {
+                                    self.markup(std::slice::from_ref(child), kenv, false);
+                                }
+                            }
                             for (_, v) in &values {
                                 self.apply_tree(v, m.line, kenv);
                             }
@@ -6904,7 +6932,7 @@ impl<'a> Checker<'a> {
                 MarkupKind::Mview { params, decls, body, .. } => {
                     // MO-11k: a render prop's body, owned where the component calls it
                     if !self.view_fns.contains(&(m as *const Markup)) {
-                        self.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is a JS component's render prop: it is the only child of a component whose declaration types `children` as a function giving a View".into());
+                        self.err("VIEW_FN_MISPLACED", "MO-11k", "a `view (…) { … }` is a render prop: it is the only child of a component whose declaration types `children` as a function giving a View".into());
                         continue;
                     }
                     let r = self.region(Some(region), "for", false, None);
@@ -9007,7 +9035,8 @@ impl<'a> Checker<'a> {
     }
     /// MO-3: the summary an importing module checks a component against.
     fn comp_sig(&mut self, g: RId) -> CompSig {
-        let fields: IndexSet<String> = self.occ.iter().filter(|o| o.comp == g).map(|o| o.field.clone()).collect();
+        let mut fields: IndexSet<String> = self.occ.iter().filter(|o| o.comp == g).map(|o| o.field.clone()).collect();
+        if let Some(slots) = self.render_props.get(&g) { fields.extend(slots.keys().cloned()); }
         let mut props = IndexMap::new();
         for f in fields {
             let es = self.pf(g, &f);
@@ -9032,7 +9061,8 @@ impl<'a> Checker<'a> {
             }
             let renders = self.carried_props.get(&g).is_some_and(|c| c.contains(&f));
             let takes = self.prop_held.get(&g).map(|hs| hs.iter().filter_map(|(p, h, c)| p.strip_prefix(&format!("{f}.")).map(|r| (r.to_string(), *h, c.clone()))).collect()).unwrap_or_default();
-            props.insert(f, PropSig { f: df, p: dp, rendered, action: da.map(|d| (d, an)), component: false, renders, takes });
+            let view = self.render_props.get(&g).and_then(|slots| slots.get(&f)).copied();
+            props.insert(f, PropSig { view, f: df, p: dp, rendered, action: da.map(|d| (d, an)), component: false, renders, takes });
         }
         let e = self.esc(Some(g));
         let file = self.opts.file.clone().unwrap_or_else(|| "main.rx".into()).split('/').last().unwrap_or("").to_string();
@@ -9607,6 +9637,50 @@ pub fn ty_step(t: &str, s: &TStep) -> Option<String> {
         }
     }
 }
+/// MO-11k: only a declared View-returning callback admits a view lambda.
+/// Keep this independent of TS inference, including when the slot is unused.
+fn native_render_props(ty: &str, decls: &[Decl]) -> IndexMap<String, RenderProp> {
+    fn alias<'a>(t: &str, decls: &'a [Decl]) -> Option<&'a str> {
+        let head = t.split('<').next()?.trim();
+        let text = decls.iter().find_map(|d| match d {
+            Decl::TypeDecl { name, text, .. } if name == head => Some(text.as_str()),
+            _ => None,
+        })?;
+        let rest = text.strip_prefix("type").or_else(|| text.strip_prefix("interface"))?.trim_start().strip_prefix(head)?.trim_start();
+        let rest = if rest.starts_with('<') { rest[closes_at(rest, 0)? + 1..].trim_start() } else { rest };
+        Some(rest.strip_prefix('=').unwrap_or(rest).trim())
+    }
+    fn fields(t: &str, decls: &[Decl], seen: &mut HashSet<String>, out: &mut IndexMap<String, RenderProp>) {
+        for p in split_top(ty_clean(t), "&") {
+            let t = ty_clean(&p);
+            if !seen.insert(t.to_string()) { continue; }
+            if let Some(body) = alias(t, decls) {
+                fields(body, decls, seen, out);
+                continue;
+            }
+            let Some(body) = t.strip_prefix('{').and_then(|s| s.strip_suffix('}')) else { continue };
+            for field in split_top(body, ",;\n") {
+                let Some((key, value)) = field.split_once(':') else { continue };
+                let key = key.trim().strip_prefix("readonly ").unwrap_or(key.trim()).trim();
+                let name = key.trim_end_matches('?').trim_matches(['"', '\'']);
+                let value = alias(value.trim(), decls).unwrap_or(value);
+                let mut plain = false;
+                let mut render = false;
+                for part in ty_members(value, true) {
+                    let v = alias(&part, decls).unwrap_or(&part);
+                    plain |= matches!(v, "View" | "JSX.Element");
+                    render |= v == "Component" || v.starts_with("Component<") || ty_step(v, &TStep::Call)
+                        .is_some_and(|result| matches!(ty_clean(&result), "View" | "JSX.Element"));
+                }
+                if render { out.insert(name.to_string(), RenderProp { optional: key.ends_with('?'), plain }); }
+            }
+        }
+    }
+    let mut out = IndexMap::new();
+    fields(ty, decls, &mut HashSet::new(), &mut out);
+    out
+}
+
 /// MO-10b: a JavaScript result can carry commands. Keep their paths in
 /// the same value summary used for native actions, so projecting, renaming,
 /// forwarding and serializing the object cannot drop the restriction.
