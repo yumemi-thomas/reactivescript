@@ -377,7 +377,8 @@ export class Oracle {
           function release() {
             const previous = cleanup;
             cleanup = undefined;
-            if (previous) untrack(previous);
+            // The disposing computation can still be current. Cleanup is an imperative scope.
+            if (previous) runWithOwner(null, previous);
           }
           onCleanup(release);
           createEffect(() => inputs.map(e => {

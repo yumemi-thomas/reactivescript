@@ -80,6 +80,30 @@ console.log(JSON.stringify({ calls, diagnostics }));
 `);
   const effects = execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "inputs.mjs"], { cwd: tmp }).toString().trim();
   check("effect comparison and cleanup read nested getters untracked", effects === '{"calls":["add",42],"diagnostics":[]}', effects);
+  // Disposing a row inside a parent computation runs cleanup under that
+  // computation's owner. The cleanup itself is an imperative callback.
+  writeFileSync(path.join(tmp, "cleanup.mjs"), `
+import { createApp } from "@reactivescript/runtime";
+import { createRoot, createSignal, flush, OBSERVE } from "solid-js";
+const app = createApp({ root: null });
+const diagnostics = [];
+OBSERVE?.diagnostics.subscribe(e => diagnostics.push(e.code));
+const calls = [];
+const [name, set] = createSignal("a");
+const remove = app.action(function* (key) { calls.push(key); });
+const dispose = createRoot(stop => {
+  app.effect(1, () => [name()], ([key]) => () => remove(key));
+  return stop;
+});
+flush();
+set("b");
+flush();
+createRoot(stop => { dispose(); stop(); });
+flush();
+console.log(JSON.stringify({ calls, diagnostics }));
+`);
+  const cleanup = execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "cleanup.mjs"], { cwd: tmp }).toString().trim();
+  check("effect teardown can call actions during owned disposal", cleanup === '{"calls":["a","b"],"diagnostics":[]}', cleanup);
   // RG-7b: when an eager primitive reads a pending option in a provider,
   // retry only the provider. Once ready it owns cleanup like any other view.
   writeFileSync(path.join(tmp, "provider.mjs"), `

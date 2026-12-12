@@ -310,7 +310,8 @@ export function createApp(opts: { root: any; conformance?: boolean; api?: Record
       function release() {
         const previous = cleanup;
         cleanup = undefined;
-        if (previous) untrack(previous);
+        // The disposing computation can still be current. Cleanup is an imperative scope.
+        if (previous) runWithOwner(null, previous);
       }
       onCleanup(release);
       createEffect(() => inputs().map(latestWhole), {
