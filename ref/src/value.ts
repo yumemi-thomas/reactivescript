@@ -14,7 +14,7 @@ export type Value = {
   owned?: true;
   renders?: true;
   instantiates?: true;
-  args?: [number, number | { rest: number }, string[]][];  // depth, argument position or tail, selected path
+  args?: [number, number | { rest: number } | { context: string }, string[]][];  // depth, argument position or tail, selected path
   promise?: string[]; // rejection classes when this value is a promise
   runs?: Run[];
   answers?: Answer[];
@@ -94,18 +94,19 @@ export function publicValue(v: Value): Value {
   return out;
 }
 // Substitute only the returned parts of an argument, keeping siblings independent.
-function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { left: number }): Value {
+type Context = (key: string) => Value;
+function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { left: number }, context: Context): Value {
   const { args: refs, fields, result, runs, answers, ...base } = v;
   let out: Value = base;
-  const sub = (x: Value) => apply(x, args, depth, fuel, budget);
+  const sub = (x: Value) => apply(x, args, depth, fuel, budget, context);
   if (runs) out.runs = runs.map(([f, a, m]) => [sub(f), a.map(sub), m]);
   for (const [f, a, path, wait] of answers ?? []) {
-    const answer = invoke(sub(f), a.map(sub), "return", fuel - 1, budget).answer;
+    const answer = invoke(sub(f), a.map(sub), "return", context, fuel - 1, budget).answer;
     out = join(out, project(wait ? awaited(answer) : answer, path));
   }
   for (const [k, child] of fields ?? []) out = join(out, field(k, sub(child)));
   if (result) {
-    const nested = apply(result, args, depth + 1, fuel, budget);
+    const nested = apply(result, args, depth + 1, fuel, budget, context);
     if (!empty(nested)) out = join(out, { result: nested });
   }
   for (const [d, i, path] of refs ?? []) {
@@ -116,6 +117,7 @@ function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { l
     // Keep each rest element distinct, including across returned closures.
     let arg: Value;
     if (typeof i === "number") arg = args[i] ?? {};
+    else if ("context" in i) arg = context(i.context);
     else {
       const fields = args.slice(i.rest).map((v, k): [string, Value] => [String(k), v]).filter(([, v]) => !empty(v));
       arg = fields.length ? { fields } : {};
@@ -134,10 +136,10 @@ export function awaited(v: Value): Value {
 // Instantiate the callback obligations separately from the returned value.
 // Only unresolved targets cross another function boundary. An inner synchronous
 // consumer (e.g. a comparator) cannot be made async by awaiting the outer call.
-export function invoke(f: Value, args: Value[], mode: Mode, fuel = 32, budget = { left: 1024 }): { answer: Value; effects: Value } {
+export function invoke(f: Value, args: Value[], mode: Mode, context: Context = () => ({}), fuel = 32, budget = { left: 1024 }): { answer: Value; effects: Value } {
   // Bound both depth and total work for recursive self-application.
   if (!fuel || budget.left-- <= 0) return { answer: { effect: "io" }, effects: { effect: "io" } };
-  const { runs, ...result } = f.result ? apply(f.result, args, 0, fuel, budget) : {};
+  const { runs, ...result } = f.result ? apply(f.result, args, 0, fuel, budget, context) : {};
   let answer: Value = result;
   let effects: Value = {};
   if (f.effect) effects.effect = f.effect;
@@ -156,7 +158,7 @@ export function invoke(f: Value, args: Value[], mode: Mode, fuel = 32, budget = 
     effects.runs = [[target, args, mode]];
   }
   for (const [target, actual, usage] of runs ?? []) {
-    const nested = invoke(target, actual, usage === "return" ? mode : usage, fuel - 1, budget);
+    const nested = invoke(target, actual, usage === "return" ? mode : usage, context, fuel - 1, budget);
     effects = join(effects, nested.effects);
   }
   if (typeof mode === "object") {
@@ -197,7 +199,8 @@ export function legacy(actions: string[][]): Value {
 export function decode(raw: unknown, fail: (s: string) => never, depth = 0): Value {
   if (depth > 64 || !raw || typeof raw !== "object" || Array.isArray(raw)) return fail("value signature");
   const index = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
-  const argument = (x: unknown) => index(x) || (!!x && typeof x === "object" && "rest" in x && Object.keys(x).length === 1 && index(x.rest));
+  const argument = (x: unknown) => index(x) || (!!x && typeof x === "object" && Object.keys(x).length === 1 &&
+    (("rest" in x && index(x.rest)) || ("context" in x && typeof x.context === "string" && x.context.includes("#"))));
   const strings = (x: unknown) => Array.isArray(x) && x.every(k => typeof k === "string");
   for (const [key, x] of Object.entries(raw)) {
     if (key === "effect" && (x === "action" || x === "io")) continue;

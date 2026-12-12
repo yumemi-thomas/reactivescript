@@ -80,7 +80,7 @@ locations stable (S-module-40).
 | --- | --- |
 | `source x` | a read-only reactive name; its rows (`pending`, `lane`, `fails(…)`); whether it is a question |
 | `x = e` | its rows, including `io` when it is bound to an io value, and the signature of its value (MO-3a) |
-| `fn f(ref a, b)` | its parameters (value, `ref` or rest, E-9), whether it instantiates (RG-6), its rows, and what a promise it returns rejects with (R-f-8), plus the signature of its result (MO-3a) |
+| `fn f(ref a, b)` | its parameters (value, `ref` or rest, E-9), whether it instantiates (RG-6), its context requirements (`uses`), its rows, and what a promise it returns rejects with (R-f-8), plus the signature of its result (MO-3a) |
 | `action f` | `io` (R-io-2); it never fails (R-f-6) |
 | `error C(…)` | an error class (R-f-1) |
 | `component C` | its **summary**, below |

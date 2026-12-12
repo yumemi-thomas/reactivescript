@@ -11,11 +11,13 @@ pub enum Effect {
 
 /// A rest parameter denotes the tail of the actual argument list. Its
 /// elements keep independent effects when selected by index in a helper.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Argument {
     One(usize),
     Tail { rest: usize },
+    /// A setup helper's implicit input, resolved at its binding.
+    Context { context: String },
 }
 
 /// How the enclosing body consumes a callback's answer.
@@ -189,6 +191,18 @@ impl Value {
             .chain(self.answers.iter_mut().map(|(f, a, _, _)| (f, a)))
     }
 
+    pub fn map_contexts(&mut self, map: &dyn Fn(&mut String)) {
+        for (_, arg, _) in &mut self.args {
+            if let Argument::Context { context } = arg { map(context); }
+        }
+        for (_, field) in &mut self.fields { field.map_contexts(map); }
+        if let Some(result) = &mut self.result { result.map_contexts(map); }
+        for (f, args) in self.calls_mut() {
+            f.map_contexts(map);
+            for a in args { a.map_contexts(map); }
+        }
+    }
+
     pub fn public(mut self) -> Self {
         for (f, args) in self.calls_mut() {
             *f = std::mem::take(f).public();
@@ -208,8 +222,8 @@ impl Value {
     }
 
     /// Replace references to parameters in the returned value with the corresponding argument parts.
-    fn apply(mut self, args: &[Self], depth: usize, fuel: usize, budget: &std::cell::Cell<usize>) -> Self {
-        let sub = |v: Self| v.apply(args, depth, fuel, budget);
+    fn apply(mut self, args: &[Self], depth: usize, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> Self {
+        let sub = |v: Self| v.apply(args, depth, fuel, budget, context);
         for (f, a) in self.calls_mut() {
             *f = sub(std::mem::take(f));
             for arg in a { *arg = sub(std::mem::take(arg)); }
@@ -220,14 +234,14 @@ impl Value {
         let result = self.result.take();
         let refs = std::mem::take(&mut self.args);
         for (f, a, path, wait) in std::mem::take(&mut self.answers) {
-            let (answer, _) = f.invoke_inner(a, Mode::Return, fuel - 1, budget);
+            let (answer, _) = f.invoke_inner(a, Mode::Return, fuel - 1, budget, context);
             self.join(if wait { answer.awaited() } else { answer }.project(&path));
         }
         for (k, v) in fields {
             self.add(k, sub(v));
         }
         if let Some(result) = result {
-            let nested = result.apply(args, depth + 1, fuel, budget);
+            let nested = result.apply(args, depth + 1, fuel, budget, context);
             if !nested.empty() {
                 self.result.get_or_insert_with(Default::default).join(nested);
             }
@@ -242,6 +256,7 @@ impl Value {
                     let Some(arg) = args.get(index) else { continue };
                     arg.project(&path)
                 }
+                Argument::Context { context: key } => context(&key).project(&path),
                 Argument::Tail { rest } => {
                     let mut list = Self::default();
                     for (k, arg) in args.iter().skip(rest).enumerate() {
@@ -266,18 +281,22 @@ impl Value {
     /// Separate the answer from effects run now. Only unresolved targets
     /// cross another function boundary. An inner sync consumer stays sync.
     pub fn invoke(self, args: Vec<Self>, mode: Mode) -> (Self, Self) {
-        // Self-application may branch through both answers and effects.
-        // Bound the total work as well as the recursion depth.
-        self.invoke_inner(args, mode, 32, &std::cell::Cell::new(1024))
+        self.invoke_at(args, mode, &|_| Self::default())
     }
 
-    fn invoke_inner(self, args: Vec<Self>, mode: Mode, fuel: usize, budget: &std::cell::Cell<usize>) -> (Self, Self) {
+    pub fn invoke_at(self, args: Vec<Self>, mode: Mode, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
+        // Self-application may branch through both answers and effects.
+        // Bound the total work as well as the recursion depth.
+        self.invoke_inner(args, mode, 32, &std::cell::Cell::new(1024), context)
+    }
+
+    fn invoke_inner(self, args: Vec<Self>, mode: Mode, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
         if fuel == 0 || budget.get() == 0 {
             let io = Self { effect: Some(Effect::Io), ..Self::default() };
             return (io.clone(), io);
         }
         budget.set(budget.get() - 1);
-        let mut answer = self.result.map(|r| r.apply(&args, 0, fuel, budget)).unwrap_or_default();
+        let mut answer = self.result.map(|r| r.apply(&args, 0, fuel, budget, context)).unwrap_or_default();
         let runs = std::mem::take(&mut answer.runs);
         let mut effects = Self {
             effect: self.effect,
@@ -298,7 +317,7 @@ impl Value {
             effects.runs.push((target, args, mode.clone()));
         }
         for (target, actual, usage) in runs {
-            let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, fuel - 1, budget);
+            let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, fuel - 1, budget, context);
             effects.join(nested);
         }
         if let Mode::Catch(classes) = mode {

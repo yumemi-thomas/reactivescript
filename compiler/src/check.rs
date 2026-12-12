@@ -402,6 +402,17 @@ struct Sym<'a> {
     /// RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
     no_props: Option<String>,
 }
+pub(crate) fn reads_context(tail: &Expr) -> bool {
+    fn visit(n: Node) -> bool {
+        matches!(n, Node::E(Expr { k: ExprKind::Use(_), .. })) || children(n, true).into_iter().any(visit)
+    }
+    visit(Node::E(tail))
+}
+
+pub(crate) fn instantiates(params: &[Param], decls: &[Decl], tail: &Expr) -> bool {
+    !decls.is_empty() || params.iter().any(|p| p.r#ref) || reads_context(tail)
+}
+
 fn parameter(params: &[SigParam], i: usize) -> Option<&SigParam> {
     params.get(i).or_else(|| params.last().filter(|p| p.rest))
 }
@@ -1718,6 +1729,8 @@ pub struct Checker<'a> {
     line: i64,
     seq: usize,
     uses: Vec<UseRec>,
+    fn_regions: HashMap<RId, SId>,
+    fn_sites: Vec<(RId, SId, i64)>,
     /// MO-10g: closures passed where a declared JS fn takes a callback
     callback_fns: HashSet<*const Expr>,
     /// MO-10i: closures passed where a JS fn's declaration makes their parameters drafts, with those positions
@@ -1933,6 +1946,8 @@ impl<'a> Checker<'a> {
             line: 1,
             seq: 0,
             uses: vec![],
+            fn_regions: HashMap::new(),
+            fn_sites: vec![],
             callback_fns: HashSet::new(),
             draft_fns: HashMap::new(),
             arrow_envs: HashMap::new(),
@@ -2154,6 +2169,7 @@ impl<'a> Checker<'a> {
                 self.syms[id].call_read = Some(Box::new(Value { pending, fails, ..Value::default() }));
             }
         }
+        self.resolve_fn_contexts();
         self.resolve_calls();
         self.retained();
         self.resolve_tree();
@@ -2329,7 +2345,7 @@ impl<'a> Checker<'a> {
                 }
                 Decl::Fn { params, decls: fdecls, tail, .. } => {
                     sym.params = Some(params.clone());
-                    sym.instantiating = params.iter().any(|p| p.r#ref) || !fdecls.is_empty();
+                    sym.instantiating = instantiates(params, fdecls, tail);
                     if sym.instantiating && tail.factory_fields().is_some() {
                         sym.value = Some(Box::new(Value { owned: true, ..Value::default() }));
                     }
@@ -2584,8 +2600,9 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { params, instantiating, rows, fails, rejects, value, borrows, .. } => {
+                ExportSig::Fn { params, instantiating, needs, rows, fails, rejects, value, borrows, .. } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
+                    s.needs = needs.clone();
                     s.value = Some(value.clone());
                     s.borrows = Some(borrows.clone());
                     s.call_read = Some(Box::new(Value { pending: rows.iter().any(|r| r == "pending"), fails: fails.clone(), ..Value::default() }));
@@ -3139,7 +3156,7 @@ impl<'a> Checker<'a> {
                     let mut value = self.syms[s].value.as_deref().cloned().unwrap_or_default();
                     if let Some((v, scope)) = self.syms[s].fn_tail { value.join(self.summary(v, scope, &mut Inference { busy: HashSet::from([s]), ..Inference::default() }, &[], Some(d))); }
                     let tparams = match d { Decl::Fn { tparams, .. } => tparams.clone(), _ => None };
-                    ExportSig::Fn { tparams, borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
+                    ExportSig::Fn { tparams, needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
                 }
                 SymKind::Action => ExportSig::Action { params: match d {
                     Decl::Action { params, optional_from, .. } => Some(params.iter().enumerate().map(|(i, n)| {
@@ -3468,9 +3485,7 @@ impl<'a> Checker<'a> {
                                 self.snapshot_args(e, fs, env);
                                 // MO-12b: a hook reads its context where it is called
                                 let region = self.reg(env);
-                                for k in self.syms[fs].needs.clone() {
-                                    self.uses.push(UseRec { region, name: k, line: self.line, display: format!("{}()", fname) });
-                                }
+                                self.fn_sites.push((region, fs, self.line));
                                 let params = self.syms[fs].params.clone().unwrap_or_default();
                                 for (i, a) in args.iter().enumerate() {
                                     if params.get(i).is_some_and(|p| p.r#ref) {
@@ -3574,9 +3589,12 @@ impl<'a> Checker<'a> {
             }
             Decl::Fn { name, params, decls, tail, line, .. } => {
                 let region = self.reg(env);
-                let r = if !decls.is_empty() { self.region(Some(region), "fn", false, Some(name.clone())) } else { region };
+                let r = if !decls.is_empty() || reads_context(tail) { self.region(Some(region), "fn", false, Some(name.clone())) } else { region };
                 let inner = self.env(Some(env), r);
                 let me = self.lookup(env, name);
+                if r != region {
+                    if let Some(s) = me { self.fn_regions.insert(r, s); }
+                }
                 for p in params {
                     if p.r#ref {
                         let mut s = Sym::new(SymKind::Eq, &p.name, r, *line as i64);
@@ -5358,6 +5376,56 @@ impl<'a> Checker<'a> {
         v.effect
     }
 
+    fn context_caller(&self, mut r: RId, key: &str) -> Option<SId> {
+        loop {
+            let region = &self.regions[r];
+            if region.is_component_root || region.provides.contains(key) { return None; }
+            if let Some(&f) = self.fn_regions.get(&r) { return Some(f); }
+            r = region.parent?;
+        }
+    }
+
+    fn context_input(&self, site: RId, key: &str, depth: usize) -> Value {
+        if self.context_caller(site, key).is_some() {
+            Value { args: vec![(depth, Argument::Context { context: key.into() }, vec![])], ..Value::default() }
+        } else {
+            Value { inputs: vec![(site, vec![key.into()])], ..Value::default() }
+        }
+    }
+
+    // A setup helper is owned where it is bound. Propagate requirements
+    // through local call edges before checking the component application tree.
+    fn resolve_fn_contexts(&mut self) {
+        for u in std::mem::take(&mut self.uses) {
+            if let Some(f) = self.context_caller(u.region, &u.name) {
+                let needs = &mut self.syms[f].needs;
+                if !needs.contains(&u.name) { needs.push(u.name); }
+            } else {
+                self.uses.push(u);
+            }
+        }
+        let sites = std::mem::take(&mut self.fn_sites);
+        loop {
+            let mut changed = false;
+            for &(r, f, _) in &sites {
+                for key in self.syms[f].needs.clone() {
+                    if let Some(caller) = self.context_caller(r, &key) {
+                        let needs = &mut self.syms[caller].needs;
+                        if !needs.contains(&key) { needs.push(key); changed = true; }
+                    }
+                }
+            }
+            if !changed { break; }
+        }
+        for (region, f, line) in sites {
+            for name in &self.syms[f].needs {
+                if self.context_caller(region, name).is_none() {
+                    self.uses.push(UseRec { region, name: name.clone(), line, display: format!("{}()", self.syms[f].name) });
+                }
+            }
+        }
+    }
+
     fn resolve_calls(&mut self) {
         for a in &self.apps {
             if let Some(sig) = &self.regions[a.comp].sig {
@@ -5519,7 +5587,7 @@ impl<'a> Checker<'a> {
         } else if let ExprKind::Id(name) = &f.k {
             prelude.then(|| Value::collection(name, actual.first().cloned().unwrap_or_default(), actual.get(1).cloned().unwrap_or_default(), None))
         } else { None };
-        let (mut answer, mut effects) = callee.invoke(actual, mode);
+        let (mut answer, mut effects) = callee.invoke_at(actual, mode, &|key| self.context_input(self.reg(env), key, arrows.len()));
         if let Some((v, r)) = collection {
             answer.join(v);
             effects.join(r);
@@ -5598,7 +5666,7 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Use(n) => {
                 if let Some(ctx) = self.lookup(env, n).and_then(|s| self.syms[s].ctx.as_ref()) {
-                    out.inputs.push((self.reg(env), vec![ctx.key.clone()]));
+                    out = self.context_input(self.reg(env), &ctx.key, arrows.len());
                 }
             }
             ExprKind::Fn { stmts, body, .. } => {

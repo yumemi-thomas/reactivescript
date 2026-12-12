@@ -5,7 +5,7 @@
 //   which checks `v` against the target; an equation's `await` is `__.await(e)`, its answer's type, and an equation is `__.eq(e)`, never a promise (R-1); a view is JSX over
 //   Solid's JSX types, so a component's props and what a reader may insert are checked where they are written.
 // The projection is for checking only: it is never run, and its order is the dependency order (E-7).
-import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
+import { instantiates, factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import type { ModuleSet } from "../src/modules.ts";
 import { splitTop, shapeHasRef, type JsDecl, type Shape } from "../src/parse.ts";
@@ -205,7 +205,7 @@ class Proj {
         const ps = d.params.map(p => `${p.rest ? "..." : ""}${p.name}${p.optional ? "?" : ""}${ann(p.type)}`).join(", ");
         const result = () => {
           const tail = this.expr(d.tail, false);
-          return (d.decls.length || d.params.some(p => p.ref)) && factoryFields(d.tail) ? `__.instance(${tail})` : tail;
+          return instantiates(d) && factoryFields(d.tail) ? `__.instance(${tail})` : tail;
         };
         if (!d.decls.length) { this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${ps})${ann(d.ret)} { return ${result()}; }`, d.line); continue; }
         this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${ps})${ann(d.ret)} {`, d.line); this.decls(d.decls, ind + "  "); this.w.emit(`${ind}  return ${result()};\n${ind}}`, d.line);

@@ -3,7 +3,7 @@
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import * as V from "./value.ts";
-import { factoryFields } from "./ast.ts";
+import { instantiates, readsContext, factoryFields } from "./ast.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModuleSet } from "./modules.ts";
@@ -525,7 +525,7 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 export type ExportSig =
   | { kind: "source"; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean }
-  | { kind: "fn"; tparams?: string; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
+  | { kind: "fn"; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
   | { kind: "action"; params?: string[] }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
@@ -574,6 +574,8 @@ class Checker {
   constructor(opts: Opts = {}) { this.opts = opts; }
   private line = 1;
   private seq = 0;
+  private fnRegions = new Map<Region, Sym>();
+  private fnSites: { region: Region; fn: Sym; line: number }[] = [];
   private uses: { region: Region; name: string; line: number; display: string }[] = [];   // name: the context's key
   // R-f: recorded during the walk, resolved after it (every symbol's thunks exist by then)
   private readers: { region: Region; e: Expr; env: Env; line: number }[] = [];
@@ -648,6 +650,7 @@ class Checker {
       const fails = [...(f.failsT?.().cls ?? [])];
       f.callRead = { ...(f.rows?.().has("pending") && { pending: true }), ...(fails.length && { fails }) };
     }
+    this.resolveFnContexts();
     this.resolveCalls();
     this.retained();
     this.resolveTree();
@@ -889,7 +892,7 @@ class Checker {
       if (d.k === "source") sym.question = !!d.question;
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
       if (d.k === "action") { sym.io = true; sym.arity = [d.optionalFrom ?? d.params.length, d.params.length]; }                 // R-io-2: an action is io; AC-1f: its parameters
-      if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
+      if (d.k === "fn") { sym.params = d.params; sym.instantiating = instantiates(d); sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
       if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = Object.fromEntries(typeViews(d.propsType, decls, this.opts).slots.map(([name, slot]) => [name, { render: true as const, ...slot }])); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
       if (d.k === "eq") sym.eqDecl = d;
       if (d.k === "eq") { sym.mapsRecords = !d.key && mapsIntoRecords(d.e); if (d.e.k === "id") { const t = env.lookup(d.e.name); if (t?.io) sym.io = true; } this.foreignPart(sym, d.e, env); if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.carrier) { const by = env.lookup(d.e.f.name)!; sym.carried = { args: d.e.args, env, ...(by.under ? { under: by.under } : {}) }; } sym.carriedExpr = { e: d.e, env }; sym.val = { e: d.e, env }; }   // MO-11o; MO-10k
@@ -959,7 +962,7 @@ class Checker {
       switch (x.kind) {
         case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
-        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
+        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true,
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
@@ -1168,7 +1171,7 @@ class Checker {
           exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, value });
           break;
         }
-        case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {}) }); break;
+        case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {}) }); break;
         case "action": exports.set(d.name, { kind: "action", params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
@@ -1273,7 +1276,7 @@ class Checker {
         if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e;
           const line = this.line;
           if (f.foreign === undefined) this.later.push(() => { this.line = line; this.checkCallee(call, env, false, !!ctx.inFn); });
-          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); for (const k of f.needs ?? []) this.uses.push({ region: env.region, name: k, line: this.line, display: `${d.e.f.name}()` });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const param = parameter(f.params, i); const value = param && !param.ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); this.fnSites.push({ region: env.region, fn: f, line: this.line });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const param = parameter(f.params, i); const value = param && !param.ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); return;
       }
       case "provide": {
@@ -1323,9 +1326,10 @@ class Checker {
         return;
       }
       case "fn": {
-        const r = d.decls.length ? this.region(env.region, "fn", { name: d.name }) : env.region;                     // RG-6: an instantiating fn is a region
+        const r = d.decls.length || readsContext(d.tail) ? this.region(env.region, "fn", { name: d.name }) : env.region;                     // RG-6: an instantiating fn is a region
         const inner = new Env(env, r);
         const me = env.lookup(d.name);
+        if (me && r !== env.region) this.fnRegions.set(r, me);
         for (const p of d.params) this.bind(inner, p.name, { kind: p.ref ? "eq" : "value", name: p.name, region: r, line: d.line, param: true, paramOf: me });   // MO-10k
         if (d.exported) this.sinks.push({ names: [d.name], env, line: this.line, why: "what an exported fn gives, for importers to render elsewhere" });
         this.comp("fn", env, { name: d.name }, () => { this.block(d.decls, [], inner, { scope: "reactive", inFn: true }); this.expr(d.tail, inner, { scope: "reactive", inFn: true }); });
@@ -2227,6 +2231,44 @@ class Checker {
     for (const [site, path] of v.inputs ?? []) if (path[0] || path.length > 1) this.needed.push({ site, path, line: this.line });
     return v.effect;
   }
+  // A setup helper is owned where it is bound. Propagate requirements
+  // through local call edges before checking the component application tree.
+  private contextCaller(site: Region, key: string) {
+    for (let r: Region | null = site; r; r = r.parent) {
+      if (r.isComponentRoot || r.provides.has(key)) break;
+      const fn = this.fnRegions.get(r);
+      if (fn) return fn;
+    }
+  }
+  private contextInput(site: Region, context: string, depth: number): V.Value {
+    return this.contextCaller(site, context)
+      ? { args: [[depth, { context }, []]] }
+      : { inputs: [[site, [context]]] };
+  }
+  private resolveFnContexts() {
+    const requireAt = (fn: Sym, key: string) => {
+      const needs = fn.needs ??= [];
+      if (needs.includes(key)) return false;
+      needs.push(key);
+      return true;
+    };
+    this.uses = this.uses.filter(u => {
+      const fn = this.contextCaller(u.region, u.name);
+      if (fn) requireAt(fn, u.name);
+      return !fn;
+    });
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const { region, fn } of this.fnSites) for (const key of fn.needs ?? []) {
+        const caller = this.contextCaller(region, key);
+        if (caller && requireAt(caller, key)) changed = true;
+      }
+    }
+    for (const { region, fn, line } of this.fnSites) for (const name of fn.needs ?? []) {
+      if (!this.contextCaller(region, name)) this.uses.push({ region, name, line, display: `${fn.name}()` });
+    }
+  }
   private resolveCalls() {
     for (const a of this.apps) for (const path of a.comp.sig?.calls ?? []) this.needed.push({ site: a.comp, path, line: a.line });
     const visited = new Set<string>();
@@ -2299,7 +2341,7 @@ class Checker {
     const walk = (x: Expr, mode: V.Mode) => {
       if (x.k === "fn" || x.k === "serverfn") return;
       if (x.k === "call") {
-        const { runs } = this.invocation(x, env, mode, go).effects;
+        const { runs } = this.invocation(x, env, mode, go, arrows.length).effects;
         if (runs) result = V.join(result, { runs });
       }
       if (x.k === "if") { walk(x.c, "sync"); walk(x.t, mode); walk(x.f, mode); return; }
@@ -2324,14 +2366,14 @@ class Checker {
     walk(body, "return");
     return result;
   }
-  private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env)) {
+  private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env), depth = 0) {
     const f = e.f;
     const callee = go(f);
     const method = f.k === "member" ? f.p : f.k === "index" ? litKey(f.i) : undefined;
     const prelude = f.k === "id" && !env.lookup(f.name) && ["map", "filter", "every"].includes(f.name);
     const collection = method && !callee.result && !callee.effect && DRAFT_CALLBACKS.has(method);
     const args = prelude || collection || callee.args || callee.answers || callee.result ? e.args.map(go) : [];
-    const call = V.invoke(callee, args, mode);
+    const call = V.invoke(callee, args, mode, key => this.contextInput(env.region, key, depth));
     if (prelude || (collection && (f.k === "member" || f.k === "index"))) {
       const c = f.k === "id" ? V.collection(f.name, args[0] ?? {}, args[1] ?? {}) : V.collection(method!, go(f.o), args[0] ?? {}, args[1]);
       call.answer = V.join(call.answer, c.answer);
@@ -2387,7 +2429,7 @@ class Checker {
       }
       case "use": {
         const key = env.lookup(e.name)?.ctx?.key;
-        return key ? { inputs: [[env.region, [key]]] } : {};
+        return key ? this.contextInput(env.region, key, arrows.length) : {};
       }
       case "fn": {
         const names = new Set<string>(); freeNames(e, new Set(), names);
@@ -2401,7 +2443,7 @@ class Checker {
       }
       case "member": return V.select(go(e.o), e.p);
       case "index": return V.select(go(e.o), litKey(e.i) ?? "*");
-      case "call": return this.invocation(e, env, "return", go).answer;
+      case "call": return this.invocation(e, env, "return", go, arrows.length).answer;
       case "await": return V.awaited(go(e.e));
       case "catch": return V.join(go(e.e), go(e.alt));
       case "rec": return e.fields.reduce<V.Value>((v, f) => V.join(v, "spread" in f ? go(f.spread) : V.field(f.key, go(f.v))), {});

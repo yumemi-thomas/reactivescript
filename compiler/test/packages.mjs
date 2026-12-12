@@ -44,6 +44,9 @@ try {
     "  id: string",
     "  items: number",
     "}",
+    "export fn useLayout() => use layout",
+    "export context commands: { execute: () => void }",
+    "export fn useCommands() => use commands",
     "export fn summary(options: {",
     "  name: string",
     "  id: string",
@@ -73,7 +76,7 @@ try {
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, pickSecond, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { useLayout, useCommands, apply, later, pickSecond, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
   // The same core is reachable as a public subpath and through a longer
   // barrel graph. Its imports must have the same names in both builds.
   writeFileSync(path.join(ws, "forms/src/first.rx"), "export base = 2\n");
@@ -242,6 +245,24 @@ try {
   reject(optional.replace("changeBy(1)", "changeBy()"), "ARGUMENT_COUNT");
   reject(optional.replace("changeBy(1)", "changeBy(1, 2, 3)"), "ARGUMENT_COUNT");
   assert.match(read(path.join(ws, "forms/dist/core.d.ts")), /extra\?: number/);
+  const contextApp = [
+    'import { useLayout, useCommands } from "@acme/forms"',
+    'import { layout, commands } from "@acme/forms/core"',
+    'action execute() { log(1) }',
+    'export default component App() {',
+    '  provide layout = { id: "button", items: 1 }',
+    '  provide commands = { execute }',
+    '  options = useLayout()',
+    '  ops = useCommands()',
+    '  <button onClick={ops.execute}>{options.id}</button>',
+    '}',
+  ].join("\n");
+  writeFileSync(file, contextApp);
+  compile(file);
+  assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
+  reject(contextApp.replace(/provide layout = .+/, ""), "CONTEXT_NOT_FOUND");
+  reject(contextApp.replace("{options.id}", "{str(ops.execute())}"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  console.log("✓ installed helpers retain context identity and callback effects across barrels");
   const refApp = [
     'import { PassRef, EagerRef } from "@acme/forms"',
     'import { layout, summary } from "@acme/forms/core"',

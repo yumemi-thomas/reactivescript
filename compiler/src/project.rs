@@ -517,7 +517,7 @@ impl Proj<'_> {
                     );
                     let r = self.ann(ret, sp, &mut at);
                     let head = Code::of(ind).t(ex(d)).t("function ").c(nm).c(generics).t("(").c(ps).t(")").c(r);
-                    let live = (!decls.is_empty() || params.iter().any(|p| p.r#ref)) && tail.factory_fields().is_some();
+                    let live = crate::check::instantiates(params, decls, tail) && tail.factory_fields().is_some();
                     let result = |t: Code| if live { Code::of("__.instance(").c(t).t(")") } else { t };
                     if decls.is_empty() {
                         let t = result(self.expr(tail, false, None));

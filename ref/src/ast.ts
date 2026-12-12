@@ -98,3 +98,14 @@ export function viewValue(e: Expr, scope: { lookup(name: string): object | undef
   const b = scope.lookup(e.o.name);
   return !!b && "props" in b && b.props === true;
 }
+
+/** A context lookup captures the owner at the binding, even for a one-line fn. */
+export function readsContext(e: Expr): boolean {
+  const visit = (v: unknown): boolean => !!v && typeof v === "object" &&
+    (("k" in v && v.k === "use") || Object.values(v).some(visit));
+  return visit(e);
+}
+
+export function instantiates(f: Extract<Decl, { k: "fn" }>): boolean {
+  return f.decls.length > 0 || f.params.some(p => p.ref) || readsContext(f.tail);
+}

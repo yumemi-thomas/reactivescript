@@ -213,7 +213,7 @@ Function application `f(e…)` covers both language functions and FFI imports;
   inside the body. A call with only value parameters is **lifted** (E-2): it
   is an equation over its arguments' inputs and re-evaluates with them. A call
   to a function with any `ref` parameter, or whose body declares a source,
-  effect, or region, is an **instantiation** (03 RG-6): it happens once at the
+  effect, or region, or captures a context through `use`, is an **instantiation** (03 RG-6): it happens once at the
   call site. In an instantiation, value arguments are snapshots (E-4) and ref
   arguments are passed as equations. A trailing `?` on a parameter name
   permits omission. Subsequent fixed parameters must also be optional. An omitted

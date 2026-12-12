@@ -60,7 +60,7 @@ function line(file: string, name: string, x: ExportSig): string {
   switch (x.kind) {
     case "source": { const r = rows(x.rows, x.fails); return `export source ${name}${r ? `: ${r}` : ""} ${x.question ? "=" : ":="} …`; }
     case "eq": { const r = rows(x.io ? ["io", ...x.rows] : x.rows, x.fails); return `export ${name}${r ? `: ${r}` : ""}`; }
-    case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}${x.tparams ?? ""}(${x.params.map(p => (p.ref ? "ref " : p.rest ? "..." : "") + p.name + (p.optional ? "?" : "") + (p.type ? `: ${p.type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}`; }
+    case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}${x.tparams ?? ""}(${x.params.map(p => (p.ref ? "ref " : p.rest ? "..." : "") + p.name + (p.optional ? "?" : "") + (p.type ? `: ${p.type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}${x.needs?.length ? ` uses(${x.needs.map(k => relKey(file, k)).join(", ")})` : ""}`; }
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
     case "action": return `export action ${name}` + (x.params ? `(${x.params.join(", ")})` : "");
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
@@ -92,6 +92,21 @@ function line(file: string, name: string, x: ExportSig): string {
 function mapErrors(x: ExportSig, map: (key: string) => string) {
   const key = (s: string) => s.includes("#") ? map(s) : s;
   const catches = (c: Catch) => c === "all" ? c : new Set([...c].map(key));
+  // A single callback target can occur in both runs and answers.
+  const mapped = new WeakSet<object>();
+  const contexts = (v: V.Value) => {
+    for (const [, arg] of v.args ?? []) if (typeof arg === "object" && "context" in arg && !mapped.has(arg)) {
+      mapped.add(arg);
+      arg.context = key(arg.context);
+    }
+    for (const [, field] of v.fields ?? []) contexts(field);
+    if (v.result) contexts(v.result);
+    for (const [f, args] of [...(v.runs ?? []), ...(v.answers ?? [])]) {
+      contexts(f);
+      args.forEach(contexts);
+    }
+  };
+  if ("value" in x && x.value) contexts(x.value);
   if ("fails" in x) x.fails = x.fails.map(key);
   if ("rejects" in x) x.rejects = x.rejects.map(key);
   if (x.kind === "comp") {
@@ -107,10 +122,10 @@ function mapErrors(x: ExportSig, map: (key: string) => string) {
 export function printSignature(sig: ModSig): string {
   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).`];
   for (const [n, x] of sig.exports) {
-    const v = "value" in x ? x.value : undefined;
+    const printed = structuredClone(x);
+    const v = "value" in printed ? printed.value : undefined;
     const ops = x.kind === "comp" ? x.sig.borrows : x.kind === "fn" ? x.borrows : undefined;
     const borrow = ops?.length ? ` borrows(${JSON.stringify(ops)})` : "";
-    const printed = x.kind === "comp" ? structuredClone(x) : { ...x };
     mapErrors(printed, key => relKey(sig.file, key).replaceAll("%", "%25").replaceAll(" ", "%20").replaceAll("(", "%28").replaceAll(")", "%29").replaceAll("|", "%7C"));
     const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow;
     // One physical row per export. Preserve significant newlines in TS types.
@@ -232,7 +247,7 @@ export function parseSignature(src: string, file: string, links = new Map<string
     if ((m = /^error\s+([A-Za-z_$][\w$]*)\s*(?:\(([^)]*)\))?$/.exec(s))) { exports.set(m[1], { kind: "errclass", params: (m[2] ?? "").split(",").map(x => x.trim()).filter(Boolean) }); return; }
     if ((m = /^source\s+([A-Za-z_$][\w$]*)\s*(?::(?!=)\s*(.*?))?\s*(:?=)\s*…$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("a source's rows"); exports.set(m[1], { kind: "source", value, question: m[3] === "=", rows: r.rows, fails: r.fails }); return; }
     if ((m = /^server\s+(pure\s+)?fn\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$/.exec(s))) { exports.set(m[2], { kind: "server", io: !m[1], params: m[3].split(",").map(x => x.trim()).filter(Boolean), rejects: classesOf(m[4] ?? "") }); return; }
-    if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$/s.exec(s))) {
+    if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?(?:\s+uses\(([^)]*)\))?$/s.exec(s))) {
       const params = split(m[3], ",").map((p0, i, all) => {
         const ref = /^ref\s/.test(p0);
         const p = ref ? p0.slice(4).trim() : p0;
@@ -243,7 +258,7 @@ export function parseSignature(src: string, file: string, links = new Map<string
         return { name: name.replace(/\?$/, ""), ref, ...(rest && { rest: true }), ...(name.endsWith("?") && { optional: true }), ...(c < 0 ? {} : { type: p.slice(c + 1).trim() }) };
       });
       const r = rowWords(m[4] ?? ""); if (r.rest) fail("a fn's rows");
-      exports.set(m[1], { kind: "fn", tparams: m[2], borrows: borrows ?? [], params, instantiating: !!m[6], rows: r.rows, fails: r.fails, rejects: classesOf(m[5] ?? ""), value }); return;
+      exports.set(m[1], { kind: "fn", tparams: m[2], needs: m[7]?.split(",").map(k => absKey(file, k.trim())), borrows: borrows ?? [], params, instantiating: !!m[6], rows: r.rows, fails: r.fails, rejects: classesOf(m[5] ?? ""), value }); return;
     }
     if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$/s.exec(s))) {
       let body = (m[2] ?? "").trim(); const source = /^source\b/.test(body); if (source) body = body.slice(6).trim();
