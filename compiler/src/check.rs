@@ -10002,6 +10002,10 @@ fn js_result_effects(ty: &str) -> Option<Box<Value>> {
                 } else if let Some(result) = js_result_effects(&result) {
                     out.join(Value { result: Some(result), ..Value::default() });
                 }
+            } else if let parts @ [_, _, ..] = split_top(t, "&").as_slice() {
+                // A callable can itself carry commands. Parse a bare arrow
+                // first so an intersection in its result stays on the result.
+                for part in parts { out.join(collect(part)); }
             } else if let Some(ty) = ty_step(t, &TStep::Elem) {
                 out.add("*".into(), collect(&ty));
             } else if let Some(fields) = ty_fields(t) {

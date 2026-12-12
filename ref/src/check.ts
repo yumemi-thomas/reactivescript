@@ -3779,6 +3779,13 @@ function jsResultEffects(ty: string): V.Value | undefined {
       }
       continue;
     }
+    // A bare arrow above owns its result. Here we can split the
+    // callable itself from the methods it carries.
+    const parts = splitTop(t, "&");
+    if (parts.length > 1) {
+      for (const part of parts) out = V.join(out, jsResultEffects(part) ?? {});
+      continue;
+    }
     const add = (key: string, field: string) => {
       const child = jsResultEffects(field);
       if (child) out = V.join(out, V.field(key, child));

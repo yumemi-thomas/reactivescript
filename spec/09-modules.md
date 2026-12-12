@@ -572,6 +572,9 @@ export component Search(props: { start: boolean, q: string }) {
     run once at their respective bindings (E-9a). JS returns the row
     directly. Any commands on it retain their imperative restrictions.
     The `setup` marker is erased from the TypeScript type.
+  - An intersection such as `(() => void) & { clear: () => void }`
+    carries both the call effect and the effects of its methods. Extracting
+    `clear` keeps its imperative restriction (S-module-20).
   - An unmarked function type is `io` (R-io-3): callable only in imperative scope.
     A primitive's functions write, so `pure` on a part is not offered.
     That is a part bound by a name (`[isOn, setOn] = …`). A function

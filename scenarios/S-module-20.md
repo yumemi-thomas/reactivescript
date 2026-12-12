@@ -11,6 +11,7 @@ export pure fn createWindowSize(): { readonly width: number; readonly height: nu
 export pure fn createObserver(ref elements: Element[]): readonly [ref any[], (el: Element) => boolean]
 // a scheduled callback: made once, called later from handlers; the closure it takes runs later (MO-10g)
 export pure fn debounce(callback: handler (...args: any[]) => void, wait?: number): (...args: any[]) => void instantiates
+export pure fn scheduled(): ((n: number) => void) & { clear: () => void; pending: () => boolean } instantiates
 // the same, drafted from a generic signature with its callback loosened to `any`: no longer a callback
 export pure fn loose(callback: any, wait?: number): (...args: any[]) => void instantiates
 // a primitive with a value parameter: its argument is read once (E-10)
@@ -414,3 +415,35 @@ What a declared method answers is a value made once, not the instance:
 
 A record or an array may hold it; what is read back out of one in an
 argument is a read through what may be the instance, as above.
+
+A callable can carry methods. Calling the scheduler and clearing it are
+both commands. Reading its pending state is safe.
+
+```rx
+-- accept
+import { scheduled } from "./prims.js"
+export default component App() {
+  send = scheduled()
+  action reschedule() { send.clear() send(2) }
+  <button onClick={reschedule}>{str(send.pending())}</button>
+}
+```
+
+```rx
+-- reject: IO_IN_REACTIVE
+import { scheduled } from "./prims.js"
+export default component App() {
+  send = scheduled()
+  clear = send.clear
+  <i>{str(clear())}</i>
+}
+```
+
+```rx
+-- reject: IO_IN_REACTIVE
+import { scheduled } from "./prims.js"
+export default component App() {
+  send = scheduled()
+  <i>{str(send(1))}</i>
+}
+```
