@@ -41,7 +41,7 @@ function relKey(from: string, key: string): string {
   const up = a.length - i; const rel = (up ? "../".repeat(up) : "./") + b.slice(i).join("/");
   return `${path.startsWith("/") === from.startsWith("/") ? rel : path}#${name}`;
 }
-function absKey(from: string, rel: string): string {
+function absoluteKey(from: string, rel: string): string {
   if (rel === "loading") return HOLD;
   const [path, name] = [rel.slice(0, rel.lastIndexOf("#")), rel.slice(rel.lastIndexOf("#") + 1)];
   if (!path.startsWith(".")) return rel;
@@ -166,7 +166,11 @@ export function contentShapeOf(s: string | undefined): Shape {
 
 /** A `.d.rx` printed for (or written as) an `.rx` module's signature, read in place of the module. `file` is the `.rx`
  *  module's path: context keys are its, and relative keys resolve against it. */
-export function parseSignature(src: string, file: string): ModSig {
+export function parseSignature(src: string, file: string, links = new Map<string, string>()): ModSig {
+  const absKey = (from: string, key: string) => {
+    for (const [prefix, target] of links) if (key.startsWith(prefix)) return absoluteKey(target, "./" + key.slice(prefix.length));
+    return absoluteKey(from, key);
+  };
   const origins = new Map<string, [string, number]>();
   const exports = new Map<string, ExportSig>();
   src.split("\n").forEach((raw, i) => {

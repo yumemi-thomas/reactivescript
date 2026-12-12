@@ -3126,7 +3126,7 @@ impl<'a> Checker<'a> {
             };
             exports.insert(name.to_string(), x);
         }
-        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports, origins }
+        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports, origins, links: vec![] }
     }
 
     fn cycles(&mut self, decls: &'a [Decl], env: EId) {

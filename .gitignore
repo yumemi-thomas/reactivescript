@@ -2,6 +2,8 @@ node_modules/
 compiler/target/
 compiler/*.node
 compiler/test/.out/
+examples/packages/*/dist/
+examples/packages/*/*.tgz
 compiler/artifacts/
 compiler/*.wasm
 compiler/browser.js

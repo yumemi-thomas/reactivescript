@@ -1,0 +1,12 @@
+import { createForm, label, count, increment } from "@acme/forms"
+import { count as direct } from "@acme/forms/core"
+import { Dialog } from "@acme/ui"
+import { createQuery } from "@acme/query"
+
+export default component App() {
+  form = createForm<string>("tea")
+  query = createQuery(form.value)
+  provide label = query.result
+  action edit() { form.change("juice") increment() }
+  <button onClick={edit}><Dialog /> {count}/{direct}</button>
+}

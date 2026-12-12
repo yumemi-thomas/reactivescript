@@ -1,0 +1,3 @@
+import { label } from "@acme/forms/core"
+export { Missing as MissingField, label as dialogLabel } from "@acme/forms"
+export component Dialog() { <strong>{use label}</strong> }

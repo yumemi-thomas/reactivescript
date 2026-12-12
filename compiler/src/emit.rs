@@ -235,7 +235,14 @@ pub fn compile_linked_as(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, 
                 }
             }
         }
-        let mut body: Vec<S> = deps.iter().map(|d| S::ImportDefault(g.dep_var(d), if by_source { relative(path, d) } else { format!("./{}", g.out(d)) })).collect();
+        let mut body: Vec<S> = deps.iter().map(|d| {
+            // Published packages export a factory. Leave its bare name to the target's JS resolver.
+            let spec = p.decls.iter().find_map(|decl| match decl {
+                Decl::Import { from, resolved: Some(r), .. } if r == d && set.signatures.contains_key(r) && !from.starts_with('.') && !from.starts_with('/') => Some(from.clone()),
+                _ => None,
+            });
+            S::ImportDefault(g.dep_var(d), spec.unwrap_or_else(|| if by_source { relative(path, d) } else { format!("./{}", g.out(d)) }))
+        }).collect();
         if *path == set.entry && !library {
             let root = g.new_env(None);
             let inner = g.block(&p.decls, &p.view, root, None, true)?;
@@ -672,7 +679,7 @@ impl<'p> Gen<'p> {
             if instantiated.insert(iv.clone()) {
                 // MO-1b: once per app. A bundler's module is one factory function wherever it is imported from, so by source the
                 // factory is its own key: a module shared by two programs gets the same key in both (11 CP-7).
-                let key = if self.by_source { id(self.dep_var(r)) } else { str(self.out(r)) };
+                let key = if self.by_source || (self.set.signatures.contains_key(r) && matches!(d, Decl::Import { from, .. } if !from.starts_with('.') && !from.starts_with('/'))) { id(self.dep_var(r)) } else { str(self.out(r)) };
                 out.push(konst(iv.clone(), rtc("module", vec![key, id(self.dep_var(r))])));
             }
             if *reexport { at(&mut out, n0, d.line()); continue; }

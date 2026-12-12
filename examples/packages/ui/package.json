@@ -1,0 +1,21 @@
+{
+  "name": "@acme/ui",
+  "version": "1.0.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "peerDependencies": {
+    "@acme/forms": "^1.0.0",
+    "@solidjs/web": "^2.0.0"
+  }
+}

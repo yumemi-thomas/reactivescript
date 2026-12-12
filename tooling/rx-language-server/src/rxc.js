@@ -2,7 +2,7 @@
 // synchronously, so the requests are synchronous calls: into the crate's WebAssembly build, loaded in process (one build
 // for every platform), or, when $RXC names a binary, a short `rxc serve` run per request.
 const { spawnSync } = require("node:child_process");
-const { existsSync, mkdirSync, writeFileSync, readFileSync, statSync } = require("node:fs");
+const { existsSync, mkdirSync, writeFileSync, readFileSync, statSync, realpathSync } = require("node:fs");
 const path = require("node:path");
 
 const repo = path.resolve(__dirname, "../../..");
@@ -34,6 +34,9 @@ function loadWasm(file) {
   const env = {
     rx_read(ptr, len) {
       const f = dec.decode(new Uint8Array(x.memory.buffer, ptr, len));
+      if (f.startsWith("\0realpath:")) {
+        try { return put(enc.encode(realpathSync(f.slice(10)).replaceAll("\\", "/"))); } catch { return 0; }
+      }
       try { if (!statSync(f).isFile()) return 0; return put(readFileSync(f)); } catch { return 0; }
     },
   };

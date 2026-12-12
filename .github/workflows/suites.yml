@@ -67,6 +67,10 @@ jobs:
           npx napi build --platform --release --features node --manifest-path ./Cargo.toml -- --lib
       - name: The runtime
         run: npm --prefix runtime ci && npm --prefix runtime run build
+      - name: Native libraries built, packed, installed and hydrated
+        run: |
+          npm --prefix tooling/rx-language-server ci
+          npm --prefix compiler run test:packages
       - name: "ref: the interpreter over every scenario"
         working-directory: ref
         run: npm test

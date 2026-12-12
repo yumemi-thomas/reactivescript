@@ -181,6 +181,26 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   value: types are text to the checker (07 §2). (The first text refused the
   import, found by S-ai2-settings.)
 
+## MO-6d — Native packages
+
+The `reactivescript` condition in a package export map selects a native
+module or its compiled `.d.rx` signature. Resolve from the importing file,
+using the closest installation and the active platform (`browser` or
+`node`). An exact subpath precedes the most specific matching pattern.
+An unavailable native export is `MODULE_NOT_FOUND`. A JS package without
+this condition continues to use MO-8. The type projection keeps the bare
+specifier for TypeScript's `types` condition.
+
+A compiled package imports the JS module factory by its public specifier.
+The runtime memoizes the factory on the app (MO-1b). A declaration's
+identity uses its canonical installed module path. For an identity that
+crosses packages, a printed signature can include
+`// rx-link ["rxdep0/",["@acme/ui","@acme/forms/core"]]`. Resolve each
+specifier from the previous installation and interpret keys with that
+prefix relative to the last target. This preserves context and error
+identity across package re-exports, symlinks and dependency hoisting.
+The [package guide](../guide/packages.md) defines the build layout.
+
 ## MO-7 — Contexts across modules
 
 - **MO-7 (ruled 2026-10-23).** A context is a declaration (RG-7a), so it

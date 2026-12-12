@@ -1,0 +1,6 @@
+export { MissingField, dialogLabel as queryLabel } from "@acme/ui"
+
+export fn createQuery(ref term: string) {
+  result = term.toUpperCase()
+  { result }
+}

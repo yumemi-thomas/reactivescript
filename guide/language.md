@@ -36,6 +36,8 @@ To use a name there too, import it separately. A type-only import or re-export
 is checked and erased. Two types can refer to each other across files this way.
 A cycle of runtime imports or re-exports is an error.
 
+For a public npm entry, see [native packages](packages.md). `rxc build --lib` generates the signatures, TypeScript declarations, browser and server modules, and source maps.
+
 A Solid library (solid-primitives and the like) is declared once in a `.d.rx` and then used like .rx: `libraries.md`.
 
 A file's top level is imports, exports and declarations. A `source` at the top level is app state; inside a

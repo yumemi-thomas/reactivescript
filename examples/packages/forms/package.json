@@ -1,0 +1,24 @@
+{
+  "name": "@acme/forms",
+  "version": "1.0.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./core": {
+      "reactivescript": "./dist/core.d.rx",
+      "types": "./dist/core.d.ts",
+      "browser": "./dist/browser/core.js",
+      "node": "./dist/server/core.js",
+      "default": "./dist/browser/core.js"
+    }
+  }
+}

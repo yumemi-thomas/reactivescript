@@ -93,6 +93,7 @@ struct Loader<'r> {
     sources: HashMap<String, String>,
     type_deps: Vec<String>,
     state: HashMap<String, State>,
+    server: bool,
     recover: bool,
     parse_errors: Vec<ParseError>,
 }
@@ -101,11 +102,14 @@ struct Loader<'r> {
 /// package's `exports` (a subpath, then the first of its conditions that a Solid build sets, in the package's order; `*`
 /// patterns), else `module` or `main`. Its declaration is beside it: the same name, `.d.rx`.
 pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    package_target(from_file, spec, read, false, false)
+}
+
+pub(crate) fn package_target(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>, native: bool, server: bool) -> Option<String> {
     use serde_json::Value;
-    const CONDITIONS: [&str; 4] = ["solid", "browser", "import", "default"];
     let seg: Vec<&str> = spec.split('/').collect();
     let n = if spec.starts_with('@') { 2 } else { 1 };
-    if seg.len() < n || seg[..n].iter().any(|x| x.is_empty()) {
+    if seg.len() < n || seg.iter().any(|x| matches!(*x, "" | "." | "..") || x.contains('\\')) {
         return None;
     }
     let pkg = seg[..n].join("/");
@@ -113,14 +117,22 @@ pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> O
     let all: Vec<&str> = from_file.split('/').collect();
     let dirs = &all[..all.len() - 1];
     let min = if from_file.starts_with('/') { 1 } else { 0 };
-    fn pick(t: &Value) -> Option<String> {
+    fn pick_target(t: &Value, native: bool, server: bool) -> Option<String> {
         match t {
-            Value::String(s) => Some(s.clone()),
-            Value::Array(xs) => xs.iter().find_map(pick),
-            Value::Object(m) => m.iter().filter(|(k, _)| CONDITIONS.contains(&k.as_str())).find_map(|(_, v)| pick(v)),
+            Value::String(s) if !native => Some(s.clone()),
+            Value::Array(xs) => xs.iter().find_map(|v| pick_target(v, native, server)),
+            Value::Object(m) => {
+                if native {
+                    if let Some(v) = m.get("reactivescript") { return pick_target(v, false, server); }
+                }
+                let platform = if server { "node" } else { "browser" };
+                m.iter().filter(|(k, _)| matches!(k.as_str(), "solid" | "import" | "default") || *k == platform)
+                    .find_map(|(_, v)| pick_target(v, native, server))
+            }
             _ => None,
         }
     }
+    let pick = |t: &Value| pick_target(t, native, server);
     let mut i = dirs.len() as i64;
     while i >= min {
         let mut parts: Vec<&str> = dirs[..i as usize].to_vec();
@@ -130,7 +142,16 @@ pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> O
         i -= 1;
         let Some(pj) = read(&format!("{root}/package.json")) else { continue };
         let Ok(json) = serde_json::from_str::<Value>(&pj) else { return None };
-        let target: Option<String> = match json.get("exports") {
+        let exports = json.get("exports");
+        fn advertised(v: &Value) -> bool {
+            match v {
+                Value::Object(m) => m.contains_key("reactivescript") || m.values().any(advertised),
+                Value::Array(xs) => xs.iter().any(advertised),
+                _ => false,
+            }
+        }
+        if native && !exports.is_some_and(advertised) { return None; }
+        let target: Option<String> = match exports {
             Some(ex) => {
                 let map = match ex {
                     Value::Object(m) if m.keys().any(|k| k.starts_with('.')) => Some(m),
@@ -169,6 +190,12 @@ pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> O
                 }
             }
         };
+        // A private subpath must never silently become untyped JS.
+        if native {
+            let Some(t) = target.filter(|t| t.starts_with("./") && t.ends_with(".rx") &&
+                !t[2..].split('/').any(|s| matches!(s, "" | "." | ".." | "node_modules") || s.contains('\\'))) else { return Some(String::new()) };
+            return Some(join_path(&format!("{root}/package.json"), &t));
+        }
         let target = target?;
         let file = join_path(&format!("{root}/package.json"), &target);
         let stem = PKG_EXT.replace(&file, "").to_string();
@@ -176,11 +203,16 @@ pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> O
     }
     None
 }
+/// Native packages select their own public interface first. For JS packages,
 /// MO-8k: where a package import's declaration is found, first match wins: the project's `rx-types/<spec>.d.rx` (in the
 /// importer's directory or one above it), the package's own beside the file it resolves to (MO-10c), a shared
 /// `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx`, then a generated `node_modules/.rx-types/<spec>.d.rx`
 /// (MO-8l). `None` when none exists.
 pub fn declaration_for(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    package_target(from_file, spec, read, true, false).filter(|s| !s.is_empty())
+        .or_else(|| js_declaration(from_file, spec, read, false))
+}
+fn js_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Option<String> {
     let seg: Vec<&str> = spec.split('/').collect();
     let n = if spec.starts_with('@') { 2 } else { 1 };
     if seg.len() < n || seg.iter().any(|x| x.is_empty() || *x == "." || *x == "..") {
@@ -205,7 +237,7 @@ pub fn declaration_for(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Optio
     let shared = seg[..n].join("/").trim_start_matches('@').replacen('/', "__", 1);
     let sub = if seg.len() > n { seg[n..].join("/") } else { "index".to_string() };
     up(&format!("rx-types/{spec}.d.rx"))
-        .or_else(|| package_declaration(from_file, spec, read).filter(|f| read(f).is_some()))
+        .or_else(|| package_target(from_file, spec, read, false, server).filter(|f| read(f).is_some()))
         .or_else(|| up(&format!("node_modules/@rx-types/{shared}/{sub}.d.rx")))
         .or_else(|| up(&format!("node_modules/.rx-types/{spec}.d.rx")))
 }
@@ -275,6 +307,15 @@ pub fn declaration_names(from: &str) -> Vec<String> {
     vec![format!("{from}.d.rx")]
 }
 
+pub(crate) fn canonical(path: &str, read: &dyn Fn(&str) -> Option<String>) -> String {
+    #[cfg(target_arch = "wasm32")]
+    let real = read(&format!("\0realpath:{path}"));
+    #[cfg(not(target_arch = "wasm32"))]
+    let real = std::fs::canonicalize(path).ok().map(|p| p.to_string_lossy().replace('\\', "/"));
+    // A virtual project may use the same path as a disk file without sharing its symlinks.
+    real.filter(|p| p == path || read(p).is_some()).unwrap_or_else(|| path.into())
+}
+
 impl Loader<'_> {
     fn visit(&mut self, path: &str, stack: &[String]) -> Result<(), ParseError> {
         if self.state.get(path) == Some(&State::Done) {
@@ -305,12 +346,33 @@ impl Loader<'_> {
                     }
                 }
             }
-            if *reexport && !is_rx(from) {
+            let bare = !from.starts_with('.') && !from.starts_with('/');
+            let native = if bare { package_target(path, from, self.read, true, self.server) } else { None };
+            let mut source = None;
+            if let Some(file) = native {
+                let Some(text) = (!file.is_empty()).then(|| (self.read)(&file)).flatten() else {
+                    self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("no ReactiveScript export {from} for this target") });
+                    continue;
+                };
+                let file = canonical(&file, self.read);
+                if let Some(stem) = file.strip_suffix(".d.rx") {
+                    let key = format!("{stem}.rx");
+                    if !self.signatures.contains_key(&key) {
+                        let sig = crate::signature::parse_package_signature(&text, &key, self.read, self.server)
+                            .map_err(|e| ParseError(e.0, None, Some(file.clone()), "PARSE"))?;
+                        self.signatures.insert(key.clone(), sig);
+                    }
+                    *resolved = Some(key);
+                    continue;
+                }
+                source = Some(file);
+            }
+            if *reexport && source.is_none() && !is_rx(from) {
                 self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("a re-export requires an .rx module: {from}") });
                 continue;
             }
             // MO-10c: a package's declaration, beside the file it resolves to
-            let pkg_dts = if !is_rx(from) && !from.starts_with('.') && !from.starts_with('/') { declaration_for(path, from, &*self.read) } else { None };
+            let pkg_dts = if source.is_none() && !is_rx(from) && bare { js_declaration(path, from, self.read, self.server) } else { None };
             if !is_rx(from) && (from.starts_with('.') || pkg_dts.is_some()) {
                 // MO-8: a JS module with a declaration file beside it
                 let dts = pkg_dts.unwrap_or_else(|| beside_declaration(path, from, &*self.read));
@@ -356,10 +418,10 @@ impl Loader<'_> {
                 }
                 continue;
             }
-            if !is_rx(from) {
+            if source.is_none() && !is_rx(from) {
                 continue;
             }
-            let to = join_path(path, from);
+            let to = source.unwrap_or_else(|| join_path(path, from));
             *resolved = Some(to.clone());
             if !*type_only && self.state.get(&to) == Some(&State::Busy) {
                 let mut chain: Vec<String> = stack.to_vec();
@@ -407,15 +469,18 @@ impl Loader<'_> {
 
 /// Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or `None` when there is none.
 pub fn load_modules(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
-    load(entry, read, false)
+    load(entry, read, false, false)
 }
 /// CP-8e: an editor's load. Each module is parsed recovering (`parse_program_recovering`), its errors in `parse_errors`;
 /// a declaration file that does not parse is still an error.
 pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
-    load(entry, read, true)
+    load(entry, read, true, false)
 }
-fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
+pub fn load_target(entry: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Result<ModuleSet, ParseError> {
+    load(entry, read, false, server)
+}
+fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, server: bool) -> Result<ModuleSet, ParseError> {
+    let mut l = Loader { server, read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
     l.visit(entry, &[])?;
     // Finish value DFS first. A type edge can break a cycle in either direction.
     let mut i = 0;

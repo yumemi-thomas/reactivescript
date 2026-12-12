@@ -100,6 +100,8 @@ pub enum ExportSig {
 }
 #[derive(Debug, Clone)]
 pub struct ModSig {
+    /// Installed declaration paths and the chain of package exports used to reach them.
+    pub links: Vec<(String, Vec<String>)>,
     pub origins: IndexMap<String, (String, usize)>,
     pub file: String,
     pub exports: IndexMap<String, ExportSig>,
@@ -141,10 +143,10 @@ fn split_hash(key: &str) -> (String, String) {
 }
 /// A context key relative to the module whose signature names it (`./theme.rx#theme`).
 /// O-3: the props a component stores where they outlive it, and where.
-fn retains_text(file: &str, st: &IndexMap<String, Vec<String>>) -> String {
+fn retains_text(relative: &dyn Fn(&str) -> String, st: &IndexMap<String, Vec<String>>) -> String {
     let mut fs: Vec<&String> = st.keys().collect();
     fs.sort();
-    let xs: Vec<String> = fs.into_iter().flat_map(|f| st[f].iter().map(move |t| format!("{}: {}", if f == "*" { "...props" } else { f }, if t == "module" { t.clone() } else { rel_key(file, t) }))).collect();
+    let xs: Vec<String> = fs.into_iter().flat_map(|f| st[f].iter().map(move |t| format!("{}: {}", if f == "*" { "...props" } else { f }, if t == "module" { t.clone() } else { relative(t) }))).collect();
     if xs.is_empty() { String::new() } else { format!(" retains({})", xs.join(", ")) }
 }
 fn rel_key(from: &str, key: &str) -> String {
@@ -210,7 +212,7 @@ fn with_rows(head: String, r: String) -> String {
     if r.is_empty() { head } else { format!("{}: {}", head, r) }
 }
 
-fn line(file: &str, name: &str, x: &ExportSig) -> String {
+fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String {
     match x {
         ExportSig::Source { question, rows: r, fails, .. } => format!("{} {} …", with_rows(format!("export source {}", name), rows(r, fails)), if *question { "=" } else { ":=" }),
         ExportSig::Eq { rows: r, fails, io, .. } => {
@@ -269,7 +271,7 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
                                 "provides({})",
                                 match &v.p {
                                     Catch::All => "*".to_string(),
-                                    Catch::Set(ks) => ks.iter().map(|k| rel_key(file, k)).collect::<Vec<_>>().join(", "),
+                                    Catch::Set(ks) => ks.iter().map(|k| relative(k)).collect::<Vec<_>>().join(", "),
                                 }
                             ));
                         }
@@ -287,13 +289,13 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
                 if props.is_empty() { "{}".to_string() } else { format!("{{ {} }}", props.join("; ")) },
                 if s.made { " made" } else { "" },
                 if own.is_empty() { String::new() } else { format!(" fails({})", sorted(own).join(" | ")) },
-                if s.requires.is_empty() { String::new() } else { format!(" uses({})", s.requires.iter().map(|k| rel_key(file, k)).collect::<Vec<_>>().join(", ")) },
-                retains_text(file, &s.stored),
+                if s.requires.is_empty() { String::new() } else { format!(" uses({})", s.requires.iter().map(|k| relative(k)).collect::<Vec<_>>().join(", ")) },
+                retains_text(relative, &s.stored),
                 shape_text(&s.shape),
                 if s.calls.is_empty() && s.provided_actions.is_empty() && s.provided_io.is_empty() { String::new() } else {
                     let mut calls = vec![s.calls.clone(), s.provided_actions.clone()];
                     if !s.provided_io.is_empty() { calls.push(s.provided_io.clone()); }
-                    for p in calls.iter_mut().flatten() { if !p[0].is_empty() { p[0] = rel_key(file, &p[0]); } }
+                    for p in calls.iter_mut().flatten() { if !p[0].is_empty() { p[0] = relative(&p[0]); } }
                     format!(" calls({})", serde_json::json!(calls))
                 }
             )
@@ -326,11 +328,35 @@ fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
 }
 
 pub fn print_signature(sig: &ModSig) -> String {
+    print_with(sig, &|k| rel_key(&sig.file, k))
+}
+
+/// Only key fields are relocated. A string literal in a type must never be rewritten.
+pub fn print_package_signature(sig: &ModSig, deps: &[(String, Vec<String>)]) -> String {
+    let used = std::cell::RefCell::new(indexmap::IndexSet::new());
+    let mut text = print_with(sig, &|key| {
+        for (i, (file, _)) in deps.iter().enumerate() {
+            let base = file.rsplit_once("/dist/").map_or_else(|| dir(file), |(root, _)| format!("{root}/dist"));
+            if key.starts_with(&format!("{base}/")) {
+                used.borrow_mut().insert(i);
+                return format!("rxdep{i}/{}", rel_key(file, key));
+            }
+        }
+        rel_key(&sig.file, key)
+    });
+    for i in used.into_inner() {
+        let link = (format!("rxdep{i}/"), &deps[i].1);
+        text.push_str(&format!("// rx-link {}\n", serde_json::to_string(&link).unwrap()));
+    }
+    text
+}
+
+fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
     let mut out = vec![format!("// {} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).", sig.file.split('/').last().unwrap_or(""))];
     for (n, x) in &sig.exports {
         let mut printed = x.clone();
-        map_errors(&mut printed, |k| rel_key(&sig.file, k).replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29").replace('|', "%7C"));
-        let mut text = line(&sig.file, n, &printed);
+        map_errors(&mut printed, |k| relative(k).replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29").replace('|', "%7C"));
+        let mut text = line(relative, n, &printed);
         if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } = x {
             if !value.empty() {
                 text.push_str(&format!(" value({})", serde_json::to_string(value).unwrap()));
@@ -347,7 +373,7 @@ pub fn print_signature(sig: &ModSig) -> String {
         out.push(text);
         if let Some((key, line)) = sig.origins.get(n) {
             if matches!(x, ExportSig::ErrClass { .. }) || *key != format!("{}#{n}", sig.file) {
-                out.push(format!("origin {}", serde_json::to_string(&(n, rel_key(&sig.file, key), line)).unwrap()));
+                out.push(format!("origin {}", serde_json::to_string(&(n, relative(key), line)).unwrap()));
             }
         }
     }
@@ -464,6 +490,40 @@ pub fn content_shape_of(s: Option<&str>) -> Result<Shape, String> {
 /// A `.d.rx` printed for (or written as) an `.rx` module's signature, read in place of the module. `file` is the `.rx`
 /// module's path: context keys are its, and relative keys resolve against it.
 pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> {
+    parse_linked(src, file, &[])
+}
+
+/// Resolve external declaration identities from the installed package, including nested dependencies.
+pub fn parse_package_signature(src: &str, file: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Result<ModSig, SignatureError> {
+    let mut links = vec![];
+    let mut deps = vec![];
+    for line in src.lines().filter_map(|l| l.strip_prefix("// rx-link ")) {
+        let invalid = || SignatureError(format!("{file}: malformed package link"));
+        let (prefix, specs): (String, Vec<String>) = serde_json::from_str(line).map_err(|_| invalid())?;
+        if specs.is_empty() || !prefix.starts_with("rxdep") || !prefix.ends_with('/') { return Err(invalid()); }
+        let mut target = file.to_string();
+        for spec in &specs {
+            let next = crate::modules::package_target(&target, spec, read, true, server)
+                .filter(|p| !p.is_empty() && read(p).is_some())
+                .ok_or_else(|| SignatureError(format!("{file}: missing ReactiveScript dependency {spec}")))?;
+            target = crate::modules::canonical(&next, read);
+        }
+        links.push((prefix, dir(&target)));
+        deps.push((target, specs));
+    }
+    let mut sig = parse_linked(src, file, &links)?;
+    sig.links = deps;
+    Ok(sig)
+}
+fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<ModSig, SignatureError> {
+    let abs_key = |from: &str, key: &str| {
+        for (prefix, base) in links {
+            if let Some(rest) = key.strip_prefix(prefix) {
+                return crate::modules::join_path(&format!("{base}/index.rx"), rest);
+            }
+        }
+        abs_key(from, key)
+    };
     let mut origins = IndexMap::new();
     let mut exports = IndexMap::new();
     for (i, raw) in src.split('\n').enumerate() {
@@ -666,7 +726,7 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
     for x in exports.values_mut() {
         map_errors(x, |k| abs_key(file, &k.replace("%7C", "|").replace("%29", ")").replace("%28", "(").replace("%20", " ").replace("%25", "%")));
     }
-    Ok(ModSig { file: file.into(), exports, origins })
+    Ok(ModSig { file: file.into(), exports, origins, links: vec![] })
 }
 
 #[cfg(test)]

@@ -1,0 +1,13 @@
+export type Field = { name: string }
+export error Missing(name: string)
+export fn required(value: string) => value === "" ? throw Missing("field") : value
+
+export context label: string
+export source count := 0
+export action increment() { count := count + 1 }
+
+export fn createForm<T>(initial: T) {
+  source value: T := initial
+  action change(next: T) { value := next }
+  { value, change }
+}

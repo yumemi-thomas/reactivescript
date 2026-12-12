@@ -21,11 +21,14 @@ CP-1d). Both give the same answers as the reference.
 | `spans.rs` | | what the AST's spans promise (spec/11 CP-8b), and a diagnostic's range (CP-8d) |
 | `project.rs`, `prelude.ts` | `ref/types/project.ts` | the TSX projection TypeScript checks (spec/13 TY-1), with mappings onto `.rx` (CP-8c) |
 
+[Building a native package](../guide/packages.md) covers the export map, the `rx-build` npm command and the three-package acceptance test.
+
 The Solid pin (`solidjs-compiler` in `Cargo.toml`) must be the commit in
 `ref/SOLID_NEXT`.
 
 ```sh
 cargo build --release
+target/release/rxc build --lib path/to/package     # native npm library, uses Node and workspace TypeScript
 target/release/rxc check ../examples/todo.rx     # diagnostics
 target/release/rxc check --json ../examples/todo.rx   # … with ranges, for an editor or an agent (CP-8d)
 target/release/rxc project ../examples/todo.rx   # the TSX projection, with mappings onto .rx (CP-8c)

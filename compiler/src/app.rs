@@ -3,7 +3,7 @@
 //! prints and the Node-API build (`src/node.rs`) returns to `@reactivescript/compiler/vite`.
 use crate::check::check_modules;
 use crate::emit::{compile_linked_as, lower_view, Target};
-use crate::modules::load_modules;
+use crate::modules::load_target;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -50,7 +50,7 @@ pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, libr
         if read_disk(entry).is_none() {
             return Err(json!({ "error": format!("{entry}: no such file") }));
         }
-        let set = load_modules(entry, &read_noting).map_err(|e| {
+        let set = load_target(entry, &read_noting, target == Target::Ssr).map_err(|e| {
             // a parse error is a diagnostic like the checker's, with its code (PARSE, or the habit it names)
             let file = e.2.clone().unwrap_or_else(|| entry.to_string());
             let mut d = crate::serve::parse_error_in(&file, &e, read_disk(&file).as_deref());
@@ -83,6 +83,37 @@ pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, libr
                 })
                 .collect();
             result["components"] = json!(names);
+            if target == Target::Dom {
+                let mut interfaces = Map::new();
+                let mut deps = vec![];
+                for path in &set.order {
+                    for d in &set.programs[path].decls {
+                        let crate::ast::Decl::Import { from, resolved: Some(r), .. } = d else { continue };
+                        if let Some(dep) = set.signatures.get(r) {
+                            deps.push((r.clone(), vec![from.clone()]));
+                            for (target, via) in &dep.links {
+                                let mut chain = vec![from.clone()];
+                                chain.extend_from_slice(via);
+                                deps.push((target.clone(), chain));
+                            }
+                        }
+                    }
+                }
+                deps.sort_by_key(|(_, via)| via.len());
+                for p in crate::project::project_modules_with(&set, Some("__rx_prelude")) {
+                    let Some(program) = set.programs.get(&p.rx) else { continue };
+                    let sig = &checked.sigs[&p.rx];
+                    let signature = crate::signature::print_package_signature(sig, &deps);
+                    crate::signature::parse_signature(&signature, &p.rx).map_err(|e| json!({ "error": e.0 }))?;
+                    let imports: Vec<_> = program.decls.iter().filter_map(|d| match d {
+                        crate::ast::Decl::Import { from, .. } => Some(from),
+                        _ => None,
+                    }).collect();
+                    interfaces.insert(p.rx, json!({ "signature": signature, "projection": p.code, "imports": imports, "exports": sig.exports.len() }));
+                }
+                result["interfaces"] = json!(interfaces);
+                result["prelude"] = json!(crate::project::PRELUDE);
+            }
         }
         Ok(result)
     })()

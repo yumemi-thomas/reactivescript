@@ -1,0 +1,20 @@
+{
+  "name": "@acme/query",
+  "version": "1.0.0",
+  "type": "module",
+  "peerDependencies": {
+    "@acme/ui": "^1.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  }
+}

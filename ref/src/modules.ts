@@ -26,22 +26,30 @@ export function joinPath(fromFile: string, rel: string): string {
 /** MO-10c: the file a package import resolves to, as a bundler finds it — `node_modules` up from the importer, the package's
  *  `exports` (a subpath, then the first of its conditions that a Solid build sets, in the package's order; `*` patterns),
  *  else `module` or `main`. Its declaration is beside it: the same name, `.d.rx`. */
-const CONDITIONS = new Set(["solid", "browser", "import", "default"]);
 export function packageDeclaration(fromFile: string, spec: string, read: (path: string) => string | undefined): string | undefined {
-  const seg = spec.split("/"); const n = spec.startsWith("@") ? 2 : 1; if (seg.length < n || seg.slice(0, n).some(x => !x)) return undefined;
+  return packageTarget(fromFile, spec, read, false, false);
+}
+function packageTarget(fromFile: string, spec: string, read: (path: string) => string | undefined, native: boolean, server: boolean): string | undefined {
+  const conditions = new Set(["solid", server ? "node" : "browser", "import", "default"]);
+  const seg = spec.split("/"); const n = spec.startsWith("@") ? 2 : 1;
+  if (seg.length < n || seg.some(x => !x || x === "." || x === ".." || x.includes("\\"))) return undefined;
   const pkg = seg.slice(0, n).join("/"); const sub = seg.length > n ? "./" + seg.slice(n).join("/") : ".";
   const dirs = fromFile.split("/").slice(0, -1);
   for (let i = dirs.length; i >= (fromFile.startsWith("/") ? 1 : 0); i--) {
     const root = [...dirs.slice(0, i), "node_modules", pkg].join("/"); const pj = read(root + "/package.json"); if (pj === undefined) continue;
     let json: any; try { json = JSON.parse(pj); } catch { return undefined; }
-    const pick = (t: unknown): string | undefined => {
-      if (typeof t === "string") return t;
-      if (Array.isArray(t)) { for (const x of t) { const r = pick(x); if (r) return r; } return undefined; }
-      if (t && typeof t === "object") { for (const [k, v] of Object.entries(t)) if (CONDITIONS.has(k)) { const r = pick(v); if (r) return r; } }
+    const pick = (t: unknown, need = native): string | undefined => {
+      if (typeof t === "string") return need ? undefined : t;
+      if (Array.isArray(t)) { for (const x of t) { const r = pick(x, need); if (r) return r; } return undefined; }
+      if (t && typeof t === "object") {
+        if (need && "reactivescript" in t) return pick(t.reactivescript, false);
+        for (const [k, v] of Object.entries(t)) if (conditions.has(k)) { const r = pick(v, need); if (r) return r; } }
       return undefined;
     };
     let target: string | undefined;
     const ex = json.exports;
+    const advertised = (v: any): boolean => !!v && typeof v === "object" && ("reactivescript" in v || Object.values(v).some(advertised));
+    if (native && !advertised(ex)) return undefined;
     if (ex !== undefined) {
       const map: Record<string, unknown> | null = typeof ex === "object" && ex && !Array.isArray(ex) && Object.keys(ex).some(k => k.startsWith(".")) ? ex : null;
       if (!map) target = sub === "." ? pick(ex) : undefined;
@@ -52,6 +60,10 @@ export function packageDeclaration(fromFile: string, spec: string, read: (path: 
         if (best !== undefined) { const star = best.indexOf("*"), post = best.length - star - 1; const t = pick(map[best]); if (t) target = t.split("*").join(sub.slice(star, sub.length - post)); }
       }
     } else target = sub === "." ? (typeof json.module === "string" ? json.module : typeof json.main === "string" ? json.main : "./index.js") : sub;
+    if (native) {
+      if (!target?.startsWith("./") || !target.endsWith(".rx") || target.slice(2).split("/").some(x => !x || x === "." || x === ".." || x === "node_modules" || x.includes("\\"))) return "";
+      return joinPath(root + "/package.json", target);
+    }
     if (!target) return undefined;
     return joinPath(root + "/package.json", target).replace(/\.(m?js|cjs|jsx|ts|tsx)$/, "") + ".d.rx";
   }
@@ -64,12 +76,17 @@ export function packageDeclaration(fromFile: string, spec: string, read: (path: 
  *  3. a shared one, `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx`, as `@types` is for TypeScript;
  *  4. a generated one, `node_modules/.rx-types/<spec>.d.rx`, which the tooling drafts from the package's types (MO-8l).
  *  Undefined when none exists (the import is then what R-io-4 and R-f-8 say). */
-export function declarationFor(fromFile: string, spec: string, read: (path: string) => string | undefined): string | undefined {
+export function declarationFor(fromFile: string, spec: string, read: (path: string) => string | undefined, server = false): string | undefined {
+  const native = packageTarget(fromFile, spec, read, true, server);
+  if (native) return native;
+  return jsDeclaration(fromFile, spec, read, server);
+}
+function jsDeclaration(fromFile: string, spec: string, read: (path: string) => string | undefined, server: boolean): string | undefined {
   const seg = spec.split("/"); const n = spec.startsWith("@") ? 2 : 1; if (seg.length < n || seg.some(x => !x || x === "." || x === "..")) return undefined;
   const dirs = fromFile.split("/").slice(0, -1); const lo = fromFile.startsWith("/") ? 1 : 0;
   const up = (rel: string): string | undefined => { for (let i = dirs.length; i >= lo; i--) { const f = [...dirs.slice(0, i), rel].join("/"); if (read(f) !== undefined) return f; } return undefined; };
   const shared = seg.slice(0, n).join("/").replace(/^@/, "").replace("/", "__"); const sub = seg.slice(n).join("/") || "index";
-  const shipped = packageDeclaration(fromFile, spec, read);
+  const shipped = packageTarget(fromFile, spec, read, false, server);
   return up(`rx-types/${spec}.d.rx`) ?? (shipped !== undefined && read(shipped) !== undefined ? shipped : undefined) ?? up(`node_modules/@rx-types/${shared}/${sub}.d.rx`) ?? up(`node_modules/.rx-types/${spec}.d.rx`);
 }
 
@@ -113,7 +130,8 @@ export function besideDeclaration(importer: string, from: string, read: (path: s
 }
 
 /** Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or undefined when there is none. */
-export function loadModules(entry: string, read: (path: string) => string | undefined): ModuleSet {
+export function loadModules(entry: string, read: ((path: string) => string | undefined) & { realpath?: (path: string) => string }, server = false): ModuleSet {
+  const canonical = (path: string) => read.realpath?.(path) ?? path;
   const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const signatures = new Map<string, ModSig>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
   const typeDeps: string[] = [];
   const state = new Map<string, "busy" | "done">();
@@ -137,10 +155,46 @@ export function loadModules(entry: string, read: (path: string) => string | unde
           }
         }
       }
-      if (d.reexport && !isRx(d.from)) {
+      const bare = !d.from.startsWith(".") && !d.from.startsWith("/");
+      const native = bare ? packageTarget(path, d.from, read, true, server) : undefined;
+      let source: string | undefined;
+      if (native !== undefined) {
+        const text = native ? read(native) : undefined;
+        if (text === undefined) {
+          diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", file: path, line: d.line, msg: "no ReactiveScript export " + d.from + " for this target" });
+          continue;
+        }
+        const file = canonical(native);
+        if (file.endsWith(".d.rx")) {
+          const key = file.slice(0, -5) + ".rx";
+          d.resolved = key;
+          if (!signatures.has(key)) {
+            const links = new Map<string, string>();
+            for (const line of text.split("\n")) if (line.startsWith("// rx-link ")) {
+              const invalid = () => new ParseError(key + ": malformed package link");
+              let data;
+              try { data = JSON.parse(line.slice(11)); } catch { throw invalid(); }
+              if (!Array.isArray(data) || data.length !== 2 || typeof data[0] !== "string" || !data[0].startsWith("rxdep") || !data[0].endsWith("/") || !Array.isArray(data[1]) || !data[1].length) throw invalid();
+              let base = key;
+              for (const spec of data[1]) {
+                if (typeof spec !== "string") throw invalid();
+                const target = packageTarget(base, spec, read, true, server);
+                if (!target || read(target) === undefined) throw new ParseError(key + ": missing ReactiveScript dependency " + spec);
+                base = canonical(target);
+              }
+              links.set(data[0], base);
+            }
+            try { signatures.set(key, parseSignature(text, key, links)); }
+            catch (e) { if (e instanceof SignatureError) throw new ParseError(e.message); throw e; }
+          }
+          continue;
+        }
+        source = file;
+      }
+      if (d.reexport && !source && !isRx(d.from)) {
         diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", file: path, line: d.line, msg: "a re-export requires an .rx module: " + d.from }); continue;
       }
-      const pkgDts = !isRx(d.from) && !d.from.startsWith(".") && !d.from.startsWith("/") ? declarationFor(path, d.from, read) : undefined;   // MO-8k, MO-10c
+      const pkgDts = !source && !isRx(d.from) && bare ? jsDeclaration(path, d.from, read, server) : undefined;   // MO-8k, MO-10c
       if (!isRx(d.from) && (d.from.startsWith(".") || pkgDts)) {             // MO-8: a JS module with a declaration file beside it
         const dts = pkgDts ?? besideDeclaration(path, d.from, read);
         if (!declarations.has(dts)) { const src = read(dts); if (src !== undefined) { try {
@@ -161,8 +215,8 @@ export function loadModules(entry: string, read: (path: string) => string | unde
         if (ds) { d.declared = dts; d.declaredErrors = ds.filter(x => x.kind === "error").map(x => x.name); const ef = ds.flatMap(x => x.kind === "error" && x.fields ? [[x.name, x.fields]] : []); if (ef.length) d.declaredErrorFields = Object.fromEntries(ef); d.declaredPure = ds.filter(x => x.kind === "fn" && x.pure).map(x => x.name); d.declaredSide = Object.fromEntries(ds.flatMap(x => x.kind === "fn" && x.side ? [[x.name, x.side]] : [])); }
         continue;
       }
-      if (!isRx(d.from)) continue;
-      const to = joinPath(path, d.from); d.resolved = to;
+      if (!source && !isRx(d.from)) continue;
+      const to = source ?? joinPath(path, d.from); d.resolved = to;
       if (!d.typeOnly && state.get(to) === "busy") { diags.push({ code: "MODULE_CYCLE", rule: "MO-5", line: d.line, file: path, msg: `${[...stack, path].slice(stack.indexOf(to) >= 0 ? stack.indexOf(to) : 0).concat(to).join(" → ")}: modules may not import each other in a cycle (signatures are computed dependencies first)` }); continue; }
       if (state.get(to) !== "done" && !signatures.has(to) && read(to) === undefined) {   // MO-9: no body — its signature, read in place
         const sig = read(to.replace(/\.rx$/, ".d.rx"));

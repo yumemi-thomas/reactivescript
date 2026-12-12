@@ -79,7 +79,11 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
   for (const path of live) {
     const p = set.programs.get(path)!; g.beginModule(path, p.decls);
     const deps = [...new Set(p.decls.flatMap(d => d.k === "import" && !d.typeOnly && d.resolved ? [d.resolved] : []))];
-    const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => `import ${g.depVar(d)} from "./${out(d)}";`).join("\n")}${deps.length ? "\n" : ""}`;
+    const spec = (dep: string) => {
+      const imp = p.decls.find(d => d.k === "import" && d.resolved === dep);
+      return imp?.k === "import" && set.signatures?.has(dep) && !/^[./]/.test(imp.from) ? imp.from : "./" + out(dep);
+    };
+    const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => `import ${g.depVar(d)} from ${J(spec(d))};`).join("\n")}${deps.length ? "\n" : ""}`;
     if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  const __B = __rt.B;\n  return () => {\n${body}\n  };\n}\n`); }
     else {
       const exported = p.decls.filter(d => (d as { exported?: boolean }).exported && "name" in d && d.k !== "typedecl").map(d => (d as { name: string }).name);
@@ -240,7 +244,8 @@ class Gen {
     // MO-1: each .rx dependency instantiated (once per app), its exports bound by name
     for (const d of decls) if (d.k === "import" && !d.typeOnly && d.resolved) {
       const iv = `__i${this.modIndex(d.resolved)}`;
-      if (!out.some(l => l.includes(`const ${iv} =`))) out.push(`${pad}const ${iv} = __rt.module(${J(this.mods!.out(d.resolved))}, ${this.depVar(d.resolved)});`);
+      const key = this.mods!.set.signatures?.has(d.resolved) && !/^[./]/.test(d.from) ? this.depVar(d.resolved) : J(this.mods!.out(d.resolved));
+      if (!out.some(l => l.includes(`const ${iv} =`))) out.push(`${pad}const ${iv} = __rt.module(${key}, ${this.depVar(d.resolved)});`);
       if (d.reexport) continue;
       for (const { name, alias } of d.names) {
         const isType = this.mods!.set.programs.get(d.resolved)?.decls.some(x =>

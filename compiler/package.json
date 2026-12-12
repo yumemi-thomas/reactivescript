@@ -20,7 +20,9 @@
       "default": "./vite.mjs"
     }
   },
+  "bin": { "rx-build": "./build-lib.mjs" },
   "files": [
+    "build-lib.mjs",
     "index.js",
     "index.d.ts",
     "vite.mjs",
@@ -36,6 +38,7 @@
     "version": "napi version && node scripts/sync-optional-deps.mjs",
     "prepack": "node scripts/guide.mjs",
     "test": "node test/node.mjs",
+    "test:packages": "node test/packages.mjs",
     "bench": "node ../bench/run.mjs --check --strict"
   },
   "napi": {

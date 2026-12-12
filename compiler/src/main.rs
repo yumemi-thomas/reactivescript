@@ -18,6 +18,7 @@
 //!                          each compiled module through Solid's compiler for the universal (over `renderer`), dom and ssr
 //!                          targets, and the stylesheet: what `ref/crate.ts --lower` compares and `ref/compile/run.ts`
 //!                          runs with `RX_CRATE=1`. With `maps: true`, also each module's source maps onto its `.rx`.
+//!   rxc build --lib [directory]  build a native npm library from its package.json exports
 //!   rxc compile app.rx --out dir [--target dom|ssr|universal] [--module-name name] [--spa]
 //!                          checks the program and writes each module's JavaScript for `target` (default dom) with its
 //!                          source map, and the stylesheet (`style.css`), into `dir`.
@@ -184,10 +185,17 @@ fn main() {
     // E-5a, whole program: `--host m.rx` names a module a JS host imports with ?rx-lib (CP-4d): JS applies its components
     let hosts: Vec<String> = args.windows(2).filter(|w| w[0] == "--host").map(|w| abs(&w[1])).collect();
     let Some(cmd) = args.first() else {
-        eprintln!("usage: rxc check|model file.rx... | rxc conform < request.json");
+        eprintln!("usage: rxc build --lib [directory] | rxc check|model file.rx... [--target dom|ssr] | rxc conform < request.json");
         std::process::exit(2);
     };
     match cmd.as_str() {
+        "build" if args.get(1).is_some_and(|a| a == "--lib") => {
+            let status = std::process::Command::new("node")
+                .args(["--input-type=module", "--eval", include_str!("../build-lib.mjs"), "--"])
+                .args(&args[2..]).env("RX_BUILD_CLI", std::env::current_exe().unwrap())
+                .status().expect("rxc build --lib requires Node.js");
+            std::process::exit(status.code().unwrap_or(1));
+        }
         "conform" => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
@@ -288,7 +296,7 @@ fn main() {
                 eprintln!("{file}: error MODULE_NOT_FOUND [MO-6] no module {file}: the file does not exist or cannot be read");
                 std::process::exit(1);
             }
-            let set = match load_modules(&abs(file), &read_disk) {
+            let set = match reactivescript::modules::load_target(&abs(file), &read_disk, target == Target::Ssr) {
                 Ok(s) => s,
                 Err(e) => {
                     eprintln!("{}", parse_error_text(file, &e));
@@ -336,10 +344,11 @@ fn main() {
         }
         "check" | "model" => {
             let mut bad = 0;
+            let server = args.windows(2).any(|w| w[0] == "--target" && w[1] == "ssr");
             let as_json = cmd == "check" && args.iter().any(|a| a == "--json");
             let mut found: Vec<Value> = vec![];
             let mut advice: Vec<Value> = vec![];
-            for f in args[1..].iter().enumerate().filter(|(i, a)| !a.starts_with("--") && args[*i] != "--host").map(|(_, a)| a) {
+            for f in args[1..].iter().enumerate().filter(|(i, a)| !a.starts_with("--") && args[*i] != "--host" && args[*i] != "--target").map(|(_, a)| a) {
                 // a file that is not there is an error, not an empty program that checks
                 if read_disk(&abs(f)).is_none() {
                     bad += 1;
@@ -351,7 +360,7 @@ fn main() {
                     }
                     continue;
                 }
-                let set = match load_modules(&abs(f), &read_disk) {
+                let set = match reactivescript::modules::load_target(&abs(f), &read_disk, server) {
                     Ok(s) => s,
                     Err(e) => {
                         bad += 1;

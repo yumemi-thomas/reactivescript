@@ -1,0 +1,16 @@
+{
+  "name": "native-package-example",
+  "private": true,
+  "type": "module",
+  "workspaces": ["forms", "ui", "query"],
+  "scripts": {
+    "build": "rxc build --lib forms && rxc build --lib ui && rxc build --lib query",
+    "check": "rxc check main.rx && rxc check --target ssr main.rx"
+  },
+  "devDependencies": {
+    "@solidjs/signals": "2.0.2",
+    "@solidjs/web": "2.0.2",
+    "solid-js": "2.0.2",
+    "typescript": "^6.0.3"
+  }
+}
