@@ -150,10 +150,10 @@ function lent(v: unknown, to: string): unknown {
   };
   return wrap(v);
 }
-export function createApp(opts: { root: any; api?: Record<string, (...a: any[]) => unknown> }) {
+export function createApp(opts: { root: any; conformance?: boolean; api?: Record<string, (...a: any[]) => unknown> }) {
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
-  const truthOf = new Map<Acc, Acc>();                                  // an optimistic signal-form source: its guess layer -> its question
+  const truthOf = new WeakMap<Acc, Acc>();                                  // an optimistic signal-form source: its guess layer -> its question
   const registry = new Map<string, Entry[]>();
   const contexts = new Map<string, ReturnType<typeof createContext<Entry | undefined>>>();
   const storeAccs = new WeakSet<object>();
@@ -199,7 +199,17 @@ export function createApp(opts: { root: any; api?: Record<string, (...a: any[]) 
     prim: (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); }),
 
     // ---- the scenario harness's view of names (handler rows reach any live binding by name) ----
-    reg(name: string, e: Entry) { let l = registry.get(name); if (!l) registry.set(name, (l = [])); l.push(e); const h = hoistedBy.get(name); if (h && e.get) { hoistedOf.set(e.get, h); hoistedBy.delete(name); } },
+    reg(name: string, e: Entry) {
+      // A scenario drives bindings by name. App and library instances live
+      // only as long as their Solid owner, even with an older compiler.
+      if (opts.conformance) {
+        let entries = registry.get(name);
+        if (!entries) registry.set(name, (entries = []));
+        entries.push(e);
+      }
+      const h = hoistedBy.get(name);
+      if (h && e.get) { hoistedOf.set(e.get, h); hoistedBy.delete(name); }
+    },
     /** SV-5a: a JS module's error class, declared in its `.d.rx`: `id` is that declaration (as rt-server.ts). */
     // the fields an error class's declaration names are the server's to choose (SV-5a): nothing to do with them here
     jsClass<T>(C: T, id: string, _fields?: string[]): T { if (!jsClassIds.has(C as object)) { jsClassIds.set(C as object, id); if (!jsClassById.has(id)) jsClassById.set(id, C as object); } return C; },

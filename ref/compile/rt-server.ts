@@ -121,7 +121,7 @@ function lent(v: unknown, to: string): unknown {
   };
   return wrap(v);
 }
-export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>; request?: Request } = {}) {
+export function createApp(opts: { conformance?: boolean; api?: Record<string, (...a: any[]) => unknown>; request?: Request } = {}) {
   const flights = new Map<string, Flight>();
   const lastKey = new Map<string, string>();
   const registry = new Map<string, Entry[]>();
@@ -173,7 +173,12 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     /** MO-10: the scenario prelude's `./prims` — Solid primitives, as a library writes them (`ref/compile/prims-solid.ts`). */
     prim: (name: string) => primsSolid({ createSignal: createSignal as any, createMemo: createMemo as any })[name] ?? (() => { throw new Error(`./prims has no ${name}`); }),
 
-    reg(name: string, e: Entry) { let l = registry.get(name); if (!l) registry.set(name, (l = [])); l.push(e); },
+    reg(name: string, e: Entry) {
+      if (!opts.conformance) return;
+      let entries = registry.get(name);
+      if (!entries) registry.set(name, (entries = []));
+      entries.push(e);
+    },
     /** SV-5a: a JS module's error class, declared in its `.d.rx` (`export error C`, or `export error C(status, code?)` to
      *  send those fields too; `code?` may be absent from an instance): `id` is that declaration. */
     jsClass<T>(C: T, id: string, fields?: string[]): T {

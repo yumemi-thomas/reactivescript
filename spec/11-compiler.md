@@ -166,7 +166,11 @@ record argued each way; this is the decision.
   scenario prelude), and `flights`, `lastKey`, `log`, `asyncError`,
   `frame` (what the runners observe). Compiled code calls them only in a
   conformance build — the compiler's option for running `scenarios/`
-  (CP-5); `ref/compile/emit.ts` always emits one.
+  (CP-5). `ref/compile/emit.ts` always emits one. The browser and server
+  harnesses opt in with `conformance: true`. Application builds omit name
+  registration. A non-tail await still passes its accessor to `reg` for
+  `refresh`, which associates the two via a weak map. A long-lived host
+  app must not keep the bindings of disposed component instances alive.
 - **CP-4d (A JS host's `.rx` components).** A JS module may import an
   `.rx` module for its components rather than mount a program from it:
   `import pages from "./pages.rx?rx-lib"` compiles the module as a

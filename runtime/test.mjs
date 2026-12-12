@@ -22,6 +22,36 @@ try {
     check(`${build} build (${cond})`, keys.includes("createApp"), keys);
   }
   const { app: compile } = createRequire(import.meta.url)("../compiler/index.js");
+  // Keep one host app alive across many mounts. Its scenario-only lookup
+  // must never hold on to a disposed library instance.
+  writeFileSync(path.join(tmp, "counter.rx"), [
+    "export fn createCounter(initial: number) {",
+    "  source count := initial",
+    "  action inc() { count := count + 1 }",
+    "  { count, inc }",
+    "}",
+  ].join("\n"));
+  const counter = JSON.parse(compile(path.join(tmp, "counter.rx"), "dom", "@solidjs/web", false, true));
+  const generated = Object.values(counter.modules)[0].code;
+  check("native factories omit harness registration", !generated.includes("__rt.reg("));
+  writeFileSync(path.join(tmp, "counter.mjs"), generated);
+  writeFileSync(path.join(tmp, "dispose.mjs"), `
+import mod from "./counter.mjs";
+import { createApp } from "@reactivescript/runtime";
+import { createRoot } from "solid-js";
+const app = createApp({ root: null });
+const { createCounter } = mod(app);
+for (let i = 0; i < 100; i++) {
+  const dispose = createRoot(stop => { createCounter(i); return stop; });
+  dispose();
+}
+const retained = ["count", "inc"].filter(name => {
+  try { return !!app.lookup(name); } catch { return false; }
+});
+console.log(JSON.stringify(retained));
+`);
+  const retained = execFileSync(process.execPath, ["--conditions=browser", "dispose.mjs"], { cwd: tmp }).toString().trim();
+  check("the application keeps no scenario references to disposed factory instances", retained === "[]", retained);
   const out = JSON.parse(compile(path.resolve(here, "../examples/todo.rx"), "ssr"));
   writeFileSync(path.join(tmp, "todo.mjs"), Object.values(out.modules)[0].code);
   writeFileSync(path.join(tmp, "ssr.mjs"), `import main from "./todo.mjs";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp(); let html = "";\napp.stream(main(app), { write: s => { html += s; }, end: () => console.log(html) });\n`);

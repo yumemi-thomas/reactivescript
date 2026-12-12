@@ -832,7 +832,7 @@ impl<'p> Gen<'p> {
                 };
                 let js = if self.lookup(env, alias).is_some_and(|b| b.kind == Kind::Comp) { cm(alias) } else { mg(alias) };
                 out.push(konst(js.clone(), v));
-                out.push(sexpr(rtc("reg", vec![str(alias.clone()), obj(vec![("value", id(js))])])));
+                if !self.by_source { out.push(sexpr(rtc("reg", vec![str(alias.clone()), obj(vec![("value", id(js))])]))); }
             }
             at(&mut out, n0, d.line());
         }
@@ -875,7 +875,7 @@ impl<'p> Gen<'p> {
             };
             // RG-7: the declaration is the context's identity
             out.push(konst(mg(name), rtc("context", vec![str(name.clone()), dv])));
-            out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(mg(name)))])])));
+            if !self.by_source { out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(mg(name)))])]))); }
             at(&mut out, n0, d.line());
         }
         for d in decls {
@@ -897,7 +897,7 @@ impl<'p> Gen<'p> {
             let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
             let gen = E::Func(Box::new(Func { name: None, params: params.iter().map(|p| P::Id(mg(p))).collect(), directives: vec![], body, is_async: false, generator: true }));
             out.push(konst(mg(name), rtc("action", vec![gen])));
-            out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(mg(name)))])])));
+            if !self.by_source { out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(mg(name)))])]))); }
             at(&mut out, n0, d.line());
         }
         for d in decls {
@@ -1076,6 +1076,7 @@ impl<'p> Gen<'p> {
         }
         let name = d.name().unwrap();
         let b = self.frames[env].vars.get(name).unwrap().clone();
+        let before = self.hoist_seq;
         let mut out = match d {
             Decl::Source { question: true, init, .. } => self.hoist(Some(name), init, env, true)?,
             Decl::Eq { e, .. } if !matches!(&e.k, ExprKind::Draft { .. }) => {
@@ -1086,7 +1087,10 @@ impl<'p> Gen<'p> {
             }
             _ => vec![],
         };
-        out.append(&mut self.value1(d, env, &b)?);
+        // CP-4c: registration by name is for conformance only. An app
+        // still associates non-tail awaits with their accessor for refresh.
+        let register = !self.by_source || self.hoist_seq != before;
+        out.append(&mut self.value1(d, env, &b, register)?);
         Ok(out)
     }
     /// 07 §3 / R-1: each `await` that is not the equation's result is its own async memo, asked only while the conditions that
@@ -1165,7 +1169,7 @@ impl<'p> Gen<'p> {
         }
         Ok(out)
     }
-    fn value1(&mut self, d: &Decl, env: Env, b: &Bind) -> R<Vec<S>> {
+    fn value1(&mut self, d: &Decl, env: Env, b: &Bind, register: bool) -> R<Vec<S>> {
         let prev = |out: &mut Vec<S>| {
             if let Some(p) = &b.prev {
                 out.push(konst(p.clone(), rtc("pre", vec![id(b.js.clone())])));
@@ -1184,7 +1188,8 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone())); // ST-4a: a new value written to it is reconciled by its key
                 }
-                let mut out = vec![S::Const(pair(), rtc("source", args)), self.reg(name, b, true)];
+                let mut out = vec![S::Const(pair(), rtc("source", args))];
+                if register { out.push(self.reg(name, b, true)); }
                 prev(&mut out);
                 Ok(out)
             }
@@ -1196,7 +1201,8 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone()));
                 }
-                let mut out = vec![S::Const(pair(), rtc("question", args)), self.reg(name, b, true)];
+                let mut out = vec![S::Const(pair(), rtc("question", args))];
+                if register { out.push(self.reg(name, b, true)); }
                 prev(&mut out);
                 Ok(out)
             }
@@ -1211,13 +1217,14 @@ impl<'p> Gen<'p> {
                 if let Some(k) = key {
                     args.push(str(k.clone()));
                 }
-                let mut out = vec![S::Const(pair(), rtc("question", args)), self.reg(name, b, true)];
+                let mut out = vec![S::Const(pair(), rtc("question", args))];
+                if register { out.push(self.reg(name, b, true)); }
                 prev(&mut out);
                 Ok(out)
             }
             Decl::Eq { name, e, key, deferred, .. } => {
                 let fin = |mut out: Vec<S>, g: &Self| {
-                    out.push(g.reg(name, b, false));
+                    if register { out.push(g.reg(name, b, false)); }
                     prev(&mut out);
                     Ok(out)
                 };
@@ -1244,7 +1251,7 @@ impl<'p> Gen<'p> {
                 }
                 if let Some(mut fx) = self.foreign(e, env, &b)? {
                     if b.kind == Kind::Comp {
-                        fx.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(b.js.clone()))])])));
+                        if !self.by_source { fx.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(b.js.clone()))])]))); }
                         return Ok(fx);
                     }
                     return fin(fx, self);
