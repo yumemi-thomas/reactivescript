@@ -6804,9 +6804,13 @@ impl<'a> Checker<'a> {
                         }));
                         let cbs = s.and_then(|s| self.syms[s].comp_region).and_then(|r| self.callback_props.get(&r).cloned()).unwrap_or_default();
                         let pures = s.and_then(|s| self.syms[s].comp_region).and_then(|r| self.pure_props.get(&r).cloned()).unwrap_or_default();
-                        let handles = |n: &str| cbs.contains(n) || ((native || n != "ref") && !pures.contains(n) && is_handler(n));
+                        // A direct statement closure is an explicit action. The
+                        // calls contract checks reactive uses through forwards.
+                        let handles = |a: &Attr| cbs.contains(&a.name)
+                            || (native && a.name != "..." && matches!(a.e.k, ExprKind::Fn { stmts: Some(_), .. }))
+                            || ((native || a.name != "ref") && !pures.contains(&a.name) && is_handler(&a.name));
                         for a in &args {
-                            let h = handles(&a.name);
+                            let h = handles(a);
                             if h {
                                 self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line });
                             }
@@ -6818,7 +6822,7 @@ impl<'a> Checker<'a> {
                         }
                         if is_comp {
                             let cr = self.syms[s.unwrap()].comp_region.unwrap();
-                            self.apps.push(AppRec { comp: cr, site: region, line: self.line, tag: tag.clone(), args: args.iter().filter(|a| !handles(&a.name)).map(|a| (field_of(&a.name), &a.e, env)).collect(), passed: args.iter().map(|a| (field_of(&a.name), &a.e, env)).collect() });
+                            self.apps.push(AppRec { comp: cr, site: region, line: self.line, tag: tag.clone(), args: args.iter().filter(|a| !handles(a)).map(|a| (field_of(&a.name), &a.e, env)).collect(), passed: args.iter().map(|a| (field_of(&a.name), &a.e, env)).collect() });
                             let kids = self.region(Some(region), "children", false, Some(tag.clone()));
                             self.regions[kids].kids = Some((cr, region));
                             let kenv = self.env(Some(env), kids);

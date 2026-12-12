@@ -1226,7 +1226,8 @@ export class Runtime {
           const b = region.lookup(m.tag);
           if (!b || !("comp" in b)) throw new RuleError("SCOPE", `unknown component ${m.tag}`);
           const comp = b.comp; const r = new Region(region, this, region.boundary, b.home);   // owned at the application, names from the declaration (RG-7a, MO-6)
-          const parts = m.attrs.map(a => ({ name: a.name, node: this.mkNode("eq", `${m.tag}.${a.name}`, region, rt => rt.evalExpr(a.e, region)) }));
+          const parts = m.attrs.map(a => ({ name: a.name, node: this.mkNode("eq", `${m.tag}.${a.name}`, region, rt =>
+            a.e.k === "fn" && a.e.stmts ? rt.snapshot(a.e, region) : rt.evalExpr(a.e, region)) }));
           const kids = m.children.filter(c => c.k !== "mview");
           const ownChildren = kids.length > 0;
           for (const view of m.children) if (view.k === "mview") {

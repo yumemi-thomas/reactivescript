@@ -249,6 +249,12 @@ attributes are equations, children are readers, components are applied as
   the ref reactively, the checker rejects an imperative callback at the
   application, including across packages (S-module-39). A JS component
   must declare its ref as a handler (09 MO-10g, S-module-28).
+- A statement-bodied arrow supplied directly to a native component prop
+  declares an imperative callback under any prop name, as in
+  `scrollToItem={key => { current := key }}`. A reactive invocation,
+  including one through a forwarding component, rejects this callback
+  (S-module-50). Nested expressions and JS callback contracts keep their
+  usual scope rules.
 
 ## 5. Imperative scope (02 SC-2, 06 AC)
 

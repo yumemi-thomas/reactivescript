@@ -2890,11 +2890,17 @@ class Checker {
             // RG-4d: a native ref can be a handler. Reactive invocations still
             // reach the caller through the component's calls contract.
             const native = s?.compRegion && !s.factory && !s.compRegion.js && !s.compRegion.sig?.made;
-            const handles = (n: string) => { const d = s?.compRegion?.sig?.props[n]; return !!d?.callback || ((native || n !== "ref") && !d?.pure && isHandler(n)); };
-            for (const a of args) { if (handles(a.name)) this.deferHandler(a.e, env, a.name); this.comp(handles(a.name) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a.name) ? "imperative" : "reactive" })); if (!handles(a.name)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
+            // A direct statement closure is an explicit action. Native components
+            // publish every reactive call through their props, including forwards.
+            const handles = ({ name, e }: { name: string; e: Expr }) => {
+              const d = s?.compRegion?.sig?.props[name];
+              return !!d?.callback || (native && name !== "..." && e.k === "fn" && !!e.stmts) ||
+                ((native || name !== "ref") && !d?.pure && isHandler(name));
+            };
+            for (const a of args) { if (handles(a)) this.deferHandler(a.e, env, a.name); this.comp(handles(a) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a) ? "imperative" : "reactive" })); if (!handles(a)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
             if (s?.kind === "comp") {
               s.compRegion!.appSites.push(env.region);
-              this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, tag: m.tag, args: args.filter(a => !handles(a.name)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
+              this.apps.push({ comp: s.compRegion!, site: env.region, line: this.line, tag: m.tag, args: args.filter(a => !handles(a)).map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })), passed: args.map(a => ({ field: a.name === "..." ? "*" : a.name, e: a.e, env })) });   // a spread is every field: "*"   // R-2: passing is not reading — checked where the component reads it
               const kids = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag });              // RG-4c: children are named by the caller, owned where the component reads them
               kids.kids = { comp: s.compRegion!, site: env.region };
               const sigProps = s.compRegion!.sig?.props ?? s.compRegion!.slots;
