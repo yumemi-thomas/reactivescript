@@ -433,7 +433,7 @@ fn split(s: &str, sep: char) -> Vec<String> {
         if "({[<".contains(ch) {
             depth += 1;
         }
-        if ")}]>".contains(ch) {
+        if ")}]>".contains(ch) && !(ch == '>' && cur.ends_with('=')) {
             depth -= 1;
         }
         if ch == sep && depth == 0 {
@@ -550,7 +550,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
         if let Some(pos) = s.find(" borrows([").filter(|_| (s.starts_with("component ") || s.starts_with("pure fn ")) && s.ends_with("])")) {
             borrows = serde_json::from_str(&s[pos + 9..s.len()-1]).map_err(|_| fail("borrow operations"))?;
             for p in &borrows {
-                if p.len() < 2 || p[0].is_empty() || !p[1].starts_with('.') || p.iter().enumerate().skip(2).any(|(i, k)| !k.starts_with('.') && k != "()" && !(k == "!" && i == p.len() - 1)) {
+                if p.len() < 2 || p[0].is_empty() || (!p[1].starts_with('.') && !(s.starts_with("pure fn ") && p[1] == "()")) || p.iter().enumerate().skip(2).any(|(i, k)| !k.starts_with('.') && k != "()" && !(k == "!" && i == p.len() - 1)) {
                     return Err(fail("borrow operations"));
                 }
             }

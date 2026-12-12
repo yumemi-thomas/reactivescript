@@ -49,6 +49,21 @@ and where they may not go.
   inferred; `pure` is the only word, and it points one way. (Ruled
   2026-10-22.)
 
+- **R-io-5 (Callback parameters).** A call through a parameter contributes a
+  requirement to the enclosing callable. Each application substitutes the
+  actual arguments, including selected fields and results of other calls.
+  An unresolved requirement passes to the next caller. A concrete action or
+  io call must satisfy R-io-3. A direct io call in a `fn` still fails R-io-2.
+  Constructing a returned closure leaves its requirements on that closure.
+  Immediate collection methods (including map, filter, reduce and toSorted)
+  apply the callback to the possible elements. Their callbacks consume and
+  produce synchronous values. A known promise result requires an await on a
+  call that forwards the promise, or an await inside the helper. A synchronous
+  use gives `ASYNC_CALLBACK` even if the entire collection call is awaited.
+  Awaiting a forwarded promise uses its declared rejection classes (R-f-8).
+  A typed catch in the helper removes only the named failures.
+  See S-callback-1 through S-callback-5.
+
 ## R-pending — absence
 
 - **R-1 (Entry).** `pending` enters only through `await e` in reactive scope.

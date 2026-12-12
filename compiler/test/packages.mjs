@@ -34,6 +34,16 @@ const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: "utf8" 
 try {
   cpSync(path.join(repo, "examples/packages"), ws, { recursive: true, filter: f => !["dist", "node_modules"].includes(path.basename(f)) });
   peers(ws);
+  // The installed consumer only has generated declarations and runtime JS.
+  const core = path.join(ws, "forms/src/core.rx");
+  const barrel = path.join(ws, "forms/src/index.rx");
+  writeFileSync(core, read(core) + [
+    "",
+    "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
+    "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
+    "",
+  ].join("\n"));
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later } from "./core"\n');
   const archives = [];
   for (const name of ["forms", "ui", "query"]) {
     const dir = path.join(ws, name);
@@ -122,6 +132,21 @@ try {
     const ref = checkModules(loadModules(file, readDisk)).diags;
     for (const ds of [rust, ref]) assert(ds.some(d => d.code === code), code + " " + JSON.stringify(ds));
   }
+  const callbackApp = [
+    'import { apply, later } from "@acme/forms"',
+    'source n := 1',
+    'action save(x: number) { n := x }',
+    'saveLater = later(save)',
+    'value = apply((x: number) => x + 1, n)',
+    'action submit() { apply(save, value) saveLater(value) }',
+    'export default component App() { <p>{value}</p> }',
+  ].join("\n");
+  writeFileSync(file, callbackApp);
+  compile(file);
+  assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
+  reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = apply(save, n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = saveLater(n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  console.log("✓ installed helpers preserve immediate and returned callback effects");
   reject(source.replace("increment()", "count := 2"), "WRITE_TO_NON_SOURCE");
   reject(source.replace("query.result", "increment()"), "ACTION_CALLED_IN_OWNED_SCOPE");
   reject(source.replace("@acme/forms/core", "@acme/forms/private"), "MODULE_NOT_FOUND");

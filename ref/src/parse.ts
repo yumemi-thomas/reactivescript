@@ -109,7 +109,7 @@ function parseType(c: Cursor, braceStops = false, arrows = false): string {
 }
 /** `x: T key k = …` (ST-4): the type ends where the key begins (found by the type layer: the key was read as type text). */
 function splitKey(type: string | undefined): { type?: string; key?: string } { const m = type ? /^([\s\S]*?)\s+key\s+([A-Za-z_$][\w$]*)$/.exec(type) : null; return m ? { type: m[1], key: m[2] } : { type }; }
-function optType(c: Cursor, braceStops = false): string | undefined { c.ws(false); if (c.peek() === ":" && c.peek(1) !== "=") { c.i++; c.ws(); return parseType(c, braceStops); } return undefined; }
+function optType(c: Cursor, braceStops = false): string | undefined { c.ws(false); if (c.peek() === ":" && c.peek(1) !== "=") { c.i++; c.ws(); return parseType(c, braceStops, !braceStops); } return undefined; }
 
 /** R-f: `A | B` — error class names. `Error` (or TS's `unknown`/`any`) is every failure: undefined. */
 function parseClasses(c: Cursor): string[] | undefined {
@@ -590,7 +590,7 @@ function parseDecl(c: Cursor): Decl {
     c.expect("{");
     const decls: Decl[] = [];
     for (;;) { c.ws(); if (!looksLikeDecl(c)) break; decls.push(...parseDecls1(c)); c.ws(); c.eat(";"); }
-    c.ws(); const tail = parseExpr(c); c.ws(); c.expect("}");
+    c.ws(); c.keyword("return"); c.ws(); const tail = parseExpr(c); c.ws(); c.expect("}");
     return { k: "fn", name, tparams, params, decls, tail, line, ret };
   }
   if (c.keyword("component")) {
@@ -734,7 +734,7 @@ function parseExprNoCatch(c: Cursor): Expr {
   }
   {                                                                   // 07 §3: TS arrow functions, verbatim — `x => e`, `(a, b) => e`
     const save = c.i; const params: string[] = []; const ptypes: (string | undefined)[] = []; let ok = false;
-    if (c.peek() === "(") { c.i++; c.ws(); ok = true; while (!c.startsWith(")")) { const id = c.ident(); if (!id) { ok = false; break; } params.push(id); c.ws(); if (c.startsWith(":") && !c.startsWith(":=")) { c.i++; c.ws(); let t: string; try { t = parseType(c).trim(); } catch (e) { if (!(e instanceof ParseError)) throw e; ok = false; break; } if (!t) { ok = false; break; } ptypes.push(t); c.ws(); } else ptypes.push(undefined); /* `:=` is a write, not a type */ if (!c.eat(",")) break; c.ws(); } if (ok && c.eat(")")) { c.ws(false); ok = c.startsWith("=>"); } else ok = false; }
+    if (c.peek() === "(") { c.i++; c.ws(); ok = true; while (!c.startsWith(")")) { const id = c.ident(); if (!id) { ok = false; break; } params.push(id); c.ws(); if (c.startsWith(":") && !c.startsWith(":=")) { c.i++; c.ws(); let t: string; try { t = parseType(c, false, true).trim(); } catch (e) { if (!(e instanceof ParseError)) throw e; ok = false; break; } if (!t) { ok = false; break; } ptypes.push(t); c.ws(); } else ptypes.push(undefined); /* `:=` is a write, not a type */ if (!c.eat(",")) break; c.ws(); } if (ok && c.eat(")")) { c.ws(false); ok = c.startsWith("=>"); } else ok = false; }
     else { const id = c.ident(); if (id && !KEYWORDS.has(id)) { params.push(id); c.ws(false); ok = c.startsWith("=>"); } }
     if (ok) {
       c.expect("=>"); c.ws();

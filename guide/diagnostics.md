@@ -899,6 +899,30 @@ export default component App() {
 
 ## Reactive scope and io
 
+### ASYNC_CALLBACK
+
+A helper called a callback that returns a promise (R-io-5). If the helper passes the promise back,
+await the helper. If it needs an immediate answer, such as a `filter` predicate, load the data first
+and pass a synchronous callback. Awaiting an array leaves the promises in the array untouched.
+
+```rx before
+-- module: ./api.d.rx
+export pure fn load(id: number): Promise<number>
+-- main
+import { load } from "./api"
+fn apply(x, f) => f(x)
+item = apply(1, load)
+```
+
+```rx after
+-- module: ./api.d.rx
+export pure fn load(id: number): Promise<number>
+-- main
+import { load } from "./api"
+fn apply(x, f) => f(x)
+item = await apply(1, load) catch => 0
+```
+
 ### IO_IN_REACTIVE
 
 An io function (an import without `pure`, `until`, an action) runs in imperative scope only: a handler, an action, an

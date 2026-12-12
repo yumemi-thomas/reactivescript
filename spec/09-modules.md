@@ -94,6 +94,16 @@ For example, given `fn box(x) { { item: x } }`, calling `box(save).item()`
 has the same restriction as calling `save()`. This applies across imports
 and through printed declarations (S-module-31, S-module-32).
 
+A helper's result records immediate callback calls (`runs`) separately from
+values obtained by invoking callbacks (`answers`). Each call describes the
+callable and its arguments. A requirement says whether the answer is returned,
+consumed synchronously or awaited, including which failures a catch handles.
+An answer records the selected path and whether the promise was consumed.
+Substitution preserves parameters bound inside a returned closure. A callback
+used exclusively as a callee can have a borrow path beginning with `()`.
+A bare use or capture prevents that proof (O-3). These summaries travel in
+the same `.d.rx` signature through a re-export or an installed package.
+
 A component's summary is what the static application tree needs from it
 (R-f-5, RG-7b), reduced to the component's own boundary:
 

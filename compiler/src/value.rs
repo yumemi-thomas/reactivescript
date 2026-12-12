@@ -9,6 +9,16 @@ pub enum Effect {
     Io,
 }
 
+/// How the enclosing body consumes a callback's answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Return,
+    Sync,
+    Await,
+    Catch(Vec<String>),
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Value {
@@ -28,6 +38,12 @@ pub struct Value {
     pub instantiates: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<(usize, usize, Vec<String>)>, // enclosing call depth, argument index, path
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub promise: Vec<String>, // rejection classes when this value is a promise
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<(Value, Vec<Value>, Mode)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<(Value, Vec<Value>, Vec<String>, bool)>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<(String, Value)>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -85,6 +101,11 @@ impl Value {
             }
         }
         self.args.extend(other.args);
+        for k in other.promise {
+            if !self.promise.contains(&k) { self.promise.push(k); }
+        }
+        self.runs.extend(other.runs);
+        self.answers.extend(other.answers);
         self.inputs.extend(other.inputs);
         for (k, v) in other.fields {
             self.add(k, v);
@@ -97,10 +118,14 @@ impl Value {
     pub fn select(&self, key: &str) -> Self {
         let mut out = Self {
             args: self.args.clone(),
+            answers: self.answers.clone(),
             inputs: self.inputs.clone(),
             ..Self::default()
         };
         for (_, _, p) in &mut out.args {
+            p.push(key.into());
+        }
+        for (_, _, p, _) in &mut out.answers {
             p.push(key.into());
         }
         for (_, p) in &mut out.inputs {
@@ -138,6 +163,10 @@ impl Value {
                 *d = d.saturating_add(by);
             }
         }
+        for (f, args) in self.calls_mut() {
+            f.shift(by, bound);
+            for a in args { a.shift(by, bound); }
+        }
         for (_, f) in &mut self.fields {
             f.shift(by, bound);
         }
@@ -146,7 +175,16 @@ impl Value {
         }
     }
 
+    fn calls_mut(&mut self) -> impl Iterator<Item = (&mut Self, &mut Vec<Self>)> {
+        self.runs.iter_mut().map(|(f, a, _)| (f, a))
+            .chain(self.answers.iter_mut().map(|(f, a, _, _)| (f, a)))
+    }
+
     pub fn public(mut self) -> Self {
+        for (f, args) in self.calls_mut() {
+            *f = std::mem::take(f).public();
+            for a in args { *a = std::mem::take(a).public(); }
+        }
         self.inputs.clear();
         for (k, v) in std::mem::take(&mut self.fields) {
             self.add(k, v.public());
@@ -161,17 +199,31 @@ impl Value {
     }
 
     /// Replace references to parameters in the returned value with the corresponding argument parts.
-    pub fn apply(mut self, args: &[Self], depth: usize) -> Self {
-        for (k, v) in std::mem::take(&mut self.fields) {
-            self.add(k, v.apply(args, depth));
+    fn apply(mut self, args: &[Self], depth: usize, fuel: usize, budget: &std::cell::Cell<usize>) -> Self {
+        let sub = |v: Self| v.apply(args, depth, fuel, budget);
+        for (f, a) in self.calls_mut() {
+            *f = sub(std::mem::take(f));
+            for arg in a { *arg = sub(std::mem::take(arg)); }
         }
-        if let Some(result) = self.result.take() {
-            let nested = result.apply(args, depth + 1);
+        // A callback's answer is already in the caller's scope. Never
+        // substitute the original parameters into it a second time.
+        let fields = std::mem::take(&mut self.fields);
+        let result = self.result.take();
+        let refs = std::mem::take(&mut self.args);
+        for (f, a, path, wait) in std::mem::take(&mut self.answers) {
+            let (answer, _) = f.invoke_inner(a, Mode::Return, fuel - 1, budget);
+            self.join(if wait { answer.awaited() } else { answer }.project(&path));
+        }
+        for (k, v) in fields {
+            self.add(k, sub(v));
+        }
+        if let Some(result) = result {
+            let nested = result.apply(args, depth + 1, fuel, budget);
             if !nested.empty() {
-                self.result = Some(Box::new(nested));
+                self.result.get_or_insert_with(Default::default).join(nested);
             }
         }
-        for (d, i, path) in std::mem::take(&mut self.args) {
+        for (d, i, path) in refs {
             if d != depth {
                 self.args.push((if d > depth { d - 1 } else { d }, i, path));
                 continue;
@@ -183,6 +235,84 @@ impl Value {
             }
         }
         self
+    }
+
+    /// An await still consumes the promise after substitution of a callback.
+    pub fn awaited(mut self) -> Self {
+        self.promise.clear();
+        for (_, _, _, wait) in &mut self.answers { *wait = true; }
+        self
+    }
+
+    /// Separate the answer from effects run now. Only unresolved targets
+    /// cross another function boundary. An inner sync consumer stays sync.
+    pub fn invoke(self, args: Vec<Self>, mode: Mode) -> (Self, Self) {
+        // Self-application may branch through both answers and effects.
+        // Bound the total work as well as the recursion depth.
+        self.invoke_inner(args, mode, 32, &std::cell::Cell::new(1024))
+    }
+
+    fn invoke_inner(self, args: Vec<Self>, mode: Mode, fuel: usize, budget: &std::cell::Cell<usize>) -> (Self, Self) {
+        if fuel == 0 || budget.get() == 0 {
+            let io = Self { effect: Some(Effect::Io), ..Self::default() };
+            return (io.clone(), io);
+        }
+        budget.set(budget.get() - 1);
+        let mut answer = self.result.map(|r| r.apply(&args, 0, fuel, budget)).unwrap_or_default();
+        let runs = std::mem::take(&mut answer.runs);
+        let mut effects = Self {
+            effect: self.effect,
+            instantiates: self.instantiates,
+            inputs: self.inputs,
+            pending: answer.pending,
+            fails: answer.fails.clone(),
+            ..Self::default()
+        };
+        match mode {
+            Mode::Sync => effects.promise.clone_from(&answer.promise),
+            Mode::Await | Mode::Catch(_) => effects.join(Self { fails: answer.promise.clone(), ..Self::default() }),
+            Mode::Return => effects.rejects.clone_from(&answer.promise),
+        }
+        if !self.args.is_empty() || !self.answers.is_empty() {
+            let target = Self { args: self.args, answers: self.answers, ..Self::default() };
+            answer.answers.push((target.clone(), args.clone(), vec![], false));
+            effects.runs.push((target, args, mode.clone()));
+        }
+        for (target, actual, usage) in runs {
+            let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, fuel - 1, budget);
+            effects.join(nested);
+        }
+        if let Mode::Catch(classes) = mode {
+            effects.fails.retain(|c| !classes.is_empty() && (c == "Error" || !classes.contains(c)));
+        }
+        (answer, effects)
+    }
+
+    pub fn collection(name: &str, xs: Self, callback: Self, initial: Option<Self>) -> (Self, Self) {
+        let item = xs.select("*");
+        let fold = matches!(name, "reduce" | "reduceRight");
+        let compare = matches!(name, "sort" | "toSorted");
+        let seed = initial.unwrap_or_else(|| item.clone());
+        let args = if fold {
+            vec![seed.clone(), item.clone(), Self::default(), xs]
+        } else if compare {
+            vec![item.clone(), item.clone()]
+        } else {
+            vec![item.clone(), Self::default(), xs]
+        };
+        let (mut mapped, effects) = callback.invoke(args, Mode::Sync);
+        let mut answer = Self::default();
+        match name {
+            "map" | "flatMap" => {
+                if name == "flatMap" { mapped.join(mapped.select("*")); }
+                answer.add("*".into(), mapped);
+            }
+            "sort" | "toSorted" | "filter" => answer.add("*".into(), item),
+            "find" | "findLast" => answer = item,
+            "reduce" | "reduceRight" => { answer = seed; answer.join(mapped); }
+            _ => {}
+        }
+        (answer, effects)
     }
 
     pub fn at(mut self, path: &[String]) -> Self {

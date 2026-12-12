@@ -104,6 +104,9 @@ provide fields = { add: addField }    // O-4: a context is read beneath it; to l
 error NotFound(id: number) => `no user ${id}`   // R-f-1: an error class; `NotFound(3)` constructs one
 ```
 
+- A function parameter can have a callback type such as `f: (x: T) => U`.
+  A braced `fn` can spell its final expression as `return expr`. The expression
+  is still the single result of the body.
 - Types are TypeScript's, after the name. On a source they type the value;
   on an equation, the value it holds; on `fn`/`action`/`component`
   parameters as in TS.
@@ -517,7 +520,7 @@ Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr
             | "deferred"? Name Type? ("key" Name)? "=" Expr
             | Pattern "=" Expr                                     -- RG-4b: one equation per name, a projection of Expr
             | "effect" "(" (Expr ("," Expr)*)? ")" Block           -- no inputs: EF-4
-            | "fn" Name "(" Params ")" Type? ("=>" Expr | "{" Decl* Expr "}")
+            | "fn" Name "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
             | "action" Name "(" Params ")" Block
             | "component" Name "(" (Name | ObjPattern) Type? ")" "{" RBlock "}"   -- a pattern projects props (RG-4b)
             | "error" Name ("(" Params ")")? ("=>" Expr)?                -- R-f-1

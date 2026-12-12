@@ -260,7 +260,7 @@ fn opt_type(c: &mut Cursor, brace_stops: bool) -> R<Option<String>> {
     if c.peek() == ':' && c.peek_at(1) != '=' {
         c.bump();
         c.ws(true);
-        return Ok(Some(parse_type(c, brace_stops, false)?));
+        return Ok(Some(parse_type(c, brace_stops, !brace_stops)?));
     }
     Ok(None)
 }
@@ -2722,6 +2722,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.eat(";");
         }
         c.ws(true);
+        c.keyword("return");
+        c.ws(true);
         let tail = parse_expr(c)?;
         c.ws(true);
         c.expect("}")?;
@@ -3092,7 +3094,7 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
                     // `:=` is a write, not a type; a type that does not parse is not an arrow's parameter
                     c.bump();
                     c.ws(true);
-                    match parse_type(c, false, false) {
+                    match parse_type(c, false, true) {
                         Ok(t) if !t.trim().is_empty() => ptypes.push(Some(t.trim().to_string())),
                         _ => {
                             ok = false;

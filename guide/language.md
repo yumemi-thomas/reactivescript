@@ -66,6 +66,39 @@ others is an equation. Bare `x = e` is always an equation and `let x = e` (in im
 in JS; that holds for destructuring too. Mutation is only `:=` and `guess`. A rest, `{ id, ...rest } = props`, is the other fields
 (Solid's `omit`) and keeps updating too. Equations are lazy and exact: an arm of `c ? a : b` that isn't taken isn't evaluated.
 
+## Passing callbacks
+
+A helper can take its effect from a callback. The checker follows which arguments the helper calls, even
+when another module forwards them or a package exposes the helper through a barrel.
+
+```rx
+fn apply<T, U>(value: T, transform: (x: T) => U) => transform(value)
+fn later(f) => x => f(x)
+
+source count := 2
+source saved := 0
+action save(n: number) { saved := n }
+
+double = apply(count, x => x * 2)
+saveLater = later(save)
+action submit() { apply(count, save) }
+action submitDouble() { saveLater(double) }
+```
+
+An equation such as `bad = apply(count, save)` would write as it computes, so the checker rejects it.
+Creating `saveLater` is safe. Calling it requires an imperative scope. A callback used only during the call can
+read local state and return a number to a longer-lived source. Storing a closure that still reads that state
+would let it outlive its owner.
+
+For a loader that returns a promise, use `item = await apply(id, load) catch => null`.
+A helper can also handle the rejection itself with a final expression such as
+`fn loadOrZero(id, fetchItem) => await fetchItem(id) catch (e: Offline) => 0`.
+Other failures still reach the caller.
+
+Collection callbacks
+run synchronously, including mappers, predicates, reducers and comparators. Use `xs.toSorted(compare)` for
+a sorted copy. The usual rules against in-place mutation still apply.
+
 ## Reusable state
 
 Declare a factory with `fn`. Its final expression is the public value. The caller binds the call once.

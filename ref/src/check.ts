@@ -110,6 +110,7 @@ type Sym = {
   compRegion?: Region; compEnv?: Env;   // a component: its root region, and the scope its body names from
   failsT?: () => Fails;                // R-f-2: the failures of its value (an equation, a question source) or of a call (a fn)
   fnTail?: Expr; fnEnv?: Env;          // a fn: its result, for what an `await` of a call to it rejects with
+  returnsPromise?: boolean;
   rejects?: Set<string>;               // an import: what its promises reject with (R-f-8)
   imported?: string;                   // a source imported from an .rx module: read-only here (MO-2)
   fromModule?: string;                 // MO-11o: an equation or source imported from this .rx module
@@ -170,6 +171,11 @@ class Env {
   lookup(n: string): Sym | undefined { return this.vars.get(n) ?? this.parent?.lookup(n); }
 }
 type Consumer = Region | Sym;
+// Shared only within one inference. Summarizing the result and walking
+// immediate calls often visit the same callee and its entire body.
+class Inference extends Set<Sym> {
+  cache = new Map<Expr, { depth: number; value: V.Value }>();
+}
 type PropUse = { steps: string[]; target?: never } | { target: [Consumer, string]; steps?: never };
 type Ctx = { scope: "reactive" | "imperative"; inFn?: boolean; inAction?: boolean; server?: boolean };   // server: inside a server function's body (12)
 
@@ -793,7 +799,7 @@ class Checker {
       const go = (x: Expr): boolean => {
         if (x.k === "fn" || x.k === "peek") return false;
         if (x.k === "await") return !x.init;
-        if (x.k === "call" && this.value(x.f, env).result?.pending) return true;
+        if (x.k === "call" && this.invocation(x, env, "return").effects.pending) return true;
         if ((x.k === "member" || x.k === "index") && this.heldField(x, env)?.[1]) return true;   // MO-10f: a field that holds
         if (x.k === "id") { const u = env.lookup(x.name); return !!u && u !== t && (u.kind === "eq" || u.kind === "source") && (!!u.reader || absent(u, busy)); }   // MO-10d: a foreign reader may hold
         return subExprs(x).some(go);
@@ -948,7 +954,7 @@ class Checker {
         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
-        case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), serverRejects: () => rj }; break; }
+        case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
         case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = key; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r }; { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
         case "context": sym = { kind: "context", value: x.value, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) } } }; break;
@@ -1004,7 +1010,7 @@ class Checker {
       if (d.pure && !x.pure) this.err("IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
       if (d.side && x.side !== d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
       if (x.instantiates) { this.bind(env, alias, { kind: "fn", name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.renders ? { renders: true } : {}), ...(x.rendersRoot ? { rendersRoot: true } : {}), ...(x.carries ? { carries: jsKeys(x.carries) } : {}), ...(x.carrier ? { carrier: true } : {}), ...(x.under ? { under: x.under } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.forwards ? { forwards: true } : {}), ...(x.methods ? { methods: x.methods } : {}), ...(x.ret ? { retTy: x.ret } : {}) }); continue; }   // MO-10a: a primitive is an instantiation (RG-6)
-      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !x.pure, ...(x.kind === "fn" && x.ret !== undefined && tyDisposer(x.ret) ? { disposer: true } : {}), rejects: new Set(x.rejects ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(generated ? { generated } : {}) });
+      this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !x.pure, returnsPromise: x.kind === "fn" && (!!x.rejects || x.ret?.trim().startsWith("Promise<")), ...(x.kind === "fn" && x.ret !== undefined && tyDisposer(x.ret) ? { disposer: true } : {}), rejects: new Set(x.rejects ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(generated ? { generated } : {}) });
     }
   }
   /** CN-3d: `e` can have no value on the first load: it awaits without a first paint, here or in an equation it reads,
@@ -1020,7 +1026,7 @@ class Checker {
         case "if": stack.push(x.c); continue;
         case "bin": if (x.op === "&&" || x.op === "||" || x.op === "??") { stack.push(x.l); continue; } break;
         case "catch": stack.push(x.e); continue;
-        case "call": if (this.value(x.f, env).result?.pending) return true; break;
+        case "call": if (this.invocation(x, env, "return").effects.pending) return true; break;
         case "member": case "index": if (this.heldField(x, env)?.[1]) return true; break;   // MO-10f: a field that holds
         case "id": { const t = env.lookup(x.name); if (t && t !== own && (t.kind === "eq" || t.kind === "source") && this.symFirstAbsent(t, memo, busy)) return true; continue; }
       }
@@ -1153,7 +1159,7 @@ class Checker {
           exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, value });
           break;
         }
-        case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv) : {}) }); break;
+        case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {}) }); break;
         case "action": exports.set(d.name, { kind: "action" }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
@@ -1190,7 +1196,7 @@ class Checker {
         switch (x.k) {
           case "await": rows.add("pending"); if (!x.init && this.clientCall(x.e, env)) rows.add("client"); break;   // SV-7b: a client question (no first paint)
           case "latest": case "pending": rows.add("lane"); break;
-          case "call": if (this.value(x.f, env).result?.pending) rows.add("pending"); break;
+          case "call": if (this.invocation(x, env, "return").effects.pending) rows.add("pending"); break;
           case "member": case "index": if (this.heldField(x, env)?.[1]) rows.add("pending"); break;   // MO-10f: a field that holds
           case "fn": case "serverfn": return;                                               // a closure's body is not this value's
           case "use": {                                                                     // RG-7e
@@ -1255,7 +1261,10 @@ class Checker {
         if (d.e.k === "id" || d.e.k === "member" || d.e.k === "index") this.wholeOk.add(d.e);   // MO-10f, MO-10i: an equation may give a result another name (`q = orig`, `r = q.result`)
         { const ps = this.updaterPositions(d.name, d.e, env);                               // MO-10i (2026-11-22): a closure bound here and given only to what hands it a draft is that callback
           if (ps) { if (made) made.updater = ps; if (d.exported) this.err("DRAFT_ESCAPES", "MO-10i", `${d.name} is a draft callback: it is used only where it is given to the function that hands it a draft, in this module — an importer would call it with something that is no draft; export an action that calls the setter`); } }
-        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e; this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); for (const k of f.needs ?? []) this.uses.push({ region: env.region, name: k, line: this.line, display: `${d.e.f.name}()` });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
+        if (d.e.k === "call" && d.e.f.k === "id") { const f = env.lookup(d.e.f.name); if (f?.kind === "fn" && f.instantiating) { const call = d.e;
+          const line = this.line;
+          if (f.foreign === undefined) this.later.push(() => { this.line = line; this.checkCallee(call, env, false, !!ctx.inFn); });
+          this.callMarks(call.f, call.args, env); this.markCallbacks(call.args, f.cbs); if (f.foreign !== undefined && !f.renders && !f.carrier && f.foreign !== "comp") this.unplaced(call.args, env);   /* MO-11s */ this.snapshotArgs(call, f, env); for (const k of f.needs ?? []) this.uses.push({ region: env.region, name: k, line: this.line, display: `${d.e.f.name}()` });   /* MO-12b: a hook reads its context where it is called */ call.args.forEach((a, i) => { if (f.params![i]?.ref) this.keep(a, env); });   /* E-5a: a ref argument is kept */ this.comp(kind, env, { name: d.name }, () => { this.model.call(f); call.args.forEach((a, i) => { const value = !!f.params![i] && !f.params![i].ref; if (value) this.model.snap++; this.expr(a, env, reactive); if (value) this.model.snap--; }); }); this.rowCheck(d.name, d.type, env); return; } }   // E-10: a value parameter's argument is a snapshot
         this.comp(kind, env, { name: d.name }, () => this.expr(d.e, env, reactive)); this.keep(d.e, env); this.rowCheck(d.name, d.type, env); return;
       }
       case "provide": {
@@ -1897,7 +1906,7 @@ class Checker {
         if (!uses?.length || fields?.has("*")) { blocked = true; break; }
         for (const { steps, target } of uses) {
           if (target) queue.push(target);
-          else if (steps?.[0]?.startsWith(".")) paths.set(JSON.stringify(steps), [field, ...steps]);
+          else if (steps?.[0]?.startsWith(".") || ("kind" in comp && steps?.[0] === "()")) paths.set(JSON.stringify(steps), [field, ...steps]);
           else blocked = true;
         }
         if (blocked) break;
@@ -2178,12 +2187,23 @@ class Checker {
   private valueFns: Sym[] = [];
   private calls = new Map<Region, string[][]>();
   private needed: { site: Region; path: string[]; line: number }[] = [];
-  private checkCallee(f: Expr, env: Env, imperative: boolean, inFn: boolean) {
-    if (!(f.k === "id" && env.lookup(f.name)?.kind === "fn") && this.value(f, env).instantiates)
+  private checkCallee(e: Extract<Expr, { k: "call" }>, env: Env, imperative: boolean, inFn: boolean) {
+    const f = e.f;
+    const callee = this.value(f, env);
+    const { effects } = this.invocation(e, env, this.awaitedCalls.has(e) ? "await" : "sync");
+    if (effects.instantiates && !callee.instantiates)
+      this.err("INSTANTIATION_NOT_BOUND", "E-9", "a callback declares state: bind the original function directly (RG-6)");
+    if (effects.promise && (!callee.result?.promise || callee.result.runs))
+      this.err("ASYNC_CALLBACK", "R-io-5", "this callback returns a promise: await the call that returns it, or pass a synchronous callback");
+    if (!(f.k === "id" && env.lookup(f.name)?.kind === "fn") && callee.instantiates)
       this.err("INSTANTIATION_NOT_BOUND", "E-9", `${show(f)}(…) declares state: bind the original function directly (RG-6)`);
-    const effect = !imperative ? this.callEffect(f, env) : undefined;
+    const effect = !imperative ? this.recordEffect(effects) : undefined;
     const indirect = effect && !(effect === "io" && f.k === "id" && env.lookup(f.name)?.io && env.lookup(f.name)?.kind !== "eq");
-    if (indirect) {
+    if (indirect && !callee.effect) {
+      const kind = effect === "action" ? "an action" : "an io function";
+      this.err(inFn ? "IO_IN_FN" : effect === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE",
+        inFn ? "R-io-2" : "IO-2", show(f) + "(…) invokes " + kind + " through a callback. Pass a pure callback or move this call into a handler or action.");
+    } else if (indirect) {
       if (inFn) this.err("IO_IN_FN", "R-io-2", `${show(f)}(…) is io; a fn is pure by definition`);
       else this.err(effect === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${show(f)}(…) is io and is called in reactive scope (R-io-3)${f.k === "id" ? env.lookup(f.name)?.origin ?? "" : ""}`);
     } else if (!imperative && this.voidMethod(f, env)) {
@@ -2192,7 +2212,9 @@ class Checker {
     }
   }
   private callEffect(f: Expr, env: Env, pick: string[] = []) {
-    const v = V.project(this.value(f, env), pick);
+    return this.recordEffect(V.invoke(V.project(this.value(f, env), pick), [], "sync").effects);
+  }
+  private recordEffect(v: V.Value) {
     for (const [site, path] of v.inputs ?? []) if (path[0] || path.length > 1) this.needed.push({ site, path, line: this.line });
     return v.effect;
   }
@@ -2260,8 +2282,63 @@ class Checker {
       }
     }
   }
+  // Record only calls made while evaluating this body. A nested closure
+  // starts a new summary, even when its body mentions an outer parameter.
+  private summary(body: Expr, env: Env, busy: Inference, arrows: Expr[], decl?: Sym["fnDecl"]): V.Value {
+    const go = (e: Expr) => this.value(e, env, busy, arrows);
+    let result = go(body);
+    const walk = (x: Expr, mode: V.Mode) => {
+      if (x.k === "fn" || x.k === "serverfn") return;
+      if (x.k === "call") {
+        const { runs } = this.invocation(x, env, mode, go).effects;
+        if (runs) result = V.join(result, { runs });
+      }
+      if (x.k === "if") { walk(x.c, "sync"); walk(x.t, mode); walk(x.f, mode); return; }
+      if (x.k === "catch" && x.e.k === "await") {
+        const c = this.catches(x.classes, env);
+        walk(x.e.e, { catch: c === "all" ? [] : [...c] });
+        if (x.e.init) walk(x.e.init, mode);
+        walk(x.alt, mode);
+        return;
+      }
+      if (x.k === "await") { walk(x.e, "await"); if (x.init) walk(x.init, mode); return; }
+      for (const v of Object.values(x as object)) {
+        if (Array.isArray(v)) {
+          for (const y of v) if (y && typeof y === "object" && (y.k || y.v || y.spread)) walk(y.k ? y : y.v ?? y.spread, "sync");
+        } else if (v && typeof v === "object" && "k" in v) walk(v as Expr, "sync");
+      }
+    };
+    for (const d of decl?.decls ?? []) {
+      if (d.k === "eq") walk(d.e, "sync");
+      if (d.k === "source") walk(d.init, "sync");
+    }
+    walk(body, "return");
+    return result;
+  }
+  private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env)) {
+    const f = e.f;
+    const callee = go(f);
+    const method = f.k === "member" ? f.p : f.k === "index" ? litKey(f.i) : undefined;
+    const prelude = f.k === "id" && !env.lookup(f.name) && ["map", "filter", "every"].includes(f.name);
+    const collection = method && !callee.result && !callee.effect && DRAFT_CALLBACKS.has(method);
+    const args = prelude || collection || callee.args || callee.answers || callee.result ? e.args.map(go) : [];
+    const call = V.invoke(callee, args, mode);
+    if (prelude || (collection && (f.k === "member" || f.k === "index"))) {
+      const c = f.k === "id" ? V.collection(f.name, args[0] ?? {}, args[1] ?? {}) : V.collection(method!, go(f.o), args[0] ?? {}, args[1]);
+      call.answer = V.join(call.answer, c.answer);
+      call.effects = V.join(call.effects, c.effects);
+    }
+    return call;
+  }
   /** Infer the value independently of how its caller selects or stores it. */
-  private value(e: Expr, env: Env, busy = new Set<Sym>(), arrows: Expr[] = []): V.Value {
+  private value(e: Expr, env: Env, busy = new Inference(), arrows: Expr[] = []): V.Value {
+    const hit = busy.cache.get(e);
+    if (hit?.depth === arrows.length) return hit.value;
+    const value = this.inferValue(e, env, busy, arrows);
+    busy.cache.set(e, { depth: arrows.length, value });
+    return value;
+  }
+  private inferValue(e: Expr, env: Env, busy: Inference, arrows: Expr[]): V.Value {
     const go = (v: Expr) => this.value(v, env, busy, arrows);
     switch (e.k) {
       case "id": {
@@ -2281,10 +2358,12 @@ class Checker {
         let v: V.Value = s.value ?? {};
         if (s.val && (s.kind === "eq" || s.kind === "value")) v = this.value(s.val.e, s.val.env, busy, arrows);
         if (s.kind === "fn" || s.kind === "import" || s.kind === "server") {
-          let result = s.fnTail && s.fnEnv ? V.join(v, this.value(s.fnTail, s.fnEnv, busy)) : v;
+          let result = s.fnTail && s.fnEnv ? V.join(v, this.summary(s.fnTail, s.fnEnv, busy, [], s.fnDecl)) : v;
           for (const [path, pending, fails] of s.held ?? []) result = V.join(result, V.at(path.split("."), {
             ...(pending && { pending: true }), ...(fails.length && { fails }),
           }));
+          if (s.kind === "server" || s.side === "client" || s.returnsPromise)
+            result = V.join(result, { promise: s.rejects?.size ? [...s.rejects] : ["Error"] });
           if (s.callRead) result = V.join(result, s.callRead);
           if (s.carrier || s.renders) result = V.join(result, { renders: true });
           v = {
@@ -2308,15 +2387,14 @@ class Checker {
           return s && reactiveKinds.has(s.kind) && (s.region.depth > 0 || s.param);
         });
         const inner = this.arrowEnvs.get(e);
-        const result = !e.stmts && inner ? this.value(e.body, inner, busy, [e, ...arrows]) : {};
+        const result = !e.stmts && inner ? this.summary(e.body, inner, busy, [e, ...arrows]) : {};
         return { ...(e.stmts && { effect: "action" }), ...(owned && { owned: true }), ...(!V.empty(result) && { result }) };
       }
       case "member": return V.select(go(e.o), e.p);
       case "index": return V.select(go(e.o), litKey(e.i) ?? "*");
-      case "call": {
-        const result = go(e.f).result;
-        return result ? V.apply(result, e.args.map(go)) : {};
-      }
+      case "call": return this.invocation(e, env, "return", go).answer;
+      case "await": return V.awaited(go(e.e));
+      case "catch": return V.join(go(e.e), go(e.alt));
       case "rec": return e.fields.reduce<V.Value>((v, f) => V.join(v, "spread" in f ? go(f.spread) : V.field(f.key, go(f.v))), {});
       case "arr": {
         let spread = false;
@@ -2454,7 +2532,7 @@ class Checker {
         // MO-10b (2026-11-22): a function part of a declared result that answers nothing (`nextPage: () => void`) is called
         // for what it does: it is io, called from imperative scope
         const line = this.line;
-        this.later.push(() => { this.line = line; this.checkCallee(e.f, env, ctx.scope === "imperative", !!ctx.inFn); });
+        this.later.push(() => { this.line = line; this.checkCallee(e, env, ctx.scope === "imperative", !!ctx.inFn); });
         if (e.f.k === "id" && e.f.name === "until" && !env.lookup("until")) {                  // AC-6: `until(() => p)`, a function of the language (Solid's until)
           if (ctx.scope === "reactive") this.err("IO_IN_REACTIVE", "AC-6", "until(…) waits for the world to confirm a condition: it is called from imperative scope (an action or a handler), and awaited");
           const p = e.args[0];
@@ -2681,7 +2759,17 @@ class Checker {
           }
           seen.delete(f);
         }
-        walk(x.f, true); x.args.forEach(a => walk(a, false));                                // the callee is applied; what it returns may be an argument
+        // An argument used exclusively as a callee contributes only what
+        // it returns. A bare use, including a capture, invalidates the proof.
+        const ops = f?.kind === "fn" && !f.instantiating ? this.borrows(f) : [];
+        const method = x.f.k === "member" ? x.f.p : x.f.k === "index" ? litKey(x.f.i) : undefined;
+        walk(x.f, true);
+        x.args.forEach((a, i) => {
+          const uses = ops.filter(p => p[0] === f?.params?.[i]?.name);
+          const array = (x.f.k === "member" || x.f.k === "index") && x.f.o.k === "arr";
+          const immediate = (array && i === 0 && !!method && DRAFT_CALLBACKS.has(method)) || (uses.length > 0 && uses.every(p => p[1] === "()"));
+          walk(a, immediate);
+        });
         return;
       }
       for (const v of Object.values(x as object)) {
@@ -3199,7 +3287,7 @@ class Checker {
           if (s?.kind === "fn" && s.failsT) addF(out, s.failsT());
           else if (s && s.kind !== "errclass" && s.kind !== "import" && s.kind !== "action" && s.kind !== "server") go(e.f);
         } else go(e.f);
-        for (const cls of this.value(e.f, env).result?.fails ?? []) out.cls.add(cls);
+        for (const cls of this.invocation(e, env, "return").effects.fails ?? []) out.cls.add(cls);
         e.args.forEach(go); return out;
       }
       case "draft": { go(e.seed); for (const st of e.body) { if (st.k === "let" || st.k === "expr" || st.k === "write") go(st.e); } return out; }
@@ -3220,7 +3308,14 @@ class Checker {
       case "if": return new Set([...this.rejects(e.t, env, seen), ...this.rejects(e.f, env, seen)]);
       case "call": {
         const r = root(e.f);
-        const declared = this.value(e.f, env).rejects;
+        if (e.f.k === "id") {
+          const sym = env.lookup(e.f.name);
+          // A callback's rejection classes are supplied at the application.
+          if (sym?.paramOf?.kind === "fn") return new Set();
+          const server = sym?.serverRejects;
+          if (server) return server();
+        }
+        const declared = this.invocation(e, env, "return").effects.rejects ?? this.value(e.f, env).rejects;
         if (declared?.length) return new Set(declared);
         if (e.f.k === "id" && e.f.name === "until" && !env.lookup("until")) { const p = e.args[0]; return p?.k === "fn" && !p.stmts ? new Set(this.failsOf(p.body, env, false, new Map()).cls) : new Set(); }   // AC-6: until rejects with what its predicate fails with
         if (r.k === "id") {

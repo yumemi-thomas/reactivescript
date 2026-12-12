@@ -126,7 +126,7 @@ const catchOf = (s: string): Catch => s.trim() === "*" ? "all" : new Set(classes
 /** Split on `sep` outside parentheses and braces. */
 function split(s: string, sep: string): string[] {
   const out: string[] = []; let depth = 0, cur = "";
-  for (const ch of s) { if ("({[<".includes(ch)) depth++; if (")}]>".includes(ch)) depth--; if (ch === sep && depth === 0) { out.push(cur); cur = ""; } else cur += ch; }
+  for (const ch of s) { if ("({[<".includes(ch)) depth++; if (")}]>".includes(ch) && !(ch === ">" && cur.endsWith("="))) depth--; if (ch === sep && depth === 0) { out.push(cur); cur = ""; } else cur += ch; }
   if (cur.trim()) out.push(cur); return out.map(x => x.trim()).filter(Boolean);
 }
 function readActions(text: string, fail: (s: string) => never): [ReturnType<typeof rowWords>, string[][]] {
@@ -196,7 +196,7 @@ export function parseSignature(src: string, file: string, links = new Map<string
     let borrows: string[][] | undefined;
     if (borrow) {
       const ops = parsePaths(borrow[1], fail);
-      if (ops.some(([prop, first, ...rest]) => !prop || !first?.startsWith(".") || rest.some((k, i) => !k.startsWith(".") && k !== "()" && !(k === "!" && i === rest.length - 1)))) fail("borrow operations");
+      if (ops.some(([prop, first, ...rest]) => !prop || (!first?.startsWith(".") && !(s.startsWith("pure fn ") && first === "()")) || rest.some((k, i) => !k.startsWith(".") && k !== "()" && !(k === "!" && i === rest.length - 1)))) fail("borrow operations");
       borrows = ops;
     }
     const suffix = / value\((\{.*\})\)$/.exec(s);

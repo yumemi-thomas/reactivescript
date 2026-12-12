@@ -499,6 +499,16 @@ export class Oracle {
         const match = (err: unknown) => isA(err, classes);
         const alt = (err: unknown) => { const en = new Map(env); if (e.name) en.set(e.name, err); return this.ev(e.alt, scope, en); };
         if (this.imperative) { try { return this.ev(e.e, scope, env); } catch (err) { if (err instanceof NotReadyError || !match(err)) throw err; return alt(err); } }
+        if (e.e.k === "await") {
+          const recover = (err: unknown) => {
+            if (err instanceof NotReadyError || !match(err)) throw err;
+            return untrack(() => alt(err));
+          };
+          try {
+            const value = this.ev(e.e, scope, env);
+            return value instanceof Promise ? value.then(v => v, recover) : value;
+          } catch (err) { return recover(err); }
+        }
         return boundaryRead(() => { const v = this.ev(e.e, scope, env); noFlight(v); return v; }, match, alt)();   // Solid: an error read inside try still reaches the boundary — a catch is a boundary around the read
       }
       case "un": { const v = this.ev(e.e, scope, env) as any; noFlight(v); return e.op === "!" ? !v : -v; }

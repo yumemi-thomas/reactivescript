@@ -1374,7 +1374,7 @@ impl<'p> Gen<'p> {
         }
         let ps: Vec<P> = params.iter().map(|p| P::Id(mg(&p.name))).collect();
         if !params.iter().any(|p| p.r#ref) && decls.is_empty() {
-            let x = self.expr(tail, inner, &reactive())?;
+            let x = self.expr(tail, inner, &Ctx { tail: true, ..reactive() })?;
             return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body: vec![S::Return(Some(x))], is_async: false, generator: false }));
         }
         // an instantiating fn (RG-6): called once, returns the accessor of its tail
@@ -1654,11 +1654,15 @@ impl<'p> Gen<'p> {
                 if let Some(n) = name {
                     self.set(inner, n, val(mg(n)));
                 }
-                let body = self.expr(x, env, &sub)?;
+                let settle = !ctx.imp && ctx.tail && matches!(x.k, ExprKind::Await { .. });
+                let body = self.expr(x, env, if settle { ctx } else { &sub })?;
                 let cls = self.classes(classes.as_deref(), env)?;
                 let a = self.expr(alt, inner, &sub)?;
                 let p = name.as_ref().map(|n| mg(n)).unwrap_or("__e".into());
-                rtc(if ctx.imp { "tryCatch" } else { "catchRead" }, vec![thunk(body), arrow(&["__e"], rtc("isA", vec![id("__e"), cls])), arrow(&[&p], a)])
+                let test = arrow(&["__e"], rtc("isA", vec![id("__e"), cls]));
+                let fallback = arrow(&[&p], a);
+                let body = if settle { rtc("settle", vec![body, test.clone(), fallback.clone()]) } else { body };
+                rtc(if ctx.imp || settle { "tryCatch" } else { "catchRead" }, vec![thunk(body), test, fallback])
             }
             ExprKind::Tpl(parts) => {
                 let mut xs = vec![];

@@ -17,7 +17,7 @@ Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr      -- `:=` s
             | Name Type? ("key" Name)? "=" Expr                       -- an equation
             | "type" Name "=" …  |  "interface" Name { … }
             | "effect" "(" Expr,* ")" Block
-            | "fn" Name TypeParameters? "(" Params ")" Type? ("=>" Expr | "{" Decl* Expr "}")
+            | "fn" Name TypeParameters? "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
             | "action" Name "(" Params ")" Block
             | "component" Name "(" Name Type? ")" "{" Decl* Markup* "}"
             | "error" Name ("(" Params ")")? ("=>" Expr)?
@@ -34,6 +34,13 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
             | "await" Expr "catch" ("(" Name (":" Classes)? ")")? "=>" Expr   -- only after an await (CATCH_NOT_ON_AWAIT)
             | "throw" Expr
 ```
+
+## Callback effects
+
+- A helper that calls a parameter inherits the callback's effect at each call. A returned function carries
+  its own requirements until called. A promise-returning callback needs an await on its forwarded result
+  and cannot serve as a synchronous collection callback (R-io-5, MO-3a).
+- Only the result of an exclusively invoked callback is stored. A retained closure must fit its owner's lifetime (O-3).
 
 ## Writes and instants
 
