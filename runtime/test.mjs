@@ -80,6 +80,42 @@ console.log(JSON.stringify({ calls, diagnostics }));
 `);
   const effects = execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "inputs.mjs"], { cwd: tmp }).toString().trim();
   check("effect comparison and cleanup read nested getters untracked", effects === '{"calls":["add",42],"diagnostics":[]}', effects);
+  // RG-7b: when an eager primitive reads a pending option in a provider,
+  // retry only the provider. Once ready it owns cleanup like any other view.
+  writeFileSync(path.join(tmp, "provider.mjs"), `
+import { createRoot, createSignal, createMemo, onCleanup, flush, untrack, OBSERVE, NotReadyError } from "solid-js";
+import { createApp } from "@reactivescript/runtime";
+const app = createApp({ root: null });
+const diagnostics = [];
+OBSERVE?.diagnostics.subscribe(e => diagnostics.push(e.code));
+const events = [];
+let arrive, result;
+const [read, set] = createSignal(1);
+const stop = createRoot(dispose => {
+  const pending = createMemo(() => new Promise(resolve => arrive = resolve));
+  result = app.providerScope(() => {
+    events.push("attempt");
+    const value = pending();
+    events.push("ready");
+    onCleanup(() => events.push("cleanup"));
+    return [value, read()];
+  });
+  return dispose;
+});
+flush();
+let waiting = false;
+try { untrack(result); } catch (e) { if (!(e instanceof NotReadyError)) throw e; waiting = true; }
+arrive("ok");
+await new Promise(resolve => setTimeout(resolve));
+flush();
+set(2);
+flush();
+const value = untrack(result);
+stop();
+console.log(JSON.stringify({ waiting, value, events, diagnostics }));
+`);
+  const provider = execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "provider.mjs"], { cwd: tmp }).toString().trim();
+  check("a pending provider retries in place and disposes once", provider === '{"waiting":true,"value":["ok",1],"events":["attempt","attempt","ready","cleanup"],"diagnostics":[]}', provider);
   // RG-4c: JSX children may be supplied directly by a Solid host.
   writeFileSync(path.join(tmp, "slot.rx"), [
     "component Slot(props: { children?: View }) {",
