@@ -2779,6 +2779,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.ws(true);
         let name = c.ident_or("component name")?;
         c.ws(true);
+        let tparams = type_params(c);
+        c.ws(true);
         c.expect("(")?;
         c.ws(true);
         // RG-4b: `component C({ a, b })` — each name a projection of props
@@ -2797,7 +2799,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             let pre: Vec<Decl> = names.into_iter().map(|(name, e, line, span)| Decl::Eq { name, e, line, span, deferred: false, key: None, ty: None, exported: false }).collect();
             decls.splice(0..0, pre);
         }
-        return Ok(Decl::Component { name, props, decls, view, line, span: Span::NONE, props_type, no_props, exported: false, is_default: false });
+        return Ok(Decl::Component { name, tparams, props, decls, view, line, span: Span::NONE, props_type, no_props, exported: false, is_default: false });
     }
     let save = c.i;
     let name = c.ident();

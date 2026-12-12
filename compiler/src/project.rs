@@ -500,6 +500,7 @@ impl Proj<'_> {
             match d {
                 Decl::Fn { name, tparams, params, decls, tail, line, ret, .. } => {
                     let nm = self.name(name, sp, &mut at);
+                    let generics = tparams.as_ref().map(|t| self.ty(t, sp, &mut at)).unwrap_or_else(Code::new);
                     let ps = Code::join(
                         params
                             .iter()
@@ -511,7 +512,7 @@ impl Proj<'_> {
                         ", ",
                     );
                     let r = self.ann(ret, sp, &mut at);
-                    let head = Code::of(ind).t(ex(d)).t("function ").c(nm).t(tparams.as_deref().unwrap_or("")).t("(").c(ps).t(")").c(r);
+                    let head = Code::of(ind).t(ex(d)).t("function ").c(nm).c(generics).t("(").c(ps).t(")").c(r);
                     let live = (!decls.is_empty() || params.iter().any(|p| p.r#ref)) && tail.factory_fields().is_some();
                     let result = |t: Code| if live { Code::of("__.instance(").c(t).t(")") } else { t };
                     if decls.is_empty() {
@@ -524,8 +525,9 @@ impl Proj<'_> {
                     let t = result(self.expr(tail, false, None));
                     self.w.emit(Code::of(&format!("{ind}  return ")).c(t).t(&format!(";\n{ind}}}")), *line);
                 }
-                Decl::Component { name, props, decls, view, line, props_type, .. } => {
+                Decl::Component { name, tparams, props, decls, view, line, props_type, .. } => {
                     let nm = self.name(name, sp, &mut at);
+                    let generics = tparams.as_ref().map(|t| self.ty(t, sp, &mut at)).unwrap_or_else(Code::new);
                     let pn = self.name(props, sp, &mut at);
                     let pt = match props_type {
                         // MO-10f: a field's row words (`data: pending fails(Error) T`) are `.rx`'s, not TypeScript's: the
@@ -542,7 +544,7 @@ impl Proj<'_> {
                         }
                         None => Code::of(": any"),
                     };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).t("(").c(pn).c(pt).t(") {"), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(nm).c(generics).t("(").c(pn).c(pt).t(") {"), *line);
                     self.decls(decls, &format!("{ind}  "), false);
                     self.w.emit(Code::of(&format!("{ind}  return (")), *line);
                     self.markup(view, &format!("{ind}    "));

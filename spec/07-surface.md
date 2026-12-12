@@ -523,10 +523,11 @@ Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr
             | "deferred"? Name Type? ("key" Name)? "=" Expr
             | Pattern "=" Expr                                     -- RG-4b: one equation per name, a projection of Expr
             | "effect" "(" (Expr ("," Expr)*)? ")" Block           -- no inputs: EF-4
-            | "fn" Name "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
+            | "fn" Name TypeParams? "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
             | "action" Name "(" Params ")" Block
-            | "component" Name "(" (Name | ObjPattern) Type? ")" "{" RBlock "}"   -- a pattern projects props (RG-4b)
+            | "component" Name TypeParams? "(" (Name | ObjPattern) Type? ")" "{" RBlock "}"   -- a pattern projects props (RG-4b)
             | "error" Name ("(" Params ")")? ("=>" Expr)?                -- R-f-1
+TypeParams ::= "<" … ">"                                          -- TypeScript type parameters, erased at runtime
 Pattern   ::= ObjPattern | "[" (Bind? ",")* (Bind | "..." Name)? "]"   -- an array rest: the items after
 ObjPattern ::= "{" (Name (":" Bind | ("=" Expr)?)) ,* ("..." Name)? "}"   -- an object rest: Solid's `omit` of the named keys
 Bind      ::= (Name | Pattern) ("=" Expr)?                           -- a default applies when the field is `undefined`

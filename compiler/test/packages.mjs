@@ -48,6 +48,7 @@ try {
     "  name: string",
     "  id: string",
     "}) => options.name + options.id",
+    "export component Pick<T extends string>(p: { value: T; onChange: (v: T) => void }) { <button onClick={() => { p.onChange(p.value) }}>{p.value}</button> }",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
@@ -55,7 +56,7 @@ try {
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick } from "./core"\n');
   // A native package can bind host facilities through small JS adapters.
   // Exercise both the executable graph and the public type-only graph.
   const query = path.join(ws, "query/src/index.rx");
@@ -275,6 +276,17 @@ try {
     module: "ESNext", moduleResolution: "Bundler", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: []
   }, include: ["main.rx"] }));
   const types = () => spawnSync(process.execPath, [path.join(repo, "tooling/rx-language-server/bin/tsc.js")], { cwd: fresh, encoding: "utf8" });
+  const pick = [
+    'import { Pick } from "@acme/forms"',
+    'source name := "a"',
+    'export default component App() { <Pick value={name} onChange={v => { name := v.toUpperCase() }} /> }',
+  ].join("\n");
+  writeFileSync(file, pick);
+  const validPick = types();
+  assert.equal(validPick.status, 0, validPick.stdout + validPick.stderr);
+  writeFileSync(file, pick.replace("value={name}", "value={123}"));
+  const wrongPick = types();
+  assert.match(wrongPick.stdout + wrongPick.stderr, /TS2322/);
   const typed = 'import type { Field } from "@acme/forms"\n' +
     source.replace('form = ', 'source field: Field := { name: "tea" }\n  form = ');
   writeFileSync(file, typed);

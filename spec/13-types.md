@@ -108,6 +108,13 @@ does for `.tsrx`. Nothing here is a second type system.
 
 ## TY-3 — Views
 
+A component can declare TypeScript parameters, for example
+`component Pick<T extends string>(props: Choice<T>)`. TypeScript infers
+them from the JSX props, including across a re-export or a packed library.
+The editor projects the name and constraint at their original location.
+Instantiation and ownership are independent of the type arguments
+(S-module-42).
+
 - **TY-3a.** A view is JSX over Solid's JSX types (`@solidjs/web`): an
   element's attributes, and a component's props where it is applied (its
   `props: P`; children are `P`'s `children`), are checked there.
