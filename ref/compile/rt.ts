@@ -9,7 +9,7 @@ import { getObserver } from "@solidjs/signals";
 import { Show, For, Loading, Errored, DEV } from "solid-js";
 import {
   reconcile,
-  createSignal, createMemo, createEffect, createRenderEffect, createRoot, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
+  createSignal, createMemo, onCleanup, createEffect, createRenderEffect, createRoot, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
   flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, createContext, getContext, setContext, getOwner, runWithOwner, $TARGET, createErrorBoundary, omit,
 } from "@solidjs/signals";
 
@@ -290,9 +290,27 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     firstPaint: (f: () => unknown) => ({ loadingValue: untrack(f) }),
     /** `effect (…) { … }`: compute, then apply; fires on a differing value (EF-2); an input that failed doesn't fire it (EF-2a: the failure shows where it's read), and the next answer does; a store enters whole, as a snapshot. */
     effect(n: number, inputs: () => unknown[], apply: (p: unknown[]) => unknown) {
-      const run = (vals: unknown[]) => { const r = apply(vals); return typeof r === "function" ? (r as () => void) : undefined; };
+      // Solid disposes a returned cleanup on every recomputation. EF-2
+      // compares the last applied inputs across lanes, so the registration
+      // belongs to the region until a different value actually reaches apply.
       let last: unknown[] | null = null;
-      createEffect((() => inputs().map(latestWhole)) as any, { effect: (vals: unknown[]) => { if (last && last.length === vals.length && vals.every((v, i) => sameInput(v, last![i]))) return; last = vals; return run(vals); }, error: () => { last = null; } } as any);
+      let cleanup: (() => void) | undefined;
+      function release() {
+        const previous = cleanup;
+        cleanup = undefined;
+        if (previous) untrack(previous);
+      }
+      onCleanup(release);
+      createEffect(() => inputs().map(latestWhole), {
+        effect: (vals: unknown[]) => {
+          if (last && sameInput(vals, last)) return;
+          last = vals;
+          release();
+          const next = apply(vals);
+          if (typeof next === "function") cleanup = next as () => void;
+        },
+        error() { last = null; },   // EF-2a: run on recovery, even for the same value
+      } as any);
     },
     /** `action f(…) { … }` (AC-1): a generator; a statement-level `await` is a hold-safe yield. */
     action(gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>) {

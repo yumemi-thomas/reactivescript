@@ -9,7 +9,7 @@ import { createRenderer } from "@solidjs/universal";
 import { Show, For, Loading, Errored } from "solid-js";
 import { getObserver } from "@solidjs/signals";
 import {
-  createSignal, createMemo, createEffect, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
+  createSignal, createMemo, onCleanup, createEffect, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
   createRoot, createRenderEffect, flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, resetErrorHalt, createContext, getContext, setContext, getOwner, runWithOwner, $TARGET, createErrorBoundary, omit, merge
 } from "@solidjs/signals";
 
@@ -369,10 +369,29 @@ export class Oracle {
         case "effect": {                                                // EF: createEffect(compute, apply)
           const inputs = d.inputs; for (const e of inputs) this.hoistAwaits(null, e, scope, false);
           const apply = (vals: unknown[]) => { const env = new Map<string, unknown>(); vals.forEach((v, i) => env.set(`$${i}`, v)); const r = this.runStmts(d.body, scope, env); return typeof r === "function" ? (r as () => void) : undefined; };
+          // Solid disposes a returned cleanup on every recomputation. EF-2
+          // compares the last applied inputs across lanes, so the registration
+          // belongs to the region until a different value actually reaches apply.
           let last: unknown[] | null = null;
-          createEffect(() => inputs.map(e => { const v = this.ev(e, scope); return v !== null && typeof v === "object" && (v as any)[$TARGET] !== undefined ? readCopy(v) : v; }), {   // a store enters whole, as a snapshot
-            effect: (vals: unknown[]) => { if (last && last.length === vals.length && vals.every((v, i) => sameInput(v, last![i]))) return; last = vals; return apply(vals); },   // EF-3: fires when an input changed (an error in between is a change)
-            error: () => { last = null; },   // EF-2a: a failed input doesn't fire the apply; the next answer does
+          let cleanup: (() => void) | undefined;
+          function release() {
+            const previous = cleanup;
+            cleanup = undefined;
+            if (previous) untrack(previous);
+          }
+          onCleanup(release);
+          createEffect(() => inputs.map(e => {
+              const v = this.ev(e, scope);
+              return v !== null && typeof v === "object" && (v as any)[$TARGET] !== undefined ? readCopy(v) : v;
+            }), {
+            effect: (vals: unknown[]) => {
+              if (last && sameInput(vals, last)) return;
+              last = vals;
+              release();
+              const next = apply(vals);
+              if (typeof next === "function") cleanup = next as () => void;
+            },
+            error() { last = null; },   // EF-2a: run on recovery, even for the same value
           } as any);
           break;
         }

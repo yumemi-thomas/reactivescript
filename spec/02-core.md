@@ -512,7 +512,10 @@ Function application `f(e…)` covers both language functions and FFI imports;
   declared, after settle — the mount hook.
 - **EF-5 (Cleanup).** `B` may return a function — `return () => { … }`, or a
   closure as its last expression; both are the cleanup — and it runs before
-  the next run of `B` and when the effect's region ends.
+  the next run of `B` and when the effect's region ends. A recomputation
+  that leaves the received values equal keeps its registration. The cleanup
+  reads a snapshot outside tracking, even on disposal (S-effect-cleanup-1,
+  S-effect-cleanup-2).
 - **EF-5a (What a call set up is undone) — 2026-11-22.** A JS function
   that subscribes — to a DOM event, a store, a timer — answers the
   function that unsubscribes, and its declaration says so: a result of
