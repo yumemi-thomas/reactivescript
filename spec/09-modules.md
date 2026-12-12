@@ -202,6 +202,12 @@ unknown. An explicit `export action clear()` accepts zero arguments.
   value: types are text to the checker (07 §2). (The first text refused the
   import, found by S-ai2-settings.)
 
+  A named `export type { Options as Props } from "./parts.js"` or a
+  type-only re-export from a package preserves the public TypeScript type
+  without adding a runtime dependency. When a JS declaration file exists,
+  its exported names and explicit render props are checked too. A value
+  re-export still requires a native module (S-module-47).
+
 ## MO-6d — Native packages
 
 The `reactivescript` condition in a package export map selects a native

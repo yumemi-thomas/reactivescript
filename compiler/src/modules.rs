@@ -369,7 +369,7 @@ impl Loader<'_> {
                 }
                 source = Some(file);
             }
-            if *reexport && source.is_none() && !is_rx(from) {
+            if *reexport && !*type_only && source.is_none() && !is_rx(from) {
                 self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("a re-export requires an .rx module: {from}") });
                 continue;
             }
@@ -495,8 +495,8 @@ pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: 
         if matches!(l.signatures.get(path).and_then(|s| s.exports.get(name)), Some(crate::signature::ExportSig::Type { .. })) { return true; }
         l.programs.get(path).is_some_and(|p| p.decls.iter().any(|d| match d {
             Decl::TypeDecl { name: n, exported: true, .. } => n == name,
-            Decl::Import { reexport: true, type_only: true, names, resolved: Some(r), .. } =>
-                names.iter().any(|n| n.alias == name && has_type(l, r, &n.name, seen)),
+            Decl::Import { reexport: true, type_only: true, names, resolved, .. } =>
+                names.iter().any(|n| n.alias == name && resolved.as_ref().is_none_or(|r| has_type(l, r, &n.name, seen))),
             _ => false,
         }))
     }

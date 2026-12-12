@@ -3075,20 +3075,20 @@ impl<'a> Checker<'a> {
         let env = self.root_env.unwrap();
         let arr = |x: IndexSet<String>| -> Vec<String> { x.into_iter().collect() };
         for d in &p.decls {
-            if let Decl::Import { reexport: true, type_only, names, resolved: Some(path), from, .. } = d {
+            if let Decl::Import { reexport: true, type_only, names, resolved, declared, from, .. } = d {
                 self.line = d.line() as i64;
-                let sig = self.opts.sigs.get(path);
+                let sig = resolved.as_ref().and_then(|p| self.opts.sigs.get(p));
                 for n in names {
                     if exports.contains_key(&n.alias) {
                         self.err("DUPLICATE_DECLARATION", "E-7", format!("{} is exported twice", n.alias));
                         continue;
                     }
                     if *type_only {
-                        let views = imported_views(sig, &n.name);
+                        let views = reexport_views(&self.opts, resolved.as_deref(), declared.as_deref(), &n.name);
                         exports.insert(n.alias.clone(), ExportSig::Type { views });
                         continue;
                     }
-                    let Some(sig) = sig else { continue };
+                    let (Some(sig), Some(path)) = (sig, resolved) else { continue };
                     let x = sig.exports.get(&n.name);
                     if x.is_none() || matches!(x, Some(ExportSig::Type { .. })) {
                         self.err("NOT_EXPORTED", "MO-6", format!("{from} does not export value {}{}", n.name, if x.is_some() { " (use export type)" } else { "" }));
@@ -9673,8 +9673,8 @@ pub(crate) fn type_signatures(set: &ModuleSet) -> IndexMap<String, ModSig> {
         for d in decls {
             match d {
                 Decl::TypeDecl { name, exported: true, .. } => seeds.push((name, type_views(name, decls, &opts))),
-                Decl::Import { names, reexport: true, type_only: true, resolved: Some(path), .. } => {
-                    for n in names { seeds.push((&n.alias, imported_views(sigs.get(path), &n.name))); }
+                Decl::Import { names, reexport: true, type_only: true, resolved, declared, .. } => {
+                    for n in names { seeds.push((&n.alias, reexport_views(&opts, resolved.as_deref(), declared.as_deref(), &n.name))); }
                 }
                 _ => {}
             }
@@ -9716,7 +9716,18 @@ fn merge_views(out: &mut TypeViews, incoming: TypeViews) -> bool {
     changed
 }
 
+fn reexport_views(opts: &Opts<'_>, path: Option<&str>, declared: Option<&str>, name: &str) -> TypeViews {
+    if let Some(ds) = declared.and_then(|d| opts.declarations.get(d)) {
+        return type_views_from(name, &[], opts, Some(ds));
+    }
+    imported_views(path.and_then(|p| opts.sigs.get(p)), name)
+}
+
 fn type_views(ty: &str, decls: &[Decl], opts: &Opts<'_>) -> TypeViews {
+    type_views_from(ty, decls, opts, None)
+}
+
+fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[JsDecl]>) -> TypeViews {
     fn visit(text: &str, decls: &[Decl], opts: &Opts<'_>, js: Option<&[JsDecl]>, field: bool, active: &mut HashSet<String>) -> TypeViews {
         let mut out = TypeViews::default();
         for part in ty_members(text, true).iter().flat_map(|m| split_top(m, "&")) {
@@ -9773,7 +9784,7 @@ fn type_views(ty: &str, decls: &[Decl], opts: &Opts<'_>) -> TypeViews {
         }
         out
     }
-    visit(ty, decls, opts, None, false, &mut HashSet::new())
+    visit(ty, decls, opts, source, false, &mut HashSet::new())
 }
 
 /// MO-10b: a JavaScript result can carry commands. Keep their paths in

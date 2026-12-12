@@ -191,7 +191,7 @@ export function loadModules(entry: string, read: ((path: string) => string | und
         }
         source = file;
       }
-      if (d.reexport && !source && !isRx(d.from)) {
+      if (d.reexport && !d.typeOnly && !source && !isRx(d.from)) {
         diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", file: path, line: d.line, msg: "a re-export requires an .rx module: " + d.from }); continue;
       }
       const pkgDts = !source && !isRx(d.from) && bare ? jsDeclaration(path, d.from, read, server) : undefined;   // MO-8k, MO-10c
@@ -239,7 +239,7 @@ export function loadModules(entry: string, read: ((path: string) => string | und
     if (signatures.get(path)?.exports.get(name)?.kind === "type") return true;
     return programs.get(path)?.decls.some(d =>
       d.k === "typedecl" ? d.exported && d.name === name :
-      d.k === "import" && d.reexport && d.typeOnly && d.resolved && d.names.some(n => n.alias === name && hasType(d.resolved!, n.name, seen))) ?? false;
+      d.k === "import" && d.reexport && d.typeOnly && d.names.some(n => n.alias === name && (!d.resolved || hasType(d.resolved, n.name, seen)))) ?? false;
   };
   for (const file of order) for (const d of programs.get(file)!.decls) {
     if (d.k !== "import" || !d.typeOnly || !d.resolved || !(programs.has(d.resolved) || signatures.has(d.resolved))) continue;

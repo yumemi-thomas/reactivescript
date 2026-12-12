@@ -1136,12 +1136,12 @@ class Checker {
     const exports = new Map<string, ExportSig>(); const env = this.rootEnv!;
     const arr = (x?: Set<string>) => [...(x ?? [])];
     for (const d of p.decls) {
-      if (d.k === "import" && d.reexport && d.resolved) {
+      if (d.k === "import" && d.reexport) {
         this.line = d.line;
-        const sig = this.opts.sigs?.get(d.resolved);
+        const sig = d.resolved ? this.opts.sigs?.get(d.resolved) : undefined;
         for (const { name, alias } of d.names) {
           if (exports.has(alias)) { this.err("DUPLICATE_DECLARATION", "E-7", alias + " is exported twice"); continue; }
-          if (d.typeOnly) { exports.set(alias, { kind: "type", views: importedViews(sig, name) }); continue; }
+          if (d.typeOnly) { exports.set(alias, { kind: "type", views: reexportViews(this.opts, d, name) }); continue; }
           const x = sig?.exports.get(name);
           if (!x || x.kind === "type") {
             if (sig) this.err("NOT_EXPORTED", "MO-6", d.from + " does not export value " + name + (x ? " (use export type)" : ""));
@@ -3576,8 +3576,8 @@ function typeSignatures(set: ModuleSet) {
     };
     for (const d of ds) {
       if (d.k === "typedecl" && d.exported) record(d.name, typeViews(d.name, ds, { sigs, declarations: set.declarations }));
-      if (d.k === "import" && d.typeOnly && d.reexport && d.resolved) {
-        for (const n of d.names) record(n.alias, importedViews(sigs.get(d.resolved), n.name));
+      if (d.k === "import" && d.typeOnly && d.reexport) {
+        for (const n of d.names) record(n.alias, reexportViews({ sigs, declarations: set.declarations }, d, n.name));
       }
     }
   }
@@ -3596,7 +3596,11 @@ function mergeViews(out: TypeViews, incoming: TypeViews): boolean {
   }
   return changed;
 }
-function typeViews(ty: string, decls: Decl[], opts: Opts): TypeViews {
+function reexportViews(opts: Opts, d: Extract<Decl, { k: "import" }>, name: string): TypeViews {
+  const js = d.declared ? opts.declarations?.get(d.declared) : undefined;
+  return js ? typeViews(name, [], opts, js) : importedViews(d.resolved ? opts.sigs?.get(d.resolved) : undefined, name);
+}
+function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): TypeViews {
   const active = new Set<string>();
   const visit = (text: string, js?: JsDecl[], field = false): TypeViews => {
     const out = emptyViews();
@@ -3640,7 +3644,7 @@ function typeViews(ty: string, decls: Decl[], opts: Opts): TypeViews {
     }
     return out;
   };
-  return visit(ty);
+  return visit(ty, source);
 }
 
 /** MO-10b: preserve void-returning methods when JS results pass through

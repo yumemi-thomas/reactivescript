@@ -84,7 +84,7 @@ try {
   const query = path.join(ws, "query/src/index.rx");
   const helpers = path.join(ws, "query/src/host");
   mkdirSync(helpers);
-  writeFileSync(query, 'import { upper, controls } from "./host/text.js"\n' +
+  writeFileSync(query, 'import { upper, controls } from "./host/text.js"\nexport type { Text as QueryText } from "./host/types.js"\n' +
     read(query).replace("term.toUpperCase()", "upper(term)") +
     '\nexport fn createControls() {\n  instance = controls()\n  { start: instance.start, read: instance.read }\n}\n');
   writeFileSync(path.join(helpers, "text.js"), 'export { upper } from "./convert.js"; export const controls = () => ({ start() {}, read: () => 1 });');
@@ -231,6 +231,8 @@ try {
   console.log("✓ native refs retain their callback requirements across installed barrels");
   const controlsApp = [
     'import { createControls } from "@acme/query"',
+    'import type { QueryText } from "@acme/query"',
+    'text: QueryText = "tea"',
     'instance = createControls()',
     'current = instance.read()',
     'export default component App() { <button onClick={instance.start}>{current}</button> }',
@@ -307,6 +309,12 @@ try {
     module: "ESNext", moduleResolution: "Bundler", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, types: []
   }, include: ["main.rx"] }));
   const types = () => spawnSync(process.execPath, [path.join(repo, "tooling/rx-language-server/bin/tsc.js")], { cwd: fresh, encoding: "utf8" });
+  writeFileSync(file, controlsApp);
+  const textOk = types();
+  assert.equal(textOk.status, 0, textOk.stdout + textOk.stderr);
+  writeFileSync(file, controlsApp.replace('QueryText = "tea"', 'QueryText = 42'));
+  const textError = types();
+  assert.match(textError.stdout + textError.stderr, /TS2322/);
   const pick = [
     'import { Pick } from "@acme/forms"',
     'source name := "a"',
