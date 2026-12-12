@@ -106,6 +106,14 @@ does for `.tsrx`. Nothing here is a second type system.
 | `if x { … }` | the branch narrows `x` (RG-1c); a handler is a closure that runs later, and TypeScript's rules for closures apply to it |
 | `for x in xs { … }` | `x` is an element of `xs` |
 
+Generic equations defer the missing-await diagnostic while TypeScript cannot
+resolve the result. A concrete `Promise<T>` or `AsyncIterable<T>` is already
+known to be asynchronous, even inside a generic body. The projection checks
+for overlap with the synchronous case and checks each use of the result.
+For a JS record or tuple with `ref` parts the projection unwraps exactly
+those parts on the binding. Passing or returning the whole object therefore
+preserves its RX field types, including through a package (S-module-43).
+
 ## TY-3 — Views
 
 A component can declare TypeScript parameters, for example

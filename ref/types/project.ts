@@ -28,7 +28,12 @@ export declare function awaitS<T>(v: T): T extends AsyncIterable<infer U> ? U : 
 /** R-1: Solid's memo consumes a promise or a stream its function returns, so an equation's value is never one — \`await\` says
  *  where it enters (\`any\`: not known here; Solid still consumes it). */
 type Async<T> = 0 extends (1 & T) ? false : true extends (T extends PromiseLike<any> | AsyncIterable<any> ? true : false) ? true : false;
-export declare function eq<T>(v: T, ok: Async<T> extends true ? "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" : true): T;
+/** Test overlap in the callback. An unresolved generic may still be synchronous.
+ * A concrete promise or stream has no overlap with true, even in a union. */
+export declare function eq<T>(v: T, ok: (sync: Async<T> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
+/** MO-10b: convert only declared accessor fields. Preserve other callables. */
+type ReadPart<T> = T extends () => infer V ? V : T;
+export declare function parts<T, K extends PropertyKey>(v: T, ...keys: K[]): { readonly [P in keyof T]: P extends K ? ReadPart<T[P]> : T[P] };
 export declare function first<T, I>(v: T, init: I): T | I;
 export declare function pre<T>(init?: T): T;
 export declare function pending(v: unknown): boolean;
@@ -163,7 +168,6 @@ class Proj {
   private used = new Set<string>();                         // prelude names the module reads
   private declared = new Set<string>();                     // names the module declares (they shadow the prelude)
   private refFns = new Map<string, Extract<JsDecl, { kind: "fn" }>>();   // MO-10: declared JS fns with a `ref` parameter or result, by local name
-  private refParts = new Map<string, Shape>();               // MO-10b: equations bound to such a fn's tuple or record result
   private nestFns = new Map<string, { kids: string; inside: string; joins: string }>();   // MO-11i: declared factories that nest, by local name
   constructor(w: W, set: ModuleSet, path: string, jsStubs: Map<string, Set<string>>) { this.w = w; this.set = set; this.path = path; this.jsStubs = jsStubs; }
 
@@ -221,8 +225,13 @@ class Proj {
       if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`};`, d.line);
       if (d.k === "eq") {
         const x = d.e.k === "call" && d.e.f.k === "id" ? this.refFns.get(d.e.f.name) : undefined;   // MO-10b: a `ref` result is read as its value
-        if (x && typeof x.shape === "object") this.refParts.set(d.name, x.shape);
-        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq(${this.expr(d.e, false, d.name)}${x?.shape === "ref" ? "()" : ""}, true);`, d.line);   // R-1: no promise without `await`
+        const shape = x?.shape;
+        const keys = typeof shape !== "object" ? [] : "items" in shape
+          ? shape.items.flatMap((p, i) => p === "ref" ? [String(i)] : [])
+          : shape.fields.flatMap(([k, p]) => p === "ref" ? [k] : []);
+        const expr = this.expr(d.e, false, d.name);
+        const value = keys.length ? `__.parts(${expr}, ${keys.map(k => J(k)).join(", ")})` : expr + (shape === "ref" ? "()" : "");
+        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq(${value}, ok => ok === true);`, d.line);
       }
       if (d.k === "provide") this.w.emit(`${ind}__.provide(${d.name}, ${this.expr(d.e, false)});`, d.line);
     }
@@ -326,8 +335,8 @@ class Proj {
       case "throw": return `__.raise(${go(e.e)})`;
       case "catch": return `__.caught(${go(e.e)}, (${e.name ?? "__e"}: ${e.classes ? e.classes.join(" | ") : "Error"}) => ${go(e.alt)})`;
       case "tpl": return "`" + e.parts.map(p => typeof p === "string" ? p.replace(/[`\\]|\$\{/g, m => "\\" + m) : "${" + go(p) + "}").join("") + "`";
-      case "member": { const s = e.o.k === "id" ? this.refParts.get(e.o.name) : undefined; return `${go(e.o)}${e.opt ? "?." : "."}${e.p}${s && typeof s === "object" && "fields" in s && s.fields.some(f => f[0] === e.p && f[1] === "ref") ? "()" : ""}`; }   // MO-10b
-      case "index": { const s = e.o.k === "id" ? this.refParts.get(e.o.name) : undefined; return `${go(e.o)}${e.opt ? "?.[" : "["}${go(e.i)}]${s && typeof s === "object" && "items" in s && e.i.k === "lit" && typeof e.i.v === "number" && s.items[e.i.v] === "ref" ? "()" : ""}`; }   // MO-10b
+      case "member": return `${go(e.o)}${e.opt ? "?." : "."}${e.p}`;
+      case "index": return `${go(e.o)}${e.opt ? "?.[" : "["}${go(e.i)}]`;
       case "stylemap": { const r = transform(`export const __s = <style>${e.css}</style>;`, { filename: "class-map.tsrx", generate: "dom" }) as { code: string }; const m = /export const __s = (\{[\s\S]*?\});/.exec(r.code); return `(${m ? m[1].replace(/\n\s*/g, " ").replace(/: "[^"]*"/g, ': "" as string') : "{}"} as const)`; }   // 07 CSS-5: TSRX's class map, as its typecheck projection writes it
       case "call": {
         const nests = e.f.k === "id" ? this.nestFns.get(e.f.name) : undefined;

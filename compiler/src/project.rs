@@ -204,7 +204,7 @@ pub(crate) fn project_entry(set: &ModuleSet, prelude: Option<&str>) -> Option<Pr
 fn project_one(set: &ModuleSet, path: &str, prelude: Option<&str>, js_stubs: &mut IndexMap<String, IndexSet<String>>) -> Projected {
     let p = &set.programs[path];
     let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
-    let mut pr = Proj { w: W::new(), set, path, src, js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), nest_fns: HashMap::new(), prelude };
+    let mut pr = Proj { w: W::new(), set, path, src, js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), nest_fns: HashMap::new(), prelude };
     pr.module(p);
     let w = pr.w;
     Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.to_owned(), mappings: w.buf.m, ranges: w.buf.r }
@@ -353,7 +353,6 @@ struct Proj<'a> {
     /// MO-10: declared JS fns with a `ref` parameter or result, by local name
     ref_fns: HashMap<String, JsDecl>,
     /// MO-10b: equations bound to such a fn's tuple or record result
-    ref_parts: HashMap<String, crate::parse::Shape>,
     /// MO-11i: declared factories that nest, by local name: (kids field, component field)
     nest_fns: HashMap<String, (String, String, String)>,
     prelude: Option<&'a str>,
@@ -592,11 +591,21 @@ impl Proj<'_> {
                         },
                         _ => None,
                     };
-                    if let Some(sh @ (crate::parse::Shape::Items(_) | crate::parse::Shape::Fields(_))) = &x {
-                        self.ref_parts.insert(name.clone(), sh.clone());
+                    use crate::parse::{Part, Shape};
+                    // Unwrap at the binding, just as __rt.lazy does. The whole
+                    // object now retains its type through aliases and exports.
+                    let keys: Vec<_> = match &x {
+                        Some(Shape::Items(parts)) => parts.iter().enumerate().filter(|(_, p)| **p == Part::Ref).map(|(i, _)| js_str(&i.to_string())).collect(),
+                        Some(Shape::Fields(parts)) => parts.iter().filter(|(_, p)| *p == Part::Ref).map(|(k, _)| js_str(k)).collect(),
+                        _ => vec![],
+                    };
+                    let mut value = self.expr(e, false, Some(name));
+                    if !keys.is_empty() {
+                        value = Code::of("__.parts(").c(value).t(", ").t(&keys.join(", ")).t(")");
+                    } else if matches!(x, Some(Shape::Part(Part::Ref))) {
+                        value = value.t("()");
                     }
-                    let whole = matches!(x, Some(crate::parse::Shape::Part(crate::parse::Part::Ref)));
-                    let v = Code::of("__.eq(").c(self.expr(e, false, Some(name))).t(if whole { "(), true)" } else { ", true)" });   // R-1: no promise without `await`
+                    let v = Code::of("__.eq(").c(value).t(", ok => ok === true)");
                     self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp), *line);
                 }
                 Decl::Provide { name, e, line, .. } => {
@@ -951,19 +960,9 @@ impl Proj<'_> {
                 // `.p` with its dot, so that a position just after the dot (what is being typed) is mapped too
                 let dot = format!(".{p}");
                 let at = (!sp.is_none() && sp.text(self.src).ends_with(dot.as_str())).then(|| sp.end as usize - dot.len());
-                let call = match &o.k {
-                    ExprKind::Id(on) => matches!(self.ref_parts.get(on), Some(crate::parse::Shape::Fields(fs)) if fs.iter().any(|f| &f.0 == p && f.1 == crate::parse::Part::Ref)),
-                    _ => false,
-                };
-                go!(o).t(if *opt { "?" } else { "" }).at(&dot, at).t(if call { "()" } else { "" }) // MO-10b
+                go!(o).t(if *opt { "?" } else { "" }).at(&dot, at)
             }
-            ExprKind::Index { o, i, opt } => {
-                let call = match (&o.k, &i.k) {
-                    (ExprKind::Id(on), ExprKind::Lit(Lit::Num(v))) => matches!(self.ref_parts.get(on), Some(crate::parse::Shape::Items(items)) if *v >= 0.0 && v.fract() == 0.0 && items.get(*v as usize) == Some(&crate::parse::Part::Ref)),
-                    _ => false,
-                };
-                go!(o).t(if *opt { "?.[" } else { "[" }).c(go!(i)).t("]").t(if call { "()" } else { "" }) // MO-10b
-            }
+            ExprKind::Index { o, i, opt } => go!(o).t(if *opt { "?.[" } else { "[" }).c(go!(i)).t("]"),
             ExprKind::StyleMap { css, .. } => Code::of(&class_map(css)),
             ExprKind::Call { f, args, targs } if matches!(&f.k, ExprKind::Id(g) if self.nest_fns.contains_key(g)) => {
                 // MO-11i: a nested route typed with its parents' path

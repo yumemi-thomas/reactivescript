@@ -5,7 +5,12 @@ export declare function awaitS<T>(v: T): T extends AsyncIterable<infer U> ? U : 
 /** R-1: Solid's memo consumes a promise or a stream its function returns, so an equation's value is never one — `await` says
  *  where it enters (`any`: not known here; Solid still consumes it). */
 type Async<T> = 0 extends (1 & T) ? false : true extends (T extends PromiseLike<any> | AsyncIterable<any> ? true : false) ? true : false;
-export declare function eq<T>(v: T, ok: Async<T> extends true ? "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" : true): T;
+/** Test overlap in the callback. An unresolved generic may still be synchronous.
+ * A concrete promise or stream has no overlap with true, even in a union. */
+export declare function eq<T>(v: T, ok: (sync: Async<T> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
+/** MO-10b: convert only declared accessor fields. Preserve other callables. */
+type ReadPart<T> = T extends () => infer V ? V : T;
+export declare function parts<T, K extends PropertyKey>(v: T, ...keys: K[]): { readonly [P in keyof T]: P extends K ? ReadPart<T[P]> : T[P] };
 export declare function first<T, I>(v: T, init: I): T | I;
 export declare function pre<T>(init?: T): T;
 export declare function pending(v: unknown): boolean;
