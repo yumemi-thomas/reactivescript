@@ -24,6 +24,28 @@ own beside its `task.mjs` has an install of its own, for a library that pins
 another version: TanStack Start pins its router). `scripts/setup.sh` builds all but the
 last.
 
+## Incremental editor benchmark
+
+Build the WebAssembly compiler and run from the repository root with `RXC` unset.
+
+```sh
+cargo build --manifest-path compiler/Cargo.toml --lib --release --target wasm32-unknown-unknown
+node bench/editor.mjs           # 1,000 leaves, 50 barrels and one entry
+node bench/editor.mjs 3000      # 3,151 modules
+```
+
+The benchmark creates a temporary project on disk and calls the language
+server's WebAssembly compiler directly. It reports one cold load and the
+median of seven requests per edit pattern. Work counts and diagnostics are
+assertions. Elapsed time varies by machine and includes resolution, reading
+files and projecting the entry. It excludes TypeScript and LSP transport.
+
+An unchanged request should parse and check zero modules. Editing private
+state checks the leaf alone. Switching an imported function to an action
+checks the leaf, its barrel and the entry, and changes the entry's diagnostic.
+The compiler discards its cache between requests when it holds more than
+4,096 parsed files. Keep the generated graph within that limit for warm runs.
+
 ## What a task is
 
 A folder under `tasks/`: `src/` is the app, `task.mjs` says how it is judged.

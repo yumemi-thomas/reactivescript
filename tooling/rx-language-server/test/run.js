@@ -16,8 +16,29 @@ fs.writeFileSync(path.join(ws, "api.d.ts"), "export declare function checkout(it
 fs.symlinkSync(path.join(repo, "ref/node_modules"), path.join(ws, "node_modules"), "dir");
 fs.writeFileSync(path.join(ws, "tsconfig.json"), JSON.stringify({
   compilerOptions: { jsx: "preserve", jsxImportSource: "@solidjs/web", strict: true, noImplicitAny: false, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true, lib: ["ES2022", "DOM"], types: [] },
-  include: ["*.rx", "*.ts"],
+  include: ["*.rx", "*.ts", "feature/*.rx"],
 }, null, 2));
+
+const kit = path.join(ws, "feature/node_modules/kit");
+fs.mkdirSync(kit, { recursive: true });
+fs.writeFileSync(path.join(kit, "package.json"), JSON.stringify({
+  name: "kit", version: "1.0.0",
+  exports: { ".": { reactivescript: "./index.d.rx", types: "./index.d.ts", default: "./index.js" } },
+}));
+fs.writeFileSync(path.join(kit, "index.d.rx"), "// kit.rx — signature (09-modules MO-3).\nexport action save\n");
+fs.writeFileSync(path.join(kit, "index.d.ts"), "export declare function save(): void;");
+fs.writeFileSync(path.join(ws, "feature/barrel.rx"), 'export { save as commit } from "kit"');
+fs.writeFileSync(path.join(ws, "feature/view.rx"), [
+  'import { commit } from "./barrel.rx"',
+  'export context theme: string',
+  'component Badge() { <b>{use theme}</b> }',
+  'export default component App() {',
+  '  source n := 0',
+  '  provide theme = "blue"',
+  '  <Badge />',
+  '  <button title="🌱" onClick={commit()}>{n}</button>',
+  '}',
+].join("\n"));
 
 let pass = 0, fail = 0;
 function check(name, ok, got) {
@@ -107,6 +128,46 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
   check("in markup, after `props.product.`: Product's fields", l3.includes("name") && l3.includes("price"), l3.slice(0, 20));
   const h6 = await server.sendHoverRequest(ui.uri, at(uit, "onClick", 2));
   check("an attribute hovers as Solid's JSX type", /onClick/.test(hoverText(h6)), h6);
+
+  console.log("reactive semantics");
+  const page = await server.openTextDocument(path.join(ws, "feature/view.rx"), "reactivescript");
+  const src = page.getText();
+  const saveAt = at(src, "commit()", 2);
+  const action = await server.sendHoverRequest(page.uri, saveAt);
+  check("action hover keeps the type and explains the invocation restriction", /action/i.test(hoverText(action)) && /handler/i.test(hoverText(action)) && /void/.test(hoverText(action)), action);
+  const badge = await server.sendHoverRequest(page.uri, at(src, "<Badge", 2));
+  check("component hover names required contexts", /requires.*theme/i.test(hoverText(badge)), badge);
+  const owned = await server.sendHoverRequest(page.uri, at(src, "n := 0"));
+  check("local state has ownership information", /source/i.test(hoverText(owned)) && /owner|owned/i.test(hoverText(owned)), owned);
+  const defs = await server.sendDefinitionRequest(page.uri, saveAt);
+  check("definition follows a barrel to the installed .d.rx", defs?.some(x => String(x.targetUri ?? x.uri).endsWith("/kit/index.d.rx") && (x.targetSelectionRange ?? x.range).start.line === 1), defs);
+  const dep = await server.openTextDocument(path.join(ws, "feature/barrel.rx"), "reactivescript");
+  const original = dep.getText();
+  const replaceBarrel = newText => server.updateTextDocument(dep.uri, [{
+    range: { start: dep.positionAt(0), end: dep.positionAt(dep.getText().length) }, newText,
+  }]);
+  const initial = await server.sendDocumentDiagnosticRequest(page.uri);
+  check("the package action is rejected in the view", initial.items.some(d => d.code === "ACTION_CALLED_IN_OWNED_SCOPE"), initial.items);
+  await replaceBarrel("export fn commit() => 42");
+  const fresh = await server.sendHoverRequest(page.uri, at(src, "commit }", 2));
+  check("an unsaved change in another file updates the reactive hover", /pure function/i.test(hoverText(fresh)), fresh);
+  const changed = await server.sendDocumentDiagnosticRequest(page.uri);
+  check("the unchanged view loses the stale action diagnostic", !changed.items.some(d => d.code === "ACTION_CALLED_IN_OWNED_SCOPE"), changed.items);
+  await replaceBarrel(original);
+  const issues = (await server.sendDocumentDiagnosticRequest(page.uri)).items;
+  const err = issues.find(d => d.code === "ACTION_CALLED_IN_OWNED_SCOPE");
+  check("the diagnostic traces the barrel and package", err?.relatedInformation?.length === 2 && err.relatedInformation[1].location.uri.endsWith("/kit/index.d.rx"), err);
+  if (err) {
+    const actions = await server.sendCodeActionsRequest(page.uri, err.range, { diagnostics: [err] });
+    const fix = actions.find(x => /onClick handler/.test(x.title));
+    const edits = fix?.edit?.changes?.[page.uri] ?? fix?.edit?.documentChanges?.[0]?.edits;
+    check("fix wraps only the offending call, preserving UTF-16 offsets", edits?.[0].newText === "() => { commit() }" && page.getText(edits[0].range) === "commit()", actions);
+    if (edits) {
+      await server.updateTextDocument(page.uri, edits);
+      const after = await server.sendDocumentDiagnosticRequest(page.uri);
+      check("applying the quick fix clears the error", !after.items.some(d => d.source === "rx"), after.items);
+    }
+  }
 
   await server.shutdown();
   console.log(`\n${pass} pass, ${fail} fail`);

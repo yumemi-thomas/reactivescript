@@ -345,6 +345,23 @@ TY-1c), so every position has to cross between `.rx` and the projection.
   checker diagnostics (CP-8d). `tooling/rx-language-server` is a Volar
   server over the same requests, and `tooling/vscode-rx` its VS Code client.
   The server runs the crate's WebAssembly build in process (decision 10).
+- **CP-8f (incremental editor checks).** A persistent `rxc serve` worker or
+  WebAssembly instance can reuse work across `analyze` requests with
+  `editor: true, incremental: true`. A parse belongs to a path and its exact
+  text. Each load resolves imports again on a copy of the unlinked tree.
+  A checked module also depends on build mode, resolved paths, the signatures
+  and identities of the names it imports (MO-3), and any JS declarations it
+  consumes. An unchanged public signature stops propagation through a barrel.
+  Diagnostic locations and definition links follow the current graph even
+  when only line numbers changed. Whole-program checks run afresh.
+  `ref/crate.ts --editor` compares worker results with fresh analyses.
+- **CP-8g (reactive editor information).** The checker associates source
+  sites with lexical bindings and records action, ownership, failure and
+  context information after inference. The editor reports these alongside
+  TypeScript types. A definition can follow re-exports and installed
+  signature origins. A quick fix for SC-4 wraps a direct eager event call
+  in a handler only when the call occupies the entire attribute expression.
+  Symbol and edit offsets are UTF-16, as for the projection.
 
 ## Decisions taken by default (veto here)
 

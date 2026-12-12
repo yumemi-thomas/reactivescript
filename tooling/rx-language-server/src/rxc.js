@@ -73,8 +73,8 @@ function ask(method, params) {
 }
 
 /** A file's projection (`code`, `mappings`, `ranges`, UTF-16 offsets) and its diagnostics, as the editor has it. */
-function analyze(file, text, prelude) {
-  return ask("analyze", { file, overlays: { [file]: text }, prelude });
+function analyze(file, text, prelude, overlays = {}, incremental = true) {
+  return ask("analyze", { file, overlays: { ...overlays, [file]: text }, prelude, incremental, editor: true });
 }
 
 /** E-5a: the crate's diagnostics for every module `entry` loads, checked as a build checks them: `whole`, the loaded

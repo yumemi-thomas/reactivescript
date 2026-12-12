@@ -25,7 +25,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node test/run.js && node test/tsc.js && node test/declare.js && node test/generate.js && node test/verify.js && node test/overlay.js",
+    "test": "node test/run.js && node test/incremental.js && node test/tsc.js && node test/declare.js && node test/generate.js && node test/verify.js && node test/overlay.js",
     "prepack": "node scripts/wasm.js"
   },
   "dependencies": {

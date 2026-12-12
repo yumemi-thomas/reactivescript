@@ -13,7 +13,8 @@ errors, else the checker's, each with its rule) are a second service.
   names a binary, `rxc serve` as a process per request. It writes the
   projection's prelude to `node_modules/.reactivescript/prelude.d.ts`.
 - `src/index.js` is the language plugin (exact mappings carry every feature;
-  ranges only place type errors) and the diagnostics service.
+  ranges only place type errors).
+- `src/editor.js` adds reactive hovers, definitions, diagnostics and quick fixes.
 - `bin/server.js` is the server, over stdio or IPC.
 
 The project needs a `tsconfig.json` with Solid's JSX (`"jsx": "preserve"`,
@@ -159,6 +160,34 @@ as not contradicted (unverified), since running can show a fn is not pure but ne
 with the probe's `props` (`QueryClientProvider: { props: () => ({ client: makeClient() }) }`), around a hook of the
 same file that uses only what it provides, which must then run cleanly.
 
+## Reactive editor features
+
+Hover on a source, equation, action or component to see the compiler's
+information alongside TypeScript's type. A component lists the contexts it
+requires. An imported source explains who may write it. An action describes
+where it can be called, and owned values include lifetime guidance.
+
+Go to definition follows renamed re-exports to their `.rx` source or an
+installed `.d.rx` declaration. When a diagnostic names a single matching
+import on its line, related locations show the intervening exports and the
+declaration. For `onClick={save()}` with an eager action call, Quick Fix
+offers `onClick={() => { save() }}`. Conditional expressions require a
+manual choice.
+
+The server tracks open `.rx` buffers, package metadata, declaration files,
+symlinks and missing resolution candidates. It checks these inputs before
+reusing an answer for an unchanged document. A persistent compiler reuses
+parses and checks across requests as described in CP-8f. Setting `RXC` to a
+binary starts a process per request, so that mode has no compiler cache
+between requests.
+
+For compiler integrations, `analyze` with `editor: true` returns the paths
+consulted in `inputs` and, on a successful load, the paths parsed and checked
+in `stats`. Checked entries also return `symbols` with UTF-16 sites and import
+traces, and `fixes` with UTF-16 edit ranges. Add `incremental: true` for reuse
+within the worker. Omit it to compare with a fresh check. Whole-program
+requests use the regular build checker.
+
 ## Editors
 
 **VS Code** (and Cursor, VSCodium): the extension in
@@ -213,6 +242,7 @@ instead (or `rx-language-server --stdio` once installed).
 ```sh
 cargo build --release --manifest-path ../../compiler/Cargo.toml
 npm install && node test/run.js      # VERBOSE=1 prints each answer
+node test/incremental.js             # cache invalidation, signature origins and safe event edits
 node test/tsc.js                     # rx-tsc: a clean program, a type, a parse and a checker error, a .d.rx that disagrees with its types
 node test/declare.js                 # rx-declare: each kind of export drafted as its row, the run pass, and the draft passes rx-tsc
 node test/overlay.js                 # overlays, static verification and trust audits

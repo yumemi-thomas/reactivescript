@@ -7,9 +7,10 @@
 // With --project (TY-1c, CP-8): every program the checker accepts is projected to TSX by both — types/project.ts and the
 // crate's project.rs — and the files must be the same text, line for line; each of the crate's mappings must join the same
 // text on both sides.
+// With --editor: compare repeated worker requests with fresh analyses (CP-8f).
 // With --spa (08 CN-3d): every program is checked as a client-only build, on both sides.
 // With --whole-program (E-5a): every program is checked as the whole program, on both sides.
-// Usage: node --experimental-strip-types ref/crate.ts [--lower|--project|--spa|--whole-program] [filter]     (builds compiler/ with cargo first; VERBOSE=1 lists each;
+// Usage: node --experimental-strip-types ref/crate.ts [--lower|--project|--editor|--spa|--whole-program] [filter]     (builds compiler/ with cargo first; VERBOSE=1 lists each;
 //        DUMP=dir writes the first differing module of a failure, both sides, to dir/{ref,crate}.<target>.js)
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -87,6 +88,37 @@ function diff(a: any, b: any, at = ""): string | null {
 }
 
 execFileSync("cargo", ["build", "--release", "--quiet"], { cwd: join(root, "compiler"), stdio: "inherit" });
+// CP-8f: replay every program in one worker. Variants share a path and
+// exercise changing dependencies, recovery and repeated edits to an entry.
+function editor(): number {
+  const input = reqs.flatMap(({ entry, files, spa }, i) => [0, 1, 2].map(mode =>
+    JSON.stringify({ id: 3 * i + mode, method: "analyze", params: {
+      file: entry, overlays: files, spa, editor: mode !== 0, incremental: mode === 2,
+    } }))).join("\n");
+  const text = execFileSync(join(root, "compiler/target/release/rxc"), ["serve"], { input, maxBuffer: 1 << 30 }).toString();
+  const results = text.trim().split("\n").filter(Boolean).map(line => JSON.parse(line).result);
+  let failures = 0;
+  for (const [i, req] of reqs.entries()) {
+    const [ordinary, fresh, warm] = results.slice(i * 3, i * 3 + 3);
+    if (!ordinary || !fresh || !warm || ordinary.error || fresh.error || warm.error) {
+      console.log(`FAIL ${req.id}: worker failed`);
+      failures++;
+      continue;
+    }
+    const { stats: _cold, ...cold } = fresh;
+    const { stats: _warm, ...hot } = warm;
+    const { inputs, symbols, fixes, ...core } = cold;
+    const mismatch = diff(ordinary, core) ?? diff(cold, hot);
+    if (mismatch) {
+      console.log(`FAIL ${req.id}\n  ${mismatch}`);
+      failures++;
+    }
+  }
+  console.log(`${reqs.length - failures}/${reqs.length} programs: incremental editor results agree with fresh editor and compiler runs`);
+  return failures ? 1 : 0;
+}
+
+if (process.argv.includes("--editor")) process.exit(editor());
 if (lowerMode) process.exit(await lower());
 if (projectMode) process.exit(await project());
 const out = execFileSync(join(root, "compiler/target/release/rxc"), ["conform"], { input: JSON.stringify(reqs), maxBuffer: 1 << 30 }).toString();

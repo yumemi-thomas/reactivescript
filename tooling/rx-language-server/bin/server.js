@@ -3,10 +3,16 @@
 // .rx language plugin, TypeScript's services, and the crate's diagnostics.
 const { createConnection, createServer, createTypeScriptProject, loadTsdkByPath } = require("@volar/language-server/node");
 const { create: createTypeScriptServices } = require("volar-service-typescript");
-const { rxLanguagePlugin, rxDiagnostics } = require("../src/index.js");
+const { URI } = require("vscode-uri");
+const { rxLanguagePlugin, rxDiagnostics, setDocuments } = require("../src/index.js");
 
 const connection = createConnection();
 const server = createServer(connection);
+
+setDocuments(() => Object.fromEntries(server.documents.all().flatMap(d => {
+  const uri = URI.parse(d.uri.toString());
+  return uri.scheme === "file" && uri.path.endsWith(".rx") ? [[uri.fsPath, d.getText()]] : [];
+})));
 
 connection.listen();
 

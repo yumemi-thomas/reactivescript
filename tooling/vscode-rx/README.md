@@ -13,6 +13,12 @@ completion and type errors, asked of the TSX projection (spec/13 TY-1c) and
 mapped back onto the `.rx` (spec/11 CP-8), and the compiler's own diagnostics,
 each with its rule.
 
+Hover also shows reactive behavior, including action restrictions, ownership
+and required contexts. Go to Definition follows renamed exports into installed
+`.d.rx` files. Related diagnostic locations show the import path when the
+compiler can identify it. For a direct action call such as `onClick={save()}`,
+Quick Fix can move the call into the event handler.
+
 In Markdown, ` ```rx ` (or ` ```reactivescript `) blocks are highlighted too: in
 the editor with the full `.rx` grammar (`syntaxes/rx.markdown.tmLanguage.json`,
 injected into Markdown), and in the preview with a highlight.js language built

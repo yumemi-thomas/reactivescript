@@ -27,18 +27,34 @@ function draft(file, text) {
   try { require("./generate.js").ensureDeclarations(file, { text }); } catch (e) { console.error(`rx: drafting declarations for ${file} failed: ${e?.stack ?? e}`); }
 }
 
-/** The last analysis of each file, by its text: the virtual code and the diagnostics share one `rxc` run. */
+// Ask the compiler about the actual resolution inputs, including absent files
+// (a new index.rx, a closer package installation) and canonical symlink targets.
+const fs = require("node:fs");
+function version(file, overlays) {
+  if (Object.hasOwn(overlays, file)) return "overlay:" + overlays[file];
+  if (file.startsWith("\0realpath:")) {
+    try { return fs.realpathSync(file.slice(10)); } catch { return null; }
+  }
+  try {
+    const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+    return stat?.isFile() ? [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join("/") : null;
+  } catch { return null; }
+}
+let documents = () => ({});
+function setDocuments(get) { documents = get; cache.clear(); }
 const cache = new Map();
 function analysis(file, text) {
   const hit = cache.get(file);
-  if (hit && hit.text === text) return hit.result;
+  const overlays = documents();
+  if (hit && hit.text === text && hit.inputs?.every(([f, previous]) => previous === version(f, overlays))) return hit.result;
   let result;
   draft(file, text);
-  try { result = analyze(file, text, preludeFor(file)); } catch (e) {
+  try { result = analyze(file, text, preludeFor(file), overlays); } catch (e) {
     console.error(`rx: analyzing ${file} failed: ${e?.stack ?? e}`); // the server's log, else the failure is silent
     result = { code: null, mappings: [], ranges: [], diagnostics: [], error: String(e) };
   }
-  cache.set(file, { text, result });
+  const inputs = result.inputs?.filter(f => f !== file).map(f => [f, version(f, overlays)]);
+  cache.set(file, { text, result, inputs });
   return result;
 }
 
@@ -87,41 +103,11 @@ function rxLanguagePlugin(ts, asFileName = uri => uri.fsPath ?? String(uri)) {
   };
 }
 
-/** The crate's diagnostics on a `.rx` document: the editor's parse's errors, else the checker's (CP-8d). Volar hands
- *  the service the root virtual code's document, whose URI encodes the `.rx` file's. */
 function rxDiagnostics() {
-  return {
-    name: "reactivescript-diagnostics",
-    capabilities: { diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false } },
-    create(context) {
-      return {
-        provideDiagnostics(document) {
-          if (document.languageId !== "reactivescript") return;
-          const { URI } = require("vscode-uri");
-          const uri = URI.parse(document.uri);
-          const source = context.decodeEmbeddedDocumentUri(uri)?.[0] ?? uri;
-          if (source.scheme !== "file") return;
-          const file = source.fsPath;
-          if (!isModule(file)) return;
-          const a = analysis(file, document.getText());
-          return (a.diagnostics ?? []).filter(d => d.range).map(d => ({
-            range: {
-              start: { line: d.range.start.line - 1, character: d.range.start.column },
-              end: { line: d.range.end.line - 1, character: d.range.end.column },
-            },
-            severity: 1,
-            source: "rx",
-            code: d.code,
-            codeDescription: { href: guideUrl(d.code) },
-            message: `${d.message} (${d.rule})`,
-          }));
-        },
-      };
-    },
-  };
+  return require("./editor.js").editorService(analysis, () => documents(), guideUrl);
 }
 
 /** Every `.rx` module analyzed so far, with its last analysis (the command line reports their crate diagnostics). */
 const analyses = () => [...cache].filter(([f]) => isModule(f)).map(([file, { result }]) => ({ file, result }));
 
-module.exports = { rxLanguagePlugin, rxDiagnostics, analysis, analyses, guideUrl };
+module.exports = { rxLanguagePlugin, rxDiagnostics, analysis, analyses, guideUrl, setDocuments };

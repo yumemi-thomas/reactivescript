@@ -91,8 +91,13 @@ fn every_code_has_a_section_and_its_examples_hold() {
         r#"unwrap_or\("([A-Z][A-Z_]+)"\)"#,
         r#""([A-Z][A-Z_]+): "#,
     ];
-    for f in std::fs::read_dir(root().join("compiler/src")).unwrap() {
-        let p = f.unwrap().path();
+    let mut paths = vec![root().join("compiler/src")];
+    while let Some(p) = paths.pop() {
+        if p.is_dir() {
+            paths.extend(std::fs::read_dir(p).unwrap().map(|f| f.unwrap().path()));
+            continue;
+        }
+        if !p.extension().is_some_and(|ext| ext == "rs") { continue; }
         let src = std::fs::read_to_string(&p).unwrap();
         for pat in &patterns {
             for m in Regex::new(pat).unwrap().captures_iter(&src) {

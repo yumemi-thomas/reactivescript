@@ -1695,7 +1695,9 @@ fn matches_action_path(path: &[String], pick: &[String]) -> bool {
     (if deep { path.len() >= n } else { path.len() == n }) && path.iter().zip(&pick[..n]).all(|(a, b)| a == b || a == "*" || b == "*")
 }
 
+mod editor;
 pub struct Checker<'a> {
+    sites: Option<editor::Sites<'a>>,
     /// MO-11f: the components in a factory call's arguments (values there, not reads), and each factory's, by its symbol
     value_ids: HashSet<*const Expr>,
     factory_values: HashMap<SId, Vec<String>>,
@@ -1915,6 +1917,7 @@ fn host_exports(sigs: &IndexMap<String, ModSig>, hosts: &[String], spa: bool) ->
 impl<'a> Checker<'a> {
     pub fn new(opts: Opts<'a>) -> Self {
         Checker {
+            sites: None,
             holds_mode: Cell::new(false),
             value_ids: HashSet::new(),
             factory_values: HashMap::new(),
@@ -2463,6 +2466,15 @@ impl<'a> Checker<'a> {
             sym.rows = Some(RowsT::Expr { e, env, cache: None, busy: false });
             sym.expr = Some((e, env));
             sym.fails_t = Some(FailsT::Expr { e, env, cache: None, busy: false });
+        }
+        if self.sites.is_some() {
+            for d in decls {
+                if let Decl::Import { names, reexport: false, type_only: false, .. } = d {
+                    for n in names { self.note_site(&n.alias, d.span(), env); }
+                } else if let Some(name) = d.name() {
+                    self.note_site(name, d.span(), env);
+                }
+            }
         }
         // 2. C-1 over this block's equations (the static graph, CN-3a)
         self.cycles(decls, env);
@@ -3421,6 +3433,7 @@ impl<'a> Checker<'a> {
                     if let ExprKind::Id(fname) = &f.k {
                         if let Some(fs) = self.lookup(env, fname) {
                             if self.syms[fs].kind == SymKind::Fn && self.syms[fs].instantiating {
+                                if self.sites.is_some() { self.note_site(fname, f.span, env); }
                                 if self.syms[fs].foreign.is_none() {
                                     self.later.push(Later::Callee { e, env, ctx: reactive, line: self.line });
                                 }
@@ -4614,6 +4627,13 @@ impl<'a> Checker<'a> {
 
     /// `field`: the member read of an identifier (`props.title`), for the model (CP-6).
     fn expr(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
+        if self.sites.is_some() {
+            match &e.k {
+                ExprKind::Id(name) | ExprKind::Pre { name, .. } | ExprKind::Use(name) => self.note_site(name, e.span, env),
+                ExprKind::Member { .. } => self.sites.as_mut().unwrap().members.push((e, env)),
+                _ => {}
+            }
+        }
         self.record_operation(e, env);
         // MO-10i: the closures being walked, innermost last — a library's draft is its callback's alone
         if let ExprKind::Fn { .. } = &e.k {
@@ -5623,6 +5643,9 @@ impl<'a> Checker<'a> {
                     _ => None,
                 };
                 if let Some(code) = code {
+                    if let Some(sites) = &mut self.sites {
+                        sites.handlers.push((self.line, code, attr.to_string(), e.span));
+                    }
                     self.err(code, "SC-4", format!("{attr}={{{}}} calls {}(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `{attr}={{() => {{ {} }}}}`", show(e), show(f), show(e)));
                 }
             }
@@ -6203,6 +6226,7 @@ impl<'a> Checker<'a> {
                         self.expr(e, env, ctx, None);
                         continue;
                     }
+                    if self.sites.is_some() { self.note_site(&target.name, s.span, env); }
                     let mut tsym = None;
                     if target.is_ctx() {
                         if let Some(c) = self.ctx_of(&target.name, env) {
@@ -6673,6 +6697,7 @@ impl<'a> Checker<'a> {
                 }
                 MarkupKind::El { tag, attrs, children } => {
                     if is_upper_tag(tag) {
+                        if self.sites.is_some() { self.note_site(tag, m.span, env); }
                         let s = self.lookup(env, tag);
                         let is_comp = s.is_some_and(|s| self.syms[s].kind == SymKind::Comp);
                         if !is_comp {

@@ -71,8 +71,27 @@ pub fn utf16_index(s: &str) -> Vec<u32> {
 pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     let file = params["file"].as_str().unwrap_or_default().to_string();
     let overlays: HashMap<String, String> = params["overlays"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
-    let read = |p: &str| overlays.get(p).cloned().or_else(|| disk(p));
-    let set = match crate::modules::load_modules_recovering(&file, &read) {
+    let inputs = std::cell::RefCell::new(HashMap::<String, Option<String>>::new());
+    let read = |p: &str| inputs.borrow_mut().entry(p.into()).or_insert_with(|| overlays.get(p).cloned().or_else(|| disk(p))).clone();
+    let editor = params["editor"] == true && params["whole"] != true;
+    let mut result = crate::editor::session(editor && params["incremental"] == true, |cache| {
+        analyze_loaded(params, file, &read, editor.then_some(cache))
+    });
+    if editor {
+        let mut paths = inputs.into_inner().into_keys().collect::<Vec<_>>();
+        paths.sort_unstable();
+        result["inputs"] = json!(paths);
+    }
+    result
+}
+
+fn analyze_loaded(params: &Value, file: String, read: &dyn Fn(&str) -> Option<String>, mut editor: Option<&mut crate::editor::Workspace>) -> Value {
+    let mut parsed = vec![];
+    let loaded = match editor.as_mut() {
+        Some(cache) => cache.load(&file, read, &mut parsed),
+        None => crate::modules::load_modules_recovering(&file, read),
+    };
+    let set = match loaded {
         Ok(s) => s,
         Err(e) => {
             let src = e.2.as_deref().and_then(|f| read(f));
@@ -82,7 +101,7 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     let src = set.sources.get(&file).cloned().unwrap_or_default();
     let prelude = params["prelude"].as_str();
     let mut out = json!({ "code": null, "mappings": [] });
-    if let Some(p) = crate::project::project_modules_with(&set, prelude).into_iter().find(|p| p.rx == file) {
+    if let Some(p) = crate::project::project_entry(&set, prelude) {
         let (gi, si) = (utf16_index(&p.code), utf16_index(&src));
         let maps: Vec<[u32; 3]> = p.mappings.iter().map(|m| [gi[m.gen as usize], si[m.src as usize], si[(m.src + m.len) as usize] - si[m.src as usize]]).collect();
         let u = |i: &[u32], a: u32, n: u32| [i[a as usize], i[(a + n) as usize] - i[a as usize]];
@@ -95,10 +114,16 @@ pub fn analyze(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
     let all = params["all"].as_bool().unwrap_or(false);
     let hosts: Vec<String> = params["hosts"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(|h| h.replace('\\', "/"))).collect()).unwrap_or_default();
     let hosts = crate::modules::hosts_as_keys(&set, &hosts);
+    if editor.is_some() { out["stats"] = json!({ "parsed": parsed, "checked": [] }); }
     let own: Vec<Value> = if set.parse_errors.iter().any(|e| all || e.2.as_deref() == Some(file.as_str())) {
         set.parse_errors.iter().filter(|e| all || e.2.as_deref() == Some(file.as_str())).map(|e| { let f = e.2.clone().unwrap_or_else(|| file.clone()); let src = set.sources.get(&f).cloned(); parse_error_in(&f, e, src.as_deref()) }).collect()
     } else {
-        crate::check::check_modules_hosts(&set, params["spa"].as_bool().unwrap_or(false), params["whole"].as_bool().unwrap_or(false), &hosts).diags.iter().map(|d| diagnostic_json(&set, d)).filter(|d| all || d["file"] == json!(file)).collect()
+        let spa = params["spa"].as_bool().unwrap_or(false);
+        let diagnostics = match editor {
+            Some(cache) => cache.check(&set, spa, read, &mut out),
+            None => crate::check::check_modules_hosts(&set, spa, params["whole"] == true, &hosts).diags,
+        };
+        diagnostics.iter().filter(|d| all || d.file.as_ref().unwrap_or(&set.entry) == &file).map(|d| diagnostic_json(&set, d)).collect()
     };
     // MO-5, per module: a cycle is found where it closes, so its diagnostic sits on the import that closes it — in another
     // module than the one an editor (or per-module rx-tsc) analyses, which then passed in silence. Each module on the

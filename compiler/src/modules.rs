@@ -79,6 +79,8 @@ enum State {
     Done,
 }
 
+type Recover<'a> = &'a dyn Fn(&str, &str) -> (Program, Vec<ParseError>);
+
 struct Loader<'r> {
     read: &'r dyn Fn(&str) -> Option<String>,
     programs: HashMap<String, Program>,
@@ -94,7 +96,7 @@ struct Loader<'r> {
     type_deps: Vec<String>,
     state: HashMap<String, State>,
     server: bool,
-    recover: bool,
+    recover: Option<Recover<'r>>,
     parse_errors: Vec<ParseError>,
 }
 
@@ -322,8 +324,8 @@ impl Loader<'_> {
             return Ok(());
         }
         let Some(src) = (self.read)(path) else { return Ok(()) };
-        let mut p = if self.recover {
-            let (p, errs) = crate::parse::parse_program_recovering(&src);
+        let mut p = if let Some(parse) = self.recover {
+            let (p, errs) = parse(path, &src);
             self.parse_errors.extend(errs.into_iter().map(|e| ParseError(e.0, e.1, Some(path.to_string()), e.3)));
             p
         } else {
@@ -469,17 +471,17 @@ impl Loader<'_> {
 
 /// Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or `None` when there is none.
 pub fn load_modules(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
-    load(entry, read, false, false)
+    load(entry, read, None, false)
 }
 /// CP-8e: an editor's load. Each module is parsed recovering (`parse_program_recovering`), its errors in `parse_errors`;
 /// a declaration file that does not parse is still an error.
 pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
-    load(entry, read, true, false)
+    load(entry, read, Some(&|_, src| crate::parse::parse_program_recovering(src)), false)
 }
 pub fn load_target(entry: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Result<ModuleSet, ParseError> {
-    load(entry, read, false, server)
+    load(entry, read, None, server)
 }
-fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool, server: bool) -> Result<ModuleSet, ParseError> {
+pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: Option<Recover<'_>>, server: bool) -> Result<ModuleSet, ParseError> {
     let mut l = Loader { server, read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
     l.visit(entry, &[])?;
     // Finish value DFS first. A type edge can break a cycle in either direction.

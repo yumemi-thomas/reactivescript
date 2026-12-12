@@ -179,12 +179,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
     let mut out = vec![];
     let mut js_stubs: IndexMap<String, IndexSet<String>> = IndexMap::new();
     for path in &set.order {
-        let p = &set.programs[path];
-        let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
-        let mut pr = Proj { w: W::new(), set, path, src, js_stubs: &mut js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), nest_fns: HashMap::new(), prelude };
-        pr.module(p);
-        let w = pr.w;
-        out.push(Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.clone(), mappings: w.buf.m, ranges: w.buf.r });
+        out.push(project_one(set, path, prelude, &mut js_stubs));
     }
     for (rx, sig) in &set.signatures {
         out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], ranges: vec![] });
@@ -199,6 +194,20 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], ranges: vec![] });
     }
     out
+}
+
+/// Editor requests need just the entry, never the projections of its dependencies.
+pub(crate) fn project_entry(set: &ModuleSet, prelude: Option<&str>) -> Option<Projected> {
+    set.programs.contains_key(&set.entry).then(|| project_one(set, &set.entry, prelude, &mut IndexMap::new()))
+}
+
+fn project_one(set: &ModuleSet, path: &str, prelude: Option<&str>, js_stubs: &mut IndexMap<String, IndexSet<String>>) -> Projected {
+    let p = &set.programs[path];
+    let src = set.sources.get(path).map(|s| s.as_str()).unwrap_or("");
+    let mut pr = Proj { w: W::new(), set, path, src, js_stubs, used: IndexSet::new(), declared: HashSet::new(), ref_fns: HashMap::new(), ref_parts: HashMap::new(), nest_fns: HashMap::new(), prelude };
+    pr.module(p);
+    let w = pr.w;
+    Projected { path: projected_path(path), code: w.buf.s, lines: w.lines, rx: path.to_owned(), mappings: w.buf.m, ranges: w.buf.r }
 }
 
 /// Mappings whose two sides are not the same text: none, when the projection keeps its promise (CP-8).

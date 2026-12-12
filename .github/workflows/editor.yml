@@ -13,9 +13,9 @@ name: editor
 on:
   push:
     branches: [main]
-    paths: ["compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
+    paths: ["bench/editor.mjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
   pull_request:
-    paths: ["compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
+    paths: ["bench/editor.mjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
   workflow_dispatch:
 
 jobs:
@@ -48,8 +48,11 @@ jobs:
         run: |
           npm ci
           node test/run.js
+          node test/incremental.js
           RXC=$GITHUB_WORKSPACE/compiler/target/release/rxc node test/run.js
           node test/tsc.js
+      - name: Check editor work counts in a large workspace
+        run: node bench/editor.mjs
       - name: Package the extension
         working-directory: tooling/vscode-rx
         run: |

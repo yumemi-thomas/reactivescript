@@ -561,6 +561,11 @@ pub struct JsProp {
     pub carried: bool,
 }
 impl JsDecl {
+    pub(crate) fn line(&self) -> usize {
+        match self {
+            JsDecl::Fn { line, .. } | JsDecl::Error { line, .. } | JsDecl::Type { line, .. } | JsDecl::Comp { line, .. } | JsDecl::Context { line, .. } | JsDecl::Value { line, .. } => *line,
+        }
+    }
     /// An overlay requires the original TypeScript module. Synthesizing its
     /// types from the semantic rows would erase overloads and constraints.
     pub fn overlay(&self) -> bool {
@@ -2817,11 +2822,15 @@ pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
     c.ws(true);
     let mut out = vec![];
     while !c.starts_with("}") {
+        let start = c.i;
         out.push(parse_stmt(c)?);
         out.append(&mut c.pending);
         c.ws(true);
         c.eat(";");
         c.ws(true);
+        // Recovery can synthesize an empty expression without consuming
+        // the unexpected token. Let declaration recovery resynchronize.
+        if c.i == start { return c.fail("statement or closing brace"); }
     }
     c.expect("}")?;
     Ok(out)
@@ -3940,6 +3949,15 @@ mod recovering {
         let Decl::Eq { e, .. } = &p.decls[1] else { panic!() };
         assert!(matches!(&e.k, ExprKind::Member { p, .. } if p.is_empty()));
         assert_eq!(e.span.text(src), "user.");
+    }
+
+    #[test]
+    fn recovery_exits_a_stalled_handler_block() {
+        for src in ["component View() { <b onClick={() => { ) }} /> }\nnext = 1", "action save() {"] {
+            let (p, errors) = parse_program_recovering(src);
+            assert!(!errors.is_empty());
+            if src.contains("next") { assert_eq!(names(&p), ["next"]); }
+        }
     }
 
     #[test]

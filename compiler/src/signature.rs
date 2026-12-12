@@ -43,7 +43,7 @@ impl Catch {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PropSig {
     pub f: Catch,
     pub p: Catch,
@@ -57,14 +57,14 @@ pub struct PropSig {
     /// result with such fields may be given whole
     pub takes: Vec<(String, bool, Vec<String>)>,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Own {
     pub cls: String,
     pub what: String,
     pub at: Option<String>,
 }
 /// MO-3: an exported component as an importer sees it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CompSig {
     pub borrows: Vec<Vec<String>>,
     /// First segment is the context identity or the empty string for props.
@@ -80,13 +80,13 @@ pub struct CompSig {
     /// O-3: the props it stores where they outlive it — "module", or a provision's key.
     pub stored: IndexMap<String, Vec<String>>,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SigParam {
     pub name: String,
     pub r#ref: bool,
     pub ty: Option<String>,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ExportSig {
     Source { value: Box<Value>, question: bool, rows: Vec<String>, fails: Vec<String> },
     Eq { rows: Vec<String>, fails: Vec<String>, io: bool, value: Box<Value> },
@@ -515,6 +515,19 @@ pub fn parse_package_signature(src: &str, file: &str, read: &dyn Fn(&str) -> Opt
     sig.links = deps;
     Ok(sig)
 }
+// A signature has one export per row, in insertion order. Skip comments
+// and origin records exactly as the parser does when locating that export.
+pub(crate) fn export_line(src: &str, sig: &ModSig, name: &str) -> Option<usize> {
+    let index = sig.exports.get_index_of(name)?;
+    src.lines().enumerate().filter(|(_, raw)| signature_row(raw).starts_with("export ")).nth(index).map(|(i, _)| i + 1)
+}
+
+fn signature_row(raw: &str) -> String {
+    let t = TRAIL_COMMENT.replace(raw, "");
+    let t = LEAD_COMMENT.replace(&t, "");
+    crate::parse::js_trim(&t).to_string()
+}
+
 fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<ModSig, SignatureError> {
     let abs_key = |from: &str, key: &str| {
         for (prefix, base) in links {
@@ -527,9 +540,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
     let mut origins = IndexMap::new();
     let mut exports = IndexMap::new();
     for (i, raw) in src.split('\n').enumerate() {
-        let t = TRAIL_COMMENT.replace(raw, "");
-        let t = LEAD_COMMENT.replace(&t, "");
-        let t = crate::parse::js_trim(&t).to_string();
+        let t = signature_row(raw);
         if t.is_empty() {
             continue;
         }
