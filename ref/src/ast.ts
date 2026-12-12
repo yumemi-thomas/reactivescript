@@ -86,3 +86,15 @@ export function factoryFields(tail: Expr): Map<string, Expr> | undefined {
   }
   return fields;
 }
+
+/** RG-4c: distinguish a JSX child read from data, including when an optional
+ * child is absent. The marker belongs to the binding, not its spelling. */
+export function viewValue(e: Expr, scope: { lookup(name: string): object | undefined }): boolean {
+  if (e.k === "id") {
+    const b = scope.lookup(e.name);
+    return !!b && "view" in b && b.view === true;
+  }
+  if (e.k !== "member" || e.p !== "children" || e.o.k !== "id") return false;
+  const b = scope.lookup(e.o.name);
+  return !!b && "props" in b && b.props === true;
+}

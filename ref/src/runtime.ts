@@ -2,7 +2,7 @@
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
 import { classMap } from "./style.ts";
 import { inferredAction } from "./infer.ts";
-import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
+import { factoryFields, viewValue, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
 import { RuleError, CheckError } from "./errors.ts";
@@ -82,12 +82,13 @@ export class Node {
   affectedBy: number | null = null;                    // AC-5: declared pending until that change lands
   heldKeys = new Map<string, number>();                // ST-2c: held path writes, per key ("" = the root)
   keyBy: string | null = null;                         // ST-4: a keyed collection is reconciled by this key
+  view = false;
   kind: Kind; name: string; region: Region; compute?: (rt: Runtime) => unknown;
   constructor(kind: Kind, name: string, region: Region, compute?: (rt: Runtime) => unknown) { this.kind = kind; this.name = name; this.region = region; this.compute = compute; }
 }
 
 type CtxBinding = { context: Extract<Decl, { k: "context" }>; home: Region; dflt: Node | null };   // RG-7: a declared context; its identity is this object
-type Binding = Node | { constant: unknown } | CtxBinding | { fn: FnDecl; home: Region } | { comp: CompDecl; home: Region } | { action: ActionDecl; home: Region };   // home: the declaring region — bodies resolve names there (lexical, RG-7a; across modules, MO-6)
+type Binding = Node | { constant: unknown; props?: boolean } | CtxBinding | { fn: FnDecl; home: Region } | { comp: CompDecl; home: Region } | { action: ActionDecl; home: Region };   // home: the declaring region — bodies resolve names there (lexical, RG-7a; across modules, MO-6)
 /** An imperative run that may suspend at a statement-level `await` (AC-1). An action run holds its change until it returns. */
 /** A block being executed: a plain block, a `try` body (with its handlers), a catch handler, or a finally. */
 type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown> };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
@@ -198,7 +199,7 @@ export class Runtime {
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) this.serverNames.set(sf, d.name); }   // SF-1d: its flights are named by the equation
       if (d.k === "fn") region.scope.set(d.name, { fn: d, home: region }); if (d.k === "component") region.scope.set(d.name, { comp: d, home: region }); if (d.k === "action") region.scope.set(d.name, { action: d, home: region }); }
     for (const d of decls) {                                           // E-7: equations are a system
-      if (d.k === "eq" && !this.instantiates(d.e, region)) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.e, region)); n.deferred = !!d.deferred; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
+      if (d.k === "eq" && !this.instantiates(d.e, region)) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.e, region)); n.view = viewValue(d.e, region); n.deferred = !!d.deferred; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
       if (d.k === "provide") { const b = d.e.k === "id" ? region.lookup(d.e.name) : undefined; region.provided.set(this.ctxNamed(d.name, region), b instanceof Node ? b : this.mkNode("eq", `provide ${d.name}`, region, rt => rt.evalExpr(d.e, region))); }   // a provided source is the source (O-4)
       if (d.k === "source" && d.question) { const n = this.mkNode("eq", d.name, region, rt => rt.evalExpr(d.init, region)); n.question = true; n.keyBy = d.key ?? null; region.scope.set(d.name, n); }   // ST-5: a source with a standing question
       else if (d.k === "source") { const n = this.mkNode("source", d.name, region); n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
@@ -1201,14 +1202,20 @@ export class Runtime {
       case "text": return { k: "text", s: m.s };
       case "style": return { k: "text", s: "" };                                          // CSS-4: removed from the view
       case "portal": { const r = new Region(region, this, region.boundary); this.declare(m.decls, r); return { k: "comp", portal: true, inst: this.instantiate(m.body, r) }; }   // RG-8: owned here (its boundary, its provisions), shown elsewhere
-      case "read": return { k: "read", node: this.mkNode("reader", "reader", region, rt => rt.evalExpr(m.e, region)), shown: null };
+      case "read": {
+        const view = viewValue(m.e, region);
+        return { k: "read", node: this.mkNode("reader", "reader", region, rt => {
+          const v = rt.evalExpr(m.e, region);
+          return view && v == null ? "" : v;
+        }), shown: null };
+      }
       case "el": {
         if (/^[A-Z]/.test(m.tag)) {
           const b = region.lookup(m.tag);
           if (!b || !("comp" in b)) throw new RuleError("SCOPE", `unknown component ${m.tag}`);
           const comp = b.comp; const r = new Region(region, this, region.boundary, b.home);   // owned at the application, names from the declaration (RG-7a, MO-6)
           const parts = m.attrs.map(a => ({ name: a.name, node: this.mkNode("eq", `${m.tag}.${a.name}`, region, rt => rt.evalExpr(a.e, region)) }));
-          const ownChildren = m.children.length > 0 || !parts.some(p => p.name === "..." || p.name === "children");
+          const ownChildren = m.children.length > 0;
           let props: Record<string, unknown> = {};
           if (!parts.some(p => p.name === "...")) {
             for (const p of parts) if (!ownChildren || p.name !== "children") Object.defineProperty(props, p.name, { enumerable: true, get: () => this.readNode(p.node) });
@@ -1216,7 +1223,7 @@ export class Runtime {
           else {                                                                                  // 07 §4: a spread gives every field of its value; the last part that has a field wins, as Solid's merge
             const obj = (v: unknown) => v != null && typeof v === "object" ? v as Record<string, unknown> : {};
             const find = (k: string) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (p.name === k) return { p, spread: false }; if (p.name === "..." && k in obj(this.readNode(p.node))) return { p, spread: true }; } return null; };
-            const read = (k: string) => { const f = find(k); return !f ? (k === "children" ? new ViewValue(r, []) : undefined) : f.spread ? obj(this.readNode(f.p.node))[k] : this.readNode(f.p.node); };
+            const read = (k: string) => { const f = find(k); return !f ? undefined : f.spread ? obj(this.readNode(f.p.node))[k] : this.readNode(f.p.node); };
             const keys = () => [...new Set(parts.flatMap(p => p.name === "..." ? Object.keys(obj(this.readNode(p.node))) : [p.name]))].filter(k => !ownChildren || k !== "children");
             props = new Proxy(props, {
               get: (t, k) => typeof k !== "string" || (ownChildren && k === "children") ? Reflect.get(t, k) : read(k),
@@ -1227,7 +1234,7 @@ export class Runtime {
           }
           let children: ViewValue | null = null;                   // RG-4c: instantiated where first read — owned by the reader's region, named by the caller's
           if (ownChildren) Object.defineProperty(props, "children", { enumerable: true, get: () => { if (!children) { const owner = this.tracking?.region ?? region; const cr = new Region(owner, this, owner.boundary, region); children = new ViewValue(cr, m.children.map(c => this.inst1(c, cr))); } return children; } });
-          r.scope.set(comp.props, { constant: props });
+          r.scope.set(comp.props, { constant: props, props: true });
           this.declare(comp.decls, r);
           return { k: "comp", inst: { region: r, items: comp.view.map(c => this.inst1(c, r)) } };
         }

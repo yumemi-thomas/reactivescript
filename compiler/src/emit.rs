@@ -2185,9 +2185,9 @@ impl<'p> Gen<'p> {
                 if let Some(None) = b {
                     return fail(format!("unknown component {tag}"));
                 }
-                let (name, shape) = match (&member, b.flatten()) {
-                    (Some((o, m)), _) => (JsxName::Member(o.clone(), m.clone()), Some(FShape::Comp)),
-                    (None, Some(b)) => (JsxName::Ident(b.js), b.shape),
+                let name = match (&member, b.flatten()) {
+                    (Some((o, m)), _) => JsxName::Member(o.clone(), m.clone()),
+                    (None, Some(b)) => JsxName::Ident(b.js),
                     (None, None) => unreachable!(),
                 };
                 let mut xs = vec![];
@@ -2203,10 +2203,8 @@ impl<'p> Gen<'p> {
                 }
                 let rest: Vec<Markup> = children.iter().filter(|c| !matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).cloned().collect();
                 if rest.is_empty() {
-                    // MO-11: a JS component gets JSX's own `<X />`, with no children prop
-                    if shape != Some(FShape::Comp) && !attrs.iter().any(|a| a.name == "children" || a.name == "...") {
-                        xs.push(("children".into(), AttrValue::Expr(E::Arr(vec![]))));
-                    }
+                    // RG-4c: missing children stay absent. A default or a
+                    // forwarded spread must see the same props as a JSX host.
                     el(name, xs, vec![], true)
                 } else {
                     el(name, xs, self.kids(&rest, env)?, false)

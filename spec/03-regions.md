@@ -141,6 +141,8 @@ A component is a function from a props value to a region whose tail is a view.
   region: its readers are the caller's, its lifetime is the caller's, and the
   child only decides where it is placed. A self-closing application forwards
   children supplied by a prop or spread. Nested markup takes precedence.
+  Otherwise the prop is absent, so `props.children ?? fallback` uses the
+  fallback and a direct children read renders nothing (S-region-9).
   A Solid host's JSX children, including an array of text fragments, render
   as JSX. Other arrays retain the data formatting of an ordinary read.
   A child that needs to create its

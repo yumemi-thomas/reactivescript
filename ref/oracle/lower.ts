@@ -4,7 +4,7 @@
 // its rule names (ST-1, ST-4c, ST-6c, AC-3 …). Unsupported shapes throw `Unsupported`.
 import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
-import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
+import { factoryFields, viewValue, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { createRenderer } from "@solidjs/universal";
 import { Show, For, Loading, Errored } from "solid-js";
 import { getObserver } from "@solidjs/signals";
@@ -105,8 +105,8 @@ export const fmt = (v: unknown): string => v === ERR ? "#error" : v === PENDING_
 type Binding =
   | { k: "sig"; get: () => unknown; set: (v: unknown) => void; question: boolean; optimistic: boolean; setGuess?: (v: unknown) => void; truth?: () => unknown }
   | { k: "store"; get: () => any; set: (v: unknown) => void; setPath: (f: (d: any) => any) => void; question: boolean; setGuess?: (f: (d: any) => any) => void; truth?: () => any }
-  | { k: "memo"; get: () => unknown }
-  | { k: "const"; value: unknown }
+  | { k: "memo"; get: () => unknown; view?: boolean }
+  | { k: "const"; value: unknown; props?: boolean }
   | { k: "jfn"; f: (...a: unknown[]) => unknown; refs: boolean[]; shape: Shape }   // MO-10: a declared JS primitive
   | { k: "fn"; decl: Extract<Decl, { k: "fn" }>; home: Scope }        // home: the declaring scope — bodies are lexical (RG-7a, MO-6)
   | { k: "comp"; decl: Extract<Decl, { k: "component" }>; home: Scope }
@@ -363,7 +363,7 @@ export class Oracle {
           const compute = this.computeOf(d.name, d.e, scope);
           const opts = this.loadingValue(d.e, scope);
           const get = d.deferred ? createDeferred(compute as any, opts as any) : createMemo(compute as any, opts as any);
-          scope.vars.set(d.name, { k: "memo", get });
+          scope.vars.set(d.name, { k: "memo", get, view: viewValue(d.e, scope) });
           break;
         }
         case "effect": {                                                // EF: createEffect(compute, apply)
@@ -696,7 +696,7 @@ export class Oracle {
     switch (m.k) {
       case "text": return R.createTextNode(m.s);
       case "style": return "";                                                            // CSS-4: removed from the view
-      case "read": { const g = () => { const v = this.ev(m.e, scope); return isView(v) ? v : fmt(v); }; (g as { $read?: boolean }).$read = true; return g; }   // a view value (children) is inserted as structure
+      case "read": { const view = viewValue(m.e, scope); const g = () => { const v = this.ev(m.e, scope); return view || isView(v) ? v : fmt(v); }; (g as { $read?: boolean }).$read = true; return g; }   // a view value (children) is inserted as structure
       case "el": {
         if (m.tag === "") return this.fragment(m.children, scope, inEl);     // `<>…</>`
         if (/^[A-Z]/.test(m.tag)) {
@@ -708,12 +708,11 @@ export class Oracle {
             if (!run) { run = {}; parts.push(run); }
             Object.defineProperty(run, a.name, { enumerable: true, get: () => this.ev(a.e, scope) });
           }
-          if (m.children.length || !m.attrs.some(a => a.name === "children" || a.name === "...")) {
+          if (m.children.length) {
             const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(m.children, scope) }); parts.push(kids);
           }
-          else parts.unshift({ children: [] });   // the empty view if no spread has children
-          const props = parts.length === 1 && typeof parts[0] !== "function" ? parts[0] : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
-          return R.createComponent((p: any) => { const s2 = new Scope(home); s2.vars.set(comp.props, { k: "const", value: p }); return this.region(comp.decls, comp.view, s2); }, props);
+          const props = !parts.length ? {} : parts.length === 1 && typeof parts[0] !== "function" ? parts[0] : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
+          return R.createComponent((p: any) => { const s2 = new Scope(home); s2.vars.set(comp.props, { k: "const", value: p, props: true }); return this.region(comp.decls, comp.view, s2); }, props);
         }
         const el = R.createElement(m.tag);
         for (const a of m.attrs) { if (a.name === "...") { R.effect(() => this.ev(a.e, scope), (v: any) => { for (const k of v && typeof v === "object" ? Object.keys(v) : []) R.setProp(el, k, v[k]); }); continue; } if (/^on[A-Z:]/.test(a.name)) { const h = untrack(() => { this.imperative++; try { return this.ev(a.e, scope); } finally { this.imperative--; } }); R.setProp(el, a.name, h); } else R.effect(() => this.ev(a.e, scope), v => { R.setProp(el, a.name, v); }); }   // 07 §5: a handler is an imperative closure
