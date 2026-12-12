@@ -2,6 +2,7 @@
 // submissions, `revalidate`. Router 2.0 removed `createAsync` and `useSubmission`: a query is read with Solid's own
 // primitives (in `.rx`, an equation that awaits it) and `useSubmissions` lists what has settled.
 export default {
+  declare: { "./people.js": ["--overlay"], "@solidjs/router": ["--overlay"] },
   title: "@solidjs/router 2.0 data: a query read by a page, a form action, its submissions, revalidate",
   types: [
     { name: "the query's answer keeps the backend's type in the page", edit: ["{person.role}, asked", "{person.rank}, asked"], expect: /TS2339/ },

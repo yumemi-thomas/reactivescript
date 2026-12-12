@@ -135,7 +135,10 @@ async function mount(dir, mod, probeMod, hook, args, fields, run, provide = prob
 
 async function verify(file) {
   const base = file.slice(0, -".d.rx".length);
-  const js = require("../src/beside.js").jsOf(file);
+  const spec = require("../src/boundary.js").moduleOf(file);
+  const js = spec && !spec.startsWith(".")
+    ? require("../src/declare-run.js").resolveModule(spec, path.dirname(path.resolve(file)))
+    : require("../src/beside.js").jsOf(file);
   if (!js) return [{ line: 1, status: "fail", what: `no JS module beside ${path.basename(file)}` }];
   require("../src/declare-run.js").compileJsx(path.dirname(path.resolve(js)));   // a package that ships .jsx runs compiled (its solid build)
   const mod = await import(pathToFileURL(path.resolve(js)).href);
@@ -324,17 +327,36 @@ function environmental(e) {
 (async () => {
   const dom = process.argv.includes("--dom");
   const record = process.argv.includes("--record");   // MO-8j: write what was verified beside each declaration
-  const files = process.argv.slice(2).filter(a => a !== "--dom" && a !== "--record");
+  const types = process.argv.includes("--types");
+  const files = process.argv.slice(2).filter(a => !["--dom", "--record", "--types"].includes(a));
+  if (!files.length || files.some(f => f.startsWith("-") || !f.endsWith(".d.rx")) || (types && (dom || record))) {
+    console.error("usage: rx-verify [--types | [--dom] [--record]] <file.d.rx>...");
+    process.exit(2);
+  }
   if (dom) {   // a browser's globals, from happy-dom, resolved from the project: its hooks then run as in a page
     let reg;
     try { reg = require(require.resolve("@happy-dom/global-registrator", { paths: [process.cwd(), __dirname] })); }
     catch { process.stderr.write("rx-verify --dom: install @happy-dom/global-registrator in the project\n"); process.exit(2); }
     reg.GlobalRegistrator.register({ url: "http://localhost/" });
   }
-  if (!files.length) { process.stderr.write("usage: rx-verify <file.d.rx>...\n"); process.exit(2); }
   let fails = 0;
   for (const f of files) {
-    const results = await verify(f);
+    const file = path.resolve(f);
+    const parsed = require("../src/rxc.js").rows(file);
+    if (parsed.error) throw new Error(f + ": " + parsed.error);
+    if (types || parsed.rows.some(r => r.overlay)) {
+      const ts = require("typescript");
+      const { checkBoundaries, moduleOf } = require("../src/boundary.js");
+      const options = { strict: true, skipLibCheck: true, moduleResolution: ts.ModuleResolutionKind.Bundler,
+        module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.Preserve, jsxImportSource: "@solidjs/web", types: [] };
+      const errors = moduleOf(file) ? checkBoundaries(ts, [], options, { named: [file], requireTypes: true })
+        : [{ line: 1, message: "cannot find the module beside " + f }];
+      for (const d of require("../src/versions.js").checkPins(file)) errors.push({ ...d, code: "DECLARATION_VERSION" });
+      for (const d of errors) console.error(f + ":" + d.line + " " + (d.code ?? "DECLARATION_MISMATCH") + " " + (d.name ? d.name + ": " : "") + d.message);
+      if (errors.length) { fails += errors.length; continue; }
+      if (types) { console.log(f + ": types match"); continue; }
+    }
+    const results = await verify(file);
     for (const r of results) {
       if (r.status === "fail") fails++;
       if (r.quiet) continue;
@@ -343,4 +365,7 @@ function environmental(e) {
     if (record) { const at = require("../src/strict.js").writeRecord(f, results); process.stdout.write(`${path.relative(process.cwd(), at)}: recorded\n`); }
   }
   process.exit(fails ? 1 : 0);
-})();
+})().catch(err => {
+  console.error("rx-verify: " + err.message);
+  process.exitCode = 2;
+});

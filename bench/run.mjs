@@ -189,7 +189,7 @@ console.log("\n" + card);
 const snapshot = Object.fromEntries(results.map(r => [r.id, r.crash ? { crash: true } : { ...Object.fromEntries(cols.map(([k]) => [k, { pass: r[k].pass, total: r[k].total, fails: r[k].fails.map(f => f.split(" — ")[0]) }])), decl: { words: r.decl.words, any: r.decl.any } }]));
 if (flag("--write")) {
   writeFileSync(path.join(here, "scorecard.json"), JSON.stringify(snapshot, null, 2) + "\n");
-  writeFileSync(path.join(here, "scorecard.txt"), card.replaceAll(ws, "bench/.out/ws") + "\n");
+  writeFileSync(path.join(here, "scorecard.txt"), card.replaceAll(ws, "bench/.out/ws").replace(/ +$/gm, "") + "\n");
 }
 let exit = 0;
 if (flag("--check")) {

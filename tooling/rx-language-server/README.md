@@ -96,6 +96,25 @@ globals (`@happy-dom/global-registrator`, installed in the project) so such hook
 `@solid-primitives` packages with a Solid 2 release, the drafts pass TY-6 but for three types no draft can spell (a
 props type intersected with a tuple, a callable interface), which a person writes.
 
+## Overlays and verification
+
+Use `rx-declare <module> --overlay` to draft reactive markers over installed TypeScript types.
+`export type Box` and `export fn convert(...)` retain generic constraints and all overloads.
+`export pure fn read(ref value, ...): ref unknown` also specifies the accessor conversions.
+Review the effects and placement. A draft never infers purity from a name.
+
+- `rx-verify --types <file.d.rx>...` checks types and version pins with strict TypeScript and
+  bundler resolution. It runs neither libraries nor probes and cannot be combined with `--dom`
+  or `--record`. Runtime verification also checks overlays before importing their modules.
+- `rx-audit [--json] [--strict] <entry.rx|file.d.rx>...` reads the resolved graph and existing
+  verification records. It reports explicit trust separately from the probe result. A program
+  error exits 1, as does any trusted or unverified row under `--strict`. Usage and read errors
+  exit 2. A changed overlay type fingerprint invalidates the recorded evidence.
+  A record must match the installed package version seen by every importer.
+- Run `rx-tsc --noEmit` for the checks with your project's compiler options and import sites.
+
+See [Using Solid libraries](../../guide/libraries.md#use-an-existing-typescript-signature) for an example.
+
 ## Checking a declaration by running it
 
 `rx-verify <file.d.rx>...` (`bin/verify.js`) imports the JS module beside each declaration and checks the rows running
@@ -196,6 +215,7 @@ cargo build --release --manifest-path ../../compiler/Cargo.toml
 npm install && node test/run.js      # VERBOSE=1 prints each answer
 node test/tsc.js                     # rx-tsc: a clean program, a type, a parse and a checker error, a .d.rx that disagrees with its types
 node test/declare.js                 # rx-declare: each kind of export drafted as its row, the run pass, and the draft passes rx-tsc
+node test/overlay.js                 # overlays, static verification and trust audits
 node test/generate.js                # generated declarations: drafted, found by the crate, kept, redrafted, and in the Vite plugin
 node test/verify.js                  # rx-verify: uses(…) rows, missing exports, errors, probes, callbacks, --record and strict mode
 ```

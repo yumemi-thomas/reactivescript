@@ -1,6 +1,7 @@
 // A TanStack Table with pagination buttons and cell components (RFC 17, 09 MO-11l). The table handed to a pagination
 // component of the app's own is part of the good program: it is shadcn/ui's `<DataTablePagination table={table} />`.
 export default {
+  declare: { "./table.js": ["--overlay"] },
   title: "TanStack Table: cell components, pagination, a pager component, the table handed to a child",
   types: [
     { name: "a cell's context is the library's: the row is a Person", edit: ["{props.row.original.age} years", "{props.row.original.aeg} years"], expect: /TS2339|TS2551/ },

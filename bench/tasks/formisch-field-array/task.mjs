@@ -2,6 +2,7 @@
 // remove, move — called from handlers.
 const labels = async page => (await page.locator("input.label").evaluateAll(xs => xs.map(x => x.value))).join(",");
 export default {
+  declare: { "valibot": ["--overlay"] },
   title: "Formisch: an array field — insert, remove, move",
   types: [
     { name: "a row's path is typed through the array: a field the row has not is refused", edit: ['path={["items", list.items.indexOf(id), "label"]}', 'path={["items", list.items.indexOf(id), "lable"]}'], expect: /TS2322|TS2820/ },

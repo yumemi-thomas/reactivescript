@@ -2,6 +2,7 @@
 // to) })` — the documented way to use an imperative helper on a store.
 const names = async page => (await page.locator("li").allTextContents()).join(",");
 export default {
+  declare: { "./array.js": ["--overlay"] },
   title: "Solid store: a draft changed in place by a helper written in JS",
   types: [
     { name: "the helper's parameters are its own: a position is a number", edit: ["moveItem(d.columns, from, to)", "moveItem(d.columns, \"0\", to)"], expect: /TS2345/ },

@@ -1,5 +1,6 @@
 // A typed Formisch field path (RFC 23, 13 TY-1; 09 MO-11k for the render prop).
 export default {
+  declare: { "valibot": ["--overlay"] },
   title: "Formisch: a form whose fields are named by typed paths",
   types: [
     { name: "a path the schema does not have is refused", edit: ['path={["email"]}', 'path={["emial"]}'], expect: /TS2322|TS2820/ },

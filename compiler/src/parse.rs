@@ -531,7 +531,7 @@ fn shape_of(t: &str) -> Shape {
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, draft_args: Vec<usize> },
+    Fn { name: String, pure: bool, overlay: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, draft_args: Vec<usize> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, line: usize, fields: Vec<String> },
     Type { name: String, line: usize, text: String },
@@ -561,6 +561,15 @@ pub struct JsProp {
     pub carried: bool,
 }
 impl JsDecl {
+    /// An overlay requires the original TypeScript module. Synthesizing its
+    /// types from the semantic rows would erase overloads and constraints.
+    pub fn overlay(&self) -> bool {
+        match self {
+            JsDecl::Fn { overlay, .. } => *overlay,
+            JsDecl::Type { name, text, .. } => text.split_whitespace().eq(["type", name.as_str()]),
+            _ => false,
+        }
+    }
     pub fn name(&self) -> &str {
         match self {
             JsDecl::Fn { name, .. } | JsDecl::Error { name, .. } | JsDecl::Type { name, .. } | JsDecl::Comp { name, .. } | JsDecl::Context { name, .. } | JsDecl::Value { name, .. } => name,
@@ -1627,12 +1636,14 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         c.ws(true);
         if c.starts_with("type") || c.starts_with("interface") {
             let t0 = c.i;
-            let _ = c.keyword("type") || c.keyword("interface");
+            let alias = c.keyword("type");
+            if !alias { c.keyword("interface"); }
             c.ws(true);
             let name = c.ident_or("type name")?;
             c.ws(true);
-            type_params(&mut c);
+            let generic = type_params(&mut c).is_some();
             c.ws(true);
+            let bare = alias && !generic && !c.starts_with("=") && !c.starts_with("{");
             if c.eat("=") {
                 c.ws(true);
                 parse_type(&mut c, false, true)?;
@@ -1651,7 +1662,12 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
                     }
                 }
             }
-            out.push(JsDecl::Type { name, line, text: c.src[t0..c.i].to_string() });
+            let text = if bare {
+                format!("type {name}")
+            } else {
+                c.src[t0..c.i].to_string()
+            };
+            out.push(JsDecl::Type { name, line, text });
             continue;
         }
         if c.keyword("error") {
@@ -1728,7 +1744,18 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         let mut sigs = vec![];
         let mut opts = vec![];
         let mut draft_args: Vec<usize> = vec![];
+        let mut overlay = false;
         while !c.starts_with(")") {
+            // Unlike ...items, a final ... supplies no parameter of its own.
+            if c.starts_with("...") && c.src[c.i + 3..].trim_start().starts_with(')') {
+                if tparams.is_some() || params.iter().any(|p: &String| p.starts_with("...")) {
+                    return c.fail("an overlay takes its generics and rest parameter from TypeScript");
+                }
+                c.eat("...");
+                c.ws(true);
+                overlay = true;
+                break;
+            }
             let r = c.keyword("ref"); // MO-10a: a ref parameter takes an accessor
             if r {
                 c.ws(true);
@@ -1990,7 +2017,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         let part_drafts = draft_parts(ret.as_deref());
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_tracked(&strip_draft(&t))))).collect();
         let ret = ret.map(|t| strip_handler(&strip_tracked(&strip_draft(&t))));
-        out.push(JsDecl::Fn { name, pure, params, rejects, line, side, ptypes, ret, refs, shape, instantiates, uses, provides, tparams, nests, joins, forwards, held, cbs, opts, renders, renders_root, carries, sigs, carrier, under, drafts, part_drafts, methods, draft_args });
+        out.push(JsDecl::Fn { name, pure, overlay, params, rejects, line, side, ptypes, ret, refs, shape, instantiates, uses, provides, tparams, nests, joins, forwards, held, cbs, opts, renders, renders_root, carries, sigs, carrier, under, drafts, part_drafts, methods, draft_args });
     }
 }
 /// A declaration line without its `// comment` (not a `//` inside a string literal type).

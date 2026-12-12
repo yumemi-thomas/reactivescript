@@ -50,7 +50,7 @@ and five columns score it, with two numbers beside them:
 
 | number | what it counts (lower is better) |
 | --- | --- |
-| **hand-written `.d.rx` words** | for every `.d.rx` of the task, the words a person wrote on top of what `rx-declare` drafts for the same module (run by the suite, with the flags the task's `declare` names: `--run --dom` where the draft was made by running the package). A row the draft has word for word costs nothing, a row it has otherwise costs the words that differ, a row it has not costs every word; rows left out cost nothing. It is what an app pays to use the library |
+| **hand-written `.d.rx` words** | for every `.d.rx` of the task, the words a person wrote on top of what `rx-declare` drafts for the same module (run by the suite, with the flags in the task’s `declare` field, including `--overlay` for typed packages and `--run --dom` for runtime probes). A row the draft has word for word costs nothing, a row it has otherwise costs the words that differ, a row it has not costs every word; rows left out cost nothing. It is what an app pays to use the library |
 | **`any` in `.d.rx`** | the `any`s those files hold: what the checker is told nothing about |
 
 `--check` holds both numbers too: a task's declarations may not need more hand-written words, nor hold more `any`s,
@@ -105,6 +105,12 @@ Two libraries have no Solid 2 build yet, and each has a small adapter in its tas
 `spec/` that makes it one. `spec/rfc-revisions-2026-11-22.md` lists what each task changed in the language.
 
 ## The scorecard
+
+On the 24 tasks at `70fe38af`, the pre-overlay run needed 447 handwritten declaration words
+and contained 192 uses of `any`. With semantic overlays and the revised drafter the same tasks
+need 212 handwritten words and contain 136 uses of `any`. This measures edits to the draft.
+Review time is outside this metric. The listener cleanup and query command declarations also catch
+four additional bad variants (103 of 110, up from 99). The scoring rules are unchanged.
 
 `scorecard.txt` is the last run committed, and `scorecard.json` the same as data (what `--check` compares with).
 Three earlier runs are kept beside it:

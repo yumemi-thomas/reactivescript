@@ -12,6 +12,7 @@
   "bin": {
     "rx-language-server": "./bin/server.js",
     "rx-tsc": "./bin/tsc.js",
+    "rx-audit": "./bin/audit.js",
     "rx-declare": "./bin/declare.js",
     "rx-verify": "./bin/verify.js"
   },
@@ -24,7 +25,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node test/run.js && node test/tsc.js && node test/declare.js && node test/generate.js && node test/verify.js",
+    "test": "node test/run.js && node test/tsc.js && node test/declare.js && node test/generate.js && node test/verify.js && node test/overlay.js",
     "prepack": "node scripts/wasm.js"
   },
   "dependencies": {

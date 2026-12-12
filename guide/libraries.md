@@ -45,6 +45,58 @@ generated. So a project file replaces a shipped one that is wrong; pin it (`//@ 
 stale silently. rx-tsc checks a `rx-types/` file against the package's own types (`DECLARATION_MISMATCH`), and types a
 package that has none from it.
 
+### Use an existing TypeScript signature
+
+When a library already ships types, start with an overlay. This example assumes a typed local module
+`lib.js` with a generic `Box<T>`, two overloads of `convert` and a helper that takes and returns an accessor.
+
+```sh
+npx rx-declare ./lib.js --overlay --out lib.d.rx
+```
+
+Review the draft. A function starts as IO. Add `pure` only when you know the call is safe during computation.
+
+```rx
+export type Box
+export pure fn box(...)
+export pure fn convert(...)
+export pure fn read(ref value, ...): ref unknown
+export fn save(...)
+```
+
+`...` leaves the rest of the signature to TypeScript. In `box(convert(1))` the selected overload still determines
+the type inside the box. In `read(count, "label")` the compiler passes an accessor for `count` and reads the
+accessor returned by the library. `unknown` here describes what the reactive checker needs to know.
+TypeScript still infers the actual result at the call.
+
+Keep the parameter positions that change how an argument is passed or how its callbacks run. Name any earlier
+arguments to preserve order. For example, `export fn subscribe(key, run: handler () => void, ...): () => void`
+identifies the second parameter as a handler and keeps the cleanup obligation. A record parameter can list just
+the callback fields you need to annotate. Keep `Promise<unknown>` for an asynchronous result, plus `rejects(...)`
+when you know the error classes. Review context, draft, ownership, pending and failure annotations by hand.
+
+Every overload must support the same reactive markers. If only one overload takes an accessor, give that overload
+its own JS wrapper. A module with an overlay needs its own TypeScript types. For an untyped library, write full
+signatures so the tooling can supply the missing types.
+
+### Check the declaration and audit trust
+
+```sh
+npx rx-verify --types lib.d.rx
+npx rx-tsc --noEmit
+npx rx-audit src/main.rx
+```
+
+The first command checks installed types and version pins without importing the library at runtime.
+`rx-tsc` also checks every call with the project's TypeScript options. Use `rx-verify --record lib.d.rx`
+when you want to execute the library and its probes. Supply sample arguments in `lib.probe.mjs` for
+overlay functions whose arguments the verifier cannot infer. A type check alone never writes a runtime record.
+
+`rx-audit` follows imports or accepts declaration files directly. It shows runtime rows, their verification
+status, and separate flags for generated drafts, overlays and explicit `trusted` assertions. Use `--json`
+for a report with the individual obligations. `--strict` exits with status 1 for any explicit trust or missing,
+stale, mismatched or inconclusive evidence. `rx-tsc --rx-strict` continues to allow explicit `trusted` rows.
+
 ### Generated declarations
 
 A package you import with no declaration anywhere gets one drafted for you. Before a build (and in the editor), the

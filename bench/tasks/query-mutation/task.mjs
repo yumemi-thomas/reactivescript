@@ -9,6 +9,7 @@ const other = async h => {
   h.check("the other todo is shown", (await title(page)) === "eggs", await title(page));
 };
 export default {
+  declare: { "@tanstack/solid-query": ["--overlay"], "./api.js": ["--overlay"] },
   title: "TanStack Query: a mutation that invalidates its query, and the cache sent from the server",
   types: [
     { name: "the query's data is the fetcher's Todo", edit: ["<h1>{todo.data.title}</h1>", "<h1>{todo.data.titel}</h1>"], expect: /TS2339|TS2551/ },

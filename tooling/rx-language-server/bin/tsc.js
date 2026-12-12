@@ -117,7 +117,7 @@ process.on("exit", code => {
     return undefined;
   };
   const strict = strictFlag || !!strictOf(cfg);
-  if (strict) for (const f of pinned) for (const u of require("../src/strict.js").checkStrict(f)) {
+  if (strict) for (const f of pinned) for (const u of require("../src/strict.js").checkStrict(f, importers.get(f))) {
     errors++;
     codes.add("UNVERIFIED_ROW");
     process.stdout.write(`${path.relative(process.cwd(), u.file)}:${u.line}:1 - error UNVERIFIED_ROW: ${u.message} (TY-7)\n`);

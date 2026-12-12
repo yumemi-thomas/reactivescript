@@ -416,6 +416,17 @@ The [package guide](../guide/packages.md) defines the build layout.
   beside each copy; only imports that reach the same copy and subpath
   share one.
 
+- **MO-8m (Semantic overlays).** A final unnamed `...` in a JS function's parameter list,
+  or a type export containing just `export type Name`, takes the signature from the
+  TypeScript module. An overlay has no type parameter list or named rest parameter.
+  `...items` retains its MO-8h meaning. A prefix before `...` describes argument
+  positions, including `ref`, `signal`, `draft` and callback obligations. The suffix
+  introduces no reactive annotations. The usual effect default, ownership, context,
+  placement, result and failure rules apply. All overloads share one set of rows.
+  A declaration file containing an overlay supplies no fallback TypeScript module
+  (TY-6f). This restriction prevents a generated stub from replacing the generic
+  constraints or overload set that the overlay refers to.
+
 ## MO-9 — A signature read in place of its module
 
 - **MO-9a.** `import … from "./x.rx"` where there is no `x.rx` but there is

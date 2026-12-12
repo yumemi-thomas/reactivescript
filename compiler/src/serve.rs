@@ -137,7 +137,15 @@ pub fn boundary(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value 
     match crate::parse::parse_declarations(&text) {
         Ok(decls) => {
             let (code, checks) = crate::project::boundary_file(&decls, module);
-            json!({ "code": code, "checks": checks.iter().map(|(at, line, name)| json!({ "at": at, "line": line, "name": name })).collect::<Vec<_>>() })
+            let overlays: Vec<_> = decls.iter().filter(|d| d.overlay()).map(|d| match d {
+                crate::parse::JsDecl::Fn { name, refs, sigs, params, line, ret, rejects, .. } =>
+                    json!({ "kind": "fn", "name": name, "line": line, "refs": refs, "signals": sigs, "params": params,
+                        "promise": rejects.is_some() || ret.as_deref().is_some_and(|t| t.trim().starts_with("Promise<")),
+                        "disposer": ret.as_deref().is_some_and(crate::check::ty_disposer) }),
+                crate::parse::JsDecl::Type { name, line, .. } => json!({ "kind": "type", "name": name, "line": line }),
+                _ => unreachable!(),
+            }).collect();
+            json!({ "code": code, "overlays": overlays, "checks": checks.iter().map(|(at, line, name)| json!({ "at": at, "line": line, "name": name })).collect::<Vec<_>>() })
         }
         Err(e) => json!({ "error": e.0 }),
     }
@@ -169,7 +177,7 @@ pub fn rows(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Value {
                         JsDecl::Type { .. } => "type",
                         JsDecl::Context { .. } => "context",
                     };
-                    json!({ "name": d.name(), "kind": kind, "line": line, "end": end, "trusted": trusted.iter().any(|t| *t >= line && *t <= end), "obligations": crate::parse::obligations(d) })
+                    json!({ "name": d.name(), "kind": kind, "overlay": d.overlay(), "line": line, "end": end, "trusted": trusted.iter().any(|t| *t >= line && *t <= end), "obligations": crate::parse::obligations(d) })
                 })
                 .collect();
             json!({ "rows": rows })
@@ -182,6 +190,7 @@ pub fn declaration(params: &Value, disk: &dyn Fn(&str) -> Option<String>) -> Val
     let file = params["file"].as_str().unwrap_or_default();
     let Some(text) = params["text"].as_str().map(str::to_string).or_else(|| disk(file)) else { return json!({ "error": format!("cannot read {}", file) }) };
     match crate::parse::parse_declarations(&text) {
+        Ok(decls) if decls.iter().any(crate::parse::JsDecl::overlay) => json!({ "overlay": true }),
         Ok(decls) => json!({ "code": crate::project::declaration_file(&decls) }),
         Err(e) => json!({ "error": e.0 }),
     }

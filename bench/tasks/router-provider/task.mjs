@@ -1,5 +1,6 @@
 // A TanStack Router provider wrapped in a plain .rx component (RFC 18, 09 MO-11o/p).
 export default {
+  declare: { "./people.js": ["--overlay"], "@tanstack/solid-router": ["--overlay"] },
   title: "TanStack Router: the provider wrapped in the app's own component",
   types: [
     { name: "a link to no route is refused (the registered route tree)", edit: ['<Link to="/">Home</Link>', '<Link to="/home">Home</Link>'], expect: /TS2322|TS2820/ },

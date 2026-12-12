@@ -190,6 +190,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], ranges: vec![] });
     }
     for (dts, decls) in &set.declarations {
+        if decls.iter().any(JsDecl::overlay) { continue; }
         let path = types_path_of(dts).unwrap_or_else(|| dts.strip_suffix(".d.rx").map(|s| format!("{s}.d.ts")).unwrap_or(dts.clone()));
         out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], ranges: vec![] });
     }
@@ -1289,14 +1290,19 @@ pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usi
     if !own.contains("Component") {
         out.push("type Component<P = any> = (props: P) => View;".into());
     }
+    let mut checks = vec![];
     for d in decls {
-        if let JsDecl::Type { text, .. } = d {
-            out.push(text.clone());
+        if let JsDecl::Type { name, text, line } = d {
+            if d.overlay() {
+                out.push(format!("import type {{ {name} }} from {}; export type {{ {name} }};", serde_json::to_string(module).unwrap()));
+                checks.push((out.len(), *line, name.clone()));
+            } else {
+                out.push(text.clone());
+            }
         }
     }
     let accessor = |t: &str| format!("(() => {})", t);
     let result = accessor_result;
-    let mut checks = vec![];
     for d in decls {
         let (name, line, ty) = match d {
             JsDecl::Fn { name, line, params, ptypes, refs, ret, shape, tparams, opts, sigs, .. } => {
@@ -1321,8 +1327,15 @@ pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usi
             JsDecl::Type { .. } | JsDecl::Context { .. } => continue,
         };
         let key = name.replace('.', "$$"); // MO-11q: a member (`Dialog.Trigger`), read as a property of its object
-        out.push(format!("type __decl_{} = {};", key, ty));
-        out.push(format!("const __check_{}: __decl_{} = __real.{};", key, key, name));
+        if d.overlay() {
+            // The TS pass compares the explicit positions with *every* call
+            // signature. A single function assignment checks only one.
+            out.push(format!("export type __decl_{key} = {ty};"));
+            out.push(format!("export const __check_{key} = __real.{name};"));
+        } else {
+            out.push(format!("type __decl_{} = {};", key, ty));
+            out.push(format!("const __check_{}: __decl_{} = __real.{};", key, key, name));
+        }
         checks.push((out.len(), line, name.clone()));
     }
     (out.join("\n") + "\n", checks)

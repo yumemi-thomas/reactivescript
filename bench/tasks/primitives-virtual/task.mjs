@@ -3,6 +3,7 @@
 // `onCleanup`, `createVirtualizer({ getScrollElement: () => el })`.
 const first = async page => (await page.locator(".row").first().textContent()) ?? "";
 export default {
+  declare: { "@solid-primitives/event-listener": ["--overlay"], "./virtual.js": ["--overlay"] },
   title: "solid-primitives and TanStack Virtual: listeners, an observer and a virtualizer on an element ref",
   types: [
     { name: "a listener's event is the library's, by the event's name", edit: ['if (e.key == "End")', 'if (e.keyy == "End")'], expect: /TS2339|TS2551/ },

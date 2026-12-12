@@ -21,9 +21,9 @@ const IMPORT = /^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))([^"'`;]*?)\bfrom\s*
 const GENERATED = /^\/\/@ generated (\S+)@(\S+) \(MO-8l, draft (\d+)(?:, types ([0-9a-f]+))?\)/;
 const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, under any rule
 // The drafting rules a generated file was written under. A draft is kept only while the package's version and this both
-// stand, so a change of rule (2: no fn is guessed `pure`) redrafts what an earlier rule wrote. Bump it with any change to
+// stand, so a change of rule (2: no guessed purity, 3: disposers and updater callbacks) redrafts what an earlier rule wrote. Bump it with any change to
 // what a draft says.
-const FORMAT = 2;
+const FORMAT = 3;
 
 const isBare = spec => !spec.startsWith(".") && !spec.startsWith("/") && !/\.(rx|css|scss|sass|less|json|svg|png|jpe?g|gif|webp|woff2?)$/.test(spec) && !/^(node:|virtual:|\0)/.test(spec);
 const pkgOf = spec => spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
@@ -177,4 +177,4 @@ function ensureDeclarations(entry, options = {}) {   // options.text: the entry'
   return out;
 }
 
-module.exports = { ensureDeclarations, packageImports, packageImportSites, parsing };
+module.exports = { typesStamp, ensureDeclarations, packageImports, packageImportSites, parsing };

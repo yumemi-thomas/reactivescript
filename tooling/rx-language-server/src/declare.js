@@ -3,8 +3,7 @@
 // component, a `JSX.Element` prop is a `View`, a component-typed prop or result is `Component`, a tuple result keeps
 // its `ref` parts, an `Error` subclass is an `error`. What types cannot show is left for a person, as a `TODO` comment
 // on the line it concerns: whether a hook reads a context (`uses(…)`), whether a result's field waits or throws when
-// read (`pending fails(…)`), what a promise rejects with. A fn is `pure` only where Solid's convention says a primitive
-// is (`create*`, `use*`) or a config helper is (`define*`, `*Options`); everything else stays io, the row that cannot be wrong in the unsafe direction (R-io-4).
+// read (`pending fails(…)`), what a promise rejects with. Drafts leave functions io.
 // `rx-tsc` then checks the draft against the same types (spec/13 TY-6).
 const path = require("node:path");
 
@@ -104,7 +103,12 @@ function paramText(ts, checker, p, at, generic = false) {
 
 /** What a type may also be: ` | undefined`, ` | null`, from its union members. */
 const nullish = (ts, t) => !(t.flags & ts.TypeFlags.Union) ? "" : (t.types.some(x => x.flags & ts.TypeFlags.Undefined) ? " | undefined" : "") + (t.types.some(x => x.flags & ts.TypeFlags.Null) ? " | null" : "");
+function isDisposer(ts, t) {
+  const calls = t.getCallSignatures();
+  return calls.length === 1 && !calls[0].getParameters().length && !!(calls[0].getReturnType().flags & ts.TypeFlags.Void);
+}
 function resultText(ts, checker, t, todos, generic = false) {
+  if (isDisposer(ts, t)) return "() => void";
   if (isComponent(ts, checker, t) && !isElement(ts, checker, t)) return "Component";
   const read = accessorOf(ts, checker, t);
   if (read) return `ref ${text(ts, checker, read)}`;
@@ -112,6 +116,12 @@ function resultText(ts, checker, t, todos, generic = false) {
   const tuple = checker.getNonNullableType(t);
   if (checker.isTupleType(tuple)) {
     const ro = tuple.target?.readonly ? "readonly " : "";   // MO-10b: `as const` results stay read-only
+    if (generic && checker.getTypeArguments(tuple).some(x => setterText(ts, checker, x))) {
+      todos.push("does the setter give its updater a draft? mark the updater's parameter draft only after checking");
+      const parts = checker.getTypeArguments(tuple).map(x => setterText(ts, checker, x)
+        ?? (accessorOf(ts, checker, x) ? "ref unknown" : isFn(checker, x) ? "(...args: never[]) => unknown" : "unknown"));
+      return ro + "[" + parts.join(", ") + "]";
+    }
     return `${ro}[${checker.getTypeArguments(tuple).map(x => accessorOf(ts, checker, x) ? `ref ${text(ts, checker, accessorOf(ts, checker, x))}` : isFn(checker, x) ? (generic ? "any" : "(...args: any[]) => void") : text(ts, checker, x)).join(", ")}]`;
   }
   const s = text(ts, checker, t);
@@ -120,8 +130,110 @@ function resultText(ts, checker, t, todos, generic = false) {
   return s;
 }
 
+// Keep tuple setters recognizable even when their local aliases cannot be
+// copied. In particular, preserve the position of an updater's callback.
+// Only a reviewer can say whether its argument is a mutable draft.
+function setterText(ts, checker, t) {
+  const calls = t.getCallSignatures();
+  if (calls.length !== 1 || calls[0].getParameters().length !== 1 || !(calls[0].getReturnType().flags & ts.TypeFlags.Void)) return;
+  const [arg] = calls[0].getParameters();
+  const inner = checker.getTypeOfSymbolAtLocation(arg, arg.valueDeclaration).getCallSignatures();
+  if (inner.length !== 1 || inner[0].getParameters().length !== 1) return;
+  const result = inner[0].getReturnType();
+  if (!(result.flags & ts.TypeFlags.Void) && !result.types?.some(t => t.flags & ts.TypeFlags.Void)) return;
+  const [state] = inner[0].getParameters();
+  if (!/^[\w$]+$/.test(state.name)) return;
+  return `(update: (${state.name}: unknown) => void) => void`;
+}
+
+// A shallow projection for the effect checker. TS retains the complete object,
+// including overloads and generic types. Omit library-private members.
+function membersOf(ts, checker, t, at, input) {
+  if (!t || t.isClass?.() || checker.isArrayType(t) || checker.isTupleType(t) || t.getCallSignatures().length ||
+      !(t.flags & (ts.TypeFlags.Object | ts.TypeFlags.Union | ts.TypeFlags.Intersection))) return "";
+  if (t.isUnionOrIntersection() && t.types.some(x => !(x.flags & ts.TypeFlags.Object))) return "";
+  const props = t.getProperties().filter(p => /^[a-zA-Z$][\w$]*$/.test(p.name));
+  if (!props.length || props.length > 128) return "";
+  const fields = [];
+  let functions = 0;
+  for (const p of props) {
+    const value = checker.getTypeOfSymbolAtLocation(p, at);
+    const optional = p.flags & ts.SymbolFlags.Optional;
+    const u = checker.getNonNullableType(value);
+    const callable = u.isUnion() ? u.types.find(v => v.getCallSignatures().length) : u;
+    const calls = callable?.getCallSignatures() ?? [];
+    const primitive = type => type.flags & ts.TypeFlags.BooleanLike ? "boolean" :
+      type.flags & ts.TypeFlags.NumberLike ? "number" : type.flags & ts.TypeFlags.StringLike ? "string" :
+      type.flags & ts.TypeFlags.Void ? "void" : undefined;
+    let field;
+    if (calls.length) {
+      const sig = calls[0];
+      if (input) {
+        // Non-function alternatives can be data (a default value, a delay).
+        // A unique symbol is commonly a sentinel disabling a callback.
+        if (u.isUnion() && u.types.some(v => !v.getCallSignatures().length && !(v.flags & ts.TypeFlags.UniqueESSymbol))) continue;
+        field = calls.length === 1 && !sig.getParameters().length
+          ? "() => " + (primitive(sig.getReturnType()) ?? "any") : "(...args: any[]) => any";
+      } else {
+        if (optional || calls.length !== 1 || !u.getCallSignatures().length) continue;
+        const result = sig.getReturnType();
+        if (props.length > 40 && !primitive(result)) continue;
+        const args = sig.minArgumentCount ? "...args: never[]" : "";
+        field = "(" + args + ") => " + (primitive(result) ?? "unknown");
+      }
+      functions++;
+    } else {
+      if (input || optional || props.length > 40) continue;
+      field = primitive(value) ?? (value.isUnion() && value.types.every(t => t.flags & ts.TypeFlags.StringLike) ? "string" : "unknown");
+    }
+    fields.push(`${p.name}${optional ? "?" : ""}: ${field}`);
+  }
+  return functions ? "{ " + fields.join("; ") + " }" : "";
+}
+
+// One runtime calling convention must work for every TypeScript overload.
+// Keep positions that change lowering or constrain a callback. The remaining
+// arguments, type parameters and overload selection belong to TypeScript.
+function overlayOf(ts, checker, sigs, at) {
+  const shapes = sigs.map(sig => {
+    const params = sig.getParameters().map(p => {
+      const name = RESERVED.has(p.name) ? p.name + "_" : p.name;
+      const t = checker.getTypeOfSymbolAtLocation(p, at);
+      if (signalOf(ts, checker, t)) return { name, marker: "signal " };
+      const read = accessorOf(ts, checker, t);
+      if (read) return { name, marker: "ref ", type: membersOf(ts, checker, read, at, true) };
+      if (isFn(checker, t)) {
+        const calls = checker.getNonNullableType(t).getCallSignatures();
+        const type = calls.length === 1 && !calls[0].getParameters().length && calls[0].getReturnType().flags & ts.TypeFlags.Void
+          ? "() => void" : "(...args: any[]) => any";
+        return { name, marker: "", type };
+      }
+      const obj = checker.getNonNullableType(t);
+      const fields = ownObject(ts, obj, checker) ? membersOf(ts, checker, obj, at, true) : "";
+      if (fields) return { name, marker: "", type: fields };
+      return { name, marker: "" };
+    });
+    while (params.length && !params.at(-1).marker && !params.at(-1).type) params.pop();
+    const t = sig.getReturnType();
+    let ret = "";
+    if (isComponent(ts, checker, t) && !isElement(ts, checker, t)) ret = "Component";
+    else if (accessorOf(ts, checker, t)) ret = "ref unknown";
+    else if (checker.isTupleType(t)) ret = resultText(ts, checker, t, [], true);
+    else if (checker.getPromisedTypeOfPromise(t)) ret = "Promise<unknown>";
+    else if (isDisposer(ts, t)) ret = "() => void";
+    else if (isFn(checker, t)) ret = "(...args: never[]) => unknown";
+    else ret = membersOf(ts, checker, t, at, false);
+    return { params, ret };
+  });
+  const shape = shapes[0];
+  if (shapes.some(x => x.ret !== shape.ret || x.params.length !== shape.params.length ||
+    x.params.some((p, i) => p.marker !== shape.params[i].marker || p.type !== shape.params[i].type))) return null;
+  const prefix = shape.params.map(p => p.marker + p.name + (p.type ? ": " + p.type : ""));
+  return "(" + [...prefix, "..."].join(", ") + ")" + (shape.ret ? ": " + shape.ret : "");
+}
+
 /** @returns {string} the draft `.d.rx` for `spec`, imported from `from` (a directory). */
-function declare(ts, spec, from, options = {}) {
+function declare(ts, spec, from, options = {}, { overlay = false } = {}) {
   const host = ts.createCompilerHost({ strict: true, skipLibCheck: true, moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.Preserve, jsxImportSource: "@solidjs/web", ...options });
   const entry = path.join(from, "__rx_declare__.ts");
   const code = `import * as __m from ${JSON.stringify(spec)};\nexport { __m };\n`;
@@ -146,6 +258,7 @@ function declare(ts, spec, from, options = {}) {
     const name = sym0.name;
     if (name === "default") { lines.push(`// TODO: the module's default export: import it by name in a JS helper (\`export { default as x } from …\`) and declare that`); continue; }
     if (sym.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface) && !(sym.flags & ts.SymbolFlags.Value)) {
+      if (overlay) { lines.push(`export type ${name}`); continue; }
       const tp = sym.declarations?.[0]?.typeParameters ?? [];
       // a generic type's bounds name the library's own types, which the draft cannot see: declare it only if `.rx` names it
       lines.push(tp.length ? `// TODO ${name}: a generic type; declare it if your .rx names it (types are text to the checker)` : `export type ${name} = import(${JSON.stringify(spec)}).${name}`);
@@ -177,12 +290,18 @@ function declare(ts, spec, from, options = {}) {
     const memberLines = () => { for (const [m, mt] of members) lines.push(componentOf(`${name}.${m}`, mt)); };
     if (!sigs.length) {
       if (members.length) { memberLines(); continue; }
+      if (overlay) { lines.push(`export const ${name}`); continue; }
       lines.push(`export const ${name}: typeof import(${JSON.stringify(spec)}).${name}`); continue;   // MO-8g: a value
     }
     if (/^[A-Z]/.test(name) && isComponent(ts, checker, t)) {
       if (/Provider$/.test(name)) lines.push(`// TODO ${name}: does it provide a context to its children? add provides(<context>) (MO-12c)`);
       lines.push(componentOf(name, t));
       if (members.length) { lines.push(`// TODO ${name}: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)`); memberLines(); }
+      continue;
+    }
+    const signature = overlay ? overlayOf(ts, checker, sigs, imp) : undefined;
+    if (signature === null) {
+      lines.push(`// TODO ${name}: these overloads need different reactive calling conventions. Give each convention a named JS wrapper.`);
       continue;
     }
     const sig = [...sigs].sort((a, b) => a.getParameters().length - b.getParameters().length)[0];   // the shortest overload: the common form
@@ -193,6 +312,7 @@ function declare(ts, spec, from, options = {}) {
     const generic = !!sig.getTypeParameters()?.length;   // MO-8d: what ranges over type parameters is loosened (TY-6 checks the rest)
     const ps = params.map(p => isRest(p) ? `...${p.name}: any[]` : paramText(ts, checker, p, imp, generic));   // MO-8h: a rest parameter (`pipe(...items)`)
     const todos = [];
+    if (!overlay && sigs.length > 1) todos.push("this draft shows the shortest overload. Use --overlay to check all calling conventions");
     // MO-10g: a function type is pure unless marked `handler`; one named like an event is likely called later — a
     // suggestion for a person, not a row (the name is a convention, not a fact)
     const events = [...ps.join("; ").matchAll(/(?:^|[\s{;,(])(on[A-Z][\w$]*)\??\s*:\s*\(/g)].map(m => m[1]);
@@ -213,10 +333,11 @@ function declare(ts, spec, from, options = {}) {
       if (mutable.length) todos.push(`does it change ${mutable.map(p => `\`${p.name}\``).join(" or ")} in place? mark that parameter \`draft ${mutable[0].name}\`, and a store's draft is given to it as it is (MO-10i)`);
     }
     for (const t of todos) lines.push(`// TODO ${name}: ${t}`);   // on lines of their own: a declaration's line is read to its end
-    lines.push(`export fn ${name}(${ps.join(", ")}): ${ret}${primitive && !/\bref\b/.test(ps.join(" ") + ret) && !factory ? " instantiates" : ""}`);
+    const body = overlay ? signature : `(${ps.join(", ")}): ${ret}`;
+    lines.push(`export fn ${name}${body}${primitive && !/\bref\b/.test(body) && !factory ? " instantiates" : ""}`);
   }
   if (contexts.length) out.push(`// TODO: the module's contexts (${contexts.join(", ")}): name each with \`export context <name>\` and add uses(<name>) to the hooks that read it (MO-12)`);
   return [...out, ...lines].join("\n") + "\n";
 }
 
-module.exports = { declare };
+module.exports = { declare, isDisposer };

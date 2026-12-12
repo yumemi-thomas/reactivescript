@@ -197,6 +197,18 @@ does for `.tsrx`. Nothing here is a second type system.
   (`tooling/rx-language-server/src/boundary.js`). Nothing is emitted and
   nothing runs.
 
+- **TY-6f (Overlays, MO-8m).** TypeScript selects the overload and infers
+  the type arguments at each call. For every call signature of the real export,
+  the boundary check compares the explicit parameter positions in the direction
+  the arguments travel, including accessor and signal conversions. An inline
+  options record projects the named fields. TypeScript checks the complete
+  record at each call. The real result must satisfy the declared result.
+  Keep a promise or disposer result visible to the effect checker. Missing
+  original types, incompatible positions and result mismatches are
+  `DECLARATION_MISMATCH` on the row. Static verification runs this check
+  without executing the library. Runtime evidence for a file containing an
+  overlay also depends on the fingerprint of its resolved type declarations.
+
 ## TY-7 — Strict declarations (proposed 2026-11-20)
 
 - **TY-7a.** With `--rx-strict` (or `"reactivescript": { "strict": true }`
