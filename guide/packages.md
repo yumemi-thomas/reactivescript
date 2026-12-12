@@ -55,6 +55,24 @@ shows both entries. Keep local ReactiveScript modules under `src/`. Declare exte
 imports in `dependencies` or `peerDependencies`. A component library should list
 `@solidjs/web` as a peer so its components share the app's renderer.
 
+### Local JavaScript adapters
+
+Keep platform access in a small module under `src/`. For example, a
+primitive can import `{ listen }` from `"./host/events.js"`. Put the
+behavioral declaration in `host/events.d.rx` and its TypeScript interface
+in `host/events.d.ts`. This lets the checker distinguish an operation
+that registers a listener from one that reads a value.
+
+Use explicit `.js` or `.mjs` extensions for relative imports. The builder
+copies reachable adapters and their statically named dependencies to
+both runtime directories and includes local TypeScript declarations in
+`dist/`. A type-only import needs no runtime file. Keep the files inside
+`src/` without symlinks. Declare dependencies of the adapters in the
+manifest too. The builder does not execute adapters or discover filenames
+computed at run time.
+
+### Run the build
+
 Run the following commands from the package directory with Node.js, TypeScript,
 and the Solid peers available in the workspace.
 

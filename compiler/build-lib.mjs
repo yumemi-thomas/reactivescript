@@ -47,12 +47,49 @@ function entries(pkg) {
   return result;
 }
 
+function checkDependency(pkg, file, spec) {
+  const name = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
+  if (!Object.hasOwn(pkg.dependencies ?? {}, name) && !Object.hasOwn(pkg.peerDependencies ?? {}, name)) {
+    throw Error(file + " imports " + spec + " outside the declared package dependencies");
+  }
+}
+
+function local(file) {
+  const rel = path.relative(src, file);
+  if (!rel || rel.startsWith(".." + path.sep) || rel === ".." || path.isAbsolute(rel) ||
+      rel.split(path.sep).includes("node_modules") || realpathSync(file) !== file) {
+    throw Error("library helper must be a file under src: " + file);
+  }
+  return rel;
+}
+
+// JS adapters keep their original specifiers on both targets. Follow their
+// static module graph, without importing or executing user code at build time.
+function copyHelpers(ts, pkg, modules, write) {
+  const visited = new Set();
+  function visit(file, spec) {
+    if (!spec.startsWith(".")) return checkDependency(pkg, file, spec);
+    if (!/\.m?js$/.test(spec)) throw Error(file + " needs a .js or .mjs extension for " + spec);
+    const dep = path.resolve(path.dirname(file), spec);
+    if (visited.has(dep)) return;
+    visited.add(dep);
+    const rel = local(dep);
+    const text = readFileSync(dep, "utf8");
+    for (const folder of ["browser", "server"]) write(path.join(dist, folder, rel), text);
+    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) visit(dep, fileName);
+  }
+  for (const [file, data] of modules) {
+    for (const spec of data.helpers) visit(file, spec);
+  }
+}
+
 // Emit declarations from the same TSX the editor checks. Nothing is written until
 // both compilation targets and the entire public type graph have passed.
-function declarations(modules, prelude, write) {
+function declarations(pkg, modules, prelude, write) {
   let ts;
   try { ts = requireHere("typescript"); }
   catch { throw Error("install TypeScript in the library workspace to emit declarations"); }
+  copyHelpers(ts, pkg, modules, write);
   const helpers = slash(path.join(src, "__rx_prelude.d.ts"));
   const files = new Map([[helpers, prelude]]);
   for (const [file, data] of modules) files.set(file + ".tsx", data.projection);
@@ -67,6 +104,14 @@ function declarations(modules, prelude, write) {
   host.readFile = p => files.get(slash(p)) ?? readFile(p);
   host.fileExists = p => files.has(slash(p)) || fileExists(p);
   const program = ts.createProgram([...files.keys()], opts, host);
+  // TypeScript reads, but never emits, hand-written declarations. Preserve
+  // their transitive imports, including type-only edges without a JS file.
+  for (const source of program.getSourceFiles()) {
+    const file = path.resolve(source.fileName);
+    if (source.isDeclarationFile && file.startsWith(src + path.sep) && source.fileName !== helpers) {
+      write(path.join(dist, local(file)), source.text);
+    }
+  }
   const diagnostics = ts.getPreEmitDiagnostics(program);
   const result = program.emit(undefined, (file, text) => {
     const out = file.replace(/\.rx\.d\.ts$/, ".d.ts");
@@ -85,6 +130,7 @@ function build() {
   const graph = new Map(), outputs = new Map();
   const write = (file, text) => {
     if (!path.resolve(file).startsWith(dist + path.sep)) throw Error("outside library output " + file);
+    if (outputs.has(file) && outputs.get(file) !== text) throw Error("conflicting library output " + file);
     outputs.set(file, text);
   };
   let prelude;
@@ -99,11 +145,7 @@ function build() {
           if (data.projection.includes("export default __main")) throw Error("use named library exports in " + file);
           graph.set(file, data);
           for (const spec of data.imports) {
-            if (spec.startsWith(".") && spec.endsWith(".rx")) continue;
-            const name = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
-            if (!pkg.dependencies?.[name] && !pkg.peerDependencies?.[name]) {
-              throw Error(file + " imports " + spec + " outside the declared package dependencies");
-            }
+            if (!spec.startsWith(".")) checkDependency(pkg, file, spec);
           }
         }
       }
@@ -126,7 +168,7 @@ function build() {
   for (const [file, data] of graph) {
     write(path.join(dist, path.relative(src, file).replace(/\.rx$/, ".d.rx")), data.signature);
   }
-  declarations(graph, prelude, write);
+  declarations(pkg, graph, prelude, write);
   for (const [file, text] of outputs) {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);

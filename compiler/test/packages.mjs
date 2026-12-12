@@ -44,6 +44,19 @@ try {
     "",
   ].join("\n"));
   writeFileSync(barrel, read(barrel) + '\nexport { apply, later } from "./core"\n');
+  // A native package can bind host facilities through small JS adapters.
+  // Exercise both the executable graph and the public type-only graph.
+  const query = path.join(ws, "query/src/index.rx");
+  const helpers = path.join(ws, "query/src/host");
+  mkdirSync(helpers);
+  writeFileSync(query, 'import { upper } from "./host/text.js"\n' +
+    read(query).replace("term.toUpperCase()", "upper(term)"));
+  writeFileSync(path.join(helpers, "text.js"), 'export { upper } from "./convert.js";');
+  writeFileSync(path.join(helpers, "convert.js"), 'export const upper = s => s.toUpperCase();');
+  writeFileSync(path.join(helpers, "text.d.rx"), 'export pure fn upper(input: string): string');
+  writeFileSync(path.join(helpers, "text.d.ts"), 'import type { Text } from "./types.js"; export function upper(s: Text): Text;');
+  writeFileSync(path.join(helpers, "types.d.ts"), 'export type Text = string;');
+  writeFileSync(path.join(helpers, "private.js"), 'throw Error("not part of the package");');
   const archives = [];
   for (const name of ["forms", "ui", "query"]) {
     const dir = path.join(ws, name);
@@ -52,6 +65,14 @@ try {
     else run(rxc, ["build", "--lib"], dir);
     const [pack] = JSON.parse(run("npm", ["pack", "--offline", "--ignore-scripts", "--json"], dir));
     assert(!pack.files.some(f => f.path.startsWith("src/")));
+    if (name === "query") {
+      const files = pack.files.filter(f => f.path.includes("/host/")).map(f => f.path).sort();
+      assert.deepEqual(files, [
+        "dist/browser/host/convert.js", "dist/browser/host/text.js",
+        "dist/host/text.d.ts", "dist/host/types.d.ts",
+        "dist/server/host/convert.js", "dist/server/host/text.js",
+      ]);
+    }
     for (const file of ["index.d.rx", "index.d.ts", "browser/index.js", "server/index.js"]) {
       assert(pack.files.some(f => f.path === "dist/" + file), file);
       assert(!read(path.join(dir, "dist", file)).includes(tmp));
@@ -76,6 +97,18 @@ try {
   invalidBuild('export source count: number := "bad"', /TS2345|TS2322/);
   invalidBuild('export { Dialog } from "@acme/ui"', /outside the declared package dependencies/);
   assert.equal(read(path.join(invalid, "dist/index.d.rx")), read(path.join(ws, "forms/dist/index.d.rx")));
+  const adapters = 'import pure { read } from "./adapter.js"\nexport fn query() => read()';
+  const adapter = path.join(invalid, "src/adapter.js");
+  writeFileSync(adapter, 'export { read } from "missing-package";');
+  invalidBuild(adapters, /missing-package outside the declared package dependencies/);
+  writeFileSync(path.join(invalid, "private.js"), "export function read() {}");
+  writeFileSync(adapter, 'export { read } from "../private.js";');
+  invalidBuild(adapters, /library helper must be a file under src/);
+  rmSync(adapter);
+  symlinkSync(path.join(invalid, "private.js"), adapter);
+  invalidBuild(adapters, /library helper must be a file under src/);
+  assert(!existsSync(path.join(invalid, "dist/browser/adapter.js")));
+  console.log("✓ package adapters are confined to src and declared dependencies");
   compile(workspace);
   assert.deepEqual(checkModules(loadModules(workspace, readDisk)).diags, []);
   console.log("✓ built and packed three linked packages");

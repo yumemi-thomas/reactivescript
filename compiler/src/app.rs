@@ -109,7 +109,11 @@ pub fn app_whole(entry: &str, target: Target, module_name: &str, spa: bool, libr
                         crate::ast::Decl::Import { from, .. } => Some(from),
                         _ => None,
                     }).collect();
-                    interfaces.insert(p.rx, json!({ "signature": signature, "projection": p.code, "imports": imports, "exports": sig.exports.len() }));
+                    let runtime_imports: Vec<_> = program.decls.iter().filter_map(|d| match d {
+                        crate::ast::Decl::Import { from, type_only: false, resolved: None, .. } if from.starts_with('.') => Some(from),
+                        _ => None,
+                    }).collect();
+                    interfaces.insert(p.rx, json!({ "signature": signature, "projection": p.code, "imports": imports, "helpers": runtime_imports, "exports": sig.exports.len() }));
                 }
                 result["interfaces"] = json!(interfaces);
                 result["prelude"] = json!(crate::project::PRELUDE);
