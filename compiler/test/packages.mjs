@@ -54,10 +54,14 @@ try {
     "  { attach }",
     "}",
     "component Apply(p: { ref?: (el: Element) => void }) { <i ref={p.ref} /> }",
+    "component Delegated(p: { state: { attach: (el: Element) => void } }) {",
+    "  { state } = p",
+    "  action delegate(el: Element) { state.attach(el) }",
+    "  <i ref={delegate} /><i ref={el => { state.attach(el) }} />",
+    "}",
     "export component Forwarded() {",
     "  state = refState()",
-    "  action delegate(el: Element) { state.attach(el) }",
-    "  <Apply ref={state.attach} /><Apply ref={delegate} /><Apply />",
+    "  <Apply ref={state.attach} /><Delegated state={state} /><Apply />",
     "}",
     "export component Slot<T>(p: { value: T; children: (value: T) => View }) { <span>{p.children(p.value)}</span> }",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
@@ -177,17 +181,18 @@ try {
     for (const root of document.querySelectorAll("main")) {
       const rt = createApp({root});
       rt.mount(main(rt), root.hasChildNodes());
-    }`, resolveDir: fresh }, bundle: true, write: false, platform: "browser", conditions: ["browser"] }).outputFiles[0].text;
+    }`, resolveDir: fresh }, bundle: true, write: false, platform: "browser", conditions: ["browser", "development"] }).outputFiles[0].text;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => { if (m.text().includes("STRICT_READ_UNTRACKED")) errors.push(m.text()); });
     await page.setContent(generateHydrationScript() + "<main>" + html + "</main><main></main>");
     await page.addScriptTag({ content: client });
     assert.deepEqual(errors, []);
-    assert.deepEqual(await page.locator("main > i").evaluateAll(ns => ns.map(n => n.getAttribute("data-received"))), ["I", "I", null, "I", "I", null]);
+    assert.deepEqual(await page.locator("main > i").evaluateAll(ns => ns.map(n => n.getAttribute("data-received"))), ["I", "I", "I", null, "I", "I", "I", null]);
     const buttons = page.locator("button");
     assert.deepEqual(await buttons.allTextContents(), ["TEA 0/0", "TEA 0/0"]);
     await buttons.first().click();

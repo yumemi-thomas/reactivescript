@@ -97,6 +97,7 @@ type Env = usize;
 #[derive(Clone, Default)]
 struct Ctx {
     imp: bool,
+    untracked: bool,
     gen: bool,
     is_async: bool,
     tail: bool,
@@ -1605,6 +1606,16 @@ impl<'p> Gen<'p> {
     /// be kept: what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to
     /// the library, or consumed by an operator that makes a primitive of it (`raw`).
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
+        // SC-2: snapshot the getter as well as the object. A method needs
+        // its receiver, so keep the complete call inside the same scope.
+        // Never lift a yield/await into the synchronous closure.
+        if ctx.imp && !ctx.untracked && (matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::Use(_))
+            || matches!(&e.k, ExprKind::Call { f, .. } if matches!(f.k, ExprKind::Member { .. } | ExprKind::Index { .. })))
+            && !has_await_json(&e.to_json())
+        {
+            let read = self.expr(e, env, &Ctx { untracked: true, ..ctx.clone() })?;
+            return Ok(rtc("untrack", vec![thunk(read)]));
+        }
         let x = self.expr0(e, env, ctx)?;
         if !self.raw.contains(&(e as *const Expr)) && self.draft_chain(e, env) {
             // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be
@@ -1784,7 +1795,7 @@ impl<'p> Gen<'p> {
                     self.raw.insert(&**o as *const Expr);
                     E::Member(Box::new(self.expr(o, env, &sub)?), p.clone(), true)
                 } else {
-                    self.expr(f, env, &sub)?
+                    self.expr(f, env, &Ctx { untracked: true, ..sub.clone() })?
                 };
                 let mut xs = vec![];
                 for a in args {
@@ -2154,7 +2165,7 @@ impl<'p> Gen<'p> {
         Ok(Child::Expr(call(f, vec![])))
     }
     fn attr(&mut self, name: &str, e: &Expr, env: Env) -> R<(String, AttrValue)> {
-        let x = self.expr(e, env, &Ctx { imp: is_handler(name), ..Ctx::default() })?;
+        let x = self.expr(e, env, &Ctx { imp: is_handler(name), untracked: name == "ref", ..Ctx::default() })?;
         // RX refs are callbacks. A bare optional member is dropped by
         // Solid's component-ref transform. Pass a value it can call, never
         // a potential assignment target on the caller's object.

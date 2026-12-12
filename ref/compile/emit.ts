@@ -24,7 +24,7 @@ class Env {
   /** The declaring frame of `n` (for companion `pre` memos). */
   frame(n: string): Env | undefined { return this.vars.has(n) ? this : this.parent?.frame(n); }
 }
-type Ctx = { imp: boolean; gen?: boolean; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean };
+type Ctx = { imp: boolean; untracked?: boolean; gen?: boolean; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean };
 
 const BUILTINS = new Set(["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf"]);
 const isHandler = (a: string) => /^on[A-Z:]/.test(a) || a === "ref";   // `ref`: called once with the element
@@ -542,6 +542,12 @@ class Gen {
    *  what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to the library,
    *  or consumed by an operator that makes a primitive of it (`raw`). */
   expr(e: Expr, env: Env, ctx: Ctx): string {
+    // SC-2: an imperative read includes the getter. Keep methods attached
+    // to their receiver and never lift a yield/await into a sync closure.
+    if (ctx.imp && !ctx.untracked && (e.k === "member" || e.k === "index" || e.k === "use" ||
+      e.k === "call" && (e.f.k === "member" || e.f.k === "index")) && !this.hasAwait(e)) {
+      return `__rt.untrack(() => ${this.expr(e, env, { ...ctx, untracked: true })})`;
+    }
     const x = this.expr0(e, env, ctx);
     if (this.raw.has(e) || !this.draftChain(e, env)) return x;
     // a JS fn called with a read of a draft is lent a copy (in a development build one that refuses to be changed: a
@@ -603,7 +609,7 @@ class Gen {
         if (e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.jsFn) e.args.forEach((a, i) => { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, (e.f as { name: string }).name); }); }
         this.raw.add(e.f);
         if (e.f.k === "member") return `${rawGo(e.f.o)}?.${e.f.p}(${e.args.map(go).join(", ")})`;
-        return `${go(e.f)}(${e.args.map(go).join(", ")})`;
+        return `${this.expr(e.f, env, { ...sub, untracked: true })}(${e.args.map(go).join(", ")})`;
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
       case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
@@ -714,7 +720,7 @@ class Gen {
   private region(decls: Decl[], view: Markup[], env: Env, ind: number): string { return `{(${this.regionFn(decls, view, env, ind)})()}`; }
   private attr(name: string, e: Expr, env: Env): string {
     if (name === "...") return `{...${this.expr(e, env, { imp: false })}}`;
-    let value = this.expr(e, env, { imp: isHandler(name) });
+    let value = this.expr(e, env, { imp: isHandler(name), untracked: name === "ref" });
     // Component refs must be values, even for optional member accesses.
     if (name === "ref" && e.k !== "fn") value = `__rt.untrack(() => ${value})`;
     return `${name}={${value}}`;
