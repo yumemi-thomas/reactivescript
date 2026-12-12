@@ -3,6 +3,7 @@
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import * as V from "./value.ts";
+import { factoryFields } from "./ast.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModuleSet } from "./modules.ts";
@@ -507,9 +508,9 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 // ---------------------------------------------------------------- the checker
 /** MO-3: what an importer sees of each export — rows, parameters, and for a component its summary. Never its body. */
 export type ExportSig =
-  | { kind: "source"; question: boolean; rows: string[]; fails: string[] }
+  | { kind: "source"; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean }
-  | { kind: "fn"; borrows?: string[][]; value?: V.Value; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
+  | { kind: "fn"; tparams?: string; borrows?: string[][]; value?: V.Value; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
   | { kind: "action" }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
@@ -593,6 +594,33 @@ class Checker {
     const root = new Env(null, this.region(null, "program")); this.rootEnv = root;
     if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
     this.block(p.decls, p.view, root, { scope: "reactive" });
+    // RG-6d: reading a getter observes only its own rows. Keep prop
+    // dependencies and other rows on the call until they can be discharged.
+    for (const f of this.valueFns) {
+      const fields = f.instantiating && f.fnTail && factoryFields(f.fnTail);
+      if (!fields || !f.fnEnv) continue;
+      const inner = f.fnEnv;
+      const rows = new Set<string>();
+      const failures = noFails();
+      for (const [key, expr] of fields) {
+        const reads = this.rowsThunk(expr, inner)();
+        const fails = this.failsOf(expr, inner, false, new Map());
+        for (const row of reads) if (row !== "pending") rows.add(row);
+        failures.props.push(...fails.props);
+        f.value = V.join(f.value ?? {}, V.field(key, {
+          ...(reads.has("pending") && { pending: true }),
+          ...(fails.cls.size && { fails: [...fails.cls] }),
+        }));
+      }
+      f.rows = () => rows;
+      f.failsT = () => failures;
+    }
+    // RG-6d: taking a snapshot of a factory keeps its live object. Resolve
+    // after function bodies are bound, before checking calls and writes.
+    for (const [sym, init, env] of this.seeds) {
+      const v = this.value(init, env);
+      if (V.hasOwned(v)) sym.value = v;
+    }
     this.rendersSinks();                                                                   // MO-11l: every call's arguments are known now
     // MO-11o: a prop taken (by syntax) for one its component gives on to a prop that renders it, which the walk did not find
     for (const f of this.forwardedDecl.values()) if (!this.forwards.some(o => o.comp === f.comp && o.field === f.field)) { this.line = f.line; this.err("RENDERS_ESCAPES", "MO-11o", `component ${f.name} was read as rendering what its prop ${f.field} carries (\`props.${f.field}\` given to a prop that renders it), but where it does is not one the checker can see: give it on as \`props.${f.field}\`, at the top of the component's own view`); }
@@ -842,7 +870,7 @@ class Checker {
       if (d.k === "source") sym.question = !!d.question;
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
       if (d.k === "action") { sym.io = true; sym.arity = d.params.length; }                 // R-io-2: an action is io; AC-1f: its parameters
-      if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; }
+      if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
       if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
       if (d.k === "eq") sym.eqDecl = d;
       if (d.k === "eq") { sym.mapsRecords = !d.key && mapsIntoRecords(d.e); if (d.e.k === "id") { const t = env.lookup(d.e.name); if (t?.io) sym.io = true; } this.foreignPart(sym, d.e, env); if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.carrier) { const by = env.lookup(d.e.f.name)!; sym.carried = { args: d.e.args, env, ...(by.under ? { under: by.under } : {}) }; } sym.carriedExpr = { e: d.e, env }; sym.val = { e: d.e, env }; }   // MO-11o; MO-10k
@@ -903,7 +931,7 @@ class Checker {
       const failsOf = (f: string[]) => () => ({ cls: new Set(f), props: [] as PropRef[] });
       let sym: Sym;
       switch (x.kind) {
-        case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
+        case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
@@ -1086,13 +1114,13 @@ class Checker {
       if (d.k === "typedecl") { exports.set(d.name, { kind: "type" }); continue; }
       const s = env.vars.get(d.name); if (!s) continue;
       switch (s.kind) {
-        case "source": exports.set(d.name, { kind: "source", question: !!s.question, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls) }); break;
+        case "source": exports.set(d.name, { kind: "source", value: s.value ?? {}, question: !!s.question, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls) }); break;
         case "eq": {
           const value = s.val ? this.value(s.val.e, s.val.env) : {};
           exports.set(d.name, { kind: "eq", rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, value });
           break;
         }
-        case "fn": exports.set(d.name, { kind: "fn", borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv) : {} }); break;
+        case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv) : {}) }); break;
         case "action": exports.set(d.name, { kind: "action" }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
@@ -1165,6 +1193,7 @@ class Checker {
       case "typedecl": return;
       case "error": if (d.msg) { const inner = new Env(env, env.region); for (const p of d.params) inner.vars.set(p, { kind: "value", name: p, region: env.region, line: d.line }); this.expr(d.msg, inner, { scope: "reactive", inFn: true }); } return;
       case "source": {
+        this.seeds.push([env.vars.get(d.name)!, d.init, env]);
         this.sink(d.init, env, `written to ${d.name}`);
         if (d.exported) this.sinks.push({ names: [d.name], env, line: this.line, why: "exported, for importers to render elsewhere" });
         if (d.question) { this.comp("question", env, { name: d.name }, () => this.expr(d.init, env, reactive)); this.rowCheck(d.name, d.type, env); return; }
@@ -2021,6 +2050,16 @@ class Checker {
     let root: string; let path: (string | undefined)[];
     if (e.k === "id") { root = e.name; path = []; } else { const fp = fieldPath(e); if (!fp) return; root = fp.root; path = fp.path; }
     const t = env.lookup(root); if (!t) return;
+    if (t.kind === "eq" || t.kind === "source" || t.kind === "value") {
+      const line = this.line;
+      this.later.push(() => {
+        const v = this.value(e, env);
+        const field = v.owned && v.fields?.find(([, read]) => read.pending || read.fails?.length);
+        if (!field) return;
+        this.line = line;
+        this.err("RESULT_AS_VALUE", "RG-6d", `${show(e)} has a field that can hold or fail: read ${show(e)}.${field[0]} under its boundary and pass the field instead`);
+      });
+    }
     const under = (key: string) => { const segs = key.split("."); return segs.length > path.length && path.every((b, i) => b === undefined || b === segs[i]); };
     const h = t.held?.find(h => under(h[0]));
     if (h) {
@@ -2102,6 +2141,7 @@ class Checker {
   // A reactive call through a component input requires a pure value at every application.
   // Resolve after the walk so declaration order and forwarding through wrappers do not matter.
   private arrowEnvs = new WeakMap<Expr, Env>();
+  private seeds: [Sym, Expr, Env][] = [];
   private valueFns: Sym[] = [];
   private calls = new Map<Region, string[][]>();
   private needed: { site: Region; path: string[]; line: number }[] = [];
@@ -2208,7 +2248,7 @@ class Checker {
         let v: V.Value = s.value ?? {};
         if (s.val && (s.kind === "eq" || s.kind === "value")) v = this.value(s.val.e, s.val.env, busy, arrows);
         if (s.kind === "fn" || s.kind === "import" || s.kind === "server") {
-          let result = s.fnTail && s.fnEnv ? this.value(s.fnTail, s.fnEnv, busy) : v;
+          let result = s.fnTail && s.fnEnv ? V.join(v, this.value(s.fnTail, s.fnEnv, busy)) : v;
           for (const [path, pending, fails] of s.held ?? []) result = V.join(result, V.at(path.split("."), {
             ...(pending && { pending: true }), ...(fails.length && { fails }),
           }));
@@ -2575,6 +2615,7 @@ class Checker {
       }
       if (x.k === "id") {
         const s = env.lookup(x.name); if (!s) return;
+        if (!res && s.kind === "source" && s.value?.owned) out.push(s);
         const caps = res ? s.retCaptures ?? s.captures : s.captures; if (caps) out.push(...caps);
         if (s.kind === "props") out.push({ kind: "props", name: s.name, region: s.region, line: s.line, propOf: { comp: s.region, field: "*" } });
         if (s.kind === "eq" && s.expr && s.env && !seen.has(s)) { seen.add(s); out.push(...this.stored(s.expr, s.env, seen, res)); }
@@ -2618,6 +2659,8 @@ class Checker {
     walk(e, result); return out;
   }
   private escape(s: Extract<Stmt, { k: "write" | "optimistic" }>, target: Sym | undefined, env: Env) {
+    if (target?.kind === "source" && !target.imported && s.target.path.length && target.value?.owned)
+      this.err("WRITE_TO_NON_SOURCE", "RG-6d", `${target.name} holds a read-only instance: call its action to change a field`);
     const value = s.e.k === "fn" && !s.e.stmts ? s.e.body : s.e;                          // W-6: `x := f` applies f; f's result is what is stored
     const captured = this.stored(value, env); if (!captured.length) return;
     let tDepth: number; let prov: string | null = null;

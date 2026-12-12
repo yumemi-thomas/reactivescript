@@ -5,7 +5,7 @@
 //   which checks `v` against the target; an equation's `await` is `__.await(e)`, its answer's type, and an equation is `__.eq(e)`, never a promise (R-1); a view is JSX over
 //   Solid's JSX types, so a component's props and what a reader may insert are checked where they are written.
 // The projection is for checking only: it is never run, and its order is the dependency order (E-7).
-import type { Decl, Expr, Markup, Program, Stmt, Target } from "../src/ast.ts";
+import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import type { ModuleSet } from "../src/modules.ts";
 import { splitTop, shapeHasRef, type JsDecl, type Shape } from "../src/parse.ts";
@@ -43,6 +43,7 @@ export declare function set<T>(target: T): (v: T | ((p: T) => T)) => void;
 export type Widen<T> = 0 extends (1 & T) ? any : [T] extends [null | undefined] ? any : [T] extends [never[]] ? any[] : [T] extends [string] ? string : [T] extends [number] ? number : [T] extends [boolean] ? boolean : T;
 export declare function src<T>(v: T): Widen<T>;
 export declare function typed<T>(v: T): T;
+export declare function instance<T>(v: T): Readonly<T>;
 /** MO-10h: a signal parameter: the compiler makes a Solid signal of the value passed, Solid's own type. */
 export declare function signal<T>(v: T): import("solid-js").Signal<T>;
 type ElemOf<X> = 0 extends (1 & X) ? any : X extends Iterable<infer U> ? U : X extends ArrayLike<infer U> ? U : any;
@@ -195,8 +196,12 @@ class Proj {
     for (const d of ds) {
       if (d.k === "fn") {
         const ps = d.params.map(p => `${p.name}${ann(p.type)}`).join(", ");
-        if (!d.decls.length) { this.w.emit(`${ind}${ex(d)}function ${d.name}(${ps})${ann(d.ret)} { return ${this.expr(d.tail, false)}; }`, d.line); continue; }
-        this.w.emit(`${ind}${ex(d)}function ${d.name}(${ps})${ann(d.ret)} {`, d.line); this.decls(d.decls, ind + "  "); this.w.emit(`${ind}  return ${this.expr(d.tail, false)};\n${ind}}`, d.line);
+        const result = () => {
+          const tail = this.expr(d.tail, false);
+          return (d.decls.length || d.params.some(p => p.ref)) && factoryFields(d.tail) ? `__.instance(${tail})` : tail;
+        };
+        if (!d.decls.length) { this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${ps})${ann(d.ret)} { return ${result()}; }`, d.line); continue; }
+        this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${ps})${ann(d.ret)} {`, d.line); this.decls(d.decls, ind + "  "); this.w.emit(`${ind}  return ${result()};\n${ind}}`, d.line);
       }
       if (d.k === "component") {
         this.w.emit(`${ind}${ex(d)}function ${d.name}(${d.props}${d.propsType ? `: ${d.propsType.replace(/(:\s*)((?:pending\s+|fails\([^)]*\)\s*)+)/g, "$1")}` : ": any"}) {`, d.line);   // MO-10f: a field's row words are .rx's, not TypeScript's

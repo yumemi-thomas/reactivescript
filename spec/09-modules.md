@@ -389,7 +389,14 @@ export component Save(props: { v: unrendered action go catches(nothing) })
     `*` for an unknown key. `effect` is `action` or `io`. `instantiates`,
     `owned`, `renders` and `pending` are flags. `fails` and `rejects` list
     classes. `result` contains the value signature after a call. On a named
-    fn line the suffix already describes its result. `args` lists parameter
+    fn line the suffix already describes its result. An instantiating
+    function returning a fixed record marks the record itself `owned`
+    (RG-6d). Each field carries its own read requirements. A source
+    initialized with a retained instance keeps those restrictions in
+    its `value(…)` suffix. Generic function signatures keep the parameter
+    list after the name, as in `export pure fn createSelection<T>(initial: T)
+    instantiates`. Type parameters have no runtime representation.
+    `args` lists parameter
     projections as `[depth,index,path]`, counting outward from the nearest
     callable, with zero-based indices and paths of field names. Lexical
     region identities stay local. Readers also accept older

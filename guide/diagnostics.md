@@ -159,6 +159,9 @@ export default component App() {
 
 ### WRITE_TO_NON_SOURCE
 
+A factory exposes read-only fields. Call `counter.increment()` in the handler.
+Taking a snapshot of the whole instance keeps the same accessors and permissions.
+
 Only sources are written (W-1). An equation is always equal to its right side, and props, parameters and contexts are
 read-only (O-4): the block that declares a source writes it, and others get an action that does.
 
@@ -1455,6 +1458,11 @@ export default component App() {
 ```
 
 ### RESULT_AS_VALUE
+
+For a factory with an async field, read that field under its loading and error boundaries.
+For example, pass `user={result.user}` to a card inside the boundaries. The reload button
+can use `onClick={result.reload}` outside them. Passing `result` as a whole hides which
+field the card reads.
 
 A JS result whose fields hold or fail (`useQuery(…): { data: pending fails(Error) T; isFetching: boolean }`, MO-10f) is
 read a field at a time: `todos.data` is checked where it is read, so every read of it has to be one the checker sees.

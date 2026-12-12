@@ -4,7 +4,7 @@
 // its rule names (ST-1, ST-4c, ST-6c, AC-3 …). Unsupported shapes throw `Unsupported`.
 import { classMap } from "../src/style.ts";
 import { inferredAction } from "../src/infer.ts";
-import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
+import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { createRenderer } from "@solidjs/universal";
 import { Show, For, Loading, Errored } from "solid-js";
 import { getObserver } from "@solidjs/signals";
@@ -439,6 +439,16 @@ export class Oracle {
       else s2.vars.set(p.name, { k: "const", value: arg ? untrack(() => this.ev(arg, scope)) : undefined });
     });
     this.declare(f.decls, s2);
+    const fields = factoryFields(f.tail);
+    if (fields) {
+      const record = {};
+      for (const [key, expr] of fields) {
+        const b = expr.k === "id" ? s2.lookup(expr.name) : undefined;
+        const get = b && (b.k === "memo" || b.k === "sig" || b.k === "store") ? b.get : createMemo(() => this.ev(expr, s2));
+        Object.defineProperty(record, key, { enumerable: true, get });
+      }
+      return () => record;
+    }
     const tb = f.tail.k === "id" ? s2.lookup(f.tail.name) : undefined;
     if (tb && (tb.k === "memo" || tb.k === "sig")) return tb.get;
     return createMemo(() => this.ev(f.tail, s2));

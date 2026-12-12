@@ -488,7 +488,7 @@ impl Proj<'_> {
             let sp = d.span();
             let mut at = sp.start as usize;
             match d {
-                Decl::Fn { name, params, decls, tail, line, ret, .. } => {
+                Decl::Fn { name, tparams, params, decls, tail, line, ret, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let ps = Code::join(
                         params
@@ -501,15 +501,17 @@ impl Proj<'_> {
                         ", ",
                     );
                     let r = self.ann(ret, sp, &mut at);
-                    let head = Code::of(ind).t(ex(d)).t("function ").c(nm).t("(").c(ps).t(")").c(r);
+                    let head = Code::of(ind).t(ex(d)).t("function ").c(nm).t(tparams.as_deref().unwrap_or("")).t("(").c(ps).t(")").c(r);
+                    let live = (!decls.is_empty() || params.iter().any(|p| p.r#ref)) && tail.factory_fields().is_some();
+                    let result = |t: Code| if live { Code::of("__.instance(").c(t).t(")") } else { t };
                     if decls.is_empty() {
-                        let t = self.expr(tail, false, None);
+                        let t = result(self.expr(tail, false, None));
                         self.w.emit(head.t(" { return ").c(t).t("; }"), *line);
                         continue;
                     }
                     self.w.emit(head.t(" {"), *line);
                     self.decls(decls, &format!("{ind}  "), false);
-                    let t = self.expr(tail, false, None);
+                    let t = result(self.expr(tail, false, None));
                     self.w.emit(Code::of(&format!("{ind}  return ")).c(t).t(&format!(";\n{ind}}}")), *line);
                 }
                 Decl::Component { name, props, decls, view, line, props_type, .. } => {

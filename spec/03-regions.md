@@ -165,6 +165,28 @@ A call to a function with a `ref` parameter or a node-declaring body (E-9).
   call site need not know which it is, only that the first re-evaluates and
   the second does not.
 
+- **RG-6d (Live record results).** When an instantiating function ends
+  in a record literal with distinct, explicit keys (including shorthand),
+  the instance exposes one stable object with enumerable, read-only fields.
+  A named source, equation or ref uses its own accessor. Each other field
+  is an equation of the instance. Reading a field observes that field's
+  dependencies. Keeping the object, including with `peek(instance)`, keeps
+  the live accessors. A snapshot of an individual field keeps its current
+  value under the ordinary snapshot rules. A spread, duplicate key or
+  `__proto__` key retains ordinary record semantics. Lifted calls and
+  non-record results keep their existing rules.
+  - The instance belongs to the calling region even when it exposes only
+    data. Neither the instance nor an action closing over it can be stored
+    beyond that region (O-3). An ordinary scalar read can travel independently.
+    A write through the instance is refused (W-1). Use an action declared
+    alongside the state. The caller's region disposes effects and runs
+    cleanups on exit. Each server request creates its own instances (SV-4).
+  - A field that can hold or fail carries those requirements where read.
+    A sibling action is available without reading the field. Such a result
+    cannot be handed off whole to a consumer that would hide the read
+    (`RESULT_AS_VALUE`). Pass the field under its boundary.
+  - See S-factory-1 through S-factory-4 and S-app-factories.
+
 ### RG-7 Context
 
 Three things, in three places (ruled 2026-10-23: a context is declared):

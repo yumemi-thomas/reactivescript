@@ -16,7 +16,7 @@ Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr      -- `:=` s
             | Name Type? ("key" Name)? "=" Expr                       -- an equation
             | "type" Name "=" …  |  "interface" Name { … }
             | "effect" "(" Expr,* ")" Block
-            | "fn" Name "(" Params ")" Type? ("=>" Expr | "{" Decl* Expr "}")
+            | "fn" Name TypeParameters? "(" Params ")" Type? ("=>" Expr | "{" Decl* Expr "}")
             | "action" Name "(" Params ")" Block
             | "component" Name "(" Name Type? ")" "{" Decl* Markup* "}"
             | "error" Name ("(" Params ")")? ("=>" Expr)?

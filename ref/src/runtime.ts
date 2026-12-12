@@ -2,7 +2,7 @@
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
 import { classMap } from "./style.ts";
 import { inferredAction } from "./infer.ts";
-import type { Decl, Expr, Markup, Program, Stmt } from "./ast.ts";
+import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
 import { RuleError, CheckError } from "./errors.ts";
@@ -231,6 +231,16 @@ export class Runtime {
       }
     });
     this.declare(f.decls, r);
+    const fields = factoryFields(f.tail);
+    if (fields) {
+      const record = {};
+      for (const [key, expr] of fields) {
+        const binding = expr.k === "id" ? r.lookup(expr.name) : undefined;
+        const node = binding instanceof Node ? binding : this.mkNode("eq", `${f.name}().${key}`, r, rt => rt.evalExpr(expr, r));
+        Object.defineProperty(record, key, { enumerable: true, get: () => this.readNode(node) });
+      }
+      return this.mkNode("eq", `${f.name}()`, r, () => record);
+    }
     const tb = f.tail.k === "id" ? r.lookup(f.tail.name) : undefined;
     if (tb instanceof Node) return tb;
     return this.mkNode("eq", `${f.name}()`, r, rt => rt.evalExpr(f.tail, r));

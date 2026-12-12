@@ -6,6 +6,7 @@ sequence of handler calls and landings.
 
 | file | what it exercises |
 | --- | --- |
+| `factories/` | a user directory with a counter, generic selection, pagination, a search form, an async resource and a dialog. S-app-factories drives the page through loading, selection, navigation and search |
 | `todo.rx` | sources and equations, functional writes (W-6), per-row components, filters, imperative `if`/`return` in an action |
 | `users.rx` | a derived source with a first paint (ST-5, R-7), optimistic rename over a structured value plus an optimistic UI flag, a held page change with `latest`, an `on(query)` boundary |
 | `cart.rx` | written cold by a fresh agent from the spec alone (the AI-readability test): an optimistic checkout with `affects` for the spinner, a coupon question shown ahead with `latest`, functional root writes over a structured question source |

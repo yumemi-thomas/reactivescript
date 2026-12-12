@@ -1502,6 +1502,7 @@ struct Provision<'a> {
     env: EId,
 }
 enum Later<'a> {
+    FactoryRead { e: &'a Expr, env: EId, line: i64 },
     Handler { e: &'a Expr, env: EId, attr: &'a str, line: i64 },
     Callee { f: &'a Expr, env: EId, ctx: Ctx, line: i64 },
     Content { ms: &'a [Markup], env: EId, anc: Vec<String> },
@@ -1719,6 +1720,7 @@ pub struct Checker<'a> {
     operations: HashMap<Consumer, IndexMap<String, Vec<PropUse>>>,
     prefixes: HashSet<*const Expr>,
     commands: HashSet<*const Expr>,
+    seeds: Vec<(SId, &'a Expr, EId)>,
     sinks: Vec<Sink<'a>>,
     /// MO-10f, MO-10i: expressions written where a result with held fields, or one with draft parts, may stand whole:
     /// the object of a field read, an alias's value, an operand of a comparison, a condition
@@ -1923,6 +1925,7 @@ impl<'a> Checker<'a> {
             operations: HashMap::new(),
             prefixes: HashSet::new(),
             commands: HashSet::new(),
+            seeds: vec![],
             sinks: vec![],
             whole_ok: HashSet::new(),
             callee_ids: HashSet::new(),
@@ -2073,6 +2076,33 @@ impl<'a> Checker<'a> {
             self.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`".into());
         }
         self.block(&p.decls, &p.view, root, Ctx::reactive());
+        // RG-6d: read the rows of a live record at each field, not at
+        // instantiation. Preserve any prop requirements on the call.
+        for id in 0..self.syms.len() {
+            let Some((tail, env)) = self.syms[id].fn_tail else { continue };
+            if !self.syms[id].instantiating { continue; }
+            let Some(fields) = tail.factory_fields() else { continue };
+            let mut rows = IndexSet::new();
+            let mut failures = Fails::default();
+            let mut value = Value { owned: true, ..Value::default() };
+            for (key, expr) in fields {
+                let mut reads = self.rows_of(expr, env);
+                let pending = reads.shift_remove("pending");
+                rows.extend(reads);
+                let fails = self.fails_of(expr, env, false, &HashMap::new());
+                failures.props.extend(fails.props);
+                value.add(key.to_string(), Value { pending, fails: fails.cls.into_iter().collect(), ..Value::default() });
+            }
+            let sym = &mut self.syms[id];
+            sym.value = Some(Box::new(value));
+            sym.rows = Some(RowsT::Fixed(rows));
+            sym.fails_t = Some(FailsT::Expr { e: tail, env, cache: Some(failures), busy: false });
+        }
+        // RG-6d: a snapshot of a live instance retains the owner's restrictions.
+        for (sym, init, env) in std::mem::take(&mut self.seeds) {
+            let value = self.value(init, env);
+            if value.has_owned() { self.syms[sym].value = Some(Box::new(value)); }
+        }
         self.renders_sinks(); // MO-11l: every call's arguments are known now
         // MO-11o: a prop taken (by syntax) for one its component gives on to a prop that renders it, which the walk did not find
         for (comp, field, name, line) in std::mem::take(&mut self.forwarded_decl) {
@@ -2113,6 +2143,16 @@ impl<'a> Checker<'a> {
     }
     fn run_later(&mut self, job: Later<'a>) {
         match job {
+            Later::FactoryRead { e, env, line } => {
+                let v = self.value(e, env);
+                if v.owned {
+                    if let Some((field, _)) = v.fields.iter().find(|(_, read)| read.pending || !read.fails.is_empty()) {
+                        self.line = line;
+                        let name = show(e);
+                        self.err("RESULT_AS_VALUE", "RG-6d", format!("{name} has a field that can hold or fail: read {name}.{field} under its boundary and pass the field instead"));
+                    }
+                }
+            }
             Later::Handler { e, env, attr, line } => { self.line = line; self.handler_called(e, env, attr); }
             Later::Callee { f, env, ctx, line } => { self.line = line; self.check_callee(f, env, ctx); }
             Later::Content { ms, env, anc } => self.content_check(ms, env, &anc),
@@ -2257,9 +2297,12 @@ impl<'a> Checker<'a> {
                     sym.io = true; // R-io-2: an action is io
                     sym.arity = Some(params.len()); // AC-1f: its parameters
                 }
-                Decl::Fn { params, decls: fdecls, .. } => {
+                Decl::Fn { params, decls: fdecls, tail, .. } => {
                     sym.params = Some(params.iter().map(|p| SigParam { name: p.name.clone(), r#ref: p.r#ref, ty: p.ty.clone() }).collect());
                     sym.instantiating = params.iter().any(|p| p.r#ref) || !fdecls.is_empty();
+                    if sym.instantiating && tail.factory_fields().is_some() {
+                        sym.value = Some(Box::new(Value { owned: true, ..Value::default() }));
+                    }
                     sym.fn_decl = Some(d);
                     sym.decl_env = Some(env);
                 }
@@ -2468,9 +2511,10 @@ impl<'a> Checker<'a> {
             let set = |v: &Vec<String>| -> IndexSet<String> { v.iter().cloned().collect() };
             let sym = match x {
                 ExportSig::Type => continue,
-                ExportSig::Source { question, rows, fails } => {
+                ExportSig::Source { value, question, rows, fails } => {
                     let mut s = Sym::new(SymKind::Source, alias, region, line);
                     s.question = *question;
+                    s.value = Some(value.clone());
                     s.imported = Some(from.clone());
                     s.from_module = Some(from.clone());
                     s.rows = Some(RowsT::Fixed(set(rows)));
@@ -2486,7 +2530,7 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { params, instantiating, rows, fails, rejects, value, borrows } => {
+                ExportSig::Fn { params, instantiating, rows, fails, rejects, value, borrows, .. } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
                     s.value = Some(value.clone());
                     s.borrows = Some(borrows.clone());
@@ -2978,7 +3022,7 @@ impl<'a> Checker<'a> {
                 SymKind::Source => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
                     let fails = if self.syms[s].fails_t.is_some() { self.sym_fails(s).cls } else { IndexSet::new() };
-                    ExportSig::Source { question: self.syms[s].question, rows: arr(rows), fails: arr(fails) }
+                    ExportSig::Source { value: self.syms[s].value.clone().unwrap_or_default(), question: self.syms[s].question, rows: arr(rows), fails: arr(fails) }
                 }
                 SymKind::Eq => {
                     let rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
@@ -2993,8 +3037,10 @@ impl<'a> Checker<'a> {
                         Some((t, te)) => self.rejects(t, te, &mut HashSet::new()),
                         None => self.syms[s].rejects.clone().unwrap_or_default(),
                     };
-                    let value = self.syms[s].fn_tail.map(|(v, scope)| self.value(v, scope)).unwrap_or_default();
-                    ExportSig::Fn { borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
+                    let mut value = self.syms[s].value.as_deref().cloned().unwrap_or_default();
+                    if let Some((v, scope)) = self.syms[s].fn_tail { value.join(self.value(v, scope)); }
+                    let tparams = match d { Decl::Fn { tparams, .. } => tparams.clone(), _ => None };
+                    ExportSig::Fn { tparams, borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
                 }
                 SymKind::Action => ExportSig::Action,
                 SymKind::Server => {
@@ -3203,6 +3249,7 @@ impl<'a> Checker<'a> {
                 }
             }
             Decl::Source { name, init, question, ty, .. } => {
+                self.seeds.push((self.envs[env].vars[name.as_str()], init, env));
                 self.sink(init, env, format!("written to {name}"));
                 if d.exported() {
                     self.sinks.push(Sink { target: None, e: None, names: vec![name.clone()], env, line: self.line, why: "exported, for importers to render elsewhere".into() });
@@ -4917,6 +4964,9 @@ impl<'a> Checker<'a> {
             },
         };
         let Some(t) = self.lookup(env, root) else { return };
+        if matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source | SymKind::Value) {
+            self.later.push(Later::FactoryRead { e, env, line: self.line });
+        }
         let under = |key: &str| {
             let segs: Vec<&str> = key.split('.').collect();
             segs.len() > path.len() && segs.iter().zip(&path).all(|(a, b)| b.as_deref().is_none_or(|b| b == *a))
@@ -5307,7 +5357,7 @@ impl<'a> Checker<'a> {
                 }
                 if matches!(s.kind, SymKind::Fn | SymKind::Import | SymKind::Server) {
                     let mut result = match s.fn_tail {
-                        Some((v, scope)) => self.infer_value(v, scope, busy, &[]),
+                        Some((v, scope)) => { out.join(self.infer_value(v, scope, busy, &[])); out },
                         None => out,
                     };
                     for (path, pending, fails) in &s.held {
@@ -6177,6 +6227,7 @@ impl<'a> Checker<'a> {
             }
             Node::E(Expr { k: ExprKind::Id(n), .. }) => {
                 let Some(s) = self.lookup(env, n) else { return };
+                if !res && self.syms[s].kind == SymKind::Source && self.syms[s].value.as_ref().is_some_and(|v| v.owned) { out.push(s); }
                 let caps = match (&self.syms[s].ret_captures, res) {
                     (Some(r), true) => r.clone(),
                     _ => self.syms[s].captures.clone(),
@@ -6264,6 +6315,12 @@ impl<'a> Checker<'a> {
         }
     }
     fn escape(&mut self, target: &Target, e: &'a Expr, tsym: Option<SId>, env: EId) {
+        if !target.path.is_empty() && tsym.is_some_and(|t| {
+            let s = &self.syms[t];
+            s.kind == SymKind::Source && s.imported.is_none() && s.value.as_ref().is_some_and(|v| v.owned)
+        }) {
+            self.err("WRITE_TO_NON_SOURCE", "RG-6d", format!("{} holds a read-only instance: call its action to change a field", target.name));
+        }
         let value = match &e.k {
             ExprKind::Fn { body, stmts: None, .. } => &**body,
             _ => e,

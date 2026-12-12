@@ -1,0 +1,48 @@
+import pure { fetchUsers } from "./api"
+
+export fn createCounter(initial: number) {
+  source count := initial
+  double = count * 2
+  action increment() { count := count + 1 }
+  { count, double, increment }
+}
+
+export fn createSelection<T>(initial: T) {
+  source selected: T := initial
+  action choose(item: T) { selected := item }
+  action reset() { selected := initial }
+  { selected, choose, reset }
+}
+
+export fn createPagination() {
+  source page := 1
+  canGoBack = page > 1
+  action next() { page := page + 1 }
+  action previous() { if (canGoBack) { page := page - 1 } }
+  action reset() { page := 1 }
+  { page, canGoBack, next, previous, reset }
+}
+
+export fn createForm(initial: string) {
+  source draftText := initial
+  source query := initial
+  dirty = draftText != query
+  action edit(text: string) { draftText := text }
+  action submit() { query := draftText }
+  { draftText, query, dirty, edit, submit }
+}
+
+export type User = { id: number; name: string; email: string }
+
+export fn createResource(ref page: number, ref query: string) {
+  source users: User[] = await fetchUsers(page, query) -> []
+  action reload() { refresh users }
+  { users, reload }
+}
+
+export fn createDialog() {
+  source open := false
+  action show() { open := true }
+  action close() { open := false }
+  { open, show, close }
+}

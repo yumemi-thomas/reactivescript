@@ -3,7 +3,7 @@
 // Lexical scopes become JS scopes: every region is a JS function, every declaration a `const`. Names are mangled
 // (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The decisions are the
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
-import type { Decl, Expr, Markup, Program, Stmt } from "../src/ast.ts";
+import { factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { singleModule, type ModuleSet } from "../src/modules.ts";
 import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
 import { inferredAction } from "../src/infer.ts";
@@ -403,6 +403,16 @@ class Gen {
     if (!d.params.some(p => p.ref) && !d.decls.length) return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) { return ${this.expr(d.tail, inner, { imp: false })}; }`;
     // an instantiating fn (RG-6): called once, returns the accessor of its tail
     const body = this.block(d.decls, [], inner, ind + 1).split("\n").filter(l => !/^\s*return null;$/.test(l)).join("\n");
+    const fields = factoryFields(d.tail);
+    if (fields) {
+      const keys = JSON.stringify([...fields.keys()]);
+      const getters = [...fields].map(([key, expr]) => {
+        const b = expr.k === "id" ? inner.lookup(expr.name) : undefined;
+        const get = b && (b.kind === "acc" || b.kind === "src") ? b.js : `__rt.memo(null, () => ${this.expr(expr, inner, { imp: false })})`;
+        return `${J(key)}: ${get}`;
+      });
+      return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) {\n${body}\n${pad}  return __rt.lazy({ ${getters.join(", ")} }, ${keys}, ${keys});\n${pad}}`;
+    }
     const tb = d.tail.k === "id" ? inner.lookup(d.tail.name) : undefined;
     const tail = tb && (tb.kind === "acc" || tb.kind === "src") ? tb.js : `__rt.memo(null, () => ${this.expr(d.tail, inner, { imp: false })})`;
     return `${pad}function ${mg(d.name)}(${d.params.map(p => mg(p.name)).join(", ")}) {\n${body}\n${pad}  return ${tail};\n${pad}}`;

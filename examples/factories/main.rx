@@ -1,0 +1,35 @@
+import { createCounter, createSelection, createPagination, createForm, createResource, createDialog } from "./models.rx"
+
+export default component App() {
+  searches = createCounter(0)
+  selection = createSelection<string>("")
+  pages = createPagination()
+  form = createForm("")
+  results = createResource(pages.page, form.query)
+  dialog = createDialog()
+
+  action search() {
+    form.submit()
+    pages.reset()
+    searches.increment()
+  }
+  action details(name: string) {
+    selection.choose(name)
+    dialog.show()
+  }
+
+  <input aria-label="Name" value={form.draftText} onInput={e => { form.edit(e.currentTarget.value) }} />
+  <button disabled={!form.dirty} onClick={search}>Search ({searches.count})</button>
+  <button disabled={!pages.canGoBack} onClick={pages.previous}>Previous</button>
+  <span>{pages.page}</span>
+  <button onClick={pages.next}>Next</button>
+  <button onClick={results.reload}>Reload</button>
+  errored fallback(e) { <p>{e.message}</p> } {
+    <ul>{for user in results.users {
+      <li><button onClick={() => { details(user.name) }}>{user.name}</button></li>
+    }}</ul>
+  }
+  if dialog.open {
+    <section>{selection.selected}<button onClick={dialog.close}>Close</button></section>
+  }
+}

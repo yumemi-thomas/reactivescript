@@ -101,10 +101,10 @@ named.
 | `ACTION_CALLED_IN_OWNED_SCOPE`    | S   | IO-2 / R-io-3, R-io-3a | S-check-1, S-module-29, S-module-30, S-module-31 |
 | `IO_IN_FN`                        | S   | R-io-2 | S-check-1 |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE`   | U/S | W-2 (a statement position) / SC-3 (a statement-bodied closure in reactive scope) | S-core-1, S-check-1 |
-| `WRITE_TO_NON_SOURCE`             | S   | W-1   | S-core-1, S-check-1 |
+| `WRITE_TO_NON_SOURCE`             | S   | W-1, RG-6d | S-core-1, S-check-1, S-factory-1 |
 | `DRAFT_WRITE_OUTSIDE_DRAFT`       | S   | ST-3a | S-store-2 |
 | `DRAFT_ESCAPES` (new)             | S   | 09 MO-10i: a library's draft is a place — named only in its own callback (not in a closure made there, nor after an `await`), handed only to a closure written at its setter's call, by a setter that is called by its own name | S-module-25 |
-| `RESULT_AS_VALUE` (new)           | S   | 09 MO-10f: a JS result whose fields hold or fail is read a field at a time, never used as a value | S-module-11 |
+| `RESULT_AS_VALUE` (new)           | S   | 09 MO-10f, RG-6d: a result whose fields hold or fail is read a field at a time | S-module-11, S-factory-4 |
 | `RENDERS_ESCAPES` (new)           | S   | 09 MO-11l: a value `renders` checked where it is bound, or anything that may hold a part of it, leaving its region; MO-11o: a `renders` prop given a value whose components the checker cannot name | S-module-16, S-module-22, S-module-33 |
 | `ASYNC_STORE_SETTER`              | S   | ST-3b | S-check-1 |
 | `GUESS_OUTSIDE_HOLD`         | S   | AC-3 (an `effect`'s apply block: never an action, AC-1b) | S-check-1, S-infer-1 |

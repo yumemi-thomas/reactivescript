@@ -1350,6 +1350,22 @@ impl<'p> Gen<'p> {
         // an instantiating fn (RG-6): called once, returns the accessor of its tail
         let mut body = self.block(decls, &[], inner, None, false)?;
         strip_return_null(&mut body);
+        // RG-6d: one read-only object per instance. Reuse named accessors
+        // and memoize other field expressions independently in this owner.
+        if let Some(fields) = tail.factory_fields() {
+            let mut props = vec![];
+            for (&key, &v) in &fields {
+                let binding = if let ExprKind::Id(n) = &v.k { self.lookup(inner, n) } else { None };
+                let get = match binding {
+                    Some(b) if matches!(b.kind, Kind::Acc | Kind::Src) => id(b.js),
+                    _ => rtc("memo", vec![E::Null, thunk(self.expr(v, inner, &reactive())?)]),
+                };
+                props.push(Prop::Kv(Key::Str(key.to_string()), get));
+            }
+            let names = || E::Arr(fields.keys().map(|key| str(key.to_string())).collect());
+            body.push(S::Return(Some(rtc("lazy", vec![E::Obj(props), names(), names()]))));
+            return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body, is_async: false, generator: false }));
+        }
         let tb = if let ExprKind::Id(n) = &tail.k { self.lookup(inner, n) } else { None };
         let t = match tb {
             Some(tb) if matches!(tb.kind, Kind::Acc | Kind::Src) => id(tb.js),

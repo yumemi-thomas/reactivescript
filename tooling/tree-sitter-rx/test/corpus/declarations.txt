@@ -530,3 +530,34 @@ server fn load(id: number): Row
           (identifier)
           (arguments
             (identifier)))))))
+
+========================================
+Generic factory with a record result
+========================================
+
+fn createSelection<T>(initial: T) {
+  source selected: T := initial
+  { selected }
+}
+
+---
+
+(program
+  (fn_declaration
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (type_identifier))))
+    (fn_body
+      (source_declaration
+        (identifier)
+        (type_annotation
+          (type_identifier))
+        (identifier))
+      (object
+        (shorthand_property_identifier)))))

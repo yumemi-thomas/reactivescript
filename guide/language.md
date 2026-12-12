@@ -42,6 +42,44 @@ others is an equation. Bare `x = e` is always an equation and `let x = e` (in im
 in JS; that holds for destructuring too. Mutation is only `:=` and `guess`. A rest, `{ id, ...rest } = props`, is the other fields
 (Solid's `omit`) and keeps updating too. Equations are lazy and exact: an arm of `c ? a : b` that isn't taken isn't evaluated.
 
+## Reusable state
+
+Declare a factory with `fn`. Its final expression is the public value. The caller binds the call once.
+
+```rx
+// selection.rx
+export fn createSelection<T>(initial: T) {
+  source selected: T := initial
+  action choose(item: T) { selected := item }
+  { selected, choose }
+}
+```
+
+```rx
+// main.rx
+import { createSelection } from "./selection.rx"
+
+export default component App() {
+  fruit = createSelection("apple")
+  <button onClick={() => { fruit.choose("pear") }}>{fruit.selected}</button>
+}
+```
+
+Each call owns its state. Keeping the returned object keeps a live view of its fields.
+Read `fruit.selected` anywhere in the owning view and call `fruit.choose` from a handler.
+Writing `fruit.selected := "pear"` is an error. To keep a particular value, snapshot
+the field itself, as in `source original := peek(fruit.selected)`.
+
+A function with declarations or a `ref` parameter creates an instance automatically.
+Pass a plain argument to seed it once. Use a `ref` parameter for an input that changes,
+as in `createResource(ref page: number, ref query: string)`. When the calling branch
+closes, its effects clean up. Reopening it makes a fresh instance.
+
+Return a record with distinct, named fields for a stable object. A spread or repeated
+key uses ordinary record evaluation. When a field can hold or fail, read it under
+the appropriate boundary. Other fields, such as a reload action, remain available.
+See [the user directory](../examples/factories/main.rx) and [its six factories](../examples/factories/models.rx).
+
 ## Expressions
 
 TypeScript's, minus assignment operators (`=`, `+=`, `++`), `this`, `function`, `async` and `new` on reactive
