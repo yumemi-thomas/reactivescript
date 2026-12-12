@@ -85,10 +85,7 @@ function copyHelpers(ts, pkg, modules, write) {
 
 // Emit declarations from the same TSX the editor checks. Nothing is written until
 // both compilation targets and the entire public type graph have passed.
-function declarations(pkg, modules, prelude, write) {
-  let ts;
-  try { ts = requireHere("typescript"); }
-  catch { throw Error("install TypeScript in the library workspace to emit declarations"); }
+function declarations(ts, pkg, modules, prelude, write) {
   copyHelpers(ts, pkg, modules, write);
   const helpers = slash(path.join(src, "__rx_prelude.d.ts"));
   const files = new Map([[helpers, prelude]]);
@@ -122,6 +119,43 @@ function declarations(pkg, modules, prelude, write) {
   const errors = [...diagnostics, ...result.diagnostics].filter(d => d.category === ts.DiagnosticCategory.Error);
   if (errors.length) throw Error(ts.formatDiagnostics(errors, host));
   write(path.join(dist, "__rx_prelude.d.ts"), prelude);
+}
+
+// A valid projection can still emit an invalid declaration, for instance
+// when TS expands a recursive type from another file and loses a private
+// alias. Check the package as its consumer will see it. Existing files under
+// dist must not resolve missing imports from an earlier successful build.
+function checkPublishedTypes(ts, outputs) {
+  const files = new Map(), dirs = new Set([dist]);
+  for (const [file, text] of outputs) {
+    if (!/\.d\.[cm]?ts$/.test(file)) continue;
+    files.set(path.resolve(file), text);
+    let dir = path.dirname(file);
+    while (dir.startsWith(dist + path.sep)) {
+      dirs.add(dir);
+      dir = path.dirname(dir);
+    }
+  }
+  const options = {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true, noImplicitAny: false, skipLibCheck: false, noEmit: true, types: [],
+  };
+  const host = ts.createCompilerHost(options);
+  const { readFile, fileExists, directoryExists, realpath } = host;
+  const localOutput = p => p === dist || p.startsWith(dist + path.sep);
+  host.readFile = p => localOutput(path.resolve(p)) ? files.get(path.resolve(p)) : readFile(p);
+  host.fileExists = p => localOutput(path.resolve(p)) ? files.has(path.resolve(p)) : fileExists(p);
+  host.directoryExists = p => localOutput(path.resolve(p)) ? dirs.has(path.resolve(p)) : directoryExists(p);
+  host.realpath = p => localOutput(path.resolve(p)) ? path.resolve(p) : realpath(p);
+  const program = ts.createProgram([...files.keys()], options, host);
+  const errors = [];
+  for (const file of files.keys()) {
+    const source = program.getSourceFile(file);
+    if (!source) throw Error("cannot read generated declaration " + file);
+    errors.push(...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source));
+  }
+  const fatal = errors.filter(d => d.category === ts.DiagnosticCategory.Error);
+  if (fatal.length) throw Error("invalid published declarations\n" + ts.formatDiagnostics(fatal, host));
 }
 
 function build() {
@@ -168,7 +202,11 @@ function build() {
   for (const [file, data] of graph) {
     write(path.join(dist, path.relative(src, file).replace(/\.rx$/, ".d.rx")), data.signature);
   }
-  declarations(pkg, graph, prelude, write);
+  let ts;
+  try { ts = requireHere("typescript"); }
+  catch { throw Error("install TypeScript in the library workspace to emit declarations"); }
+  declarations(ts, pkg, graph, prelude, write);
+  checkPublishedTypes(ts, outputs);
   for (const [file, text] of outputs) {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);

@@ -122,6 +122,18 @@ try {
   for (const ext of ["ts", "rx"]) {
     assert.match(read(path.join(ws, "forms/dist/core.d." + ext)), /by\?: number/);
   }
+  // TypeScript can emit declarations that refer to a name consumers
+  // cannot see. Even a stale declaration in dist must not hide that.
+  const queryDir = path.dirname(path.dirname(query));
+  const goodTypes = read(path.join(queryDir, "dist/host/types.d.ts"));
+  writeFileSync(path.join(queryDir, "dist/host/missing.d.ts"), "export type Private = string;");
+  writeFileSync(path.join(helpers, "types.d.ts"), 'export type Text = string; export type Leaked = import("./missing.js").Private;');
+  const invalidTypes = spawnSync(rxc, ["build", "--lib"], { cwd: queryDir, encoding: "utf8" });
+  assert.notEqual(invalidTypes.status, 0);
+  assert.match(invalidTypes.stderr, /invalid published declarations[\s\S]*TS2307/);
+  assert.equal(read(path.join(queryDir, "dist/host/types.d.ts")), goodTypes);
+  writeFileSync(path.join(helpers, "types.d.ts"), goodTypes);
+  console.log("✓ package builds check declarations independently of stale dist files");
   const workspace = path.join(ws, "main.rx");
   writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, Slot, Forwarded, label")
     .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("</button>", "</button><Forwarded />").replace("{count}/", "<Slot value={shown}>{view (n) { <b>{n}</b> }}</Slot>/"));

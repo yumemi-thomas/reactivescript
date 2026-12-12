@@ -86,9 +86,12 @@ Both commands also take a package directory. Build workspace dependencies first
 and rebuild them after a public interface change. A linked package uses the same
 manifest as an installed tarball.
 
-The build checks the module graph on both targets, runs TypeScript on the
-compiler's projections, and prepares all outputs before writing them. A missing
-export, an empty entry, an undeclared dependency or a type error fails the build.
+The build checks both targets, runs TypeScript on the projections and checks
+the resulting `.d.ts` files as a consumer would see them. It does this in
+memory, so stale files in `dist` cannot hide a missing type. A missing export,
+an empty entry, an undeclared dependency or a type error fails the build
+before any output is written. If an inferred public type expands to an
+unresolvable private alias, export that alias or annotate the result.
 Type-only modules contribute declarations without running any code.
 
 ## What ships
