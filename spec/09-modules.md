@@ -563,7 +563,11 @@ export component Search(props: { start: boolean, q: string }) {
     type answers (2026-11-22): one that answers nothing, `nextPage: ()
     => void`, is called for what it does, so `table.nextPage()` in
     reactive scope is `IO_IN_REACTIVE`; one that answers a value
-    (`getRowModel: () => { … }`) is a read, called anywhere.
+    (`getRowModel: () => { … }`) is a read, called anywhere. Void-returning
+    methods, including `VoidFunction`, retain their effect in the result's
+    value signature (MO-3a). A native wrapper may rename the method, pass
+    it to another function or return the whole record across a package
+    boundary without making the command a read (S-module-41).
   - Anything else, a store or a plain value, is a value. A store's fields
     track at run time as Solid's do. A store passed *in* is likewise passed as
     itself; an `.rx` structured source is a store behind a signal slot (11), so

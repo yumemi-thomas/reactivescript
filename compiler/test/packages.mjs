@@ -61,12 +61,13 @@ try {
   const query = path.join(ws, "query/src/index.rx");
   const helpers = path.join(ws, "query/src/host");
   mkdirSync(helpers);
-  writeFileSync(query, 'import { upper } from "./host/text.js"\n' +
-    read(query).replace("term.toUpperCase()", "upper(term)"));
-  writeFileSync(path.join(helpers, "text.js"), 'export { upper } from "./convert.js";');
+  writeFileSync(query, 'import { upper, controls } from "./host/text.js"\n' +
+    read(query).replace("term.toUpperCase()", "upper(term)") +
+    '\nexport fn createControls() {\n  instance = controls()\n  { start: instance.start, read: instance.read }\n}\n');
+  writeFileSync(path.join(helpers, "text.js"), 'export { upper } from "./convert.js"; export const controls = () => ({ start() {}, read: () => 1 });');
   writeFileSync(path.join(helpers, "convert.js"), 'export const upper = s => s.toUpperCase();');
-  writeFileSync(path.join(helpers, "text.d.rx"), 'export pure fn upper(input: string): string');
-  writeFileSync(path.join(helpers, "text.d.ts"), 'import type { Text } from "./types.js"; export function upper(s: Text): Text;');
+  writeFileSync(path.join(helpers, "text.d.rx"), 'export pure fn upper(input: string): string\nexport pure fn controls(): { start: () => void; read: () => number } instantiates');
+  writeFileSync(path.join(helpers, "text.d.ts"), 'import type { Text } from "./types.js"; export function upper(s: Text): Text; export function controls(): { start: () => void; read: () => number };');
   writeFileSync(path.join(helpers, "types.d.ts"), 'export type Text = string;');
   writeFileSync(path.join(helpers, "private.js"), 'throw Error("not part of the package");');
   const archives = [];
@@ -196,6 +197,17 @@ try {
   assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
   reject(refApp.replace("<PassRef", "<EagerRef"), "ACTION_CALLED_IN_OWNED_SCOPE");
   console.log("✓ native refs retain their callback requirements across installed barrels");
+  const controlsApp = [
+    'import { createControls } from "@acme/query"',
+    'instance = createControls()',
+    'current = instance.read()',
+    'export default component App() { <button onClick={instance.start}>{current}</button> }',
+  ].join("\n");
+  writeFileSync(file, controlsApp);
+  compile(file);
+  assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
+  reject(controlsApp.replace("instance.read()", "instance.start()"), "IO_IN_REACTIVE");
+  console.log("✓ installed native factories preserve effects from JS control methods");
   const callbackApp = [
     'import { apply, later } from "@acme/forms"',
     'source n := 1',

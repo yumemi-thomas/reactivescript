@@ -2800,6 +2800,7 @@ impl<'a> Checker<'a> {
                         s.cbs = xcbs.clone();
                         s.methods = xmethods.clone();
                         s.ret_ty = xret.clone();
+                        s.value = xret.as_deref().and_then(js_result_effects);
                         self.bind(env, alias, s);
                         continue;
                     }
@@ -2819,6 +2820,7 @@ impl<'a> Checker<'a> {
                     s.io = !xpure;
                     s.returns_promise = rejects.is_some() || xret.as_deref().is_some_and(|t| t.trim().starts_with("Promise<"));
                     s.disposer = xret.as_deref().is_some_and(ty_disposer);
+                    s.value = xret.as_deref().and_then(js_result_effects);
                     s.rejects = Some(rejects.clone().unwrap_or_else(|| vec!["Error".into()]).into_iter().collect());
                     s.side = *xside;
                     s.cbs = xcbs.clone();
@@ -9605,6 +9607,40 @@ pub fn ty_step(t: &str, s: &TStep) -> Option<String> {
         }
     }
 }
+/// MO-10b: a JavaScript result can carry commands. Keep their paths in
+/// the same value summary used for native actions, so projecting, renaming,
+/// forwarding and serializing the object cannot drop the restriction.
+fn js_result_effects(ty: &str) -> Option<Box<Value>> {
+    fn collect(ty: &str) -> Value {
+        let mut out = Value::default();
+        for member in ty_members(ty, true) {
+            let t = member.strip_prefix("ref ").unwrap_or(&member).trim();
+            if t == "VoidFunction" {
+                out.effect = Some(Effect::Io);
+            } else if let Some(result) = ty_step(t, &TStep::Call) {
+                if ty_clean(&result) == "void" {
+                    out.effect = Some(Effect::Io);
+                } else if let Some(result) = js_result_effects(&result) {
+                    out.join(Value { result: Some(result), ..Value::default() });
+                }
+            } else if let Some(ty) = ty_step(t, &TStep::Elem) {
+                out.add("*".into(), collect(&ty));
+            } else if let Some(fields) = ty_fields(t) {
+                for (name, field) in fields {
+                    out.add(name, collect(&field));
+                }
+            } else if let Some(items) = t.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+                for (i, item) in split_top(items, ",").iter().enumerate() {
+                    out.add(i.to_string(), collect(item));
+                }
+            }
+        }
+        out
+    }
+    let v = collect(ty);
+    (!v.empty()).then(|| Box::new(v))
+}
+
 /// Whether a declared type is a primitive's — `string`, `number`, `boolean`, `bigint`, `null`, `undefined`, `void`, a
 /// literal, or a union of those: a value of it holds nothing.
 pub fn ty_scalar(t: &str) -> bool {
