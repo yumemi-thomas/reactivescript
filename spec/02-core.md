@@ -33,7 +33,8 @@ Decl      ::= source x := Expr                -- V-1; ':=' assigns now — a sna
             | error C (x*) [=> Expr]          -- R-f-1: an error class; the expression is its message
 Param     ::= x | ref x | x? | ref x? | ...x                -- E-9: value, ref or final rest parameter
 
-Expr      ::= lit | x | op(Expr*) | f(Expr*)  -- pure
+Arg       ::= Expr | ...Expr                  -- E-9: spread in a rest position
+Expr      ::= lit | x | op(Expr*) | f(Arg*)  -- pure
             | pre x | pre x -> Expr            -- x's value before its last change; with initial (C-2, C-2a)
             | peek Expr                       -- snapshot read (V-11)
             | Expr ? Expr : Expr
@@ -223,6 +224,14 @@ Function application `f(e…)` covers both language functions and FFI imports;
   snapshot rule as an individual value parameter. Selecting an element
   preserves the effect of that argument. A rest parameter cannot be marked
   `ref` or `?`. These markers survive signatures and TypeScript projection.
+  Calls of named native functions may mix individual values and spreads
+  in the rest positions, as in `join(prefix, ...a, "end", ...b)`. Each
+  spread is evaluated once in source order. Pass every fixed argument
+  explicitly before a spread. Use `undefined` to skip an optional one.
+  Other positions report `INVALID_ARGUMENT_SPREAD`. Forwarding `...xs`
+  preserves the effects of each element. For mixed arguments after a
+  variable-length spread the checker considers every possible element
+  at an uncertain index (S-module-54).
 - **E-9a (Returned setup factories).** A function can return an arrow
   whose expression body directly calls a named native instantiating
   function, as in `fn make(offset: number) => (n: number) => counter(n + offset)`.

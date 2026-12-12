@@ -232,7 +232,7 @@ export class Runtime {
     f.params.forEach((p, i) => {
       const arg = call.args[i];
       if (p.rest) {
-        r.scope.set(p.name, { constant: call.args.slice(i).map(a => this.snapshot(a, region)) });
+        r.scope.set(p.name, { constant: this.snapshot({ k: "arr", items: call.args.slice(i) }, region) });
       } else if (p.ref) { const b = arg?.k === "id" ? region.lookup(arg.name) : undefined; r.scope.set(p.name, b instanceof Node ? b : this.mkNode("eq", `${f.name}.${p.name}`, region, rt => arg ? rt.evalExpr(arg, region) : undefined)); }
       else {
         if (arg && isReactive(arg, region)) this.diagnostics.push(`SNAPSHOT_ARGUMENT: ${f.name}(…): argument for value parameter ${p.name} is reactive and is snapshotted; declare the parameter ref`);
@@ -906,7 +906,7 @@ export class Runtime {
         return BIN[e.op](l, r);
       }
       case "arr": { const items: unknown[] = []; let bad: unknown; for (const i of e.items) { if (i.k === "spread") { const v = this.ev(i.e, region, env); if (isAbsent(v)) bad ??= v; else items.push(...(v as unknown[])); } else { const v = this.ev(i, region, env); if (isAbsent(v)) bad ??= v; items.push(v); } } return bad ?? items; }
-      case "spread": throw new RuleError("SYNTAX", "spread outside an array literal");
+      case "spread": throw new RuleError("SYNTAX", "spread outside an array or argument list");
       case "omit": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; const o: Record<string, unknown> = {}; if (isObj(v)) for (const k of Object.keys(v)) if (!e.keys.includes(k)) { this.track(v, k); o[k] = v[k]; } return o; }   // RG-4b: an object rest
       case "rec": { const o: Record<string, unknown> = {}; let bad: unknown; for (const f of e.fields) { if ("spread" in f) { const v = this.ev(f.spread, region, env); if (isAbsent(v)) bad ??= v; else if (isObj(v)) { for (const k of Object.keys(v)) { this.track(v, k); o[k] = v[k]; } } continue; } const v = this.ev(f.v, region, env); if (isAbsent(v)) bad ??= v; o[f.key] = v; } return bad ?? o; }
       case "draft": {                                                  // ST-3: a copy of the seed, written only along `d`, is the value
@@ -961,7 +961,12 @@ export class Runtime {
           if (isObj(self)) this.track(self, String(key));
         } else f = this.ev(e.f, region, env);
         if (e.opt && f == null) return undefined;
-        const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
+        const args = e.args.flatMap(a => {
+          if (a.k !== "spread") return [this.ev(a, region, env)];
+          const v = this.ev(a.e, region, env);
+          return isAbsent(v) ? [v] : [...v as Iterable<unknown>];
+        });
+        const bad = args.find(isAbsent); if (isAbsent(f)) return f;
         if (bad && this.demandMode) return bad;                        // absence propagates in reactive scope; in imperative scope an error is a value (E-12)
         if (typeof f !== "function") throw new RuleError("TYPE", "call of non-function");
         if ((f as { io?: boolean }).io && this.demandMode) throw new RuleError("IO-2", "io function called in reactive scope");

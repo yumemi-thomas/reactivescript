@@ -1040,6 +1040,12 @@ function typeArgsAt(s: string, i: number): { text: string; end: number } | null 
   }
   return null;
 }
+function parseItem(c: Cursor): Expr {
+  if (!c.eat("...")) return parseExpr(c);
+  c.ws();
+  return { k: "spread", e: parseExpr(c) };
+}
+
 function parsePostfix(c: Cursor): Expr {
   let e = parsePrimary(c); let targs: string | undefined;
   for (;;) {
@@ -1057,7 +1063,7 @@ function parsePostfix(c: Cursor): Expr {
     else if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i }; }
     else if (c.peek() === "(") {
       c.i++; c.ws(); const args: Expr[] = [];
-      while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+      while (!c.startsWith(")")) { args.push(parseItem(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
       c.expect(")"); e = { k: "call", f: e, args, ...(targs ? { targs } : {}), ...(opt && { opt: true }) }; targs = undefined;
     } else return e;
   }
@@ -1096,7 +1102,7 @@ function parsePrimary(c: Cursor): Expr {
   if (c.eat("(")) { c.ws(); const e = parseExpr(c); c.ws(); c.expect(")"); return e; }
   if (c.eat("[")) {
     c.ws(); const items: Expr[] = [];
-    while (!c.startsWith("]")) { if (c.eat("...")) { c.ws(); items.push({ k: "spread", e: parseExpr(c) }); } else items.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    while (!c.startsWith("]")) { items.push(parseItem(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
     c.expect("]"); return { k: "arr", items };
   }
   if (c.eat("{")) {

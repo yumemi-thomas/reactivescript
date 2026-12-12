@@ -3332,6 +3332,13 @@ fn parse_unary(c: &mut Cursor) -> R<Expr> {
     }
     parse_postfix(c)
 }
+fn parse_item(c: &mut Cursor) -> R<Expr> {
+    let start = c.i;
+    if !c.eat("...") { return parse_expr(c); }
+    c.ws(true);
+    Ok(ex(start, ExprKind::Spread(Box::new(parse_expr(c)?)), c))
+}
+
 fn parse_postfix(c: &mut Cursor) -> R<Expr> {
     let mut e = parse_primary(c)?;
     let start = e.span.start as usize;
@@ -3383,7 +3390,7 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
             c.ws(true);
             let mut args = vec![];
             while !c.starts_with(")") {
-                args.push(parse_expr(c)?);
+                args.push(parse_item(c)?);
                 c.ws(true);
                 if !c.eat(",") {
                     break;
@@ -3488,13 +3495,7 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.ws(true);
         let mut items = vec![];
         while !c.starts_with("]") {
-            let s0 = c.i;
-            if c.eat("...") {
-                c.ws(true);
-                items.push(ex(s0, ExprKind::Spread(Box::new(parse_expr(c)?)), c));
-            } else {
-                items.push(parse_expr(c)?);
-            }
+            items.push(parse_item(c)?);
             c.ws(true);
             if !c.eat(",") {
                 break;

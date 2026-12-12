@@ -99,18 +99,18 @@ export function publicValue(v: Value): Value {
 }
 // Substitute only the returned parts of an argument, keeping siblings independent.
 type Context = (key: string) => Value;
-function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { left: number }, context: Context): Value {
+function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { left: number }, context: Context, tail?: Value): Value {
   const { args: refs, fields, result, runs, answers, ...base } = v;
   let out: Value = base;
-  const sub = (x: Value) => apply(x, args, depth, fuel, budget, context);
+  const sub = (x: Value) => apply(x, args, depth, fuel, budget, context, tail);
   if (runs) out.runs = runs.map(([f, a, m]) => [sub(f), a.map(sub), m]);
   for (const [f, a, path, wait] of answers ?? []) {
-    const answer = invoke(sub(f), a.map(sub), "return", context, fuel - 1, budget).answer;
+    const answer = invoke(sub(f), a.map(sub), "return", context, undefined, fuel - 1, budget).answer;
     out = join(out, project(wait ? awaited(answer) : answer, path));
   }
   for (const [k, child] of fields ?? []) out = join(out, field(k, sub(child)));
   if (result) {
-    const nested = apply(result, args, depth + 1, fuel, budget, context);
+    const nested = apply(result, args, depth + 1, fuel, budget, context, tail);
     if (!empty(nested)) out = join(out, { result: nested });
   }
   for (const [d, i, path] of refs ?? []) {
@@ -122,6 +122,7 @@ function apply(v: Value, args: Value[], depth: number, fuel: number, budget: { l
     let arg: Value;
     if (typeof i === "number") arg = args[i] ?? {};
     else if ("context" in i) arg = context(i.context);
+    else if (tail) arg = tail;
     else {
       const fields = args.slice(i.rest).map((v, k): [string, Value] => [String(k), v]).filter(([, v]) => !empty(v));
       arg = fields.length ? { fields } : {};
@@ -140,10 +141,10 @@ export function awaited(v: Value): Value {
 // Instantiate the callback obligations separately from the returned value.
 // Only unresolved targets cross another function boundary. An inner synchronous
 // consumer (e.g. a comparator) cannot be made async by awaiting the outer call.
-export function invoke(f: Value, args: Value[], mode: Mode, context: Context = () => ({}), fuel = 32, budget = { left: 1024 }): { answer: Value; effects: Value } {
+export function invoke(f: Value, args: Value[], mode: Mode, context: Context = () => ({}), tail?: Value, fuel = 32, budget = { left: 1024 }): { answer: Value; effects: Value } {
   // Bound both depth and total work for recursive self-application.
   if (!fuel || budget.left-- <= 0) return { answer: { effect: "io" }, effects: { effect: "io" } };
-  const { runs, ...result } = f.result ? apply(f.result, args, 0, fuel, budget, context) : {};
+  const { runs, ...result } = f.result ? apply(f.result, args, 0, fuel, budget, context, tail) : {};
   let answer: Value = result;
   let effects: Value = {};
   if (f.effect) effects.effect = f.effect;
@@ -162,7 +163,7 @@ export function invoke(f: Value, args: Value[], mode: Mode, context: Context = (
     effects.runs = [[target, args, mode]];
   }
   for (const [target, actual, usage] of runs ?? []) {
-    const nested = invoke(target, actual, usage === "return" ? mode : usage, context, fuel - 1, budget);
+    const nested = invoke(target, actual, usage === "return" ? mode : usage, context, undefined, fuel - 1, budget);
     effects = join(effects, nested.effects);
   }
   if (typeof mode === "object") {

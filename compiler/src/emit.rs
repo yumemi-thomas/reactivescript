@@ -1568,7 +1568,9 @@ impl<'p> Gen<'p> {
         }
         if fun.rest {
             for a in args.iter().skip(fixed) {
-                out.push(rtc("untrack", vec![thunk(self.expr(a, env, &reactive())?)]));
+                let value = match &a.k { ExprKind::Spread(x) => x.as_ref(), _ => a };
+                let snapshot = rtc("untrack", vec![thunk(self.expr(value, env, &reactive())?)]);
+                out.push(if matches!(a.k, ExprKind::Spread(_)) { E::Spread(Box::new(snapshot)) } else { snapshot });
             }
         }
         Ok(call(id(b.js), out))
@@ -1907,7 +1909,7 @@ impl<'p> Gen<'p> {
                 E::Un(static_op(op), Box::new(self.expr(x, env, &sub)?))
             }
             ExprKind::Draft { .. } => return fail("a draft is an equation's whole expression"),
-            ExprKind::Spread(_) => return fail("spread outside an array literal"),
+            ExprKind::Spread(x) => E::Spread(Box::new(self.expr(x, env, &sub)?)),
             ExprKind::ServerFn { .. } => undef(),
         })
     }

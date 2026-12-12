@@ -489,7 +489,10 @@ class Gen {
       if (p.ref) { if (a.k === "id") { const b = env.lookup(a.name); if (b && (b.kind === "acc" || b.kind === "src")) return b.js; } return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`; }
       return `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`;
     });
-    if (fixed !== f.params) for (const a of call.args.slice(fixed.length)) args.push(`__rt.untrack(() => ${this.expr(a, env, { imp: false })})`);
+    if (fixed !== f.params) for (const a of call.args.slice(fixed.length)) {
+      const value = a.k === "spread" ? a.e : a;
+      args.push(`${a.k === "spread" ? "..." : ""}__rt.untrack(() => ${this.expr(value, env, { imp: false })})`);
+    }
     return `${b.js}(${args.join(", ")})`;
   }
   private component(d: Extract<Decl, { k: "component" }>, env: Env, ind: number): string {
@@ -644,7 +647,7 @@ class Gen {
       }
       case "un": return `(${e.op}${rawGo(e.e)})`;
       case "draft": throw new CompileError("a draft is an equation's whole expression");
-      case "spread": throw new CompileError("spread outside an array literal");
+      case "spread": return `...${go(e.e)}`;
       case "omit": return `__rt.omit(${[go(e.e), ...e.keys.map(k => J(k))].join(", ")})`;   // RG-4b: Solid's live view
     }
   }

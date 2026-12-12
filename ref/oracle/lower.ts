@@ -471,7 +471,7 @@ export class Oracle {
     const s2 = new Scope(this.fnHome(call, scope));                   // names from the declaration; arguments from the call
     f.params.forEach((p, i) => {
       const arg = call.args[i];
-      if (p.rest) s2.vars.set(p.name, { k: "const", value: untrack(() => call.args.slice(i).map(a => this.ev(a, scope))) });
+      if (p.rest) s2.vars.set(p.name, { k: "const", value: untrack(() => this.ev({ k: "arr", items: call.args.slice(i) }, scope)) });
       else if (p.ref) { const b = arg?.k === "id" ? scope.lookup(arg.name) : undefined; if (b && (b.k === "sig" || b.k === "memo" || b.k === "store")) s2.vars.set(p.name, b); else s2.vars.set(p.name, { k: "memo", get: createMemo(() => arg ? this.ev(arg, scope) : undefined) }); }
       else s2.vars.set(p.name, { k: "const", value: arg ? untrack(() => this.ev(arg, scope)) : undefined });
     });
@@ -581,14 +581,14 @@ export class Oracle {
           f = self == null ? undefined : self[e.f.k === "member" ? e.f.p : this.ev(e.f.i, scope, env) as PropertyKey];
         } else f = this.ev(e.f, scope, env);
         if (e.opt && f == null) return undefined;
-        const args = e.args.map(a => this.ev(a, scope, env));
+        const args = this.ev({ k: "arr", items: e.args }, scope, env) as unknown[];
         if (f === BUILTINS.fetch) { const fl = this.flight(String(args[0])); return process.env.ORACLE_PROMISES ? fl.first : fl; }
         if (typeof f !== "function") throw new Error("call of non-function");
         return f.apply(self, args);
       }
       case "draft": throw new Unsupported("draft outside an equation");
       case "use": { const b = this.provision(e.name, scope); return b.k === "const" ? b.value : (b as { get: () => unknown }).get(); }
-      case "spread": throw new Error("spread outside an array literal");
+      case "spread": throw new Error("spread outside an array or argument list");
       case "omit": return omit(this.ev(e.e, scope, env) as Record<string, unknown>, ...e.keys);
     }
   }

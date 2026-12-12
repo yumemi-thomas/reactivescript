@@ -5141,10 +5141,23 @@ impl<'a> Checker<'a> {
             self.err("DRAFT_ESCAPES", "MO-10i", format!("{root} holds a function that hands its callback a library's draft ({part}): it is called where it is bound from, `{part}((d) => {{ … }})`, and not passed or stored whole — a function that travels would be given a callback the checker cannot see; share the change as an action"));
         }
     }
+    /// A spread can only expand after the last fixed argument.
+    fn spread_start(&self, f: &Expr, args: &[Expr], env: EId) -> Result<Option<usize>, ()> {
+        let Some(first) = args.iter().position(|a| matches!(a.k, ExprKind::Spread(_))) else { return Ok(None); };
+        let ExprKind::Id(name) = &f.k else { return Err(()); };
+        let target = &self.syms[self.lookup(env, name).ok_or(())?];
+        let params = target.params.as_deref().unwrap_or_default();
+        if target.kind == SymKind::Fn && params.last().is_some_and(|p| p.rest) && first >= params.len() - 1 {
+            Ok(Some(params.len() - 1))
+        } else { Err(()) }
+    }
     /// What every call does for the values the checker confines (MO-10i, MO-10k, MO-11l), whether it is written in an
     /// expression or is the instantiation an equation binds.
     fn call_marks(&mut self, f: &'a Expr, args: &'a [Expr], env: EId) {
         self.callee_ids.insert(f as *const Expr);
+        if self.spread_start(f, args, env).is_err() {
+            self.err("INVALID_ARGUMENT_SPREAD", "E-9", "spread arguments require a named function with a rest parameter. Pass each fixed argument explicitly before the spread".into());
+        }
         // MO-10i: the callbacks this call hands a library's draft — by the callee's own name, or a part read off
         // a result (`st[1](…)`). Each is a closure written here, so its parameter is known to be the draft
         let drafts = match &f.k {
@@ -5649,21 +5662,38 @@ impl<'a> Checker<'a> {
         self.infer_call(e, env, mode, &mut Inference::default(), &[])
     }
 
+    fn array_value<'e>(items: &'e [Expr], mut go: impl FnMut(&'e Expr) -> Value) -> Value {
+        // Direct forwarding preserves exact indexed paths across helpers.
+        if let [Expr { k: ExprKind::Spread(x), .. }] = items { return go(x); }
+        let mut out = Value::default();
+        let mut spread = false;
+        for (i, v) in items.iter().enumerate() {
+            let child = if let ExprKind::Spread(x) = &v.k {
+                spread = true;
+                go(x).select("*")
+            } else { go(v) };
+            out.add(if spread { "*".into() } else { i.to_string() }, child);
+        }
+        out
+    }
+
     fn infer_call(&self, e: &Expr, env: EId, mode: Mode, busy: &mut Inference, arrows: &[&Expr]) -> (Value, Value) {
         let ExprKind::Call { f, args, .. } = &e.k else { unreachable!() };
         let mut go = |v| self.infer_value(v, env, busy, arrows);
         let callee = go(f);
         let method = method_callee(f).filter(|(_, name)| callee.result.is_none() && callee.effect.is_none() && DRAFT_CALLBACKS.contains(&name.as_str()));
         let prelude = matches!(&f.k, ExprKind::Id(name) if self.lookup(env, name).is_none() && matches!(name.as_str(), "map" | "filter" | "every"));
+        let start = self.spread_start(f, args, env).ok().flatten();
+        let tail = start.map(|i| Self::array_value(&args[i..], &mut go));
         let actual = if prelude || method.is_some() || !callee.args.is_empty() || !callee.answers.is_empty() || callee.result.is_some() {
-            args.iter().map(&mut go).collect::<Vec<_>>()
+            args[..start.unwrap_or(args.len())].iter().map(&mut go).collect::<Vec<_>>()
         } else { vec![] };
         let collection = if let Some((o, name)) = method {
             Some(Value::collection(&name, go(o), actual.first().cloned().unwrap_or_default(), actual.get(1).cloned()))
         } else if let ExprKind::Id(name) = &f.k {
             prelude.then(|| Value::collection(name, actual.first().cloned().unwrap_or_default(), actual.get(1).cloned().unwrap_or_default(), None))
         } else { None };
-        let (mut answer, mut effects) = callee.invoke_at(actual, mode, &|key| {
+        let (mut answer, mut effects) = callee.invoke_at(actual, mode, tail.as_ref(), &|key| {
             if self.native_bodies.contains_key(&(e as *const Expr)) {
                 Value { args: vec![(0, Argument::Context { context: key.into() }, vec![])], ..Value::default() }
             } else { self.context_input(self.reg(env), key, arrows.len()) }
@@ -5774,16 +5804,7 @@ impl<'a> Checker<'a> {
                     Field::Spread(v) => out.join(go(v)),
                 }
             },
-            ExprKind::Arr(items) => {
-                let mut spread = false;
-                for (i, v) in items.iter().enumerate() {
-                    let child = if let ExprKind::Spread(x) = &v.k {
-                        spread = true;
-                        go(x).select("*")
-                    } else { go(v) };
-                    out.add(if spread { "*".into() } else { i.to_string() }, child);
-                }
-            }
+            ExprKind::Arr(items) => return Self::array_value(items, go),
             ExprKind::If { t, f, .. } | ExprKind::Catch { e: t, alt: f, .. }
             | ExprKind::Bin { l: t, r: f, .. } => {
                 if let ExprKind::Bin { op, .. } = &e.k {

@@ -168,6 +168,7 @@ Added:
 | `c ? a : b` | TS's conditional, lazy: only the selected arm is an input | E-11 |
 | `draft(e) { … }` | a copy of `e` written along `d` | ST-3 |
 | `x => e`, `(a, b) => e`, `() => { … }` | arrow functions; a statement body only in imperative scope | SC-3 |
+| `f(x, ...ys, z)` | spread arguments in the rest positions of a named native function | E-9 |
 | `[...xs, y]`, `{ ...o, k: v }`, `{ id }` | spread, shorthand properties (computed keys `{ [k]: v }`: not yet in `ref/`) | — |
 | `a ?? b` | nullish coalescing (absence propagates like `\|\|`) | R-5 |
 | `` `a ${e} b` `` | template literal | — |

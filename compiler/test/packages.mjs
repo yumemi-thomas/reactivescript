@@ -327,6 +327,9 @@ try {
     'saveLater = later(save)',
     'ok = pickSecond(save, (x: number) => x + 1)',
     'first = ok(1)',
+    'choices = [save, (x: number) => x + 1]',
+    'forwarded = pickSecond(...choices)',
+    'second = forwarded(1)',
     'value = apply((x: number) => x + 1, n)',
     'action submit() { apply(save, value) saveLater(value) }',
     'export default component App() { <p>{value}</p> }',
@@ -337,6 +340,7 @@ try {
   reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = apply(save, n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
   reject(callbackApp.replace("value = apply((x: number) => x + 1, n)", "value = saveLater(n)"), "ACTION_CALLED_IN_OWNED_SCOPE");
   reject(callbackApp.replace("pickSecond(save, (x: number) => x + 1)", "pickSecond((x: number) => x + 1, save)"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  reject(callbackApp.replace("choices = [save, (x: number) => x + 1]", "choices = [(x: number) => x + 1, save]"), "ACTION_CALLED_IN_OWNED_SCOPE");
   console.log("✓ installed helpers preserve immediate and returned callback effects, including rest arguments");
   reject(source.replace("increment()", "count := 2"), "WRITE_TO_NON_SOURCE");
   reject(source.replace("query.result", "increment()"), "ACTION_CALLED_IN_OWNED_SCOPE");

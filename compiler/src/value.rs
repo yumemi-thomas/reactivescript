@@ -245,8 +245,8 @@ impl Value {
     }
 
     /// Replace references to parameters in the returned value with the corresponding argument parts.
-    fn apply(mut self, args: &[Self], depth: usize, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> Self {
-        let sub = |v: Self| v.apply(args, depth, fuel, budget, context);
+    fn apply(mut self, args: &[Self], tail: Option<&Self>, depth: usize, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> Self {
+        let sub = |v: Self| v.apply(args, tail, depth, fuel, budget, context);
         for (f, a) in self.calls_mut() {
             *f = sub(std::mem::take(f));
             for arg in a { *arg = sub(std::mem::take(arg)); }
@@ -257,14 +257,14 @@ impl Value {
         let result = self.result.take();
         let refs = std::mem::take(&mut self.args);
         for (f, a, path, wait) in std::mem::take(&mut self.answers) {
-            let (answer, _) = f.invoke_inner(a, Mode::Return, fuel - 1, budget, context);
+            let (answer, _) = f.invoke_inner(a, Mode::Return, None, fuel - 1, budget, context);
             self.join(if wait { answer.awaited() } else { answer }.project(&path));
         }
         for (k, v) in fields {
             self.add(k, sub(v));
         }
         if let Some(result) = result {
-            let nested = result.apply(args, depth + 1, fuel, budget, context);
+            let nested = result.apply(args, tail, depth + 1, fuel, budget, context);
             if !nested.empty() {
                 self.result.get_or_insert_with(Default::default).join(nested);
             }
@@ -280,13 +280,16 @@ impl Value {
                     arg.project(&path)
                 }
                 Argument::Context { context: key } => context(&key).project(&path),
-                Argument::Tail { rest } => {
-                    let mut list = Self::default();
-                    for (k, arg) in args.iter().skip(rest).enumerate() {
-                        if !arg.empty() { list.fields.push((k.to_string(), arg.clone())); }
+                Argument::Tail { rest } => match tail {
+                    Some(list) => list.project(&path),
+                    None => {
+                        let mut list = Self::default();
+                        for (k, arg) in args.iter().skip(rest).enumerate() {
+                            if !arg.empty() { list.fields.push((k.to_string(), arg.clone())); }
+                        }
+                        list.project(&path)
                     }
-                    list.project(&path)
-                }
+                },
             };
             v.shift(depth, 0);
             self.join(v);
@@ -304,22 +307,22 @@ impl Value {
     /// Separate the answer from effects run now. Only unresolved targets
     /// cross another function boundary. An inner sync consumer stays sync.
     pub fn invoke(self, args: Vec<Self>, mode: Mode) -> (Self, Self) {
-        self.invoke_at(args, mode, &|_| Self::default())
+        self.invoke_at(args, mode, None, &|_| Self::default())
     }
 
-    pub fn invoke_at(self, args: Vec<Self>, mode: Mode, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
+    pub fn invoke_at(self, args: Vec<Self>, mode: Mode, tail: Option<&Self>, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
         // Self-application may branch through both answers and effects.
         // Bound the total work as well as the recursion depth.
-        self.invoke_inner(args, mode, 32, &std::cell::Cell::new(1024), context)
+        self.invoke_inner(args, mode, tail, 32, &std::cell::Cell::new(1024), context)
     }
 
-    fn invoke_inner(self, args: Vec<Self>, mode: Mode, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
+    fn invoke_inner(self, args: Vec<Self>, mode: Mode, tail: Option<&Self>, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) -> (Self, Self) {
         if fuel == 0 || budget.get() == 0 {
             let io = Self { effect: Some(Effect::Io), ..Self::default() };
             return (io.clone(), io);
         }
         budget.set(budget.get() - 1);
-        let mut answer = self.result.map(|r| r.apply(&args, 0, fuel, budget, context)).unwrap_or_default();
+        let mut answer = self.result.map(|r| r.apply(&args, tail, 0, fuel, budget, context)).unwrap_or_default();
         let runs = std::mem::take(&mut answer.runs);
         let mut effects = Self {
             effect: self.effect,
@@ -340,7 +343,7 @@ impl Value {
             effects.runs.push((target, args, mode.clone()));
         }
         for (target, actual, usage) in runs {
-            let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, fuel - 1, budget, context);
+            let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, None, fuel - 1, budget, context);
             effects.join(nested);
         }
         if let Mode::Catch(classes) = mode {

@@ -395,6 +395,29 @@ export default component App() {
 }
 ```
 
+### INVALID_ARGUMENT_SPREAD
+
+A spread supplies values to a named native function's final rest parameter (E-9).
+Write each fixed argument first, including `undefined` for any skipped optional
+argument. This keeps `ref` arguments and callback positions unambiguous.
+Actions take their arguments individually.
+
+```rx before
+fn join(prefix: string, ...parts: string[]) => prefix + parts.join("/")
+export default component App() {
+  parts = ["one", "two"]
+  <p>{join(...parts)}</p>
+}
+```
+
+```rx after
+fn join(prefix: string, ...parts: string[]) => prefix + parts.join("/")
+export default component App() {
+  parts = ["one", "two"]
+  <p>{join("/", ...parts)}</p>
+}
+```
+
 ### SNAPSHOT_ARGUMENT
 
 A `fn` that declares state (an effect, a source) reads its value parameters once. Declare the parameter `ref` to pass

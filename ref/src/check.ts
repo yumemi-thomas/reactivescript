@@ -2021,10 +2021,20 @@ class Checker {
     }
     return true;
   }
+  /** A spread can only expand after the last fixed argument. */
+  private spreadStart(f: Expr, args: Expr[], env: Env) {
+    const first = args.findIndex(a => a.k === "spread");
+    if (first < 0) return;
+    const target = f.k === "id" ? env.lookup(f.name) : undefined;
+    const params = target?.kind === "fn" ? target.params : undefined;
+    return params?.at(-1)?.rest && first >= params.length - 1 ? params.length - 1 : -1;
+  }
   /** What every call does for the values the checker confines (MO-10i, MO-10k, MO-11l), whether it is written in an
    *  expression or is the instantiation an equation binds. */
   private callMarks(f: Expr, args: Expr[], env: Env) {
     this.calleeIds.add(f);
+    if (this.spreadStart(f, args, env) === -1)
+      this.err("INVALID_ARGUMENT_SPREAD", "E-9", "spread arguments require a named function with a rest parameter. Pass each fixed argument explicitly before the spread");
     // MO-10i: the callbacks this call hands a library's draft — by the callee's own name, or a part read off a result
     // (`st[1](…)`). Each is a closure written here, so its parameter is known to be the draft
     const drafts = f.k === "id" ? env.lookup(f.name)?.drafts ?? [] : this.partDraftsOf(f, env) ?? [];
@@ -2398,16 +2408,30 @@ class Checker {
     walk(body, "return");
     return result;
   }
+  private arrayValue(items: Expr[], go: (e: Expr) => V.Value): V.Value {
+    // A direct forward preserves the exact paths, even through another helper.
+    if (items.length === 1 && items[0].k === "spread") return go(items[0].e);
+    let spread = false;
+    return items.reduce<V.Value>((v, x, i) => {
+      if (x.k === "spread") spread = true;
+      const child = x.k === "spread" ? V.select(go(x.e), "*") : go(x);
+      return V.join(v, V.field(spread ? "*" : String(i), child));
+    }, {});
+  }
   private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env), depth = 0) {
     const f = e.f;
     const callee = go(f);
     const method = f.k === "member" ? f.p : f.k === "index" ? litKey(f.i) : undefined;
     const prelude = f.k === "id" && !env.lookup(f.name) && ["map", "filter", "every"].includes(f.name);
     const collection = method && !callee.result && !callee.effect && DRAFT_CALLBACKS.has(method);
-    const args = prelude || collection || callee.args || callee.answers || callee.result ? e.args.map(go) : [];
+    const start = this.spreadStart(f, e.args, env);
+    const packed = start !== undefined && start >= 0;
+    const args = prelude || collection || callee.args || callee.answers || callee.result
+      ? (packed ? e.args.slice(0, start) : e.args).map(go) : [];
+    const tail = packed ? this.arrayValue(e.args.slice(start), go) : undefined;
     const call = V.invoke(callee, args, mode, key => this.nativeBodies.has(e)
       ? { args: [[0, { context: key }, []]] }
-      : this.contextInput(env.region, key, depth));
+      : this.contextInput(env.region, key, depth), tail);
     if (prelude || (collection && (f.k === "member" || f.k === "index"))) {
       const c = f.k === "id" ? V.collection(f.name, args[0] ?? {}, args[1] ?? {}) : V.collection(method!, go(f.o), args[0] ?? {}, args[1]);
       call.answer = V.join(call.answer, c.answer);
@@ -2481,14 +2505,7 @@ class Checker {
       case "call": return this.invocation(e, env, "return", go, arrows.length).answer;
       case "await": return V.awaited(go(e.e));
       case "rec": return e.fields.reduce<V.Value>((v, f) => V.join(v, "spread" in f ? go(f.spread) : V.field(f.key, go(f.v))), {});
-      case "arr": {
-        let spread = false;
-        return e.items.reduce<V.Value>((v, x, i) => {
-          if (x.k === "spread") spread = true;
-          const child = x.k === "spread" ? V.select(go(x.e), "*") : go(x);
-          return V.join(v, V.field(spread ? "*" : String(i), child));
-        }, {});
-      }
+      case "arr": return this.arrayValue(e.items, go);
       case "catch": case "if": case "bin": {
         if (e.k === "bin" && !["&&", "||", "??"].includes(e.op)) return {};
         const [a, b] = e.k === "if" ? [e.t, e.f] : e.k === "catch" ? [e.e, e.alt] : [e.l, e.r];
