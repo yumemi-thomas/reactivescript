@@ -227,9 +227,13 @@ export class Oracle {
   }
   /** A region: its declarations, the awaits its own view reads (07 §3), then its view. */
   region(decls: Decl[], view: Markup[], scope: Scope): unknown[] {
-    this.declare(decls, scope);
-    for (const e of viewReaders(view)) this.hoistAwaits(null, e, scope, false);
-    return this.fragment(view, scope);
+    const render = () => {
+      scope.owner = getOwner();
+      this.declare(decls, scope);
+      for (const e of viewReaders(view)) this.hoistAwaits(null, e, scope, false);
+      return this.fragment(view, scope);
+    };
+    return decls.some(d => d.k === "provide") ? createRoot(render) : render();
   }
   /** R-f-4: error class names → their values; undefined: every failure. */
   classValues(names: string[] | undefined, scope: Scope): unknown[] | undefined {
@@ -254,7 +258,11 @@ export class Oracle {
       if (d.k === "component") scope.vars.set(d.name, { k: "comp", decl: d, home: scope });
       if (d.k === "action") scope.vars.set(d.name, { k: "action", run: this.lowerAction(d.params, d.body, scope) });
     }
-    for (const d of decls) {
+    // Resolve provisions before eager child reads, after allocating sources.
+    const ordered = decls.some(d => d.k === "provide")
+      ? [...decls.filter(d => d.k === "source"), ...decls.filter(d => d.k === "provide"), ...decls.filter(d => d.k !== "source" && d.k !== "provide")]
+      : decls;
+    for (const d of ordered) {
       switch (d.k) {
         case "provide": {                                               // RG-7a: setContext on the current owner; a provided source is the source
           const ctx = this.ctxNamed(d.name, scope).ctx;
@@ -681,8 +689,11 @@ export class Oracle {
             if (!run) { run = {}; parts.push(run); }
             Object.defineProperty(run, a.name, { enumerable: true, get: () => this.ev(a.e, scope) });
           }
-          const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(m.children, scope) }); parts.push(kids);
-          const props = parts.length === 1 ? kids : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
+          if (m.children.length || !m.attrs.some(a => a.name === "children" || a.name === "...")) {
+            const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(m.children, scope) }); parts.push(kids);
+          }
+          else parts.unshift({ children: [] });   // the empty view if no spread has children
+          const props = parts.length === 1 && typeof parts[0] !== "function" ? parts[0] : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
           return R.createComponent((p: any) => { const s2 = new Scope(home); s2.vars.set(comp.props, { k: "const", value: p }); return this.region(comp.decls, comp.view, s2); }, props);
         }
         const el = R.createElement(m.tag);

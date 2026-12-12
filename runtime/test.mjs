@@ -52,6 +52,29 @@ console.log(JSON.stringify(retained));
 `);
   const retained = execFileSync(process.execPath, ["--conditions=browser", "dispose.mjs"], { cwd: tmp }).toString().trim();
   check("the application keeps no scenario references to disposed factory instances", retained === "[]", retained);
+  // RG-4c: JSX children may be supplied directly by a Solid host.
+  writeFileSync(path.join(tmp, "slot.rx"), [
+    "component Slot(props: { children?: View }) {",
+    "  { children } = props",
+    "  <span>{children}</span>",
+    "}",
+    "export component Pass(props: { children?: View }) { <Slot {...props} /> }",
+  ].join("\n"));
+  const slot = JSON.parse(compile(path.join(tmp, "slot.rx"), "ssr", "@solidjs/web", false, true));
+  writeFileSync(path.join(tmp, "slot.mjs"), Object.values(slot.modules)[0].code);
+  writeFileSync(path.join(tmp, "children.mjs"), `
+import lib from "./slot.mjs";
+import { createApp } from "@reactivescript/runtime";
+const app = createApp();
+let html = "";
+app.stream(() => {
+  const { Pass } = lib(app);
+  return [Pass({ children: ["Trigger ", "one"] }), Pass({})];
+}, { write: s => { html += s; }, end: () => console.log(html) });
+`);
+  const children = execFileSync(process.execPath, ["children.mjs"], { cwd: tmp }).toString();
+  const text = children.replace(/<script[\s\S]*?<\/script>|<[^>]*>/g, "").trim();
+  check("forwarded JSX children keep mixed text and omit missing children", text === "Trigger one", text.slice(0, 100));
   const out = JSON.parse(compile(path.resolve(here, "../examples/todo.rx"), "ssr"));
   writeFileSync(path.join(tmp, "todo.mjs"), Object.values(out.modules)[0].code);
   writeFileSync(path.join(tmp, "ssr.mjs"), `import main from "./todo.mjs";\nimport { createApp } from "@reactivescript/runtime";\nconst app = createApp(); let html = "";\napp.stream(main(app), { write: s => { html += s; }, end: () => console.log(html) });\n`);

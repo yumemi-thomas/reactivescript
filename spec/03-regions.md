@@ -139,7 +139,11 @@ A component is a function from a props value to a region whose tail is a view.
   (S-check-1; before 2026-11-14 it read `undefined` silently).
 - **RG-4c (Children).** `children` is a view value evaluated in the *caller's*
   region: its readers are the caller's, its lifetime is the caller's, and the
-  child only decides where it is placed. A child that needs to create its
+  child only decides where it is placed. A self-closing application forwards
+  children supplied by a prop or spread. Nested markup takes precedence.
+  A Solid host's JSX children, including an array of text fragments, render
+  as JSX. Other arrays retain the data formatting of an ordinary read.
+  A child that needs to create its
   content more than once, or conditionally own it, asks for a function prop
   instead, which is ordinary.
 - **RG-4d (No return channel).** A component body evaluates to its view and
@@ -232,7 +236,10 @@ palette = (use theme).palette           // used: in any region beneath — the n
   module's own context — the rows are inferred from its provisions in that
   module (CN-4a: checked where written).
 - **RG-7d.** Solid: `createContext` (the declaration; a default is its
-  default value) / `useContext`; a provision is the Provider's value.
+  default value) / `useContext`. A region that provides a context gets a
+  child owner on the server and client. It establishes the provision before
+  eager reads of children, including those in destructuring equations.
+  Siblings keep their original owner and context (S-context-2).
 
 ### RG-5 Boundaries
 

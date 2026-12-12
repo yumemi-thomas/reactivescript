@@ -349,6 +349,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
     module(key: unknown, factory: (rt: unknown) => Record<string, unknown>) { let m = modules.get(key); if (!m) { m = factory(app); modules.set(key, m); } return m; },
     // ---- context (RG-7) ----
+    // RG-7b: a provider gets its own child owner on both rendering targets.
+    providerScope: <T>(body: () => T): T => createRoot(() => body()),
     owner: () => getOwner(),
     /** `context x: T = d` (RG-7): the declaration is the identity; `d`, if any, is evaluated once, owned where it is declared. */
     /** `context x: T = d` (RG-7): the declaration is the identity (a sentinel default: absence is ours to decide); `d` is

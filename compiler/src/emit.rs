@@ -57,6 +57,10 @@ struct FnRef {
 #[derive(Clone)]
 struct Bind {
     kind: Kind,
+    // RG-4c: a host's children (including mixed text arrays) are JSX,
+    // even when they would also be valid ordinary data.
+    props: bool,
+    view: bool,
     js: String,
     w: Option<String>,
     f: Option<FnRef>,
@@ -78,7 +82,7 @@ struct Bind {
     draft_args: Vec<usize>,
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![] }
+    Bind { kind, props: false, view: false, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![] }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -565,7 +569,12 @@ impl<'p> Gen<'p> {
             // a component's view (or the program's) has its own scope; a branch keeps its view's
             self.style_hash = self.style(view)?;
         }
-        let r = self.block0(decls, view, env, exports_tail);
+        // A JSX component does not necessarily get a fresh Solid owner. A
+        // provision belongs to this region and must never mutate its siblings.
+        let scoped = exports_tail.is_none() && decls.iter().any(|d| matches!(d, Decl::Provide { .. }));
+        let r = self.block0(decls, view, env, exports_tail).map(|body| {
+            if scoped { vec![S::Return(Some(rtc("providerScope", vec![arrow_block(vec![], body, false)])))] } else { body }
+        });
         self.style_hash = prev;
         r
     }
@@ -754,6 +763,7 @@ impl<'p> Gen<'p> {
                 Decl::Eq { name, e, .. } if unwrap_server(e).is_some() => self.set(env, name, val(mg(name))),
                 Decl::Eq { name, e, deferred, .. } => {
                     let mut b = bind(Kind::Acc, mg(name));
+                    b.view = self.view_value(e, env);
                     if let ExprKind::Call { f, .. } = &e.k {
                         if let ExprKind::Id(fname) = &f.k {
                             // MO-11f: a factory's component is a JSX tag
@@ -957,7 +967,9 @@ impl<'p> Gen<'p> {
             done.insert(k);
             order.push(d);
         }
-        for d in &vals {
+        // Establish providers before eagerly computed children. visit still
+        // orders a provider's dependencies before the provider itself.
+        for d in vals.iter().filter(|d| matches!(d, Decl::Provide { .. })).chain(&vals) {
             visit(d, &vals, &local, &key, &mut done, &mut busy, &mut order);
         }
         for d in order {
@@ -1385,7 +1397,7 @@ impl<'p> Gen<'p> {
             return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body: vec![S::Return(Some(x))], is_async: false, generator: false }));
         }
         // an instantiating fn (RG-6): called once, returns the accessor of its tail
-        let mut body = self.block(decls, &[], inner, None, false)?;
+        let mut body = self.block0(decls, &[], inner, None)?;
         strip_return_null(&mut body);
         // RG-6d: one read-only object per instance. Reuse named accessors
         // and memoize other field expressions independently in this owner.
@@ -1525,7 +1537,7 @@ impl<'p> Gen<'p> {
     fn component(&mut self, d: &Decl, env: Env) -> R<S> {
         let Decl::Component { name, props, decls, view, .. } = d else { unreachable!() };
         let inner = self.new_env(Some(env));
-        self.set(inner, props, val(mg(props)));
+        self.set(inner, props, Bind { props: true, ..val(mg(props)) });
         let body = self.block(decls, view, inner, None, true)?;
         Ok(S::Func(Func { name: Some(cm(name)), params: vec![P::Id(mg(props))], directives: vec![], body, is_async: false, generator: false }))
     }
@@ -2136,6 +2148,13 @@ impl<'p> Gen<'p> {
         let x = self.expr(e, env, &Ctx { imp: is_handler(name), ..Ctx::default() })?;
         Ok((name.to_string(), AttrValue::Expr(x)))
     }
+    fn view_value(&self, e: &Expr, env: Env) -> bool {
+        match &e.k {
+            ExprKind::Id(n) => self.lookup(env, n).is_some_and(|b| b.view),
+            ExprKind::Member { o, p, .. } if p == "children" => matches!(&o.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.props)),
+            _ => false,
+        }
+    }
     fn child(&mut self, m: &Markup, env: Env) -> R<Option<Child>> {
         let re = reactive();
         let line = m.line;
@@ -2144,6 +2163,7 @@ impl<'p> Gen<'p> {
             MarkupKind::Text(s) => Child::Expr(str(s.clone())),
             // CSS-4: removed; the stylesheet is the module's
             MarkupKind::Style(_) => return Ok(None),
+            MarkupKind::Read(e) if self.view_value(e, env) => Child::Expr(self.expr(e, env, &re)?),
             MarkupKind::Read(e) => Child::Expr(rtc("show", vec![self.expr(e, env, &re)?])),
             MarkupKind::El { tag, children, .. } if tag.is_empty() => {
                 if children.is_empty() {
@@ -2184,7 +2204,7 @@ impl<'p> Gen<'p> {
                 let rest: Vec<Markup> = children.iter().filter(|c| !matches!(&c.kind, MarkupKind::Mview { prop: Some(_), .. })).cloned().collect();
                 if rest.is_empty() {
                     // MO-11: a JS component gets JSX's own `<X />`, with no children prop
-                    if shape != Some(FShape::Comp) {
+                    if shape != Some(FShape::Comp) && !attrs.iter().any(|a| a.name == "children" || a.name == "...") {
                         xs.push(("children".into(), AttrValue::Expr(E::Arr(vec![]))));
                     }
                     el(name, xs, vec![], true)
