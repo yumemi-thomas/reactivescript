@@ -222,7 +222,7 @@ class Proj {
       }
     }
     for (const d of this.order(ds)) {
-      if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`};`, d.line);
+      if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`}; type __rx$slot$${d.name} = typeof ${d.name};`, d.line);
       if (d.k === "eq") {
         const x = d.e.k === "call" && d.e.f.k === "id" ? this.refFns.get(d.e.f.name) : undefined;   // MO-10b: a `ref` result is read as its value
         const shape = x?.shape;
@@ -280,7 +280,11 @@ class Proj {
         case "expr": this.w.emit(`${ind}${e(s.e)};`, 0); break;
         case "return": this.w.emit(`${ind}return${s.e ? " " + e(s.e) : ""};`, 0); break;
         case "throw": this.w.emit(`${ind}throw ${e(s.e)};`, 0); break;
-        case "write": case "optimistic": this.w.emit(`${ind}__.set(${this.target(s.target)})(${e(s.e)});`, 0); break;
+        case "write": case "optimistic": {
+          const root = s.k === "write" && !s.target.ctx && !s.target.path.length;
+          const type = root ? `<__rx$slot$${s.target.name}>` : "";
+          this.w.emit(`${ind}__.set${type}(${this.target(s.target)})(${e(s.e)});`, 0); break;
+        }
         case "refresh": case "affects": this.w.emit(`${ind}void ${s.name};`, 0); break;
         case "action": this.w.emit(`${ind}void (async () => {`, 0); this.stmts(s.body, ind + "  "); this.w.emit(`${ind}})();`, 0); break;
         case "for": this.w.emit(`${ind}for (const ${s.name} of ${e(s.e)}) {`, 0); this.stmts(s.body, ind + "  "); this.w.emit(`${ind}}`, 0); break;
@@ -296,7 +300,11 @@ class Proj {
   }
   private target(t: Target): string {
     let s = t.ctx ? `__.use(${t.name})` : t.name;
-    for (const p of t.path) s += typeof p === "string" ? `.${p}` : `[${this.expr(p, true)}]`;
+    for (const [i, p] of t.path.entries()) {
+      // Preserve parent narrowing, but a guard on the leaf only narrows reads.
+      if (i === t.path.length - 1) s = `__.typed(${s})`;
+      s += typeof p === "string" ? `.${p}` : `[${this.expr(p, true)}]`;
+    }
     return s;
   }
 

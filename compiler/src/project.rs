@@ -578,7 +578,9 @@ impl Proj<'_> {
                         Some(t) => Code::of(&format!("__.typed<{t}>(")).c(self.expr(init, false, None)).t(")"),
                         None => Code::of("__.src(").c(self.expr(init, false, None)).t(")"),
                     };
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp), *line);
+                    // A guard narrows reads in the branch. A whole write
+                    // still takes the complete slot type at the declaration.
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(&format!("; type __rx$slot${name} = typeof {name};")).from(sp), *line);
                 }
                 Decl::Eq { name, e, line, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -780,7 +782,10 @@ impl Proj<'_> {
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     let t = self.target(target, sp, &mut at);
                     let v = self.expr(e, true, None);
-                    self.w.emit(Code::of(&format!("{ind}__.set(")).c(t).t(")(").c(v).t(");").from(sp), 0);
+                    let ty = if matches!(s.k, StmtKind::Write { .. }) && !target.is_ctx() && target.path.is_empty() {
+                        format!("<__rx$slot${}>", target.name)
+                    } else { String::new() };
+                    self.w.emit(Code::of(&format!("{ind}__.set{ty}(")).c(t).t(")(").c(v).t(");").from(sp), 0);
                 }
                 StmtKind::Refresh(n) | StmtKind::Affects(n) => {
                     let nm = self.name(n, sp, &mut at);
@@ -829,7 +834,9 @@ impl Proj<'_> {
     fn target(&mut self, t: &Target, within: Span, at: &mut usize) -> Code {
         let nm = self.name(&t.name, within, at);
         let mut s = if t.is_ctx() { Code::of("__.use(").c(nm).t(")") } else { nm };
-        for p in &t.path {
+        for (i, p) in t.path.iter().enumerate() {
+            // Preserve parent narrowing without narrowing the written field.
+            if i + 1 == t.path.len() { s = Code::of("__.typed(").c(s).t(")"); }
             s = match p {
                 PathSeg::Name(n) => {
                     let m = self.name(n, within, at);
