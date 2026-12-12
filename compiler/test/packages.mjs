@@ -93,6 +93,20 @@ try {
   writeFileSync(path.join(helpers, "text.d.rx"), 'export pure fn upper(input: string): string\nexport pure fn controls(): { start: () => void; read: () => number } instantiates');
   writeFileSync(path.join(helpers, "text.d.ts"), 'import type { Text } from "./types.js"; export function upper(s: Text): Text; export function controls(): { start: () => void; read: () => number };');
   writeFileSync(path.join(helpers, "types.d.ts"), 'export type Text = string;');
+  // The adapter imports a conditional type back from its native caller.
+  // Omitting resolution of that edge leaked undeclared T_1 into dist.
+  writeFileSync(query, 'import { wrap } from "./host/text.js"\n' + read(query) +
+    '\nexport type Widen<T> = T extends number ? number : T\n' +
+    'export type Wrapped<T> = { value: T }\n' +
+    'export fn makeWrapped<T>(x: T) {\n  result = wrap<T>(x)\n  result\n}\n');
+  for (const [ext, declaration] of [
+    ["js", "export const wrap = value => ({ value });"],
+    ["d.rx", "export pure fn wrap<T>(x: T): Wrapped<Widen<T>> instantiates"],
+    ["d.ts", 'import type { Wrapped, Widen } from "../index.js"; export function wrap<T>(x: T): Wrapped<Widen<T>>;'],
+  ]) {
+    const file = path.join(helpers, "text." + ext);
+    writeFileSync(file, read(file) + "\n" + declaration);
+  }
   writeFileSync(path.join(helpers, "private.js"), 'throw Error("not part of the package");');
   const archives = [];
   for (const name of ["forms", "ui", "query"]) {
@@ -342,6 +356,13 @@ try {
   writeFileSync(file, pick.replace("value={name}", "value={123}"));
   const wrongPick = types();
   assert.match(wrongPick.stdout + wrongPick.stderr, /TS2322/);
+  const wrapped = 'import { makeWrapped } from "@acme/query"\nbox = makeWrapped(1)\nvalue: number = box.value\nexport default component App() { <p>{value}</p> }';
+  writeFileSync(file, wrapped);
+  const validBox = types();
+  assert.equal(validBox.status, 0, validBox.stdout + validBox.stderr);
+  writeFileSync(file, wrapped.replace("value: number", "value: string"));
+  const badBox = types();
+  assert.match(badBox.stdout + badBox.stderr, /TS2322/);
   const typed = 'import type { Field } from "@acme/forms"\n' +
     source.replace('form = ', 'source field: Field := { name: "tea" }\n  form = ');
   writeFileSync(file, typed);

@@ -100,6 +100,18 @@ function declarations(ts, pkg, modules, prelude, write) {
   const { readFile, fileExists } = host;
   host.readFile = p => files.get(slash(p)) ?? readFile(p);
   host.fileExists = p => files.has(slash(p)) || fileExists(p);
+  // A companion .d.ts may import a native type by its published .js
+  // path. Resolve that edge to the very same virtual .rx.tsx source.
+  // Unresolved aliases in a skipped declaration otherwise become any or
+  // leak the adapter's private type parameters into the emitted API.
+  host.resolveModuleNameLiterals = (names, parent, _redirect, options) => names.map(({ text }) => {
+    const resolved = ts.resolveModuleName(text, parent, options, host);
+    if (!resolved.resolvedModule && /^\.\.?\/.*\.js$/.test(text)) {
+      const file = slash(path.resolve(path.dirname(parent), text.slice(0, -3) + ".rx.tsx"));
+      if (files.has(file)) return { resolvedModule: { resolvedFileName: file, extension: ts.Extension.Tsx } };
+    }
+    return resolved;
+  });
   const program = ts.createProgram([...files.keys()], opts, host);
   // TypeScript reads, but never emits, hand-written declarations. Preserve
   // their transitive imports, including type-only edges without a JS file.
