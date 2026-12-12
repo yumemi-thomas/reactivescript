@@ -1273,6 +1273,13 @@ export default component App() {
   when ordinary children are accepted. Each view is checked where that
   particular prop is read, including through a package barrel. Executable
   examples include S-module-14 and S-module-44.
+
+  An exported type with view props also carries a `views(…)` summary.
+  The checker follows aliases, intersections, type-only imports and
+  re-exports, including explicit type bodies in JS declaration files.
+  This pass leaves the value module order alone. TypeScript resolves
+  callback parameter types from the original type declarations. See
+  S-module-45.
 - **MO-11l (Fns that render what they are given) — proposed 2026-11-18.**
   `renders` on a declared fn that hands back no component (`createTable(ref
   options: { columns: { cell: Component }[] }): any renders`) says it

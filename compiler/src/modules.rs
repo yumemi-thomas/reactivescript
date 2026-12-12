@@ -492,7 +492,7 @@ pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: 
     }
     fn has_type(l: &Loader, path: &str, name: &str, seen: &mut std::collections::HashSet<String>) -> bool {
         if !seen.insert(format!("{path}#{name}")) { return false; }
-        if matches!(l.signatures.get(path).and_then(|s| s.exports.get(name)), Some(crate::signature::ExportSig::Type)) { return true; }
+        if matches!(l.signatures.get(path).and_then(|s| s.exports.get(name)), Some(crate::signature::ExportSig::Type { .. })) { return true; }
         l.programs.get(path).is_some_and(|p| p.decls.iter().any(|d| match d {
             Decl::TypeDecl { name: n, exported: true, .. } => n == name,
             Decl::Import { reexport: true, type_only: true, names, resolved: Some(r), .. } =>

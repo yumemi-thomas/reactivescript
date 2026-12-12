@@ -13,7 +13,7 @@ use crate::infer::{inferred_action, run_findings, scalar_type, trigger_text, Cod
 use crate::model::{ModelBuilder, ModelSymbol};
 use crate::modules::ModuleSet;
 use crate::parse::{field_rows, js_trim, split_top, JsDecl, Part, Shape as FShape};
-use crate::signature::{Catch, CompSig, ExportSig, ModSig, Own, PropSig, RenderProp, SigParam, HOLD};
+use crate::signature::{Catch, CompSig, ExportSig, ModSig, Own, PropSig, RenderProp, SigParam, TypeViews, HOLD};
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
 use std::cell::Cell;
@@ -1866,7 +1866,7 @@ pub fn check_modules_with(set: &ModuleSet, spa: bool, whole: bool) -> Checked {
 }
 /// E-5a, whole program: as `check_modules_with`, with `hosts` the modules a JS host imports with `?rx-lib` (CP-4d).
 pub fn check_modules_hosts(set: &ModuleSet, spa: bool, whole: bool, hosts: &[String]) -> Checked {
-    let mut sigs: IndexMap<String, ModSig> = set.signatures.clone();
+    let mut sigs = type_signatures(set);
     let mut diags = set.diags.clone();
     let mut models = IndexMap::new();
     let mut facts = vec![];
@@ -2337,7 +2337,7 @@ impl<'a> Checker<'a> {
                     let r = self.region(Some(region), "component", true, Some(name.clone()));
                     sym.comp_region = Some(r);
                     if let Some(ty) = props_type {
-                        let slots = native_render_props(ty, decls);
+                        let slots: IndexMap<_, _> = type_views(ty, decls, &self.opts).slots.into_iter().collect();
                         if !slots.is_empty() { self.render_props.insert(r, slots); }
                     }
                     // E-5a
@@ -2560,7 +2560,7 @@ impl<'a> Checker<'a> {
             let (key, origin_line) = sig.origins.get(name).cloned().unwrap_or_else(|| (direct.clone(), 0));
             let set = |v: &Vec<String>| -> IndexSet<String> { v.iter().cloned().collect() };
             let sym = match x {
-                ExportSig::Type => continue,
+                ExportSig::Type { .. } => continue,
                 ExportSig::Source { value, question, rows, fails } => {
                     let mut s = Sym::new(SymKind::Source, alias, region, line);
                     s.question = *question;
@@ -3082,10 +3082,14 @@ impl<'a> Checker<'a> {
                         self.err("DUPLICATE_DECLARATION", "E-7", format!("{} is exported twice", n.alias));
                         continue;
                     }
-                    if *type_only { exports.insert(n.alias.clone(), ExportSig::Type); continue; }
+                    if *type_only {
+                        let views = imported_views(sig, &n.name);
+                        exports.insert(n.alias.clone(), ExportSig::Type { views });
+                        continue;
+                    }
                     let Some(sig) = sig else { continue };
                     let x = sig.exports.get(&n.name);
-                    if x.is_none() || matches!(x, Some(ExportSig::Type)) {
+                    if x.is_none() || matches!(x, Some(ExportSig::Type { .. })) {
                         self.err("NOT_EXPORTED", "MO-6", format!("{from} does not export value {}{}", n.name, if x.is_some() { " (use export type)" } else { "" }));
                         continue;
                     }
@@ -3103,7 +3107,8 @@ impl<'a> Checker<'a> {
             }
             origins.insert(name.to_string(), (format!("{}#{name}", self.opts.file.as_deref().unwrap_or_default()), d.line()));
             if let Decl::TypeDecl { .. } = d {
-                exports.insert(name.to_string(), ExportSig::Type);
+                let views = type_views(name, &p.decls, &self.opts);
+                exports.insert(name.to_string(), ExportSig::Type { views });
                 continue;
             }
             let Some(&s) = self.envs[env].vars.get(name) else { continue };
@@ -9637,48 +9642,131 @@ pub fn ty_step(t: &str, s: &TStep) -> Option<String> {
         }
     }
 }
-/// MO-11k: only a declared View-returning callback admits a view lambda.
-/// Keep this independent of TS inference, including when the slot is unused.
-fn native_render_props(ty: &str, decls: &[Decl]) -> IndexMap<String, RenderProp> {
-    fn alias<'a>(t: &str, decls: &'a [Decl]) -> Option<&'a str> {
-        let head = t.split('<').next()?.trim();
-        let text = decls.iter().find_map(|d| match d {
-            Decl::TypeDecl { name, text, .. } if name == head => Some(text.as_str()),
-            _ => None,
-        })?;
-        let rest = text.strip_prefix("type").or_else(|| text.strip_prefix("interface"))?.trim_start().strip_prefix(head)?.trim_start();
-        let rest = if rest.starts_with('<') { rest[closes_at(rest, 0)? + 1..].trim_start() } else { rest };
-        Some(rest.strip_prefix('=').unwrap_or(rest).trim())
-    }
-    fn fields(t: &str, decls: &[Decl], seen: &mut HashSet<String>, out: &mut IndexMap<String, RenderProp>) {
-        for p in split_top(ty_clean(t), "&") {
-            let t = ty_clean(&p);
-            if !seen.insert(t.to_string()) { continue; }
-            if let Some(body) = alias(t, decls) {
-                fields(body, decls, seen, out);
-                continue;
+/// MO-11k. The type graph may be cyclic independently of the value graph.
+/// Seed just the view contracts before checking value imports. A changed
+/// contract invalidates the corresponding editor input, even on a type edge.
+pub(crate) fn type_signatures(set: &ModuleSet) -> IndexMap<String, ModSig> {
+    let mut sigs = set.signatures.clone();
+    let mut consumers: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut queue = IndexSet::new();
+    for file in &set.order {
+        for d in &set.programs[file].decls {
+            if matches!(d, Decl::TypeDecl { exported: true, .. } | Decl::Import { type_only: true, reexport: true, .. }) {
+                queue.insert(file.as_str());
             }
-            let Some(body) = t.strip_prefix('{').and_then(|s| s.strip_suffix('}')) else { continue };
-            for field in split_top(body, ",;\n") {
-                let Some((key, value)) = field.split_once(':') else { continue };
-                let key = key.trim().strip_prefix("readonly ").unwrap_or(key.trim()).trim();
-                let name = key.trim_end_matches('?').trim_matches(['"', '\'']);
-                let value = alias(value.trim(), decls).unwrap_or(value);
-                let mut plain = false;
-                let mut render = false;
-                for part in ty_members(value, true) {
-                    let v = alias(&part, decls).unwrap_or(&part);
-                    plain |= matches!(v, "View" | "JSX.Element");
-                    render |= v == "Component" || v.starts_with("Component<") || ty_step(v, &TStep::Call)
-                        .is_some_and(|result| matches!(ty_clean(&result), "View" | "JSX.Element"));
-                }
-                if render { out.insert(name.to_string(), RenderProp { optional: key.ends_with('?'), plain }); }
+            if let Decl::Import { resolved: Some(path), .. } = d {
+                consumers.entry(path).or_default().push(file);
             }
         }
     }
-    let mut out = IndexMap::new();
-    fields(ty, decls, &mut HashSet::new(), &mut out);
-    out
+    while let Some(file) = queue.shift_remove_index(0) {
+        let decls = &set.programs[file].decls;
+        let opts = Opts { sigs: &sigs, declarations: &set.declarations, file: None, spa: false, whole: false };
+        let mut seeds = vec![];
+        for d in decls {
+            match d {
+                Decl::TypeDecl { name, exported: true, .. } => seeds.push((name, type_views(name, decls, &opts))),
+                Decl::Import { names, reexport: true, type_only: true, resolved: Some(path), .. } => {
+                    for n in names { seeds.push((&n.alias, imported_views(sigs.get(path), &n.name))); }
+                }
+                _ => {}
+            }
+        }
+        for (name, views) in seeds {
+            if views == TypeViews::default() { continue; }
+            let sig = sigs.entry(file.to_string()).or_insert_with(|| ModSig { file: file.to_string(), links: vec![], origins: IndexMap::new(), exports: IndexMap::new() });
+            let mut known = imported_views(Some(sig), name);
+            if merge_views(&mut known, views) {
+                sig.exports.insert(name.clone(), ExportSig::Type { views: known });
+                if let Some(deps) = consumers.get(file) { queue.extend(deps.iter().copied()); }
+            }
+        }
+    }
+    sigs
+}
+
+fn imported_views(sig: Option<&ModSig>, name: &str) -> TypeViews {
+    match sig.and_then(|s| s.exports.get(name)) {
+        Some(ExportSig::Type { views }) => views.clone(),
+        _ => TypeViews::default(),
+    }
+}
+
+fn merge_views(out: &mut TypeViews, incoming: TypeViews) -> bool {
+    let mut changed = (!out.render && incoming.render) || (!out.plain && incoming.plain);
+    out.render |= incoming.render;
+    out.plain |= incoming.plain;
+    for (name, slot) in incoming.slots {
+        if let Some((_, old)) = out.slots.iter_mut().find(|p| p.0 == name) {
+            changed |= (!old.plain && slot.plain) || (old.optional && !slot.optional);
+            old.plain |= slot.plain;
+            old.optional &= slot.optional;
+        } else {
+            out.slots.push((name, slot));
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn type_views(ty: &str, decls: &[Decl], opts: &Opts<'_>) -> TypeViews {
+    fn visit(text: &str, decls: &[Decl], opts: &Opts<'_>, js: Option<&[JsDecl]>, field: bool, active: &mut HashSet<String>) -> TypeViews {
+        let mut out = TypeViews::default();
+        for part in ty_members(text, true).iter().flat_map(|m| split_top(m, "&")) {
+            let t = ty_clean(&part);
+            if matches!(t, "View" | "JSX.Element") { out.plain = true; continue; }
+            if t == "Component" || t.starts_with("Component<") || ty_step(t, &TStep::Call).is_some_and(|v| matches!(ty_clean(&v), "View" | "JSX.Element")) {
+                out.render = true;
+                continue;
+            }
+            if let Some(body) = t.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                if field { continue; }
+                for entry in split_top(body, ",;\n") {
+                    let Some((key, value)) = entry.split_once(':') else { continue };
+                    let key = key.trim().strip_prefix("readonly ").unwrap_or(key.trim()).trim();
+                    let name = key.trim_end_matches('?').trim_matches(['"', '\'']);
+                    let v = visit(value, decls, opts, js, true, active);
+                    if v.render { out.slots.push((name.to_string(), RenderProp { optional: key.ends_with('?'), plain: v.plain })); }
+                }
+                continue;
+            }
+            let head = t.split('<').next().unwrap_or("").trim();
+            if head.is_empty() || !head.chars().all(|x| x.is_ascii_alphanumeric() || x == '_' || x == '$') { continue; }
+            let mut local = head;
+            let mut source = js;
+            if js.is_none() {
+                for d in decls {
+                    let Decl::Import { names, resolved, declared, reexport: false, .. } = d else { continue };
+                    let Some(n) = names.iter().find(|n| n.alias == head) else { continue };
+                    local = &n.name;
+                    if let Some(path) = resolved {
+                        merge_views(&mut out, imported_views(opts.sigs.get(path), &n.name));
+                        local = "";
+                    }
+                    if let Some(path) = declared { source = opts.declarations.get(path).map(Vec::as_slice); }
+                    break;
+                }
+            }
+            if local.is_empty() { continue; }
+            let def = if let Some(ds) = source {
+                ds.iter().find_map(|d| match d { JsDecl::Type { name, text, .. } if name == local => Some(text.as_str()), _ => None })
+            } else {
+                decls.iter().find_map(|d| match d { Decl::TypeDecl { name, text, .. } if name == local => Some(text.as_str()), _ => None })
+            };
+            let Some(def) = def else { continue };
+            let Some(body) = def.strip_prefix("type").or_else(|| def.strip_prefix("interface")).and_then(|s| s.trim_start().strip_prefix(local)) else { continue };
+            let mut body = body.trim_start();
+            if body.starts_with('<') {
+                let Some(end) = closes_at(body, 0) else { continue };
+                body = body[end + 1..].trim_start();
+            }
+            if !active.insert(def.to_string()) { continue; }
+            merge_views(&mut out, visit(body.strip_prefix('=').unwrap_or(body), decls, opts, source, field, active));
+            active.remove(def);
+        }
+        out
+    }
+    visit(ty, decls, opts, None, false, &mut HashSet::new())
 }
 
 /// MO-10b: a JavaScript result can carry commands. Keep their paths in

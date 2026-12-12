@@ -697,7 +697,7 @@ impl<'p> Gen<'p> {
                     Decl::TypeDecl { exported: true, name, .. } => *name == n.name,
                     Decl::Import { type_only: true, reexport: true, names, .. } => names.iter().any(|t| t.alias == n.name),
                     _ => false,
-                })) || self.set.signatures.get(r).and_then(|s| s.exports.get(&n.name)).is_some_and(|x| matches!(x, ExportSig::Type));
+                })) || self.set.signatures.get(r).and_then(|s| s.exports.get(&n.name)).is_some_and(|x| matches!(x, ExportSig::Type { .. }));
                 if is_type {
                     continue; // a type binds nothing
                 }

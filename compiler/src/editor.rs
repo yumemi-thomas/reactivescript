@@ -91,7 +91,7 @@ impl Workspace {
         read: Disk,
         out: &mut Value,
     ) -> Vec<Diagnostic> {
-        let mut sigs = set.signatures.clone();
+        let mut sigs = crate::check::type_signatures(&set);
         let mut diagnostics = set.diags.clone();
         let mut checked = vec![];
         for path in &set.order {

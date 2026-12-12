@@ -19,7 +19,7 @@
 // stores where they outlive it (O-3) — in its module's sources, or through a provision above it — so a closure passed for one
 // is checked at the application. Context keys are paths relative to the signature's own module.
 import * as V from "./value.ts";
-import type { ModSig, ExportSig, CompSig } from "./check.ts";
+import type { ModSig, ExportSig, CompSig, TypeViews } from "./check.ts";
 import { EMPTY_SHAPE, type Shape } from "./content.ts";
 
 type Catch = Set<string> | "all";
@@ -64,7 +64,7 @@ function line(file: string, name: string, x: ExportSig): string {
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
     case "action": return `export action ${name}`;
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
-    case "type": return `export type ${name}`;
+    case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length ? ` views(${JSON.stringify(x.views)})` : "");
     case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}`; }
     case "comp": {
       const s = x.sig;
@@ -213,7 +213,17 @@ export function parseSignature(src: string, file: string, links = new Map<string
       value = V.decode(parseJSON(suffix[1], fail), fail);
       s = s.slice(0, suffix.index);
     }
-    if ((m = /^type\s+([A-Za-z_$][\w$]*)/.exec(s))) { exports.set(m[1], { kind: "type" }); return; }
+    if ((m = /^type\s+([A-Za-z_$][\w$]*)/.exec(s))) {
+      const tail = s.slice(m[0].length).trim();
+      let views: TypeViews = { render: false, plain: false, slots: [] };
+      if (tail.startsWith("views(")) {
+        if (!tail.endsWith(")")) fail("type views");
+        views = parseJSON(tail.slice(6, -1), fail) as TypeViews;
+        if (!views || typeof views.render !== "boolean" || typeof views.plain !== "boolean" || !Array.isArray(views.slots) ||
+          !views.slots.every(p => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1]?.optional === "boolean" && typeof p[1]?.plain === "boolean")) fail("type views");
+      }
+      exports.set(m[1], { kind: "type", views }); return;
+    }
     if ((m = /^action\s+([A-Za-z_$][\w$]*)$/.exec(s))) { exports.set(m[1], { kind: "action" }); return; }
     if ((m = /^error\s+([A-Za-z_$][\w$]*)\s*(?:\(([^)]*)\))?$/.exec(s))) { exports.set(m[1], { kind: "errclass", params: (m[2] ?? "").split(",").map(x => x.trim()).filter(Boolean) }); return; }
     if ((m = /^source\s+([A-Za-z_$][\w$]*)\s*(?::(?!=)\s*(.*?))?\s*(:?=)\s*…$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("a source's rows"); exports.set(m[1], { kind: "source", value, question: m[3] === "=", rows: r.rows, fails: r.fails }); return; }

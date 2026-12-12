@@ -58,6 +58,7 @@ const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
+export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][] };
 export type CompSig = { borrows?: string[][]; calls?: string[][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
@@ -526,7 +527,7 @@ export type ExportSig =
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
   | { kind: "context"; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
-  | { kind: "type" };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
+  | { kind: "type"; views: TypeViews };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
 export type ModSig = { file: string; origins?: Map<string, [string, number]>; exports: Map<string, ExportSig> };
 type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean };   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
 
@@ -534,7 +535,7 @@ export function check(p: Program, opts: Opts = {}): Diagnostic[] { const c = new
 export function checkWithSignature(p: Program, opts: Opts = {}): { diags: Diagnostic[]; advice: Diagnostic[]; sig: ModSig; model: Model; peeks: PeekFacts } { const c = new Checker(opts); c.run(p); return { diags: c.diags, advice: c.advice, sig: c.signature(p), model: c.model.build(opts.file ?? "main.rx"), peeks: c.peekFacts(p) }; }
 /** CN-4b / MO-3: check every module of a program, dependencies first, each against its imports' signatures only. */
 export function checkModules(set: ModuleSet, spa = false, whole = false, hosts: string[] = []): { diags: Diagnostic[]; advice: Diagnostic[]; sigs: Map<string, ModSig>; models: Map<string, Model> } {   // whole: E-5a, the modules are the whole program
-  const sigs = new Map<string, ModSig>(set.signatures ?? []); const diags: Diagnostic[] = [...set.diags];   // MO-9: a module known by its .d.rx
+  const sigs = typeSignatures(set); const diags: Diagnostic[] = [...set.diags];   // MO-9: a module known by its .d.rx
   const models = new Map<string, Model>();                              // CP-6: each module's resolved model
   const facts: [string, PeekFacts][] = []; const advice: Diagnostic[] = [];   // advice: 99, the advisory rows — about a correct program, never an error
   for (const path of set.order) { const r = checkWithSignature(set.programs.get(path)!, { sigs, file: path, declarations: set.declarations, spa, whole }); diags.push(...r.diags); advice.push(...r.advice); sigs.set(path, r.sig); models.set(path, r.model); facts.push([path, r.peeks]); }
@@ -885,7 +886,7 @@ class Checker {
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
       if (d.k === "action") { sym.io = true; sym.arity = d.params.length; }                 // R-io-2: an action is io; AC-1f: its parameters
       if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
-      if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = nativeRenderProps(d.propsType, decls); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
+      if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = Object.fromEntries(typeViews(d.propsType, decls, this.opts).slots.map(([name, slot]) => [name, { render: true as const, ...slot }])); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
       if (d.k === "eq") sym.eqDecl = d;
       if (d.k === "eq") { sym.mapsRecords = !d.key && mapsIntoRecords(d.e); if (d.e.k === "id") { const t = env.lookup(d.e.name); if (t?.io) sym.io = true; } this.foreignPart(sym, d.e, env); if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.carrier) { const by = env.lookup(d.e.f.name)!; sym.carried = { args: d.e.args, env, ...(by.under ? { under: by.under } : {}) }; } sym.carriedExpr = { e: d.e, env }; sym.val = { e: d.e, env }; }   // MO-11o; MO-10k
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) { sym.kind = "server"; sym.params = sf.params.map(name => ({ name, ref: false })); this.serverExprs.set(sf, sym); } }   // SF-1d: a wrapped server fn is one, its rows the function's
@@ -1139,7 +1140,7 @@ class Checker {
         const sig = this.opts.sigs?.get(d.resolved);
         for (const { name, alias } of d.names) {
           if (exports.has(alias)) { this.err("DUPLICATE_DECLARATION", "E-7", alias + " is exported twice"); continue; }
-          if (d.typeOnly) { exports.set(alias, { kind: "type" }); continue; }
+          if (d.typeOnly) { exports.set(alias, { kind: "type", views: importedViews(sig, name) }); continue; }
           const x = sig?.exports.get(name);
           if (!x || x.kind === "type") {
             if (sig) this.err("NOT_EXPORTED", "MO-6", d.from + " does not export value " + name + (x ? " (use export type)" : ""));
@@ -1153,7 +1154,7 @@ class Checker {
       if (!(d as { exported?: boolean }).exported || !("name" in d)) continue;
       if (exports.has(d.name)) { this.line = d.line; this.err("DUPLICATE_DECLARATION", "E-7", d.name + " is exported twice"); continue; }
       origins.set(d.name, [(this.opts.file ?? "") + "#" + d.name, d.line]);
-      if (d.k === "typedecl") { exports.set(d.name, { kind: "type" }); continue; }
+      if (d.k === "typedecl") { exports.set(d.name, { kind: "type", views: typeViews(d.name, p.decls, this.opts) }); continue; }
       const s = env.vars.get(d.name); if (!s) continue;
       switch (s.kind) {
         case "source": exports.set(d.name, { kind: "source", value: s.value ?? {}, question: !!s.question, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls) }); break;
@@ -3536,46 +3537,103 @@ export function tyStep(t: string, s: TStep): string | undefined {
   if (s === "elem") { if (t.endsWith("[]")) return t.slice(0, -2).trim(); for (const w of ["Array<", "ReadonlyArray<"]) if (t.startsWith(w)) return t.endsWith(">") ? t.slice(w.length, -1).trim() : undefined; return undefined; }
   return tyFields(t)?.find(f => f[0] === s.field)?.[1];
 }
-/** MO-11k: identify explicit View-returning slots, including local aliases. */
-function nativeRenderProps(ty: string, decls: Decl[]): Record<string, RenderProp> {
-  const slots: Record<string, RenderProp> = Object.create(null);
-  const seen = new Set<string>();
-  const alias = (t: string) => {
-    const head = t.split("<", 1)[0].trim();
-    const d = decls.find(d => d.k === "typedecl" && d.name === head);
-    if (d?.k !== "typedecl" || !d.text) return;
-    let rest = d.text.replace(/^(type|interface)\s+/, "").slice(head.length).trimStart();
-    if (rest.startsWith("<")) {
-      const end = closesAt(rest, 0); if (end === undefined) return;
-      rest = rest.slice(end + 1).trimStart();
+/** MO-11k. The type graph can be cyclic independently of the value graph.
+ * Seed only the exported view descriptions. No value module runs here. */
+function emptyViews(): TypeViews { return { render: false, plain: false, slots: [] }; }
+function importedViews(sig: ModSig | undefined, name: string): TypeViews {
+  const x = sig?.exports.get(name);
+  return x?.kind === "type" ? x.views : emptyViews();
+}
+function typeSignatures(set: ModuleSet) {
+  const sigs = new Map<string, ModSig>(set.signatures ?? []);
+  const consumers = new Map<string, string[]>();
+  const queue = new Set<string>();
+  for (const file of set.order) for (const d of set.programs.get(file)!.decls) {
+    if (d.k === "typedecl" && d.exported || d.k === "import" && d.typeOnly && d.reexport) queue.add(file);
+    if (d.k === "import" && d.resolved) {
+      const list = consumers.get(d.resolved) ?? [];
+      list.push(file); consumers.set(d.resolved, list);
     }
-    return rest.replace(/^=/, "").trim();
-  };
-  function fields(text: string) {
-    for (const p of splitTop(tyClean(text), "&")) {
-      const t = tyClean(p);
-      if (seen.has(t)) continue;
-      seen.add(t);
-      const body = alias(t);
-      if (body !== undefined) { fields(body); continue; }
-      if (!t.startsWith("{") || !t.endsWith("}")) continue;
-      for (const field of splitTop(t.slice(1, -1), ",;\n")) {
-        const i = field.indexOf(":"); if (i < 0) continue;
-        const key = field.slice(0, i).trim().replace(/^readonly\s+/, "");
-        const name = key.replace(/\?$/, "").replace(/^["']|["']$/g, "");
-        const value = field.slice(i + 1).trim();
-        let render = false, plain = false;
-        for (const part of tyMembers(alias(value) ?? value, true)) {
-          const v = alias(part) ?? part;
-          plain ||= v === "View" || v === "JSX.Element";
-          render ||= v === "Component" || v.startsWith("Component<") || ["View", "JSX.Element"].includes(tyClean(tyStep(v, "call") ?? ""));
-        }
-        if (render) slots[name] = { render: true, optional: key.endsWith("?"), plain };
+  }
+  for (const file of queue) {
+    queue.delete(file);
+    const ds = set.programs.get(file)!.decls;
+    const record = (name: string, v: TypeViews) => {
+      if (!v.render && !v.plain && !v.slots.length) return;
+      if (!sigs.has(file)) sigs.set(file, { file, exports: new Map() });
+      const sig = sigs.get(file)!;
+      const known = importedViews(sig, name);
+      if (!mergeViews(known, v)) return;
+      sig.exports.set(name, { kind: "type", views: known });
+      for (const dep of consumers.get(file) ?? []) queue.add(dep);
+    };
+    for (const d of ds) {
+      if (d.k === "typedecl" && d.exported) record(d.name, typeViews(d.name, ds, { sigs, declarations: set.declarations }));
+      if (d.k === "import" && d.typeOnly && d.reexport && d.resolved) {
+        for (const n of d.names) record(n.alias, importedViews(sigs.get(d.resolved), n.name));
       }
     }
   }
-  fields(ty);
-  return slots;
+  return sigs;
+}
+function mergeViews(out: TypeViews, incoming: TypeViews): boolean {
+  let changed = (!out.render && incoming.render) || (!out.plain && incoming.plain);
+  out.render ||= incoming.render; out.plain ||= incoming.plain;
+  for (const [name, slot] of incoming.slots) {
+    const old = out.slots.find(p => p[0] === name)?.[1];
+    if (!old) { out.slots.push([name, { ...slot }]); changed = true; }
+    else {
+      changed ||= (!old.plain && slot.plain) || (old.optional && !slot.optional);
+      old.plain ||= slot.plain; old.optional &&= slot.optional;
+    }
+  }
+  return changed;
+}
+function typeViews(ty: string, decls: Decl[], opts: Opts): TypeViews {
+  const active = new Set<string>();
+  const visit = (text: string, js?: JsDecl[], field = false): TypeViews => {
+    const out = emptyViews();
+    for (const m of tyMembers(text, true)) for (const part of splitTop(m, "&")) {
+      const t = tyClean(part);
+      if (t === "View" || t === "JSX.Element") { out.plain = true; continue; }
+      if (t === "Component" || t.startsWith("Component<") || ["View", "JSX.Element"].includes(tyClean(tyStep(t, "call") ?? ""))) { out.render = true; continue; }
+      if (t.startsWith("{") && t.endsWith("}")) {
+        if (!field) for (const f of splitTop(t.slice(1, -1), ",;\n")) {
+          const i = f.indexOf(":"); if (i < 0) continue;
+          const key = f.slice(0, i).trim().replace(/^readonly\s+/, "");
+          const name = key.replace(/\?$/, "").replace(/^["']|["']$/g, "");
+          const v = visit(f.slice(i + 1), js, true);
+          if (v.render) out.slots.push([name, { optional: key.endsWith("?"), plain: v.plain }]);
+        }
+        continue;
+      }
+      const head = t.split("<", 1)[0].trim();
+      if (!/^[A-Za-z_$][\w$]*$/.test(head)) continue;
+      let local = head, source = js;
+      if (!js) for (const d of decls) if (d.k === "import" && !d.reexport) {
+        const n = d.names.find(n => n.alias === head); if (!n) continue;
+        local = n.name;
+        if (d.resolved) { mergeViews(out, importedViews(opts.sigs?.get(d.resolved), n.name)); local = ""; }
+        if (d.declared) source = opts.declarations?.get(d.declared);
+        break;
+      }
+      if (!local) continue;
+      const alias = source?.find(d => d.kind === "type" && d.name === local);
+      const d = !source && decls.find(d => d.k === "typedecl" && d.name === local);
+      const def = alias?.kind === "type" ? alias.text : d && d.k === "typedecl" ? d.text : undefined;
+      if (!def || active.has(def)) continue;
+      let body = def.replace(/^(type|interface)\s+/, "").slice(local.length).trimStart();
+      if (body.startsWith("<")) {
+        const end = closesAt(body, 0); if (end === undefined) continue;
+        body = body.slice(end + 1).trimStart();
+      }
+      active.add(def);
+      mergeViews(out, visit(body.replace(/^=/, ""), source, field));
+      active.delete(def);
+    }
+    return out;
+  };
+  return visit(ty);
 }
 
 /** MO-10b: preserve void-returning methods when JS results pass through

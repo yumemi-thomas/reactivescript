@@ -44,10 +44,19 @@ impl Catch {
 }
 
 /// MO-11k: an explicitly typed slot. `plain` also admits static JSX.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RenderProp {
     pub optional: bool,
     pub plain: bool,
+}
+
+/// Type-only imports need just the declared views, including when the
+/// exported name is itself a function type used in another props type.
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TypeViews {
+    pub render: bool,
+    pub plain: bool,
+    pub slots: Vec<(String, RenderProp)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,7 +108,7 @@ pub enum ExportSig {
     ErrClass { params: Vec<String> },
     Comp { sig: CompSig },
     Context { value: Box<Value>, key: String, source: bool, dflt: bool, rows: Vec<String>, fails: Vec<String>, ty: Option<String> },
-    Type,
+    Type { views: TypeViews },
 }
 #[derive(Debug, Clone)]
 pub struct ModSig {
@@ -243,7 +252,13 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
         ),
         ExportSig::Action => format!("export action {}", name),
         ExportSig::ErrClass { params } => format!("export error {}({})", name, params.join(", ")),
-        ExportSig::Type => format!("export type {}", name),
+        ExportSig::Type { views } => {
+            let mut line = format!("export type {name}");
+            if views != &TypeViews::default() {
+                line.push_str(&format!(" views({})", serde_json::to_string(views).unwrap()));
+            }
+            line
+        }
         ExportSig::Context { source, dflt, rows: r, fails, ty, .. } => {
             let t: Vec<String> = [if *source { "source".to_string() } else { String::new() }, rows(r, fails), ty.clone().unwrap_or_default()].into_iter().filter(|x| !x.is_empty()).collect();
             let t = t.join(" ");
@@ -587,7 +602,11 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
             s.truncate(pos);
         }
         if let Some(m) = T_TYPE.captures(&s) {
-            exports.insert(m[1].to_string(), ExportSig::Type);
+            let tail = s[m[0].len()..].trim();
+            let views = if let Some(v) = tail.strip_prefix("views(") {
+                serde_json::from_str(v.strip_suffix(')').ok_or_else(|| fail("type views"))?).map_err(|_| fail("type views"))?
+            } else { TypeViews::default() };
+            exports.insert(m[1].to_string(), ExportSig::Type { views });
             continue;
         }
         if let Some(m) = T_ACTION.captures(&s) {

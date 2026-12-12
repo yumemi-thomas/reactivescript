@@ -229,7 +229,7 @@ fn signature_stub(sig: &ModSig) -> String {
     sig.exports
         .iter()
         .map(|(n, x)| match x {
-            ExportSig::Type => format!("export type {n} = any;"),
+            ExportSig::Type { .. } => format!("export type {n} = any;"),
             ExportSig::Comp { .. } => format!("export declare function {n}(props: any): any;"),
             _ => format!("export declare const {n}: any;"),
         })
