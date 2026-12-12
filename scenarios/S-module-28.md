@@ -27,8 +27,9 @@ imperative scope where it may write; a function type without it, plain or
 MO-10j). The name does not override the declaration: a library may call
 `onCompare` while it computes. A prop the declaration does not type as a
 function (`onPick: any`) keeps the name's reading. `ref` is a handler on
-an element only, where the DOM calls it once with the node; on a component
-it is a prop as any other, a handler only when the declaration says so.
+an element, where the DOM calls it once with the node. On a JS component
+it is a handler only when the declaration says so. S-module-39 covers native
+wrappers.
 
 ## Program
 
@@ -91,7 +92,7 @@ export default component App() {
 
 `ref` on a component is what its declaration says: here `tracked`, called
 inside the library's computation, so the write is refused as it is for
-`onCompare`. Only an element's `ref` is a handler whatever is passed.
+`onCompare`. A JS component must explicitly opt into handler refs.
 
 ```rx
 -- reject: REACTIVE_WRITE_IN_OWNED_SCOPE

@@ -39,12 +39,14 @@ try {
   const barrel = path.join(ws, "forms/src/index.rx");
   writeFileSync(core, read(core) + [
     "",
+    "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
+    "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
     "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef } from "./core"\n');
   // A native package can bind host facilities through small JS adapters.
   // Exercise both the executable graph and the public type-only graph.
   const query = path.join(ws, "query/src/index.rx");
@@ -171,6 +173,16 @@ try {
     const ref = checkModules(loadModules(file, readDisk)).diags;
     for (const ds of [rust, ref]) assert(ds.some(d => d.code === code), code + " " + JSON.stringify(ds));
   }
+  const refApp = [
+    'import { PassRef, EagerRef } from "@acme/forms"',
+    'source ready := false',
+    'export default component App() { <PassRef ref={el => { ready := true }} /> }',
+  ].join("\n");
+  writeFileSync(file, refApp);
+  compile(file);
+  assert.deepEqual(checkModules(loadModules(file, readDisk)).diags, []);
+  reject(refApp.replace("<PassRef", "<EagerRef"), "ACTION_CALLED_IN_OWNED_SCOPE");
+  console.log("✓ native refs retain their callback requirements across installed barrels");
   const callbackApp = [
     'import { apply, later } from "@acme/forms"',
     'source n := 1',

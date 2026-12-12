@@ -2872,7 +2872,10 @@ class Checker {
               } }
             const values = this.componentValues(m, env);
             const args = m.attrs.filter(a => !values.has(a));
-            const handles = (n: string) => { const d = s?.compRegion?.sig?.props[n]; return !!d?.callback || (n !== "ref" && !d?.pure && isHandler(n)); };   // MO-10g: a JS component's prop typed as a function is what its declaration says (`handler`, or pure), whatever its name; an untyped `on…` prop keeps SC-4. `ref` is a handler on an element only (07 §4): on a component, a handler only when declared one
+            // RG-4d: a native ref can be a handler. Reactive invocations still
+            // reach the caller through the component's calls contract.
+            const native = s?.compRegion && !s.factory && !s.compRegion.js && !s.compRegion.sig?.made;
+            const handles = (n: string) => { const d = s?.compRegion?.sig?.props[n]; return !!d?.callback || ((native || n !== "ref") && !d?.pure && isHandler(n)); };
             for (const a of args) { if (handles(a.name)) this.deferHandler(a.e, env, a.name); this.comp(handles(a.name) ? "handler" : "prop", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: handles(a.name) ? "imperative" : "reactive" })); if (!handles(a.name)) this.keep(a.e, env); }   // R-2: an argument is read where the component reads it
             if (s?.kind === "comp") {
               s.compRegion!.appSites.push(env.region);
