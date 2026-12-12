@@ -52,6 +52,34 @@ console.log(JSON.stringify(retained));
 `);
   const retained = execFileSync(process.execPath, ["--conditions=browser", "dispose.mjs"], { cwd: tmp }).toString().trim();
   check("the application keeps no scenario references to disposed factory instances", retained === "[]", retained);
+  // EF-2: comparing inputs may read host getters backed by Solid signals.
+  writeFileSync(path.join(tmp, "inputs.mjs"), `
+import { createApp } from "@reactivescript/runtime";
+import { createRoot, createSignal, flush, OBSERVE } from "solid-js";
+const app = createApp({ root: null });
+const diagnostics = [];
+OBSERVE?.diagnostics.subscribe(e => diagnostics.push(e.code));
+const calls = [];
+const [version, update] = createSignal(0);
+const [nested] = createSignal(42);
+const dispose = createRoot(stop => {
+  app.effect(1, () => {
+    version();
+    return [{ get field() { return nested(); } }];
+  }, () => {
+    calls.push("add");
+    return () => calls.push(nested());
+  });
+  return stop;
+});
+flush();
+update(1);
+flush();
+dispose();
+console.log(JSON.stringify({ calls, diagnostics }));
+`);
+  const effects = execFileSync(process.execPath, ["--conditions=browser", "--conditions=development", "inputs.mjs"], { cwd: tmp }).toString().trim();
+  check("effect comparison and cleanup read nested getters untracked", effects === '{"calls":["add",42],"diagnostics":[]}', effects);
   // RG-4c: JSX children may be supplied directly by a Solid host.
   writeFileSync(path.join(tmp, "slot.rx"), [
     "component Slot(props: { children?: View }) {",

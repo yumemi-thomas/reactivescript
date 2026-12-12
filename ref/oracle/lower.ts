@@ -385,7 +385,7 @@ export class Oracle {
               return v !== null && typeof v === "object" && (v as any)[$TARGET] !== undefined ? readCopy(v) : v;
             }), {
             effect: (vals: unknown[]) => {
-              if (last && sameInput(vals, last)) return;
+              if (last && untrack(() => sameInput(vals, last))) return;
               last = vals;
               release();
               const next = apply(vals);

@@ -303,7 +303,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
       onCleanup(release);
       createEffect(() => inputs().map(latestWhole), {
         effect: (vals: unknown[]) => {
-          if (last && sameInput(vals, last)) return;
+          if (last && untrack(() => sameInput(vals, last))) return;
           last = vals;
           release();
           const next = apply(vals);
