@@ -69,6 +69,13 @@ see the list at the end.
 A module is checked against its imports' **signatures**, never their bodies
 (CN-4b). The checker infers a signature for every export.
 
+Each export occupies one physical line in `.d.rx`. If the declaration
+contains a line break or a comment delimiter that would truncate its type,
+the writer quotes the text after `export ` as a JSON string, escaping
+slashes. The reader decodes it before parsing the same signature grammar.
+This preserves newlines that separate TypeScript fields and keeps editor
+locations stable (S-module-40).
+
 | export | what an importer sees |
 | --- | --- |
 | `source x` | a read-only reactive name; its rows (`pending`, `lane`, `fails(…)`); whether it is a question |

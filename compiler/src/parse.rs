@@ -2393,7 +2393,14 @@ fn destructuring_ahead(c: &Cursor) -> bool {
                 }
                 j += 1;
             }
-        } else if ch == b'\n' || ch == b'<' || ch == b'`' {
+        } else if ch == b'/' && b.get(j + 1) == Some(&b'/') {
+            while j < b.len() && b[j] != b'\n' {
+                j += 1;
+            }
+        } else if ch == b'/' && b.get(j + 1) == Some(&b'*') {
+            let Some(end) = c.src[j + 2..].find("*/") else { return false };
+            j += end + 3;
+        } else if ch == b'<' || ch == b'`' {
             return false;
         }
         j += 1;
@@ -2581,6 +2588,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let _ = c.keyword("type") || c.keyword("interface");
         c.ws(true);
         let name = c.ident_or("type name")?;
+        c.ws(true);
+        type_params(c); // retained verbatim in TypeDecl.text
         c.ws(true);
         if c.eat("=") {
             c.ws(true);

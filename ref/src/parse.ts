@@ -487,7 +487,19 @@ const isPath = (e: Expr): boolean => e.k === "id" || (e.k === "member" && !e.opt
 function destructuringAhead(c: Cursor): boolean {
   const open = c.peek(); if (open !== "{" && open !== "[") return false;
   let depth = 0, j = c.i;
-  for (; j < c.src.length; j++) { const ch = c.src[j]; if (ch === "{" || ch === "[") depth++; else if (ch === "}" || ch === "]") { depth--; if (depth === 0) break; } else if (ch === "\"" || ch === "'") { const q = ch; for (j++; j < c.src.length && c.src[j] !== q && c.src[j] !== "\n"; j++) if (c.src[j] === "\\") j++; } else if (ch === "\n" || ch === "<" || ch === "`") return false; }
+  for (; j < c.src.length; j++) {
+    const ch = c.src[j];
+    if (ch === "{" || ch === "[") depth++;
+    else if (ch === "}" || ch === "]") { if (--depth === 0) break; }
+    else if (ch === "\"" || ch === "'") {
+      for (j++; j < c.src.length && c.src[j] !== ch && c.src[j] !== "\n"; j++) if (c.src[j] === "\\") j++;
+    } else if (c.src.startsWith("//", j)) {
+      while (j < c.src.length && c.src[j] !== "\n") j++;
+    } else if (c.src.startsWith("/*", j)) {
+      const end = c.src.indexOf("*/", j + 2); if (end < 0) return false;
+      j = end + 1;
+    } else if (ch === "<" || ch === "`") return false;
+  }
   const rest = c.src.slice(j + 1);
   return /^[ \t]*=(?![=>])/.test(rest);
 }
@@ -549,6 +561,7 @@ function parseDecl(c: Cursor): Decl {
   if (/^(type|interface)\b/.test(c.src.slice(c.i))) {                // a TS type declaration: kept as text, not a binding
     const t0 = c.i; c.keyword("type") || c.keyword("interface");
     c.ws(); const name = c.ident() ?? c.fail("type name"); c.ws();
+    typeParams(c); c.ws();   // retained verbatim in the type declaration
     if (c.eat("=")) { c.ws(); parseType(c, false, true); } else { c.expect("{"); let depth = 1; while (!c.eof() && depth) { if (c.peek() === "{") depth++; if (c.peek() === "}") depth--; c.i++; } }
     return { k: "typedecl", name, line, text: c.src.slice(t0, c.i) };
   }

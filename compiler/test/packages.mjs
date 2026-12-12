@@ -39,6 +39,15 @@ try {
   const barrel = path.join(ws, "forms/src/index.rx");
   writeFileSync(core, read(core) + [
     "",
+    "export type Options<T extends object> = T & { enabled?: boolean }",
+    "export context layout: {",
+    "  id: string",
+    "  items: number",
+    "}",
+    "export fn summary(options: {",
+    "  name: string",
+    "  id: string",
+    "}) => options.name + options.id",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
@@ -175,6 +184,10 @@ try {
   }
   const refApp = [
     'import { PassRef, EagerRef } from "@acme/forms"',
+    'import { layout, summary } from "@acme/forms/core"',
+    'import type { Options } from "@acme/forms/core"',
+    'params: Options<{ id: string; name: string }> = { id: "x", name: "a" }',
+    'provide layout = { id: summary(params), items: 1 }',
     'source ready := false',
     'export default component App() { <PassRef ref={el => { ready := true }} /> }',
   ].join("\n");

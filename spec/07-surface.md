@@ -642,6 +642,8 @@ Expr      ::= TSExpr with §3's removals and additions
     snapshot local per name, as in JS. So bare `x = e` is always an equation
     and `let x = e` always a snapshot, and only `:=` and `guess` mutate: a
     destructured name is an equation, so `a := v` is `WRITE_TO_NON_SOURCE`.
+    A pattern may span multiple lines, including comments. The assignment
+    follows the closing brace or bracket on its line (S-module-40).
     Defaults apply on `undefined`, as in JS. A rest is last, as in JS: an
     object rest `{ a, ...rest } = e` is Solid's `omit(e, "a")`, a live view
     of the other fields (`rest.b` stays `e.b`), and an array rest

@@ -111,7 +111,9 @@ export function printSignature(sig: ModSig): string {
     const borrow = ops?.length ? ` borrows(${JSON.stringify(ops)})` : "";
     const printed = x.kind === "comp" ? structuredClone(x) : { ...x };
     mapErrors(printed, key => relKey(sig.file, key).replaceAll("%", "%25").replaceAll(" ", "%20").replaceAll("(", "%28").replaceAll(")", "%29").replaceAll("|", "%7C"));
-    out.push(line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow);
+    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow;
+    // One physical row per export. Preserve significant newlines in TS types.
+    out.push(/[\r\n]|\s\/\//.test(text) ? "export " + JSON.stringify(text.slice(7)).replaceAll("/", "\\/") : text);
     const origin = sig.origins?.get(n);
     if (origin && (x.kind === "errclass" || origin[0] !== sig.file + "#" + n)) out.push("origin " + JSON.stringify([n, relKey(sig.file, origin[0]), origin[1]]));
   }
@@ -191,6 +193,11 @@ export function parseSignature(src: string, file: string, links = new Map<string
     }
     if (!t.startsWith("export ")) fail("a signature declares exports");
     let s = t.slice(7).trim();
+    if (s.startsWith('"')) {
+      const quoted = parseJSON(s, fail);
+      if (typeof quoted !== "string") fail("invalid quoted export");
+      s = quoted as string;
+    }
     const borrow = (s.startsWith("component ") || s.startsWith("pure fn ")) && / borrows\((\[.*\])\)$/.exec(s);
     if (borrow) s = s.slice(0, borrow.index);
     let borrows: string[][] | undefined;
@@ -210,12 +217,12 @@ export function parseSignature(src: string, file: string, links = new Map<string
     if ((m = /^error\s+([A-Za-z_$][\w$]*)\s*(?:\(([^)]*)\))?$/.exec(s))) { exports.set(m[1], { kind: "errclass", params: (m[2] ?? "").split(",").map(x => x.trim()).filter(Boolean) }); return; }
     if ((m = /^source\s+([A-Za-z_$][\w$]*)\s*(?::(?!=)\s*(.*?))?\s*(:?=)\s*…$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("a source's rows"); exports.set(m[1], { kind: "source", value, question: m[3] === "=", rows: r.rows, fails: r.fails }); return; }
     if ((m = /^server\s+(pure\s+)?fn\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$/.exec(s))) { exports.set(m[2], { kind: "server", io: !m[1], params: m[3].split(",").map(x => x.trim()).filter(Boolean), rejects: classesOf(m[4] ?? "") }); return; }
-    if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$/.exec(s))) {
+    if ((m = /^pure\s+fn\s+([A-Za-z_$][\w$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$/s.exec(s))) {
       const params = split(m[3], ",").map(p0 => { const ref = /^ref\s/.test(p0); const p = ref ? p0.slice(4).trim() : p0; const c = p.indexOf(":"); const name = (c < 0 ? p : p.slice(0, c)).trim(); return { name: name.replace(/\?$/, ""), ref, ...(name.endsWith("?") && { optional: true }), ...(c < 0 ? {} : { type: p.slice(c + 1).trim() }) }; });
       const r = rowWords(m[4] ?? ""); if (r.rest) fail("a fn's rows");
       exports.set(m[1], { kind: "fn", tparams: m[2], borrows: borrows ?? [], params, instantiating: !!m[6], rows: r.rows, fails: r.fails, rejects: classesOf(m[5] ?? ""), value }); return;
     }
-    if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$/.exec(s))) {
+    if ((m = /^context\s+([A-Za-z_$][\w$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$/s.exec(s))) {
       let body = (m[2] ?? "").trim(); const source = /^source\b/.test(body); if (source) body = body.slice(6).trim();
       const r = rowWords(body);
       exports.set(m[1], { kind: "context", key: `${file}#${m[1]}`, source, dflt: !!m[3], rows: r.rows, fails: r.fails, ...(r.rest ? { type: r.rest } : {}), value: m[4] ? V.legacy(parsePaths(m[4], fail)) : value }); return;

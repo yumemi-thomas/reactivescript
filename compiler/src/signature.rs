@@ -365,6 +365,11 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
         if let Some(paths) = ops.filter(|p| !p.is_empty()) {
             text.push_str(&format!(" borrows({})", serde_json::json!(paths)));
         }
+        // Keep a physical row per export for MO-9 and declaration locations.
+        // A newline may separate TS fields, so flattening it loses information.
+        if text.contains(['\n', '\r']) || TRAIL_COMMENT.is_match(&text) {
+            text = format!("export {}", serde_json::to_string(&text[7..]).unwrap().replace('/', "\\/"));
+        }
         out.push(text);
         if let Some((key, line)) = sig.origins.get(n) {
             if matches!(x, ExportSig::ErrClass { .. }) || *key != format!("{}#{n}", sig.file) {
@@ -392,8 +397,8 @@ re!(T_ACTION, r"^action\s+([A-Za-z_$][A-Za-z0-9_$]*)$");
 re!(T_ERROR, r"^error\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:\(([^)]*)\))?$");
 re!(T_SOURCE, r"^source\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::([^=].*?)?)??\s*(:?=)\s*…$");
 re!(T_SERVER, r"^server\s+(pure\s+)?fn\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$");
-re!(T_FN, r"^pure\s+fn\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$");
-re!(T_CONTEXT, r"^context\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$");
+re!(T_FN, r"(?s)^pure\s+fn\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(<.*?>)?\s*\((.*?)\)\s*(?::\s*((?:(?:io|pending|lane|fails\([^)]*\))\s*)*))?\s*(?:rejects\(([^)]*)\))?\s*(instantiates)?$");
+re!(T_CONTEXT, r"(?s)^context\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::\s*(.*?))?\s*(=\s*…)?(?: actions\((.*)\))?$");
 re!(T_COMP, r"^component\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(props:\s*(\{.*?\}|\{\})\)(.*)$");
 re!(T_EQ, r"^([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::\s*(.*))?$");
 re!(P_ACTION, r"(^|[^A-Za-z0-9_])action\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+catches\(([^)]*)\)");
@@ -552,6 +557,9 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
             return Err(fail("a signature declares exports"));
         }
         let mut s = crate::parse::js_trim(&t[7..]).to_string();
+        if s.starts_with('"') {
+            s = serde_json::from_str(&s).map_err(|_| fail("invalid quoted export"))?;
+        }
         let mut borrows: Vec<Vec<String>> = vec![];
         if let Some(pos) = s.find(" borrows([").filter(|_| (s.starts_with("component ") || s.starts_with("pure fn ")) && s.ends_with("])")) {
             borrows = serde_json::from_str(&s[pos + 9..s.len()-1]).map_err(|_| fail("borrow operations"))?;
