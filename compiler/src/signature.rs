@@ -80,12 +80,7 @@ pub struct CompSig {
     /// O-3: the props it stores where they outlive it — "module", or a provision's key.
     pub stored: IndexMap<String, Vec<String>>,
 }
-#[derive(Debug, Clone, PartialEq)]
-pub struct SigParam {
-    pub name: String,
-    pub r#ref: bool,
-    pub ty: Option<String>,
-}
+pub type SigParam = crate::ast::Param;
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExportSig {
     Source { value: Box<Value>, question: bool, rows: Vec<String>, fails: Vec<String> },
@@ -223,7 +218,7 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
             with_rows(format!("export {}", name), rows(&rr, fails))
         }
         ExportSig::Fn { tparams, params, instantiating, rows: r, fails, rejects, .. } => {
-            let ps: Vec<String> = params.iter().map(|p| format!("{}{}{}", if p.r#ref { "ref " } else { "" }, p.name, p.ty.as_ref().map(|t| format!(": {}", t)).unwrap_or_default())).collect();
+            let ps: Vec<String> = params.iter().map(|p| format!("{}{}{}{}", if p.r#ref { "ref " } else { "" }, p.name, if p.optional { "?" } else { "" }, p.ty.as_ref().map(|t| format!(": {}", t)).unwrap_or_default())).collect();
             format!(
                 "{}{}{}",
                 with_rows(format!("export pure fn {}{}({})", name, tparams.as_deref().unwrap_or(""), ps.join(", ")), rows(r, fails)),
@@ -604,10 +599,12 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
                 .map(|p0| {
                     let r = REF_PARAM.is_match(&p0);
                     let p = if r { crate::parse::js_trim(&p0[4..]).to_string() } else { p0.clone() };
-                    match p.find(':') {
-                        None => SigParam { name: crate::parse::js_trim(&p).to_string(), r#ref: r, ty: None },
-                        Some(c) => SigParam { name: crate::parse::js_trim(&p[..c]).to_string(), r#ref: r, ty: Some(crate::parse::js_trim(&p[c + 1..]).to_string()) },
-                    }
+                    let (name, ty) = match p.split_once(':') {
+                        None => (p.as_str(), None),
+                        Some((n, t)) => (n, Some(crate::parse::js_trim(t).to_string())),
+                    };
+                    let name = crate::parse::js_trim(name);
+                    SigParam { name: name.strip_suffix('?').unwrap_or(name).to_string(), optional: name.ends_with('?'), r#ref: r, ty }
                 })
                 .collect();
             let r = row_words(m.get(4).map(|x| x.as_str()).unwrap_or(""));

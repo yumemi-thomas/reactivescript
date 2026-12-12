@@ -599,7 +599,15 @@ function parseDecl(c: Cursor): Decl {
   if (c.keyword("fn")) {
     c.ws(); const name = c.ident() ?? c.fail("fn name"); c.ws(); const tparams = typeParams(c); c.ws(); c.expect("("); c.ws();
     const params: Param[] = [];
-    while (!c.startsWith(")")) { const ref = c.keyword("ref"); c.ws(); const pname = c.ident() ?? c.fail("param"); const type = optType(c); params.push({ name: pname, ref, type }); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    while (!c.startsWith(")")) {
+      const ref = c.keyword("ref"); c.ws();
+      const pname = c.ident() ?? c.fail("param"); c.ws(false);
+      const optional = c.eat("?");
+      if (!optional && params.at(-1)?.optional) c.fail("an optional parameter after an optional parameter");
+      const type = optType(c);
+      params.push({ name: pname, ref, ...(optional && { optional }), type });
+      c.ws(); if (!c.eat(",")) break; c.ws();
+    }
     c.expect(")"); const ret = optType(c, true); c.ws();
     if (c.eat("=>")) { c.ws(); return { k: "fn", name, tparams, params, decls: [], tail: parseExpr(c), line, ret }; }
     c.expect("{");

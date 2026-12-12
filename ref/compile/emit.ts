@@ -468,7 +468,7 @@ class Gen {
   private instantiate(call: Extract<Expr, { k: "call" }>, env: Env): string {
     const b = env.lookup((call.f as { name: string }).name)!; const f = b.fn!;
     const args = f.params.map((p, i) => {
-      const a = call.args[i]; if (!a) return "undefined";
+      const a = call.args[i]; if (!a) return p.ref ? "() => undefined" : "undefined";
       if (p.ref) { if (a.k === "id") { const b = env.lookup(a.name); if (b && (b.kind === "acc" || b.kind === "src")) return b.js; } return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`; }
       return `__rt.untrack(() => ${this.expr(a, env, { imp: false })})`;
     });

@@ -2726,8 +2726,13 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             let r = c.keyword("ref");
             c.ws(true);
             let pname = c.ident_or("param")?;
+            c.ws(false);
+            let optional = c.eat("?");
+            if !optional && params.last().is_some_and(|p: &Param| p.optional) {
+                return c.fail("an optional parameter after an optional parameter");
+            }
             let ty = opt_type(c, false)?;
-            params.push(Param { name: pname, r#ref: r, ty });
+            params.push(Param { name: pname, r#ref: r, optional, ty });
             c.ws(true);
             if !c.eat(",") {
                 break;

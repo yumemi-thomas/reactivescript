@@ -90,6 +90,8 @@ fn createSelection<T>(initial: T) {   // RG-6d: a generic factory, T inferred or
   { selected, choose }
 }
 fn area(ref w: number, h: number): number => w * h       // E-9: `ref` is an instantiation parameter
+fn scale(n: number, factor?: number) => n * (factor ?? 1)
+fn offset(ref n: number, ref by?: number) => n + (by ?? 0)
 fn Counter(ref start: number) {        // RG-6: an instantiating fn — has declarations
   source n := peek(start)              // E-4: a ref parameter is reactive — the snapshot is written as one
   n

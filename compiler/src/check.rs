@@ -2314,7 +2314,7 @@ impl<'a> Checker<'a> {
             }
             let mut server_expr = None;
             match d {
-                Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None }).collect()),
+                Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect()),
                 Decl::Source { question, key, .. } => {
                     sym.question = *question;
                     sym.row_key = key.clone(); // ST-4d: what its rows are keyed by
@@ -2324,7 +2324,7 @@ impl<'a> Checker<'a> {
                     sym.arity = Some(params.len()); // AC-1f: its parameters
                 }
                 Decl::Fn { params, decls: fdecls, tail, .. } => {
-                    sym.params = Some(params.iter().map(|p| SigParam { name: p.name.clone(), r#ref: p.r#ref, ty: p.ty.clone() }).collect());
+                    sym.params = Some(params.clone());
                     sym.instantiating = params.iter().any(|p| p.r#ref) || !fdecls.is_empty();
                     if sym.instantiating && tail.factory_fields().is_some() {
                         sym.value = Some(Box::new(Value { owned: true, ..Value::default() }));
@@ -2400,7 +2400,7 @@ impl<'a> Checker<'a> {
                     if let Some(sf) = unwrap_server(e) {
                         sym.kind = SymKind::Server;
                         if let ExprKind::ServerFn { params, .. } = &sf.k {
-                            sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None }).collect());
+                            sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect());
                         }
                         server_expr = Some(sf as *const Expr);
                     }
@@ -2597,7 +2597,7 @@ impl<'a> Checker<'a> {
                 ExportSig::Server { io, params, rejects } => {
                     let mut s = Sym::new(SymKind::Server, alias, region, line);
                     s.io = *io;
-                    s.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None }).collect());
+                    s.params = Some(params.iter().map(|n| SigParam { name: n.clone(), optional: false, r#ref: false, ty: None }).collect());
                     s.rejects = Some(set(rejects));
                     s.server_rejects = Some(ServerRejects::Fixed(set(rejects)));
                     s
@@ -2779,7 +2779,7 @@ impl<'a> Checker<'a> {
                             self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
                         }
                         let mut s = Sym::new(SymKind::Fn, alias, region, line);
-                        s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), r#ref: refs.get(i).copied().unwrap_or(false), ty: None }).collect());
+                        s.params = Some(xparams.iter().enumerate().map(|(i, n)| SigParam { name: n.clone(), optional: false, r#ref: refs.get(i).copied().unwrap_or(false), ty: None }).collect());
                         s.instantiating = true;
                         s.foreign = Some(shape.clone());
                         s.rows = Some(RowsT::Fixed(IndexSet::new()));

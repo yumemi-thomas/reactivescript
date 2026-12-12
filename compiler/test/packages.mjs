@@ -39,11 +39,12 @@ try {
   const barrel = path.join(ws, "forms/src/index.rx");
   writeFileSync(core, read(core) + [
     "",
+    "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
     "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted } from "./core"\n');
   // A native package can bind host facilities through small JS adapters.
   // Exercise both the executable graph and the public type-only graph.
   const query = path.join(ws, "query/src/index.rx");
@@ -83,7 +84,12 @@ try {
     }
     archives.push(path.join(dir, pack.filename));
   }
+  for (const ext of ["ts", "rx"]) {
+    assert.match(read(path.join(ws, "forms/dist/core.d." + ext)), /by\?: number/);
+  }
   const workspace = path.join(ws, "main.rx");
+  writeFileSync(workspace, read(workspace).replace("createForm, label", "createForm, adjusted, label")
+    .replace("  form = ", "  shown = adjusted(count)\n  form = ").replace("{count}/", "{shown}/"));
   const invalid = path.join(ws, "invalid");
   cpSync(path.join(ws, "forms"), invalid, { recursive: true });
   const invalidBuild = (text, expected) => {

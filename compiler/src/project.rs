@@ -505,7 +505,7 @@ impl Proj<'_> {
                             .iter()
                             .map(|p| {
                                 let n = self.name(&p.name, sp, &mut at);
-                                n.c(self.ann(&p.ty, sp, &mut at))
+                                n.t(if p.optional { "?" } else { "" }).c(self.ann(&p.ty, sp, &mut at))
                             })
                             .collect(),
                         ", ",

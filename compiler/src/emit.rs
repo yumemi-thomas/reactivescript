@@ -1497,7 +1497,8 @@ impl<'p> Gen<'p> {
         let mut out = vec![];
         for (i, (_, r#ref)) in b.f.as_ref().unwrap().params.iter().enumerate() {
             let Some(a) = args.get(i) else {
-                out.push(undef());
+                // E-9: even an omitted ref is an equation in the callee.
+                out.push(if *r#ref { thunk(undef()) } else { undef() });
                 continue;
             };
             if *r#ref {

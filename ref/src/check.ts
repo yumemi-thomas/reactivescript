@@ -98,7 +98,7 @@ type Sym = {
   borrows?: string[][];
   param?: boolean;                     // a fn's parameter: never a write target (O-4)
   instantiating?: boolean;             // fn with ref params or declarations (E-9)
-  params?: { name: string; ref: boolean }[];
+  params?: Param[];
   arity?: number;                      // an action declared here: how many arguments a call passes (AC-1f)
   captures?: Sym[];                    // a value holding a closure: the reactive names it captured (O-3)
   retCaptures?: Sym[];                 // what calling that value can return holding (O-3)
@@ -518,7 +518,7 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 export type ExportSig =
   | { kind: "source"; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean }
-  | { kind: "fn"; tparams?: string; borrows?: string[][]; value?: V.Value; params: { name: string; ref: boolean }[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
+  | { kind: "fn"; tparams?: string; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
   | { kind: "action" }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
