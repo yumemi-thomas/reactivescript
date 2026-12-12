@@ -106,7 +106,7 @@ function generator(entry) {
   return existsSync(local) ? createRequire(import.meta.url)(local) : undefined;
 }
 
-const RX_IMPORT = /^import\b[^"']*?\bfrom\s+(["'])(\.{1,2}\/[^"'?]*\.rx)\1/gm;
+const RX_IMPORT = /^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))[^"']*?\bfrom\s+(["'])(\.{1,2}(?:\/[^"'?]*)?)\1/gm;
 /** The `.rx` files under `root` from which `file` is reached by imports: first those no other `.rx` file imports. */
 function entriesOf(file, root) {
   const importers = new Map();
@@ -116,7 +116,11 @@ function entriesOf(file, root) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith(".rx")) for (const [, , spec] of readFileSync(p, "utf8").matchAll(RX_IMPORT)) {
-        const dep = path.resolve(path.dirname(p), spec);
+        const base = path.resolve(path.dirname(p), spec);
+        const dep = spec.endsWith(".rx") ? base : path.extname(spec) ? undefined :
+          [...(/(?:^|\/)\.{1,2}$|\/$/.test(spec) ? [] : [base + ".rx"]), path.join(base, "index.rx")]
+            .find(f => statSync(f, { throwIfNoEntry: false })?.isFile());
+        if (!dep) continue;
         importers.set(dep, [...(importers.get(dep) ?? []), p]);
       }
     }

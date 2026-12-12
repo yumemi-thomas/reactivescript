@@ -214,6 +214,8 @@ pub enum Decl {
     Source { name: String, init: Expr, line: usize, span: Span, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
     Eq { name: String, e: Expr, line: usize, span: Span, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
     Import {
+        type_only: bool,
+        reexport: bool,
         names: Vec<ImportName>,
         from: String,
         pure: bool,
@@ -569,8 +571,10 @@ impl Decl {
                 ("type", os(ty)),
                 ("exported", flag(*exported)),
             ]),
-            Decl::Import { names, from, pure, side, line, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } => obj(vec![
+            Decl::Import { type_only, reexport, names, from, pure, side, line, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } => obj(vec![
                 ("k", s("import")),
+                ("typeOnly", flag(*type_only)),
+                ("reexport", flag(*reexport)),
                 ("names", Some(Value::Array(names.iter().map(|n| obj(vec![("name", s(&n.name)), ("alias", s(&n.alias))])).collect()))),
                 ("from", s(from)),
                 ("pure", Some(Value::Bool(*pure))),

@@ -216,19 +216,20 @@ pub fn compile_linked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool) -> 
 /// CP-4d: `library`, the entry is compiled as a dependency is (`module(__rt)`, its exports), for a JS host that imports
 /// an `.rx` module for its components (`./pages.rx?rx-lib`) rather than mounting a program from it.
 pub fn compile_linked_as(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, library: bool) -> R<Compiled> {
-    let programs: Vec<&Program> = set.order.iter().map(|p| &set.programs[p]).collect();
+    let live = set.runtime_order();
+    let programs: Vec<&Program> = live.iter().map(|p| &set.programs[p]).collect();
     let mut g = Gen::new(usage(&programs, extra), set);
     g.by_source = by_source;
     let mut files = IndexMap::new();
     let mut paths = IndexMap::new();
     let mut module_css = IndexMap::new();
-    for path in &set.order {
+    for path in live {
         let p = &set.programs[path];
         let css0 = g.css.len();
         g.begin_module(path, &p.decls);
         let mut deps: Vec<&str> = vec![];
         for d in &p.decls {
-            if let Decl::Import { resolved: Some(r), .. } = d {
+            if let Decl::Import { type_only: false, resolved: Some(r), .. } = d {
                 if !deps.contains(&r.as_str()) {
                     deps.push(r);
                 }
@@ -250,7 +251,16 @@ pub fn compile_linked_as(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, 
         } else {
             let exported: Vec<&str> = p.decls.iter().filter(|d| d.exported() && !matches!(d, Decl::TypeDecl { .. })).filter_map(|d| d.name()).collect();
             let is_comp = |n: &str| p.decls.iter().any(|d| matches!(d, Decl::Component { name, .. } if name == n)) || made_component(p, n, &set.declarations); // MO-11j
-            let tail = E::Obj(exported.iter().map(|n| Prop::Kv(Key::Str(n.to_string()), id(if is_comp(n) { cm(n) } else { mg(n) }))).collect());
+            let mut fields: Vec<_> = exported.iter().map(|n| Prop::Kv(Key::Str(n.to_string()), id(if is_comp(n) { cm(n) } else { mg(n) }))).collect();
+            for d in &p.decls {
+                if let Decl::Import { reexport: true, type_only: false, resolved: Some(r), names, .. } = d {
+                    let iv = format!("__i{}", g.mod_index(r));
+                    for n in names {
+                        fields.push(Prop::Kv(Key::Str(n.alias.clone()), E::Index(Box::new(id(iv.clone())), Box::new(str(n.name.clone())), false)));
+                    }
+                }
+            }
+            let tail = E::Obj(fields);
             let root = g.new_env(None);
             let mut inner = g.block(&p.decls, &[], root, Some(tail), false)?;
             body.append(&mut g.top);
@@ -410,7 +420,7 @@ impl<'p> Gen<'p> {
         }
         // a package's JS (`@solidjs/web/server-functions`): a real import at module level, where a hoisted server fn's wrappers are
         for d in decls {
-            if let Decl::Import { resolved: None, from, names, declared, .. } = d {
+            if let Decl::Import { type_only: false, resolved: None, from, names, declared, .. } = d {
                 if !self.js_import(from) {
                     continue;
                 }
@@ -441,7 +451,7 @@ impl<'p> Gen<'p> {
             ExprKind::ServerFn { params, body, .. } => self.server_hoist(name, params, body, true),
             ExprKind::Call { f, args, .. } if matches!(&f.k, ExprKind::Id(_)) => {
                 let ExprKind::Id(fname) = &f.k else { unreachable!() };
-                let found = self.mod_decls.iter().any(|d| matches!(d, Decl::Import { resolved: None, from, names, .. } if self.js_import(from) && names.iter().any(|n| &n.alias == fname)));
+                let found = self.mod_decls.iter().any(|d| matches!(d, Decl::Import { type_only: false, resolved: None, from, names, .. } if self.js_import(from) && names.iter().any(|n| &n.alias == fname)));
                 if !found {
                     return fail(format!("{name}: a server fn's wrapper is a package's function (here, {fname})"));
                 }
@@ -477,7 +487,7 @@ impl<'p> Gen<'p> {
         let decls = self.mod_decls;
         for x in decls {
             match x {
-                Decl::Import { resolved: None, names, from, declared_errors, .. } => {
+                Decl::Import { type_only: false, resolved: None, names, from, declared_errors, .. } => {
                     for n in names {
                         if n.name == "log" || builtin(&n.name) {
                             continue;
@@ -656,7 +666,7 @@ impl<'p> Gen<'p> {
         // MO-1: each .rx dependency instantiated (once per app), its exports bound by name
         let mut instantiated: HashSet<String> = HashSet::new();
         for d in decls {
-            let Decl::Import { resolved: Some(r), names, .. } = d else { continue };
+            let Decl::Import { type_only: false, reexport, resolved: Some(r), names, .. } = d else { continue };
             let n0 = out.len();
             let iv = format!("__i{}", self.mod_index(r));
             if instantiated.insert(iv.clone()) {
@@ -665,9 +675,13 @@ impl<'p> Gen<'p> {
                 let key = if self.by_source { id(self.dep_var(r)) } else { str(self.out(r)) };
                 out.push(konst(iv.clone(), rtc("module", vec![key, id(self.dep_var(r))])));
             }
+            if *reexport { at(&mut out, n0, d.line()); continue; }
             for n in names {
-                let is_type = self.set.programs.get(r).is_some_and(|p| p.decls.iter().any(|x| matches!(x, Decl::TypeDecl { name, .. } if *name == n.name)))
-                    || self.set.signatures.get(r).and_then(|s| s.exports.get(&n.name)).is_some_and(|x| matches!(x, ExportSig::Type));
+                let is_type = self.set.programs.get(r).is_some_and(|p| p.decls.iter().any(|x| match x {
+                    Decl::TypeDecl { exported: true, name, .. } => *name == n.name,
+                    Decl::Import { type_only: true, reexport: true, names, .. } => names.iter().any(|t| t.alias == n.name),
+                    _ => false,
+                })) || self.set.signatures.get(r).and_then(|s| s.exports.get(&n.name)).is_some_and(|x| matches!(x, ExportSig::Type));
                 if is_type {
                     continue; // a type binds nothing
                 }
@@ -681,7 +695,7 @@ impl<'p> Gen<'p> {
         // names first: hoisted functions and components; every other declaration is a const
         for d in decls {
             match d {
-                Decl::Import { resolved: Some(_), .. } => {}
+                Decl::Import { resolved: Some(_), .. } | Decl::Import { type_only: true, .. } => {}
                 Decl::Import { names, side, declared_side, declared, .. } => {
                     for n in names {
                         // MO-10a: a declared primitive
@@ -776,7 +790,7 @@ impl<'p> Gen<'p> {
             }
         }
         for d in decls {
-            let Decl::Import { resolved: None, names, from, declared_errors, declared_error_fields, declared, .. } = d else { continue };
+            let Decl::Import { type_only: false, resolved: None, names, from, declared_errors, declared_error_fields, declared, .. } = d else { continue };
             let n0 = out.len();
             for n in names {
                 let (name, alias) = (&n.name, &n.alias);
@@ -977,6 +991,15 @@ impl<'p> Gen<'p> {
 
     /// An imported name's binding, from the exporting module's declaration (MO-3: a source is read-only here, so an accessor).
     fn import_bind(&self, path: &str, name: &str, alias: &str) -> Bind {
+        if let Some(p) = self.set.programs.get(path) {
+            for d in &p.decls {
+                if let Decl::Import { reexport: true, type_only: false, resolved: Some(r), names, .. } = d {
+                    if let Some(n) = names.iter().find(|n| n.alias == name) {
+                        return self.import_bind(r, &n.name, alias);
+                    }
+                }
+            }
+        }
         let js = mg(alias);
         if !self.set.programs.contains_key(path) {
             if let Some(sig) = self.set.signatures.get(path).and_then(|s| s.exports.get(name)) {

@@ -31,6 +31,9 @@ import { Avatar } from "./Avatar.rx"       // a component; its rows come from Av
 export component Profile(props: { id: number }) { … }
 ```
 
+- A named re-export (`export { x as y } from "./model"`) forwards an
+  existing ReactiveScript export. `import type { T }` and `export type { T }`
+  from another module introduce type-only edges (09 MO-1e, MO-5).
 - Every JS import is `io` unless imported `pure` (R-io-4). `pure` is the
   one word in the language that lowers taint, and it is unchecked for JS;
   inside `.rx` the row is inferred and only rises: a `fn` that calls `io`
@@ -502,6 +505,9 @@ panic: not tracked, still caught at run time (R-f-3).
 ```
 Module    ::= Import* Decl*                                          -- no markup: a view is a component's (MO-1c)
 Import    ::= "import" "pure"? ("{" (Name ("as" Name)?),* "}" | Name) "from" String ("fails" Classes)?
+            | "import" "type" Names "from" String
+            | "export" "type"? Names "from" String
+Names     ::= "{" Name ("as" Name)? ("," Name ("as" Name)?)* ","? "}"
 Classes   ::= Name ("|" Name)*                                       -- error classes (R-f-1); `Error` is every class
 Decl      ::= "export"? Decl' | "export" "default" Component        -- the entry's default component is the mounted view
 Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr

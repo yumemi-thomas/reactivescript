@@ -2418,8 +2418,10 @@ fn parse_decl(c: &mut Cursor) -> R<Decl> {
 }
 fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     let line = c.line();
-    if c.keyword("export") {
-        c.ws(true);
+    let reexport = c.keyword("export");
+    c.ws(true);
+    let named = c.starts_with("{") || c.rest().strip_prefix("type").is_some_and(|s| s.trim_start().starts_with('{'));
+    if reexport && !named {
         if c.keyword("default") {
             c.ws(true);
             let mut d = parse_decl(c)?;
@@ -2439,7 +2441,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         d.set_exported();
         return Ok(d);
     }
-    if c.keyword("import") {
+    if reexport || c.keyword("import") {
         c.ws(true);
         if c.peek() == '"' || c.peek() == '\'' {
             // 07 §1a: `import "./styles.css"`, for its effect (a stylesheet, a polyfill)
@@ -2450,8 +2452,10 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if from.ends_with(".rx") {
                 return c.fail(&format!("import \"{}\": an .rx module is imported for what it exports, `import {{ … }} from \"{}\"`", from, from));
             }
-            return Ok(Decl::Import { names: vec![], from, pure: false, side: None, line, span: Span::NONE, fails: None, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None });
+            return Ok(Decl::Import { reexport: false, type_only: false, names: vec![], from, pure: false, side: None, line, span: Span::NONE, fails: None, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None });
         }
+        let type_only = c.rest().strip_prefix("type").is_some_and(|s| s.trim_start().starts_with('{')) && c.keyword("type");
+        c.ws(true);
         let side = if IMPORT_SIDE.is_match(c.rest()) {
             if c.keyword("server") {
                 Some(Side::Server)
@@ -2477,7 +2481,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
                     alias = c.ident_or("alias")?;
                     c.ws(true);
                 }
-                c.imported.insert(alias.clone());
+                if !reexport && !type_only { c.imported.insert(alias.clone()); }
                 names.push(ImportName { name, alias });
                 if !c.eat(",") {
                     break;
@@ -2501,8 +2505,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         };
         let save = c.i;
         c.ws(false);
-        let mk = |fails| Decl::Import { names, from, pure, side, line, span: Span::NONE, fails, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None };
-        if c.keyword("fails") {
+        let mk = |fails| Decl::Import { reexport, type_only, names, from, pure, side, line, span: Span::NONE, fails, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None };
+        if !type_only && !reexport && c.keyword("fails") {
             c.ws(true);
             let fails = parse_classes(c)?.unwrap_or_else(|| vec!["Error".to_string()]);
             return Ok(mk(Some(fails)));

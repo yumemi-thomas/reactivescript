@@ -101,7 +101,7 @@ export function projectModules(set: ModuleSet): Projected[] {
   }
   for (const [rx, sig] of set.signatures ?? []) out.push({ path: `${rx}.d.ts`, code: signatureStub(sig), lines: [], rx: rx.replace(/\.rx$/, ".d.rx") });   // TY-4c
   for (const [dts, decls] of set.declarations ?? []) out.push({ path: typesPathOf(dts) ?? dts.replace(/\.d\.rx$/, ".d.ts"), code: declarationFile(decls), lines: [], rx: dts });
-  for (const [mod, names] of jsStubs) out.push({ path: mod, code: [...names].map(n => n === "default" ? "declare const __d: any; export default __d;" : `export declare const ${n}: any;`).join("\n"), lines: [], rx: mod });
+  for (const [mod, names] of jsStubs) out.push({ path: mod, code: [...names].map(n => n === "default" ? "declare const __d: any; export default __d;" : n.startsWith("type ") ? `export ${n} = any;` : `export declare const ${n}: any;`).join("\n"), lines: [], rx: mod });
   return out;
 }
 
@@ -230,21 +230,18 @@ class Proj {
     }
   }
   private importDecl(d: Extract<Decl, { k: "import" }>, ind: string) {
-    const names = d.names.map(n => n.name === "default" ? null : n.name === n.alias ? n.name : `${n.name} as ${n.alias}`).filter(Boolean);
-    const dflt = d.names.find(n => n.name === "default")?.alias;
-    for (const n of d.names) if (BUILTINS.has(n.name)) this.declared.delete(n.alias);   // the prelude's own (`import { log } from "./prelude"`)
-    const prelude = d.names.filter(n => BUILTINS.has(n.name));
-    if (prelude.length) { for (const n of prelude) this.used.add(n.name); }
-    const rest = d.names.filter(n => !BUILTINS.has(n.name)); if (!rest.length) return;
+    if (!d.reexport) for (const n of d.names) this.declared.add(n.alias);
+    const builtin = (name: string) => !d.resolved && !d.typeOnly && BUILTINS.has(name);
+    for (const n of d.names) if (builtin(n.name)) { this.declared.delete(n.alias); this.used.add(n.name); }
+    const rest = d.names.filter(n => !builtin(n.name)); if (!rest.length) return;
     if (d.declared) for (const n of rest) { const x = this.set.declarations?.get(d.declared)?.find(y => y.kind === "fn" && y.name === n.name); if (x?.kind === "fn" && (x.refs?.some(Boolean) || x.sigs?.some(Boolean) || shapeHasRef(x.shape))) this.refFns.set(n.alias, x); if (x?.kind === "fn" && x.nests && x.joins) this.nestFns.set(n.alias, { ...x.nests, joins: x.joins }); }   /* MO-11i (revised 2026-11-21): paths are joined only under a factory that says which field holds them */
     let from = d.from;
     if (!d.resolved && !d.declared) {                                                        // a JS module with no declaration: `any`
-      const key = this.modPath(d.from) + ".ts"; let s = this.jsStubs.get(key); if (!s) this.jsStubs.set(key, (s = new Set())); for (const n of rest) s.add(n.name); from = d.from;
+      const key = this.modPath(d.from) + ".ts"; let s = this.jsStubs.get(key); if (!s) this.jsStubs.set(key, (s = new Set())); for (const n of rest) s.add(d.typeOnly ? "type " + n.name : n.name); from = d.from;
     }
-    void names; void dflt;
     const parts = rest.filter(n => n.name !== "default").map(n => n.name === n.alias ? n.name : `${n.name} as ${n.alias}`);
     const def = rest.find(n => n.name === "default")?.alias;
-    this.w.emit(`${ind}import ${def ? def + (parts.length ? ", " : "") : ""}${parts.length ? `{ ${parts.join(", ")} }` : ""} from "${from}";`, d.line);
+    this.w.emit(`${ind}${d.reexport ? "export" : "import"}${d.typeOnly ? " type" : ""} ${def ? def + (parts.length ? ", " : "") : ""}${parts.length ? `{ ${parts.join(", ")} }` : ""} from "${from}";`, d.line);
   }
   /** A JS import's module, from the program's root (where the stubs are written). */
   private modPath(from: string) { const base = this.path.split("/").slice(0, -1); const parts = [...base]; for (const seg of from.split("/")) { if (seg === "." || !seg) continue; if (seg === "..") parts.pop(); else parts.push(seg); } return parts.join("/"); }

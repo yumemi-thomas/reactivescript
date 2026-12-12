@@ -156,6 +156,8 @@ type Sym = {
   renders?: boolean;                   // MO-11l: a declared JS fn that renders the components in its arguments where its result is bound
   nests?: { kids: string; inside: string };   // MO-11i: how a declared factory nests what it is given
   factory?: { args: Expr[]; env: Env; values?: string[]; nests?: { kids: string; inside: string }; exported?: Sym; here?: boolean; root?: boolean; carries?: string[] };   // here: MO-11l, applied where the result is bound   // MO-11f; exported: MO-11j, the component an importer sees: a component a JS factory made — the call's arguments, and the components in them
+  origin?: string;
+  errorKey?: string;
   exportKey?: string;                  // E-5a: an .rx import's `file#name`, whose changing the whole-program pass knows
   noProps?: string;                    // RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
   fnDecl?: Extract<Decl, { k: "fn" }>; declEnv?: Env;   // a fn's declaration and the scope it names from (SF-3: what it reaches)   // a context (RG-7): its identity, whether it carries a source, and its declared rows (null: inferred from its provisions)
@@ -517,7 +519,7 @@ export type ExportSig =
   | { kind: "comp"; sig: CompSig }
   | { kind: "context"; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
   | { kind: "type" };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
-export type ModSig = { file: string; exports: Map<string, ExportSig> };
+export type ModSig = { file: string; origins?: Map<string, [string, number]>; exports: Map<string, ExportSig> };
 type Opts = { sigs?: Map<string, ModSig>; file?: string; declarations?: Map<string, JsDecl[]>; spa?: boolean; whole?: boolean };   // whole: E-5a, the modules checked are the whole program   // spa: 08 CN-3d, a client-only build
 
 export function check(p: Program, opts: Opts = {}): Diagnostic[] { const c = new Checker(opts); c.run(p); return c.diags; }
@@ -846,6 +848,10 @@ class Checker {
     for (const d of decls) {
       this.line = d.line;
       if (d.k === "import") {
+        if (d.typeOnly || d.reexport) {
+          if (env.region.parent) this.err("NOT_EXPORTED", "MO-6", "type imports and re-exports belong at the top level of a module");
+          continue;
+        }
         if (d.resolved) this.importRx(d, env);                                                                    // MO-1/MO-3: an .rx module's signature
         else if (d.declared) this.importDeclared(d, env);                                                         // MO-8: a JS module's declaration file
         else for (const { alias } of d.names) this.bind(env, alias, { kind: "import", name: alias, region: env.region, line: d.line, io: !d.pure, rejects: new Set(d.fails ?? ["Error"]), side: d.side, undeclared: d.from });   // R-io-4, R-f-8, SF-5
@@ -865,7 +871,7 @@ class Checker {
       if (env.vars.has(d.name) && env.vars.get(d.name)!.kind !== "import") this.err("DUPLICATE_DECLARATION", "E-7", `${d.name} is declared twice in one block`);
       const shadowed = env.parent?.lookup(d.name);
       if (shadowed && this.importSyms.has(shadowed)) this.err("SHADOWED_IMPORT", "MO-1d", `${d.name} shadows the imported ${d.name}: rename one (\`import { ${d.name} as … }\`)`);
-      const sym: Sym = { kind: d.k === "fn" ? "fn" : d.k === "component" ? "comp" : d.k === "action" ? "action" : d.k === "server" ? "server" : d.k === "source" ? "source" : d.k === "error" ? "errclass" : "eq", name: d.name, region: env.region, line: d.line };
+      const sym: Sym = { ...(d.k === "error" && d.exported && { errorKey: (this.opts.file ?? "main.rx") + "#" + d.name }), kind: d.k === "fn" ? "fn" : d.k === "component" ? "comp" : d.k === "action" ? "action" : d.k === "server" ? "server" : d.k === "source" ? "source" : d.k === "error" ? "errclass" : "eq", name: d.name, region: env.region, line: d.line };
       if (d.k === "server") sym.params = d.params.map(name => ({ name, ref: false }));
       if (d.k === "source") sym.question = !!d.question;
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
@@ -877,6 +883,11 @@ class Checker {
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) { sym.kind = "server"; sym.params = sf.params.map(name => ({ name, ref: false })); this.serverExprs.set(sf, sym); } }   // SF-1d: a wrapped server fn is one, its rows the function's
       this.bind(env, d.name, sym);
       if (d.k === "eq" && d.e.k === "fn") this.fnOwner.set(d.e, sym);                      // MO-10k
+    }
+    // Resolve written error names only after aliases and forward declarations are in scope.
+    for (const d of decls) if (d.k === "context") {
+      const contract = env.vars.get(d.name)?.ctx?.contract;
+      if (contract) contract.fails = new Set([...contract.fails].map(n => env.lookup(n)?.errorKey ?? n));
     }
     this.serverIo(decls, env);
     this.forwardedProps(decls, env);
@@ -927,6 +938,8 @@ class Checker {
       if (!sig) { this.bind(env, alias, base); continue; }                                      // the module was not found or not checked (reported there)
       if (!x) { this.err("NOT_EXPORTED", "MO-6", `${d.from} does not export ${name === "default" ? "a default" : name}`); this.bind(env, alias, base); continue; }
       if (x.kind === "type") continue;                                                      // a type name: text to the checker (07 §2), nothing to bind
+      const [key, line] = sig.origins?.get(name) ?? [d.resolved + "#" + name, 0];
+      const origin = key === d.resolved + "#" + name ? "" : " (declared at " + key.slice(0, key.lastIndexOf("#")) + (line ? ":" + line : "") + ")";
       const rowsOf = (r: string[]) => () => new Set(r);
       const failsOf = (f: string[]) => () => ({ cls: new Set(f), props: [] as PropRef[] });
       let sym: Sym;
@@ -936,11 +949,12 @@ class Checker {
         case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
         case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), serverRejects: () => rj }; break; }
-        case "errclass": sym = { kind: "errclass", name: alias, region: env.region, line: d.line }; break;
-        case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = `${d.resolved}#${name}`; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r }; { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
+        case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
+        case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = key; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r }; { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
         case "context": sym = { kind: "context", value: x.value, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) } } }; break;
       }
-      if (sym.kind === "source" || sym.kind === "eq" || sym.kind === "fn") sym.exportKey = `${d.resolved}#${name}`;   // E-5a
+      sym.origin = origin;
+      if (sym.kind === "source" || sym.kind === "eq" || sym.kind === "fn") sym.exportKey = key;   // E-5a
       if (d.pure && sym.io) this.err("IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
       this.bind(env, alias, sym);
     }
@@ -1107,10 +1121,29 @@ class Checker {
   }
   /** MO-3: this module's signature — every export as an importer sees it. */
   signature(p: Program): ModSig {
+    const origins = new Map<string, [string, number]>();
     const exports = new Map<string, ExportSig>(); const env = this.rootEnv!;
     const arr = (x?: Set<string>) => [...(x ?? [])];
     for (const d of p.decls) {
+      if (d.k === "import" && d.reexport && d.resolved) {
+        this.line = d.line;
+        const sig = this.opts.sigs?.get(d.resolved);
+        for (const { name, alias } of d.names) {
+          if (exports.has(alias)) { this.err("DUPLICATE_DECLARATION", "E-7", alias + " is exported twice"); continue; }
+          if (d.typeOnly) { exports.set(alias, { kind: "type" }); continue; }
+          const x = sig?.exports.get(name);
+          if (!x || x.kind === "type") {
+            if (sig) this.err("NOT_EXPORTED", "MO-6", d.from + " does not export value " + name + (x ? " (use export type)" : ""));
+            continue;
+          }
+          origins.set(alias, sig!.origins?.get(name) ?? [d.resolved + "#" + name, 0]);
+          exports.set(alias, { ...x });
+        }
+        continue;
+      }
       if (!(d as { exported?: boolean }).exported || !("name" in d)) continue;
+      if (exports.has(d.name)) { this.line = d.line; this.err("DUPLICATE_DECLARATION", "E-7", d.name + " is exported twice"); continue; }
+      origins.set(d.name, [(this.opts.file ?? "") + "#" + d.name, d.line]);
       if (d.k === "typedecl") { exports.set(d.name, { kind: "type" }); continue; }
       const s = env.vars.get(d.name); if (!s) continue;
       switch (s.kind) {
@@ -1129,7 +1162,7 @@ class Checker {
       }
     }
     for (const x of exports.values()) if ("value" in x && x.value) x.value = V.publicValue(x.value);
-    return { file: this.opts.file ?? "", exports };
+    return { file: this.opts.file ?? "", exports, origins };
   }
 
   private cycles(decls: Decl[], env: Env) {
@@ -2152,7 +2185,7 @@ class Checker {
     const indirect = effect && !(effect === "io" && f.k === "id" && env.lookup(f.name)?.io && env.lookup(f.name)?.kind !== "eq");
     if (indirect) {
       if (inFn) this.err("IO_IN_FN", "R-io-2", `${show(f)}(…) is io; a fn is pure by definition`);
-      else this.err(effect === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${show(f)}(…) is io and is called in reactive scope (R-io-3)`);
+      else this.err(effect === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE", "IO-2", `${show(f)}(…) is io and is called in reactive scope (R-io-3)${f.k === "id" ? env.lookup(f.name)?.origin ?? "" : ""}`);
     } else if (!imperative && this.voidMethod(f, env)) {
       if (inFn) this.err("IO_IN_FN", "R-io-2", `${show(f)}(…) is io (its declaration says it answers nothing: it is called for what it does); a fn is pure by definition`);
       else this.err("IO_IN_REACTIVE", "IO-2", `${show(f)}(…) is io and is called in reactive scope (R-io-3): its declaration says it answers nothing (\`() => void\`), so it is called for what it does — from a handler or an action`);
@@ -2572,7 +2605,7 @@ class Checker {
             if (guessable && target!.eqDecl!.deferred) this.err("GUESS_ON_DEFERRED", "AC-3", `${s.target.name} is deferred: its value is a lagging copy (V-16), so nothing would confirm a guess on it — guess the equation it lags`);
             else if (guessable) {}
             else if (target && target.kind !== "source") this.err("WRITE_TO_NON_SOURCE", "W-1", `${s.target.name} is ${target.kind === "eq" ? "an equation" : target.kind === "props" ? "props" : `a ${target.kind}`}: only sources are written${target.jsDraft ? " — a library's draft is written along its paths (`" + s.target.name + ".field := …`), or the callback returns the new value (MO-10i)" : target.kind === "value" && s.target.path.length ? " — a field of a callback's parameter is written only when the library declares it a draft, `(draft state: T) => void` (MO-10i)" : target.kind === "props" || target.kind === "value" || target.param ? " — a source is written only in the region that declares it: have its owner pass an action that writes it (O-4)" : ""}`);
-            else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
+            else if (target?.imported) this.err("WRITE_TO_NON_SOURCE", "MO-2", `${s.target.name} is a source of ${target.imported}${target.origin ?? ""}: a module boundary is a value boundary — write it through an action ${target.imported} exports`);
           }
           if (s.k === "optimistic") {
             if (!ctx.inAction) this.err("GUESS_OUTSIDE_HOLD", "AC-3", "a guess outside an action: it needs a hold to live in — an apply block is never an action (its return is the cleanup, EF-5): declare one, `action save(v) { guess … }`, and call it from the block");
@@ -2829,7 +2862,7 @@ class Checker {
           const f = new Env(env, env.region); if (m.errName) f.vars.set(m.errName, { kind: "value", name: m.errName, region: env.region, line: this.line });
           this.markup(m.fallback, f);
           if (m.classes) for (const n of m.classes) this.errClass(n, env);
-          const body = this.region(env.region, "errored"); body.catches = catchOf(m.classes);                 // R-f-4: the boundary discharges its classes for its content
+          const body = this.region(env.region, "errored"); body.catches = this.catches(m.classes, env);                 // R-f-4: the boundary discharges its classes for its content
           this.block(m.decls, m.body, new Env(env, body), { scope: "reactive" });
           break;
         }
@@ -3147,7 +3180,7 @@ class Checker {
       case "await": go(e.e); if (e.init) go(e.init); for (const c of this.rejects(e.e, env, new Set())) out.cls.add(c); return out;
       case "throw": go(e.e); out.cls.add(this.classOf(e.e, env, bound)); return out;
       case "catch": {
-        const inner = this.failsOf(e.e, env, imp, bound); const c = catchOf(e.classes);
+        const inner = this.failsOf(e.e, env, imp, bound); const c = this.catches(e.classes, env);
         const got = new Set([...inner.cls].filter(x => caught(c, x)));
         for (const x of inner.cls) if (!caught(c, x)) out.cls.add(x);
         for (const pr of inner.props) out.props.push({ ...pr, pre: [...pr.pre, c] });
@@ -3210,8 +3243,11 @@ class Checker {
     }
   }
   /** R-f-3: the class a `throw` fails with — a declared class's construction, a rethrown catch binding, else Error. */
+  private catches(classes: string[] | undefined, env: Env): Catch {
+    return catchOf(classes?.map(n => env.lookup(n)?.errorKey ?? n));
+  }
   private classOf(e: Expr, env: Env, bound: Map<string, Set<string>>): string {
-    if (e.k === "call" && e.f.k === "id") { const s = env.lookup(e.f.name); if (s?.kind === "errclass" || s?.kind === "import") return e.f.name; }
+    if (e.k === "call" && e.f.k === "id") { const s = env.lookup(e.f.name); if (s?.kind === "errclass" || s?.kind === "import") return s.errorKey ?? e.f.name; }
     if (e.k === "id" && bound.has(e.name)) { const b = bound.get(e.name)!; return b.size === 1 ? [...b][0] : b.size ? `${[...b].join("|")}` : "Error"; }
     return "Error";
   }
@@ -3231,7 +3267,7 @@ class Checker {
         case "try": {
           const b = this.stmtsFails(s.body, env, bound);
           if (s.handler) {
-            const c = catchOf(s.catchClasses);
+            const c = this.catches(s.catchClasses, env);
             for (const x of b.cls) if (!caught(c, x)) out.cls.add(x);
             for (const pr of b.props) out.props.push({ ...pr, pre: [...pr.pre, c] });
             const b2 = new Map(bound); if (s.catchName) b2.set(s.catchName, new Set([...b.cls].filter(x => caught(c, x))));
@@ -3320,7 +3356,7 @@ class Checker {
       const res = { fails, reqs }; escBusy.delete(C); escMemo.set(C, res); return res;
     };
     const top = esc(null);
-    for (const it of top.fails) { this.line = it.line; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
+    for (const it of top.fails) { this.line = it.line; this.err("UNHANDLED_FAILURE", "R-f-5", `a reader of ${it.what} can fail with ${it.cls} and no catch or errored boundary above it discharges ${it.cls} — show it where it is read: \`errored fallback(e${it.cls === "Error" || it.cls.includes("#") ? "" : `: ${it.cls}`}) { … } { … }\` around the reader (or \`await … catch (e) => …\` at the await, to make the rejection an answer)`); }
     for (const it of top.reqs) { this.line = it.line; if (it.name === HOLD && this.opts.spa) { this.err("ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${it.what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`); continue; } if (it.name === HOLD) { this.err("CLIENT_QUESTION_UNHELD", "SV-7b", `${it.what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`); continue; } this.err("CONTEXT_NOT_FOUND", "RG-7b", `${it.what}: no provision of ${keyName(it.name)} (declared in ${it.name.split("#")[0].split("/").pop()}) above this region on any path that renders it`); }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body`); }
     // MO-3: the summaries an importing module checks against

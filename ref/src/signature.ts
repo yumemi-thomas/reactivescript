@@ -87,13 +87,33 @@ function line(file: string, name: string, x: ExportSig): string {
   }
 }
 
+// Error identities in failure rows move with a signature, like context keys.
+function mapErrors(x: ExportSig, map: (key: string) => string) {
+  const key = (s: string) => s.includes("#") ? map(s) : s;
+  const catches = (c: Catch) => c === "all" ? c : new Set([...c].map(key));
+  if ("fails" in x) x.fails = x.fails.map(key);
+  if ("rejects" in x) x.rejects = x.rejects.map(key);
+  if (x.kind === "comp") {
+    for (const o of x.sig.own) o.cls = key(o.cls);
+    for (const p of Object.values(x.sig.props)) {
+      p.f = catches(p.f);
+      if (p.action) p.action.f = catches(p.action.f);
+      for (const t of p.takes ?? []) t[2] = t[2].map(key);
+    }
+  }
+}
+
 export function printSignature(sig: ModSig): string {
   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).`];
   for (const [n, x] of sig.exports) {
     const v = "value" in x ? x.value : undefined;
     const ops = x.kind === "comp" ? x.sig.borrows : x.kind === "fn" ? x.borrows : undefined;
     const borrow = ops?.length ? ` borrows(${JSON.stringify(ops)})` : "";
-    out.push(line(sig.file, n, x) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow);
+    const printed = x.kind === "comp" ? structuredClone(x) : { ...x };
+    mapErrors(printed, key => relKey(sig.file, key).replaceAll("%", "%25").replaceAll(" ", "%20").replaceAll("(", "%28").replaceAll(")", "%29").replaceAll("|", "%7C"));
+    out.push(line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(v)})` : "") + borrow);
+    const origin = sig.origins?.get(n);
+    if (origin && (x.kind === "errclass" || origin[0] !== sig.file + "#" + n)) out.push("origin " + JSON.stringify([n, relKey(sig.file, origin[0]), origin[1]]));
   }
   return out.join("\n") + "\n";
 }
@@ -147,11 +167,24 @@ export function contentShapeOf(s: string | undefined): Shape {
 /** A `.d.rx` printed for (or written as) an `.rx` module's signature, read in place of the module. `file` is the `.rx`
  *  module's path: context keys are its, and relative keys resolve against it. */
 export function parseSignature(src: string, file: string): ModSig {
+  const origins = new Map<string, [string, number]>();
   const exports = new Map<string, ExportSig>();
   src.split("\n").forEach((raw, i) => {
     const t = raw.replace(/\s\/\/.*$/, "").replace(/^\/\/.*$/, "").trim(); if (!t) return;
     const fail = (msg: string): never => { throw new SignatureError(`${file.replace(/\.rx$/, ".d.rx")}:${i + 1}: ${msg}: ${t}`); };
     let m: RegExpExecArray | null;
+    if (t.startsWith("origin ")) {
+      let data;
+      try { data = JSON.parse(t.slice(7)); } catch { fail("invalid origin"); }
+      if (!Array.isArray(data) || data.length !== 3 || typeof data[1] !== "string" || !data[1].includes("#") || !Number.isSafeInteger(data[2]) || data[2] < 0) fail("invalid origin");
+      const [name, rel, line] = data;
+      const x = exports.get(name);
+      if (!x || origins.has(name)) fail("invalid origin");
+      const key = absKey(file, rel);
+      origins.set(name, [key, line]);
+      if (x!.kind === "context") x!.key = key;
+      return;
+    }
     if (!t.startsWith("export ")) fail("a signature declares exports");
     let s = t.slice(7).trim();
     const borrow = (s.startsWith("component ") || s.startsWith("pure fn ")) && / borrows\((\[.*\])\)$/.exec(s);
@@ -228,5 +261,6 @@ export function parseSignature(src: string, file: string): ModSig {
     if ((m = /^([A-Za-z_$][\w$]*)\s*(?::\s*(.*))?$/.exec(s))) { const [r, actions] = readActions(m[2] ?? "", fail); exports.set(m[1], { kind: "eq", rows: r.rows.filter(x => x !== "io"), fails: r.fails, io: r.rows.includes("io"), value: actions.length ? V.legacy(actions) : value }); return; }
     fail("not an export");
   });
-  return { file, exports };
+  for (const x of exports.values()) mapErrors(x, key => absKey(file, key.replaceAll("%7C", "|").replaceAll("%29", ")").replaceAll("%28", "(").replaceAll("%20", " ").replaceAll("%25", "%")));
+  return { file, exports, origins };
 }

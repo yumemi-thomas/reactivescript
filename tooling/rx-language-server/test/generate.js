@@ -44,7 +44,12 @@ function check(name, ok, got) {
   if (ok) pass++; else fail++;
   console.log(`${ok ? "  ✓" : "  ✗"} ${name}${!ok || process.env.VERBOSE ? `\n      ${JSON.stringify(got).slice(0, 2000)}` : ""}`);
 }
-const { ensureDeclarations } = require("../src/generate.js");
+const { ensureDeclarations, packageImports } = require("../src/generate.js");
+fs.mkdirSync(path.join(ws, "feature"), { recursive: true });
+fs.writeFileSync(path.join(ws, "feature/index.rx"), 'export { Badge } from "./ui"');
+fs.writeFileSync(path.join(ws, "feature/ui.rx"), 'import { Button } from "kit-ui"');
+const viaFolder = packageImports(path.join(ws, "main.rx"), 'import { Badge } from "./feature"');
+check("follow extensionless imports and re-exports to their package", viaFolder.get("kit-ui") === path.join(ws, "feature/ui.rx"), viaFolder);
 const rxc = path.join(repo, "compiler/target/release/rxc");
 const checkRx = () => { const r = spawnSync(rxc, ["check", path.join(ws, "main.rx")], { encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
 const gen = path.join(ws, "node_modules/.rx-types/kit-ui.d.rx");

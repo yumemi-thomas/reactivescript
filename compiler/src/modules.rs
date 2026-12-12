@@ -29,6 +29,14 @@ pub struct ModuleSet {
     pub parse_errors: Vec<ParseError>,
 }
 
+impl ModuleSet {
+    /// The entry finishes the first value DFS. Later roots are checked only for type dependencies.
+    pub fn runtime_order(&self) -> &[String] {
+        let end = self.order.iter().position(|p| p == &self.entry).map_or(0, |i| i + 1);
+        &self.order[..end]
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeclarationUse {
     /// the `.d.rx`
@@ -83,6 +91,7 @@ struct Loader<'r> {
     wire_ids: HashMap<String, String>,
     signatures: IndexMap<String, ModSig>,
     sources: HashMap<String, String>,
+    type_deps: Vec<String>,
     state: HashMap<String, State>,
     recover: bool,
     parse_errors: Vec<ParseError>,
@@ -281,7 +290,25 @@ impl Loader<'_> {
         };
         self.state.insert(path.to_string(), State::Busy);
         for d in p.decls.iter_mut() {
-            let Decl::Import { from, line, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            let Decl::Import { names, reexport, type_only, from, line, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            if !names.is_empty() && matches!(from.split('/').next(), Some("." | "..")) {
+                let base = from.trim_end_matches('/');
+                let leaf = base.rsplit('/').next().unwrap();
+                let candidates = if matches!(leaf, "." | "..") || base != from {
+                    vec![format!("{base}/index")]
+                } else if leaf.contains('.') { vec![] } else { vec![base.to_string(), format!("{base}/index")] };
+                for candidate in candidates {
+                    let key = join_path(path, &candidate);
+                    if (self.read)(&format!("{key}.rx")).is_some() || (self.read)(&format!("{key}.d.rx")).is_some_and(|s| s.lines().next().is_some_and(|l| l.contains("signature (09-modules MO-3)"))) {
+                        *from = format!("{candidate}.rx");
+                        break;
+                    }
+                }
+            }
+            if *reexport && !is_rx(from) {
+                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("a re-export requires an .rx module: {from}") });
+                continue;
+            }
             // MO-10c: a package's declaration, beside the file it resolves to
             let pkg_dts = if !is_rx(from) && !from.starts_with('.') && !from.starts_with('/') { declaration_for(path, from, &*self.read) } else { None };
             if !is_rx(from) && (from.starts_with('.') || pkg_dts.is_some()) {
@@ -307,6 +334,13 @@ impl Loader<'_> {
                     }
                 }
                 if let Some(ds) = self.declarations.get(&dts) {
+                    if *type_only {
+                        for n in names.iter() {
+                            if !ds.iter().any(|x| matches!(x, JsDecl::Type { name, .. } if name == &n.name)) {
+                                self.diags.push(Diagnostic { code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
+                            }
+                        }
+                    }
                     let u = DeclarationUse { declaration: dts.clone(), importer: path.to_string(), spec: from.clone() };
                     if !self.declaration_uses.contains(&u) {
                         self.declaration_uses.push(u);
@@ -327,7 +361,7 @@ impl Loader<'_> {
             }
             let to = join_path(path, from);
             *resolved = Some(to.clone());
-            if self.state.get(&to) == Some(&State::Busy) {
+            if !*type_only && self.state.get(&to) == Some(&State::Busy) {
                 let mut chain: Vec<String> = stack.to_vec();
                 chain.push(path.to_string());
                 let at = stack.iter().position(|s| *s == to).unwrap_or(0);
@@ -358,6 +392,7 @@ impl Loader<'_> {
                 self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: format!("no module {} (from {})", from, path) });
                 continue;
             }
+            if *type_only { self.type_deps.push(to); continue; }
             let mut st = stack.to_vec();
             st.push(path.to_string());
             self.visit(&to, &st)?;
@@ -380,8 +415,35 @@ pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String
     load(entry, read, true)
 }
 fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { read, programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
+    let mut l = Loader { read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
     l.visit(entry, &[])?;
+    // Finish value DFS first. A type edge can break a cycle in either direction.
+    let mut i = 0;
+    while let Some(path) = l.type_deps.get(i).cloned() {
+        i += 1;
+        l.visit(&path, &[])?;
+    }
+    fn has_type(l: &Loader, path: &str, name: &str, seen: &mut std::collections::HashSet<String>) -> bool {
+        if !seen.insert(format!("{path}#{name}")) { return false; }
+        if matches!(l.signatures.get(path).and_then(|s| s.exports.get(name)), Some(crate::signature::ExportSig::Type)) { return true; }
+        l.programs.get(path).is_some_and(|p| p.decls.iter().any(|d| match d {
+            Decl::TypeDecl { name: n, exported: true, .. } => n == name,
+            Decl::Import { reexport: true, type_only: true, names, resolved: Some(r), .. } =>
+                names.iter().any(|n| n.alias == name && has_type(l, r, &n.name, seen)),
+            _ => false,
+        }))
+    }
+    for file in &l.order {
+        for d in &l.programs[file].decls {
+            let Decl::Import { type_only: true, names, line, from, resolved: Some(r), .. } = d else { continue };
+            if !l.programs.contains_key(r) && !l.signatures.contains_key(r) { continue; }
+            for n in names {
+                if !has_type(&l, r, &n.name, &mut Default::default()) {
+                    l.diags.push(Diagnostic { code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(file.clone()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
+                }
+            }
+        }
+    }
     Ok(ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors })
 }
 
@@ -476,6 +538,34 @@ mod tests {
         let read = |p: &str| named.iter().find(|(k, _)| k == p).map(|(_, v)| v.clone());
         let set = load_modules("/w/app/server/both.rx", &read).unwrap();
         assert_eq!((set.declaration_ids["/w/app/web/err.d.rx"].as_str(), set.declaration_ids["/w/app/server/err.d.rx"].as_str()), ("web/err.d.rx", "err.d.rx"));
+    }
+    #[test]
+    fn a_feature_signature_moves_with_its_origins() {
+        let read = files(&[
+            ("/src/ui/index.rx", r#"export { read, Missing as Gone, count } from "../model""#),
+            ("/src/model.rx", "export error Missing()\nexport fn read() => throw Missing()\nexport source count := 0"),
+        ]);
+        let set = load_modules("/src/ui/index.rx", &read).unwrap();
+        let text = crate::signature::print_signature(&crate::check::check_modules(&set, false).sigs[&set.entry]);
+        let app = load_modules("/pkg/app.rx", &|p| match p {
+            "/pkg/ui/index.d.rx" => Some(text.clone()),
+            "/pkg/app.rx" => Some("import { read, Gone, count } from \"./ui\"\nexport default component App() { errored fallback(e: Gone) { <p /> } { <b>{read()}</b> } }".into()),
+            _ => None,
+        }).unwrap();
+        assert!(crate::check::check_modules(&app, false).diags.is_empty());
+        assert_eq!(app.signatures["/pkg/ui/index.rx"].origins["count"], ("/pkg/model.rx#count".into(), 3));
+    }
+    #[test]
+    fn extensionless_imports_prefer_files_and_type_alias_cycles_need_a_declaration() {
+        let read = files(&[
+            ("main.rx", "import { x } from \"./f\"\nimport type { T } from \"./f/\""),
+            ("f.rx", "export x = 1"),
+            ("f/index.rx", r#"export type { T } from "./loop""#),
+            ("f/loop.rx", r#"export type { T } from "./index""#),
+        ]);
+        let set = load_modules("main.rx", &read).unwrap();
+        assert_eq!(set.runtime_order(), ["f.rx", "main.rx"]);
+        assert_eq!(set.diags.iter().map(|d| d.code.as_str()).collect::<Vec<_>>(), ["NOT_EXPORTED"; 3]);
     }
     #[test]
     fn a_relative_js_import_is_declared_by_its_whole_name_then_its_stem() {

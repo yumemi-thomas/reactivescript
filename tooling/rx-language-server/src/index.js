@@ -21,7 +21,7 @@ const snapshotOf = text => ({ getText: (s, e) => text.slice(s, e), getLength: ()
 /** MO-8l: a declaration drafted for each package the module imports that nothing declares, once per set of imports. */
 const drafted = new Map();
 function draft(file, text) {
-  const key = [...text.matchAll(/^\s*import\b[^"'`;]*?\bfrom\s*["']([^"']+)["']/gm)].map(m => m[1]).join("\n");
+  const key = [...text.matchAll(/^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))[^"'`;]*?\bfrom\s*["']([^"']+)["']/gm)].map(m => m[1]).join("\n");
   if (drafted.get(file) === key) return;
   drafted.set(file, key);
   try { require("./generate.js").ensureDeclarations(file, { text }); } catch (e) { console.error(`rx: drafting declarations for ${file} failed: ${e?.stack ?? e}`); }

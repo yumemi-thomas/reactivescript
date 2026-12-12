@@ -18,7 +18,11 @@ see the list at the end.
 ## MO-1 — Instantiation
 
 - **MO-1a.** `import { a, b as c } from "./x.rx"` binds names that `x.rx`
-  exports. The path is relative to the importing file.
+  exports. The path is relative to the importing file. A named relative
+  import from `./x` tries `./x.rx`, then `./x/index.rx`, then the existing
+  JavaScript lookup. A trailing slash selects the index. A generated
+  signature (MO-9) can stand in for either file. An ordinary JS declaration
+  beside `./x` stays a JS declaration. Explicit extensions keep their meaning.
 - **MO-1b.** Each module is instantiated **once per app**: its top-level
   sources, equations and effects exist once, and every importer reads the
   same ones. Module-level state is app state — not a JS module variable: on
@@ -37,6 +41,16 @@ see the list at the end.
   value, which nothing checks before run time (no type checker in the
   loop, 11). Found in round 4 of the AI eval: a component's
   `source filter` hid the prelude's `filter`.
+- **MO-1e.** `export { x, y as z } from "./model"` forwards named values
+  from a ReactiveScript module. The forwarding file binds no local names.
+  Its public names must be unique (`DUPLICATE_DECLARATION`). The binding,
+  its generic signature, effect and ownership rules, and the identities of
+  contexts and error classes all come from the declaring module. The
+  printed signature records forwarded origins as `origin ["z","./model.rx#y",3]`
+  with a path relative to the signature and a one-based declaration line
+  (zero when unavailable). Native error classes carry an origin even
+  when exported directly. Failure rows use the same relative keys.
+  See S-module-34 and S-module-36.
 
 ## MO-2 — The value boundary
 
@@ -142,12 +156,15 @@ export component Save(props: { v: unrendered action go catches(nothing) })
 - **MO-4b.** Without `pure`, an `.rx` import is not `io` unless its signature
   says so: a pure `fn` from another module is callable in reactive scope.
 
-## MO-5 — No cycles
+## MO-5 — Runtime dependencies are acyclic
 
-- **MO-5.** Modules that import each other in a cycle are `MODULE_CYCLE`.
-  Signatures are computed dependencies first; a cycle has no first. (JS
-  allows cycles between modules; Rust allows them between a crate's modules
-  but not between crates. Here every module is checked as its own unit.)
+- **MO-5.** A cycle of value imports or re-exports is `MODULE_CYCLE`.
+  `import type { T as U } from "./model"` and
+  `export type { T } from "./model"` are erased. Their targets are
+  checked, including across cycles, but these edges contribute no module
+  initialization, effects, or styles. Every forwarded type must ultimately
+  name an exported type declaration. A loop of aliases alone supplies no
+  type (`NOT_EXPORTED`). See S-module-35.
 
 ## MO-6 — Names
 
@@ -159,7 +176,7 @@ export component Save(props: { v: unrendered action go catches(nothing) })
   `main.rx` does not import (S-module-1). The runtimes follow: a binding
   carries its declaring region, and a component's region is owned at the
   application but resolves names from the declaration.
-- **MO-6c.** An export is a declaration at the top level of a module.
+- **MO-6c.** An export is a top-level declaration or a named re-export.
   `export type T` is importable (`import { T } from "./x.rx"`) and binds no
   value: types are text to the checker (07 §2). (The first text refused the
   import, found by S-ai2-settings.)

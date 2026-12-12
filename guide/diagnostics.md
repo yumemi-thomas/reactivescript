@@ -1905,7 +1905,8 @@ export default component App() {
 
 ### MODULE_CYCLE
 
-Two modules import each other, directly or through others (MO-5). Move what both need into a third module.
+The runtime imports or re-exports form a cycle (MO-5). If an edge only supplies types, use
+`import type { T }` or `export type { T }` for that edge. Otherwise move shared declarations into a third module.
 
 ```rx before
 -- module: ./a.rx

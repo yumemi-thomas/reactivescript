@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const { app } = createRequire(import.meta.url)("../index.js");
@@ -36,6 +36,17 @@ const code = Object.values(rel.modules ?? {}).map(m => m.code).join("\n");
 const relOk = !rel.error && !rel.diagnostics && /from "\.\/util\.js"/.test(code) && !/from "\.\/api"/.test(code);
 if (!relOk) fail++;
 console.log(`${relOk ? "✓" : "✗"} a relative JS import stays an ES import${relOk ? "" : `: ${JSON.stringify(rel).slice(0, 300)}`}`);
+// MO-5: the bundler receives the barrel and its value dependencies, even when its types form a cycle.
+mkdirSync(path.join(dir, "cart"));
+writeFileSync(path.join(dir, "cart/index.rx"), 'export type { Item } from "./types"\nexport { count } from "./model"');
+writeFileSync(path.join(dir, "cart/types.rx"), 'import { count } from "./index"\nexport type Item = { name: string }\neffect (count) { log(count) }');
+writeFileSync(path.join(dir, "cart/model.rx"), 'export source count := 1');
+writeFileSync(path.join(dir, "shop.rx"), 'import type { Item } from "./cart"\nimport { count } from "./cart"\nexport default component App() { <p>{count}</p> }');
+const shop = JSON.parse(app(path.join(dir, "shop.rx"), "dom", null, true));
+const runtimeFiles = Object.keys(shop.modules ?? {}).map(f => path.basename(f)).sort();
+const shopOk = !shop.error && !shop.diagnostics && runtimeFiles.join(",") === "index.rx,model.rx,shop.rx";
+if (!shopOk) fail++;
+console.log(`${shopOk ? "✓" : "✗"} only cart runtime modules emitted (${runtimeFiles.join(", ")})`);
 // W-6, MO-10i: a draft's updater evaluates its place once — the object, then the key — so a key with an effect is
 // computed once, and the old value is read from the element the new one is written to; run here on a plain draft
 writeFileSync(path.join(dir, "store.js"), "export const createStore = init => { const s = init; return [s, f => { f(s); }]; };\nlet i = 0;\nexport const next = () => i++;\n");

@@ -194,7 +194,7 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], ranges: vec![] });
     }
     for (m, names) in js_stubs {
-        let code = names.iter().map(|n| if n == "default" { "declare const __d: any; export default __d;".to_string() } else { format!("export declare const {n}: any;") }).collect::<Vec<_>>().join("\n");
+        let code = names.iter().map(|n| if n == "default" { "declare const __d: any; export default __d;".to_string() } else if n.starts_with("type ") { format!("export {n} = any;") } else { format!("export declare const {n}: any;") }).collect::<Vec<_>>().join("\n");
         out.push(Projected { path: m.clone(), code, lines: vec![], rx: m, mappings: vec![], ranges: vec![] });
     }
     out
@@ -609,7 +609,9 @@ impl Proj<'_> {
     }
 
     fn import_decl(&mut self, d: &Decl, ind: &str) {
-        let Decl::Import { names, from, line, resolved, declared, .. } = d else { return };
+        let Decl::Import { names, from, line, resolved, declared, reexport, type_only, .. } = d else { return };
+        if !*reexport { self.declared.extend(names.iter().map(|n| n.alias.clone())); }
+        let builtin = |name: &str| resolved.is_none() && !*type_only && builtin(name);
         let sp = d.span();
         for n in names {
             if builtin(&n.name) {
@@ -643,7 +645,7 @@ impl Proj<'_> {
             let key = self.mod_path(from) + ".ts";
             let s = self.js_stubs.entry(key).or_default();
             for n in &rest {
-                s.insert(n.name.clone());
+                s.insert(if *type_only { format!("type {}", n.name) } else { n.name.clone() });
             }
         }
         let mut at = sp.start as usize;
@@ -660,7 +662,8 @@ impl Proj<'_> {
                 }
             })
             .collect();
-        let mut c = Code::of(ind).t("import ");
+        let mut c = Code::of(ind).t(if *reexport { "export " } else { "import " });
+        if *type_only { c = c.t("type "); }
         let has_parts = !parts.is_empty();
         if let Some(def) = def {
             c = c.c(def).t(if has_parts { ", " } else { "" });

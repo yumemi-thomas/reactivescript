@@ -494,23 +494,29 @@ function parseDecls1(c: Cursor): Decl[] { c.ws(); return destructuringAhead(c) ?
 function parseDecl(c: Cursor): Decl {
   c.ws();
   const line = c.line;
-  if (c.keyword("export")) { c.ws();
+  const named = () => /^(?:type\s*)?\{/.test(c.src.slice(c.i));
+  const reexport = c.keyword("export");
+  c.ws();
+  if (reexport && !named()) {
     if (c.keyword("default")) { c.ws(); const d = parseDecl(c); if (d.k !== "component") c.fail("export default: only a component is a module's default export (the app's entry, MO-1c)"); d.exported = true; d.isDefault = true; return d; }
     const d = parseDecl(c); if (d.k === "import" || d.k === "effect" || d.k === "provide") c.fail("export of a non-declaration"); (d as { exported?: boolean }).exported = true; return d; }
-  if (c.keyword("import")) {                                           // 07 §1: `import pure? { a, b as c } from "m"` / `import X from "m"`
+  if (reexport || c.keyword("import")) {                              // 07 §1: `import pure? { a, b as c } from "m"` / `import X from "m"`
     c.ws();
     if (c.peek() === '"' || c.peek() === "'") {                                         // 07 §1a: `import "./styles.css"`, for its effect (a stylesheet, a polyfill)
       const from = parsePrimary(c); if (from.k !== "lit" || typeof from.v !== "string") c.fail("module path");
       if (/\.rx$/.test(from.v)) c.fail(`import ${JSON.stringify(from.v)}: an .rx module is imported for what it exports, \`import { … } from ${JSON.stringify(from.v)}\``);
       return { k: "import", names: [], from: from.v, pure: false, line };
-    } const side = /^(server|client)\s+(pure\b|\{)/.test(c.src.slice(c.i)) ? (c.keyword("server") ? "server" as const : (c.keyword("client"), "client" as const)) : undefined; c.ws();   // 12 SF-5: `import server pure { q }`
+    }
+    const typeOnly = named() && c.keyword("type"); c.ws();
+    const side = /^(server|client)\s+(pure\b|\{)/.test(c.src.slice(c.i)) ? (c.keyword("server") ? "server" as const : (c.keyword("client"), "client" as const)) : undefined; c.ws();   // 12 SF-5: `import server pure { q }`
     const pure = c.keyword("pure"); c.ws();
     const names: { name: string; alias: string }[] = [];
-    if (c.eat("{")) { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.ident() ?? c.fail("alias"); c.ws(); } names.push({ name, alias }); c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); }
+    if (c.eat("{")) { c.ws(); while (!c.startsWith("}")) { const name = c.ident() ?? c.fail("import name"); c.ws(); let alias = name; if (c.keyword("as")) { c.ws(); alias = c.ident() ?? c.fail("alias"); c.ws(); } names.push({ name, alias }); if (!typeOnly && !reexport) c.imported.add(alias); if (!c.eat(",")) break; c.ws(); } c.expect("}"); }
     else { const name = c.ident() ?? c.fail("import name"); names.push({ name: "default", alias: name }); c.imported.add(name); }
     c.ws(); if (!c.keyword("from")) c.fail("from"); c.ws();
     const from = parsePrimary(c); if (from.k !== "lit" || typeof from.v !== "string") c.fail("module path");
     const save = c.i; c.ws(false);
+    if (typeOnly || reexport) { c.i = save; return { k: "import", names, from: from.v, pure, line, ...(typeOnly && { typeOnly }), ...(reexport && { reexport }) }; }
     const sd = side ? { side } : {};
     if (c.keyword("fails")) { c.ws(); const fails = parseClasses(c) ?? ["Error"]; return { k: "import", names, from: from.v, pure, line, fails, ...sd }; }   // R-f-8
     c.i = save;

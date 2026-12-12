@@ -30,6 +30,8 @@ module.exports = grammar(tsx, {
   ]),
 
   conflicts: ($, previous) => previous.concat([
+    [$.export_clause, $._equation_object_pattern],
+    [$._module_export_name, $._equation_object_pattern],
     // as TSX does for `await`: `<` after a prefix form's operand is a comparison or type arguments
     ...['throw_expression', 'pending_expression', 'latest_expression', 'peek_expression', 'pre_expression']
       .map((name) => [$.call_expression, $.instantiation_expression, $.binary_expression, $[name]]),
@@ -64,13 +66,18 @@ module.exports = grammar(tsx, {
     // `pure` or `{` (parse.rs's IMPORT_SIDE); in `import server from "./x"` it is the default import's name
     import_statement: $ => seq(
       'import',
-      optional(field('side', $.side)),
-      optional($.pure),
       choice(
-        seq($.import_clause, $._from_clause),
-        field('source', $.string),
+        seq('type', $.named_imports, $._from_clause),
+        seq(
+          optional(field('side', $.side)),
+          optional($.pure),
+          choice(
+            seq($.import_clause, $._from_clause),
+            field('source', $.string),
+          ),
+          optional($.fails_clause),
+        ),
       ),
-      optional($.fails_clause),
       $._semicolon,
     ),
 
@@ -88,8 +95,10 @@ module.exports = grammar(tsx, {
 
     export_statement: $ => seq(
       'export',
-      optional('default'),
-      field('declaration', $._declaration_item),
+      choice(
+        seq(optional('default'), field('declaration', $._declaration_item)),
+        seq(optional('type'), $.export_clause, $._from_clause, $._semicolon),
+      ),
     ),
 
     // ---------------------------------------------------------------- declarations

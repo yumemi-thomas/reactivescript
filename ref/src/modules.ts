@@ -8,6 +8,11 @@ import { parseSignature, SignatureError } from "./signature.ts";
 
 export type ModuleSet = { entry: string; programs: Map<string, Program>; order: string[]; diags: Diagnostic[]; declarations?: Map<string, JsDecl[]>; signatures?: Map<string, ModSig>; declarationIds?: Map<string, string> };   // declarationIds: SV-5a, `packageRelative`   // declarations: MO-8, by `.d.rx` path; signatures: MO-9, by `.rx` path
 
+/** The entry finishes the first value DFS. Later roots are checked only for type dependencies. */
+export function runtimeOrder(set: ModuleSet): string[] {
+  return set.order.slice(0, set.order.indexOf(set.entry) + 1);
+}
+
 export const isRx = (from: string) => /\.rx$/.test(from);
 
 /** POSIX-style join and normalisation, for module keys (no file system involved). */
@@ -110,6 +115,7 @@ export function besideDeclaration(importer: string, from: string, read: (path: s
 /** Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or undefined when there is none. */
 export function loadModules(entry: string, read: (path: string) => string | undefined): ModuleSet {
   const programs = new Map<string, Program>(); const order: string[] = []; const diags: Diagnostic[] = []; const declarations = new Map<string, JsDecl[]>(); const signatures = new Map<string, ModSig>(); const wireIds = new Map<string, string>();   /* SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is */ const declarationIds = new Map<string, string>();
+  const typeDeps: string[] = [];
   const state = new Map<string, "busy" | "done">();
   const visit = (path: string, stack: string[]) => {
     if (state.get(path) === "done") return;
@@ -119,8 +125,23 @@ export function loadModules(entry: string, read: (path: string) => string | unde
     try { p = parseProgram(src); } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${path}: ${e.message}`), { code: e.code }); throw e; }
     programs.set(path, p); state.set(path, "busy");
     for (const d of p.decls) {
-      const pkgDts = d.k === "import" && !isRx(d.from) && !d.from.startsWith(".") && !d.from.startsWith("/") ? declarationFor(path, d.from, read) : undefined;   // MO-8k, MO-10c
-      if (d.k === "import" && !isRx(d.from) && (d.from.startsWith(".") || pkgDts)) {             // MO-8: a JS module with a declaration file beside it
+      if (d.k !== "import") continue;
+      if (d.names.length && /^\.{1,2}(\/|$)/.test(d.from)) {
+        const base = d.from.replace(/\/+$/, "");
+        const leaf = base.split("/").pop()!;
+        const candidates = leaf === "." || leaf === ".." || base !== d.from ? [base + "/index"] : leaf.includes(".") ? [] : [base, base + "/index"];
+        for (const candidate of candidates) {
+          const pathBase = joinPath(path, candidate);
+          if (read(pathBase + ".rx") !== undefined || read(pathBase + ".d.rx")?.split("\n", 1)[0].includes("signature (09-modules MO-3)")) {
+            d.from = candidate + ".rx"; break;
+          }
+        }
+      }
+      if (d.reexport && !isRx(d.from)) {
+        diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", file: path, line: d.line, msg: "a re-export requires an .rx module: " + d.from }); continue;
+      }
+      const pkgDts = !isRx(d.from) && !d.from.startsWith(".") && !d.from.startsWith("/") ? declarationFor(path, d.from, read) : undefined;   // MO-8k, MO-10c
+      if (!isRx(d.from) && (d.from.startsWith(".") || pkgDts)) {             // MO-8: a JS module with a declaration file beside it
         const dts = pkgDts ?? besideDeclaration(path, d.from, read);
         if (!declarations.has(dts)) { const src = read(dts); if (src !== undefined) { try {
           const ds = parseDeclarations(src);
@@ -135,23 +156,42 @@ export function loadModules(entry: string, read: (path: string) => string | unde
           declarations.set(dts, ds); declarationIds.set(dts, id);
         } catch (e) { if (e instanceof ParseError) throw Object.assign(new ParseError(`${dts}: ${e.message}`), { code: e.code }); throw e; } } }
         const ds = declarations.get(dts);
+        if (ds && d.typeOnly) for (const n of d.names) if (!ds.some(x => x.kind === "type" && x.name === n.name))
+          diags.push({ code: "NOT_EXPORTED", rule: "MO-6", line: d.line, file: path, msg: d.from + " does not export type " + n.name });
         if (ds) { d.declared = dts; d.declaredErrors = ds.filter(x => x.kind === "error").map(x => x.name); const ef = ds.flatMap(x => x.kind === "error" && x.fields ? [[x.name, x.fields]] : []); if (ef.length) d.declaredErrorFields = Object.fromEntries(ef); d.declaredPure = ds.filter(x => x.kind === "fn" && x.pure).map(x => x.name); d.declaredSide = Object.fromEntries(ds.flatMap(x => x.kind === "fn" && x.side ? [[x.name, x.side]] : [])); }
         continue;
       }
-      if (d.k !== "import" || !isRx(d.from)) continue;
+      if (!isRx(d.from)) continue;
       const to = joinPath(path, d.from); d.resolved = to;
-      if (state.get(to) === "busy") { diags.push({ code: "MODULE_CYCLE", rule: "MO-5", line: d.line, file: path, msg: `${[...stack, path].slice(stack.indexOf(to) >= 0 ? stack.indexOf(to) : 0).concat(to).join(" → ")}: modules may not import each other in a cycle (signatures are computed dependencies first)` }); continue; }
+      if (!d.typeOnly && state.get(to) === "busy") { diags.push({ code: "MODULE_CYCLE", rule: "MO-5", line: d.line, file: path, msg: `${[...stack, path].slice(stack.indexOf(to) >= 0 ? stack.indexOf(to) : 0).concat(to).join(" → ")}: modules may not import each other in a cycle (signatures are computed dependencies first)` }); continue; }
       if (state.get(to) !== "done" && !signatures.has(to) && read(to) === undefined) {   // MO-9: no body — its signature, read in place
         const sig = read(to.replace(/\.rx$/, ".d.rx"));
         if (sig !== undefined) { try { signatures.set(to, parseSignature(sig, to)); } catch (e) { if (e instanceof SignatureError) throw new ParseError(e.message); throw e; } continue; }
       }
       if (signatures.has(to)) continue;
       if (state.get(to) !== "done" && read(to) === undefined) { diags.push({ code: "MODULE_NOT_FOUND", rule: "MO-6", line: d.line, file: path, msg: `no module ${d.from} (from ${path})` }); continue; }
+      if (d.typeOnly) { typeDeps.push(to); continue; }
       visit(to, [...stack, path]);
     }
     state.set(path, "done"); order.push(path);
   };
   visit(entry, []);
+  // Only value edges participate in initialization. Finish each value DFS before starting another.
+  for (const path of typeDeps) visit(path, []);
+  const hasType = (path: string, name: string, seen = new Set<string>()): boolean => {
+    const key = path + "#" + name;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (signatures.get(path)?.exports.get(name)?.kind === "type") return true;
+    return programs.get(path)?.decls.some(d =>
+      d.k === "typedecl" ? d.exported && d.name === name :
+      d.k === "import" && d.reexport && d.typeOnly && d.resolved && d.names.some(n => n.alias === name && hasType(d.resolved!, n.name, seen))) ?? false;
+  };
+  for (const file of order) for (const d of programs.get(file)!.decls) {
+    if (d.k !== "import" || !d.typeOnly || !d.resolved || !(programs.has(d.resolved) || signatures.has(d.resolved))) continue;
+    for (const { name } of d.names) if (!hasType(d.resolved, name))
+      diags.push({ code: "NOT_EXPORTED", rule: "MO-6", file, line: d.line, msg: d.from + " does not export type " + name });
+  }
   return { entry, programs, order, diags, declarations, signatures, declarationIds };
 }
 

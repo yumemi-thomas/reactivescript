@@ -17,7 +17,7 @@ const { lookup, declaration } = require("./rxc");
 const { declare } = require("./declare.js");
 const { installed } = require("./versions.js");
 
-const IMPORT = /^\s*import\b([^"'`;]*?)\bfrom\s*["']([^"']+)["']/gm;
+const IMPORT = /^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))([^"'`;]*?)\bfrom\s*["']([^"']+)["']/gm;
 const GENERATED = /^\/\/@ generated (\S+)@(\S+) \(MO-8l, draft (\d+)(?:, types ([0-9a-f]+))?\)/;
 const GENERATED_ANY = /^\/\/@ generated /;   // a draft this tooling wrote, under any rule
 // The drafting rules a generated file was written under. A draft is kept only while the package's version and this both
@@ -41,6 +41,11 @@ function packageImportSites(entry, text) {
     for (const m of src.matchAll(IMPORT)) {
       const spec = m[2];
       if (spec.endsWith(".rx") && (spec.startsWith(".") || spec.startsWith("/"))) todo.push(path.resolve(path.dirname(f), spec.split("?")[0]));
+      else if (/^\.{1,2}(\/|$)/.test(spec) && !path.extname(spec)) {
+        const base = path.resolve(path.dirname(f), spec);
+        const file = base + ".rx";
+        todo.push(!/(?:^|\/)\.{1,2}$|\/$/.test(spec) && fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? file : path.join(base, "index.rx"));
+      }
       else if (isBare(spec) && !mine.has(spec)) { mine.add(spec); out.push([spec, f]); }
     }
   }

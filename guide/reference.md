@@ -9,8 +9,9 @@ cites it and the line here isn't enough (`grep -n "^- \*\*AC-4 " docs/spec/*.md`
 ```
 Module    ::= Import* Decl*                                  -- no markup at a module's top level: the view is a component
 Import    ::= "import" "pure"? "{" Name ("as" Name)?,* "}" "from" String ("fails" Classes)?
-                                                             -- types are imported the same way: import { Issue } from "./api"
-                                                             -- (there is no `import type`)
+            | "import" "type" Names "from" String
+            | "export" "type"? Names "from" String
+Names     ::= "{" Name ("as" Name)? ("," Name ("as" Name)?)* ","? "}"
 Decl      ::= "export"? Decl' | "export" "default" "component" …
 Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr      -- `:=` seed; `=` a question (ST-5)
             | Name Type? ("key" Name)? "=" Expr                       -- an equation

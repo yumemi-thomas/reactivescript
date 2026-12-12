@@ -711,3 +711,37 @@ export component Form(props: { of: any; onSubmit: handler (output: any, event: a
                           (type_annotation
                             (predefined_type))))
                       (predefined_type))))))))))))
+
+========================================
+Feature barrel and types
+========================================
+
+import type { Product as Item } from "./data"
+export type { Product } from "./data"
+export { add as buy, Badge } from "./cart"
+
+---
+
+(program
+  (import_statement
+    (named_imports
+      (import_specifier
+        (identifier)
+        (identifier)))
+    (string
+      (string_fragment)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        (identifier)))
+    (string
+      (string_fragment)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        (identifier)
+        (identifier))
+      (export_specifier
+        (identifier)))
+    (string
+      (string_fragment))))

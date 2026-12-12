@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { readDisk } from "./disk.ts";
 import { packageRelative, besideDeclaration } from "./src/modules.ts";
 import { looksLikeTypes, parseProgram } from "./src/parse.ts";
-import { loadModules } from "./src/modules.ts";
+import { printSignature } from "./src/signature.ts";
+import { loadModules, runtimeOrder } from "./src/modules.ts";
 import { checkModules, tyStep, tyScalar } from "./src/check.ts";
 
 const files = (fs: Record<string, string>) => (p: string) => fs[p];
@@ -179,6 +180,29 @@ export const units: [string, () => void][] = [
       const json = JSON.stringify(parseProgram(src));
       if (!json.includes(`"targs":${JSON.stringify(targs)}`)) throw new Error(`${src}: ${json}`);
     }
+  }],
+  ["a_feature_signature_moves_with_its_origins", () => {
+    const set = loadModules("/src/ui/index.rx", files({
+      "/src/ui/index.rx": 'export { read, Missing as Gone, count } from "../model"',
+      "/src/model.rx": 'export error Missing()\nexport fn read() => throw Missing()\nexport source count := 0',
+    }));
+    const text = printSignature(checkModules(set).sigs.get(set.entry)!);
+    const app = loadModules("/pkg/app.rx", files({
+      "/pkg/ui/index.d.rx": text,
+      "/pkg/app.rx": 'import { read, Gone, count } from "./ui"\nexport default component App() { errored fallback(e: Gone) { <p /> } { <b>{read()}</b> } }',
+    }));
+    deepStrictEqual(checkModules(app).diags, []);
+    deepStrictEqual(app.signatures?.get("/pkg/ui/index.rx")?.origins?.get("count"), ["/pkg/model.rx#count", 3]);
+  }],
+  ["extensionless_imports_prefer_files_and_type_alias_cycles_need_a_declaration", () => {
+    const set = loadModules("main.rx", files({
+      "main.rx": 'import { x } from "./f"\nimport type { T } from "./f/"',
+      "f.rx": "export x = 1",
+      "f/index.rx": 'export type { T } from "./loop"',
+      "f/loop.rx": 'export type { T } from "./index"',
+    }));
+    deepStrictEqual(runtimeOrder(set), ["f.rx", "main.rx"]);
+    deepStrictEqual(set.diags.map(d => d.code), Array(3).fill("NOT_EXPORTED"));
   }],
   ["a_relative_js_import_is_declared_by_its_whole_name_then_its_stem", () => {   // MO-8a
     let read = files({ "/w/old.cjs.d.rx": "", "/w/old.d.rx": "", "/w/v.d.rx": "", "/w/lib.d.rx": "" });

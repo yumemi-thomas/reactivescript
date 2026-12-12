@@ -100,6 +100,7 @@ pub enum ExportSig {
 }
 #[derive(Debug, Clone)]
 pub struct ModSig {
+    pub origins: IndexMap<String, (String, usize)>,
     pub file: String,
     pub exports: IndexMap<String, ExportSig>,
 }
@@ -300,10 +301,36 @@ fn line(file: &str, name: &str, x: &ExportSig) -> String {
     }
 }
 
+// Error identities in failure rows move with a signature, like context keys.
+fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
+    let key = |s: &mut String| { if s.contains('#') { *s = map(s); } };
+    let catches = |c: &mut Catch| {
+        if let Catch::Set(names) = c {
+            *names = std::mem::take(names).into_iter().map(|mut n| { key(&mut n); n }).collect();
+        }
+    };
+    match x {
+        ExportSig::Source { fails, .. } | ExportSig::Eq { fails, .. } | ExportSig::Context { fails, .. } => fails.iter_mut().for_each(key),
+        ExportSig::Fn { fails, rejects, .. } => fails.iter_mut().chain(rejects).for_each(key),
+        ExportSig::Server { rejects, .. } => rejects.iter_mut().for_each(key),
+        ExportSig::Comp { sig } => {
+            for o in &mut sig.own { key(&mut o.cls); }
+            for p in sig.props.values_mut() {
+                catches(&mut p.f);
+                if let Some((c, _)) = &mut p.action { catches(c); }
+                for (_, _, fails) in &mut p.takes { fails.iter_mut().for_each(key); }
+            }
+        }
+        _ => {}
+    }
+}
+
 pub fn print_signature(sig: &ModSig) -> String {
     let mut out = vec![format!("// {} — signature (09-modules MO-3). Sources are read-only to importers (MO-2).", sig.file.split('/').last().unwrap_or(""))];
     for (n, x) in &sig.exports {
-        let mut text = line(&sig.file, n, x);
+        let mut printed = x.clone();
+        map_errors(&mut printed, |k| rel_key(&sig.file, k).replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29").replace('|', "%7C"));
+        let mut text = line(&sig.file, n, &printed);
         if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } = x {
             if !value.empty() {
                 text.push_str(&format!(" value({})", serde_json::to_string(value).unwrap()));
@@ -318,6 +345,11 @@ pub fn print_signature(sig: &ModSig) -> String {
             text.push_str(&format!(" borrows({})", serde_json::json!(paths)));
         }
         out.push(text);
+        if let Some((key, line)) = sig.origins.get(n) {
+            if matches!(x, ExportSig::ErrClass { .. }) || *key != format!("{}#{n}", sig.file) {
+                out.push(format!("origin {}", serde_json::to_string(&(n, rel_key(&sig.file, key), line)).unwrap()));
+            }
+        }
     }
     out.join("\n") + "\n"
 }
@@ -432,6 +464,7 @@ pub fn content_shape_of(s: Option<&str>) -> Result<Shape, String> {
 /// A `.d.rx` printed for (or written as) an `.rx` module's signature, read in place of the module. `file` is the `.rx`
 /// module's path: context keys are its, and relative keys resolve against it.
 pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> {
+    let mut origins = IndexMap::new();
     let mut exports = IndexMap::new();
     for (i, raw) in src.split('\n').enumerate() {
         let t = TRAIL_COMMENT.replace(raw, "");
@@ -441,6 +474,14 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
             continue;
         }
         let fail = |msg: &str| SignatureError(format!("{}:{}: {}: {}", file.strip_suffix(".rx").map(|f| format!("{}.d.rx", f)).unwrap_or_else(|| file.to_string()), i + 1, msg, t));
+        if let Some(data) = t.strip_prefix("origin ") {
+            let (name, rel, line): (String, String, usize) = serde_json::from_str(data).map_err(|_| fail("invalid origin"))?;
+            if !rel.contains('#') || !exports.contains_key(&name) || origins.contains_key(&name) { return Err(fail("invalid origin")); }
+            let key = abs_key(file, &rel);
+            if let Some(ExportSig::Context { key: k, .. }) = exports.get_mut(&name) { *k = key.clone(); }
+            origins.insert(name, (key, line));
+            continue;
+        }
         if !t.starts_with("export ") {
             return Err(fail("a signature declares exports"));
         }
@@ -622,7 +663,10 @@ pub fn parse_signature(src: &str, file: &str) -> Result<ModSig, SignatureError> 
         }
         return Err(fail("not an export"));
     }
-    Ok(ModSig { file: file.into(), exports })
+    for x in exports.values_mut() {
+        map_errors(x, |k| abs_key(file, &k.replace("%7C", "|").replace("%29", ")").replace("%28", "(").replace("%20", " ").replace("%25", "%")));
+    }
+    Ok(ModSig { file: file.into(), exports, origins })
 }
 
 #[cfg(test)]

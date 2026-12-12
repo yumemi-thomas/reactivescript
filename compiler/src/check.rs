@@ -385,6 +385,8 @@ struct Sym<'a> {
     /// MO-10d: bound from a foreign accessor — it may hold, as a question's reader does
     reader: bool,
     /// E-5a: an .rx import's `file#name`, whose changing the whole-program pass knows
+    origin: String,
+    error_key: Option<String>,
     export_key: Option<String>,
     /// an action declared here: how many arguments a call passes (AC-1f)
     arity: Option<usize>,
@@ -469,6 +471,8 @@ impl<'a> Sym<'a> {
             wraps: None,
             factory: None,
             reader: false,
+            origin: String::new(),
+            error_key: None,
             export_key: None,
             arity: None,
             no_props: None,
@@ -2203,6 +2207,12 @@ impl<'a> Checker<'a> {
         for d in decls {
             self.line = d.line() as i64;
             if let Decl::Import { names, .. } = d {
+                if matches!(d, Decl::Import { type_only: true, .. } | Decl::Import { reexport: true, .. }) {
+                    if self.regions[region].parent.is_some() {
+                        self.err("NOT_EXPORTED", "MO-6", "type imports and re-exports belong at the top level of a module".into());
+                    }
+                    continue;
+                }
                 if matches!(d, Decl::Import { resolved: Some(_), .. }) {
                     self.import_rx(d, env);
                 } else if matches!(d, Decl::Import { declared: Some(_), .. }) {
@@ -2286,6 +2296,9 @@ impl<'a> Checker<'a> {
                 _ => SymKind::Eq,
             };
             let mut sym = Sym::new(kind, name, region, d.line() as i64);
+            if kind == SymKind::ErrClass && d.exported() {
+                sym.error_key = Some(format!("{}#{name}", self.opts.file.as_deref().unwrap_or("main.rx")));
+            }
             let mut server_expr = None;
             match d {
                 Decl::Server { params, .. } => sym.params = Some(params.iter().map(|n| SigParam { name: n.clone(), r#ref: false, ty: None }).collect()),
@@ -2393,6 +2406,15 @@ impl<'a> Checker<'a> {
             }
             if let Some(p) = server_expr {
                 self.server_exprs.insert(p, s);
+            }
+        }
+        // Resolve written error names only after aliases and forward declarations are in scope.
+        for d in decls {
+            let Decl::Context { name, .. } = d else { continue };
+            let Some(t) = self.lookup(env, name) else { continue };
+            if let Some((_, fails)) = self.syms[t].ctx.as_ref().and_then(|c| c.contract.as_ref()) {
+                let resolved = fails.iter().map(|n| self.lookup(env, n).and_then(|s| self.syms[s].error_key.clone()).unwrap_or_else(|| n.clone())).collect();
+                self.syms[t].ctx.as_mut().unwrap().contract.as_mut().unwrap().1 = resolved;
             }
         }
         self.server_io(decls, env);
@@ -2508,6 +2530,8 @@ impl<'a> Checker<'a> {
                 self.bind(env, alias, base());
                 continue;
             };
+            let direct = format!("{}#{}", resolved.as_ref().unwrap(), name);
+            let (key, origin_line) = sig.origins.get(name).cloned().unwrap_or_else(|| (direct.clone(), 0));
             let set = |v: &Vec<String>| -> IndexSet<String> { v.iter().cloned().collect() };
             let sym = match x {
                 ExportSig::Type => continue,
@@ -2559,7 +2583,7 @@ impl<'a> Checker<'a> {
                 ExportSig::Comp { sig } => {
                     let r = self.region(None, "imported", true, Some(alias.clone()));
                     self.regions[r].sig = Some(sig.clone());
-                    self.regions[r].key = Some(format!("{}#{}", resolved.as_ref().unwrap(), name)); // E-5a
+                    self.regions[r].key = Some(key.clone()); // E-5a
                     // MO-11o: the props it renders what they carry
                     let cp: HashSet<String> = sig.props.iter().filter(|(_, v)| v.renders).map(|(k, _)| k.clone()).collect();
                     if !cp.is_empty() {
@@ -2582,8 +2606,16 @@ impl<'a> Checker<'a> {
                 }
             };
             let mut sym = sym;
+            if key != direct {
+                let location = key.rsplit_once('#').unwrap().0;
+                let suffix = if origin_line > 0 { format!(":{origin_line}") } else { String::new() };
+                sym.origin = format!(" (declared at {location}{suffix})");
+            }
+            if sym.kind == SymKind::ErrClass {
+                sym.error_key = Some(if sig.origins.contains_key(name) { key.clone() } else { name.clone() });
+            }
             if matches!(sym.kind, SymKind::Source | SymKind::Eq | SymKind::Fn) {
-                sym.export_key = Some(format!("{}#{}", resolved.as_ref().unwrap(), name)); // E-5a
+                sym.export_key = Some(key); // E-5a
             }
             if *pure && sym.io {
                 self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("{} is io in {}'s signature; `pure` cannot lower an .rx row", name, from));
@@ -3005,14 +3037,39 @@ impl<'a> Checker<'a> {
     }
     /// MO-3: this module's signature — every export as an importer sees it.
     pub fn signature(&mut self, p: &'a Program) -> ModSig {
+        let mut origins = IndexMap::new();
         let mut exports = IndexMap::new();
         let env = self.root_env.unwrap();
         let arr = |x: IndexSet<String>| -> Vec<String> { x.into_iter().collect() };
         for d in &p.decls {
-            if !d.exported() {
+            if let Decl::Import { reexport: true, type_only, names, resolved: Some(path), from, .. } = d {
+                self.line = d.line() as i64;
+                let sig = self.opts.sigs.get(path);
+                for n in names {
+                    if exports.contains_key(&n.alias) {
+                        self.err("DUPLICATE_DECLARATION", "E-7", format!("{} is exported twice", n.alias));
+                        continue;
+                    }
+                    if *type_only { exports.insert(n.alias.clone(), ExportSig::Type); continue; }
+                    let Some(sig) = sig else { continue };
+                    let x = sig.exports.get(&n.name);
+                    if x.is_none() || matches!(x, Some(ExportSig::Type)) {
+                        self.err("NOT_EXPORTED", "MO-6", format!("{from} does not export value {}{}", n.name, if x.is_some() { " (use export type)" } else { "" }));
+                        continue;
+                    }
+                    origins.insert(n.alias.clone(), sig.origins.get(&n.name).cloned().unwrap_or_else(|| (format!("{path}#{}", n.name), 0)));
+                    exports.insert(n.alias.clone(), x.unwrap().clone());
+                }
                 continue;
             }
+            if !d.exported() { continue; }
             let Some(name) = d.name() else { continue };
+            if exports.contains_key(name) {
+                self.line = d.line() as i64;
+                self.err("DUPLICATE_DECLARATION", "E-7", format!("{name} is exported twice"));
+                continue;
+            }
+            origins.insert(name.to_string(), (format!("{}#{name}", self.opts.file.as_deref().unwrap_or_default()), d.line()));
             if let Decl::TypeDecl { .. } = d {
                 exports.insert(name.to_string(), ExportSig::Type);
                 continue;
@@ -3069,7 +3126,7 @@ impl<'a> Checker<'a> {
             };
             exports.insert(name.to_string(), x);
         }
-        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports }
+        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports, origins }
     }
 
     fn cycles(&mut self, decls: &'a [Decl], env: EId) {
@@ -5202,7 +5259,7 @@ impl<'a> Checker<'a> {
             if ctx.in_fn {
                 self.err("IO_IN_FN", "R-io-2", format!("{}(…) is io; a fn is pure by definition", show(f)));
             } else {
-                self.err(if effect == Some(Effect::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" }, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3)", show(f)));
+                self.err(if effect == Some(Effect::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" }, "IO-2", format!("{}(…) is io and is called in reactive scope (R-io-3){}", show(f), if let ExprKind::Id(n) = &f.k { self.lookup(env, n).map_or("", |s| self.syms[s].origin.as_str()) } else { "" }));
             }
         } else if !ctx.imperative && self.void_method(f, env) {
             if ctx.in_fn {
@@ -6090,7 +6147,7 @@ impl<'a> Checker<'a> {
                                 self.err(
                                     "WRITE_TO_NON_SOURCE",
                                     "MO-2",
-                                    format!("{} is a source of {}: a module boundary is a value boundary — write it through an action {} exports", target.name, imp, imp),
+                                    format!("{} is a source of {}{}: a module boundary is a value boundary — write it through an action {} exports", target.name, imp, self.syms[t].origin, imp),
                                 );
                             }
                         }
@@ -6759,7 +6816,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                     let b = self.region(Some(region), "errored", false, None);
-                    self.regions[b].catches = Some(Catch::of(classes));
+                    self.regions[b].catches = Some(self.catches(classes, env));
                     let be = self.env(Some(env), b);
                     self.block(decls, body, be, Ctx::reactive());
                 }
@@ -8166,7 +8223,7 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Catch { e: inner, name, classes, alt } => {
                 let inn = self.fails_of(inner, env, imp, bound);
-                let c = Catch::of(classes);
+                let c = self.catches(classes, env);
                 let got: IndexSet<String> = inn.cls.iter().filter(|x| c.caught(x)).cloned().collect();
                 for x in &inn.cls {
                     if !c.caught(x) {
@@ -8319,11 +8376,17 @@ impl<'a> Checker<'a> {
         }
     }
     /// R-f-3: the class a `throw` fails with — a declared class's construction, a rethrown catch binding, else Error.
+    fn catches(&self, classes: &Option<Vec<String>>, env: EId) -> Catch {
+        match classes {
+            None => Catch::All,
+            Some(ns) => Catch::Set(ns.iter().map(|n| self.lookup(env, n).and_then(|s| self.syms[s].error_key.clone()).unwrap_or_else(|| n.clone())).collect()),
+        }
+    }
     fn class_of(&self, e: &Expr, env: EId, bound: &HashMap<String, IndexSet<String>>) -> String {
         if let ExprKind::Call { f, .. } = &e.k {
             if let ExprKind::Id(n) = &f.k {
-                if self.lookup(env, n).is_some_and(|s| matches!(self.syms[s].kind, SymKind::ErrClass | SymKind::Import)) {
-                    return n.clone();
+                if let Some(s) = self.lookup(env, n).filter(|&s| matches!(self.syms[s].kind, SymKind::ErrClass | SymKind::Import)) {
+                    return self.syms[s].error_key.clone().unwrap_or_else(|| n.clone());
                 }
             }
         }
@@ -8398,7 +8461,7 @@ impl<'a> Checker<'a> {
                 StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
                     let b = self.stmts_fails(body, env, bound);
                     if let Some(h) = handler {
-                        let c = Catch::of(catch_classes);
+                        let c = self.catches(catch_classes, env);
                         for x in &b.cls {
                             if !c.caught(x) {
                                 out.cls.insert(x.clone());
@@ -8503,7 +8566,7 @@ impl<'a> Checker<'a> {
         let top = self.esc(None);
         for it in top.fails {
             self.line = it.line;
-            let suffix = if it.cls == "Error" { String::new() } else { format!(": {}", it.cls) };
+            let suffix = if it.cls == "Error" || it.cls.contains('#') { String::new() } else { format!(": {}", it.cls) };
             self.err(
                 "UNHANDLED_FAILURE",
                 "R-f-5",

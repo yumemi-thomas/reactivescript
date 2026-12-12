@@ -14,6 +14,28 @@ import { Avatar } from "./Avatar.rx"       // another .rx module
 export default component App() { … }       // the entry module's default component is mounted
 ```
 
+Give a feature one public entry point. In `features/cart/index.rx`, list the names callers can use.
+
+```rx
+export { createCart, add as addItem } from "./model"
+export { CartProvider, CartBadge, CartDrawer } from "./view"
+export type { Item } from "./model"
+```
+
+```rx
+import { CartProvider, CartBadge, CartDrawer, createCart } from "./features/cart"
+import type { Item } from "./features/cart"
+```
+
+A relative path like `./features/cart` tries `cart.rx` first and then `cart/index.rx`.
+Use `./features/cart/` to select the folder explicitly. Write an explicit JavaScript
+extension such as `.js` when JavaScript and ReactiveScript share a name.
+
+A re-export shares the original binding. It creates no local name in the barrel.
+To use a name there too, import it separately. A type-only import or re-export
+is checked and erased. Two types can refer to each other across files this way.
+A cycle of runtime imports or re-exports is an error.
+
 A Solid library (solid-primitives and the like) is declared once in a `.d.rx` and then used like .rx: `libraries.md`.
 
 A file's top level is imports, exports and declarations. A `source` at the top level is app state; inside a
