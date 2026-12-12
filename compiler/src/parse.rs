@@ -2354,7 +2354,7 @@ fn expand_pattern(pat: &Pat, base: Expr, out: &mut Vec<(String, Expr, usize, Spa
             }
             if let Some(r) = rest {
                 let f = syn(ExprKind::Member { o: Box::new(base.clone()), p: "slice".into(), opt: false });
-                expand_pattern(r, syn(ExprKind::Call { f: Box::new(f), args: vec![syn(ExprKind::Lit(Lit::Num(items.len() as f64)))], targs: None }), out, snap);
+                expand_pattern(r, syn(ExprKind::Call { f: Box::new(f), args: vec![syn(ExprKind::Lit(Lit::Num(items.len() as f64)))], targs: None, opt: false }), out, snap);
             }
         }
     }
@@ -3325,7 +3325,16 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
     let start = e.span.start as usize;
     let mut targs: Option<String> = None;
     loop {
-        if c.eat("?.") {
+        let opt = c.starts_with("?.(") || c.starts_with("?.<");
+        if opt {
+            c.i += 2;
+            if c.peek() == '<' {
+                let Some((text, len)) = type_args_at(&c.src[c.i..]) else { return c.fail("type arguments and a call after `?.`"); };
+                c.i += len;
+                targs = Some(text);
+            }
+        }
+        if !opt && c.eat("?.") {
             if c.peek() == '[' {
                 c.bump();
                 c.ws(true);
@@ -3370,7 +3379,7 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
                 c.ws(true);
             }
             c.expect(")")?;
-            e = Expr::new(ExprKind::Call { f: Box::new(e), args, targs: targs.take() }, Span::new(start, c.i));
+            e = Expr::new(ExprKind::Call { f: Box::new(e), args, targs: targs.take(), opt }, Span::new(start, c.i));
         } else {
             return Ok(e);
         }

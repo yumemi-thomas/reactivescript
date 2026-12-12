@@ -1038,13 +1038,21 @@ function parsePostfix(c: Cursor): Expr {
   let e = parsePrimary(c); let targs: string | undefined;
   for (;;) {
     if (c.peek() === "<" && (e.k === "id" || e.k === "member")) { const t = typeArgsAt(c.src, c.i); if (!t) return e; c.i = t.end; targs = t.text; continue; }
-    if (c.eat("?.")) { if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i, opt: true }; } else e = { k: "member", o: e, p: c.ident() ?? c.fail("member"), opt: true }; }
+    const opt = c.startsWith("?.(") || c.startsWith("?.<");
+    if (opt) {
+      c.i += 2;
+      if (c.peek() === "<") {
+        const t = typeArgsAt(c.src, c.i) ?? c.fail("type arguments and a call after `?.`");
+        c.i = t.end; targs = t.text;
+      }
+    }
+    if (!opt && c.eat("?.")) { if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i, opt: true }; } else e = { k: "member", o: e, p: c.ident() ?? c.fail("member"), opt: true }; }
     else if (c.eat(".")) e = { k: "member", o: e, p: c.ident() ?? c.fail("member") };
     else if (c.peek() === "[") { c.i++; c.ws(); const i = parseExpr(c); c.ws(); c.expect("]"); e = { k: "index", o: e, i }; }
     else if (c.peek() === "(") {
       c.i++; c.ws(); const args: Expr[] = [];
       while (!c.startsWith(")")) { args.push(parseExpr(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
-      c.expect(")"); e = { k: "call", f: e, args, ...(targs ? { targs } : {}) }; targs = undefined;
+      c.expect(")"); e = { k: "call", f: e, args, ...(targs ? { targs } : {}), ...(opt && { opt: true }) }; targs = undefined;
     } else return e;
   }
 }

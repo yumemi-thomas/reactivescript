@@ -121,6 +121,11 @@ error NotFound(id: number) => `no user ${id}`   // R-f-1: an error class; `NotFo
 
 TypeScript expression grammar verbatim, with these removals and additions.
 
+An optional call such as `props.format?.(x)` or `f?.<T>(x)` skips its
+arguments and returns `undefined` when the callee is nullish. A method
+keeps its receiver. Argument types, ownership and effect checks apply
+just as for a required call.
+
 Removed (unwritable, bin U): assignment and update operators (`=`, `+=`,
 `++`, …), `delete`, `new` on reactive values, `this`, `function`
 expressions, `async`/generators, `?.` on a probe. Arrow functions are
@@ -166,7 +171,7 @@ Added:
 | `[...xs, y]`, `{ ...o, k: v }`, `{ id }` | spread, shorthand properties (computed keys `{ [k]: v }`: not yet in `ref/`) | — |
 | `a ?? b` | nullish coalescing (absence propagates like `\|\|`) | R-5 |
 | `` `a ${e} b` `` | template literal | — |
-| `o?.k`, `xs.map(f)` | optional chaining, method calls | — |
+| `o?.k`, `xs.map(f)`, `format?.(x)` | optional chaining, method calls, optional calls | — |
 | `===` / `!==` | accepted as `==` / `!=` | E-6 |
 | `use name` | the nearest provision above (a unary form: `(use x) == y`) | RG-7 |
 | `type T = …` | a TS type declaration, kept as text | — |

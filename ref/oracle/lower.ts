@@ -556,7 +556,12 @@ export class Oracle {
         let f: any, self: any;
         if (e.f.k === "id" && e.f.name === "until" && !env?.has("until") && !scope.lookup("until")) { const p = e.args[0]; if (p?.k !== "fn") throw new Error("UNTIL_PREDICATE"); return until(() => this.ev(p.body, scope, env)); }   // AC-6: Solid's until
         if (e.f.k === "id" && (e.f.name === "onSettled" || e.f.name === "onFlush") && !env?.has(e.f.name) && !scope.lookup(e.f.name)) { const cb = this.ev(e.args[0], scope, env) as () => void; return (e.f.name === "onSettled" ? onSettled : onFlush)(cb); }   // EF-7, EF-8: Solid's own
-        if (e.f.k === "member") { self = this.ev(e.f.o, scope, env); f = self == null ? undefined : self[e.f.p]; } else f = this.ev(e.f, scope, env);
+        if (e.f.k === "member" || e.f.k === "index") {
+          self = this.ev(e.f.o, scope, env);
+          if (self == null && e.f.opt) return undefined;
+          f = self == null ? undefined : self[e.f.k === "member" ? e.f.p : this.ev(e.f.i, scope, env) as PropertyKey];
+        } else f = this.ev(e.f, scope, env);
+        if (e.opt && f == null) return undefined;
         const args = e.args.map(a => this.ev(a, scope, env));
         if (f === BUILTINS.fetch) { const fl = this.flight(String(args[0])); return process.env.ORACLE_PROMISES ? fl.first : fl; }
         if (typeof f !== "function") throw new Error("call of non-function");

@@ -11,7 +11,7 @@ pub enum E {
     Bool(bool),
     Null,
     /// `f(args)`; an argument may be `E::Spread`
-    Call(Box<E>, Vec<E>),
+    Call(Box<E>, Vec<E>, bool),
     /// `o.p`, `o?.p`
     Member(Box<E>, String, bool),
     /// `o[i]`, `o?.[i]`
@@ -138,7 +138,7 @@ pub fn undef() -> E {
     id("undefined")
 }
 pub fn call(f: E, args: Vec<E>) -> E {
-    E::Call(Box::new(f), args)
+    E::Call(Box::new(f), args, false)
 }
 /// `o.p`
 pub fn dot(o: E, p: &str) -> E {

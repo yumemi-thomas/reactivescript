@@ -91,7 +91,7 @@ pub enum ExprKind {
     Member { o: Box<Expr>, p: String, opt: bool },
     Index { o: Box<Expr>, i: Box<Expr>, opt: bool },
     /// targs: TypeScript type arguments written at the call (`makeStore<Todos>(…)`, 07 §3), types only
-    Call { f: Box<Expr>, args: Vec<Expr>, targs: Option<String> },
+    Call { f: Box<Expr>, args: Vec<Expr>, targs: Option<String>, opt: bool },
     Arr(Vec<Expr>),
     Rec(Vec<Field>),
     /// `stmts`: a statement-bodied arrow (imperative scope, 07 §5)
@@ -475,7 +475,7 @@ impl Expr {
             ]),
             ExprKind::Member { o, p, opt } => obj(vec![("k", k), ("o", b(o)), ("p", s(p)), ("opt", flag(*opt))]),
             ExprKind::Index { o, i, opt } => obj(vec![("k", k), ("o", b(o)), ("i", b(i)), ("opt", flag(*opt))]),
-            ExprKind::Call { f, args, targs } => obj(vec![("k", k), ("f", b(f)), ("args", Some(Value::Array(args.iter().map(|a| a.to_json()).collect()))), ("targs", targs.as_ref().map(|t| Value::String(t.clone())))]),
+            ExprKind::Call { f, args, targs, opt } => obj(vec![("k", k), ("f", b(f)), ("args", Some(Value::Array(args.iter().map(|a| a.to_json()).collect()))), ("targs", targs.as_ref().map(|t| Value::String(t.clone()))), ("opt", flag(*opt))]),
             ExprKind::Arr(items) => obj(vec![("k", k), ("items", Some(Value::Array(items.iter().map(|a| a.to_json()).collect())))]),
             ExprKind::Rec(fields) => obj(vec![
                 ("k", k),

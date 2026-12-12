@@ -238,7 +238,7 @@ impl<'a> Build<'a> {
         match e {
             E::Member(o, _, opt) => *opt || Self::optional_spine(o),
             E::Index(o, _, opt) => *opt || Self::optional_spine(o),
-            E::Call(f, _) => Self::optional_spine(f),
+            E::Call(f, _, opt) => *opt || Self::optional_spine(f),
             _ => false,
         }
     }
@@ -254,7 +254,7 @@ impl<'a> Build<'a> {
         match e {
             E::Member(o, p, opt) => Expression::new_static_member_expression(SPAN, self.link(o), IdentifierName::new(SPAN, self.s(p), b), *opt, b),
             E::Index(o, i, opt) => Expression::new_computed_member_expression(SPAN, self.link(o), self.expr(i), *opt, b),
-            E::Call(f, args) => Expression::new_call_expression(SPAN, self.link(f), None, self.args(args), false, b),
+            E::Call(f, args, opt) => Expression::new_call_expression(SPAN, self.link(f), None, self.args(args), *opt, b),
             _ => self.expr(e),
         }
     }
@@ -264,7 +264,7 @@ impl<'a> Build<'a> {
             let el = match e {
                 E::Member(o, p, opt) => ChainElement::new_static_member_expression(SPAN, self.link(o), IdentifierName::new(SPAN, self.s(p), b), *opt, b),
                 E::Index(o, i, opt) => ChainElement::new_computed_member_expression(SPAN, self.link(o), self.expr(i), *opt, b),
-                E::Call(f, args) => ChainElement::new_call_expression(SPAN, self.link(f), None, self.args(args), false, b),
+                E::Call(f, args, opt) => ChainElement::new_call_expression(SPAN, self.link(f), None, self.args(args), *opt, b),
                 _ => unreachable!(),
             };
             return Expression::new_chain_expression(SPAN, el, b);

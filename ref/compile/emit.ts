@@ -610,8 +610,8 @@ class Gen {
         // MO-10i (2026-11-22): a JS fn's `draft` parameter is given the draft itself; its other arguments are lent
         if (e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.jsFn) e.args.forEach((a, i) => { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, (e.f as { name: string }).name); }); }
         this.raw.add(e.f);
-        if (e.f.k === "member") return `${rawGo(e.f.o)}?.${e.f.p}(${e.args.map(go).join(", ")})`;
-        return `${this.expr(e.f, env, { ...sub, untracked: true })}(${e.args.map(go).join(", ")})`;
+        const callee = e.f.k === "member" ? `${rawGo(e.f.o)}?.${e.f.p}` : this.expr(e.f, env, { ...sub, untracked: true });
+        return `${callee}${e.opt ? "?." : ""}(${e.args.map(go).join(", ")})`;
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
       case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;

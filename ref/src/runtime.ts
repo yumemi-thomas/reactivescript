@@ -936,8 +936,16 @@ export class Runtime {
         let f: unknown, self: unknown;
         if (e.f.k === "id" && e.f.name === "until" && !env?.has("until") && !region.lookup("until")) return this.until(e.args[0], region, env);   // AC-6
         if (e.f.k === "id" && (e.f.name === "onSettled" || e.f.name === "onFlush") && !env?.has(e.f.name) && !region.lookup(e.f.name)) return this.hook(e.f.name, e.args[0], region, env);   // EF-7, EF-8
-        if (e.f.k === "member") { self = this.ev(e.f.o, region, env); if (isAbsent(self)) return self; f = self == null ? undefined : (self as any)[e.f.p]; if (isObj(self)) this.track(self, e.f.p); }   // a method call: `xs.map(f)`, TS verbatim
-        else f = this.ev(e.f, region, env);
+        if (e.f.k === "member" || e.f.k === "index") {
+          self = this.ev(e.f.o, region, env);
+          if (isAbsent(self)) return self;
+          if (self == null && e.f.opt) return undefined;
+          const key = e.f.k === "member" ? e.f.p : this.ev(e.f.i, region, env);
+          if (isAbsent(key)) return key;
+          f = self == null ? undefined : (self as any)[key as PropertyKey];
+          if (isObj(self)) this.track(self, String(key));
+        } else f = this.ev(e.f, region, env);
+        if (e.opt && f == null) return undefined;
         const args = e.args.map(a => this.ev(a, region, env)); const bad = args.find(isAbsent); if (isAbsent(f)) return f;
         if (bad && this.demandMode) return bad;                        // absence propagates in reactive scope; in imperative scope an error is a value (E-12)
         if (typeof f !== "function") throw new RuleError("TYPE", "call of non-function");

@@ -1736,7 +1736,7 @@ impl<'p> Gen<'p> {
             }
             // 07 CSS-5
             ExprKind::StyleMap { css, line } => self.class_map(css, *line)?,
-            ExprKind::Call { f, args, .. } => {
+            ExprKind::Call { f, args, opt, .. } => {
                 // AC-6: Solid's until; the predicate is reactive scope
                 if let (ExprKind::Id(n), Some(Expr { k: ExprKind::Fn { body, .. }, .. })) = (&f.k, args.first()) {
                     if n == "until" && self.lookup(env, "until").is_none() {
@@ -1804,7 +1804,7 @@ impl<'p> Gen<'p> {
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
                 }
-                call(callee, xs)
+                E::Call(Box::new(callee), xs, *opt)
             }
             ExprKind::Arr(items) => {
                 let mut xs = vec![];
@@ -2024,7 +2024,7 @@ impl<'p> Gen<'p> {
                                 out.push(S::Block(vec![
                                     S::Const(Pat::Id("__o$d".into()), obj),
                                     S::Const(Pat::Id("__k$d".into()), last),
-                                    sexpr(E::Assign("=", Box::new(place.clone()), Box::new(E::Call(Box::new(v), vec![place])))),
+                                    sexpr(E::Assign("=", Box::new(place.clone()), Box::new(E::Call(Box::new(v), vec![place], false)))),
                                 ]));
                                 continue;
                             }
