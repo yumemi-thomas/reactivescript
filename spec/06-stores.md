@@ -251,13 +251,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   all 76 eval .rx apps and the repository's examples it fires on those 3
   runs only (S-infer-6).
 - **AC-1f (Calls pass the parameters).** [taken by default 2026-11-14] A
-  call of an action declared in the module passes one argument per
-  parameter; any other count is `ARGUMENT_COUNT` (static). The parameters
-  are the action's whole input: a missing one is `undefined` in the body
-  and an extra one is dropped, silently either way. An action imported from
-  an `.rx` module or passed as a prop is not checked (its signature carries
-  no parameters yet, MO-3). Found by the eval board (r15prep,
-  `check-accepts-arity-and-missing-props.rx`; S-check-1).
+  call of an action passes every required argument and may omit trailing
+  optional ones. In `action announce(text: string, delay?: number)` an
+  omitted delay is `undefined`. The checker reports `ARGUMENT_COUNT` for
+  missing required arguments and for extras. An exported action carries
+  the same bounds through imports and barrels (MO-3). TypeScript checks
+  the value types and callbacks passed as props. S-check-1 and S-module-46
+  cover these cases.
 - **AC-1g (An answer takes only what is the server's).** [taken by default
   2026-11-17] In a declared action, a write after an `await` into a source
   with a question (the server's answer, ST-5a) takes only the `await`'s

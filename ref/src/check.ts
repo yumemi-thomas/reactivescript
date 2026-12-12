@@ -102,7 +102,7 @@ type Sym = {
   param?: boolean;                     // a fn's parameter: never a write target (O-4)
   instantiating?: boolean;             // fn with ref params or declarations (E-9)
   params?: Param[];
-  arity?: number;                      // an action declared here: how many arguments a call passes (AC-1f)
+  arity?: [number, number];            // an action's required and total parameters (AC-1f)
   captures?: Sym[];                    // a value holding a closure: the reactive names it captured (O-3)
   retCaptures?: Sym[];                 // what calling that value can return holding (O-3)
   propOf?: { comp: Region; field: string };   // O-3: not a name but a prop's argument, stored — its captures are the caller's ("*": all of props)
@@ -522,7 +522,7 @@ export type ExportSig =
   | { kind: "source"; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean }
   | { kind: "fn"; tparams?: string; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[] }
-  | { kind: "action" }
+  | { kind: "action"; params?: string[] }
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
@@ -884,7 +884,7 @@ class Checker {
       if (d.k === "server") sym.params = d.params.map(name => ({ name, ref: false }));
       if (d.k === "source") sym.question = !!d.question;
       if ((d.k === "source" || d.k === "eq") && d.key !== undefined) sym.rowKey = d.key;   // ST-4d: what its rows are keyed by
-      if (d.k === "action") { sym.io = true; sym.arity = d.params.length; }                 // R-io-2: an action is io; AC-1f: its parameters
+      if (d.k === "action") { sym.io = true; sym.arity = [d.optionalFrom ?? d.params.length, d.params.length]; }                 // R-io-2: an action is io; AC-1f: its parameters
       if (d.k === "fn") { sym.params = d.params; sym.instantiating = d.params.some(p => p.ref) || d.decls.length > 0; sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
       if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = Object.fromEntries(typeViews(d.propsType, decls, this.opts).slots.map(([name, slot]) => [name, { render: true as const, ...slot }])); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
       if (d.k === "eq") sym.eqDecl = d;
@@ -956,7 +956,8 @@ class Checker {
         case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, value: x.value, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) }; break;
-        case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true }; break;
+        case "action": sym = { kind: "action", name: alias, region: env.region, line: d.line, io: true,
+          arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
         case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = key; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r }; { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
@@ -1164,7 +1165,7 @@ class Checker {
           break;
         }
         case "fn": exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: arr(s.rows?.()), fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {}) }); break;
-        case "action": exports.set(d.name, { kind: "action" }); break;
+        case "action": exports.set(d.name, { kind: "action", params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined }); break;
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": exports.set(d.name, { kind: "comp", sig: s.factory?.exported ? { ...this.compSig!(s.factory.exported.compRegion!), made: true } : this.compSig!(s.compRegion!) }); break;   // MO-11j: a made component's summary is its wrapper's, and it is a JS component
@@ -2563,7 +2564,13 @@ class Checker {
           if (s?.kind === "fn" && s.instantiating) this.err("INSTANTIATION_NOT_BOUND", "E-9", `${e.f.name}(…) declares state: bind it, \`x = ${e.f.name}(…)\` (RG-6)`);
           if (s?.kind === "comp") this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.f.name} called as a function: apply it in a view`);
           this.markCallbacks(e.args, s?.cbs);
-          if (s?.kind === "action" && s.arity !== undefined && e.args.length !== s.arity) this.err("ARGUMENT_COUNT", "AC-1f", `${e.f.name} takes ${s.arity === 0 ? "no arguments" : s.arity === 1 ? "1 argument" : `${s.arity} arguments`} and is called with ${e.args.length}: an action's parameters are its whole input — pass each one, and nothing it does not declare`);
+          if (s?.kind === "action" && s.arity) {
+            const [min, max] = s.arity;
+            if (e.args.length < min || e.args.length > max) {
+              const takes = min !== max ? `${min} to ${max} arguments` : max === 0 ? "no arguments" : max === 1 ? "1 argument" : `${max} arguments`;
+              this.err("ARGUMENT_COUNT", "AC-1f", `${e.f.name} takes ${takes} and is called with ${e.args.length}: pass all required arguments and only the optional arguments it declares`);
+            }
+          }
           this.model.call(s);
           if (s && (s.kind === "import" || (s.kind === "fn" && s.foreign !== undefined)) && !s.renders && !s.carrier && s.foreign !== "comp") this.unplaced(e.args, env);   // MO-11s
         }

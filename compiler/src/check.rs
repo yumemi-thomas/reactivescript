@@ -398,7 +398,7 @@ struct Sym<'a> {
     error_key: Option<String>,
     export_key: Option<String>,
     /// an action declared here: how many arguments a call passes (AC-1f)
-    arity: Option<usize>,
+    arity: Option<(usize, usize)>,
     /// RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
     no_props: Option<String>,
 }
@@ -2319,9 +2319,9 @@ impl<'a> Checker<'a> {
                     sym.question = *question;
                     sym.row_key = key.clone(); // ST-4d: what its rows are keyed by
                 }
-                Decl::Action { params, .. } => {
+                Decl::Action { params, optional_from, .. } => {
                     sym.io = true; // R-io-2: an action is io
-                    sym.arity = Some(params.len()); // AC-1f: its parameters
+                    sym.arity = Some((optional_from.unwrap_or(params.len()), params.len())); // AC-1f: its parameters
                 }
                 Decl::Fn { params, decls: fdecls, tail, .. } => {
                     sym.params = Some(params.clone());
@@ -2593,8 +2593,9 @@ impl<'a> Checker<'a> {
                     s.rejects = Some(set(rejects));
                     s
                 }
-                ExportSig::Action => {
+                ExportSig::Action { params } => {
                     let mut s = Sym::new(SymKind::Action, alias, region, line);
+                    s.arity = params.as_ref().map(|ps| (ps.iter().filter(|p| !p.ends_with('?')).count(), ps.len()));
                     s.io = true;
                     s
                 }
@@ -3136,7 +3137,12 @@ impl<'a> Checker<'a> {
                     let tparams = match d { Decl::Fn { tparams, .. } => tparams.clone(), _ => None };
                     ExportSig::Fn { tparams, borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects) }
                 }
-                SymKind::Action => ExportSig::Action,
+                SymKind::Action => ExportSig::Action { params: match d {
+                    Decl::Action { params, optional_from, .. } => Some(params.iter().enumerate().map(|(i, n)| {
+                        if optional_from.is_some_and(|first| i >= first) { format!("{n}?") } else { n.clone() }
+                    }).collect()),
+                    _ => None,
+                } },
                 SymKind::Server => {
                     let rejects = if self.syms[s].server_rejects.is_some() { self.sym_server_rejects(s) } else { IndexSet::new() };
                     ExportSig::Server { io: self.syms[s].io, params: self.syms[s].params.clone().unwrap_or_default().into_iter().map(|p| p.name).collect(), rejects: arr(rejects) }
@@ -5986,14 +5992,15 @@ impl<'a> Checker<'a> {
                     if let Some(s) = s {
                         self.mark_callbacks(args, s);
                     }
-                    if let (Some(SymKind::Action), Some(n)) = (kind, arity) {
-                        if args.len() != n {
-                            let takes = match n {
+                    if let (Some(SymKind::Action), Some((min, max))) = (kind, arity) {
+                        if !(min..=max).contains(&args.len()) {
+                            let takes = match max {
+                                _ if min != max => format!("{min} to {max} arguments"),
                                 0 => "no arguments".to_string(),
                                 1 => "1 argument".to_string(),
                                 n => format!("{} arguments", n),
                             };
-                            self.err("ARGUMENT_COUNT", "AC-1f", format!("{} takes {} and is called with {}: an action's parameters are its whole input — pass each one, and nothing it does not declare", fname, takes, args.len()));
+                            self.err("ARGUMENT_COUNT", "AC-1f", format!("{} takes {} and is called with {}: pass all required arguments and only the optional arguments it declares", fname, takes, args.len()));
                         }
                     }
                     self.model.call(s, kind.map(|k| k.as_str()).unwrap_or(""));

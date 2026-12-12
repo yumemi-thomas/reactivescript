@@ -66,12 +66,13 @@ try {
     "export component Slot<T>(p: { value: T; children: (value: T) => View }) { <span>{p.children(p.value)}</span> }",
     "export component PassRef(p: { ref: (x: Element) => void }) { <button ref={p.ref} /> }",
     "export component EagerRef(p: { ref: (x: number) => void }) { <span>{str(p.ref(1))}</span> }",
+    "export action changeBy(value: number, extra?: number) { count := value + (extra ?? 0) }",
     "export fn adjusted(ref n: number, ref by?: number) => n + (by ?? 0)",
     "export fn apply<T, U>(f: (x: T) => U, x: T) => f(x)",
     "export fn later<T, U>(f: (x: T) => U) => (x: T) => f(x)",
     "",
   ].join("\n"));
-  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded } from "./core"\n');
+  writeFileSync(barrel, read(barrel) + '\nexport { apply, later, adjusted, PassRef, EagerRef, Pick, Slot, Forwarded, changeBy } from "./core"\n');
   // The same core is reachable as a public subpath and through a longer
   // barrel graph. Its imports must have the same names in both builds.
   writeFileSync(path.join(ws, "forms/src/first.rx"), "export base = 2\n");
@@ -208,6 +209,12 @@ try {
     for (const ds of [rust, ref]) assert(ds.some(d => d.code === code), code + " " + JSON.stringify(ds));
   }
   reject('import { Slot } from "@acme/forms"\nexport default component App() { <Slot value={1}>static</Slot> }', "VIEW_FN_EXPECTED");
+  const optional = 'import { changeBy } from "@acme/forms"\nexport default component App() { <button onClick={() => { changeBy(1) }}>change</button> }';
+  writeFileSync(file, optional);
+  compile(file);
+  reject(optional.replace("changeBy(1)", "changeBy()"), "ARGUMENT_COUNT");
+  reject(optional.replace("changeBy(1)", "changeBy(1, 2, 3)"), "ARGUMENT_COUNT");
+  assert.match(read(path.join(ws, "forms/dist/core.d.ts")), /extra\?: number/);
   const refApp = [
     'import { PassRef, EagerRef } from "@acme/forms"',
     'import { layout, summary } from "@acme/forms/core"',

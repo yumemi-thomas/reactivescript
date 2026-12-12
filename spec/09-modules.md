@@ -156,12 +156,16 @@ module (MO-9).
 export source products: pending fails(Error) = …      // `= …`: a question (ST-5); `:= …` a plain source
 export discount: pending fails(Error)
 export pure fn qtyOf(id)
-export action setCoupon
+export action setCoupon(code, message?)
 export component Panel(props: { title; children: catches(Error) }) shape(roots section; children-at section)
 export context who: string
 export component Badge(props: {}) uses(./ui.rx#who) shape(roots b)
 export component Save(props: { v: unrendered action go catches(nothing) })
 ```
+
+Action signatures retain parameter names and optional markers for AC-1f.
+A legacy `export action setCoupon` with no parameter list leaves the count
+unknown. An explicit `export action clear()` accepts zero arguments.
 
 ## MO-4 — Rows at the boundary
 

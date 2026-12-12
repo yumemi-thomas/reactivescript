@@ -395,11 +395,15 @@ impl Proj<'_> {
     }
     /// `n` or `n: T` for a parameter list of names and their written types (no row words to drop).
     fn params(&self, params: &[String], ptypes: &[Option<String>], within: Span, from: &mut usize) -> Code {
+        self.params_with_options(params, ptypes, None, within, from)
+    }
+    fn params_with_options(&self, params: &[String], ptypes: &[Option<String>], optional_from: Option<usize>, within: Span, from: &mut usize) -> Code {
         let ps = params
             .iter()
             .enumerate()
             .map(|(i, n)| {
                 let c = self.name(n, within, from);
+                let c = if optional_from.is_some_and(|first| i >= first) { c.t("?") } else { c };
                 match ptypes.get(i).and_then(|t| t.as_ref()) {
                     Some(t) => c.t(": ").c(self.ty(t, within, from)),
                     None => c,
@@ -551,7 +555,8 @@ impl Proj<'_> {
                 }
                 Decl::Action { name, params, ptypes, body, line, .. } | Decl::Server { name, params, ptypes, body, line, .. } => {
                     let nm = self.name(name, sp, &mut at);
-                    let ps = self.params(params, ptypes, sp, &mut at);
+                    let optional = if let Decl::Action { optional_from, .. } = d { *optional_from } else { None };
+                    let ps = self.params_with_options(params, ptypes, optional, sp, &mut at);
                     let r = match d {
                         Decl::Server { ret: Some(r), .. } => Code::of(": Promise<").c(self.ty(r, sp, &mut at)).t(">"),
                         _ => Code::new(),

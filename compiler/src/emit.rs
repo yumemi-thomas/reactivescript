@@ -713,8 +713,11 @@ impl<'p> Gen<'p> {
                 }
                 let ib = self.import_bind(r, &n.name, &n.alias);
                 let js = ib.js.clone();
+                let register = !self.by_source && self.file == self.set.entry && ib.kind == Kind::Act;
                 self.set(env, &n.alias, ib);
-                out.push(konst(js, E::Index(Box::new(id(iv.clone())), Box::new(str(n.name.clone())), false)));
+                out.push(konst(js.clone(), E::Index(Box::new(id(iv.clone())), Box::new(str(n.name.clone())), false)));
+                // A scenario handler sees the application's local action name.
+                if register { out.push(sexpr(rtc("reg", vec![str(n.alias.clone()), obj(vec![("value", id(js))])]))); }
             }
             at(&mut out, n0, d.line());
         }
@@ -1047,7 +1050,7 @@ impl<'p> Gen<'p> {
                         }
                         b
                     }
-                    ExportSig::Action => bind(Kind::Act, js),
+                    ExportSig::Action { .. } => bind(Kind::Act, js),
                     ExportSig::Source { .. } | ExportSig::Eq { .. } => bind(Kind::Acc, js),
                     _ => val(js),
                 };

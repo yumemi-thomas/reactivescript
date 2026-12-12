@@ -2664,11 +2664,24 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.ws(true);
         c.expect("(")?;
         c.ws(true);
-        let (params, ptypes) = params_typed(c)?;
+        let mut params = vec![];
+        let mut ptypes = vec![];
+        let mut optional_from = None;
+        while !c.starts_with(")") {
+            let param = c.ident_or("param")?;
+            c.ws(false);
+            if c.eat("?") { optional_from.get_or_insert(params.len()); }
+            else if optional_from.is_some() { return c.fail("an optional parameter after an optional parameter"); }
+            params.push(param);
+            ptypes.push(opt_type(c, false)?);
+            c.ws(true);
+            if !c.eat(",") { break; }
+            c.ws(true);
+        }
         c.expect(")")?;
         c.ws(true);
         let body = parse_block(c)?;
-        return Ok(Decl::Action { name, params, ptypes, body, line, span: Span::NONE, exported: false });
+        return Ok(Decl::Action { name, params, ptypes, optional_from, body, line, span: Span::NONE, exported: false });
     }
     if SERVER_DECL.is_match(c.rest()) {
         c.keyword("server");

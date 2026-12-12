@@ -239,7 +239,7 @@ pub enum Decl {
     Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span },
     Fn { name: String, tparams: Option<String>, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, ret: Option<String>, exported: bool },
     Component { name: String, tparams: Option<String>, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool },
-    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
+    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, optional_from: Option<usize>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
     Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
     Provide { name: String, e: Expr, line: usize, span: Span },
     Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, exported: bool },
@@ -642,11 +642,12 @@ impl Decl {
                 ("exported", flag(*exported)),
                 ("isDefault", flag(*is_default)),
             ]),
-            Decl::Action { name, params, ptypes, body, line, exported, .. } => obj(vec![
+            Decl::Action { name, params, ptypes, optional_from, body, line, exported, .. } => obj(vec![
                 ("k", s("action")),
                 ("name", s(name)),
                 ("params", Some(strs(params))),
                 ("ptypes", Some(ostrs(ptypes))),
+                ("optionalFrom", optional_from.and_then(num)),
                 ("body", Some(stmts_json(body))),
                 ("line", num(*line)),
                 ("exported", flag(*exported)),

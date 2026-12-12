@@ -103,7 +103,7 @@ pub enum ExportSig {
     Source { value: Box<Value>, question: bool, rows: Vec<String>, fails: Vec<String> },
     Eq { rows: Vec<String>, fails: Vec<String>, io: bool, value: Box<Value> },
     Fn { tparams: Option<String>, borrows: Vec<Vec<String>>, value: Box<Value>, params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String> },
-    Action,
+    Action { params: Option<Vec<String>> },
     Server { io: bool, params: Vec<String>, rejects: Vec<String> },
     ErrClass { params: Vec<String> },
     Comp { sig: CompSig },
@@ -250,7 +250,10 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
             params.join(", "),
             if rejects.is_empty() { String::new() } else { format!(" rejects({})", sorted(rejects.iter().cloned()).join(" | ")) }
         ),
-        ExportSig::Action => format!("export action {}", name),
+        ExportSig::Action { params } => match params {
+            None => format!("export action {name}"),
+            Some(ps) => format!("export action {name}({})", ps.join(", ")),
+        },
         ExportSig::ErrClass { params } => format!("export error {}({})", name, params.join(", ")),
         ExportSig::Type { views } => {
             let mut line = format!("export type {name}");
@@ -419,7 +422,8 @@ re!(ROW, r"^(io|pending|lane|fails\(([^)]*)\))$");
 re!(TRAIL_COMMENT, r"\s//.*$");
 re!(LEAD_COMMENT, r"^//.*$");
 re!(T_TYPE, r"^type\s+([A-Za-z_$][A-Za-z0-9_$]*)");
-re!(T_ACTION, r"^action\s+([A-Za-z_$][A-Za-z0-9_$]*)$");
+re!(T_ACTION, r"^action\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\(([^)]*)\))?$");
+re!(T_ACTION_PARAM, r"^[A-Za-z_$][A-Za-z0-9_$]*\??$");
 re!(T_ERROR, r"^error\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:\(([^)]*)\))?$");
 re!(T_SOURCE, r"^source\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::([^=].*?)?)??\s*(:?=)\s*…$");
 re!(T_SERVER, r"^server\s+(pure\s+)?fn\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$");
@@ -610,7 +614,13 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)]) -> Result<Mod
             continue;
         }
         if let Some(m) = T_ACTION.captures(&s) {
-            exports.insert(m[1].to_string(), ExportSig::Action);
+            let params = m.get(2).map(|p| if p.as_str().is_empty() { vec![] } else { p.as_str().split(',').map(|n| n.trim().to_string()).collect::<Vec<_>>() });
+            if let Some(ps) = &params {
+                if ps.iter().any(|p| !T_ACTION_PARAM.is_match(p)) || ps.windows(2).any(|pair| pair[0].ends_with('?') && !pair[1].ends_with('?')) {
+                    return Err(fail("action parameters"));
+                }
+            }
+            exports.insert(m[1].to_string(), ExportSig::Action { params });
             continue;
         }
         if let Some(m) = T_ERROR.captures(&s) {

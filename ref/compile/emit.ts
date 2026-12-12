@@ -257,6 +257,8 @@ class Gen {
           x.k === "import" && x.reexport && x.typeOnly && x.names.some(n => n.alias === name));
         if (isType || this.mods!.set.signatures?.get(d.resolved)?.exports.get(name)?.kind === "type") continue;   // a type binds nothing
         const ib = this.importBind(d.resolved, name, alias); env.vars.set(alias, ib); out.push(`${pad}const ${ib.js} = ${iv}[${J(name)}];`);
+        // Scenario handlers refer to the application’s local name, even through a barrel.
+        if (ib.kind === "act" && this.file === this.mods!.set.entry) out.push(`${pad}__rt.reg(${J(alias)}, { value: ${ib.js} });`);
       }
     }
     // names first: hoisted functions and components; every other declaration is a const

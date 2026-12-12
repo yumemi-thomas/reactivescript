@@ -62,7 +62,7 @@ function line(file: string, name: string, x: ExportSig): string {
     case "eq": { const r = rows(x.io ? ["io", ...x.rows] : x.rows, x.fails); return `export ${name}${r ? `: ${r}` : ""}`; }
     case "fn": { const r = rows(x.rows, x.fails); return `export pure fn ${name}${x.tparams ?? ""}(${x.params.map(p => (p.ref ? "ref " : "") + p.name + (p.optional ? "?" : "") + (p.type ? `: ${p.type}` : "")).join(", ")})${r ? `: ${r}` : ""}${x.rejects.length ? ` rejects(${x.rejects.join(" | ")})` : ""}${x.instantiating ? " instantiates" : ""}`; }
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
-    case "action": return `export action ${name}`;
+    case "action": return `export action ${name}` + (x.params ? `(${x.params.join(", ")})` : "");
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
     case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length ? ` views(${JSON.stringify(x.views)})` : "");
     case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}`; }
@@ -224,7 +224,11 @@ export function parseSignature(src: string, file: string, links = new Map<string
       }
       exports.set(m[1], { kind: "type", views }); return;
     }
-    if ((m = /^action\s+([A-Za-z_$][\w$]*)$/.exec(s))) { exports.set(m[1], { kind: "action" }); return; }
+    if ((m = /^action\s+([A-Za-z_$][\w$]*)(?:\(([^)]*)\))?$/.exec(s))) {
+      const params = m[2] === undefined ? undefined : m[2] === "" ? [] : m[2].split(",").map(p => p.trim());
+      if (params?.some((p, i) => !/^[A-Za-z_$][\w$]*\??$/.test(p) || (i > 0 && params[i - 1].endsWith("?") && !p.endsWith("?")))) fail("action parameters");
+      exports.set(m[1], { kind: "action", params }); return;
+    }
     if ((m = /^error\s+([A-Za-z_$][\w$]*)\s*(?:\(([^)]*)\))?$/.exec(s))) { exports.set(m[1], { kind: "errclass", params: (m[2] ?? "").split(",").map(x => x.trim()).filter(Boolean) }); return; }
     if ((m = /^source\s+([A-Za-z_$][\w$]*)\s*(?::(?!=)\s*(.*?))?\s*(:?=)\s*…$/.exec(s))) { const r = rowWords(m[2] ?? ""); if (r.rest) fail("a source's rows"); exports.set(m[1], { kind: "source", value, question: m[3] === "=", rows: r.rows, fails: r.fails }); return; }
     if ((m = /^server\s+(pure\s+)?fn\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?:rejects\(([^)]*)\))?$/.exec(s))) { exports.set(m[2], { kind: "server", io: !m[1], params: m[3].split(",").map(x => x.trim()).filter(Boolean), rejects: classesOf(m[4] ?? "") }); return; }

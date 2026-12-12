@@ -587,9 +587,15 @@ function parseDecl(c: Cursor): Decl {
   if (c.keyword("action")) {
     c.ws(); const name = c.ident() ?? c.fail("action name"); c.ws(); c.expect("("); c.ws();
     const params: string[] = []; const ptypes: (string | undefined)[] = [];
-    while (!c.startsWith(")")) { params.push(c.ident() ?? c.fail("param")); ptypes.push(optType(c)); c.ws(); if (!c.eat(",")) break; c.ws(); }
+    let optionalFrom: number | undefined;
+    while (!c.startsWith(")")) {
+      const param = c.ident() ?? c.fail("param"); c.ws(false);
+      if (c.eat("?")) optionalFrom ??= params.length;
+      else if (optionalFrom !== undefined) c.fail("an optional parameter after an optional parameter");
+      params.push(param); ptypes.push(optType(c)); c.ws(); if (!c.eat(",")) break; c.ws();
+    }
     c.expect(")"); c.ws();
-    return { k: "action", name, params, ptypes, body: parseBlock(c), line };
+    return { k: "action", name, params, ptypes, optionalFrom, body: parseBlock(c), line };
   }
   if (/^server\s+(fn|action)\b/.test(c.src.slice(c.i))) {             // 12 SF-1: `server fn f(a) { … }`
     c.keyword("server"); c.ws(); if (c.keyword("action")) c.fail("`server fn` (SF-1: one form — it is io when its body is; there is no `server action`)"); c.keyword("fn");
