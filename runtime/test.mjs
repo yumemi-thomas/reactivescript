@@ -11,6 +11,8 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(here, ".test"); rmSync(tmp, { recursive: true, force: true }); mkdirSync(path.join(tmp, "node_modules/@reactivescript"), { recursive: true });
+// Make the fixture its own package so Node resolves @reactivescript/runtime from its node_modules.
+writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ type: "module" }));
 // RX_SOLID_FROM=<a node_modules folder>: the Solid an app installed from npm — the release the package's peer range
 // starts at (runtime/.npm204, `scripts/ci` runtime-npm) — in place of the pin. The package is then copied in as npm
 // installs it, so that its own imports of Solid resolve to that one and not to this folder's devDependencies.
@@ -77,7 +79,7 @@ try {
     // a copy of the package's own files; what it imports, other than the copies, from where the original finds it (the
     // pin's packages are a pnpm workspace: their node_modules link one another, so they are not copied)
     for (const d of copied) {
-      const from = realpathSync(path.join(here, "node_modules", d)), to = path.join(dup, "node_modules", d);
+      const from = realpathSync(path.join(solidFrom, d)), to = path.join(dup, "node_modules", d);
       cpSync(from, to, { recursive: true, filter: src => !path.relative(from, src).split(path.sep).includes("node_modules") });
       const deps = path.join(from, "node_modules");
       if (existsSync(deps)) for (const n of readdirSync(deps).flatMap(n => n.startsWith("@") ? readdirSync(path.join(deps, n)).map(m => `${n}/${m}`) : [n])) {
@@ -246,7 +248,7 @@ console.log(JSON.stringify(out));
   const fx = path.join(tmp, "request"); cpSync(path.join(here, "test"), fx, { recursive: true });
   const contractRun = spawnSync(process.execPath, ["contract.mjs"], { cwd: fx, encoding: "utf8" });
   let contract = {}; try { contract = JSON.parse(contractRun.stdout.trim().split("\n").pop()); } catch { contract = { "contract.mjs ran": false }; }
-  const solidIs = createRequire(import.meta.url)("solid-js/package.json").version;
+  const solidIs = JSON.parse(readFileSync(path.join(solidFrom, "solid-js/package.json"), "utf8")).version;
   for (const [fact, holds] of Object.entries(contract)) check(`Solid's contract, solid-js ${solidIs}: ${fact}`, holds === true, holds === true ? "" : (contractRun.stderr || "").slice(0, 300));
   check("Solid's contract was read", Object.keys(contract).length >= 16, contractRun.stdout.slice(0, 200) + contractRun.stderr.slice(0, 300));
   // the same against the Solid ref/ runs on (ref/SOLID_NEXT, built beside the repository or at $SOLID_NEXT), where there is one:
