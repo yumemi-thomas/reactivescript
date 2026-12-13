@@ -1,0 +1,3 @@
+export type Person = { id: string; name: string; fav: boolean }
+export pure fn search(q: string): Promise<Person[]>
+export fn setFav(id: string, fav: boolean): Promise<boolean>

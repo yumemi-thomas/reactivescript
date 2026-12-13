@@ -1,0 +1,21 @@
+// A markdown editor: the draft is kept in localStorage (makePersisted), the preview is a renderer's HTML (r7's b03 used
+// micromark, which the benchmark's install does not hold), and the word count follows the typing 300 ms behind (debounce)
+import { render } from "./md.js"
+import { debounce } from "@solid-primitives/scheduled"
+import { persisted } from "./storage.js"
+
+fn countWords(text: string): number => text.trim() == "" ? 0 : text.trim().split(/\s+/).length
+
+export default component App() {
+  [draft, setDraft] = persisted("# Hello\n\nWrite *markdown* here.", { name: "draft" })
+  source words := 0
+  count = debounce((text: string) => { words := countWords(text) }, 300)
+  effect (draft) { count($0) }
+  html = render(draft)
+
+  <div class="out">
+    <textarea class="editor" rows="6" cols="40" value={draft} onInput={(e) => { setDraft(e.currentTarget.value) }} />
+    <p class="count">{words} words</p>
+    <div class="preview" innerHTML={html} />
+  </div>
+}

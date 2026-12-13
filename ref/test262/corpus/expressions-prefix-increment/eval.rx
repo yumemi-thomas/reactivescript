@@ -1,0 +1,6 @@
+// test262 test/language/expressions/prefix-increment/eval.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = ++eval
+  w = str(v)
+  <p>{w}</p>
+}

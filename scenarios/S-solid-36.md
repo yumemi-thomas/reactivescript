@@ -8,7 +8,7 @@ export default component App() {
   feed = await fetch("feed:" + id) -> "placeholder"
 
   errored fallback(e) { <p>error: {e.message}</p> } {
-    {loading fallback { <p>never shown</p> } { <div><p>{feed}</p> <p>{pending? feed}</p></div> }}
+    {loading fallback { <p>never shown</p> } { <div><p>{feed}</p> <p>{str(pending? feed)}</p></div> }}
   }
 }
 ```

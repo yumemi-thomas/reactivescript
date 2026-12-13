@@ -1,0 +1,2 @@
+export pure fn zoomish(): { on: (type: string, f: (e: { transform: { k: number; x: number; y: number } }) => void) => any }
+export fn zoomTo(z: any, k: number): void

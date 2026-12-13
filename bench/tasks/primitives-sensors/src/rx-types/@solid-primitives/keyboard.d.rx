@@ -1,0 +1,6 @@
+//@ for @solid-primitives/keyboard ^2.0.0
+// @solid-primitives/keyboard: the words its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: a shortcut's callback is called later (`handler`), and the shortcut is made once, where the component is
+// made (`instantiates`).
+extend fn createShortcut(callback: handler) instantiates

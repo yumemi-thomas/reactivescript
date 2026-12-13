@@ -1,0 +1,13 @@
+//@ for @ui-sdk/solid ^0.1.0-beta.13
+// UI SDK's Dialog: the words its types cannot show, over the declaration drafted from its types (09 MO-8y): every
+// type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: the context the root shares with its parts is the app's own claim (each part run alone and inside its
+// root, 2026-11-25 — a part outside it throws "<DialogClose> must be used inside <Dialog>"; the trigger does not, and
+// has no word), and the root's `onOpenChange` is called later (`handler`).
+export context dialog
+extend component Dialog(props: { onOpenChange: handler }) provides(dialog)
+extend component DialogBackdrop uses(dialog)
+extend component DialogClose uses(dialog)
+extend component DialogContent uses(dialog)
+extend component DialogDescription uses(dialog)
+extend component DialogTitle uses(dialog)

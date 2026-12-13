@@ -1,0 +1,1 @@
+[{"wait":500},{"fill":".editor","value":"# Title\n\nSome **bold** text and a [link](https://example.com)"},{"eval":"document.querySelector('.preview').innerHTML"},{"wait":400},{"eval":"localStorage.getItem('draft')"},{"reload":true},{"eval":"document.querySelector('.editor').value"},{"wait":400},{"fill":".editor","value":""},{"wait":400}]

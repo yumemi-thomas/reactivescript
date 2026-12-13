@@ -1,0 +1,1516 @@
+[
+ {
+  "code": "ACTION_ANSWER_HELD",
+  "from": "S-answer-1 ACTION_ANSWER_HELD #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source seq := 0\n  source sent := \"\"\n  action add(t: string): number {\n    let r = await fetch(t) catch (e) => \"\"\n    sent := r\n    seq := v => v + 1\n    return 1\n  }\n  <button onClick={() => { add(\"a\") }}>{seq}:{sent}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 5,
+  "end": [
+   5,
+   43
+  ],
+  "text": "let r = await fetch(t) catch (e) => \"\""
+ },
+ {
+  "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+  "from": "S-action-5 ACTION_CALLED_IN_OWNED_SCOPE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createPage } from \"./page.rx\"\nexport default component App() {\n  p = createPage(1)\n  <p>{p.set(2)}</p>\n}\n",
+   "page.rx": "export type Page = { page: number; set: (n: number) => void; pair: [number, (n: number) => void]; label: (n: number) => string }\nexport fn createPage(first: number): Page {\n  source page := first\n  action set(n: number) { page := n }\n  { page: page, set: set, pair: [page, set], label: (n: number) => \"p\" + n }\n}\nexport fn createFlag(): [boolean, () => void] {\n  source lit := false\n  action toggle() { lit := v => !v }\n  [lit, toggle]\n}\nexport main = createPage(7)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 7,
+  "end": [
+   4,
+   15
+  ],
+  "text": "p.set(2)"
+ },
+ {
+  "code": "ARGUMENT_COUNT",
+  "from": "S-check-1 ARGUMENT_COUNT #7",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source n := 0\n  action go(by: number) { n := n + by }\n\n  <button onClick={() => { go(1, 2) }}>{n}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 28,
+  "end": [
+   5,
+   36
+  ],
+  "text": "go(1, 2)"
+ },
+ {
+  "code": "ASYNC_OUTSIDE_LOADING_BOUNDARY",
+  "from": "S-module-22 ASYNC_OUTSIDE_LOADING_BOUNDARY #8",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createRootRoute, createRoute, createRouter, RouterProvider, useParams } from \"./tsr.js\"\nimport { fetchPerson, NotFound } from \"./people.js\"\ncomponent Person() {\n  params = useParams({ from: \"/people/$id\" })\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\nrootRoute = createRootRoute({})\npersonRoute = createRoute({ getParentRoute: () => rootRoute, path: \"/people/$id\", component: Person })\nrouter = createRouter({ routeTree: peek rootRoute.addChildren([personRoute]) })\nexport default component App() {\n  errored fallback(e: NotFound) { <p>{e.message}</p> } { <RouterProvider router={router} /> }\n}\n",
+   "tsr.d.rx": "// @tanstack/solid-router's code-based routes: a route is a value made of a component, the provider renders them\nexport context router\nexport pure fn createRootRoute(options: { component?: Component }): any renders(RouterProvider)\nexport pure fn createRoute(options: { getParentRoute: () => any; path: string; component: Component }): any renders(RouterProvider)\nexport pure fn createRouter(options: { routeTree: any }): any instantiates\nexport component RouterProvider(props: { router: any }) provides(router)\nexport component Outlet(props: {}) uses(router)\nexport component Link(props: { to: string; children?: View }) uses(router)\nexport pure fn useParams(opts: { from: string }): ref any uses(router)\n",
+   "people.d.rx": "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n"
+  },
+  "conformance": true,
+  "spa": true,
+  "file": "main.rx",
+  "line": 9,
+  "col": 15,
+  "end": [
+   9,
+   103
+  ],
+  "text": "createRoute({ getParentRoute: () => rootRoute, path: \"/people/$id\", component: Person })"
+ },
+ {
+  "code": "ASYNC_STORE_SETTER",
+  "from": "S-check-1 ASYNC_STORE_SETTER #12",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  sel = draft(pre sel -> {}) { refresh id }\n\n  <p>{sel}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 9,
+  "end": [
+   3,
+   44
+  ],
+  "text": "draft(pre sel -> {}) { refresh id }"
+ },
+ {
+  "code": "ASYNC_WATERFALL",
+  "from": "S-await-1 accept #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import pure { fetch } from \"./prelude\"\nexport default component App() {\n  source n := 0\n  action load() { try { let a = await fetch(\"a\"); let b = await fetch(\"b\"); let c = await fetch(a); n := a + b + c } catch (e) { n := 0 } }\n  <button onClick={() => { load() }}>{n}</button>\n}\n"
+  },
+  "conformance": true,
+  "advice": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 59,
+  "end": [
+   4,
+   75
+  ],
+  "text": "await fetch(\"b\")"
+ },
+ {
+  "code": "AWAIT_IN_EXPRESSION",
+  "from": "S-await-1 AWAIT_IN_EXPRESSION #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source status := \"\"\n  action place() {\n    try { status := `got ${await fetch(\"checkout\")}` } catch {}\n  }\n  <p>{status}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 28,
+  "end": [
+   4,
+   51
+  ],
+  "text": "await fetch(\"checkout\")"
+ },
+ {
+  "code": "CATCH_NOT_ON_AWAIT",
+  "from": "S-action-2 UNCAUGHT_ACTION_FAILURE #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  user = await fetch(\"u:\" + str(id))\n  action wait() { await until(() => user == \"x\") }\n  <p>{user catch (e) => \"\"}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 7,
+  "end": [
+   5,
+   27
+  ],
+  "text": "user catch (e) => \"\""
+ },
+ {
+  "code": "CLIENT_IN_SERVER",
+  "from": "S-sf-1 CLIENT_IN_SERVER #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { viewport } from \"./api\"\nserver fn size() { return viewport() }\nexport default component App() {\n  n = await size() catch (e) => 0\n\n  <p>{n}</p>\n}\n",
+   "api.d.rx": "// a database module: it runs only on the server\nexport error NotFound\nexport server pure fn findUser(id: number) rejects(NotFound)\nexport server fn insertNote(id: number, text: string)\nexport client pure fn viewport()\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 27,
+  "end": [
+   2,
+   35
+  ],
+  "text": "viewport"
+ },
+ {
+  "code": "CLIENT_NOT_AWAITED",
+  "from": "S-server-3 CLIENT_NOT_AWAITED #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { viewport } from \"./api\"\nexport default component App() {\n  width = viewport()\n\n  <p>{width}</p>\n}\n",
+   "api.d.rx": "// what only the browser knows\nexport client pure fn viewport()\nexport client pure fn timeZone()\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 11,
+  "end": [
+   3,
+   21
+  ],
+  "text": "viewport()"
+ },
+ {
+  "code": "CLIENT_QUESTION_UNHELD",
+  "from": "S-server-3 CLIENT_QUESTION_UNHELD #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { viewport } from \"./api\"\nexport default component App() {\n  width = await viewport() catch (e) => 0\n\n  <p>{width}</p>\n}\n",
+   "api.d.rx": "// what only the browser knows\nexport client pure fn viewport()\nexport client pure fn timeZone()\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 7,
+  "end": [
+   5,
+   12
+  ],
+  "text": "width"
+ },
+ {
+  "code": "COMPONENT_AS_VALUE",
+  "from": "S-module-10 COMPONENT_AS_VALUE #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createRouter } from \"./router.js\"\nimport { Home } from \"./pages.rx\"\nRouter = createRouter({ routes: [{ path: \"/\", component: Home }] })\nr = Router\nexport default component App() {\n  <p>{r.paths}</p>\n}\n",
+   "router.d.rx": "export type RouteDefinition = { path?: string; component?: Component; children?: RouteDefinition[] }\nexport context router\nexport pure fn createRouter(config: { routes: RouteDefinition[] }): Component & { paths: any } provides(router) nests(children in component)\nexport pure fn useParams(): Record<string, string> uses(router)\n",
+   "pages.rx": "import pure { fetch } from \"./prelude\"\nimport { useParams } from \"./router.js\"\nimport { theme } from \"./theme.rx\"\nexport component Home() {\n  <h1>Home {use theme}</h1>\n}\nexport component Person() {\n  params = useParams()\n  person = await fetch(`person:${params.id}`)\n  <h1>{person.name}</h1>\n}\n",
+   "theme.rx": "export context theme: string\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 5,
+  "end": [
+   4,
+   11
+  ],
+  "text": "Router"
+ },
+ {
+  "code": "CONTENT_MODEL",
+  "from": "S-context-10 CONTENT_MODEL #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "context body: View\ncomponent Part() { <table><tbody>{use body}</tbody></table> }\ncomponent Rt(p: { b?: View; z: boolean; children?: View }) { provide body = p.z && p.b\n  <div>{p.children}</div> }\ncomponent Give(p: { children: View; z: boolean }) { <Rt z={p.z} b={p.children}><Part /></Rt> }\nexport default component App() { <Give z={true}><tr><td>a</td></tr></Give> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 34,
+  "end": [
+   2,
+   44
+  ],
+  "text": "{use body}"
+ },
+ {
+  "code": "CONTEXT_AS_VALUE",
+  "from": "S-context-1 CONTEXT_AS_VALUE #6",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { theme } from \"./theme.rx\"\n\nexport default component App() {\n  <b>{theme}</b>\n}\n",
+   "theme.rx": "export context theme: string = \"light\"\nexport context accent: string\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 7,
+  "end": [
+   4,
+   12
+  ],
+  "text": "theme"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-ai-feed RG-7b #0",
+  "entry": "examples/ai/feed.rx",
+  "files": {
+   "examples/ai/feed.rx": "context room: number\ncomponent Room(props: { id: number }) {\n  <p>{(use room) == props.id ? \"*\" : \"-\"}</p>\n}\n\nexport default component App() {\n  <Room id={1} />\n}\n"
+  },
+  "conformance": true,
+  "file": "examples/ai/feed.rx",
+  "line": 3,
+  "col": 8,
+  "end": [
+   3,
+   16
+  ],
+  "text": "use room"
+ },
+ {
+  "code": "CYCLE",
+  "from": "S-check-1 CYCLE #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source m := true\n  a = m ? b : 1\n  b = m ? 2 : a\n\n  <p>{a}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 3,
+  "end": [
+   3,
+   4
+  ],
+  "text": "a"
+ },
+ {
+  "code": "DEAD_TYPED_BOUNDARY",
+  "from": "S-fail-11 DEAD_TYPED_BOUNDARY #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "error NotFound\nexport default component App() {\n  errored fallback(e: NotFound) { <p>missing</p> } {\n    errored fallback { <p>failed</p> } { <p>x</p> }\n  }\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 23,
+  "end": [
+   3,
+   31
+  ],
+  "text": "NotFound"
+ },
+ {
+  "code": "DISPOSER_DROPPED",
+  "from": "S-check-3 accept #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { onShortcut } from \"./keys.js\"\nexport default component App() {\n  source hits := 0\n  effect () { onShortcut(\"k\", () => { hits := h => h + 1 }) }\n  <p>{hits}</p>\n}\n",
+   "keys.d.rx": "// subscribes, and answers the function that unsubscribes\nexport fn onShortcut(key: string, run: handler () => void): () => void\n// the same behind the library's own name for the type, and as a subscription object\nexport type Unsubscribe = () => void\nexport fn onResize(run: handler () => void): Unsubscribe\nexport fn subscribe(run: handler () => void): { unsubscribe: () => void }\n// a paging primitive: what it answers is declared, so a method that answers nothing is known to be called for its effect\nexport pure fn createPager(): { page: number; next: () => void; count: () => number; save: () => Promise<string>; load: (page: number) => Promise<string[]> } instantiates\n// a list that hands its view the rows it holds\nexport component Rows(props: { children: (rows: number[]) => View })\n"
+  },
+  "conformance": true,
+  "advice": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 15,
+  "end": [
+   4,
+   60
+  ],
+  "text": "onShortcut(\"k\", () => { hits := h => h + 1 })"
+ },
+ {
+  "code": "DRAFT_ESCAPES",
+  "from": "S-module-25 DRAFT_ESCAPES #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createStore, later } from \"./store.js\"\nexport default component App() {\n  [todos, setTodos] = createStore<{ done: number; items: string[] }>({ done: 0, items: [] })\n  <button onClick={() => { setTodos((d) => { later(() => { d.done := 1 }) }) }}>add</button>\n  <p>{todos.done}</p>\n}\n",
+   "store.d.rx": "// as Solid 2's createStore is declared: its setter takes a callback whose parameter is the store's draft\nexport pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]\nexport fn each(xs: string[], f: (x: { label: string }) => void): void\nexport fn later(f: handler () => void): void\n// a helper that changes the list it is given in place (2026-11-22): its parameter is a draft's\nexport fn moveItem(draft list: any[], from: number, to: number): void\nexport fn show(list: any[]): void\n// a store whose setter is a field of what it answers (2026-11-29)\nexport pure fn createThing<T>(init: T): { state: T; set: (update: (draft s: T) => T | void) => void }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 60,
+  "end": [
+   4,
+   71
+  ],
+  "text": "d.done := 1"
+ },
+ {
+  "code": "DRAFT_WRITE_OUTSIDE_DRAFT",
+  "from": "S-store-2 ST-3a #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  source other := {}\n  selected = draft(pre selected -> {}) { other[str(id)] := true }\n\n  <p>{selected}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 14,
+  "end": [
+   4,
+   66
+  ],
+  "text": "draft(pre selected -> {}) { other[str(id)] := true }"
+ },
+ {
+  "code": "DUPLICATE_DECLARATION",
+  "from": "S-check-1 DUPLICATE_DECLARATION #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source x := 1\n  x = 2\n\n  <p>{x}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 3,
+  "end": [
+   3,
+   4
+  ],
+  "text": "x"
+ },
+ {
+  "code": "DUPLICATE_KEY",
+  "from": "S-check-3 DUPLICATE_KEY #13",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  labels key id = [{ id: 1, text: \"a\" }, { id: 1, text: \"b\" }]\n  <ul>{for l in labels { <li>{l.text}</li> }}</ul>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 3,
+  "end": [
+   2,
+   9
+  ],
+  "text": "labels"
+ },
+ {
+  "code": "EFFECT_RELAY_TEAR",
+  "from": "S-check-2 accept #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source qty := 1\n  source total := 0\n  effect () { total := qty * 5 }\n\n  <p>{total}</p>\n}\n"
+  },
+  "conformance": true,
+  "advice": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 15,
+  "end": [
+   4,
+   31
+  ],
+  "text": "total := qty * 5"
+ },
+ {
+  "code": "EFFECT_WRITES_OWN_SOURCE",
+  "from": "S-check-2 EFFECT_WRITES_OWN_SOURCE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source count := 0\n  effect (count) { if ($0 > 10) count := 10 }\n\n  <p>{count}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 33,
+  "end": [
+   3,
+   44
+  ],
+  "text": "count := 10"
+ },
+ {
+  "code": "FN_SHOWN",
+  "from": "written for FN_SHOWN",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "fn f() => 1\nexport default component App() {\n  <p>{f}</p>\n}\n"
+  },
+  "conformance": false,
+  "file": "main.rx",
+  "line": 3,
+  "col": 6,
+  "end": [
+   3,
+   9
+  ],
+  "text": "{f}"
+ },
+ {
+  "code": "GENERIC_CONTEXT",
+  "from": "S-check-5 GENERIC_CONTEXT #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "context sel: <T>(p: { item: T }) => View\nexport default component App() { <p>x</p> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 9,
+  "end": [
+   1,
+   12
+  ],
+  "text": "sel"
+ },
+ {
+  "code": "GUESS_AFTER_AWAIT",
+  "from": "written for GUESS_AFTER_AWAIT",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { save } from \"./api.js\"\nexport default component App() {\n  source n := \"\"\n  source shown = n\n  <button onClick={() => {\n    try { await save(\"a\"); guess shown := \"a\" } catch (e) { n := \"\" }\n  }}>{shown}</button>\n}\n",
+   "api.d.rx": "export fn save(k: string): Promise<void>\n"
+  },
+  "conformance": false,
+  "advice": true,
+  "file": "main.rx",
+  "line": 6,
+  "col": 28,
+  "end": [
+   6,
+   46
+  ],
+  "text": "guess shown := \"a\""
+ },
+ {
+  "code": "GUESS_ON_DEFERRED",
+  "from": "S-guess-equation GUESS_ON_DEFERRED #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source name := \"Ann\"\n  deferred later = name\n  action fix() { guess later := \"Zed\"; await fetch(\"x\") catch (e) => null }\n  <button onClick={() => { fix() }}>{later}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 18,
+  "end": [
+   4,
+   38
+  ],
+  "text": "guess later := \"Zed\""
+ },
+ {
+  "code": "GUESS_OUTSIDE_HOLD",
+  "from": "S-check-1 GUESS_OUTSIDE_HOLD #14",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source name := \"Ann\"\n  source shown = name\n  effect (name) { guess shown := \"Zed\" }\n\n  <p>{shown}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 19,
+  "end": [
+   4,
+   39
+  ],
+  "text": "guess shown := \"Zed\""
+ },
+ {
+  "code": "GUESS_WHILE_LOADING",
+  "from": "S-guess-equation GUESS_WHILE_LOADING #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  likes = await fetch(\"likes:\" + id) catch (e) => 0\n  action send() {\n    try {\n      guess likes := likes + 1\n      await fetch(\"like:\" + id)\n      refresh likes\n    } catch (e) {}\n  }\n  <button onClick={() => { id := id + 1 }}>next</button>\n  <button onClick={() => { send() }}>{likes}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 12,
+  "col": 20,
+  "end": [
+   12,
+   36
+  ],
+  "text": "() => { send() }"
+ },
+ {
+  "code": "HELD_WRITE",
+  "from": "S-infer-2 HELD_WRITE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source status := \"\"\n  <button onClick={() => {\n    status := \"saving\"\n    let r = await fetch(\"save\") catch (e) => e.message\n    status := r\n  }}>status: {status}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 5,
+  "end": [
+   4,
+   23
+  ],
+  "text": "status := \"saving\""
+ },
+ {
+  "code": "HOOK_CALLBACK",
+  "from": "S-flush-1 HOOK_CALLBACK #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source open := true\n  <button onClick={() => { onFlush(open) }}>x</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 28,
+  "end": [
+   3,
+   41
+  ],
+  "text": "onFlush(open)"
+ },
+ {
+  "code": "IMPORT_ROW_MISMATCH",
+  "from": "S-module-1 IMPORT_ROW_MISMATCH #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import pure { select } from \"./store.rx\"\n\nexport default component App() {\n  <p>{select}</p>\n}\n",
+   "store.rx": "export error NotFound(id) => `no user ${id}`\nexport source selected := 1\nexport user = selected > 0 ? await fetch(\"u:\" + selected) : throw NotFound(selected)\nexport action select(id) { selected := id }\nexport fn initials(name) => name.slice(0, 1)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 15,
+  "end": [
+   1,
+   21
+  ],
+  "text": "select"
+ },
+ {
+  "code": "INSTANTIATION_NOT_BOUND",
+  "from": "S-check-5 INSTANTIATION_NOT_BOUND #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "fn area(w: number, h: number): number { source k := 2\n  w * h * k }\nexport default component App() { source a := 1\n  <p>{area(a, 2)}</p> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 7,
+  "end": [
+   4,
+   17
+  ],
+  "text": "area(a, 2)"
+ },
+ {
+  "code": "INVALID_AFFECTS_TARGET",
+  "from": "S-check-1 INVALID_AFFECTS_TARGET #19",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  action go(n) { affects n }\n\n  <p>x</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 18,
+  "end": [
+   2,
+   27
+  ],
+  "text": "affects n"
+ },
+ {
+  "code": "INVALID_REFRESH_TARGET",
+  "from": "S-check-1 INVALID_REFRESH_TARGET #17",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source base := 1\n\n  <button onClick={() => { refresh base }}>{base}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 28,
+  "end": [
+   4,
+   40
+  ],
+  "text": "refresh base"
+ },
+ {
+  "code": "IO_IN_FN",
+  "from": "S-action-5 IO_IN_FN #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createPage } from \"./page.rx\"\nfn useFirst() {\n  p = createPage(1)\n  x = p.set(2)\n  x\n}\nexport default component App() { x = useFirst()\n  <p>{x}</p> }\n",
+   "page.rx": "export type Page = { page: number; set: (n: number) => void; pair: [number, (n: number) => void]; label: (n: number) => string }\nexport fn createPage(first: number): Page {\n  source page := first\n  action set(n: number) { page := n }\n  { page: page, set: set, pair: [page, set], label: (n: number) => \"p\" + n }\n}\nexport fn createFlag(): [boolean, () => void] {\n  source lit := false\n  action toggle() { lit := v => !v }\n  [lit, toggle]\n}\nexport main = createPage(7)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 7,
+  "end": [
+   4,
+   15
+  ],
+  "text": "p.set(2)"
+ },
+ {
+  "code": "IO_IN_REACTIVE",
+  "from": "S-action-2 IO_IN_REACTIVE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source ok := false\n  done = until(() => ok)\n  <p>{ok}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 10,
+  "end": [
+   3,
+   25
+  ],
+  "text": "until(() => ok)"
+ },
+ {
+  "code": "LOADING_ON_OUTSIDE_HOLD",
+  "from": "S-module-4 CN-3e #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createShout } from \"./prims\"\nexport default component App() {\n  source name := \"ann\"\n  loud = createShout(name)\n\n  <div>{loading on(name) fallback { <p>…</p> } { <p>{loud}</p> }} <p>{loud}</p></div>\n}\n",
+   "prims.d.rx": "// what ./prims (a JS module of Solid primitives) exports\nexport pure fn createToggle(initial: boolean): [ref boolean, (v: boolean) => void]\nexport pure fn createShout(ref s: string): ref string\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 6,
+  "col": 71,
+  "end": [
+   6,
+   75
+  ],
+  "text": "loud"
+ },
+ {
+  "code": "MODULE_CYCLE",
+  "from": "S-module-1 MODULE_CYCLE #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { a } from \"./a.rx\"\n\nexport default component App() {\n  <p>{a}</p>\n}\n",
+   "a.rx": "import { b } from \"./b.rx\"\nexport a = b + 1\n",
+   "b.rx": "import { a } from \"./a.rx\"\nexport b = a + 1\n"
+  },
+  "conformance": true,
+  "file": "b.rx",
+  "line": 1,
+  "col": 19,
+  "end": [
+   1,
+   27
+  ],
+  "text": "\"./a.rx\""
+ },
+ {
+  "code": "MODULE_NOT_FOUND",
+  "from": "S-module-1 MODULE_NOT_FOUND #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { x } from \"./nope.rx\"\n\nexport default component App() {\n  <p>{x}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 19,
+  "end": [
+   1,
+   30
+  ],
+  "text": "\"./nope.rx\""
+ },
+ {
+  "code": "MUTATION_IN_PLACE",
+  "from": "S-check-3 MUTATION_IN_PLACE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source rows := [1]\n  <button onClick={() => { rows.push(2) }}>{len(rows)}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 28,
+  "end": [
+   3,
+   40
+  ],
+  "text": "rows.push(2)"
+ },
+ {
+  "code": "NESTED_NOT_RENDERED",
+  "from": "S-module-38 NESTED_NOT_RENDERED #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { NotFound } from \"./people.js\"\nexport default component App() {\n  <header>Directory</header>\n  errored fallback(e: NotFound) { <p class=\"missing\">{e.message}</p> } { <p>no router</p> }\n}\n",
+   "people.d.rx": "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n",
+   "host.d.rx": "// the app's own component is `.rx`, and applies the router's; the router renders the layout there, and the layout's\n// pages at its outlet\nimport { App } from \"./main.rx\"\nimport { Root, Home, Person } from \"./pages.rx\"\nimport { AppRouter, Outlet } from \"./router.js\"\nexport default component nests(children in component) = {\n  component: App,\n  children: [{ component: Root, children: [{ component: Home }, { component: Person }] }]\n}\n",
+   "pages.rx": "// a layout written the way the router's own documentation writes one: it renders its pages with <Outlet />, and takes\n// no children\nimport { Outlet, useParams } from \"./router.js\"\nimport { fetchPerson } from \"./people.js\"\nexport component Root() {\n  <nav><a href=\"/\">Home</a></nav>\n  loading fallback { <p>loading…</p> } { <main><Outlet /></main> }\n}\nexport component Home() {\n  <h1>People</h1>\n}\nexport component Person() {\n  params = useParams()\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\n",
+   "router.d.rx": "// a router in rows: its context, a hook that reads it, the component that renders the routes (and provides the\n// router to them), and the component a layout renders its pages with\nexport context router\nexport pure fn useParams(): { id: string } instantiates uses(router)\nexport component AppRouter(props: {}) provides(router)\nexport component Outlet(props: {}) uses(router)\n"
+  },
+  "conformance": true,
+  "file": "host.d.rx",
+  "line": 7,
+  "col": 14,
+  "end": [
+   7,
+   17
+  ],
+  "text": "App"
+ },
+ {
+  "code": "NOT_AN_ERROR_CLASS",
+  "from": "S-fail-1 NOT_AN_ERROR_CLASS #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  user = await fetch(\"u:\" + id)\n\n  errored fallback(e: Missing) { <p>{e.message}</p> } { <p>{user}</p> }\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 23,
+  "end": [
+   5,
+   30
+  ],
+  "text": "Missing"
+ },
+ {
+  "code": "NOT_A_CONTEXT",
+  "from": "S-context-1 NOT_A_CONTEXT #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source picked := 1\n  provide picked = 2\n\n  <b>{picked}</b>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 11,
+  "end": [
+   3,
+   17
+  ],
+  "text": "picked"
+ },
+ {
+  "code": "NOT_EXPORTED",
+  "from": "S-module-1 NOT_EXPORTED #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { hidden } from \"./store.rx\"\n\nexport default component App() {\n  <p>{hidden}</p>\n}\n",
+   "store.rx": "export error NotFound(id) => `no user ${id}`\nexport source selected := 1\nexport user = selected > 0 ? await fetch(\"u:\" + selected) : throw NotFound(selected)\nexport action select(id) { selected := id }\nexport fn initials(name) => name.slice(0, 1)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 10,
+  "end": [
+   1,
+   16
+  ],
+  "text": "hidden"
+ },
+ {
+  "code": "PRE_OF_NON_REACTIVE",
+  "from": "S-check-1 PRE_OF_NON_REACTIVE #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  fn f(x) => x\n  y = pre f\n\n  <p>{y}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 7,
+  "end": [
+   3,
+   12
+  ],
+  "text": "pre f"
+ },
+ {
+  "code": "PROBE_BESIDE_HELD_READ",
+  "from": "S-posture-1 accept #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source n := 0\n  source k := 0\n  action save() { try { n := 5; k := 1; await fetch(\"save\") } catch {} }\n  <div><p>{str(pending? n) + \",\" + str(k)}</p></div>\n}\n"
+  },
+  "conformance": true,
+  "advice": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 40,
+  "end": [
+   5,
+   41
+  ],
+  "text": "k"
+ },
+ {
+  "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+  "from": "S-action-2 REACTIVE_WRITE_IN_OWNED_SCOPE #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source ok := false\n  action wait() { await until(() => { ok := true; return ok }) }\n  <p>{ok}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 31,
+  "end": [
+   3,
+   62
+  ],
+  "text": "() => { ok := true; return ok }"
+ },
+ {
+  "code": "REF_PART_CALLED",
+  "from": "S-module-52 REF_PART_CALLED #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createPicker } from \"./api\"\nexport default component App() {\n  picker = createPicker()\n  <p>{picker.files().length}</p>\n}\n",
+   "api.d.rx": "export fn createPicker(): { files: ref string[]; label: () => string } instantiates\nexport fn useCount(): ref number instantiates\nexport fn usePair(): [ref number, (n: number) => void] instantiates\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 7,
+  "end": [
+   4,
+   21
+  ],
+  "text": "picker.files()"
+ },
+ {
+  "code": "REGION_ESCAPE",
+  "from": "S-check-1 REGION_ESCAPE #20",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source handlers := []\n  source rows := [1, 2]\n\n  <ul>{for r in rows {\n    source hits := 0\n    <li onClick={() => { handlers := [...handlers, () => hits] }}>{hits}</li>\n  }}</ul>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 7,
+  "col": 26,
+  "end": [
+   7,
+   63
+  ],
+  "text": "handlers := [...handlers, () => hits]"
+ },
+ {
+  "code": "RESULT_AS_VALUE",
+  "from": "S-module-11 RESULT_AS_VALUE #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "component Count(props: { of: any }) {\n  <b>{len(props.of.data)}</b>\n}\ncomponent Panel(props: { query: { data: pending fails(Error) string[]; status: string } }) {\n  {errored fallback(e) { <p>failed</p> } { <Count of={props.query} /> }}\n}\nexport default component App() {\n  <Panel query={{ data: [\"milk\"], status: \"success\" }} />\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 55,
+  "end": [
+   5,
+   66
+  ],
+  "text": "props.query"
+ },
+ {
+  "code": "ROW_NARROWER_THAN_INFERRED",
+  "from": "S-check-1 ROW_NARROWER_THAN_INFERRED #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source id := 1\n  user: lane string = await fetch(\"u:\" + id)\n\n  <p>{user}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 3,
+  "end": [
+   3,
+   7
+  ],
+  "text": "user"
+ },
+ {
+  "code": "SERVER_CAPTURE",
+  "from": "S-sf-1 SERVER_CAPTURE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "source n := 1\nserver fn f() { return n }\nx = await f() catch (e) => 0\n\nexport default component App() {\n  <p>{x}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 24,
+  "end": [
+   2,
+   25
+  ],
+  "text": "n"
+ },
+ {
+  "code": "SERVER_ONLY",
+  "from": "S-sf-1 SERVER_ONLY #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { findUser } from \"./api\"\nexport default component App() {\n  user = await findUser(1) catch (e) => null\n\n  <p>{user}</p>\n}\n",
+   "api.d.rx": "// a database module: it runs only on the server\nexport error NotFound\nexport server pure fn findUser(id: number) rejects(NotFound)\nexport server fn insertNote(id: number, text: string)\nexport client pure fn viewport()\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 16,
+  "end": [
+   3,
+   24
+  ],
+  "text": "findUser"
+ },
+ {
+  "code": "SERVER_WRITE",
+  "from": "S-sf-1 SERVER_WRITE #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "source status := \"\"\nserver fn save(x) { status := \"saved\"; return x }\n\nexport default component App() {\n  <p>{status}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 21,
+  "end": [
+   2,
+   38
+  ],
+  "text": "status := \"saved\""
+ },
+ {
+  "code": "SETTLED_CLEANUP_UNOWNED",
+  "from": "S-settled-1 SETTLED_CLEANUP_UNOWNED #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source n := 0\n  <button onClick={() => { onSettled(() => { return () => { log(n) } }) }}>x</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 28,
+  "end": [
+   3,
+   72
+  ],
+  "text": "onSettled(() => { return () => { log(n) } })"
+ },
+ {
+  "code": "SHADOWED_IMPORT",
+  "from": "S-module-1 SHADOWED_IMPORT #9",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { initials } from \"./store.rx\"\n\nexport default component App() {\n  source initials := \"AB\"\n  <p>{initials(initials)}</p>\n}\n",
+   "store.rx": "export error NotFound(id) => `no user ${id}`\nexport source selected := 1\nexport user = selected > 0 ? await fetch(\"u:\" + selected) : throw NotFound(selected)\nexport action select(id) { selected := id }\nexport fn initials(name) => name.slice(0, 1)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 10,
+  "end": [
+   4,
+   18
+  ],
+  "text": "initials"
+ },
+ {
+  "code": "SNAPSHOT_ARGUMENT",
+  "from": "S-generic-1 SNAPSHOT_ARGUMENT #7",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "fn createBox<T>(ref n: number, v: T): T[] {\n  out = [v, v]\n  out\n}\nexport default component App() {\n  source a := 1\n  b = createBox(a, a)\n  <p>{len(b)}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 7,
+  "col": 20,
+  "end": [
+   7,
+   21
+  ],
+  "text": "a"
+ },
+ {
+  "code": "SNAPSHOT_INITIALIZER",
+  "from": "S-context-5 VIEW_NOT_SHOWN #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "context c: string = \"out\"\ncontext k: any\ncomponent Z() { <i>{use k}</i> }\ncomponent P(p: { children: View }) { source x := p.children\n  <i>{x}</i> }\nexport default component App() { <P>x</P> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 45,
+  "end": [
+   4,
+   46
+  ],
+  "text": "x"
+ },
+ {
+  "code": "SNAPSHOT_IN_EFFECT",
+  "from": "S-check-3 accept #11",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { onShortcut, onResize, subscribe } from \"./keys.js\"\nexport default component App() {\n  source hits := 0\n  source held: (() => void) | null := null\n  effect () {\n    let stops = [onShortcut(\"k\", () => { hits := h => h + 1 })]\n    let sub = subscribe(() => { hits := 0 })\n    let off = onResize(() => { hits := 0 })\n    if (hits > 100) { off(); return () => { sub.unsubscribe(); for (const s of stops) { s() } } }\n    return () => { off(); sub.unsubscribe(); for (const s of stops) { s() } }\n  }\n  <button onClick={() => { let stop = onShortcut(\"j\", () => { hits := 0 }); held := () => stop }}>on</button>\n  <button onClick={() => { if (held) { held() }; held := null }}>{hits}</button>\n}\n",
+   "keys.d.rx": "// subscribes, and answers the function that unsubscribes\nexport fn onShortcut(key: string, run: handler () => void): () => void\n// the same behind the library's own name for the type, and as a subscription object\nexport type Unsubscribe = () => void\nexport fn onResize(run: handler () => void): Unsubscribe\nexport fn subscribe(run: handler () => void): { unsubscribe: () => void }\n// a paging primitive: what it answers is declared, so a method that answers nothing is known to be called for its effect\nexport pure fn createPager(): { page: number; next: () => void; count: () => number; save: () => Promise<string>; load: (page: number) => Promise<string[]> } instantiates\n// a list that hands its view the rows it holds\nexport component Rows(props: { children: (rows: number[]) => View })\n"
+  },
+  "conformance": true,
+  "advice": true,
+  "file": "main.rx",
+  "line": 9,
+  "col": 5,
+  "end": [
+   9,
+   98
+  ],
+  "text": "if (hits > 100) { off(); return () => { sub.unsubscribe(); for (const s of stops) { s() } } }"
+ },
+ {
+  "code": "SNAPSHOT_KEPT",
+  "from": "S-module-20 SNAPSHOT_KEPT #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createClock } from \"./prims.js\"\nexport default component App() {\n  clock = createClock()\n  shown = peek clock.now()\n  <p>{shown}</p>\n}\n",
+   "prims.d.rx": "// as @solid-primitives (Solid 2.0) declares them: stores with read-only fields, `as const` tuples\nexport pure fn createWindowSize(): { readonly width: number; readonly height: number } instantiates\nexport pure fn createObserver(ref elements: Element[]): readonly [ref any[], (el: Element) => boolean]\n// a scheduled callback: made once, called later from handlers; the closure it takes runs later (MO-10g)\nexport pure fn debounce(callback: handler (...args: any[]) => void, wait?: number): (...args: any[]) => void instantiates\n// the same, drafted from a generic signature with its callback loosened to `any`: no longer a callback\nexport pure fn loose(callback: any, wait?: number): (...args: any[]) => void instantiates\n// a primitive with a value parameter: its argument is read once (E-10)\nexport pure fn createLabel(width: number): any instantiates\n// a primitive whose instance has methods: nothing says what one answers stays the same\nexport pure fn createClock(): any instantiates\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 11,
+  "end": [
+   4,
+   27
+  ],
+  "text": "peek clock.now()"
+ },
+ {
+  "code": "SOURCE_CONTEXT",
+  "from": "S-context-1 SOURCE_CONTEXT #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "context picked: source number\n\nexport default component App() {\n  source n := 1\n  provide picked = n\n  <b>{use picked}</b>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 9,
+  "end": [
+   1,
+   15
+  ],
+  "text": "picked"
+ },
+ {
+  "code": "STALE_CAPTURE",
+  "from": "S-infer-7 STALE_CAPTURE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source rows = await fetch(\"rows\") -> \"\" catch (e) => \"\"\n  action keep(row: { id: number; title: string }) {\n    let r = await fetch(\"move\") catch (e) => \"\"\n    rows := v => [...v, row]\n  }\n  <button onClick={() => { keep({ id: 1, title: \"a\" }) }}>go</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 5,
+  "end": [
+   5,
+   29
+  ],
+  "text": "rows := v => [...v, row]"
+ },
+ {
+  "code": "STALE_NEXT_READ",
+  "from": "S-answer-1 STALE_NEXT_READ #3",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source seq := 0\n  source done := \"\"\n  action save(id: number) {\n    let r = await fetch(str(id)) catch (e) => \"\"\n    done := r\n  }\n  action note(id: number): number {\n    save(id)\n    return id\n  }\n  <button onClick={() => { let n = seq + 1; seq := n; note(n) }}>{seq}:{done}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 12,
+  "col": 45,
+  "end": [
+   12,
+   53
+  ],
+  "text": "seq := n"
+ },
+ {
+  "code": "STALE_OWN_READ",
+  "from": "S-infer-5 STALE_OWN_READ #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source count := 0\n  source seen := 0\n  <button onClick={() => { count := count + 1; seen := count }}>{count} {seen}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 56,
+  "end": [
+   4,
+   61
+  ],
+  "text": "count"
+ },
+ {
+  "code": "STALE_WRITE_BACK",
+  "from": "S-infer-6 STALE_WRITE_BACK #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source log := \"\"\n  action add(x: string) {\n    let before = log\n    let r = await fetch(x) catch (e) => \"\"\n    log := before + x\n  }\n  <button onClick={() => { add(\"a\") }}>log: {log}</button>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 6,
+  "col": 5,
+  "end": [
+   6,
+   22
+  ],
+  "text": "log := before + x"
+ },
+ {
+  "code": "STYLE_PLACEMENT",
+  "from": "S-surface-2 STYLE_PLACEMENT #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  <div><style>p { color: red }</style><p>x</p></div>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 9,
+  "end": [
+   2,
+   14
+  ],
+  "text": "style"
+ },
+ {
+  "code": "STYLE_SCOPE",
+  "from": "S-surface-19 STYLE_SCOPE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "component Row() {\n  <li class=\"row\">x</li>\n}\nexport default component App() {\n  <style>\n    .row { color: red }\n  </style>\n  <ul><Row /></ul>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 4,
+  "end": [
+   5,
+   9
+  ],
+  "text": "style"
+ },
+ {
+  "code": "TOP_LEVEL_MARKUP",
+  "from": "written for TOP_LEVEL_MARKUP",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "source n := 0\n<p>{n}</p>\n"
+  },
+  "conformance": false,
+  "file": "main.rx",
+  "line": 2,
+  "col": 2,
+  "end": [
+   2,
+   3
+  ],
+  "text": "p"
+ },
+ {
+  "code": "UNBOUND",
+  "from": "S-check-1 UNBOUND #5",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "component Row(props) { <p>{caption}</p> }\ncomponent List(props) {\n  caption = \"hi\"\n  <Row />\n}\n\nexport default component App() {\n  <List />\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 28,
+  "end": [
+   1,
+   35
+  ],
+  "text": "caption"
+ },
+ {
+  "code": "UNCAUGHT_ACTION_FAILURE",
+  "from": "S-action-1 UNCAUGHT_ACTION_FAILURE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source cart = [1, 2]\n  source status := \"\"\n  action placeOrder() {\n    guess cart := []\n    status := \"placing\"\n    let receipt = await fetch(\"checkout\")\n    cart := []\n    status := \"ok\"\n  }\n\n  <p>{cart.length} items / {status}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 10,
+  "end": [
+   4,
+   20
+  ],
+  "text": "placeOrder"
+ },
+ {
+  "code": "UNGUARDED_SNAPSHOT",
+  "from": "written for UNGUARDED_SNAPSHOT",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { fetchLabels, addOne } from \"./api.js\"\nexport default component App() {\n  source id := 1\n  source input := \"\"\n  labels = await fetchLabels(id)\n  shown = labels.filter(l => l != \"\")\n  loading fallback { <p>loading</p> } {\n    errored fallback(e) { <p>failed</p> } { <ul>{for l in shown { <li>{l}</li> }}</ul> }\n  }\n  <button onClick={() => { if (!shown.some(l => l == input)) { addOne(input) } }}>add</button>\n}\n",
+   "api.d.rx": "export pure fn fetchLabels(id: number): Promise<string[]>\nexport fn addOne(t: string): Promise<void>\n"
+  },
+  "conformance": false,
+  "file": "main.rx",
+  "line": 10,
+  "col": 20,
+  "end": [
+   10,
+   81
+  ],
+  "text": "() => { if (!shown.some(l => l == input)) { addOne(input) } }"
+ },
+ {
+  "code": "UNHANDLED_FAILURE",
+  "from": "S-ai2-tracker UNHANDLED_FAILURE #0",
+  "entry": "examples/ai2/tracker/main.rx",
+  "files": {
+   "examples/ai2/tracker/main.rx": "import { selected, detail } from \"./issues.rx\"\nexport default component App() {\n  <section>\n    {loading on(selected) fallback { <p>loading #{selected}</p> } {\n      {if detail { <h3>#{detail.id} {detail.title}</h3> }}\n    }}\n  </section>\n}\n",
+   "examples/ai2/tracker/issues.rx": "// issues.rx — issue state and the actions that change it.\n//\n// Every source here is exported read-only (MO-2a); the actions below are the\n// only way to write them.\n\nimport pure { fetchIssues, fetchIssue } from \"./api\"\nimport { assign } from \"./api\"\nimport pure { map } from \"./prelude\"\n\nexport type Issue = { id: number; title: string; assignee: string | null }\nexport type IssueDetail = { id: number; title: string; body: string }\n\n// `fetchIssue` answering `null` is a failure, not an empty detail.\nexport error NotFound(id: number) => `issue #${id} not found`\n\nexport source filter: string := \"open\"\n\n// A question source: re-asked whenever `filter` changes, and the target of the\n// optimistic assignment below (ST-5c). Rows keep identity by id (ST-4).\nexport source issues: Issue[] key id = await fetchIssues(filter)\n\nexport source selected: number | null := null\n\n// The server's message from the last declined assignment (\"\" when none).\nexport source assignError: string := \"\"\n\n// Only asked while something is selected (E-11: the null arm opens no flight).\nexport detail = selected == null ? null : found(await fetchIssue(selected), selected)\n\nfn found(d: IssueDetail | null, id: number): IssueDetail => d == null ? throw NotFound(id) : d\n\nfn withAssignee(list: Issue[], id: number, user: string): Issue[] =>\n  map(list, i => i.id == id ? { ...i, assignee: user } : i)\n\nexport action setFilter(f: string) { filter := f }\n\nexport action select(id: number) {\n  selected := id\n  assignError := \"\"\n}\n\nexport action assignToMe(id: number, user: string) {\n  assignError := \"\"\n  guess issues := list => withAssignee(list, id, user)\n  try {\n    await assign(id, user)\n    issues := list => withAssignee(list, id, user)\n  } catch (e) {\n    assignError := e.message\n  }\n}\n"
+  },
+  "conformance": true,
+  "file": "examples/ai2/tracker/main.rx",
+  "line": 5,
+  "col": 11,
+  "end": [
+   5,
+   17
+  ],
+  "text": "detail"
+ },
+ {
+  "code": "UNKNOWN_COMPONENT",
+  "from": "S-check-1 UNKNOWN_COMPONENT #8",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  <Nope />\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 4,
+  "end": [
+   2,
+   8
+  ],
+  "text": "Nope"
+ },
+ {
+  "code": "UNSTABLE_LIST_IDENTITY",
+  "from": "S-store-3 UNSTABLE_LIST_IDENTITY #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source rows := [{ id: 1, name: \"a\" }, { id: 2, name: \"b\" }]\n  view = map(rows, fn(r) => { id: r.id, name: r.name + \"!\" })\n\n  {for r in view {\n    effect (r.name) { log(r.id, $0) }\n    <p>{r.name}</p>\n  }}\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 3,
+  "end": [
+   8,
+   5
+  ],
+  "text": "{for r in view {\n    effect (r.name) { log(r.id, $0) }\n    <p>{r.name}</p>\n  }}"
+ },
+ {
+  "code": "UNTIL_PREDICATE",
+  "from": "S-action-2 UNTIL_PREDICATE #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "export default component App() {\n  source ok := false\n  action wait() { await until(ok) }\n  <p>{ok}</p>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 25,
+  "end": [
+   3,
+   34
+  ],
+  "text": "until(ok)"
+ },
+ {
+  "code": "VIEW_FN_EXPECTED",
+  "from": "S-module-14 VIEW_FN_EXPECTED #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { VirtualList } from \"./virtual.js\"\nexport default component App() {\n  <VirtualList items={[\"a\"]}><p>static</p></VirtualList>\n}\n",
+   "virtual.d.rx": "// a list that renders only the rows in view, calling its children for each one\nexport component VirtualList(props: { items: any[]; height?: number; children: (item: any, index: number) => View; header?: (count: number) => View })\nexport component Panel(props: { title: string; children?: View })\n// a list that renders its items by itself unless it is given a view for them\nexport component Listbox(props: { children?: (items: any) => View })\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 3,
+  "col": 4,
+  "end": [
+   3,
+   15
+  ],
+  "text": "VirtualList"
+ },
+ {
+  "code": "VIEW_FN_MISPLACED",
+  "from": "S-generic-2 VIEW_FN_MISPLACED #16",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "type Render<T> = (r: { item: T }) => View\ncomponent L<T>(props: { items: T[]; children: Render<T> }) { f = props.children\n  <ul>{for x in props.items { <li>{f({ item: x })}<props.children item={x} /></li> }}</ul> }\nexport default component App() { <L items={[1, 2]}>{view (r) { {r.item} }}</L> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 2,
+  "col": 66,
+  "end": [
+   2,
+   80
+  ],
+  "text": "props.children"
+ },
+ {
+  "code": "VIEW_NOT_SHOWN",
+  "from": "S-check-8 VIEW_NOT_SHOWN #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "component P(props: { children: any }) { <b>{str(props.children)}</b> }\nexport default component App() { <P>x</P> }\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 1,
+  "col": 49,
+  "end": [
+   1,
+   63
+  ],
+  "text": "props.children"
+ },
+ {
+  "code": "WRITE_TO_NON_SOURCE",
+  "from": "S-ai2-tracker WRITE_TO_NON_SOURCE #2",
+  "entry": "examples/ai2/tracker/main.rx",
+  "files": {
+   "examples/ai2/tracker/main.rx": "import { selected } from \"./issues.rx\"\nexport default component App() {\n  <button onClick={() => { selected := 3 }}>{selected}</button>\n}\n",
+   "examples/ai2/tracker/issues.rx": "// issues.rx — issue state and the actions that change it.\n//\n// Every source here is exported read-only (MO-2a); the actions below are the\n// only way to write them.\n\nimport pure { fetchIssues, fetchIssue } from \"./api\"\nimport { assign } from \"./api\"\nimport pure { map } from \"./prelude\"\n\nexport type Issue = { id: number; title: string; assignee: string | null }\nexport type IssueDetail = { id: number; title: string; body: string }\n\n// `fetchIssue` answering `null` is a failure, not an empty detail.\nexport error NotFound(id: number) => `issue #${id} not found`\n\nexport source filter: string := \"open\"\n\n// A question source: re-asked whenever `filter` changes, and the target of the\n// optimistic assignment below (ST-5c). Rows keep identity by id (ST-4).\nexport source issues: Issue[] key id = await fetchIssues(filter)\n\nexport source selected: number | null := null\n\n// The server's message from the last declined assignment (\"\" when none).\nexport source assignError: string := \"\"\n\n// Only asked while something is selected (E-11: the null arm opens no flight).\nexport detail = selected == null ? null : found(await fetchIssue(selected), selected)\n\nfn found(d: IssueDetail | null, id: number): IssueDetail => d == null ? throw NotFound(id) : d\n\nfn withAssignee(list: Issue[], id: number, user: string): Issue[] =>\n  map(list, i => i.id == id ? { ...i, assignee: user } : i)\n\nexport action setFilter(f: string) { filter := f }\n\nexport action select(id: number) {\n  selected := id\n  assignError := \"\"\n}\n\nexport action assignToMe(id: number, user: string) {\n  assignError := \"\"\n  guess issues := list => withAssignee(list, id, user)\n  try {\n    await assign(id, user)\n    issues := list => withAssignee(list, id, user)\n  } catch (e) {\n    assignError := e.message\n  }\n}\n"
+  },
+  "conformance": true,
+  "file": "examples/ai2/tracker/main.rx",
+  "line": 3,
+  "col": 28,
+  "end": [
+   3,
+   41
+  ],
+  "text": "selected := 3"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-16 CONTEXT_NOT_FOUND #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createTable, flexRender } from \"./table.js\"\nimport { accent, ThemedCell } from \"./cells.rx\"\nexport default component App() {\n  provide accent = \"hot\"\n  table = createTable({ data: [], columns: [{ key: \"name\", cell: ThemedCell }] })\n  <p>{table.rows.length}</p>\n}\n",
+   "table.d.rx": "// a headless table: column definitions carry cell components, and the app renders each cell with flexRender\nexport pure fn createTable(ref options: { data: any[]; columns: { key: string; cell: Component }[] }): any instantiates\nexport pure fn flexRender(comp: any, props: any): any\n",
+   "cells.rx": "import pure { fetch } from \"./prelude\"\nexport context accent: string\nexport component NameCell(props: { value: string; tone: string }) {\n  <b class={props.tone}>{props.value}</b>\n}\nexport component ThemedCell(props: { value: string }) {\n  <b class={use accent}>{props.value}</b>\n}\nexport component NoteCell(props: { value: string }) {\n  note = await fetch(`note:${props.value}`)\n  errored fallback(e) { <i>no note</i> } {\n    loading fallback { <i>…</i> } { <i>{note}</i> }\n  }\n}\nexport component BareNoteCell(props: { value: string }) {\n  note = await fetch(`note:${props.value}`)\n  <i>{note}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 5,
+  "col": 66,
+  "end": [
+   5,
+   76
+  ],
+  "text": "ThemedCell"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-6 CONTEXT_NOT_FOUND #1",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { createRouter } from \"@solidjs/router\"\nimport { theme, Swatch } from \"./theme.rx\"\ncomponent Layout(props) {\n  provide theme = \"dark\"\n  <main>{props.children}</main>\n}\nRouter = createRouter({ routes: [{ path: \"/\", component: Layout, children: [{ path: \"/\", component: Swatch }] }] })\nexport default component App() {\n  <Router />\n}\n",
+   "node_modules/@solidjs/router/package.json": "{ \"name\": \"@solidjs/router\", \"types\": \"./dist/index.d.ts\", \"exports\": { \".\": { \"solid\": \"./dist/index.jsx\", \"default\": \"./dist/index.js\" } } }\n",
+   "node_modules/@solidjs/router/dist/index.d.rx": "// what @solidjs/router 2.0 would ship beside dist/index.jsx (MO-10c); an app without it re-exports the router from a local module\nexport type Params = Record<string, string>\nexport type RouteDefinition = { path?: string; component?: any; children?: RouteDefinition[] }\nexport pure fn createRouter(config: { routes: RouteDefinition[] }): Component\nexport pure fn useParams(): Params instantiates\nexport pure fn useNavigate(): (to: string) => void instantiates\n",
+   "theme.rx": "export context theme: string\nexport component Swatch() {\n  <i>{use theme}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 9,
+  "col": 4,
+  "end": [
+   9,
+   10
+  ],
+  "text": "Router"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-5 CONTEXT_NOT_FOUND #4",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { Shell } from \"@demo/ui\"\nimport { theme, Swatch } from \"./theme.rx\"\nexport default component App() {\n  <Shell header={Swatch} />\n}\n",
+   "node_modules/@demo/ui/package.json": "{ \"name\": \"@demo/ui\", \"types\": \"./dist/index.d.ts\", \"exports\": { \".\": { \"solid\": \"./dist/index.jsx\", \"default\": \"./dist/index.js\" } } }\n",
+   "node_modules/@demo/ui/dist/index.d.rx": "// a Solid component library, declared beside the file its import resolves to (MO-10c)\nexport component Shell(props: {\n  header?: Component      // a field per line, as in TypeScript\n  children?: View\n}) shape(roots div; closes-p; children-at div)\nexport component Link(props: { href: string; children?: View }) shape(roots a; a; children-at a)\nexport component Divider(props: { mark: \",\" | \";\" | \"}\"; pages?: Component[] })\nexport pure fn pageList(): Component[]\nexport pure fn pick(): Component<{}> | Array<number>\n",
+   "theme.rx": "export context theme: string\nexport component Swatch() {\n  <i>{use theme}</i>\n}\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 4,
+  "col": 18,
+  "end": [
+   4,
+   24
+  ],
+  "text": "Swatch"
+ },
+ {
+  "code": "UNHANDLED_FAILURE",
+  "from": "S-module-37 UNHANDLED_FAILURE #0",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { NotFound } from \"./people.js\"\nexport component Layout(props: { children?: View }) {\n  <nav><a href=\"/\">Home</a></nav>\n  loading fallback { <p>loading…</p> } { <main>{props.children}</main> }\n}\n",
+   "people.d.rx": "export error NotFound\nexport pure fn fetchPerson(id: string): Promise<{ name: string }> rejects(NotFound)\n",
+   "host.d.rx": "// what the file router does with them: every one under its provider, the pages among the layout's children\nimport { Layout } from \"./main.rx\"\nimport { Home, Person } from \"./pages.rx\"\nexport context router from \"./router.js\"\nexport default component provides(router) nests(children in component) = {\n  component: Layout,\n  children: [{ component: Home }, { component: Person }]\n}\n",
+   "pages.rx": "// two route files' pages: neither has a region of its own, nor a router above it in `.rx`\nimport { useParams } from \"./router.js\"\nimport { fetchPerson } from \"./people.js\"\nexport component Home() {\n  <h1>People</h1>\n}\nexport component Person() {\n  params = useParams()\n  person = await fetchPerson(params.id)\n  <h1>{person.name}</h1>\n}\n",
+   "router.d.rx": "// a router in rows: its context, and a hook that reads it\nexport context router\nexport pure fn useParams(): { id: string } instantiates uses(router)\n"
+  },
+  "conformance": true,
+  "file": "host.d.rx",
+  "line": 7,
+  "col": 48,
+  "end": [
+   7,
+   54
+  ],
+  "text": "Person"
+ },
+ {
+  "code": "CONTEXT_NOT_FOUND",
+  "from": "S-module-22 CONTEXT_NOT_FOUND #2",
+  "entry": "main.rx",
+  "files": {
+   "main.rx": "import { Toaster, toast } from \"./sonner.js\"\ncontext accent: string\ncomponent Saved() {\n  <b class={use accent}>saved</b>\n}\ncomponent Editor() {\n  provide accent = \"dark\"\n  <button onClick={() => { toast(Saved) }}>save</button>\n}\nexport default component App() {\n  <Editor />\n  <Toaster />\n}\n",
+   "sonner.d.rx": "// solid-sonner: toast() is given a message or a component, <Toaster> renders them\nexport component Toaster(props: {})\nexport fn toast(message: string | Component): number renders(Toaster)\n"
+  },
+  "conformance": true,
+  "file": "main.rx",
+  "line": 8,
+  "col": 28,
+  "end": [
+   8,
+   40
+  ],
+  "text": "toast(Saved)"
+ }
+]

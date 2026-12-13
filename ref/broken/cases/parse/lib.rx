@@ -1,0 +1,9 @@
+export source count: number := 0
+export label = "n=" + (str(count)
+export action bump() {
+  count := count + 1
+}
+export component Thing(p: { n: number }) {
+  <b>{p.n}</b>
+}
+export fn fmt(s: string): string => s + "!"

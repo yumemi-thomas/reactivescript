@@ -1,0 +1,6 @@
+// test262 test/language/literals/numeric/S7.8.3_A4.2_T5.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = 1e+01
+  w = str(v)
+  <p>{w}</p>
+}

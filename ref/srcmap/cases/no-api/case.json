@@ -1,0 +1,1 @@
+{ "what": "MO-8c: a call of ./api with no api given, reported (console.error) in a development build", "event": "error", "message": "will never answer", "line": 6 }

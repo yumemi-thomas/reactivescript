@@ -1,0 +1,4 @@
+//@ for @solid-primitives/form ^1.0.1
+// @solid-primitives/form: the words its types cannot show, over the declaration drafted from them (09 MO-8y). Every type is the package's own,
+// and every export this file does not name is as the draft has it.
+extend fn createForm instantiates

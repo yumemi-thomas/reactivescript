@@ -1,0 +1,7 @@
+// test262 test/language/expressions/delete/S8.12.7_A2_T1.js @ 4e4505c343d6 — outcome c: .rx removes delete (07 §3)
+export default component App() {
+  source __color__map := 0
+  v = delete __color__map.red
+  w = str(v)
+  <p>{w}</p>
+}

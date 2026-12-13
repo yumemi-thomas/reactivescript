@@ -14,7 +14,7 @@ export default component App() {
     <div>
       <p>sel:{latest id}</p>
       {loading fallback { <p>loading</p> } {
-        <div><p>{product.name}</p> <p>{pending? product}</p></div>
+        <div><p>{product.name}</p> <p>{str(pending? product)}</p></div>
       }}
     </div>
   }
@@ -22,7 +22,7 @@ export default component App() {
 ```
 
 `fetch(key)` is the oracle's FFI: it returns a flight the scenario lands
-with `resolve`/`reject`. `{product.name}` and `{pending? product}` are two
+with `resolve`/`reject`. `{product.name}` and `{str(pending? product)}` are two
 readers (V-1): the plain read holds; the probe shows ahead (R-11).
 
 ## Frames

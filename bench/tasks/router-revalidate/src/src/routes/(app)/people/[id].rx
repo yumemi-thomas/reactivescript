@@ -1,0 +1,23 @@
+// /people/:id — a row read through the router's cache, and an action that writes on the server, then revalidates the
+// row and the list by their keys: both questions are asked again, each time the action runs.
+import { useParams, revalidate } from "@solidjs/router"
+import { getPeople, getPerson, promote } from "../../../api.rx"
+export default component Person() {
+  params = useParams()
+  person = await getPerson(params.id ?? "")
+  source status := ""
+  action up(id: string) {
+    try {
+      let rank = await promote(id)
+      revalidate([getPeople.key, getPerson.keyFor(id)])
+      status := "promoted to " + str(rank)
+    } catch (e) {
+      status := "failed: " + e.message
+    }
+  }
+  <h1>{person.name}</h1>
+  <p class="rank">rank {person.rank}, read {person.reads}×</p>
+  <button class="promote" onClick={() => { up(person.id) }}>promote</button>
+  <button class="again" onClick={() => { revalidate("people") }}>reload the list</button>
+  <p class="status">{status}</p>
+}

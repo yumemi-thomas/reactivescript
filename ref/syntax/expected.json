@@ -1,0 +1,10 @@
+{
+ "forms": 239,
+ "instances": 421,
+ "read": 245,
+ "spelled": 176,
+ "bare": 0,
+ "disagree": 0,
+ "bareForms": [],
+ "why": "ref/syntax/run.mjs: each form listed is met in the packages' documentation (or forms.json) and refused by a PARSE that prints no .rx spelling — a ratchet toward none"
+}

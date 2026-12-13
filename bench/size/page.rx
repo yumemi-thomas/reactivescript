@@ -1,0 +1,27 @@
+type Note = { id: string; text: string }
+server fn loadNotes(tag: string) {
+  return [{ id: "a", text: "first " + tag }, { id: "b", text: "second " + tag }]
+}
+server fn addNote(text: string) {
+  return { id: "n", text: text }
+}
+export default component App() {
+  source tag := "x"
+  notes = await loadNotes(tag)
+  source last: string := ""
+  action add(text: string) {
+    try {
+      let n = await addNote(text)
+      last := n.text
+      refresh notes
+    } catch (e) { last := "failed" }
+  }
+  <div>
+    <button onClick={() => { add("new") }}>add</button><p>{last}</p>
+    {errored fallback(e) { <p>failed</p> } {
+    {loading fallback { <p>loading…</p> } {
+      <ul>{for n in notes { <li>{n.text}</li> }}</ul>
+    }}
+    }}
+  </div>
+}

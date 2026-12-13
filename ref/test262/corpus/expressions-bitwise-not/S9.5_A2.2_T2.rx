@@ -1,0 +1,6 @@
+// test262 test/language/expressions/bitwise-not/S9.5_A2.2_T2.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = ~-2147483647
+  w = str(v)
+  <p>{w}</p>
+}

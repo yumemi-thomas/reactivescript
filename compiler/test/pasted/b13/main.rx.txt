@@ -1,0 +1,19 @@
+// A drop zone that uploads what is dropped (@solid-primitives/upload): the files listed with their size, each one's
+// progress, a total, remove one, upload all, and how many were sent
+import { createDropzone, createFileUploader } from "@solid-primitives/upload"
+import { fakeSend } from "./send.js"
+export default component App() {
+  source sent := 0
+  dz = createDropzone()
+  up = createFileUploader(fakeSend)
+  total = dz.files.reduce((a, f) => a + f.size, 0)
+  action uploadAll() {
+    try { let r = await up.upload(dz.files); sent := sent + len(r) } catch (e) { sent := -1 }
+  }
+  <div class="out">
+    <div class="zone" ref={dz.ref}>{dz.isDragging ? "release to add" : "drop files here"}</div>
+    <ul>{for f in dz.files { <li>{f.name} {f.size} B <button class="rm" onClick={() => { dz.removeFile(f.name) }}>x</button></li> }}</ul>
+    <p class="total">{len(dz.files)} files, {total} B · {up.status} {up.progress.percentage}% · sent {sent}</p>
+    <button class="up" onClick={() => { uploadAll() }}>upload</button>
+  </div>
+}

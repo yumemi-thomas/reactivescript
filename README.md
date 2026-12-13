@@ -11,6 +11,12 @@ they compile to plain Solid 2.0.
 > still change often, and releases follow Solid 2.0's release candidates. See
 > [CONTRIBUTING.md](CONTRIBUTING.md) to run the suite or propose a change.
 
+## Status
+
+Experimental. Eleven review rounds measured the compiler against five fixed criteria (soundness, correct code
+refused, hand-written words, regressions, cost); the scorecard, the known limits and what changed after each round
+are in [STATUS.md](STATUS.md) and [spec/archive/known-limits-2026-11-29.md](spec/archive/known-limits-2026-11-29.md).
+
 ## Why
 
 In Solid you already write UIs as derivations over signals. Most of what goes
@@ -22,9 +28,93 @@ them things the compiler refuses, the way Rust refuses a borrow, so the
 program that runs is one where those mistakes cannot happen
 ([spec/08](spec/08-constraints.md), [spec/99](spec/99-diagnostics.md)).
 
-The checks are static only. A `.rx` program compiles to ordinary Solid 2.0
-code and adds nothing at run time beyond what Solid does
-([spec/11](spec/11-compiler.md)).
+That is a claim about what is written in `.rx`. At a JavaScript library the
+checker reads the library's declaration, and what is checked there is what
+the declaration says:
+
+- **Out of the box**, a library is declared by a draft generated from its
+  TypeScript types, with the words its code proves and no other. That is
+  enough to use it as its documentation shows and to catch what types and
+  code show: a prop or an option typed as a function that answers nothing
+  takes a handler that writes (a controlled Tabs, Select or Dialog, a
+  mutation's `onSuccess`), one that answers a value takes a pure function,
+  a primitive made in a handler is refused, and every type is the library's
+  own.
+- **Not checked on a draft:** what no type shows — which hook reads a
+  context, and which field of a result waits or fails where it is read. A
+  draft declares each context the package makes with no default (`export
+  context router`, `export context queryClient`) but says of no hook that
+  it reads one, so a router's hook outside its router, or a TanStack Query
+  hook outside `QueryClientProvider`, compiles. What happens at run time is
+  the library's, and nothing of Solid's is counted on to stop it: TanStack's
+  `useMutation` outside its provider does nothing, in both builds, with no
+  message (re-check 15). rx-tsc's note names the hooks the draft saw read a
+  context; `extend fn useMutation uses(queryClient)` in the app's
+  `rx-types/` makes the checkers refuse it. The repository ships no library's words (only Solid's own,
+  `@rx-types/solid-js`): a library's words are yours, and later its
+  maintainer's.
+- **With the words:** those checks cost the words that ask for them, written
+  in the project's `rx-types/<package>.d.rx`, which is read over the draft
+  and restates nothing of it ([spec/09](spec/09-modules.md) MO-8y):
+
+  ```rx
+  extend component QueryClientProvider provides(queryClient)
+  extend fn useQuery: { data: pending fails(Error) } uses(queryClient)
+  ```
+
+  With these two rows a query read with no `errored` boundary, or used
+  beside its provider, does not compile. Where a word is missing for a
+  program to compile — a callback the library calls later (`onSuccess`), a
+  router that renders its routes inside their layout, a class whose instance
+  lives with the component — the refusal prints the row to paste and the
+  file to paste it into. (`uses(queryClient)` holds of an app that passes
+  no client of its own: `useQuery(opts, () => client)` reads none, and with
+  the word that call is refused.)
+
+The checks are static, and no static check is replaced by a run-time one
+([spec/08](spec/08-constraints.md) CN-3b). Where only a run can know, a
+development build adds two of its own beside Solid's: a keyed list given two
+rows with one key that a run computed is named on the console (`DUPLICATE_KEY`'s
+data half, [spec/06](spec/06-stores.md) ST-4d), and a value lent to a
+JavaScript function refuses to be changed (MO-10i); a production build has
+neither. Two things the runtime does are in both builds, because what they
+keep from happening was production's: an effect whose apply runs 1,000 times
+before the page gets a turn — a loop the checker cannot see — is stopped and
+named (`EFFECT_LOOP`, [spec/02](spec/02-core.md) C-3c), and what a JavaScript
+function is lent is a copy of its own (MO-10i). A JavaScript component's
+callbacks are the library's to call, and Solid's own run-time checks are the
+backstop there. A `.rx`
+program compiles to ordinary Solid 2.0 code over a small runtime of Solid's
+own primitives ([spec/11](spec/11-compiler.md)). In three places a rule is
+kept by construction instead of by refusal, and there the compiled code does
+a little more than hand-written Solid would: a value read out of a library's
+draft is a copy, a JS result with an accessor among its parts is read
+through a getter per part, and a loop runs over the values its list held
+when it started ([spec/09](spec/09-modules.md) MO-10i, MO-10b;
+[spec/07](spec/07-surface.md) §5).
+
+A `.rx` program can use the Solid ecosystem's libraries through their
+declarations ([spec/09](spec/09-modules.md), [guide/libraries.md](guide/libraries.md)).
+What the compiler enforces there is Solid's — reactivity, ownership, and
+the contracts a declaration states in words any library can write — and
+never one package's own rules, which stay that package's tooling's
+([spec/08](spec/08-constraints.md) CN-8). Where JavaScript renders the
+`.rx` components — a file-based router's route tree — one declaration says
+what it does with them, and a page is checked under its layout, the
+router and what the app's own component has around the router, with the
+router's own generated types ([spec/09](spec/09-modules.md) MO-14;
+`examples/tanstack`). That declaration is read off the router's own tree
+and refused when it falls behind (MO-14g); the route files themselves are
+`.rx` with `filesystem-routing`, and an app is served and hydrated by
+Solid's own start mode ([spec/11](spec/11-compiler.md) CP-4d;
+`bench/tasks/start-mode`).
+
+The other way works too: a library written in `.rx` is built once
+(`rx-lib`) and published as a package that an `.rx` app is checked against —
+by the signature the compiler printed for it, never a declaration written by
+hand — and that a Solid 2 app in TypeScript imports as an ordinary Solid
+library, with TypeScript's checks and no others ([spec/09](spec/09-modules.md)
+MO-13, [guide/libraries.md](guide/libraries.md)).
 
 It is also meant to be easy for an AI to write correctly. The rules are
 small and explicit, and each checker error names the rule it enforces and usually the fix. We
@@ -62,7 +152,7 @@ Async is an `await` in an equation. The compiler tracks that the value can be
 pending and can fail, so it asks you to say what to show in both cases:
 
 ```rx
-import pure { fetchUser } from "./api"   // `pure`: safe to call from an equation (R-io-4)
+import pure { fetchUser } from "./api"   // createApp({ api: { fetchUser } }), typed by an api.d.ts beside it; `pure`: safe to call from an equation (R-io-4)
 
 export default component Profile() {
   source id := 1
@@ -79,10 +169,12 @@ export default component Profile() {
 }
 ```
 
-Leave out the `errored` boundary and it does not compile:
+Leave out the `errored` boundary and it does not compile (this is `.rx`'s own
+`await`; a library's data is held to the same once its declaration says
+which field fails, as above):
 
 ```
-profile.rx:10: error UNHANDLED_FAILURE [R-f-5] a reader of user.name (in <Profile>) can fail with Error and no catch or errored boundary above it discharges Error — wrap it in `errored fallback(e) { … } { … }`, or catch it: `… catch (e) => …`
+profile.rx:10: error UNHANDLED_FAILURE [R-f-5] a reader of user.name (in <Profile>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)
 ```
 
 Beyond this the language has structured stores with per-path writes
@@ -90,7 +182,11 @@ Beyond this the language has structured stores with per-path writes
 data loads ([spec/05](spec/05-holds.md)), modules that own their state and
 export actions to change it ([spec/09](spec/09-modules.md)), streamed SSR with
 hydration ([spec/10](spec/10-server.md)), `server fn` for code that runs on
-the server ([spec/12](spec/12-server-functions.md)), scoped `<style>`
+the server ([spec/12](spec/12-server-functions.md); in a Vite app it needs
+Solid's server-function pass, `solid({ serverFunctions: true })`, and a build
+without it fails; a client-only app's are answered in production by the server
+Solid's client start mode builds, `start: { nodeServer: true }`, not by `vite
+preview`: [guide/libraries.md](guide/libraries.md)), scoped `<style>`
 ([spec/07](spec/07-surface.md)), and types checked by TypeScript through a
 TSX projection ([spec/13](spec/13-types.md)). For whole apps, start with
 [`examples/todo.rx`](examples/todo.rx) and
@@ -111,20 +207,73 @@ TSX projection ([spec/13](spec/13-types.md)). For whole apps, start with
 
 ## Install
 
-ReactiveScript 0.1 is experimental. It follows Solid 2.0's release
-candidates, so expect breaking changes until Solid 2.0 is final.
+ReactiveScript 0.1 is experimental. It runs on Solid 2.0 as the repository
+pins it (`ref/SOLID_NEXT`, a commit of Solid's `main` after the 2.0.4
+release), so expect breaking changes as it follows Solid's releases.
 
-**In a Solid app (Vite).** Install the compiler and the runtime beside Solid
-2.0:
+**npm's packages are behind this repository.** `@reactivescript/compiler`,
+`@reactivescript/runtime` and `@reactivescript/language-server` 0.3.1 on npm
+date from 2026-11-13 and predate this guide (`reads`, the shared
+declarations, `FALSE_WORD` and the rest of the CHANGELOG's *Unreleased*). Until
+the next release, install from a checkout, as below.
+
+**1. Pack the packages from a checkout.** You need Node 22 or later and a Rust
+toolchain ([rustup](https://rustup.rs); the script adds the
+`wasm32-unknown-unknown` target). The first build of the compiler takes a few
+minutes.
 
 ```sh
-npm i solid-js@next @solidjs/web@next @solidjs/signals@next @reactivescript/runtime
-npm i -D vite @solidjs/vite-plugin @reactivescript/compiler
+git clone https://github.com/solidjs/reactivescript && cd reactivescript
+node scripts/pack-local.mjs
 ```
 
-Keep `solid()` in `vite.config.js` as it is. Solid's Vite plugin
-(3.0.0-next.57 or later) finds the compiler and compiles `.rx` on its own
-(spec/11 CP-7).
+It builds the compiler (with this machine's native binary inside its tarball:
+a plain `npm pack` of `compiler/` has none, as a release takes the binary from
+a platform package), the runtime and the language server, and packs them, with
+Solid's shared declaration (`declarations/solid-js`), into `.out/local/`. It prints the
+two install lines below with its paths filled in. Nothing is published.
+
+**2. Install them in a Vite app** (`npm create vite@latest my-app -- --template
+vanilla`, or your own), `RX` being the checkout's `.out/local`:
+
+```sh
+npm i --legacy-peer-deps solid-js@2.0.4 @solidjs/web@2.0.4 $RX/reactivescript-runtime-0.3.1.tgz
+npm i -D --legacy-peer-deps vite @solidjs/vite-plugin@^3.0.1 typescript \
+  $RX/reactivescript-compiler-0.3.1.tgz $RX/reactivescript-language-server-0.3.1.tgz $RX/rx-types-solid-js-2.0.0.tgz
+```
+
+Why `--legacy-peer-deps`: the runtime's peer range on Solid is `>2.0.4`,
+because it is built and tested on the pin, which is ahead of npm's 2.0.4.
+On npm's 2.0.4 a client-rendered app works (this is what the line above
+installs), and two things do not: hydration keys in server-rendered HTML
+and the values hot replacement keeps (`runtime/npm.mjs` runs the runtime's
+tests on npm's newest Solid and lists the six checks that fail there). The
+range turns to `>=` the first npm release that passes them. Instead of the
+flag you can put `legacy-peer-deps=true` in the app's `.npmrc`.
+
+Install the runtime with the compiler even where no file of yours imports it:
+the compiler depends on `@reactivescript/runtime@^0.3.1`, and without the
+tarball beside it npm would fetch the older release from the registry. A
+library's words are the app's own, in `rx-types/` ([guide/libraries.md](guide/libraries.md)).
+
+**3. Configure and write the app.** Keep `solid()` in `vite.config.js` as it
+is: Solid's Vite plugin (3.0.1 or later) finds the compiler and compiles
+`.rx` on its own (spec/11 CP-7).
+
+```js
+// vite.config.js
+import { defineConfig } from "vite";
+import solid from "@solidjs/vite-plugin";
+export default defineConfig({ plugins: [solid()] });
+```
+
+```json
+// tsconfig.json (what rx-tsc and the editor read)
+{ "compilerOptions": { "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "module": "esnext",
+                       "moduleResolution": "bundler", "strict": true,
+                       "jsx": "preserve", "jsxImportSource": "@solidjs/web", "skipLibCheck": true },
+  "include": ["src"] }
+```
 
 ```rx
 // src/app.rx
@@ -144,6 +293,12 @@ const app = createApp({ root: document.getElementById("app") });
 app.mount(main(app));
 ```
 
+`index.html` loads `/src/main.js` and has an element with `id="app"`. Then
+`npx vite` runs the app with Solid's development build and the runtime's
+checks (`FALSE_WORD`, the lending guard, the re-ask audit), `npx vite build`
+makes the production bundle without them, and `npx rx-tsc --noEmit` checks
+types and the language's rules.
+
 **In an editor.** Install the ReactiveScript extension (publisher
 `solidjs`) from the VS Code Marketplace, or from Open VSX for Cursor
 and VSCodium. It brings highlighting and the language server. Other editors
@@ -155,8 +310,7 @@ can run the language server on its own: `npx @reactivescript/language-server
 plus the checker's errors with their rules.
 
 ```sh
-npm i -D @reactivescript/language-server typescript
-npx rx-tsc --noEmit
+npx rx-tsc --noEmit      # the language server's tarball, installed above
 ```
 
 It reads `tsconfig.json`, whose `include` must name the `.rx` files
@@ -177,7 +331,7 @@ node --experimental-strip-types ref/check.ts examples/todo.rx   # check a progra
 node --experimental-strip-types ref/run.ts                      # run every scenario
 ```
 
-Running the scenarios on Solid itself needs Solid's `next` branch built from
+Running the scenarios on Solid itself needs Solid's `main` branch built from
 source (pnpm and a Rust toolchain); see [CONTRIBUTING.md](CONTRIBUTING.md) and
 [`ref/README.md`](ref/README.md). The compiler builds with Cargo
 ([`compiler/README.md`](compiler/README.md)). To try an unreleased editor build, install a `.vsix` from a run of the

@@ -1,0 +1,23 @@
+// A settings page: theme (light, dark, or the system's), font size, language and e-mails; kept in localStorage with
+// @solid-primitives/storage, the system's preference read with @solid-primitives/media, applied to the document
+import { createPrefersDark } from "@solid-primitives/media"
+import { persisted, applyTheme, Prefs } from "./prefs.js"
+defaults = { theme: "system", fontSize: 16, lang: "en", emails: true }
+export default component App() {
+  [prefs, setPrefs] = persisted(defaults, { name: "prefs" })
+  systemDark = createPrefersDark()
+  theme = prefs.theme == "system" ? (systemDark ? "dark" : "light") : prefs.theme
+  effect (theme, prefs.fontSize) { applyTheme($0, $1) }
+  <div class="out">
+    <p class="applied">theme {theme} · {prefs.fontSize}px · {prefs.lang} · emails {prefs.emails ? "on" : "off"}</p>
+    <select class="theme" value={prefs.theme} onChange={(e) => { setPrefs({ ...prefs, theme: e.currentTarget.value }) }}>
+      <option value="system">system</option><option value="light">light</option><option value="dark">dark</option>
+    </select>
+    <input class="size" type="range" min="12" max="24" value={prefs.fontSize} onInput={(e) => { setPrefs({ ...prefs, fontSize: Number(e.currentTarget.value) }) }} />
+    <select class="lang" value={prefs.lang} onChange={(e) => { setPrefs({ ...prefs, lang: e.currentTarget.value }) }}>
+      <option value="en">English</option><option value="fr">Français</option><option value="ja">日本語</option>
+    </select>
+    <label><input class="emails" type="checkbox" checked={prefs.emails} onChange={(e) => { setPrefs({ ...prefs, emails: e.currentTarget.checked }) }} /> e-mails</label>
+    <button class="reset" onClick={() => { setPrefs(defaults) }}>reset</button>
+  </div>
+}

@@ -1,0 +1,6 @@
+// test262 test/language/expressions/tagged-template/cache-differing-raw-strings.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = `\uc548\ub155`
+  w = str(v)
+  <p>{w}</p>
+}

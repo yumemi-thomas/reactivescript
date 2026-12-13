@@ -1,0 +1,15 @@
+import { boom, Later } from "./lib.js"
+
+source count := 0
+
+// an action whose second statement calls a helper that throws
+action bump() {
+  count := c => c + 1
+  let why = boom("action")
+  count := c => c + 2
+}
+
+export default component App() {
+  <Later go={() => { bump() }} />
+  <p>{count}</p>
+}

@@ -1,0 +1,40 @@
+// A small flow diagram editor on @dschz/solid-flow: three nodes and two edges to start with, a button adds a node,
+// another deletes the selected node (and its edges); the node and edge counts are shown as text
+import { SolidFlow, Background, createNodeStore, createEdgeStore, EdgeConnection } from "@dschz/solid-flow"
+import "@dschz/solid-flow/style.css"
+
+export default component App() {
+  [nodes, setNodes] = createNodeStore([
+    { id: "1", type: "input", data: { label: "Input" }, position: { x: 250, y: 0 } },
+    { id: "2", type: "default", data: { label: "Default" }, position: { x: 100, y: 100 } },
+    { id: "3", type: "output", data: { label: "Output" }, position: { x: 250, y: 200 } }
+  ])
+  [edges, setEdges] = createEdgeStore([
+    { id: "e1-2", source: "1", target: "2" },
+    { id: "e2-3", source: "2", target: "3" }
+  ])
+  source next := 4
+  selected = nodes.filter(n => n.selected).map(n => n.id)
+
+  action addNode() {
+    let id = str(next)
+    next := next + 1
+    setNodes((d) => { d.push({ id: id, type: "default", data: { label: "Node " + id }, position: { x: 400, y: 100 } }) })
+  }
+  action deleteSelected() {
+    let ids = selected
+    setNodes((d) => d.filter(n => !ids.includes(n.id)))
+    setEdges((d) => d.filter(e => !ids.includes(e.source) && !ids.includes(e.target)))
+  }
+
+  <div class="out">
+    <div class="canvas" style={{ width: "600px", height: "320px" }}>
+      <SolidFlow nodes={nodes} edges={edges} onConnect={(c: EdgeConnection) => { setEdges((d) => { d.push(c) }) }} fitView>
+        <Background variant="dots" />
+      </SolidFlow>
+    </div>
+    <button class="add" onClick={addNode}>add node</button>
+    <button class="delete" disabled={selected.length == 0} onClick={deleteSelected}>delete selected</button>
+    <p class="counts">{nodes.length} nodes · {edges.length} edges · selected {selected.length == 0 ? "none" : selected.join(",")}</p>
+  </div>
+}

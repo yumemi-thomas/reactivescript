@@ -1,0 +1,1 @@
+export pure fn loadUser(id: number): Promise<string>

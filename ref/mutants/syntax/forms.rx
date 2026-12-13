@@ -1,0 +1,23 @@
+// The statement forms of imperative scope (07 §5) a JavaScript hand writes first, in one handler: what ref/mutants's fuzz
+// pass over the newer syntax breaks a token at a time (README.md, "The syntax module") — a `switch` with its clauses
+// (one in braces, two labels on one body, `default`), `as`, a destructuring `let`, `new Date(…)`, a loop, a `try`.
+type Ev = { kind: string; n: number }
+export default component App() {
+  source n := 0
+  source log: string[] := []
+  <button onClick={() => {
+    let ev = { kind: "inc", n: 1 } as Ev
+    switch (ev.kind) {
+      case "inc": n := v => v + ev.n; break
+      case "dec": { n := v => v - 1; break }
+      case "a":
+      case "b": log := l => [...l, "ab"]; break
+      default: n := 0
+    }
+    let when = new Date(0)
+    let { kind, ...rest } = ev
+    for (const x of [1, 2]) { if (x > 1) { log := l => [...l, kind] } }
+    try { n := v => v + rest.n } catch (err) { log := l => [...l, "e"] }
+    log := l => [...l, String(when.getTime())]
+  }}>{n} {len(log)}</button>
+}

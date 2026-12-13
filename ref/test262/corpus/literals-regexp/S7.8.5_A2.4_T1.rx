@@ -1,0 +1,6 @@
+// test262 test/language/literals/regexp/S7.8.5_A2.4_T1.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = / \ /.source
+  w = str(v)
+  <p>{w}</p>
+}

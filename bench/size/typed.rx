@@ -1,0 +1,12 @@
+error NotFound(id: number) => `no item ${id}`
+fn find(id: number): string => id > 2 ? throw NotFound(id) : "item " + id
+export default component App() {
+  source id := 1
+  item = find(id)
+  <div>
+    <button id="next" onClick={() => { id := id + 1 }}>next</button>
+    {errored fallback(e: NotFound) { <p>missing</p> } {
+      <p>{item}</p>
+    }}
+  </div>
+}

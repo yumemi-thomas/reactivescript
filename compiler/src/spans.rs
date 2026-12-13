@@ -1,7 +1,7 @@
 //! What the parser's spans promise (spec/11 CP-8), checked on a parsed program: each span is inside the source and inside
-//! its parent's, a declaration's and a markup item's span starts on the line the node records, and a leaf's span is the
-//! text it was parsed from (a name is its name, a member ends with its property). `ref/crate.ts` runs this on every
-//! program; an editor's positions are only as good as these.
+//! its parent's, and a leaf's span is the text it was parsed from (a name is its name, a member ends with its property). `ref/crate.ts` runs this on every
+//! program; an editor's positions are only as good as these. A node's line is its span's (rsvelte P4: no node records
+//! one beside it), so the line checks this held before (CP-8b) hold by construction.
 
 use crate::ast::*;
 
@@ -52,11 +52,8 @@ impl Spans<'_> {
     fn decl(&mut self, d: &Decl, parent: Span) {
         let at = d.span();
         if !self.inside(at, parent, "declaration") {
-            self.bad(at, format!("a {} declaration has no span", d.to_json()["k"]));
+            self.bad(at, format!("a \"{}\" declaration has no span", d.kind()));
             return;
-        }
-        if at.line(self.src) != d.line() {
-            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), at.line(self.src)));
         }
         if let Some(n) = d.name() {
             self.word_in(at, n, "the declared name");
@@ -116,6 +113,11 @@ impl Spans<'_> {
                 self.stmts(t, at);
                 self.stmts(f, at);
             }
+            StmtKind::For { name, e, body } => {
+                self.word_in(at, name, "the bound name");
+                self.expr(e, at);
+                self.stmts(body, at);
+            }
             StmtKind::Try { body, handler, fin, .. } => {
                 self.stmts(body, at);
                 handler.iter().for_each(|h| self.stmts(h, at));
@@ -140,7 +142,8 @@ impl Spans<'_> {
             ExprKind::Member { p, .. } if !text.ends_with(p.as_str()) => self.bad(at, format!("the member `.{p}` spans `{text}`")),
             ExprKind::Use(n) | ExprKind::Pre { name: n, .. } => self.word_in(at, n, "the name"),
             ExprKind::Lit(Lit::Str(_)) if !(text.starts_with('"') || text.starts_with('\'')) => self.bad(at, format!("a string spans `{text}`")),
-            ExprKind::Lit(Lit::Num(_)) if !text.starts_with(|c: char| c.is_ascii_digit()) => self.bad(at, format!("a number spans `{text}`")),
+            ExprKind::Lit(Lit::Num(_) | Lit::BigInt(_)) if !text.starts_with(|c: char| c.is_ascii_digit() || c == '.') => self.bad(at, format!("a number spans `{text}`")),
+            ExprKind::Lit(Lit::Regex(..)) if !text.starts_with('/') => self.bad(at, format!("a regular expression spans `{text}`")),
             _ => {}
         }
         let mut sub = |x: &Expr| self.expr(x, at);
@@ -171,7 +174,7 @@ impl Spans<'_> {
                 sub(o);
                 sub(i);
             }
-            ExprKind::Call { f, args } => {
+            ExprKind::Call { f, args, .. } => {
                 sub(f);
                 args.iter().for_each(&mut sub);
             }
@@ -206,20 +209,12 @@ impl Spans<'_> {
     fn markup(&mut self, m: &Markup, parent: Span) {
         let at = m.span;
         if !self.inside(at, parent, "markup") {
-            // made by the parser: the space between two texts, and a module's view of its default component (MO-1c)
-            if m.line.is_some() && !matches!(m.kind, MarkupKind::El { .. }) {
-                self.bad(parent, "a markup item has no span".into());
-            }
-            return;
-        }
-        if let Some(l) = m.line {
-            if at.line(self.src) != l {
-                self.bad(at, format!("markup on line {l}, its span starts on line {}", at.line(self.src)));
-            }
+            return; // made by a pass
         }
         match &m.kind {
             MarkupKind::El { tag, attrs, children } => {
-                if !tag.is_empty() && !at.text(self.src)[1..].starts_with(tag.as_str()) {
+                // MO-6d: a namespace's member, `Select$Item`, is written `Select.Item`
+                if !tag.is_empty() && !at.text(self.src)[1..].starts_with(tag.as_str()) && !at.text(self.src)[1..].starts_with(tag.replacen('$', ".", 1).as_str()) {
                     self.bad(at, format!("the element <{tag}> spans `{}`", at.text(self.src)));
                 }
                 for a in attrs {
@@ -231,7 +226,7 @@ impl Spans<'_> {
                 self.markups(children, at);
             }
             MarkupKind::Read(e) => self.expr(e, at),
-            MarkupKind::Text(t) if at.text(self.src) != t => self.bad(at, format!("the text {t:?} spans {:?}", at.text(self.src))),
+            MarkupKind::Text(t) if crate::parse::jsx_text(at.text(self.src)) != *t => self.bad(at, format!("the text {t:?} spans {:?}", at.text(self.src))),
             MarkupKind::Text(_) | MarkupKind::Style(_) => {}
             MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
                 self.expr(c, at);
@@ -240,8 +235,21 @@ impl Spans<'_> {
                 self.decls(f_decls, at);
                 self.markups(f, at);
             }
-            MarkupKind::Mfor { name, xs, decls, body } => {
+            MarkupKind::Mview { prop, params, decls, body } => {
+                if let Some(p) = prop {
+                    self.word_in(at, p, "the render prop");
+                }
+                for p in params {
+                    self.word_in(at, p, "the bound name");
+                }
+                self.decls(decls, at);
+                self.markups(body, at);
+            }
+            MarkupKind::Mfor { name, index, xs, decls, body } => {
                 self.word_in(at, name, "the bound name");
+                if let Some(i) = index {
+                    self.word_in(at, i, "the bound index");
+                }
                 self.expr(xs, at);
                 self.decls(decls, at);
                 self.markups(body, at);
@@ -274,35 +282,107 @@ fn is_word(c: char) -> bool {
 pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
     let mut s = Spans { src, out: vec![] };
     s.decls(&p.decls, Span::NONE);
-    s.markups(&p.view, Span::NONE);
+    match (p.legacy_view, &p.view[..]) {
+        // MO-1c: the view of a module with a default component is that component, applied — written where it is declared
+        (None, [m]) => {
+            let ok = p.decls.iter().any(|d| matches!(d, Decl::Component { is_default: true, name, .. } if d.span() == m.span && matches!(&m.kind, MarkupKind::El { tag, .. } if tag == name)));
+            if !ok {
+                s.bad(m.span, "the view of a module's default component is not where the component is".into());
+            }
+        }
+        _ => s.markups(&p.view, Span::NONE),
+    }
+    p.names.iter().for_each(|&l| _ = s.inside(l, Span::NONE, "a name's span")); // each leaf a range of the source (CP-8a)
     s.out
 }
 
-/// The range a diagnostic on `line` covers (the checker is line-precise, CN-1a): from where the first node that starts on
-/// that line starts, to the furthest any such node reaches on it; the line's text when no node starts there.
-pub fn line_range(src: &str, p: &Program, line: usize) -> Option<Span> {
-    let (mut ls, mut n) = (0usize, 1usize);
-    while n < line {
-        ls = ls + src[ls..].find('\n')? + 1;
-        n += 1;
+/// Where a text's lines end, read once (`LineIndex`), with the text: a place's line and column, and a line's place, without
+/// reading from the top.
+pub struct Lines<'a> {
+    src: &'a str,
+    ix: std::sync::Arc<LineIndex>,
+}
+impl<'a> Lines<'a> {
+    pub fn new(src: &'a str) -> Self {
+        Lines { src, ix: std::sync::Arc::new(LineIndex::new(src)) }
     }
-    let le = src[ls..].find('\n').map(|j| ls + j).unwrap_or(src.len());
-    let mut r: Option<(u32, u32)> = None;
-    let mut take = |at: Span| {
-        if !at.is_none() && (at.start as usize) >= ls && (at.start as usize) <= le {
-            let end = at.end.min(le as u32);
-            r = Some(r.map_or((at.start, end), |(a, b)| (a.min(at.start), b.max(end))));
+    /// `src`'s lines, read before (a program's `lines`).
+    pub fn with(src: &'a str, ix: std::sync::Arc<LineIndex>) -> Self {
+        Lines { src, ix }
+    }
+    pub fn index(&self) -> std::sync::Arc<LineIndex> {
+        self.ix.clone()
+    }
+    /// The 1-based line a byte offset is on.
+    pub fn line(&self, at: usize) -> usize {
+        self.ix.line(at as u32)
+    }
+    /// Where a line starts and where its text ends (before its `\n`, `\r\n` or `\r`, or the end of the text); None when
+    /// there are fewer.
+    fn range(&self, line: usize) -> Option<(usize, usize)> {
+        let ends = self.ix.ends();
+        (line <= ends.len() + 1).then(|| (if line < 2 { 0 } else { ends[line - 2] as usize + 1 }, self.end(line)))
+    }
+    fn end(&self, line: usize) -> usize {
+        match self.ix.ends().get(line - 1).map(|&e| e as usize) {
+            Some(e) if e > 0 && self.src.as_bytes()[e] == b'\n' && self.src.as_bytes()[e - 1] == b'\r' => e - 1,
+            Some(e) => e,
+            None => self.src.len(),
         }
-    };
-    walk(p, &mut take);
-    if let Some((a, b)) = r {
-        let t = src[a as usize..b as usize].trim_end();
-        return Some(Span::new(a as usize, a as usize + t.len()));
     }
-    let text = &src[ls..le];
-    let t = text.trim_start();
-    let a = ls + (text.len() - t.len());
-    Some(Span::new(a, a + t.trim_end().len()))
+    /// A byte offset as a 1-based line and 0-based column in UTF-16 code units (what LSP and TypeScript count). An offset
+    /// on a line's end is the column past its text (CP-8h: the `\r` of `\r\n` is not a column), and a leading byte-order
+    /// mark is not one either: the column is the one an editor shows, which holds the text without it.
+    pub fn line_col(&self, at: usize) -> (usize, usize) {
+        let at = at.min(self.src.len());
+        let line = self.line(at);
+        let (ls, le) = self.range(line).unwrap_or((0, self.src.len()));
+        let ls = if line == 1 { ls.max(crate::parse::bom_len(self.src)) } else { ls };
+        let at = at.min(le);
+        (line, if at <= ls { 0 } else { self.src[ls..at].encode_utf16().count() })
+    }
+    /// `at` and the end of its line, less the white space there.
+    pub fn rest(&self, at: usize) -> (usize, usize) {
+        let at = at.min(self.src.len());
+        (at, at + self.src[at..self.end(self.line(at)).max(at)].trim_end().len())
+    }
+}
+
+/// The ranges a program's diagnostics cover.
+pub struct Ranges<'a> {
+    pub lines: Lines<'a>,
+    /// per line: from where the first node that starts on it starts, to the furthest any such node reaches on it
+    nodes: Vec<Option<(u32, u32)>>,
+}
+impl<'a> Ranges<'a> {
+    pub fn new(src: &'a str, p: &Program) -> Self {
+        let lines = Lines::with(src, p.lines.clone());
+        let mut nodes = vec![None; lines.ix.count() + 1];
+        walk(p, &mut |at: Span| {
+            if !at.is_none() && at.start as usize <= src.len() {
+                let line = lines.line(at.start as usize);
+                let end = at.end.min(lines.end(line) as u32).max(at.start);
+                let r = &mut nodes[line - 1];
+                *r = Some(r.map_or((at.start, end), |(a, b): (u32, u32)| (a.min(at.start), b.max(end))));
+            }
+        });
+        Ranges { lines, nodes }
+    }
+    /// The range a diagnostic on `line` covers (the checker is line-precise, CN-1a): its nodes' (`nodes`); the line's text
+    /// when no node starts there.
+    pub fn of(&self, line: usize) -> Option<Span> {
+        let src = self.lines.src;
+        let (ls, le) = self.lines.range(line)?;
+        if let Some((a, b)) = self.nodes[line.max(1) - 1] {
+            let t = src[a as usize..b as usize].trim_end();
+            return Some(Span::new(a as usize, a as usize + t.len()));
+        }
+        let ls = if line <= 1 { ls.max(crate::parse::bom_len(src)).min(le) } else { ls };
+        let text = &src[ls..le];
+        let t = text.trim_start();
+        let a = ls + (text.len() - t.len());
+        Some(Span::new(a, a + t.trim_end().len()))
+    }
 }
 
 /// Every span `p` holds: declarations, statements, expressions, markup and attributes.
@@ -344,6 +424,10 @@ pub fn walk(p: &Program, f: &mut dyn FnMut(Span)) {
                 expr(c, f);
                 t.iter().chain(e).for_each(|s| stmt(s, f));
             }
+            StmtKind::For { e, body, .. } => {
+                expr(e, f);
+                body.iter().for_each(|s| stmt(s, f));
+            }
             StmtKind::Try { body, handler, fin, .. } => body.iter().chain(handler.iter().flatten()).chain(fin.iter().flatten()).for_each(|s| stmt(s, f)),
         }
     }
@@ -360,7 +444,7 @@ pub fn walk(p: &Program, f: &mut dyn FnMut(Span)) {
             ExprKind::Tpl(parts) => sub.extend(parts.iter().filter_map(|p| if let TplPart::Expr(x) = p { Some(x) } else { None })),
             ExprKind::Member { o, .. } => sub.push(o),
             ExprKind::Index { o, i, .. } => sub.extend([&**o, &**i]),
-            ExprKind::Call { f, args } => sub.extend(std::iter::once(&**f).chain(args.iter())),
+            ExprKind::Call { f, args, .. } => sub.extend(std::iter::once(&**f).chain(args.iter())),
             ExprKind::Arr(items) => sub.extend(items.iter()),
             ExprKind::Rec(fields) => sub.extend(fields.iter().map(|x| match x {
                 Field::Kv { v, .. } => v,
@@ -390,6 +474,7 @@ pub fn walk(p: &Program, f: &mut dyn FnMut(Span)) {
             MarkupKind::Text(_) | MarkupKind::Style(_) => (vec![], vec![], vec![]),
             MarkupKind::Mif { c, t, t_decls, f: fm, f_decls } => (t_decls.iter().chain(f_decls).collect(), t.iter().chain(fm).collect(), vec![c]),
             MarkupKind::Mfor { xs, decls, body, .. } => (decls.iter().collect(), body.iter().collect(), vec![xs]),
+            MarkupKind::Mview { decls, body, .. } => (decls.iter().collect(), body.iter().collect(), vec![]),
             MarkupKind::Loading { on, fallback, decls, body } => (decls.iter().collect(), fallback.iter().chain(body).collect(), on.iter().collect()),
             MarkupKind::Errored { fallback, decls, body, .. } => (decls.iter().collect(), fallback.iter().chain(body).collect(), vec![]),
             MarkupKind::Portal { to, decls, body } => (decls.iter().collect(), body.iter().collect(), to.iter().collect()),
@@ -400,13 +485,6 @@ pub fn walk(p: &Program, f: &mut dyn FnMut(Span)) {
     }
     p.decls.iter().for_each(|d| decl(d, f));
     p.view.iter().for_each(|m| markup(m, f));
-}
-
-/// A byte offset as a 1-based line and 0-based column in UTF-16 code units (what LSP and TypeScript count).
-pub fn line_col(src: &str, at: u32) -> (usize, usize) {
-    let at = (at as usize).min(src.len());
-    let ls = src[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    (src[..ls].matches('\n').count() + 1, src[ls..at].encode_utf16().count())
 }
 
 #[cfg(test)]
@@ -431,8 +509,15 @@ mod tests {
             }
         }
         assert_eq!(check_spans(src, &p).len(), 2);
-        let r = line_range(src, &p, 4).unwrap();
+        let ranges = Ranges::new(src, &p);
+        let r = ranges.of(4).unwrap();
         assert_eq!(r.text(src), "count := count + 1");
-        assert_eq!(line_col(src, r.start), (4, 2));
+        assert_eq!(ranges.lines.line_col(r.start as usize), (4, 2));
+        // a statement's line is its span's (no node stores one): a statement spanned a line late is caught by its text
+        let Decl::Action { body, span, .. } = &mut p.decls[2] else { panic!() };
+        let close = src[..span.end as usize].rfind('}').unwrap();
+        body[0].span = Span::new(close, span.end as usize);
+        assert_eq!(p.line(p.decls[2].span()), 3);
+        assert!(check_spans(src, &p).iter().any(|e| e.contains("(line 5): the written name `count` is not in its text")), "{:?}", check_spans(src, &p));
     }
 }

@@ -1,0 +1,6 @@
+// test262 test/language/expressions/bitwise-not/S11.4.8_A3_T5.js @ 4e4505c343d6 — outcome c: .rx removes FunctionExpression (07 §3)
+export default component App() {
+  v = ~(function(){return 1})
+  w = str(v)
+  <p>{w}</p>
+}

@@ -1,0 +1,5 @@
+export default component App() {
+  source count := 0
+  doubled = count * 2
+  <button onClick={() => { count := count + 1 }}>{count} × 2 = {doubled}</button>
+}

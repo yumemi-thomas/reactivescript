@@ -1,0 +1,1 @@
+{ "about": "one import does not parse, another imported module has a checker error of its own: both are reported", "roots": [{ "file": "lib.rx", "line": 3, "code": "PARSE" }, { "file": "other.rx", "line": 2, "code": "UNBOUND" }], "importers": { "main.rx": [1, 2] } }

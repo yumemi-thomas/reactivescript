@@ -1,0 +1,13 @@
+//@ for @solid-primitives/event-listener ^3.0.0
+// @solid-primitives/event-listener: the words its types cannot show, over the declaration drafted from its types (09
+// MO-8y): every type is the package's own, and every export this file does not name is as the draft has it.
+// By hand: createEventListener is a primitive made once, where the component is made (`instantiates`).
+// makeEventListener's row is kept whole: it is the draft's row word for word, and the claim is the row itself — it
+// answers the library's `VoidFunction`, drafted as what it is, `() => void`, and what undoes a call is held to being
+// kept only where a person vouches for the row (EF-5a; a draft's result is a type, MO-8l). An `extend` row adds a
+// word, and this row has none to add; the three types are the ones it names.
+extend fn createEventListener instantiates
+export fn makeEventListener<Target extends TargetWithEventMap, EventMap extends EventMapOf<Target>, EventType extends keyof EventMap>(target: Target, type_: EventType, handler: listener(target, type_) (event: EventMap[EventType]) => void, options?: EventListenerOptions): () => void
+export type TargetWithEventMap = import("@solid-primitives/event-listener").TargetWithEventMap
+export type EventMapOf<Target> = import("@solid-primitives/event-listener").EventMapOf<Target>
+export type EventListenerOptions = import("@solid-primitives/event-listener").EventListenerOptions

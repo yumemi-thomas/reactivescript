@@ -8,12 +8,13 @@ Why TypeScript and not OCaml: it runs in the playground later, and it can
 import `@solidjs/signals` to diff the interpreter against the real runtime on
 the same scenario.
 
-Solid comes from its `next` branch, built from source at the commit in
+Solid comes from its `main` branch, built from source at the commit in
 `ref/SOLID_NEXT`: `sh ref/scripts/solid-next.sh` checks it out beside this
 repository (`../solid-next`), builds `@solidjs/signals`, `solid-js`,
 `@solidjs/web`, `@solidjs/universal` and the native `@solidjs/compiler`
 (pnpm and a Rust toolchain), and `ref/package.json` links them
-(`--latest` moves the pin to `next`'s HEAD). Views are JSX that
+(`--latest` moves the pin to `main`'s HEAD, or to another branch's with
+`SOLID_BRANCH=<branch>`). Views are JSX that
 `@solidjs/compiler` lowers (`compile/jsx.ts`): `universal` over a string-tree
 renderer for the compiled runner, `ssr` and `dom` (hydratable) for the server
 runner.
@@ -30,10 +31,16 @@ Five runners over the same scenarios (`cd ref && npm install` once):
 
 Checker: `ref/src/check.ts` (spec/08) runs before the interpreter; a
 program with any diagnostic does not run. `node --experimental-strip-types
-ref/check.ts [--signature] file.rx…` prints diagnostics for files and the
+ref/check.ts [--signature] [--whole-program] file.rx…` prints diagnostics for files and the
 `.rx` modules they import (spec/09), and with `--signature` each module's
 signature as `.d.rx` text — the text an importer is checked against when
-the module's `.rx` is not there (MO-9, `src/signature.ts`).
+the module's `.rx` is not there (MO-9, `src/signature.ts`). With
+`--whole-program` the modules loaded are checked as the whole program: a
+kept `peek` of a prop or a provision is decided by every application and
+provision in them (E-5a, `-- whole-program` and `-- accept: whole-program`
+in a scenario). A plain `-- accept` block is a program the checker accepts
+per module: the other side of a rejected variant, so a check that grows too
+strict is caught on both sides.
 
 Resolved model (spec/11 CP-6): `src/model.ts`, filled by the checker's walk.
 `node --experimental-strip-types ref/model.ts file.rx…` prints, per module, its
@@ -49,10 +56,37 @@ for each target and must write the same JavaScript (needs cargo and Solid at
 SOLID_NEXT); with `RX_CRATE=1`, `npm run compiled` and `npm run ssr` run the
 scenarios on the crate's lowering (`compile/lowered.ts`). The plain run also
 checks the crate's spans (CP-8b). With `-- --project`, both project every
-accepted program to TSX (`types/project.ts`) and must write the same files,
-and each of the crate's mappings onto `.rx` must join the same text (CP-8c);
+accepted program to TSX (`types/project.ts`) and must write the same program
+(the syntax tree oxc reads from each, positions, quoting, a printer's
+parentheses and JSX layout set aside: the crate prints an oxc tree; the other
+files the same text), and each of the crate's mappings onto `.rx` must join the
+same text (CP-8c);
 `RX_CRATE=1 npm run types` checks the types scenarios on the crate's
 projection.
+
+Where a diagnostic is placed (spec/99 *Where a diagnostic is*): the plain run
+compares each diagnostic's line, column and end (`col`, `end`) on both sides;
+`node --experimental-strip-types ref/anchors/run.ts` holds ref/ to
+`anchors/cases.json`, one program per code with the text its anchor covers
+(`--write` records it again from the scenarios), and `compiler/tests/positions.rs`
+holds the crate to the same file.
+
+Spellings (02 W-1a, C-3, C-3b): `node --experimental-strip-types ref/spellings.ts`
+writes one mistake through many forms of JavaScript — a row of a source changed
+in place (65 ways to come by a row × 18 ways to hand a value on), an effect's
+run writing what its compute half reads (14 ways to hold a function × 46 ways to
+run one), a row put under a second path of the state — and has both checkers
+refuse each program with the same words on the same line; beside each family the
+same forms around what is the program's own (a copy all the way down, a write of
+what the effect does not read, a callback a declaration says runs later), which
+both must accept. A program neither can read as the language is counted apart.
+Its positive control is the checker before the rules were default-deny:
+`SPELLINGS_CHECK=<that check.ts> … ref/spellings.ts --ref-only` fails, naming
+each hole (at 92911b63: 1741 of 3413). The measure of the other side — no
+correct program newly refused — is `ref/census.ts`: what the reference checker
+says of every program of the scenarios and the examples (`--bench <workspace>`:
+and of the benchmark's), written as a record that two trees are compared by
+(`--write before.json`, then `--diff before.json after.json`).
 
 Phases:
 1. core: sources, equations, `pre`, `peek`, effects, instants (02-core §4)

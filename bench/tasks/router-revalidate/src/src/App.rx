@@ -1,0 +1,8 @@
+// The app's root, rendered by Solid's start mode on the server for each request, then hydrated: the router the route
+// files make, held while a first page loads.
+import { Router } from "./router.ts"
+
+export default component App() {
+  <header>People</header>
+  loading fallback { <p class="wait">loading…</p> } { <Router /> }
+}

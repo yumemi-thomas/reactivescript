@@ -1,0 +1,14 @@
+import { dupRows, Later } from "./lib.js"
+
+type Row = { id: number; text: string }
+
+// ST-4d: a keyed source written rows with one key twice, by the second statement of a handler (run after the mount)
+export default component App() {
+  source rows: Row[] key id := [{ id: 1, text: "a" }]
+  source n := 0
+  <Later go={() => {
+    n := 1
+    rows := dupRows()
+  }} />
+  <ul>{for row in rows { <li>{row.text}</li> }}</ul>
+}

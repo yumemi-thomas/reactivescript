@@ -1,0 +1,8 @@
+import { loadUser } from "./api"
+
+// MO-8c, CP-4c: a call of ./api that nothing answers (the app was given no api) is said in a development build
+export default component App() {
+  source id := 1
+  user = loadUser(id)
+  <p>{user}</p>
+}

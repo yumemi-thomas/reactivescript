@@ -1,0 +1,6 @@
+// test262 test/language/expressions/template-literal/invalid-hexidecimal-character-escape-sequence-truncated-3.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = `\xG`
+  w = str(v)
+  <p>{w}</p>
+}

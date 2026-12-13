@@ -1,0 +1,11 @@
+import { Thing, label, bump, fmt } from "./lib.rx"
+export default component App() {
+  <div>
+    <Thing n={1} />
+    <Thing n={2} />
+    <p>{fmt(label)}</p>
+    <p>{fmt(label)}</p>
+    <button onClick={() => { bump() }}>a</button>
+    <button onClick={() => { bump() }}>b</button>
+  </div>
+}

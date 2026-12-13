@@ -1,0 +1,5 @@
+source count := 0
+
+export default component App() {
+  <p>{count}</p>
+}

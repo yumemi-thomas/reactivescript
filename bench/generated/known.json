@@ -1,0 +1,7 @@
+{
+"wardic-values/main.rx: SNAPSHOT_ARGUMENT: percent = createTransform(props.progress, (p: number) => p * 100)": "a `ref` (the gain): a reader is read by the name its call is bound to",
+"cover-wardic-values/main.rx: SNAPSHOT_ARGUMENT: percent = createTransform(progress, (p: number) => p * 100)": "a `ref` (the gain): a reader is read by the name its call is bound to",
+"cover-primitives-drag-drop/main.rx: REF_PART_CALLED: <div class=\"card\" ref={drag.ref} style=\"width:80px;height:40px\">{drag.isDragging() ? \"dragging\" : \"at rest\"}</div>": "a `ref` the draft reads where the project's row says a function the program calls (MO-10b, REF_PART_CALLED, 2026-11-28): the program is written against its project's declaration, and a draft is not taken over it",
+"cover-primitives-fullscreen/main.rx: REF_PART_CALLED: <p>{fs.isActive() ? \"fullscreen\" : \"windowed\"}</p>": "a `ref` the draft reads where the project's row says a function the program calls (MO-10b, REF_PART_CALLED, 2026-11-28): the program is written against its project's declaration, and a draft is not taken over it",
+"cover-primitives-presence/main.rx: REF_PART_CALLED: <p>{presence.isMounted() ? (presence.isVisible() ? \"shown\" : \"leaving\") : \"gone\"}</p>": "a `ref` the draft reads where the project's row says a function the program calls (MO-10b, REF_PART_CALLED, 2026-11-28): the program is written against its project's declaration, and a draft is not taken over it"
+}

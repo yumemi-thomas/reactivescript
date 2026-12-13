@@ -1,0 +1,11 @@
+// The layout of every page: the list, read through the router's cache, beside the page. A page's action revalidates the
+// list by its key, and the layout's question is asked again.
+import { getPeople } from "../api.rx"
+export default component Layout(props: { children?: View }) {
+  all = await getPeople()
+  errored fallback(e) { <p class="missing">{e.message}</p> } {
+    <nav><a href="/">Home</a> {for p in all.people { <a class="row" href={"/people/" + p.id}>{p.name} ({p.rank})</a> }}</nav>
+    <p class="list-reads">list read {all.reads}×</p>
+    <main>{props.children}</main>
+  }
+}

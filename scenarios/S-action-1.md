@@ -15,7 +15,7 @@ export default component App() {
     try {
       let receipt = await fetch("checkout")
       cart := []
-      orders := orders + 1
+      orders := n => n + 1
       status := `ok ${receipt}`
     } catch (e) {
       status := `failed: ${e.message}`
@@ -37,7 +37,9 @@ export default component App() {
 | 2       | reject "checkout" "declined" | `2 items / failed: declined / 100` |
 
 Instant 1: the guess shows now; `status := "placing"` is held with the
-action. Instant 2: the rejection is thrown at the `await` and caught
+action. (`orders` is counted functionally: written `orders := orders + 1`
+after the `await`, two orders placed at once would count one, and since
+round C1 it is STALE_NEXT_READ, AC-1h.) Instant 2: the rejection is thrown at the `await` and caught
 *inside* the body — the catch's writes are the same change, the body then
 ends normally (the finally ran too) and one frame commits: the guess
 reverts to the truth, `status` and `orders` land. Nothing is reported as

@@ -1,0 +1,6 @@
+// test262 test/language/expressions/does-not-equals/S11.9.2_A6.2_T1.js @ 4e4505c343d6 — outcome b: `==`/`!=` compare as `===`/`!==` and `===`/`!==` are accepted as them (07 §3, E-6): Node's value of the text with `===`/`!==`
+export default component App() {
+  v = undefined != true
+  w = str(v)
+  <p>{w}</p>
+}

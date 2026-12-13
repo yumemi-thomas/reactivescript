@@ -1,0 +1,12 @@
+[{"wait":300},
+{"eval":"(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = (window.__prompted ?? 0) + 1; return Promise.resolve() }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); return 'defaultPrevented ' + e.defaultPrevented })()"},
+{"wait":200},
+{"click":".install-button","then":400},
+{"eval":"'prompt() calls ' + window.__prompted"},
+{"click":".enable","then":500},
+{"click":".notify"},
+{"eval":"JSON.stringify(window.__notifications)"},
+{"click":".dismiss"},
+{"click":".notify"},
+{"eval":"(() => { window.dispatchEvent(new Event('appinstalled')); return 'appinstalled sent' })()"},
+{"wait":200}]

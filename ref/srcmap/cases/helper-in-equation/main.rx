@@ -1,0 +1,7 @@
+import { boom } from "./lib.js"
+
+// an equation whose helper throws as it is computed: the stack names the equation's line
+export default component App() {
+  label = boom("equation")
+  <p>{label}</p>
+}

@@ -1,0 +1,7 @@
+// test262 test/language/expressions/logical-and/S11.11.1_A2.4_T1.js @ 4e4505c343d6 — outcome c: .rx removes AssignmentExpression (07 §3)
+export default component App() {
+  source x := 0
+  v = (x = true) && x
+  w = str(v)
+  <p>{w}</p>
+}

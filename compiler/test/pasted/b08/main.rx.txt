@@ -1,0 +1,52 @@
+// A PWA-style flow: the browser's `beforeinstallprompt` is captured and an Install button calls its prompt();
+// notifications are opted into with @solid-primitives/notification, and the permission's state is shown
+import { createNotification, createNotificationPermission } from "@solid-primitives/notification"
+import { win, InstallPromptEvent } from "./pwa.js"
+
+export default component App() {
+  source deferred: InstallPromptEvent | null := null
+  source outcome := "not asked"
+  source closed := 0
+  { permission, requestPermission } = createNotificationPermission()
+  { show, close, notification } = createNotification("Installed", { body: "The app is ready to use offline" }, {
+    onClose: () => { closed := n => n + 1 }
+  })
+
+  effect () {
+    let ac = new AbortController()
+    win().addEventListener("beforeinstallprompt", (e: Event) => {
+      e.preventDefault()
+      deferred := e as InstallPromptEvent
+    }, { signal: ac.signal })
+    win().addEventListener("appinstalled", () => { outcome := "installed" }, { signal: ac.signal })
+    return () => { ac.abort() }
+  }
+
+  action install() {
+    let e = deferred
+    if (e == null) { return }
+    try {
+      await e.prompt()
+      let choice = await e.userChoice
+      outcome := choice.outcome
+      deferred := null
+    } catch (err) {
+      outcome := "failed"
+    }
+  }
+
+  <div class="out">
+    <p class="install">install: {deferred == null ? "unavailable" : "available"} · {outcome}</p>
+    {if deferred != null {
+      <button class="install-button" onClick={install}>Install app</button>
+    }}
+    <p class="permission">notifications: {permission}</p>
+    {if permission == "granted" {
+      <button class="notify" onClick={() => { show() }}>Notify me</button>
+      <button class="dismiss" onClick={() => { close() }}>Dismiss</button>
+    } else {
+      <button class="enable" disabled={permission == "denied"} onClick={() => { requestPermission() }}>Enable notifications</button>
+    }}
+    <p class="active">{notification ? "showing: " + notification.title : "nothing showing"} · closed {closed}</p>
+  </div>
+}

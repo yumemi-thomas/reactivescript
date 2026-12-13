@@ -1,0 +1,16 @@
+//@ for @tanstack/solid-router ^2.0.0-rc.10
+// @tanstack/solid-router 2.0 (rc), code-based routes: the words its types cannot show, over the declaration drafted
+// from its types (09 MO-8y): every type is the package's own, and every export this file does not name is as the
+// draft has it.
+// By hand, the words the program needs: the router's context, which its provider provides and its hooks, link and
+// outlet read; that the components `createRoute` and `createRootRoute` are given are rendered beneath
+// <RouterProvider> (09 MO-11u), each a value made from what it is given (`pure`); and that a router is made once
+// (`instantiates`). The types being the package's own, the route tree registers the router (register.d.ts).
+export context router
+extend component Outlet uses(router)
+extend pure fn createRoute renders(RouterProvider)
+extend pure fn createRootRoute renders(RouterProvider)
+extend fn createRouter instantiates
+extend component RouterProvider provides(router)
+extend fn useParams uses(router)
+extend component Link uses(router)

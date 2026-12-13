@@ -1,0 +1,9 @@
+import { dupRows } from "./lib.js"
+
+type Row = { id: number; text: string }
+
+// ST-4d: a keyed source given rows with one key twice, computed as the program runs: reported in a development build
+export default component App() {
+  source rows: Row[] key id := dupRows()
+  <ul>{for row in rows { <li>{row.text}</li> }}</ul>
+}

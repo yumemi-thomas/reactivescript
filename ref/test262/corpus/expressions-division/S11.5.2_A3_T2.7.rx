@@ -1,0 +1,6 @@
+// test262 test/language/expressions/division/S11.5.2_A3_T2.7.js @ 4e4505c343d6 — outcome a: constants, with operators whose meaning .rx keeps: Node's value
+export default component App() {
+  v = null / "1"
+  w = str(v)
+  <p>{w}</p>
+}

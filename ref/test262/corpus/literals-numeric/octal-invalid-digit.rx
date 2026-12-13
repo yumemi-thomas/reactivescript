@@ -1,0 +1,6 @@
+// test262 test/language/literals/numeric/octal-invalid-digit.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = 0o8
+  w = str(v)
+  <p>{w}</p>
+}

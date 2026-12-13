@@ -1,0 +1,221 @@
+{
+ "README": "ref/mutants/README.md, Fixed: each finding's program and what both checkers say of it — the crate's compiler/tests/mutants.rs and ref/units.ts (the_findings_of_the_mutants) read this file. A parse error is [line, \"PARSE\"]: the strict parse's, and the editor's (recovering) parse notes one on the same line.",
+ "cases": [
+  {
+   "id": "F1",
+   "what": "an attribute written `name:=`",
+   "src": "export default component App() {\n  <p class:=\"x\">a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F1b",
+   "what": "a namespace with no name after it",
+   "src": "export default component App() {\n  <p on:>a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F2",
+   "what": "markup after a component's closing brace: refused whole, its reads not asked",
+   "src": "export default component App() {\n  source n := 0\n}\n  <p>{n}</p>\n",
+   "want": [
+    [
+     4,
+     "TOP_LEVEL_MARKUP"
+    ]
+   ]
+  },
+  {
+   "id": "F3",
+   "what": "a declaration cut at the end of its line, a declaration on the next",
+   "src": "export error NotFound(id: number) =>\n\nexport source selected: number | null := null\nexport default component App() {\n  <p>{selected}</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F4",
+   "what": "an error class declared twice in one module",
+   "src": "export error Gone(id: number) => \"a\"\nexport error Gone(id: number) => \"b\"\nexport default component App() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     2,
+     "DUPLICATE_DECLARATION"
+    ]
+   ]
+  },
+  {
+   "id": "F6",
+   "what": "a parameter list missing its comma",
+   "src": "action setQty(id: number n: number) {\n  if (n < 0) return\n}\nexport default component App() {\n  <button onClick={() => { setQty(1, 2) }}>a</button>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F9",
+   "what": "a component named with a small letter",
+   "src": "export default component this() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F9b",
+   "what": "a component named with a small letter, applied",
+   "src": "component foo() {\n  <p>a</p>\n}\nexport default component App() {\n  <foo />\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F10",
+   "what": "`let x` twice in one block",
+   "src": "source n := 0\naction bump() {\n  let x = n\n  let x = n + 1\n  n := x\n}\nexport default component App() {\n  <button onClick={() => { bump() }}>{n}</button>\n}\n",
+   "want": [
+    [
+     4,
+     "DUPLICATE_DECLARATION"
+    ]
+   ]
+  },
+  {
+   "id": "F10b",
+   "what": "`let x` in two blocks is two names",
+   "src": "source n := 0\naction bump(v: number) {\n  if (v > 0) {\n    let x = v\n    n := x\n  } else {\n    let x = v + 1\n    n := x\n  }\n}\nexport default component App() {\n  <button onClick={() => { bump(1) }}>{n}</button>\n}\n",
+   "want": []
+  },
+  {
+   "id": "F11",
+   "what": "a write to a function of the language",
+   "src": "export default component App() {\n  source t := \"\"\n  <input value={t} onInput={(e) => { len := e.target.value }} />\n}\n",
+   "want": [
+    [
+     3,
+     "WRITE_TO_NON_SOURCE"
+    ]
+   ]
+  },
+  {
+   "id": "T1",
+   "what": "an operator of values in a type",
+   "src": "type T = \"a\" ?? \"b\"\nexport default component App() {\n  <p>a</p>\n}\n",
+   "want": [
+    [
+     1,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "T2",
+   "what": "what a type holds is taken as written",
+   "src": "type T<K> = K extends string ? { [P in K]?: -1 | readonly string[] } : keyof K\nsource s: T<\"a\"> | null := null\nexport default component App() {\n  <p>{s == null ? \"none\" : \"some\"}</p>\n}\n",
+   "want": []
+  },
+  {
+   "id": "F13",
+   "what": "a function of the language shown as a child",
+   "src": "export default component App() {\n  <p>picked {sum}</p>\n}\n",
+   "want": [
+    [
+     2,
+     "FN_SHOWN"
+    ]
+   ]
+  },
+  {
+   "id": "F13b",
+   "what": "a declared fn shown as a child",
+   "src": "fn f(x: number): number => x + 1\nexport default component App() {\n  <p>picked {f}</p>\n}\n",
+   "want": [
+    [
+     3,
+     "FN_SHOWN"
+    ]
+   ]
+  },
+  {
+   "id": "F13c",
+   "what": "a fn called, and a value of the same name in a loop, are shown as they are",
+   "src": "fn f(x: number): number => x + 1\nexport default component App() {\n  <p>{f(1)}</p>\n  <ul>{for sum in [1, 2] { <li>{sum}</li> }}</ul>\n}\n",
+   "want": []
+  },
+  {
+   "id": "F5",
+   "what": "an import from \"\": said at the import, its names stand in",
+   "src": "import { Thing, fmt } from \"\"\nexport default component App() {\n  <Thing />\n  <Thing />\n  <p>{fmt(1)}</p>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
+  },
+  {
+   "id": "F6b",
+   "what": "an import inside a component's body",
+   "src": "export default component App() {\nimport { Thing } from \"./thing.rx\"\n  <Thing n={1} />\n  <Thing n={2} />\n}\n",
+   "want": [
+    [
+     2,
+     "PARSE"
+    ]
+   ]
+  },
+  {
+   "id": "F6c",
+   "what": "an import of a module that is not there: said once, its names stand in",
+   "src": "import { Thing, fmt, bump } from \"./nothere.rx\"\nexport default component App() {\n  <Thing n={1} />\n  <Thing.Part />\n  <p>{fmt(1)}</p>\n  <button onClick={() => { bump() }}>b</button>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
+  },
+  {
+   "id": "M1",
+   "what": "a component given to a stand-in, and a layout that renders through one: where they render is not known, so nothing beneath them is said to escape (MO-6g)",
+   "src": "import { createRoute, Outlet } from \"\"\ncontext accent: string\nexport component Home() {\n  <h1 class={use accent}>a</h1>\n}\nexport component Root() {\n  <main><Outlet /></main>\n}\nr = createRoute({ component: Home })\nexport default component App() {\n  provide accent = \"x\"\n  <Root><Home /></Root>\n}\n",
+   "want": [
+    [
+     1,
+     "MODULE_NOT_FOUND"
+    ]
+   ]
+  },
+  {
+   "id": "M2",
+   "what": "the parts of a component that is not known: what it provides and catches is not known (MO-6g)",
+   "src": "context accent: string\nerror Gone() => \"gone\"\nfn load(): number => throw Gone()\ncomponent Part() {\n  n = load()\n  <p class={use accent}>{n}</p>\n}\nexport default component App() {\n  <Frame><Part /></Frame>\n}\n",
+   "want": [
+    [
+     9,
+     "UNKNOWN_COMPONENT"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+import { echo } from "./slow.js"
+export default component App() {
+  source shown: string := ""
+  action load(v: string, ms: number) {
+    try {
+      let r = await echo(v, ms)
+      shown := r
+    } catch (e) { shown := "failed" }
+  }
+  <div>
+    <button id="slow" onClick={() => { load("slow", 80) }}>slow</button>
+    <button id="fast" onClick={() => { load("fast", 10) }}>fast</button>
+    <p>{shown}</p>
+  </div>
+}

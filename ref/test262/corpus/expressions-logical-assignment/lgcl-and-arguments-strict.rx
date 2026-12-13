@@ -1,0 +1,6 @@
+// test262 test/language/expressions/logical-assignment/lgcl-and-arguments-strict.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = arguments &&= 20
+  w = str(v)
+  <p>{w}</p>
+}

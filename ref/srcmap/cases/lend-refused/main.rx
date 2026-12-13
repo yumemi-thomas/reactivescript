@@ -1,0 +1,12 @@
+import { createStore, reverseIt, Run } from "./lib.js"
+
+// MO-10i: reverseIt is lent a copy of the draft (its parameter is not `draft`); in a development build changing it throws
+export default component App() {
+  [todos, setTodos] = createStore<{ items: number[] }>({ items: [1, 2, 3] })
+  <Run go={() => {
+    setTodos((d) => {
+      reverseIt(d.items)
+    })
+  }} />
+  <p>{len(todos.items)}</p>
+}

@@ -1,0 +1,1 @@
+{ "about": "the imported module no longer exports two of the names the importer imports and uses (Thing, fmt)", "roots": [{ "file": "main.rx", "line": 1, "code": "NOT_EXPORTED" }], "importers": { "main.rx": [1] } }

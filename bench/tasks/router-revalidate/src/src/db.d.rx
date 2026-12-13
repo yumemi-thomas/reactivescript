@@ -1,0 +1,5 @@
+export error NotFound
+export type Person = { id: string; name: string; rank: number }
+export server pure fn dbPeople(): Promise<{ people: Person[]; reads: number }>
+export server pure fn dbPerson(id: string): Promise<Person & { reads: number }> rejects(NotFound)
+export server fn dbPromote(id: string): Promise<number> rejects(NotFound)

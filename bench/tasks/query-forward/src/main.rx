@@ -1,0 +1,31 @@
+// A TanStack Query result, forwarded through child components: the list gets the data, the badge a flag, and the panel
+// the data and the status, as Solid apps pass a query down. The hook is the library's own, as its documentation uses it:
+// its `data` waits for the first answer and throws the query's error where it is read (09 MO-10m).
+import { QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { queryClient, fetchTodos, Todo } from "./api.js"
+
+component TodoList(props: { items: Todo[] }) {
+  <ul>{for t in props.items { <li>{t.title}</li> }}</ul>
+}
+component Badge(props: { busy: boolean }) {
+  <small class="badge">{props.busy ? "refreshing" : "idle"}</small>
+}
+// the result's fields, each passed as the value it is: the panel reads them where it shows them
+component Panel(props: { data: Todo[]; status: string }) {
+  <p class="status">{props.status}</p>
+  <p class="count">{len(props.data)} todos</p>
+}
+component Todos() {
+  todos = useQuery({ queryKey: ["todos"], queryFn: fetchTodos })
+  <Badge busy={todos.isFetching} />
+  <TodoList items={todos.data} />
+  <Panel data={todos.data} status={todos.status} />
+  <button class="again" onClick={() => { todos.refetch() }}>again</button>
+}
+export default component App() {
+  <QueryClientProvider client={queryClient}>
+    {errored fallback(e) { <p class="err">failed: {e.message}</p> } {
+      {loading fallback { <p class="wait">loading…</p> } { <Todos /> }}
+    }}
+  </QueryClientProvider>
+}

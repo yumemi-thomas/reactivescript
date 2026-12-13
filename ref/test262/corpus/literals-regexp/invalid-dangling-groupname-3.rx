@@ -1,0 +1,6 @@
+// test262 test/language/literals/regexp/named-groups/invalid-dangling-groupname-3.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = /(?<ab>a)\k<a>/
+  w = str(v)
+  <p>{w}</p>
+}

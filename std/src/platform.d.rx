@@ -1,0 +1,46 @@
+// The browser's own: a value only the browser has, read where the browser is and the run is one moment — a handler, an
+// action, an effect's apply block (12 SF-5d). Its methods with no row are io (a method of an io read).
+export client const window: Window
+export client const document: Document
+export client const navigator: Navigator
+export client const location: Location
+export client const history: History
+export client const localStorage: Storage
+export client const sessionStorage: Storage
+export client fn alert(message?: string): void
+export client fn confirm(message?: string): boolean
+export client fn prompt(message?: string, value?: string): string | null
+
+// Both sides have these. A call with no word is io: called from a handler, an action or an effect (R-io-3).
+export fn fetch(input: string | URL | Request, init?: RequestInit): Promise<Response>
+export fn structuredClone<T>(value: T, options?: StructuredSerializeOptions): T
+export pure fn encodeURIComponent(component: string | number | boolean): string
+export pure fn decodeURIComponent(encoded: string): string
+export pure fn encodeURI(uri: string): string
+export pure fn decodeURI(encoded: string): string
+export const crypto: Crypto
+export fn crypto.randomUUID(): string
+export fn crypto.getRandomValues<T extends ArrayBufferView>(array: T): T
+export const performance: Performance
+export fn performance.now(): number
+export fn performance.mark(name: string, options?: PerformanceMarkOptions): PerformanceMark
+export fn performance.measure(name: string, start?: string | PerformanceMeasureOptions, end?: string): PerformanceMeasure
+export fn performance.getEntries(): PerformanceEntryList
+export fn performance.getEntriesByName(name: string, type?: string): PerformanceEntryList
+export fn performance.getEntriesByType(type: string): PerformanceEntryList
+export fn performance.clearMarks(name?: string): void
+export fn performance.clearMeasures(name?: string): void
+export fn performance.toJSON(): any
+export const Promise: PromiseConstructor
+export fn Promise.all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]> }>
+export fn Promise.allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<Awaited<T[P]>> }>
+export fn Promise.race<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>
+export fn Promise.any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>
+export fn Promise.resolve<T>(value: T): Promise<Awaited<T>>
+export fn Promise.reject<T = never>(reason?: any): Promise<T>
+export class URL(url: string | globalThis.URL, base?: string | globalThis.URL): globalThis.URL
+export class URLSearchParams(init?: string | string[][] | Record<string, string> | globalThis.URLSearchParams): globalThis.URLSearchParams
+export class Map<K, V>(entries?: readonly (readonly [K, V])[] | null): globalThis.Map<K, V>
+export class Set<T>(values?: readonly T[] | null): globalThis.Set<T>
+export class FormData(form?: HTMLFormElement): globalThis.FormData
+export class Headers(init?: HeadersInit): globalThis.Headers

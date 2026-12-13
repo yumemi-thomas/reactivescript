@@ -1,0 +1,10 @@
+{
+ "literals-regexp/u-surrogate-pairs-atom-char-class": {
+  "cause": "S1: the string `'\\udc00'` the regular expression is tested on is a lone surrogate, which .rx refuses on purpose (07 §3a: a Rust string, which the compiler's are, holds none; the regular expression itself is read, 07 §3b) — wrong refusal (PARSE), kept",
+  "lanes": [
+   "crate-check: wrong refusal",
+   "crate-lower: wrong refusal",
+   "ref-check: wrong refusal"
+  ]
+ }
+}

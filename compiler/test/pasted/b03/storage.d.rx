@@ -1,0 +1,2 @@
+// hand-written, as the guide's own example: `pure`, `ref`
+export pure fn persisted(init: string, options?: { name?: string }): [ref string, (v: string) => void]

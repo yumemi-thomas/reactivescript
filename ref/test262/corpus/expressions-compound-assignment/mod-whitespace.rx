@@ -1,0 +1,7 @@
+// test262 test/language/expressions/compound-assignment/mod-whitespace.js @ 4e4505c343d6 — outcome c: .rx removes AssignmentExpression (07 §3)
+export default component App() {
+  source x := 0
+  v = x	%=	-1
+  w = str(v)
+  <p>{w}</p>
+}

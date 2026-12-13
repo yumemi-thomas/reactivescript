@@ -31,7 +31,8 @@ function start(context) {
     "reactivescript",
     "ReactiveScript",
     { run, debug: { ...run, options: { ...run.options, execArgv: ["--nolazy", "--inspect=6009"] } } },
-    { documentSelector: [{ language: "reactivescript" }], initializationOptions: { typescript: { tsdk: tsdk(config) } } },
+    // (R3-3: a declaration, an imported module or a package changed on disk is a change of every module that reads it)
+    { documentSelector: [{ language: "reactivescript" }], initializationOptions: { typescript: { tsdk: tsdk(config) } }, synchronize: { fileEvents: ["**/*.rx", "**/*.d.rx", "**/package.json"].map(g => vscode.workspace.createFileSystemWatcher(g)) } },
   );
   client.start();
 }

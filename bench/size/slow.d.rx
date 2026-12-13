@@ -1,0 +1,3 @@
+export fn echo(v: string, ms: number): Promise<string>
+export fn bump(n: number): Promise<number>
+export pure fn total(xs: number[]): number

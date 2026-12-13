@@ -1,0 +1,88 @@
+// A three-step sign-up wizard (account, profile, confirm) on @formisch/solid and valibot: each step validates its
+// own schema, Back and Next move between steps, the step and what was entered are kept in sessionStorage so a
+// reload resumes, and the final submit shows a summary
+import { createForm, Field, Form, getInput } from "@formisch/solid/v2"
+import * as v from "valibot"
+import pure { loadWizard } from "./session.js"
+import { saveWizard, clearWizard, Wizard, Account, Profile } from "./session.js"
+
+AccountSchema = v.object({
+  email: v.pipe(v.string(), v.email("Enter a valid email")),
+  username: v.pipe(v.string(), v.minLength(3, "At least 3 characters"))
+})
+ProfileSchema = v.object({
+  name: v.pipe(v.string(), v.nonEmpty("Name is required")),
+  city: v.pipe(v.string(), v.nonEmpty("City is required"))
+})
+
+component AccountStep(props: { initial: Account; onChange: (a: Account) => void; onNext: () => void }) {
+  form = createForm({ schema: AccountSchema, initialInput: peek(props.initial) })
+  input = getInput(form)
+  effect (input) { props.onChange({ email: $0.email ?? "", username: $0.username ?? "" }) }
+  <Form of={form} onSubmit={() => { props.onNext() }}>
+    <Field of={form} path={["email"]}>
+      {view (field) {
+        <label>Email <input class="email" {...field.props} value={field.input} type="email" /></label>
+        {if field.errors { <p class="error">{field.errors[0]}</p> }}
+      }}
+    </Field>
+    <Field of={form} path={["username"]}>
+      {view (field) {
+        <label>Username <input class="username" {...field.props} value={field.input} type="text" /></label>
+        {if field.errors { <p class="error">{field.errors[0]}</p> }}
+      }}
+    </Field>
+    <button class="next" type="submit">Next</button>
+  </Form>
+}
+
+component ProfileStep(props: { initial: Profile; onChange: (p: Profile) => void; onBack: () => void; onNext: () => void }) {
+  form = createForm({ schema: ProfileSchema, initialInput: peek(props.initial) })
+  input = getInput(form)
+  effect (input) { props.onChange({ name: $0.name ?? "", city: $0.city ?? "" }) }
+  <Form of={form} onSubmit={() => { props.onNext() }}>
+    <Field of={form} path={["name"]}>
+      {view (field) {
+        <label>Name <input class="name" {...field.props} value={field.input} type="text" /></label>
+        {if field.errors { <p class="error">{field.errors[0]}</p> }}
+      }}
+    </Field>
+    <Field of={form} path={["city"]}>
+      {view (field) {
+        <label>City <input class="city" {...field.props} value={field.input} type="text" /></label>
+        {if field.errors { <p class="error">{field.errors[0]}</p> }}
+      }}
+    </Field>
+    <button class="back" type="button" onClick={() => { props.onBack() }}>Back</button>
+    <button class="next" type="submit">Next</button>
+  </Form>
+}
+
+export default component App() {
+  source wizard: Wizard := loadWizard()
+  source done := false
+  effect (wizard) { saveWizard($0) }
+
+  <div class="out">
+    {if done {
+      <h2>Welcome, {wizard.profile.name}</h2>
+      <p class="summary">{wizard.account.username} · {wizard.account.email} · {wizard.profile.city}</p>
+    } else {
+      <p class="step">Step {wizard.step} of 3</p>
+      {if wizard.step == 1 {
+        <AccountStep initial={wizard.account} onChange={(a) => { wizard.account := a }} onNext={() => { wizard.step := 2 }} />
+      } else if wizard.step == 2 {
+        <ProfileStep initial={wizard.profile} onChange={(p) => { wizard.profile := p }} onBack={() => { wizard.step := 1 }} onNext={() => { wizard.step := 3 }} />
+      } else {
+        <dl class="confirm">
+          <dt>Email</dt><dd>{wizard.account.email}</dd>
+          <dt>Username</dt><dd>{wizard.account.username}</dd>
+          <dt>Name</dt><dd>{wizard.profile.name}</dd>
+          <dt>City</dt><dd>{wizard.profile.city}</dd>
+        </dl>
+        <button class="back" onClick={() => { wizard.step := 2 }}>Back</button>
+        <button class="submit" onClick={() => { done := true; clearWizard() }}>Create account</button>
+      }}
+    }}
+  </div>
+}

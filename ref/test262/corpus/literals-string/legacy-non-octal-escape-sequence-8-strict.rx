@@ -1,0 +1,6 @@
+// test262 test/language/literals/string/legacy-non-octal-escape-sequence-8-strict.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = '\8'
+  w = str(v)
+  <p>{w}</p>
+}

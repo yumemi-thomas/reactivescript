@@ -1,0 +1,10 @@
+import { boom } from "./lib.js"
+
+// an equation written over several lines, whose third line calls a helper that throws
+export default component App() {
+  label = [
+    "a",
+    boom("multiline"),
+  ].join(", ")
+  <p>{label}</p>
+}

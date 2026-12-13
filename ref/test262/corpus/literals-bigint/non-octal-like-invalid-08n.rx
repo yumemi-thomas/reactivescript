@@ -1,0 +1,6 @@
+// test262 test/language/literals/bigint/non-octal-like-invalid-08n.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = 08n
+  w = str(v)
+  <p>{w}</p>
+}

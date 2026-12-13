@@ -1,0 +1,5 @@
+// `frame` runs what it is given on the next animation frame and answers what cancels it: a later event, not a part
+// of the run that calls it (02 C-3: a closure given to JavaScript runs within the run unless its declaration says so);
+// `bound` answers a listener, which calls `done` when its event comes
+export fn frame(f: handler () => void): () => void
+export pure fn bound(generation: number, done: handler (generation: number) => void): (ev?: any) => void

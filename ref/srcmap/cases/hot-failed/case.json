@@ -1,0 +1,1 @@
+{ "what": "14 DEV-3f: a replacement that fails as it runs is reported (console.error) with its error; the error's stack names the edited program's line", "runtime": "web", "next": "next.rx", "event": "error", "message": "hot update failed", "file": "next.rx", "line": 7 }

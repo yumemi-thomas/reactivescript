@@ -1,0 +1,6 @@
+// test262 test/language/expressions/compound-assignment/div-non-simple.js @ 4e4505c343d6 — outcome c: JavaScript refuses it (a strict-mode SyntaxError)
+export default component App() {
+  v = 1 /= 1
+  w = str(v)
+  <p>{w}</p>
+}
